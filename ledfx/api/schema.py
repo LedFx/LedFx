@@ -33,6 +33,7 @@ LEGACY_CORE_ORDER = (
     "startup_scene_id", "startup_playlist_id", "lifx_broadcast_address",
     "lifx_discovery_timeout", "instance_id", "sendspin_servers",
     "sendspin_always_on", "now_playing",
+    "snapcast_servers", "snapcast_always_on",
 )  # fmt: skip
 LEGACY_CORE_EXTRAS: dict[str, dict[str, object]] = {
     "hosts": {"type": "array", "title": "Hosts", "default": []},

@@ -1009,6 +1009,10 @@
           "silence_scene": {
             "$ref": "#/components/schemas/SilenceSceneSettings"
           },
+          "snapcast_always_on": {
+            "title": "Snapcast Always On",
+            "type": "boolean"
+          },
           "startup_playlist_id": {
             "title": "Startup Playlist Id",
             "type": "string",
@@ -1256,6 +1260,11 @@
           "silence_scene": {
             "$ref": "#/components/schemas/SilenceSceneSettingsUpdate"
           },
+          "snapcast_always_on": {
+            "default": true,
+            "title": "Snapcast Always On",
+            "type": "boolean"
+          },
           "startup_playlist_id": {
             "default": "",
             "maxLength": 8192,
@@ -1437,6 +1446,11 @@
           },
           "silence_scene": {
             "$ref": "#/components/schemas/SilenceSceneSettingsUpdatePartial"
+          },
+          "snapcast_always_on": {
+            "default": true,
+            "title": "Snapcast Always On",
+            "type": "boolean"
           },
           "startup_playlist_id": {
             "default": "",
@@ -25957,6 +25971,7 @@
                       "lifx_broadcast_address",
                       "lifx_discovery_timeout",
                       "sendspin_always_on",
+                      "snapcast_always_on",
                       "allowed_origins",
                       "allowed_hosts",
                       "allow_null_origin",
@@ -25966,7 +25981,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 26,
+                  "maxItems": 27,
                   "type": "array"
                 },
                 {

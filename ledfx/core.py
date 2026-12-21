@@ -48,6 +48,7 @@ from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
+from ledfx.snapcast_servers import SnapcastServers
 from ledfx.updates import check_for_update
 from ledfx.utils import (
     currently_frozen,
@@ -105,6 +106,7 @@ class LedFxCore:
             self.config.instance_id = str(uuid.uuid4())
         self.settings = Settings(self)
         self.sendspin_servers = SendspinServers(self)
+        self.snapcast_servers = SnapcastServers(self)
         self.hosts = get_sorted_physical_ips()
         if clear_effects:
             _LOGGER.warning("Clearing active effects.")
@@ -161,8 +163,8 @@ class LedFxCore:
         """
         Handles the update of the base configuration where there are specific things that need to be done.
 
-        Currently hands sendspin_always_on changes to the audio service. The
-        preview sampler reads its settings live.
+        Currently hands sendspin_always_on and snapcast_always_on changes to
+        the audio service. The preview sampler reads its settings live.
 
         Args:
             event (Event): The event that triggered the update - this will always be a BaseConfigUpdateEvent.
@@ -170,6 +172,8 @@ class LedFxCore:
         _LOGGER.debug("Handling base configuration update.")
         if "sendspin_always_on" in event.config:
             self.audio_service.reconcile_sendspin_always_on()
+        if "snapcast_always_on" in event.config:
+            self.audio_service.reconcile_snapcast_always_on()
 
     def dev_enabled(self):
         return self.config.dev_mode
@@ -212,7 +216,7 @@ class LedFxCore:
         if not SENDSPIN_AVAILABLE:
             return
 
-        from ledfx.effects.audio import SENDSPIN_SERVERS, AudioInputSource
+        from ledfx.effects.audio import SENDSPIN_SERVERS
 
         previous_valid = AudioInputSource.valid_device_indexes()
 
@@ -243,7 +247,9 @@ class LedFxCore:
         self.audio_service.reconcile_sendspin_always_on()
 
     def load_snapcast_servers(self):
-        """Load Snapcast server configurations from config into the audio system."""
+        """Load Snapcast server configurations from config into the audio system.
+
+        Loop only: startup and the Snapcast server API call it."""
         previous_valid = AudioInputSource.valid_device_indexes()
 
         snapcast_config = self.config.snapcast_servers
@@ -258,6 +264,8 @@ class LedFxCore:
                 self.events.fire_event(AudioDeviceListChangedEvent())
         except Exception as exc:  # noqa: BLE001
             _LOGGER.debug("load_snapcast_servers: could not query devices: %s", exc)
+
+        self.audio_service.reconcile_snapcast_always_on()
 
     def loop_exception_handler(self, loop, context):
         kwargs = {}

@@ -1486,6 +1486,32 @@
      "title": "SilenceSceneConfig",
      "type": "object"
     },
+    "SnapcastServerConfig": {
+     "additionalProperties": false,
+     "properties": {
+      "host": {
+       "title": "Host",
+       "type": "string"
+      },
+      "port": {
+       "default": 1704,
+       "maximum": 65535,
+       "minimum": 1,
+       "title": "Port",
+       "type": "integer"
+      },
+      "client_name": {
+       "default": "LedFx",
+       "title": "Client Name",
+       "type": "string"
+      }
+     },
+     "required": [
+      "host"
+     ],
+     "title": "SnapcastServerConfig",
+     "type": "object"
+    },
     "Venue": {
      "additionalProperties": false,
      "properties": {
@@ -2260,6 +2286,19 @@
     "sendspin_always_on": {
      "default": true,
      "title": "Sendspin Always On",
+     "type": "boolean"
+    },
+    "snapcast_servers": {
+     "additionalProperties": {
+      "$ref": "#/$defs/SnapcastServerConfig"
+     },
+     "default": {},
+     "title": "Snapcast Servers",
+     "type": "object"
+    },
+    "snapcast_always_on": {
+     "default": true,
+     "title": "Snapcast Always On",
      "type": "boolean"
     },
     "now_playing": {

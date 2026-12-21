@@ -191,6 +191,30 @@ def test_snapcast_defaults_track_the_snapcast_module() -> None:
     assert (cfg.port, cfg.client_name) == (DEFAULT_PORT, DEFAULT_CLIENT_NAME)
 
 
+def test_a_stored_snapcast_server_is_checked_as_the_api_does() -> None:
+    """A config.json can be edited by hand: a server LedFx could never reach is
+    quarantined, and a blank name gets the default."""
+    records, q = _collect()
+    cfg = lenient_validate(
+        LedFxConfig,
+        {
+            "snapcast_servers": {
+                "kitchen": {"host": "192.0.2.10:1704"},
+                "lounge": {"host": " [fe80::1] ", "client_name": " "},
+            }
+        },
+        "",
+        q,
+    )
+    assert cfg is not None
+    lounge = cfg.snapcast_servers.pop("lounge")
+    assert (lounge.host, lounge.client_name) == ("fe80::1", "LedFx")
+    assert cfg.snapcast_servers == {}
+    assert ("snapcast_servers.kitchen", {"host": "192.0.2.10:1704"}) in [
+        (path, value) for path, value, _ in records
+    ]
+
+
 def test_lenient_drops_only_a_non_dict_entry_of_a_model_list() -> None:
     # legacy_to_v1 passes junk entries through; the other devices must survive
     records, q = _collect()

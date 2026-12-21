@@ -1,0 +1,209 @@
+"""The Snapcast servers and the open stream: always-on opens it, and a changed or
+removed server reaches it. LedFx never opens a local device instead of a
+Snapcast server that it can't find.
+
+tests/test_sendspin_server_change.py holds the same for Sendspin.
+"""
+
+from collections.abc import Iterator
+from functools import partial
+from unittest.mock import MagicMock
+
+import pytest
+
+from ledfx.api.audio_devices import AudioDevicesEndpoint
+from ledfx.api.snapcast_server import SnapcastServerEndpoint
+from ledfx.core import LedFxCore
+from ledfx.effects import audio as audio_module
+from ledfx.effects.audio import (
+    SENDSPIN_SERVERS,
+    SNAPCAST_SERVERS,
+    AudioInputSource,
+    PortAudioDevices,
+)
+from ledfx.events import AudioSourceErrorEvent, BaseConfigUpdateEvent
+from tests.test_api_validation_responses import _call
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_loop import FakeLoop
+
+LIVING_ROOM = {"audio_device": 0, "audio_device_name": "SNAPCAST: living-room"}
+SERVERS = {"living-room": {"host": "192.0.2.12"}, "kitchen": {"host": "192.0.2.30"}}
+
+
+def an_effect_callback() -> None:
+    """A subscriber, as an audio effect's _audio_data_updated."""
+
+
+def no_portaudio() -> None:
+    """Stands in for _load_sounddevice: PortAudio is not started."""
+
+
+@pytest.fixture
+def streams(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+    """The Snapcast stream class: each call is a stream opened, with the
+    server's settings as they were then."""
+    opened = MagicMock()
+    monkeypatch.setattr(audio_module, "SnapcastAudioStream", opened)
+    monkeypatch.setattr(audio_module, "sd", None)
+    monkeypatch.setattr(audio_module, "_load_sounddevice", no_portaudio)
+    monkeypatch.setattr(audio_module, "WEB_AUDIO_CLIENTS", {})
+    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", PortAudioDevices())
+    monkeypatch.setattr(AudioInputSource, "_stream", None)
+    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
+    monkeypatch.setattr(AudioInputSource, "_last_active", None)
+    monkeypatch.setattr(AudioInputSource, "_last_device_name", None)
+    saved = dict(SENDSPIN_SERVERS), dict(SNAPCAST_SERVERS)
+    SENDSPIN_SERVERS.clear()
+    yield opened
+    for servers, before in zip((SENDSPIN_SERVERS, SNAPCAST_SERVERS), saved):
+        servers.clear()
+        servers.update(before)
+
+
+def make_core(always_on: bool, audio: dict[str, object] | None = None) -> MagicMock:
+    """A core that has started, with both servers and the living room chosen."""
+    core = fake_ledfx(
+        {
+            "snapcast_servers": SERVERS,
+            "snapcast_always_on": always_on,
+            "audio": LIVING_ROOM if audio is None else audio,
+        }
+    )
+    core.loop = FakeLoop()
+    core.stopping = False
+    core.load_snapcast_servers.side_effect = partial(
+        LedFxCore.load_snapcast_servers, core
+    )
+    core.load_snapcast_servers()
+    return core
+
+
+def hosts_opened(streams: MagicMock) -> list[str]:
+    """The host of each Snapcast stream opened, in order."""
+    return [call.args[0]["host"] for call in streams.call_args_list]
+
+
+def errors_told(core: MagicMock) -> list[str]:
+    events = [call.args[0] for call in core.events.fire_event.call_args_list]
+    return [e.error_type for e in events if isinstance(e, AudioSourceErrorEvent)]
+
+
+async def put(core: MagicMock, body: dict[str, object]) -> None:
+    _, response = await _call(
+        SnapcastServerEndpoint(core), "PUT", body, server_id="living-room"
+    )
+    assert response["status"] == "success"
+
+
+async def delete(core: MagicMock) -> None:
+    _, response = await _call(
+        SnapcastServerEndpoint(core), "DELETE", {}, server_id="living-room"
+    )
+    assert response["status"] == "success"
+
+
+def test_always_on_opens_the_chosen_server_at_startup(streams: MagicMock) -> None:
+    make_core(always_on=True)
+    assert hosts_opened(streams) == ["192.0.2.12"]
+
+
+def test_without_always_on_an_effect_opens_it(streams: MagicMock) -> None:
+    core = make_core(always_on=False)
+    assert hosts_opened(streams) == []
+    core.audio_service.subscribe(an_effect_callback)
+    assert hosts_opened(streams) == ["192.0.2.12"]
+
+
+def test_always_on_leaves_another_device_alone(streams: MagicMock) -> None:
+    make_core(
+        always_on=True,
+        audio={"audio_device": 0, "audio_device_name": "ALSA: microphone"},
+    )
+    assert hosts_opened(streams) == []
+
+
+def test_turning_always_on_off_and_on_reaches_the_stream(streams: MagicMock) -> None:
+    core = make_core(always_on=True)
+
+    core.config.snapcast_always_on = False
+    LedFxCore.handle_base_configuration_update(
+        core, BaseConfigUpdateEvent({"snapcast_always_on": False})
+    )
+    assert not AudioInputSource.stream_active()
+
+    core.config.snapcast_always_on = True
+    LedFxCore.handle_base_configuration_update(
+        core, BaseConfigUpdateEvent({"snapcast_always_on": True})
+    )
+    assert hosts_opened(streams) == ["192.0.2.12", "192.0.2.12"]
+
+
+async def test_choosing_a_server_connects_to_it_with_no_effect(
+    streams: MagicMock,
+) -> None:
+    core = make_core(
+        always_on=True, audio={"audio_device": None, "audio_device_name": ""}
+    )
+    assert hosts_opened(streams) == []
+
+    _, response = await _call(AudioDevicesEndpoint(core), "PUT", {"audio_device": 1})
+
+    assert response["status"] == "success"
+    assert core.config.audio.audio_device_name == "SNAPCAST: kitchen"
+    assert hosts_opened(streams) == ["192.0.2.30"]
+
+
+@pytest.mark.parametrize("always_on", [True, False])
+async def test_a_new_host_reopens_the_stream(
+    streams: MagicMock, always_on: bool
+) -> None:
+    core = make_core(always_on)
+    if not always_on:
+        core.audio_service.subscribe(an_effect_callback)
+
+    await put(core, {"host": "192.0.2.20"})
+
+    assert hosts_opened(streams) == ["192.0.2.12", "192.0.2.20"]
+    streams.return_value.close.assert_called_once_with()
+
+
+async def test_saving_the_same_settings_leaves_the_stream_alone(
+    streams: MagicMock,
+) -> None:
+    core = make_core(always_on=True)
+    await put(core, {"host": " 192.0.2.12 "})
+    assert hosts_opened(streams) == ["192.0.2.12"]
+    streams.return_value.close.assert_not_called()
+
+
+async def test_a_removed_server_is_not_replaced_by_another_device(
+    streams: MagicMock,
+) -> None:
+    """The kitchen takes the living room's index, and must not be opened."""
+    core = make_core(always_on=True)
+
+    await delete(core)
+
+    assert not AudioInputSource.stream_active()
+    assert hosts_opened(streams) == ["192.0.2.12"]
+    assert core.config.audio.audio_device_name == "SNAPCAST: living-room"
+    assert "snapcast_device_not_found" in errors_told(core)
+
+
+def test_a_server_whose_name_begins_the_same_is_another_one(
+    streams: MagicMock,
+) -> None:
+    make_core(
+        always_on=True, audio={"audio_device": 0, "audio_device_name": "SNAPCAST: kit"}
+    )
+    assert hosts_opened(streams) == []
+
+
+def test_sendspin_only_mode_lists_no_snapcast_server(
+    streams: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_ONLY", True)
+    monkeypatch.setattr("ledfx.audio_service.SENDSPIN_ONLY", True)
+    make_core(always_on=True)
+    assert AudioInputSource.input_devices() == {}
+    assert hosts_opened(streams) == []

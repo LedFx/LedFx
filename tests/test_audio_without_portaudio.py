@@ -86,9 +86,9 @@ def test_imports_and_lists_only_non_portaudio_sources(tmp_path: Path) -> None:
         assert audio.sd is None
         names = [h["name"] for h in AudioInputSource.query_hostapis()]
         assert names[0] == "WEB AUDIO", names
-        assert set(names) <= {"WEB AUDIO", "SENDSPIN"}, names
+        assert set(names) <= {"WEB AUDIO", "SENDSPIN", "SNAPCAST"}, names
         for device in AudioInputSource.query_devices():
-            assert names[device["hostapi"]] in {"WEB AUDIO", "SENDSPIN"}
+            assert names[device["hostapi"]] in {"WEB AUDIO", "SENDSPIN", "SNAPCAST"}
         assert AudioInputSource.default_device_index() is None
         print("ok")
         """,

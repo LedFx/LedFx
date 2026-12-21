@@ -13,6 +13,7 @@ from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.preview import CoreDeviceFrames
 from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
+from ledfx.snapcast_servers import SnapcastServers
 
 
 def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
@@ -68,6 +69,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.migration_reports = MigrationReports(ledfx)
     ledfx.client_log = ClientLog()
     ledfx.sendspin_servers = SendspinServers(ledfx)
+    ledfx.snapcast_servers = SnapcastServers(ledfx)
     return ledfx
 
 

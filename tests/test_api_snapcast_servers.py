@@ -2,23 +2,19 @@
 
 import json
 from collections.abc import AsyncIterator
-from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from ledfx.api.audio_devices import AudioDevicesEndpoint
 from ledfx.api.snapcast_server import SnapcastServerEndpoint
 from ledfx.api.snapcast_servers import SnapcastServersEndpoint
-from ledfx.configuration.models import LedFxConfig
 from ledfx.effects.audio import (
     SNAPCAST_SERVERS,
     AudioInputSource,
     network_audio_source,
 )
-from ledfx.snapcast.config import eager_start as snapcast_eager_start
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -27,8 +23,9 @@ class MockLedFx:
         fake = fake_ledfx({"snapcast_servers": servers or {}})
         self.config = fake.config
         self.config_store = fake.config_store
-        self.audio: MagicMock | None = None
-        self._load_snapcast_servers = MagicMock()
+        self.audio_service = fake.audio_service
+        self.load_snapcast_servers = fake.load_snapcast_servers
+        self.snapcast_servers = fake.snapcast_servers
 
 
 def servers_of(ledfx: MockLedFx) -> dict[str, dict[str, object]]:
@@ -95,7 +92,7 @@ class TestListAndAdd:
             "client_name": "LedFx",
         }
         save.assert_called_once()
-        ledfx._load_snapcast_servers.assert_called_once()
+        ledfx.load_snapcast_servers.assert_called_once()
 
     async def test_add_with_all_fields(self, api: Api) -> None:
         client, ledfx, *_ = api
@@ -127,6 +124,9 @@ class TestListAndAdd:
             ({"id": "x", "host": "10.0.0.5\x00"}, "invalid characters"),
             ({"id": "x", "host": "../etc/passwd"}, "invalid characters"),
             ({"id": "x", "host": "10.0.0.5/x"}, "invalid characters"),
+            ({"id": "x", "host": "192.0.2.10:1704"}, "port"),
+            ({"id": "x", "host": "[fe80::1]:1704"}, "port"),
+            ({"id": "x", "host": 5}, "string"),
             ({"id": "x", "host": "h", "port": 70000}, "out of range"),
             ({"id": "x", "host": "h", "port": "1704"}, "integer"),
             ({"id": "x", "host": "h", "client_name": " "}, "client_name"),
@@ -157,6 +157,13 @@ class TestListAndAdd:
         assert data["status"] == "success"
         assert servers_of(ledfx)["x"]["host"] == host
 
+    async def test_add_takes_the_brackets_off_an_ipv6_host(self, api: Api) -> None:
+        client, ledfx, *_ = api
+        await send(
+            client, "post", "/api/snapcast/servers", {"id": "x", "host": "[fe80::1]"}
+        )
+        assert servers_of(ledfx)["x"]["host"] == "fe80::1"
+
     async def test_add_duplicate(self, api: Api) -> None:
         client, *_ = api
         data = await send(
@@ -178,7 +185,7 @@ class TestListAndAdd:
 class TestUpdateAndDelete:
     async def test_update(self, api: Api) -> None:
         client, ledfx, _, save = api
-        with patch("ledfx.api.snapcast_server._sync_active_stream") as sync:
+        with patch.object(ledfx.audio_service, "restart_snapcast_stream") as restart:
             data = await send(
                 client,
                 "put",
@@ -191,18 +198,18 @@ class TestUpdateAndDelete:
             "port": 1800,
         }
         save.assert_called_once()
-        sync.assert_called_once_with(ledfx, "living-room", restart=True)
+        restart.assert_called_once_with("living-room")
 
     async def test_update_without_change_keeps_stream(self, api: Api) -> None:
-        client, *_ = api
-        with patch("ledfx.api.snapcast_server._sync_active_stream") as sync:
+        client, ledfx, *_ = api
+        with patch.object(ledfx.audio_service, "restart_snapcast_stream") as restart:
             await send(
                 client,
                 "put",
                 "/api/snapcast/servers/living-room",
                 {"host": "192.168.1.20"},
             )
-        sync.assert_not_called()
+        restart.assert_not_called()
 
     async def test_update_rejects_invalid(self, api: Api) -> None:
         client, ledfx, _, save = api
@@ -224,13 +231,13 @@ class TestUpdateAndDelete:
 
     async def test_delete(self, api: Api) -> None:
         client, ledfx, _, save = api
-        with patch("ledfx.api.snapcast_server._sync_active_stream") as sync:
+        with patch.object(ledfx.audio_service, "close_snapcast_stream") as close:
             resp = await client.delete("/api/snapcast/servers/living-room")
         data = await resp.json()
         assert data["status"] == "success"
         assert servers_of(ledfx) == {}
         save.assert_called_once()
-        sync.assert_called_once_with(ledfx, "living-room", restart=False)
+        close.assert_called_once_with("living-room")
 
     async def test_delete_unknown(self, api: Api) -> None:
         client, *_ = api
@@ -264,100 +271,10 @@ class TestDeviceListing:
             ("SNAPCAST: living-room", ("Snapcast", "living-room")),
             ("SENDSPIN: kitchen", ("Sendspin", "kitchen")),
             ("ALSA: hw:0", None),
-            (None, None),
+            ("", None),
         ],
     )
     def test_network_audio_source(
-        self, name: str | None, expected: tuple[str, str] | None
+        self, name: str, expected: tuple[str, str] | None
     ) -> None:
         assert network_audio_source(name) == expected
-
-
-class TestSelectDevice:
-    async def test_selecting_device_reconciles_always_on(self):
-        """PUT /api/audio/devices starts an always-on network source even when
-        no effect is using audio yet (ledfx.audio is None)."""
-        ledfx = MagicMock()
-        ledfx.audio = None
-        ledfx.config = fake_ledfx().config
-        app = web.Application()
-        app.router.add_route(
-            "*", "/api/audio/devices", AudioDevicesEndpoint(ledfx).handler
-        )
-        client = TestClient(TestServer(app))
-        await client.start_server()
-        try:
-            with (
-                patch.object(
-                    AudioInputSource, "valid_device_indexes", return_value=(3,)
-                ),
-                patch.object(
-                    AudioInputSource,
-                    "input_devices",
-                    return_value={3: "SNAPCAST: living-room"},
-                ),
-            ):
-                data = await send(
-                    client, "put", "/api/audio/devices", {"audio_device": 3}
-                )
-        finally:
-            await client.close()
-
-        assert data["status"] == "success"
-        assert ledfx.config.audio.audio_device_name == ("SNAPCAST: living-room")
-        ledfx.reconcile_snapcast_always_on_runtime.assert_called_once()
-        ledfx.reconcile_sendspin_always_on_runtime.assert_called_once()
-
-
-class TestAlwaysOnWithRemovedServer:
-    """Deleting the selected server must not make always-on open a local
-    device (the index validator would fall back to the default device and
-    overwrite the user's selection)."""
-
-    @pytest.fixture(autouse=True)
-    def servers(self):
-        saved = dict(SNAPCAST_SERVERS)
-        SNAPCAST_SERVERS.clear()
-        SNAPCAST_SERVERS["living-room"] = dict(LIVING_ROOM)
-        yield
-        SNAPCAST_SERVERS.clear()
-        SNAPCAST_SERVERS.update(saved)
-
-    @staticmethod
-    def ledfx_with(device_name: str) -> SimpleNamespace:
-        return SimpleNamespace(
-            config=LedFxConfig.model_validate(
-                {
-                    "snapcast_always_on": True,
-                    "audio": {
-                        "audio_device": 19,
-                        "audio_device_name": device_name,
-                    },
-                }
-            ),
-            audio=MagicMock(),
-        )
-
-    def test_eager_start_skips_removed_server(self):
-        ledfx = self.ledfx_with("SNAPCAST: deleted")
-        snapcast_eager_start(ledfx)
-        ledfx.audio.update_config.assert_not_called()
-
-    def test_eager_start_starts_configured_server(self):
-        ledfx = self.ledfx_with("SNAPCAST: living-room")
-        snapcast_eager_start(ledfx)
-        ledfx.audio.update_config.assert_called_once()
-
-    @pytest.mark.parametrize(
-        "device_name, keep_active",
-        [("SNAPCAST: living-room", True), ("SNAPCAST: deleted", False)],
-    )
-    def test_keep_active_only_while_configured(
-        self, device_name: str, keep_active: bool
-    ) -> None:
-        source = AudioInputSource.__new__(AudioInputSource)
-        source._ledfx = SimpleNamespace(config=LedFxConfig())
-        source._config = LedFxConfig.model_validate(
-            {"audio": {"audio_device": 19, "audio_device_name": device_name}}
-        ).audio
-        assert source._should_keep_snapcast_active() is keep_active

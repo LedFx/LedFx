@@ -46,6 +46,12 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.lenient import MALFORMED_ENTRY
 from ledfx.errors import Invalid
+from ledfx.snapcast.config import (
+    DEFAULT_CLIENT_NAME,
+    DEFAULT_PORT,
+    checked_client_name,
+    checked_host,
+)
 from ledfx.utils import generate_title
 
 _LOGGER = logging.getLogger(__name__)
@@ -736,10 +742,12 @@ class SendspinServerConfig(LedFxModel):
 
 
 class SnapcastServerConfig(LedFxModel):
-    # Literals (not imported), as for Sendspin. Pinned by a test.
-    host: str
-    port: int = Field(1704, ge=1, le=65535)
-    client_name: str = "LedFx"
+    # Checked here too: a config.json edited by hand skips the API's checks.
+    host: Annotated[str, AfterValidator(checked_host)]
+    port: int = Field(DEFAULT_PORT, ge=1, le=65535)
+    client_name: Annotated[str, AfterValidator(checked_client_name)] = (
+        DEFAULT_CLIENT_NAME
+    )
 
 
 class NowPlayingGradient(LedFxModel):

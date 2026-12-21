@@ -457,6 +457,10 @@ than one call. The options of a call can differ.
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
+| `GET /api/snapcast/servers` | `GET /snapcast-servers` |
+| `POST /api/snapcast/servers` | `POST /snapcast-servers` |
+| `PUT /api/snapcast/servers/{server_id}` | `PATCH /snapcast-servers/{server_id}` |
+| `DELETE /api/snapcast/servers/{server_id}` | `DELETE /snapcast-servers/{server_id}` |
 | `GET /api/websocket` | `GET /websocket`. Not there yet: The previews, the spectrum, the diagnostics, messages between clients, and sound and visualiser frames from the browser |
 | `GET /api/log` | `GET /websocket`. Not there yet: The log |
 

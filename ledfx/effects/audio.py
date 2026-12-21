@@ -13,6 +13,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     ClassVar,
+    Literal,
     Protocol,
     TypedDict,
     TypeVarTuple,
@@ -73,7 +74,6 @@ from ledfx.loop_thread import (
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_always_on
 from ledfx.snapcast.config import HOSTAPI_NAME as SNAPCAST_HOSTAPI
-from ledfx.snapcast.config import is_always_on as is_snapcast_always_on
 from ledfx.snapcast.stream import SnapcastAudioStream
 
 if TYPE_CHECKING:
@@ -84,10 +84,14 @@ SENDSPIN_SERVERS = {}
 # Snapcast server configurations
 SNAPCAST_SERVERS = {}
 
-# Network audio sources: device name prefix -> display name.  These are never
-# silently replaced by a local audio device when unavailable, since they may
-# only be temporarily unreachable.
-NETWORK_AUDIO_SOURCES = {"SENDSPIN:": "Sendspin", "SNAPCAST:": "Snapcast"}
+# Network audio sources: display name -> host API.  Their devices are named
+# "<host API>: <server id>", and are never silently replaced by a local audio
+# device when unavailable, since they may only be temporarily unreachable.
+NetworkSourceKind = Literal["Sendspin", "Snapcast"]
+NETWORK_AUDIO_SOURCES: Mapping[NetworkSourceKind, str] = {
+    "Sendspin": "SENDSPIN",
+    "Snapcast": SNAPCAST_HOSTAPI,
+}
 
 # How long the audio stream stays open after its last subscriber leaves, so
 # changing an audio effect does not close and reopen the device.
@@ -108,15 +112,24 @@ VOLUME_VALID_SECONDS = 1.0
 _LOGGER = logging.getLogger(__name__)
 
 
-def network_audio_source(device_name):
+def network_audio_source(device_name: str) -> tuple[NetworkSourceKind, str] | None:
     """Return (display name, server id) if device_name is a network audio
     source such as "SENDSPIN: living-room", else None."""
-    if not isinstance(device_name, str):
-        return None
-    for prefix, kind in NETWORK_AUDIO_SOURCES.items():
+    for kind, host_api in NETWORK_AUDIO_SOURCES.items():
+        prefix = f"{host_api}:"
         if device_name.startswith(prefix):
             return kind, device_name[len(prefix) :].strip()
     return None
+
+
+def network_device_name(kind: NetworkSourceKind, server_id: str) -> str:
+    """The name of a network audio server's device."""
+    return f"{NETWORK_AUDIO_SOURCES[kind]}: {server_id}"
+
+
+def is_snapcast_device(device_name: str) -> bool:
+    source = network_audio_source(device_name)
+    return source is not None and source[0] == "Snapcast"
 
 
 # The shelf's corners in pre_emphasis_filter.
@@ -147,7 +160,7 @@ def pre_emphasis_filter(coeffs_type: str) -> aubio.digital_filter:
 if _sounddevice_error is not None:
     _LOGGER.warning(
         "Local audio input is unavailable: PortAudio did not start (%s). "
-        "Web audio and Sendspin sources still work.",
+        "Web audio, Sendspin and Snapcast sources still work.",
         _sounddevice_error,
     )
 
@@ -707,7 +720,7 @@ class AudioInputSource:
                 "max_input_channels": 1,
                 "snapcast_config": config,
             }
-            for name, config in SNAPCAST_SERVERS.items()
+            for name, config in (() if SENDSPIN_ONLY else SNAPCAST_SERVERS.items())
         )
         return devices
 
@@ -1371,35 +1384,18 @@ class AudioInputSource:
 
     def _should_always_keep_active(self):
         """Check if the current audio source should stay active regardless of subscribers."""
-        return (
-            self._should_keep_sendspin_active() or self._should_keep_snapcast_active()
-        )
-
-    def _should_keep_snapcast_active(self):
-        if not self._ledfx.config.snapcast_always_on:
-            return False
         configured_name = (
             self._config.audio_device_name if hasattr(self, "_config") else ""
         )
-        network_source = network_audio_source(configured_name)
-        if network_source and network_source[0] == "Snapcast":
-            # Only while the selected server is still configured; otherwise
-            # activating would fall back to a local device.
-            return network_source[1] in SNAPCAST_SERVERS
-        return is_snapcast_always_on(
-            self._config.audio_device if hasattr(self, "_config") else None,
-            self.query_devices,
-            self.query_hostapis,
-        )
+        if is_snapcast_device(configured_name):
+            return self._ledfx.config.snapcast_always_on and not SENDSPIN_ONLY
+        return self._should_keep_sendspin_active(configured_name)
 
-    def _should_keep_sendspin_active(self):
+    def _should_keep_sendspin_active(self, configured_name: str) -> bool:
         sendspin_always_on = self._ledfx.config.sendspin_always_on
         if not sendspin_always_on:
             return False
 
-        configured_name = (
-            self._config.audio_device_name if hasattr(self, "_config") else ""
-        )
         if configured_name or SENDSPIN_ONLY:
             return configured_name.startswith("SENDSPIN:")
 
@@ -1674,7 +1670,7 @@ class AudioInputSource:
             if device_name == value:
                 return key
 
-        if SENDSPIN_ONLY or device_name.startswith("SENDSPIN:"):
+        if SENDSPIN_ONLY or network_audio_source(device_name) is not None:
             # Server IDs are exact; a similarly named server is a different input.
             return -1
 

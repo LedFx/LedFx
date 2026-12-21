@@ -6,8 +6,7 @@ audio device list as "SNAPCAST: <server id>".
 
 Supported stream codecs are flac (snapserver's default, requires pyFLAC) and
 pcm.  Implemented in pure Python, so it is always available.
+
+The config models use ledfx.snapcast.config, so nothing is imported here: the
+stream needs the events, which need the models.
 """
-
-from ledfx.snapcast.stream import SnapcastAudioStream
-
-__all__ = ["SnapcastAudioStream"]

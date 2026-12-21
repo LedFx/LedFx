@@ -79,6 +79,7 @@ OWNERS = {
     "ledfx/scenes.py": "scenes section",
     "ledfx/venues.py": "venues section",
     "ledfx/sendspin_servers.py": "sendspin_servers section",
+    "ledfx/snapcast_servers.py": "snapcast_servers section",
     "ledfx/preset_manager.py": "user_presets section",
     "ledfx/palette.py": "user_colors and user_gradients sections",
     "ledfx/playlists.py": "playlists section",

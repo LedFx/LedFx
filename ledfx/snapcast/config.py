@@ -1,39 +1,48 @@
-"""Snapcast configuration schema and constants."""
+"""Snapcast configuration checks and constants."""
 
-import logging
-from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Protocol
-
-if TYPE_CHECKING:
-    from ledfx.configuration.models import LedFxConfig
-    from ledfx.effects.audio import AudioAnalysisSource
-
-_LOGGER = logging.getLogger(__name__)
+import ipaddress
+from collections.abc import Mapping
 
 DEFAULT_PORT = 1704
 DEFAULT_CLIENT_NAME = "LedFx"
 
 # Device names in the audio device list are "SNAPCAST: <server id>"
-DEVICE_PREFIX = "SNAPCAST:"
 HOSTAPI_NAME = "SNAPCAST"
 
 
-def validate_snapcast_host(host: object) -> tuple[bool, str]:
-    """Validate a snapserver hostname or IP address.
+def _is_ipv6(host: str) -> bool:
+    try:
+        ipaddress.IPv6Address(host)
+    except ValueError:
+        return False
+    return True
 
-    Returns:
-        (True, "")            — host is valid
-        (False, reason_str)   — host is invalid, reason describes why
-    """
-    if not isinstance(host, str):
-        return False, "host must be a string"
+
+def checked_host(host: str) -> str:
+    """host as LedFx connects to it: without spaces around it, or the [] that a
+    URL puts around an IPv6 address. Raises ValueError, whose text is for the
+    user, when it can't be a snapserver's host."""
+    host = host.strip()
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1]
     if not host:
-        return False, "host must not be empty"
+        raise ValueError("host must not be empty")
     if "://" in host:
-        return False, "host must be a hostname or IP address, not a URL"
+        raise ValueError("host must be a hostname or IP address, not a URL")
     if any(ch.isspace() for ch in host) or "\x00" in host or "/" in host:
-        return False, "host contains invalid characters"
-    return True, ""
+        raise ValueError("host contains invalid characters")
+    if ":" in host and not _is_ipv6(host):
+        raise ValueError("host must not contain a port; set it as port")
+    return host
+
+
+def checked_client_name(client_name: str) -> str:
+    """client_name without spaces around it. Raises ValueError when nothing is
+    left."""
+    client_name = client_name.strip()
+    if not client_name:
+        raise ValueError("client_name must be a non-empty string")
+    return client_name
 
 
 def validate_snapcast_port(port: object) -> tuple[bool, str]:
@@ -42,99 +51,6 @@ def validate_snapcast_port(port: object) -> tuple[bool, str]:
     if not 1 <= port <= 65535:
         return False, f"port {port} is out of range (1-65535)"
     return True, ""
-
-
-def is_always_on(
-    device_idx: object,
-    query_devices: Callable[[], Sequence[Mapping[str, object]]],
-    query_hostapis: Callable[[], Sequence[Mapping[str, object]]],
-) -> bool:
-    """Check if the audio device at device_idx is a Snapcast device."""
-    if not isinstance(device_idx, int) or device_idx < 0:
-        return False
-    try:
-        devices = query_devices()
-        hostapis = query_hostapis()
-        if device_idx >= len(devices):
-            return False
-        hostapi_index = devices[device_idx].get("hostapi")
-        if not isinstance(hostapi_index, int) or not 0 <= hostapi_index < len(hostapis):
-            return False
-        return hostapis[hostapi_index].get("name") == HOSTAPI_NAME
-    except Exception as exc:  # noqa: BLE001
-        _LOGGER.debug(
-            "is_always_on: exception checking device %s: %s",
-            device_idx,
-            exc,
-        )
-        return False
-
-
-class _LedFx(Protocol):
-    """Core state needed by Snapcast's always-on startup helper."""
-
-    @property
-    def config(self) -> "LedFxConfig": ...
-
-    audio: "AudioAnalysisSource | None"
-
-
-def eager_start(ledfx: _LedFx) -> None:
-    """Start the audio subsystem immediately when snapcast_always_on is
-    enabled and the configured audio device is a Snapcast source.
-
-    A normal snapclient stays connected permanently, so with always-on LedFx
-    remains visible in the server's client list even when no audio-reactive
-    effect is running.
-    """
-    config = ledfx.config
-    if not config.snapcast_always_on:
-        return
-
-    audio_config = config.audio.model_dump()
-    device_idx = config.audio.audio_device
-    device_name = config.audio.audio_device_name
-
-    # Lazy import to break circular dependency:
-    # audio.py → snapcast/config.py → audio.py
-    from ledfx.effects.audio import (
-        SNAPCAST_SERVERS,
-        AudioAnalysisSource,
-        AudioInputSource,
-    )
-
-    if device_name.startswith(DEVICE_PREFIX):
-        # If the selected server has been removed, starting audio would make
-        # the index validator fall back to a local device and overwrite the
-        # user's selection.  Leave the config alone; activation reports the
-        # missing source instead.
-        server_id = device_name[len(DEVICE_PREFIX) :].strip()
-        if server_id not in SNAPCAST_SERVERS:
-            _LOGGER.info(
-                "Snapcast always-on: selected server %r is not configured, "
-                "not starting audio",
-                server_id,
-            )
-            return
-    elif not is_always_on(
-        device_idx,
-        AudioInputSource.query_devices,
-        AudioInputSource.query_hostapis,
-    ):
-        return
-
-    _LOGGER.info(
-        "Snapcast always-on: eagerly starting audio (device %s, name=%r)",
-        device_idx,
-        device_name,
-    )
-
-    existing_audio = ledfx.audio
-    if existing_audio is not None:
-        existing_audio.update_config(audio_config)
-        return
-
-    ledfx.audio = AudioAnalysisSource(ledfx, audio_config)
 
 
 def build_server_config(
@@ -158,12 +74,12 @@ def build_server_config(
 
     if "host" in data:
         host = data["host"]
-        if isinstance(host, str):
-            host = host.strip()
-        valid, reason = validate_snapcast_host(host)
-        if not valid:
-            return None, reason
-        entry["host"] = host
+        if not isinstance(host, str):
+            return None, "host must be a string"
+        try:
+            entry["host"] = checked_host(host)
+        except ValueError as err:
+            return None, str(err)
 
     if "port" in data:
         valid, reason = validate_snapcast_port(data["port"])
@@ -173,8 +89,11 @@ def build_server_config(
 
     if "client_name" in data:
         client_name = data["client_name"]
-        if not isinstance(client_name, str) or not client_name.strip():
+        if not isinstance(client_name, str):
             return None, "client_name must be a non-empty string"
-        entry["client_name"] = client_name.strip()
+        try:
+            entry["client_name"] = checked_client_name(client_name)
+        except ValueError as err:
+            return None, str(err)
 
     return entry, ""

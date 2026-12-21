@@ -2,7 +2,7 @@
 
 The core owns one AudioService, and the service owns the one audio source.
 It creates the source when something first subscribes (an audio effect,
-the silence scene) or when Sendspin's always-on wants the stream open, and
+the silence scene) or when Sendspin's or Snapcast's always-on wants it, and
 keeps it for the life of LedFx. Nothing else creates a source.
 
 Effects subscribe through the service and read the audio state through
@@ -37,7 +37,10 @@ from ledfx.effects.audio import (
     SENDSPIN_ONLY,
     AudioAnalysisSource,
     AudioInputSource,
+    NetworkSourceKind,
     SilenceObserver,
+    is_snapcast_device,
+    network_device_name,
 )
 from ledfx.errors import Invalid, ensure_writable
 from ledfx.events import AudioDeviceListChangedEvent
@@ -164,8 +167,8 @@ class AudioService:
 
     def apply_audio_config(self, audio: AudioConfig) -> None:
         """The API stored a new audio config: the source, if there is one,
-        takes it, and Sendspin's always-on is checked again, as the device
-        may now be a Sendspin server. Loop only.
+        takes it, and Sendspin's and Snapcast's always-on are checked again, as
+        the device may now be one of their servers. Loop only.
 
         It stores the config the API accepted again, under the audio config
         lock: a write-back from an older stream change may have landed over
@@ -175,6 +178,7 @@ class AudioService:
         if source is not None:
             source.update_config_in_turn(handed)
         self.reconcile_sendspin_always_on()
+        self.reconcile_snapcast_always_on()
 
     def apply_melbanks_config(self, melbanks: MelbanksConfig) -> None:
         """The API stored new melbank settings: the source's melbanks are
@@ -199,12 +203,28 @@ class AudioService:
             if source is not None:
                 source.release_unused_stream()
             return
-        if not self._sendspin_device_chosen(config.audio):
+        if self._sendspin_device_chosen(config.audio):
+            self._start_for_always_on("Sendspin")
+
+    def reconcile_snapcast_always_on(self) -> None:
+        """The same for Snapcast's always-on, while a Snapcast server is the
+        chosen device. Loop only."""
+        config = self._core.config
+        if SENDSPIN_ONLY or not is_snapcast_device(config.audio.audio_device_name):
             return
+        if config.snapcast_always_on:
+            self._start_for_always_on("Snapcast")
+        elif self._source is not None:
+            self._source.release_unused_stream()
+
+    def _start_for_always_on(self, kind: NetworkSourceKind) -> None:
+        """Start the source, or hand it the config again, and open its stream."""
+        audio = self._core.config.audio
         _LOGGER.info(
-            "Sendspin always-on: starting audio (device %s, name=%r)",
-            config.audio.audio_device,
-            config.audio.audio_device_name,
+            "%s always-on: starting audio (device %s, name=%r)",
+            kind,
+            audio.audio_device,
+            audio.audio_device_name,
         )
         source = self._source
         try:
@@ -213,7 +233,7 @@ class AudioService:
             else:
                 source.update_config_in_turn(self._hand_over_audio_config())
         except Exception as exc:  # noqa: BLE001 - startup goes on without it
-            _LOGGER.warning("Sendspin always-on could not start audio: %s", exc)
+            _LOGGER.warning("%s always-on could not start audio: %s", kind, exc)
 
     @staticmethod
     def _sendspin_device_chosen(audio: AudioConfig) -> bool:
@@ -291,6 +311,7 @@ class AudioService:
             # Nothing has listened since start-up, so nothing would open the
             # stream until an audio effect starts.
             self.reconcile_sendspin_always_on()
+            self.reconcile_snapcast_always_on()
         self._core.config_store.request_save()
 
     @staticmethod
@@ -352,27 +373,37 @@ class AudioService:
         The stream opens again only if something still wants it: an effect
         listening, or Sendspin's always-on.
         """
-        source = self.source
-        if source is None or not self._uses_sendspin_server(server_id):
-            return
-        _LOGGER.info("Sendspin server '%s' changed; reopening its stream.", server_id)
-        source.reopen_stream()
+        self._restart_server_stream("Sendspin", server_id)
+
+    def restart_snapcast_stream(self, server_id: str) -> None:
+        """restart_sendspin_stream, for a Snapcast server."""
+        self._restart_server_stream("Snapcast", server_id)
 
     def close_sendspin_stream(self, server_id: str) -> None:
         """Close the stream if it uses this Sendspin server, which has been
         removed. Loop only."""
+        self._close_server_stream("Sendspin", server_id)
+
+    def close_snapcast_stream(self, server_id: str) -> None:
+        """close_sendspin_stream, for a Snapcast server."""
+        self._close_server_stream("Snapcast", server_id)
+
+    def _restart_server_stream(self, kind: NetworkSourceKind, server_id: str) -> None:
         source = self.source
-        if source is None or not self._uses_sendspin_server(server_id):
+        if source is None or not self._uses_server(kind, server_id):
             return
-        _LOGGER.info("Sendspin server '%s' removed; closing its stream.", server_id)
-        source.close_stream(self._sendspin_device_name(server_id))
+        _LOGGER.info("%s server '%s' changed; reopening its stream.", kind, server_id)
+        source.reopen_stream()
 
-    def _uses_sendspin_server(self, server_id: str) -> bool:
-        return self.active_device_name == self._sendspin_device_name(server_id)
+    def _close_server_stream(self, kind: NetworkSourceKind, server_id: str) -> None:
+        source = self.source
+        if source is None or not self._uses_server(kind, server_id):
+            return
+        _LOGGER.info("%s server '%s' removed; closing its stream.", kind, server_id)
+        source.close_stream(network_device_name(kind, server_id))
 
-    @staticmethod
-    def _sendspin_device_name(server_id: str) -> str:
-        return f"SENDSPIN: {server_id}"
+    def _uses_server(self, kind: NetworkSourceKind, server_id: str) -> bool:
+        return self.active_device_name == network_device_name(kind, server_id)
 
     @staticmethod
     def device_name(index: int) -> str:
