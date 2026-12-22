@@ -3,10 +3,9 @@ the loopback guard, with fake audio inputs, and with every search for devices on
 loopback, where it works and finds nothing. The default is the network."""
 
 import sys
+from ipaddress import IPv4Address
 
-import lifx.network
 import zeroconf.asyncio
-from lifx.network.address import SocketAddress
 from typing_extensions import override
 
 from tests.test_utilities import audio_input_guard, loopback_guard
@@ -22,12 +21,9 @@ class LoopbackZeroconf(zeroconf.asyncio.AsyncZeroconf):
         await super().async_update_interfaces(["127.0.0.1"])
 
 
-class LoopbackUdpTransport(lifx.network.UdpTransport):
-    """What a search for LIFX devices broadcasts with."""
-
-    @override
-    async def send(self, data: bytes, address: SocketAddress) -> None:
-        await super().send(data, ("127.0.0.1", address[1]))
+def on_loopback(question: object) -> list[tuple[IPv4Address | None, IPv4Address]]:
+    """Where a search asks by UDP."""
+    return [(None, IPv4Address("127.0.0.1"))]
 
 
 if __name__ == "__main__":
@@ -35,10 +31,11 @@ if __name__ == "__main__":
     audio_input_guard.install()
     # Before LedFx's modules import the names.
     zeroconf.asyncio.AsyncZeroconf = LoopbackZeroconf
-    lifx.network.UdpTransport = LoopbackUdpTransport
+    from ledfx import udp_search
     from ledfx.__main__ import main
     from ledfx.loop_thread import raise_off_the_loop
 
+    udp_search.destinations = on_loopback
     raise_off_the_loop()
 
     sys.exit(main())

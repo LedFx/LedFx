@@ -10,7 +10,6 @@ import pytest
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.integrations import IntegrationManager, Status, dmx_input
 from ledfx.integrations.dmx_input import (
-    MAX_ERRORS_IN_A_ROW,
     MAX_REPLIES_PER_SECOND,
     MAX_UNMAPPED_UNIVERSES,
     DMXInput,
@@ -18,6 +17,7 @@ from ledfx.integrations.dmx_input import (
     parse_artdmx,
 )
 from ledfx.trouble import TroubleCode
+from ledfx.udp_reading import MAX_ERRORS_IN_A_ROW
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.ports import port_of_its_own
 
@@ -197,23 +197,6 @@ async def test_reading_goes_on_after_a_packet_that_breaks_something(
                 artdmx(universe, bytes([1])), ("127.0.0.1", integration.config.port)
             )
     assert await channels_heard(integration, 1) == [1]
-
-
-async def test_only_errors_in_a_row_count(
-    core: MagicMock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    integration = running(core)
-    for universe in range(2):
-        fail_to_read(monkeypatch, core, times=MAX_ERRORS_IN_A_ROW - 1)
-        if universe == 0:
-            await integration.activate()
-            assert await settled(integration) == Status.CONNECTED
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as desk:
-            desk.sendto(
-                artdmx(universe, bytes([1])), ("127.0.0.1", integration.config.port)
-            )
-        assert await channels_heard(integration, universe) == [1]
-    assert integration.trouble is None
 
 
 async def test_an_error_that_asyncio_does_not_raise_counts_too(

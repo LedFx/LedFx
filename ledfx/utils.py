@@ -201,6 +201,24 @@ def subnet_broadcast(address: str, netmask: str | None) -> str | None:
     return str(network.broadcast_address)
 
 
+def own_networks() -> list[ipaddress.IPv4Interface]:
+    """This computer's own address on each IPv4 network it is on. Not those
+    without a broadcast address: loopback and point-to-point links."""
+    try:
+        interfaces = psutil.net_if_addrs()
+    except (OSError, RuntimeError) as e:  # psutil raises RuntimeError on Windows
+        _LOGGER.warning("Unable to list this computer's networks: %s", e)
+        return []
+    return [
+        ipaddress.IPv4Interface(f"{address.address}/{address.netmask}")
+        for addresses in interfaces.values()
+        for address in addresses
+        if address.family == socket.AF_INET
+        and address.ptp is None
+        and subnet_broadcast(address.address, address.netmask) is not None
+    ]
+
+
 # Seconds to wait for a WLED's JSON API: an ESP8266 on a busy network can
 # take over a second to answer.
 WLED_INFO_TIMEOUT_S = 3.0
