@@ -4,6 +4,8 @@ what becomes of the clean-up in Home Assistant when that connection fails.
 paho's own client talks to a stand-in broker on loopback."""
 
 import asyncio
+import socket
+import threading
 import time
 from collections.abc import AsyncIterator, Callable
 
@@ -166,6 +168,42 @@ async def test_a_clean_up_that_is_cancelled_leaves_no_client(
     assert integration._mqtt._current is None
     broker.answers.set()
     await _until(lambda: not broker.has_connections())
+
+
+async def test_a_stopped_client_sends_nothing_more(
+    broker: LoopbackBroker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It may be opening a connection as it stops, with a clean-up that the
+    broker has not confirmed. Sent then, that would take away what a new
+    integration has announced."""
+    monkeypatch.setattr(mqtt_module, "CONFIRM_TIMEOUT", 2)  # paho waits one first
+    integration = _integration("mqtt_hass", broker)
+    integration._mqtt.has_connected = True
+    opening, may_open = threading.Event(), threading.Event()
+    open_connection = socket.create_connection
+
+    def open_later(
+        address: tuple[str, int], timeout: float, source_address: tuple[str, int]
+    ) -> socket.socket:
+        if broker.connections_seen:
+            opening.set()
+            may_open.wait(5)
+        return open_connection(address, timeout, source_address)
+
+    monkeypatch.setattr(socket, "create_connection", open_later)
+    broker.drops_at_message = 1
+    deleting = asyncio.create_task(integration.on_delete())
+    await _until(opening.is_set)
+    broker.published_topics.clear()
+    await _until(lambda: integration._mqtt._current is None)
+    await asyncio.sleep(0.05)  # it is told so on a thread of its own
+
+    may_open.set()
+    await _until(lambda: broker.connections_seen == 2)
+    await _until(lambda: not broker.has_connections())
+    await deleting
+
+    assert broker.published_topics == []
 
 
 async def test_a_clean_up_is_sent_again_after_a_lost_connection(

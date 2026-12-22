@@ -1,10 +1,12 @@
 import asyncio
+import contextlib
 import logging
 import os
+import socket
 import ssl
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Annotated, NamedTuple
+from typing import TYPE_CHECKING, Annotated, NamedTuple
 
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import MQTTErrorCode
@@ -34,6 +36,9 @@ from ledfx.loop_thread import (
 )
 from ledfx.trouble import TroubleCode
 from ledfx.utilities.security_utils import host_for_people
+
+if TYPE_CHECKING:
+    from paho.mqtt.client import SocketLike  # paho declares it for checkers only
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -560,12 +565,21 @@ def _start_stopping(
     return start_on_a_daemon_thread(loop, stop, "mqtt-stop")
 
 
+def _hang_up(client: mqtt.Client, userdata: object, sock: "SocketLike") -> None:
+    """paho network thread: end a connection that was just opened."""
+    if isinstance(sock, socket.socket):
+        with contextlib.suppress(OSError):  # the broker has ended it already
+            sock.shutdown(socket.SHUT_RDWR)
+
+
 def _disconnect_and_stop(client: mqtt.Client) -> None:
     """Blocks until paho's network thread ends.
 
     A connection paho was still opening when disconnect() ran can finish
-    before the thread ends, and paho then sends CONNECT on a socket
-    nothing will close: it is closed once the thread has ended."""
+    before the thread ends. Paho would then use it, and send again what the
+    broker has not confirmed, until it has: so paho finds it hung up. Nothing
+    but this closes it, once the thread has ended."""
+    client.on_socket_open = _hang_up
     client.disconnect()
     client.loop_stop()
     socket_opened_meanwhile = client.socket()
