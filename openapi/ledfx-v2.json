@@ -6896,6 +6896,11 @@
       },
       "DeviceSchema": {
         "properties": {
+          "discoverable": {
+            "description": "Whether LedFx can search for these devices, with POST /discovery/{type}.",
+            "title": "Discoverable",
+            "type": "boolean"
+          },
           "kind": {
             "const": "device",
             "title": "Kind",
@@ -6927,7 +6932,8 @@
           "kind",
           "type",
           "name",
-          "secret"
+          "secret",
+          "discoverable"
         ],
         "title": "DeviceSchema",
         "type": "object"
