@@ -1,7 +1,11 @@
 """The MQTT integrations over TLS: both settings, both kinds (#2658)."""
 
 import asyncio
+import os
+import socket
 import ssl
+import struct
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -167,6 +171,33 @@ async def test_a_broker_that_stops_is_not_blamed_on_its_certificate(
 
 
 @both_kinds
+@pytest.mark.parametrize("resets", [True, False])
+async def test_a_broker_without_tls_ends_the_connection(
+    kind: str, resets: bool
+) -> None:
+    async def end(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        await reader.read(4096)
+        if resets:  # closing without a linger time sends a reset
+            writer.get_extra_info("socket").setsockopt(
+                socket.SOL_SOCKET,
+                socket.SO_LINGER,
+                struct.pack("hh" if os.name == "nt" else "ii", 1, 0),
+            )
+        writer.close()
+
+    server = await asyncio.start_server(end, "127.0.0.1", 0)
+    integration = _integration(kind, server.sockets[0].getsockname()[1])
+    await integration.activate()
+    await _until(lambda: integration.trouble is not None)
+    trouble = integration.trouble
+    assert trouble is not None
+    assert trouble.reason == "The MQTT broker at 127.0.0.1 did not accept TLS"
+    assert trouble.code == TroubleCode.SETTINGS
+    await integration.deactivate_and_wait()
+    server.close()
+
+
+@both_kinds
 async def test_a_certificate_from_an_authority_this_computer_does_not_trust(
     kind: str, tmp_path: Path
 ) -> None:
@@ -252,6 +283,67 @@ async def test_an_authority_file_that_cannot_be_used_gives_up(
     broker.stop()
 
 
+class _SlowFirstLoad:
+    """The first load of the trusted authorities waits for go_on. It ends in
+    error, if there is one."""
+
+    def __init__(
+        self, monkeypatch: pytest.MonkeyPatch, error: Exception | None = None
+    ) -> None:
+        self.started = threading.Event()
+        self.go_on = threading.Event()
+        self._error = error
+        self._load = mqtt_module._tls_context
+        monkeypatch.setattr(mqtt_module, "_tls_context", self._slowly)
+
+    def _slowly(self, settings: mqtt_module.TlsSettings) -> ssl.SSLContext:
+        if not self.started.is_set():
+            self.started.set()
+            self.go_on.wait(5)
+            if self._error is not None:
+                raise self._error
+        return self._load(settings)
+
+
+@both_kinds
+async def test_switched_off_while_the_authorities_load(
+    kind: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """They load off the loop, and it opens no connection afterwards."""
+    first_load = _SlowFirstLoad(monkeypatch)
+    broker = await _tls_broker(tmp_path)
+    authority = str(certificates.authority_file(tmp_path))
+    integration = _integration(kind, broker.port, ca_certificate=authority)
+    await integration.activate()
+    await _until(first_load.started.is_set)
+    await integration.deactivate_and_wait()
+    first_load.go_on.set()
+    await asyncio.sleep(0.3)
+    assert broker.connections_seen == 0
+    assert (integration.status, integration.trouble) == (Status.DISCONNECTED, None)
+    broker.stop()
+
+
+@both_kinds
+async def test_an_older_load_that_fails_does_not_count(
+    kind: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first_load = _SlowFirstLoad(monkeypatch, mqtt_module.TlsSettingsError("too late"))
+    broker = await _tls_broker(tmp_path)
+    authority = str(certificates.authority_file(tmp_path))
+    integration = _integration(kind, broker.port, ca_certificate=authority)
+    await integration.activate()
+    await _until(first_load.started.is_set)
+    await integration.deactivate_and_wait()
+    await integration.activate()
+    await _until(lambda: integration.status == Status.CONNECTED)
+    first_load.go_on.set()
+    await asyncio.sleep(0.3)
+    assert (integration.status, integration.trouble) == (Status.CONNECTED, None)
+    await integration.deactivate_and_wait()
+    broker.stop()
+
+
 async def test_home_assistant_cleans_up_over_tls(tmp_path: Path) -> None:
     broker = await _tls_broker(tmp_path)
     integration = _integration(
@@ -263,10 +355,11 @@ async def test_home_assistant_cleans_up_over_tls(tmp_path: Path) -> None:
     await integration.activate()
     await _until(lambda: integration.status == Status.CONNECTED)
     await integration.deactivate_and_wait()
+    broker.published_topics.clear()  # what it announced
     await integration.on_delete()
     assert broker.connections_seen == 2
     prefix = integration.config.topic
-    assert {
+    cleared = {
         f"{prefix}/{name}/config"
         for name in (
             "light/ledfxscene",
@@ -278,8 +371,8 @@ async def test_home_assistant_cleans_up_over_tls(tmp_path: Path) -> None:
             "sensor/ledfxpixelsensor",
             "switch/ledfxplay",
         )
-    } <= set(broker.published_topics)
-    assert f"{prefix}/switch/ledfxplay/state" in broker.published_topics
+    } | {f"{prefix}/switch/ledfxplay/state"}
+    await _until(lambda: cleared <= set(broker.published_topics))
     broker.stop()
 
 

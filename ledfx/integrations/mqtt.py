@@ -94,7 +94,7 @@ def _tls_context(settings: TlsSettings) -> ssl.SSLContext:
 
 
 def tls_failure_reason(
-    shown_host: str, error: ssl.SSLError, own_authority: bool
+    shown_host: str, error: ssl.SSLError | ConnectionResetError, own_authority: bool
 ) -> str:
     """A sentence for people about a connection whose TLS handshake failed.
     own_authority: whether the certificate is checked against a certificate
@@ -138,9 +138,9 @@ class StartedClient:
         # Whether the broker's certificate is checked against a certificate
         # authority in the settings, rather than against this computer's.
         self.own_authority = own_authority
-        # The error of the latest attempt to connect that failed in TLS: paho
+        # The error of the latest attempt to connect, if it failed in TLS: paho
         # says only that an attempt reached no broker (on_connect_fail).
-        self.tls_failure: ssl.SSLError | None = None
+        self.tls_failure: ssl.SSLError | ConnectionResetError | None = None
         # The generation it was started in: current until the next start
         # or stop.
         self.generation = generation
@@ -255,7 +255,17 @@ class MqttClient:
             return None
         # In paho's look-up, it would end paho's thread.
         check_host_name(host)
-        context = _tls_context(tls) if tls is not None and tls.enabled else None
+        context = None
+        if tls is not None and tls.enabled:
+            this_start = self._clients.current()
+            try:
+                # It reads files, and on Windows the system's certificates.
+                context = await asyncio.to_thread(_tls_context, tls)
+            except TlsSettingsError:
+                if this_start.is_current():
+                    raise
+            if not this_start.is_current():
+                return None
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
         client.on_connect = self.on_connect
         client.on_connect_fail = self.on_connect_fail
@@ -273,7 +283,8 @@ class MqttClient:
             own_authority=tls is not None and bool(tls.ca_certificate.strip()),
         )
         self._current = started
-        _keep_tls_failure(client, started)
+        if context is not None:
+            _keep_tls_failure(client, started)
         client.connect_async(host, port, 60)
         client.loop_start()
         return started
@@ -422,14 +433,15 @@ class MqttClient:
 
 def _keep_tls_failure(client: mqtt.Client, started: StartedClient) -> None:
     """Have paho keep the error of a TLS handshake that failed while it
-    reconnected, before it reports only that it reached no broker."""
+    reconnected, before it reports only that it reached no broker. A broker
+    without TLS may just end the connection."""
     reconnect = client.reconnect
 
     def reconnect_keeping_tls_failure() -> MQTTErrorCode:
         started.tls_failure = None
         try:
             return reconnect()
-        except ssl.SSLError as error:
+        except (ssl.SSLError, ConnectionResetError) as error:
             started.tls_failure = error
             raise
 
