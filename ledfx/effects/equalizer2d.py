@@ -362,13 +362,15 @@ class Equalizer2d(Twod, GradientEffect):
         for i in range(self.bands):
             band_start, band_end = self.bandsx[i]
             volume_scaled = int(self.r_height * self.volumes[i])
+            if volume_scaled == 0:
+                continue
             if self.center:
                 # Calculate dimensions for the centered rectangle
                 bottom = self.half_height - volume_scaled // 2
                 top = self.half_height + volume_scaled // 2
             else:
                 # Dimensions for the bottom to top rectangle
-                bottom = (self.r_height - 1) - volume_scaled
+                bottom = self.r_height - volume_scaled
                 top = self.r_height - 1
 
             self.m_draw.rectangle(
@@ -385,17 +387,16 @@ class Equalizer2d(Twod, GradientEffect):
         for i in range(self.bands):
             band_start, band_end = self.bandsx[i]
             volume_scaled = int(self.r_height * self.volumes[i])
+            if volume_scaled == 0:
+                continue
 
             if self.center:
                 half_vol = volume_scaled // 2
                 bottom = max(self.half_height - half_vol, 0)
                 top = min(self.half_height + half_vol, self.r_height - 1)
             else:
-                bottom = max((self.r_height - 1) - volume_scaled, 0)
+                bottom = self.r_height - volume_scaled
                 top = self.r_height - 1
-
-            if top < bottom:
-                continue
 
             rows = np.arange(bottom, top + 1)
 
@@ -409,7 +410,7 @@ class Equalizer2d(Twod, GradientEffect):
                 )
             else:
                 if self.power_gradient == "Stretch":
-                    norm = max(volume_scaled, 1)
+                    norm = max(volume_scaled - 1, 1)
                 else:
                     norm = max(self.r_height - 1, 1)
                 grad_positions = (self.r_height - 1 - rows).astype(np.float32) / norm

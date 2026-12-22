@@ -13,14 +13,20 @@ from ledfx.api.v2.core.component_schemas import (
     summary_and_description,
 )
 from ledfx.api.v2.core.live import LiveMessages, message_type
-from ledfx.api.v2.models.live import ClientMessage, Hello, Refused, ServerMessage
+from ledfx.api.v2.models.live import (
+    BinaryMessage,
+    ClientMessage,
+    Hello,
+    Refused,
+    ServerMessage,
+)
 from ledfx.configuration.jsonshape import as_dict
 from ledfx.configuration.schema import strip_backend_keys
 
 ASYNCAPI_VERSION = "3.1.0"
 _CHANNEL = {"$ref": "#/channels/websocket"}
 
-Message = type[ClientMessage] | type[ServerMessage]
+Message = type[ClientMessage] | type[ServerMessage] | BinaryMessage
 
 
 def build_asyncapi(messages: LiveMessages, *, version: str) -> dict[str, object]:
@@ -35,7 +41,7 @@ def build_asyncapi(messages: LiveMessages, *, version: str) -> dict[str, object]
         }
     }
     taken: list[type[ClientMessage]] = []
-    sent: list[type[ServerMessage]] = [Hello, Refused]
+    sent: list[type[ServerMessage] | BinaryMessage] = [Hello, Refused]
     for handler in messages.handlers:
         name, tags = handler.message_type, [{"name": handler.spec.tag}]
         answers: list[type[ServerMessage]] = []
@@ -64,7 +70,11 @@ def build_asyncapi(messages: LiveMessages, *, version: str) -> dict[str, object]
 
     inputs: list[SchemaInput] = [
         *((m.__name__, "validation", TypeAdapter[object](m)) for m in taken),
-        *((m.__name__, "serialization", TypeAdapter[object](m)) for m in sent),
+        *(
+            (m.__name__, "serialization", TypeAdapter[object](m))
+            for m in sent
+            if not isinstance(m, BinaryMessage)
+        ),
     ]
     _, components = component_schemas(inputs)
     every_message: list[Message] = [*taken, *sent]
@@ -83,29 +93,48 @@ def build_asyncapi(messages: LiveMessages, *, version: str) -> dict[str, object]
             "websocket": {
                 "address": f"{V2_PREFIX}/websocket",
                 "messages": {
-                    model.__name__: {"$ref": f"#/components/messages/{model.__name__}"}
-                    for model in every_message
+                    _key(message): {"$ref": f"#/components/messages/{_key(message)}"}
+                    for message in every_message
                 },
             }
         },
         "operations": operations,
         "components": {
-            "messages": {model.__name__: _message(model) for model in every_message},
+            "messages": {
+                _key(message): _described(message) for message in every_message
+            },
             "schemas": components,
         },
     }
     return as_dict(strip_backend_keys(document))
 
 
-def _message(model: Message) -> dict[str, object]:
+def _key(message: Message) -> str:
+    """The name of a message in the document's maps."""
+    if isinstance(message, BinaryMessage):
+        return message.name
+    return message.__name__
+
+
+def _described(message: Message) -> dict[str, object]:
+    if isinstance(message, BinaryMessage):
+        return {
+            "name": message.name,
+            "contentType": "application/octet-stream",
+            "summary": message.summary,
+            "description": message.description,
+            "payload": {"type": "string", "format": "binary"},
+            "x-ledfx-binary-kind": message.kind,
+        }
     return {
-        "name": message_type(model),
-        **summary_and_description(model),
-        "payload": {"$ref": COMPONENT_REF.format(model=model.__name__)},
+        "name": message_type(message),
+        **summary_and_description(message),
+        "payload": {"$ref": COMPONENT_REF.format(model=message.__name__)},
     }
 
 
-def _refs(models: Sequence[Message]) -> list[dict[str, str]]:
+def _refs(messages: Sequence[Message]) -> list[dict[str, str]]:
     return [
-        {"$ref": f"#/channels/websocket/messages/{model.__name__}"} for model in models
+        {"$ref": f"#/channels/websocket/messages/{_key(message)}"}
+        for message in messages
     ]

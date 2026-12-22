@@ -137,11 +137,26 @@ def test_every_message_of_the_table_is_in_it(document: Document) -> None:
     }
     messages = as_dict(as_dict(document["components"])["messages"])
     names = [as_dict(message)["name"] for message in messages.values()]
-    assert set(names) == handled | {"hello", "ok", "error", "changes"}
+    assert set(names) == handled | {
+        "hello",
+        "ok",
+        "error",
+        "changes",
+        "PreviewFrame",
+        "virtual_diagnostics",
+    }
     assert len(names) == len(set(names))
     websocket = as_dict(as_dict(document["channels"])["websocket"])
     assert websocket["address"] == "/api/v2/websocket"
     assert set(as_dict(websocket["messages"])) == set(messages)
+
+
+def test_a_binary_message_says_its_layout(document: Document) -> None:
+    messages = as_dict(as_dict(document["components"])["messages"])
+    frame = as_dict(messages["PreviewFrame"])
+    assert frame["contentType"] == "application/octet-stream"
+    assert frame["x-ledfx-binary-kind"] == 1
+    assert "8-11: the id" in str(frame["description"])
 
 
 def test_every_message_has_a_summary_that_is_a_sentence(document: Document) -> None:
@@ -171,7 +186,8 @@ def test_its_schemas_are_draft_7(document: Document) -> None:
     components = as_dict(as_dict(document["components"])["schemas"])
     for name, component in components.items():
         for schema in _schemas(component):
-            assert set(schema) <= DRAFT_7, name
+            ours = {key for key in schema if key.startswith("x-ledfx-")}
+            assert set(schema) - ours <= DRAFT_7, name
             if "$ref" in schema:  # draft 7 ignores what stands beside it
                 assert set(schema) - {"$ref"} <= SAYS_NOTHING_NEW, name
 

@@ -17,7 +17,6 @@ import pytest
 from PIL import Image, ImageEnhance, ImageFile
 
 import ledfx.utils
-from ledfx.configuration.models import VirtualConfig
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.gifplayer import GifPlayer
 from ledfx.effects.imagespin import Imagespin
@@ -29,23 +28,13 @@ from tests.test_utilities.loop_in_thread import (
     LoopInThread,
     loop_running_in_another_thread,
 )
+from tests.test_utilities.matrix import MatrixVirtual
 
 RED = (255, 0, 0)
 BLUE = (0, 0, 255)
 SLATE = (12, 34, 56)
 
 ImageEffect = GifPlayer | Imagespin | Keybeat2d
-
-
-class MatrixVirtual:
-    """What a matrix effect reads from the virtual it runs on."""
-
-    def __init__(self, rows: int, columns: int) -> None:
-        self.id = "matrix"
-        self.name = "matrix"
-        self.is_device = False
-        self.config = VirtualConfig.model_validate({"name": "matrix", "rows": rows})
-        self.effective_pixel_count = rows * columns
 
 
 class ImageOpens:
@@ -201,6 +190,23 @@ def _imagespin(location: str) -> Callable[[MagicMock], ImageEffect]:
         return Imagespin(ledfx, {"image_source": location, "min_size": 1.0})
 
     return make
+
+
+class Remakes:
+    """The frames the effects have made again from an image they already
+    hold, each held back until the test releases them."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.release = threading.Event()
+        remake = image_asset.remake_frames
+
+        def remake_once_released(
+            encoded: bytes, is_fallback: bool, frame_recipe: FrameRecipe | None
+        ) -> LoadedImage:
+            assert self.release.wait(timeout=5), "the test never released the frames"
+            return remake(encoded, is_fallback, frame_recipe)
+
+        monkeypatch.setattr(image_asset, "remake_frames", remake_once_released)
 
 
 def _keybeat2d(
@@ -496,11 +502,106 @@ def test_keybeat2d_brightens_its_frames_in_the_executor(
 
     rendering.frame_once_it_shows(effect, RED)
 
-    assert brightened_on
+    _assert_in_the_executor(brightened_on, rendering)
+
+
+def _assert_in_the_executor(threads: list[int], rendering: Rendering) -> None:
+    assert threads
     render_thread = threading.get_ident()
     loop_thread = rendering.running.thread.ident
-    for thread in brightened_on:
+    for thread in threads:
         assert thread not in (render_thread, loop_thread)
+
+
+def _frames_after_new_rows(rendering: Rendering, effect: ImageEffect) -> np.ndarray:
+    """What the effect draws on a matrix of other rows, once it has the
+    frames for it."""
+    before = effect.loaded
+    rendering.change_matrix(effect, rows=4)
+    rendering.frame(effect)  # asks for them
+    _wait_until(lambda: effect.loaded is not before)
+    return rendering.frame(effect)
+
+
+@pytest.mark.parametrize("kind", EFFECTS)
+def test_the_image_is_decoded_in_the_executor(
+    kind: str, rendering: Rendering, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    decoded_on: list[int] = []
+    decode = ImageFile.ImageFile.load
+
+    def record_and_decode(self: ImageFile.ImageFile) -> object:
+        decoded_on.append(threading.get_ident())
+        return decode(self)
+
+    monkeypatch.setattr(ImageFile.ImageFile, "load", record_and_decode)
+    effect = rendering.start(EFFECTS[kind]("red.gif"))
+    rendering.frame_once_it_shows(effect, RED)
+
+    assert _shows(_frames_after_new_rows(rendering, effect), RED)
+
+    _assert_in_the_executor(decoded_on, rendering)
+
+
+@pytest.mark.parametrize("kind", ["gifplayer", "keybeat2d"])
+def test_a_gif_is_resized_in_the_executor(
+    kind: str, rendering: Rendering, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    resized_on: list[int] = []
+    resize = Image.Image.resize
+
+    def record_and_resize(
+        self: Image.Image,
+        size: tuple[int, int],
+        resample: int | None = None,
+        box: tuple[float, float, float, float] | None = None,
+        reducing_gap: float | None = None,
+    ) -> Image.Image:
+        resized_on.append(threading.get_ident())
+        return resize(self, size, resample, box, reducing_gap)
+
+    monkeypatch.setattr(Image.Image, "resize", record_and_resize)
+    effect = rendering.start(EFFECTS[kind]("red.gif"))
+    rendering.frame_once_it_shows(effect, RED)
+
+    assert np.all(_frames_after_new_rows(rendering, effect) == RED)
+
+    _assert_in_the_executor(resized_on, rendering)
+
+
+@pytest.mark.parametrize("kind", EFFECTS)
+def test_the_last_frames_stay_until_a_new_matrix_has_its_own(
+    kind: str, rendering: Rendering, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opens = ImageOpens(monkeypatch)
+    effect = rendering.start(EFFECTS[kind]("red.gif"))
+    rendering.frame_once_it_shows(effect, RED)
+    before = effect.loaded
+    remakes = Remakes(monkeypatch)
+
+    rendering.change_matrix(effect, rows=4)
+
+    assert _shows(rendering.frame(effect), RED)
+    assert effect.loaded is before
+    remakes.release.set()
+    _wait_until(lambda: effect.loaded is not before)
+    assert _shows(rendering.frame(effect), RED)
+    assert len(opens.threads) == 1  # from the image it had: nothing read again
+
+
+@pytest.mark.parametrize("kind", ["gifplayer", "keybeat2d"])
+def test_a_gif_keeps_playing_through_a_change_of_another_setting(
+    kind: str, rendering: Rendering
+) -> None:
+    effect = rendering.start(EFFECTS[kind]("red.gif"))
+    rendering.frame_once_it_shows(effect, RED)
+    assert effect.loaded is not None
+    frames = effect.loaded.frames
+
+    effect.update_config(OTHER_CHANGES[kind])
+
+    assert _shows(rendering.frame(effect), RED)
+    assert effect.loaded.frames is frames
 
 
 # Red as PIL's brightness enhancer leaves it at half and a quarter.
@@ -522,7 +623,64 @@ def test_keybeat2d_shows_its_frames_at_the_configured_brightness(
     rendering.frame_once_it_shows(effect, RED_AT_QUARTER_BRIGHTNESS)
 
 
-def _hear_lows(effect: ImageEffect, power: float) -> None:
+@pytest.mark.parametrize(
+    ("rotate", "lit_rows"), [(0, [4, 5]), (1, [2, 3]), (3, [4, 5])]
+)
+def test_keybeat2d_stretches_and_moves_along_the_matrix_however_it_is_turned(
+    rendering: Rendering, rotate: int, lit_rows: list[int]
+) -> None:
+    """The 4x4 GIF, twice as wide and half as high, a little off the middle.
+    A quarter turn turns the picture with it, so what is below ends up above."""
+
+    def make(ledfx: MagicMock) -> ImageEffect:
+        settings = {
+            "image_location": "red.gif",
+            "stretch_horizontal": 200,
+            "stretch_vertical": 50,
+            "center_vertical": 13,
+        }
+        return Keybeat2d(ledfx, settings)
+
+    effect = rendering.start(make)
+    rendering.change_matrix(effect, rotate=rotate)
+
+    picture = rendering.frame_once_it_shows(effect, RED).reshape(8, 8, 3)
+
+    lit = picture.any(axis=2)
+    assert np.flatnonzero(lit.any(axis=1)).tolist() == lit_rows
+    assert lit[lit_rows].all()
+
+
+def test_keybeat2d_centres_what_it_fits_to_the_matrix(rendering: Rendering) -> None:
+    def make(ledfx: MagicMock) -> ImageEffect:
+        settings = {
+            "image_location": "red.gif",
+            "force_fit": True,
+            "center_horizontal": 50,
+            "center_vertical": 50,
+        }
+        return Keybeat2d(ledfx, settings)
+
+    effect = rendering.start(make)
+
+    assert np.all(rendering.frame_once_it_shows(effect, RED) == RED)
+
+
+@pytest.mark.parametrize("kind", EFFECTS)
+def test_the_frames_for_the_last_matrix_are_closed(
+    kind: str, rendering: Rendering
+) -> None:
+    effect = rendering.start(EFFECTS[kind]("red.gif"))
+    rendering.frame_once_it_shows(effect, RED)
+    before = effect.loaded
+    assert before is not None and before.frames
+
+    _frames_after_new_rows(rendering, effect)
+
+    assert [_is_closed(frame) for frame in before.frames] == [True]
+
+
+def _hear_lows(effect: Imagespin, power: float) -> None:
     effect.audio_data_updated(SimpleNamespace(lows_power=lambda: power))
 
 
@@ -535,6 +693,7 @@ def test_image_comes_back_to_full_size_after_a_quiet_spell(
         return Imagespin(ledfx, {"image_source": "large.png"})
 
     effect = rendering.start(make)
+    assert isinstance(effect, Imagespin)
     rendering.frame_once_it_shows(effect, RED)
     _hear_lows(effect, 0.7)  # with the smallest size of 0.3: the whole matrix
     loud = rendering.frame(effect)
@@ -548,17 +707,18 @@ def test_image_comes_back_to_full_size_after_a_quiet_spell(
     np.testing.assert_array_equal(rendering.frame(effect), loud)
 
 
-def test_keybeat2d_fits_its_frames_to_a_matrix_with_new_rows(
-    rendering: Rendering, config_dir: Path
+@pytest.mark.parametrize("kind", ["gifplayer", "keybeat2d"])
+def test_a_gif_fits_its_frames_to_a_matrix_with_new_rows(
+    kind: str, rendering: Rendering, config_dir: Path
 ) -> None:
     _three_frame_gif(config_dir / "assets" / "frames.gif")
-    effect = rendering.start(_keybeat2d("frames.gif"))
-    assert isinstance(effect, Keybeat2d)
+    effect = rendering.start(EFFECTS[kind]("frames.gif"))
+    assert isinstance(effect, GifPlayer | Keybeat2d)
     rendering.frame_once_it_shows(effect, RED)
 
     rendering.change_matrix(effect, rows=4)
 
-    assert np.all(rendering.frame(effect) == RED)  # 16 columns of 4 rows, filled
+    _wait_until(lambda: np.all(rendering.frame(effect) == RED).item())
     assert [frame.size for frame in effect.frames] == [(16, 4)] * 3
 
 
@@ -581,4 +741,6 @@ def test_keybeat2d_keeps_its_stretch_on_a_turned_matrix(
 
     effect.set_init()
 
-    np.testing.assert_array_equal(rendering.frame(effect), turned)
+    for _ in range(3):  # were there new frames, they would come in between
+        np.testing.assert_array_equal(rendering.frame(effect), turned)
+        threading.Event().wait(0.05)

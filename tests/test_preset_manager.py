@@ -11,6 +11,7 @@ from ledfx.api import RestEndpoint
 from ledfx.api.preset_delete import PresetDeleteEndpoint
 from ledfx.api.presets import PresetsEndpoint
 from ledfx.api.virtual_presets import VirtualPresetsEndpoint
+from ledfx.color import LEDFX_COLORS
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Preset
 from ledfx.configuration.presets import configs_match
@@ -100,6 +101,17 @@ def test_matching_finds_the_first_preset_with_these_settings(
     assert users is not None
     assert (users.id, users.builtin) == ("mine", False)
     assert presets.matching("singleColor", {"color": "#654321"}) is None
+
+
+def test_a_preset_of_a_single_colour_shows_the_colour_it_is_named_after() -> None:
+    """Orange was yellow, so nobody could tell which of the two a light had."""
+    shown = {
+        preset_id: preset["config"]["color"]
+        for preset_id, preset in ledfx_presets["singleColor"].items()
+        if preset_id in LEDFX_COLORS
+    }
+    assert "orange" in shown
+    assert shown == {preset_id: LEDFX_COLORS[preset_id] for preset_id in shown}
 
 
 def test_every_built_in_preset_starts_with_the_settings_it_lists(

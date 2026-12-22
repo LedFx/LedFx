@@ -99,6 +99,7 @@ class Fire(AudioReactiveEffect, HSVEffect):
 
         np.multiply(pixels, 2, out=self.v)
 
+        # Heat has no upper limit; saturation and value end at 0 and 1.
         self.hsv_array[:, 0] = self.h
-        self.hsv_array[:, 1] = self.s
-        self.hsv_array[:, 2] = self.v
+        self.hsv_array[:, 1] = np.clip(self.s, 0, 1)
+        self.hsv_array[:, 2] = np.clip(self.v, 0, 1)

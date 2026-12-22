@@ -39,7 +39,7 @@ from ledfx.events import (
     VirtualRemovedEvent,
 )
 from ledfx.integrations import Integration
-from ledfx.integrations.mqtt import MqttClient
+from ledfx.integrations.mqtt import MqttClient, payload_text
 from ledfx.presets import ledfx_presets
 from ledfx.utilities.security_utils import host_for_people
 
@@ -320,11 +320,11 @@ class MQTT_HASS(Integration):
             "None" if selected is None else selected.name,
         )
 
-    def _chosen_scene_id(self, msg: mqtt.MQTTMessage, payload: object) -> str:
+    def _chosen_scene_id(self, choice: str, payload: object) -> str:
         """The id of the scene chosen in the selector: the one with that name,
         else the choice itself, which is an id when a script sends one. A
-        script may send either as a JSON string, in quotes."""
-        choice = msg.payload.decode("utf-8")
+        script may send either as a JSON string, in quotes: payload is then
+        what stands in them."""
         scene_id = self._ledfx.scenes.id_of_name(choice)
         if scene_id is None and isinstance(payload, str):
             choice = payload
@@ -743,10 +743,13 @@ class MQTT_HASS(Integration):
                 self._answer_after_a_wait(client)
             return
         segs = msg.topic.split("/")
+        text = payload_text(msg)
+        if text is None:
+            return
         try:
-            payload = json.loads(msg.payload)
+            payload = json.loads(text)
         except json.decoder.JSONDecodeError:
-            payload = msg.payload.decode("utf-8")
+            payload = text
 
         # React to SET commands
         if segs[3] != "set":
@@ -797,7 +800,7 @@ class MQTT_HASS(Integration):
         # React to Scene-Selector
         elif virtualid == "ledfxsceneselect":
             try:
-                self._ledfx.scenes.activate(self._chosen_scene_id(msg, payload))
+                self._ledfx.scenes.activate(self._chosen_scene_id(text, payload))
             except SafeMode:
                 _LOGGER.debug("Scene %s not activated: safe mode", payload)
 

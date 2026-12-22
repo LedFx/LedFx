@@ -21,7 +21,7 @@ from ledfx.api.v2.core.problem import (
     validation_errors,
     validation_problem,
 )
-from ledfx.api.v2.models.live import ClientMessage, ServerMessage
+from ledfx.api.v2.models.live import BinaryMessage, ClientMessage, ServerMessage
 from ledfx.configuration.fields import RUNTIME_CONTEXT
 
 LIVE_PACKAGE = "ledfx.api.v2.live"
@@ -36,7 +36,7 @@ class LiveSpec:
     handler: Handler
     tag: str
     # What LedFx sends later because of the message, besides the answer.
-    sends: tuple[type[ServerMessage], ...]
+    sends: tuple[type[ServerMessage] | BinaryMessage, ...]
 
 
 class LiveRouter:
@@ -52,7 +52,9 @@ class LiveRouter:
         self.tag = tag
         self.handlers: list[LiveSpec] = []
 
-    def on(self, *, sends: Sequence[type[ServerMessage]] = ()) -> Callable[[F], F]:
+    def on(
+        self, *, sends: Sequence[type[ServerMessage] | BinaryMessage] = ()
+    ) -> Callable[[F], F]:
         def decorator(fn: F) -> F:
             self.handlers.append(LiveSpec(fn, self.tag, tuple(sends)))
             return fn

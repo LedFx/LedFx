@@ -302,6 +302,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         self._frame_sender: FrameSender[OutputT] | None = None
         # When the sender last logged a send that failed with a bug.
         self._send_error_logged_at = float("-inf")
+        self._deleted = False  # see mark_deleted
         # Whether _prepare succeeded, so _connect may run.
         # Advanced by _prepare_again: what _prepare found out is out of
         # date (a new address).
@@ -881,8 +882,15 @@ class Device(BaseRegistry, Generic[OutputT]):
         return self.address
 
     def _announce_online_state(self) -> None:
-        """Tell the frontend the device's online state may have changed."""
-        self._context.events.fire_event(DevicesUpdatedEvent(self.id))
+        """Tell the frontend the device's online state may have changed,
+        unless the device is deleted."""
+        if not self._deleted:
+            self._context.events.fire_event(DevicesUpdatedEvent(self.id))
+
+    def mark_deleted(self) -> None:
+        """The device has left the registry: what its output still reports
+        while it closes is told to nobody. Loop only."""
+        self._deleted = True
 
     def _interrupt_open(self) -> None:
         """End an open in flight early, if it can be: a device whose
@@ -1575,6 +1583,7 @@ class DeviceManager(RegistryLoader[Device]):
         self._ledfx.preview_sampler.forget(True, id)
         super().destroy(id)
         if isinstance(device, Device):
+            device.mark_deleted()
             start_on_loop(self._ledfx.loop, shut_down(device))
 
     async def show_pattern(

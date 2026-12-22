@@ -98,9 +98,6 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
         self.last_sparkle = 0
 
     def config_updated(self, config):
-        self.background_color = np.array(
-            parse_color(self.config.background_color), dtype=float
-        )
         self.power_func = self.POWER_FUNCS_MAPPING[self.config.frequency_range]
         self.color_scan_cache = np.array(
             parse_color(self.config.color_scan), dtype=float
@@ -178,9 +175,7 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
             self.last_sparkle = self.now
 
         # this is the real render pass
-        self.pixels[0 : self.pixel_count] = (
-            self.background_color * self.config.background_brightness
-        )
+        self.pixels[0 : self.pixel_count] = 0  # get_pixels adds the background
         self.pixels[
             pixel_pos : min(pixel_pos + scan_width_pixels, self.pixel_count)
         ] = self.color_scan

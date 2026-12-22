@@ -44,6 +44,7 @@ import ledfx.api.websocket
 from ledfx.api.websocket import WEB_AUDIO_CLIENTS, WebAudioStream
 from ledfx.audio_inputs import (
     AudioInput,
+    find_again,
     find_input,
     find_same_card,
     list_inputs,
@@ -1359,18 +1360,26 @@ class AudioInputSource:
                 return
             self._problem = None
 
-        def try_open_device(dev_idx, reinit=False):
-            """
-            Attempt to open an audio device, optionally reinitializing
-            PortAudio first (clears poisoned state from WDM-KS devices).
-            Returns True on success, False on failure.
-            """
+        def restart_and_list_again() -> bool:
+            """Restart PortAudio (clears poisoned state from WDM-KS devices)
+            and read the devices again: the indexes from before may belong to
+            other devices now. Returns whether PortAudio runs."""
+            nonlocal portaudio, input_devices, hostapis
             if self._ledfx.stopping:
                 return False
-            if reinit:
-                self.deactivate()
-                if not self.restart_portaudio(self._ledfx):
-                    return False
+            self.deactivate()
+            if not self.restart_portaudio(self._ledfx):
+                return False
+            portaudio = AudioInputSource._portaudio_devices
+            input_devices = self.query_devices(portaudio)
+            hostapis = self.query_hostapis(portaudio)
+            return True
+
+        def try_open_device(dev_idx: int | None) -> bool:
+            """Open an audio device, if there is one. Returns whether it
+            opened."""
+            if dev_idx is None or self._ledfx.stopping:
+                return False
             try:
                 open_audio_stream(dev_idx)
                 if not self._ledfx.stopping:
@@ -1395,21 +1404,29 @@ class AudioInputSource:
             return
 
         _LOGGER.info("Reinitializing PortAudio and retrying device [%s]...", device_idx)
-        if try_open_device(device_idx, reinit=True):
-            _LOGGER.info(
-                "Audio device [%s] opened successfully after PortAudio reinit.",
-                device_idx,
-            )
-            self._persist_active_device_config()
-            return
+        listed = list_inputs(self.input_devices(portaudio))
+        tried = next((i for i in listed if i.index == device_idx), None)
+        if tried is not None and restart_and_list_again():
+            found = find_again(list_inputs(self.input_devices(portaudio)), tried)
+            if found is not None and try_open_device(found.index):
+                same_card = find_same_card([found], tried)
+                if same_card and self._config.audio_device_id == tried.id:
+                    # Its id counts the equal cards, which may have changed.
+                    self._set_config(audio_device_id=same_card.id)
+                    self._persist_config()
+                _LOGGER.info(
+                    "Audio device [%s] opened successfully after PortAudio reinit.",
+                    found.index,
+                )
+                self._persist_active_device_config()
+                return
 
-        fallback_device = self.default_device_index()
-        _LOGGER.info("Falling back to default device [%s]...", fallback_device)
-        if fallback_device is not None and try_open_device(
-            fallback_device, reinit=True
-        ):
-            self._persist_active_device_config()
-            return
+        if restart_and_list_again():
+            fallback_device = self.default_device_index()
+            _LOGGER.info("Falling back to default device [%s]...", fallback_device)
+            if try_open_device(fallback_device):
+                self._persist_active_device_config()
+                return
 
         if self._ledfx.stopping:
             return

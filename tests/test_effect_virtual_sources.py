@@ -100,6 +100,37 @@ def test_blender_skips_a_frame_when_a_source_rendered_nothing(
     assert "A frame of virtual 'mirror' is not available" in caplog.text
 
 
+def test_blender_says_once_that_a_source_has_not_drawn_yet(
+    ledfx: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    ledfx.virtuals.set_effect(
+        VirtualIdStr("matrix"),
+        "blender",
+        cfg({"mask": "mirror", "foreground": "dj bird", "background": "mirror"}),
+    )
+    show(ledfx.virtuals.get("dj bird"), RED)
+    mirror = ledfx.virtuals.get("mirror")
+    assert not hasattr(mirror, "assembled_frame")  # it has not drawn since the start
+    blender = ledfx.virtuals.get("matrix").active_effect
+    assert isinstance(blender, Blender)
+
+    def warnings_of_two_frames() -> list[str]:
+        caplog.clear()
+        blender.render()
+        blender.render()
+        return [record.getMessage() for record in caplog.records]
+
+    (warning,) = warnings_of_two_frames()
+    assert "A frame of virtual 'mirror' is not available" in warning
+
+    show(mirror, WHITE)
+    assert warnings_of_two_frames() == []
+    assert np.all(blender.pixels == RED)
+
+    mirror.assembled_frame = None  # it stopped drawing: worth saying again
+    assert len(warnings_of_two_frames()) == 1
+
+
 def test_radial_finds_its_source_through_the_public_lookup(
     ledfx: MagicMock,
 ) -> None:

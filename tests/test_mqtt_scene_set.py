@@ -57,6 +57,16 @@ def test_a_scene_starts_by_its_id_or_its_name(
     activate.assert_called_once_with(started)
 
 
+def test_a_scene_that_is_no_text_starts_nothing(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    integration, activate = listening_with_scenes(monkeypatch)
+    integration._handle_message(MagicMock(), mqtt_message("led/SCENE", b"\xff\xfe"))
+    activate.assert_not_called()
+    (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert "led/SCENE" in warning.getMessage()
+
+
 @pytest.mark.parametrize("sent", ["Films", "", " "])
 def test_an_unknown_scene_only_warns(
     sent: str, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch

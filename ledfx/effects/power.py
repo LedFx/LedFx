@@ -47,7 +47,8 @@ class PowerAudioEffect(AudioReactiveEffect, GradientEffect):
         # Get onset data
         if data.onset():
             # Apply new sparks
-            sparks = np.random.choice(self.pixel_count, self.pixel_count // 20)
+            spark_count = max(1, self.pixel_count // 20)
+            sparks = np.random.choice(self.pixel_count, spark_count)
             self.sparks_overlay[sparks] = self.sparks_color
 
         # Fade bass overlay a little

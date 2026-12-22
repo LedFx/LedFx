@@ -322,6 +322,8 @@ class AudioService:
             self.reconcile_sendspin_always_on()
             self.reconcile_snapcast_always_on()
         self._core.config_store.request_save()
+        for resource in (Resource.CONFIG, Resource.AUDIO_DEVICE):
+            self._core.events.fire_event(ResourceChangedEvent(resource, None))
 
     @staticmethod
     def ensure_input_device(index: int, *, loc: tuple[str | int, ...] = ()) -> None:

@@ -347,6 +347,17 @@ def _disconnect_and_stop(client: mqtt.Client) -> None:
         socket_opened_meanwhile.close()
 
 
+def payload_text(message: mqtt.MQTTMessage) -> str | None:
+    """What a message says. None, and a line in the log, when it is no text:
+    anybody can publish to LedFx's topics."""
+    try:
+        # "-sig" leaves out a byte order mark, with which some programs begin.
+        return message.payload.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        _LOGGER.warning("Ignored a message to %s that is not text", message.topic)
+        return None
+
+
 class MQTT(Integration):
     """MQTT Integration"""
 
@@ -418,7 +429,9 @@ class MQTT(Integration):
         _LOGGER.info("%s %s", msg.topic, msg.payload)
 
         if msg.topic == f"{self.config.topic}/SCENE":
-            wanted = msg.payload.decode("utf8")
+            wanted = payload_text(msg)
+            if wanted is None:
+                return
             # SET SCENE not_matt plz do a callable function like set_scene(scene_id)
             scene_id = self._ledfx.scenes.id_of_typed(wanted)
             if scene_id is None:
