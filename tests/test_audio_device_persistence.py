@@ -426,6 +426,17 @@ class TestSendspinDeviceListEvent:
         fired_event = core.events.fire_event.call_args[0][0]
         assert isinstance(fired_event, AudioDeviceListChangedEvent)
 
+    @patch("ledfx.sendspin.SENDSPIN_AVAILABLE", False)
+    @patch.dict(SENDSPIN_SERVERS, clear=True)
+    def test_without_its_library_no_sendspin_server_is_listed(self) -> None:
+        core = fake_ledfx({"sendspin_servers": {"demo": {"server_url": "ws://demo"}}})
+        core.audio_service = MagicMock(spec=AudioService)
+
+        SendspinServers(core).load()
+
+        assert not SENDSPIN_SERVERS
+        core.audio_service.reconcile_sendspin_always_on.assert_not_called()
+
     @patch.object(AudioInputSource, "input_devices", return_value=DEVICES_BEFORE)
     @patch.object(
         AudioInputSource,
