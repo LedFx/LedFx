@@ -45,6 +45,8 @@ SHOWS: Mapping[str, Resource] = {
     "/config": Resource.CONFIG,
     "/devices": Resource.DEVICE,
     "/devices/{device_id}": Resource.DEVICE,
+    "/effect-definitions": Resource.EFFECT_DEFINITION,
+    "/effect-definitions/{effect_id}": Resource.EFFECT_DEFINITION,
     "/effects/{effect_type}/presets": Resource.PRESET,
     "/gradients": Resource.GRADIENT,
     "/gradients/{gradient_id}": Resource.GRADIENT,
@@ -59,6 +61,9 @@ SHOWS: Mapping[str, Resource] = {
     "/playlists/{playlist_id}": Resource.PLAYLIST,
     "/scenes": Resource.SCENE,
     "/scenes/{scene_id}": Resource.SCENE,
+    "/schemas": Resource.SCHEMA,
+    "/schemas/{kind}": Resource.SCHEMA,
+    "/schemas/{kind}/{type}": Resource.SCHEMA,
     "/sendspin-servers": Resource.SENDSPIN_SERVER,
     "/sendspin-servers/{server_id}": Resource.SENDSPIN_SERVER,
     "/snapcast-servers": Resource.SNAPCAST_SERVER,
@@ -76,9 +81,6 @@ SHOWS: Mapping[str, Resource] = {
 NEVER_CHANGES = frozenset(
     {
         "/assets/accepted",
-        "/schemas",
-        "/schemas/{kind}",
-        "/schemas/{kind}/{type}",
         "/system/crash-report-example",
         "/openapi.json",
         "/asyncapi.json",
@@ -92,6 +94,7 @@ NEVER_CHANGES = frozenset(
 NO_NOTICE = frozenset(
     {
         "/colors/{color_id}/usage",  # it follows virtuals, scenes and presets
+        "/effect-definitions/{effect_id}/usage",  # the same
         "/config/export",  # it holds everything
         "/devices/{device_id}/removal",  # it follows the device and the virtuals
         "/effects/{effect_type}/presets/{preset_id}",  # the notice has the type
@@ -151,6 +154,8 @@ DESK = "/integrations/int_desk000000"
 RAINBOW_LISTENER = "lst_0000000001"
 MIXER = "/integrations/int_m1xer00000"
 MATRIX_MAPPING = "dmx_0000000001"
+WAVE = "eff_0000000001"
+NOTHING: Json = {"version": 1, "nodes": [], "output": None}
 
 # One for each route that is not a GET.
 CALLS: Mapping[str, Call] = {
@@ -182,6 +187,13 @@ CALLS: Mapping[str, Call] = {
     "PATCH /system/migration-report": Call(
         "/system/migration-report", {"acknowledged": True}
     ),
+    "POST /effect-definitions": Call(
+        "/effect-definitions", {"name": "New", "definition": NOTHING}
+    ),
+    "PUT /effect-definitions/{effect_id}": Call(
+        f"/effect-definitions/{WAVE}", {"name": "Our wave", "definition": NOTHING}
+    ),
+    "DELETE /effect-definitions/{effect_id}": Call(f"/effect-definitions/{WAVE}"),
     "POST /effects/{effect_type}/presets": Call(
         "/effects/rainbow/presets", {"name": "New", "config": {"speed": 1.0}}
     ),
@@ -377,6 +389,7 @@ NOT_CALLED = frozenset(
         "POST /discovery/lifx",  # it only searches
         "POST /discovery/openrgb",  # it only searches
         "POST /discovery/sendspin",  # it only searches
+        "POST /effect-definitions/validate",  # it only checks
         "POST /discovery/wled",  # what it adds comes from DeviceManager.add()
         "DELETE /image-cache",  # the cache has no notice
         "POST /image-cache/refresh",  # the same
@@ -466,6 +479,7 @@ CONFIG: dict[str, object] = {
     "startup_scene_id": "scn_party00000",
     "user_colors": {CORAL: {"name": "Coral", "value": "#ff7f50"}},
     "user_gradients": {DAWN: {"name": "Dawn", "value": DAWN_VALUE}},
+    "effect_definitions": {WAVE: {"name": "My wave", "definition": NOTHING}},
     "now_playing": {
         "gradient": {"virtual_ids": [IDS.bird]},
         "track_text": {"virtual_ids": [IDS.matrix], "preset": "title"},
@@ -572,6 +586,15 @@ async def _shown(client: Client) -> Shown:
         Resource.VENUE: ("{venue_id}", list(core.venues.list_venues())),
         Resource.COLOR: ("{color_id}", core.palette.colors.ids()),
         Resource.GRADIENT: ("{gradient_id}", core.palette.gradients.ids()),
+        Resource.EFFECT_DEFINITION: (
+            "{effect_id}",
+            [entry.id for entry in core.saved_effects.entries()],
+        ),
+        # Only those of saved effects change.
+        Resource.SCHEMA: (
+            "{kind}/{type}",
+            [f"effect/{entry.id}" for entry in core.saved_effects.entries()],
+        ),
     }
     shown: Shown = {}
     for path, resource in SHOWS.items():

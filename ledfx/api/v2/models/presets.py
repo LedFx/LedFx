@@ -1,6 +1,6 @@
 """v2 presets models."""
 
-from typing import Annotated, Self
+from typing import TYPE_CHECKING, Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -13,6 +13,9 @@ from ledfx.api.v2.models.plugins import (
     effect_state,
 )
 from ledfx.preset_manager import ListedPreset
+
+if TYPE_CHECKING:
+    from ledfx.effects import EffectRegistry
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 # Models holding an effect union: its schema is built on first use, after the
@@ -34,12 +37,12 @@ class Preset(BaseModel):
     effect: EffectState
 
     @classmethod
-    def of(cls, preset: ListedPreset) -> Self:
+    def of(cls, preset: ListedPreset, effects: "EffectRegistry") -> Self:
         return cls.model_construct(
             id=preset.id,
             name=preset.name,
             builtin=preset.builtin,
-            effect=effect_state(preset.effect_type, preset.config),
+            effect=effect_state(preset.effect_type, preset.config, effects),
         )
 
 
@@ -51,8 +54,10 @@ class VirtualPreset(Preset):
     active: bool = Field(description="Whether the effect has these settings now")
 
     @classmethod
-    def of_running(cls, preset: ListedPreset, *, active: bool) -> Self:
-        shown = Preset.of(preset)
+    def of_running(
+        cls, preset: ListedPreset, effects: "EffectRegistry", *, active: bool
+    ) -> Self:
+        shown = Preset.of(preset, effects)
         return cls.model_construct(**dict(shown), active=active)
 
 

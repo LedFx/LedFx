@@ -279,6 +279,7 @@ def test_all_of_it_is_one_save_and_is_told(core: MagicMock) -> None:
     core.config_store.request_save.assert_called_once_with()
     assert told == {
         (Resource.EFFECT_DEFINITION, effect_id),
+        (Resource.SCHEMA, f"effect/{effect_id}"),
         (Resource.VIRTUAL, STRIP),
         (Resource.SCENE, party),
         (Resource.PRESET, effect_id),

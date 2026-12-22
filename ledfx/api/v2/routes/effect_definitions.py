@@ -1,0 +1,139 @@
+"""v2: the effects that people build and save."""
+
+import json
+from collections.abc import Mapping
+
+from ledfx.api.v2.core.binding import LedFxDep
+from ledfx.api.v2.core.problem import ProblemDetailError, validation_problem
+from ledfx.api.v2.core.router import Router
+from ledfx.api.v2.models.effect_definitions import (
+    AnyEffectDefinition,
+    ChangedEffectDefinition,
+    DefinitionToCheck,
+    EffectDefinitionBody,
+    UnavailableEffectDefinition,
+    shown_change,
+    shown_definition,
+)
+from ledfx.api.v2.models.ids import SavedEffectIdParam
+from ledfx.api.v2.models.usage import Usage
+from ledfx.configuration.fields import RUNTIME_CONTEXT
+from ledfx.effect_builder.description import (
+    Description,
+    DescriptionRefused,
+    read_description,
+)
+from ledfx.errors import Invalid, ensure_writable
+
+router = Router(tag="effects")
+
+MAX_DEFINITION_BYTES = 64 * 1024
+_IN_BODY = ("body", "definition")
+
+
+def _checked(definition: Mapping[str, object]) -> Description:
+    """A definition from a request. All that is wrong with it is one 422."""
+    if len(json.dumps(definition).encode()) > MAX_DEFINITION_BYTES:
+        raise Invalid("A definition can take 64 KB at most", loc=_IN_BODY)
+    try:
+        return read_description(definition, RUNTIME_CONTEXT)
+    except DescriptionRefused as refused:
+        raise validation_problem(
+            [
+                ProblemDetailError(
+                    loc=[*_IN_BODY, *problem.loc],
+                    msg=problem.message,
+                    type=problem.kind,
+                )
+                for problem in refused.problems
+            ]
+        ) from None
+
+
+@router.get("/effect-definitions")
+async def list_effect_definitions(ledfx: LedFxDep) -> list[AnyEffectDefinition]:
+    """List the effects that people built and saved.
+
+    Each is an effect type too: its id works wherever a type does, and its dials
+    are its settings (GET /schemas/effect/{effect_id}).
+    """
+    return [shown_definition(entry) for entry in ledfx.saved_effects.entries()]
+
+
+@router.post("/effect-definitions", status=201)
+async def create_effect_definition(
+    body: EffectDefinitionBody, ledfx: LedFxDep
+) -> AnyEffectDefinition:
+    """Save an effect.
+
+    A 422 names everything that is wrong with the definition at once; in a
+    formula, down to the character. A name that another effect has, a built-in
+    one too, ignoring case and surrounding spaces, is a 409.
+    """
+    ensure_writable(ledfx)  # safe mode answers before a 422
+    description = _checked(body.definition)
+    return shown_definition(ledfx.saved_effects.create(body.name, description))
+
+
+@router.post("/effect-definitions/validate", status=204)
+async def validate_effect_definition(body: DefinitionToCheck) -> None:
+    """Check a definition without saving it: 204, or a 422 as when saving."""
+    _checked(body.definition)
+
+
+@router.get("/effect-definitions/{effect_id}")
+async def get_effect_definition(
+    effect_id: SavedEffectIdParam, ledfx: LedFxDep
+) -> AnyEffectDefinition:
+    """Get a saved effect. Its definition is as it was sent."""
+    return shown_definition(ledfx.saved_effects.get_or_raise(effect_id))
+
+
+@router.get("/effect-definitions/{effect_id}/usage")
+async def get_effect_definition_usage(
+    effect_id: SavedEffectIdParam, ledfx: LedFxDep
+) -> Usage:
+    """Get what uses a saved effect, before it is changed or deleted.
+
+    A change reaches all of it. While a virtual or a scene uses the effect, it can't
+    be deleted. Its presets are deleted with it.
+    """
+    return Usage.of(ledfx.saved_effects.usage(effect_id))
+
+
+@router.put("/effect-definitions/{effect_id}")
+async def replace_effect_definition(
+    effect_id: SavedEffectIdParam, body: EffectDefinitionBody, ledfx: LedFxDep
+) -> ChangedEffectDefinition | UnavailableEffectDefinition:
+    """Change a saved effect, on every light and in every scene at once.
+
+    What moves on a light goes on moving. A dial's id holds its value: under
+    another label it keeps it, and a dial that was never turned takes the new
+    default on lights and in scenes. Where a dial is gone, or a value is out of its
+    new range, LedFx mends the stored settings of virtuals, scenes and presets in
+    the same step, and adjusted names them.
+
+    Refused as when saving. A definition that stays as it is stored is not checked
+    again, so an effect that is not available can be renamed.
+    """
+    ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
+    stored = ledfx.saved_effects.get_or_raise(effect_id)
+    is_new = body.definition != stored.document
+    return shown_change(
+        ledfx.saved_effects.update(
+            effect_id,
+            name=body.name,
+            description=_checked(body.definition) if is_new else None,
+        )
+    )
+
+
+@router.delete("/effect-definitions/{effect_id}", status=204)
+async def delete_effect_definition(
+    effect_id: SavedEffectIdParam, ledfx: LedFxDep
+) -> None:
+    """Delete a saved effect, with its presets.
+
+    409 while a light or a scene uses it. The answer says which.
+    """
+    ledfx.saved_effects.delete(effect_id)

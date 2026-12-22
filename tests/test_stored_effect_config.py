@@ -108,8 +108,8 @@ def test_the_recovery_file_of_a_silence_scene_has_it(
     assert saved["effect_config"]["background_color"] == STORED
 
 
-def test_v2_shows_it(virtual: Virtual) -> None:
-    shown = current_effect(virtual)
+def test_v2_shows_it(ledfx: MagicMock, virtual: Virtual) -> None:
+    shown = current_effect(virtual, ledfx.effects)
     assert shown is not None
     assert shown.model_dump()["config"]["background_color"] == STORED
 

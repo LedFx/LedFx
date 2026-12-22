@@ -3,3 +3,5 @@
 # Every entry is a hole in the contract: keep the list short.
 /components/schemas/CrashReport	a crash report in Sentry's format, to show to people as it is
 /components/schemas/ConfigFile	an exported config, of this version or an older one: the import migrates and checks it
+/components/schemas/SavedEffectSettings	a saved effect's dials, which its own schema in GET /schemas has: requests are checked against that
+/components/schemas/UnavailableEffectDefinition/properties/definition	a stored definition that this LedFx can't read, as a newer one wrote it: only shown

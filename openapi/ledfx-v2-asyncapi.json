@@ -701,6 +701,7 @@
           "color",
           "gradient",
           "effect_definition",
+          "schema",
           "integration",
           "config",
           "audio_device",
@@ -809,7 +810,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Resource"
                 },
-                "maxItems": 20,
+                "maxItems": 21,
                 "minItems": 1,
                 "type": "array"
               },

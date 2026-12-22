@@ -8,7 +8,7 @@ from ledfx.api.v2.models.plugins import (
     checked_change,
     checked_config,
     effect_state,
-    registered_variant,
+    effect_variant,
 )
 from ledfx.api.v2.models.virtuals import (
     EffectHistoryItem,
@@ -32,7 +32,7 @@ async def get_effect(
     A stored effect whose type is no longer registered shows as an
     UnknownPlugin (available: false); it cannot run.
     """
-    return current_effect(ledfx.virtuals.get_or_raise(virtual_id))
+    return current_effect(ledfx.virtuals.get_or_raise(virtual_id), ledfx.effects)
 
 
 @router.put("/virtuals/{virtual_id}/effect")
@@ -50,7 +50,7 @@ async def set_effect(
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     ledfx.virtuals.get_or_raise(virtual_id)
-    variant = registered_variant("effect", body.type)
+    variant = effect_variant(body.type, ledfx.effects)
     config = None
     if body.config is not None:
         config = PluginConfig.model_validate(
@@ -59,7 +59,7 @@ async def set_effect(
     virtual = ledfx.virtuals.set_effect(
         virtual_id, body.type, config, fallback=body.fallback_s
     )
-    return shown_effect(virtual)
+    return shown_effect(virtual, ledfx.effects)
 
 
 @router.patch("/virtuals/{virtual_id}/effect")
@@ -81,12 +81,13 @@ async def update_effect(
     type_id, config = ledfx.virtuals.running_effect_as_stored(
         virtual_id, of_type=body.type
     )
-    variant = registered_variant("effect", type_id)
+    variant = effect_variant(type_id, ledfx.effects)
     patch = checked_change(variant, config, body.config)
     return shown_effect(
         ledfx.virtuals.patch_effect(
             virtual_id, PluginConfig.model_validate(patch), type_id=type_id
-        )
+        ),
+        ledfx.effects,
     )
 
 
@@ -101,7 +102,7 @@ async def randomize_effect(
     virtual_id: VirtualIdParam, ledfx: LedFxDep
 ) -> EffectHistoryItem:
     """Give the running effect random settings (brightness stays)."""
-    return shown_effect(ledfx.virtuals.randomize_effect(virtual_id))
+    return shown_effect(ledfx.virtuals.randomize_effect(virtual_id), ledfx.effects)
 
 
 @router.post("/virtuals/{virtual_id}/effect/reset")
@@ -112,7 +113,7 @@ async def reset_effect(
 
     The virtual keeps its pause state.
     """
-    return shown_effect(ledfx.virtuals.reset_effect(virtual_id))
+    return shown_effect(ledfx.virtuals.reset_effect(virtual_id), ledfx.effects)
 
 
 @router.get("/virtuals/{virtual_id}/effects")
@@ -121,7 +122,7 @@ async def list_effect_history(
 ) -> list[EffectHistoryItem]:
     """List the settings the virtual last used for each effect type."""
     return [
-        effect_state(type_id, config.as_dict(mode="json"))
+        effect_state(type_id, config.as_dict(mode="json"), ledfx.effects)
         for type_id, config in ledfx.virtuals.effect_history(virtual_id)
     ]
 

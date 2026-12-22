@@ -9,7 +9,7 @@ has one of them as its id, as LedFx makes those ("vrt_...").
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.ids import VirtualIdParam
-from ledfx.api.v2.models.plugins import checked_config, registered_variant
+from ledfx.api.v2.models.plugins import checked_config, effect_variant
 from ledfx.api.v2.models.virtuals import (
     ApplyConfig,
     ApplyConfigCounts,
@@ -86,7 +86,7 @@ async def set_effect_on_virtuals(
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     ledfx.virtuals.ensure_known(body.virtual_ids)  # and the ids before the type
-    variant = registered_variant("effect", body.type)
+    variant = effect_variant(body.type, ledfx.effects)
     config = None
     if body.config is not None:
         config = PluginConfig.model_validate(
