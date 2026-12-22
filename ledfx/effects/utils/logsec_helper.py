@@ -92,7 +92,7 @@ class LogSecHelper:
             nowint = int(self.current_time)
             if nowint != self.lasttime:
                 self.fps = self.frame
-                self.frame = 0
+                self.frame = 1  # this one, the first of the new second
                 if self.effect._virtual and self.effect._virtual.is_device:
                     device_id = self.effect._virtual.is_device
                     device = self.effect._ledfx.devices.get(device_id)
