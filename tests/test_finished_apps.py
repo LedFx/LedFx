@@ -54,6 +54,9 @@ async def _served_core() -> weakref.ref[MagicMock]:
     async with ClientSession() as client:
         await client.get(f"http://127.0.0.1:{port}/manifest.json")
     await server.stop()
+    # aiohttp read the file on a thread of the executor. That thread lets go of
+    # the request, and so of the core, only after the answer is already sent.
+    await asyncio.get_running_loop().shutdown_default_executor()
     return weakref.ref(core)
 
 
