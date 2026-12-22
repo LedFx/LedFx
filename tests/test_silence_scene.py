@@ -1960,10 +1960,12 @@ async def test_playlist_checkpoint_precedes_pause_and_scene_activation(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("scene_id", ["quiet", None])
 async def test_manual_action_cancels_activation_and_invalidates_journal(
-    controller_core: tuple[SimpleNamespace, Path],
+    controller_core: tuple[SimpleNamespace, Path], scene_id: SceneIdStr | None
 ):
     core, journal_path = controller_core
+    core.config.silence_scene.scene_id = scene_id
     pause_started = asyncio.Event()
     never_release = asyncio.Event()
 
@@ -2000,8 +2002,9 @@ async def test_manual_action_cancels_activation_and_invalidates_journal(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("scene_id", ["quiet", None])
 async def test_manual_effect_during_playlist_restoration_is_not_overwritten(
-    controller_core: tuple[SimpleNamespace, Path],
+    controller_core: tuple[SimpleNamespace, Path], scene_id: SceneIdStr | None
 ):
     core, journal_path = controller_core
     restoring_playlist = asyncio.Event()
@@ -2029,7 +2032,7 @@ async def test_manual_effect_during_playlist_restoration_is_not_overwritten(
     snapshot: SilenceRecoverySnapshot = {
         "version": 1,
         "phase": "active",
-        "silence_scene_id": "quiet",
+        "silence_scene_id": scene_id,
         "virtuals": {
             "v1": {
                 "active": True,

@@ -12,14 +12,23 @@ import pytest
 from numpy.typing import NDArray
 
 from ledfx import keep_sending
+from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import SilenceSceneConfig
 from ledfx.devices import Device
 from ledfx.devices.dummy import DummyDevice
+from ledfx.effects import Effect
 from ledfx.events import LedFxShutdownEvent
 from ledfx.silence_scene import SilenceSceneController
 from ledfx.utils import RegistryLoader
 from tests.test_frame_sender import SerialStrip
-from tests.test_silence_lets_go import STRIP, ledfx, settle, sound, the_music_stops
+from tests.test_silence_lets_go import (
+    OTHER,
+    STRIP,
+    ledfx,
+    settle,
+    sound,
+    the_music_stops,
+)
 from tests.test_utilities.device_context import context_of_core, device_context
 from tests.test_utilities.virtuals_core import add_virtual, cfg
 
@@ -145,28 +154,183 @@ async def test_a_light_that_was_off_is_left_alone(
     assert await used.is_black()
     assert not unused.device.is_active()
     assert unused.frames == []
-    # Nor does it stay on after a test pattern.
-    unused.device.show_pattern(lit())
-    unused.device.end_pattern()
+    # Nor does it stay on once something has used it.
+    unused.device.activate()
+    assert unused.device.is_active()
     ledfx.virtuals.check_and_deactivate_devices()
     assert not unused.device.is_active()
     controller.stop_monitoring()
 
 
-async def test_what_somebody_starts_ends_the_dark(
+def effect_on(ledfx: MagicMock, virtual_id: VirtualIdStr) -> str | None:
+    effect = ledfx.virtuals.get_or_raise(virtual_id).active_effect
+    return effect.type if isinstance(effect, Effect) else None
+
+
+async def two_dark_lights(
     ledfx: MagicMock, lamps: Callable[..., Lamp]
-) -> None:
-    """The silence is over then, so the other lights are given up."""
+) -> tuple[Lamp, Lamp, SilenceSceneController]:
+    """ "strip" is on the first, "other" on the second."""
     lamp, other = lamps(), lamps("other")
     add_virtual(ledfx, "other", "Other", [["other", 0, 3, False]], effect=RAINBOW)
     controller = await the_lights_go_dark(ledfx)
-    assert await other.is_black()
+    return lamp, other, controller
+
+
+async def test_a_light_that_somebody_lights_leaves_the_dark_alone(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    lamp, other, controller = await two_dark_lights(ledfx, lamps)
 
     ledfx.virtuals.set_effect(STRIP, "single_color", cfg({}))
+    await settle()
+    assert controller.shown.state == "silence_active"
+    assert lamp.device.is_active()
+    assert await other.is_black()
+    lamp.frames.clear()
+    assert await other.is_black()
+    assert lamp.frames == []
+
+    await sound(controller)
+    assert controller.shown.state == "normal"
+    assert effect_on(ledfx, STRIP) == "single_color"
+    assert effect_on(ledfx, OTHER) == "rainbow"
+    controller.stop_monitoring()
+
+
+async def test_a_light_that_is_cleared_again_goes_dark_again(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    """With the sound it stays as it was left: without an effect, and given up."""
+    lamp, other, controller = await two_dark_lights(ledfx, lamps)
+    ledfx.virtuals.set_effect(STRIP, "single_color", cfg({}))
+    await settle()
+
+    ledfx.virtuals.clear_effect(STRIP)
+    await settle()
+    assert await lamp.is_black()
+    assert await other.is_black()
+
+    await sound(controller)
+    assert effect_on(ledfx, STRIP) is None
+    assert not lamp.device.is_active()
+    assert effect_on(ledfx, OTHER) == "rainbow"
+    controller.stop_monitoring()
+
+
+async def test_a_light_that_was_off_goes_dark_once_it_was_lit(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    unused = lamps("other")
+    lamps()
+    add_virtual(ledfx, "other", "Other", [["other", 0, 3, False]])
+    controller = await the_lights_go_dark(ledfx)
+    ledfx.virtuals.set_effect(OTHER, "single_color", cfg({}))
+    await settle()
+    ledfx.virtuals.clear_effect(OTHER)
+    await settle()
+    assert await unused.is_black()
+    controller.stop_monitoring()
+
+
+async def test_what_ran_before_comes_back_after_a_temporary_effect(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    lamp, _, controller = await two_dark_lights(ledfx, lamps)
+    ledfx.virtuals.set_effect(STRIP, "single_color", cfg({}), fallback=0.05)
+    await settle()
+    assert effect_on(ledfx, STRIP) == "single_color"
+    async with asyncio.timeout(5):
+        while effect_on(ledfx, STRIP) is not None:
+            await asyncio.sleep(0.001)
+    assert await lamp.is_black()
+
+    await sound(controller)
+    assert effect_on(ledfx, STRIP) == "rainbow"
+    controller.stop_monitoring()
+
+
+async def test_a_light_lit_in_the_dark_keeps_the_pixels_it_shares(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    """As without the silence: who sets an effect takes the pixels."""
+    lamps()
+    add_virtual(ledfx, "other", "Other", [["lamp", 0, 3, False]])
+    controller = await the_lights_go_dark(ledfx)
+    ledfx.virtuals.set_effect(OTHER, "single_color", cfg({}))
+    await settle()
+
+    await sound(controller)
+    assert ledfx.virtuals.get_or_raise(OTHER).active
+    assert effect_on(ledfx, OTHER) == "single_color"
+    assert not ledfx.virtuals.get_or_raise(STRIP).active
+    assert effect_on(ledfx, STRIP) == "rainbow"
+    controller.stop_monitoring()
+
+
+async def test_a_light_that_still_fades_out_takes_no_pixels_when_the_sound_is_back(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    lamp, other = lamps(), lamps("other")
+    room = add_virtual(
+        ledfx,
+        "room",
+        "Room",
+        [["lamp", 0, 3, False], ["other", 0, 3, False]],
+        effect=RAINBOW,
+    )
+    controller = await the_lights_go_dark(ledfx)
+    ledfx.virtuals.set_effect(STRIP, "single_color", cfg({}))
+    await settle()
+    ledfx.virtuals.clear_effect(STRIP)
+    assert ledfx.virtuals.get_or_raise(STRIP).active  # it fades
+
+    await sound(controller)
+    assert controller.shown.state == "normal"
+    assert room.active
+    assert effect_on(ledfx, room.id) == "rainbow"
+    assert lamp.device.is_active() and other.device.is_active()
+    controller.stop_monitoring()
+
+
+async def test_a_changed_setting_leaves_the_others_in_the_dark(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    _, other, controller = await two_dark_lights(ledfx, lamps)
+    ledfx.virtuals.set_effect(STRIP, "single_color", cfg({}))
+    await settle()
+    # Not a colour: that starts the effect anew.
+    ledfx.virtuals.patch_effect(STRIP, cfg({"brightness": 0.5}))
+    await settle()
+    assert controller.shown.state == "silence_active"
+    assert await other.is_black()
+    controller.stop_monitoring()
+
+
+async def test_a_restart_in_the_dark_keeps_what_somebody_lit(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    lamps()
+    controller = await the_lights_go_dark(ledfx)
+    ledfx.virtuals.set_effect(STRIP, "single_color", cfg({}))
+    await settle()
+    controller.stop_monitoring()
+
+    restarted = SilenceSceneController(ledfx)
+    await restarted.recover_startup()
+    assert restarted.shown.state == "normal"
+    assert effect_on(ledfx, STRIP) == "single_color"
+
+
+async def test_a_scene_that_somebody_starts_ends_the_dark(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    """It says how all lights are to be, so the others are given up."""
+    lamp, other, controller = await two_dark_lights(ledfx, lamps)
+    ledfx.scenes.activate("party")
     async with asyncio.timeout(5):
         while other.device.is_active():
             await asyncio.sleep(0.001)
-
     assert controller.shown.state == "normal"
     assert lamp.device.is_active()
     assert await lamp.is_quiet()
@@ -213,6 +377,49 @@ async def test_a_frame_that_ends_late_does_not_light_it(
     lamp.device.update_pixels(STRIP, [(lit(), 0, 3)])
     assert await lamp.is_black()
     controller.stop_monitoring()
+
+
+@pytest.mark.parametrize("dark_by", ["silence", "pause"])
+async def test_a_light_with_an_error_costs_the_others_nothing(
+    ledfx: MagicMock,
+    lamps: Callable[..., Lamp],
+    monkeypatch: pytest.MonkeyPatch,
+    dark_by: str,
+) -> None:
+    """Whether it comes in the frame or in the send."""
+    ledfx.config.flush_on_deactivate = True
+    in_the_frame, in_the_send, last = lamps(), lamps("other"), lamps("last")
+    for virtual_id in ("other", "last"):
+        add_virtual(
+            ledfx,
+            virtual_id,
+            virtual_id,
+            [[virtual_id, 0, 3, False]],
+            effect=RAINBOW,
+        )
+    if dark_by == "silence":
+        await the_lights_go_dark(ledfx)
+    broken = MagicMock(side_effect=ValueError("broken"))
+    monkeypatch.setattr(in_the_frame.device, "assemble_frame", broken)
+    monkeypatch.setattr(in_the_send.device, "flush", broken)
+    if dark_by == "pause":
+        ledfx.virtuals.set_paused(True)
+    assert await last.is_black()
+    assert broken.call_count > 2
+    ledfx.virtuals.set_paused(False)
+    ledfx.devices.deactivate_devices()
+
+
+async def test_an_error_does_not_end_the_repeating() -> None:
+    send = MagicMock(side_effect=ValueError("broken"))
+    loop = asyncio.get_running_loop()
+    loop.set_exception_handler(lambda *_: None)
+    repeater = keep_sending.Repeater(loop, send)
+    repeater.start()
+    async with asyncio.timeout(5):
+        while send.call_count < 3:
+            await asyncio.sleep(0.001)
+    repeater.stop()
 
 
 async def test_a_deleted_light_and_a_stop_end_it(

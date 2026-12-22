@@ -15,10 +15,13 @@ from pydantic import ValidationError
 
 from ledfx.configuration.fields import SceneIdStr, VirtualIdStr
 from ledfx.consts import SILENCE_RECOVERY_FILE_NAME
-from ledfx.effects import without_missing_virtuals
+from ledfx.effects import Effect, without_missing_virtuals
 from ledfx.events import (
     AudioSourceErrorEvent,
     BaseConfigUpdateEvent,
+    EffectClearedEvent,
+    EffectSetEvent,
+    EffectUpdatedEvent,
     Event,
     PlaylistAdvancedEvent,
     Resource,
@@ -32,7 +35,7 @@ from ledfx.loop_thread import assert_loop_thread, call_on_loop
 from ledfx.playlists import CheckpointRefused, PlaylistRecoveryCheckpoint
 from ledfx.scenes import sets_its_virtual
 from ledfx.temporary_effects import PreviousEffect
-from ledfx.virtuals import EffectRejected, Virtual
+from ledfx.virtuals import EffectRejected
 
 if TYPE_CHECKING:
     from ledfx.configuration.models import SilenceSceneConfig
@@ -576,9 +579,18 @@ class SilenceSceneController:
         return False
 
     def _restore_virtuals(self, virtuals: dict[str, VirtualRecoverySnapshot]) -> bool:
-        """Put these back as they were before the silence. False when one could
-        not be, and another try may help."""
+        """Put these back as they were before the silence. The others, which
+        somebody or a scene changed since, keep their pixels. False when one could
+        not be put back, and another try may help."""
         complete = True
+        changed_since = [
+            virtual
+            for virtual in self._ledfx.virtuals.values()
+            if virtual.id not in virtuals
+            and virtual.active
+            # One that was just cleared still fades out, and wants no pixels.
+            and isinstance(virtual.active_effect, Effect)
+        ]
         with self._ledfx.events.automated():
             for stored_id, saved in virtuals.items():
                 virtual_id = VirtualIdStr(stored_id)
@@ -608,6 +620,9 @@ class SilenceSceneController:
                         virtual.log_name,
                     )
                     complete = False
+            for virtual in changed_since:
+                if not virtual.active:  # one that came back took its pixels
+                    self._ledfx.virtuals.set_runtime_active(virtual.id, True)
         return complete
 
     def _restore_effect(
@@ -810,11 +825,55 @@ class SilenceSceneController:
             == self._ledfx.config.silence_scene.scene_id
         ):
             return
+        if self._is_dark() and isinstance(
+            event, EffectSetEvent | EffectUpdatedEvent | EffectClearedEvent
+        ):
+            self._leave_to_the_user(VirtualIdStr(event.virtual_id))
+            return
         _LOGGER.info(
             "Silence override superseded by user operation (event=%s)",
             event.event_type,
         )
         self._start_cancelling_override(skip)
+
+    def _is_dark(self) -> bool:
+        """Whether the silence keeps the lights dark now."""
+        return (
+            self._state == "silence_active"
+            and self._journal is not None
+            and self._journal.get("silence_scene_id") is None
+        )
+
+    def _leave_to_the_user(self, virtual_id: VirtualIdStr) -> None:
+        """Somebody changed the effect on this virtual in the dark. It stays as it
+        is now when the sound is back; the others stay dark until then."""
+        # So that its devices go dark again if it is cleared, also those that were
+        # off before.
+        self._ledfx.devices.keep_dark()
+        if self._journal is None or virtual_id not in self._journal["virtuals"]:
+            return
+        if self._runs_a_temporary_effect(virtual_id):
+            return  # what ran before the silence still comes back
+        _LOGGER.info(
+            "Virtual %s was changed in the silence: only the others stay dark",
+            self._ledfx.virtuals.log_name(virtual_id),
+        )
+        others = {
+            other: saved
+            for other, saved in self._journal["virtuals"].items()
+            if other != virtual_id
+        }
+        self._journal = {**self._journal, "virtuals": others}
+        self._start_writing(self._journal)
+
+    def _runs_a_temporary_effect(self, virtual_id: VirtualIdStr) -> bool:
+        """Whether one runs that replaced nothing, as nothing runs in the dark."""
+        virtual = self._ledfx.virtuals.get(virtual_id)
+        return (
+            virtual is not None
+            and isinstance(virtual.active_effect, Effect)
+            and self._ledfx.virtuals.lasting_effect(virtual_id) is None
+        )
 
     def someone_asks_for_light(self) -> None:
         """Take the lights back for something a person asks to see that is no
@@ -868,19 +927,11 @@ class SilenceSceneController:
         the playlist go on, unless it was paused before the silence."""
         scene = self._ledfx.config.scenes.get(scene_id or "")
         left_alone = dict(snapshot.get("virtuals", {}))
-        switched_on: list[Virtual] = []
         if scene is not None:
             for virtual_id, entry in scene.virtuals.items():
-                virtual = self._ledfx.virtuals.get(virtual_id)
-                if virtual is not None and sets_its_virtual(entry):
+                if sets_its_virtual(entry):
                     left_alone.pop(virtual_id, None)
-                    if virtual.active:
-                        switched_on.append(virtual)
         self._restore_virtuals(left_alone)
-        with self._ledfx.events.automated():
-            for virtual in switched_on:
-                if not virtual.active:  # one that came back took its pixels
-                    self._ledfx.virtuals.set_runtime_active(virtual.id, True)
         if not snapshot.get("playlist", {}).get("paused"):
             with self._ledfx.events.automated():
                 await self._ledfx.playlists.resume()
