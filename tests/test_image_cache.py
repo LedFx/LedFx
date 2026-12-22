@@ -63,6 +63,22 @@ class TestCacheBasicOperations:
         result = cache.get("https://example.com/notcached.png")
         assert result is None
 
+    @pytest.mark.parametrize("fails", ["builtins.open", "os.replace"])
+    def test_put_says_whether_it_stored(
+        self,
+        cache: ImageCache,
+        sample_image_data: bytes,
+        monkeypatch: pytest.MonkeyPatch,
+        fails: str,
+    ) -> None:
+        """A full disk can stop the write or the rename."""
+        url = "https://example.com/test.png"
+        with monkeypatch.context() as full_disk:
+            full_disk.setattr(fails, MagicMock(side_effect=OSError("disk full")))
+            assert cache.put(url, sample_image_data, "image/png") is False
+        assert cache.get(url) is None
+        assert cache.put(url, sample_image_data, "image/png") is True
+
     def test_cache_put_and_get(self, cache, sample_image_data):
         """Test putting and getting an image from cache."""
         url = "https://example.com/test.png"

@@ -819,6 +819,16 @@ async def test_a_refresh_that_the_cache_cannot_store_keeps_the_picture(
     assert thumbnail.getpixel((0, 0)) == (0, 0, 255)
 
 
+async def test_a_refresh_of_a_picture_over_the_caches_limit_says_so(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The cache stores it, and drops it at once."""
+    monkeypatch.setattr(ledfx.images.image_cache(), "max_size_bytes", 0)
+    response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
+    assert response.status == 503, await response.text()
+    assert "could not store" in (await response.json())["detail"]
+
+
 async def test_a_refresh_works_where_the_clock_stands_still(
     v2_client: Client, web: FakeWeb, monkeypatch: pytest.MonkeyPatch
 ) -> None:
