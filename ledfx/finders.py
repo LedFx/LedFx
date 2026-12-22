@@ -1,9 +1,10 @@
 """How LedFx finds what is attached to its own computer. The searches need the device
 classes that name these as their FINDER, so they import them when they run."""
 
+from ipaddress import IPv4Address
 from typing import TYPE_CHECKING
 
-from ledfx.finding import Finder, Seen, has_device_at
+from ledfx.finding import Finder, Seen
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -25,6 +26,7 @@ LAUNCHPAD_FINDER = Finder(
     next_step="add",
     is_in_use=_has_launchpad,
     search=_look_for_launchpad,
+    needs_the_network=False,
 )
 
 
@@ -37,9 +39,12 @@ async def _look_for_openrgb(ledfx: "LedFxCore") -> None:
 def _uses_openrgb(ledfx: "LedFxCore", seen: Seen) -> bool:
     from ledfx.devices.openrgb import OpenRGB
 
-    return has_device_at(ledfx, seen) and any(
+    if seen.address is None:
+        return False
+    there = ledfx.devices.devices_at(seen.address, IPv4Address(seen.address))
+    return any(
         isinstance(device, OpenRGB) and device.config.port == seen.to_add["port"]
-        for device in ledfx.devices.values()
+        for device in there
     )
 
 
@@ -49,5 +54,6 @@ OPENRGB_FINDER = Finder(
     is_in_use=_uses_openrgb,
     search=_look_for_openrgb,
     is_on_this_computer=True,
+    needs_the_network=False,
     has_to_be_on="Start the SDK server in OpenRGB, on the computer that runs LedFx",
 )

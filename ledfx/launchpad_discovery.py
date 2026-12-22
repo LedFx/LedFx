@@ -17,6 +17,7 @@ from ledfx.devices.launchpad import (
 )
 from ledfx.errors import Unavailable
 from ledfx.finding import Seen
+from ledfx.loop_thread import start_on_a_daemon_thread
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -116,13 +117,16 @@ async def look_for_launchpad(ledfx: "LedFxCore") -> None:
 
 # The question that the MIDI system still has to answer. A search repeats: with
 # a system that hangs, each new question would hold another thread.
-_asked: asyncio.Task[LaunchpadModel | None] | None = None
+_asked: asyncio.Future[LaunchpadModel | None] | None = None
 
 
 async def _attached_launchpad() -> LaunchpadModel | None:
     global _asked
     if _asked is None or _asked.done():
-        _asked = asyncio.create_task(asyncio.to_thread(attached_launchpad))
+        # LedFx's stop doesn't wait for a daemon thread.
+        _asked = start_on_a_daemon_thread(
+            asyncio.get_running_loop(), attached_launchpad, "MIDI search"
+        )
     asked = _asked
     await asyncio.wait([asked], timeout=MIDI_TIMEOUT_S)
     if not asked.done():

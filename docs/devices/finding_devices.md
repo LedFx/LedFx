@@ -55,4 +55,5 @@ asks its name server, which may be your internet provider's.
 
 The setting `find_devices` turns off the listening and the searches. So does the
 [command line option](../launch.md) `--offline`. A search that you start yourself
-still works.
+still works. With the setting `scan_on_startup` on, LedFx looks for WLEDs all the same,
+and adds those it finds, but not with `--offline`.

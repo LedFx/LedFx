@@ -701,7 +701,7 @@ class LedFxCore:
             self.open_ui()
 
         self.found.start()
-        if self.config.scan_on_startup:
+        if self.config.scan_on_startup and not self.offline_mode:
             self.wled_discovery.add_wleds()
 
         start_on_loop(self.loop, self.integrations.activate_integrations())

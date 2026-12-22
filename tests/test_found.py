@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from openrgb.utils import DeviceType
+from zeroconf.asyncio import AsyncServiceInfo
 
 import ledfx.mdns
 from ledfx import found as found_module
@@ -290,6 +291,7 @@ def with_address(monkeypatch: pytest.MonkeyPatch, address: str) -> None:
         "0.0.0.0",
         "255.255.255.255",
         "192.0.2.255",
+        "192.0.2.0",
         "224.0.0.251",
         "169.254.7.7",
         "127.0.0.1",
@@ -311,6 +313,48 @@ async def test_an_address_that_no_device_can_have_is_passed_over(
     network.mdns.appear(replace(bad, second_address=IPv4Address("192.0.2.9")))
     [item] = (await searched(core)).values()
     assert item.address == "192.0.2.9"
+
+
+async def test_a_network_of_two_has_two_addresses(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    own = utils._OwnAddress("192.0.2.0", "255.255.255.254", is_point_to_point=False)
+    monkeypatch.setattr(utils, "_own_addresses", lambda: [own])
+    network.mdns.appear(replace(KITCHEN, address=IPv4Address("192.0.2.1")))
+    assert set(await searched(core)) == {THE_KITCHEN}
+
+
+async def test_two_long_names_are_two_entries(
+    core: MagicMock, network: Network
+) -> None:
+    long = f"{'a' * 60}.{'b' * 60}"
+    for n in (1, 2):
+        network.mdns.appear(
+            Advertised(
+                f"c{n}._wled._tcp.local.",
+                f"{long}.c{n}.local.",
+                IPv4Address(f"127.0.0.{n + 1}"),
+            )
+        )
+    items = await searched(core)
+    assert len(items) == 2
+    assert all(len(key) <= found_module.MOST_ID_LENGTH for key in items)
+
+
+async def test_an_openrgb_server_is_in_use_at_its_own_port(
+    core: MagicMock, network: Network
+) -> None:
+    """Not because one device has its address and another its port."""
+    network.openrgb.devices.append(ServerDevice(0, "RAM", DeviceType.DRAM, 8))
+    server = "openrgb_127.0.0.1_6742"
+    for name, address, port in (("a", "127.0.0.1", 6743), ("b", "127.0.0.9", 6742)):
+        config = {"name": name, "ip_address": address, "port": port, "pixel_count": 8}
+        core.devices.create(
+            id=name, type="openrgb", config=config, context=context_of_core(core)
+        )
+    assert server in await searched(core)
+    core.devices.get("a").update_config({"port": 6742})
+    assert server not in await searched(core)
 
 
 async def test_a_network_without_a_router_has_addresses_of_its_own(
@@ -399,21 +443,34 @@ async def test_ledfx_keeps_a_wleds_mac_and_v1_does_not_show_it(
     assert again.hardware_id == "aabbccddeeff"
 
 
-def test_a_core_starts_looking(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("offline", [True, False])
+def test_a_core_starts_looking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, offline: bool
+) -> None:
     class Started(Exception):
         """Ends the start there."""
 
     monkeypatch.setattr(LogQueue, "install", MagicMock())
     server = MagicMock(start=AsyncMock())
     monkeypatch.setattr("ledfx.core.HttpServer", MagicMock(return_value=server))
-    for name in ("init_image_cache", "IntegrationManager", "register_enum_source"):
+    for name in ("init_image_cache", "register_enum_source"):
         monkeypatch.setattr(f"ledfx.core.{name}", MagicMock())
+    integrations = MagicMock()
+    integrations.activate_integrations.side_effect = Started
+    monkeypatch.setattr(
+        "ledfx.core.IntegrationManager", MagicMock(return_value=integrations)
+    )
     monkeypatch.setattr("ledfx.core.SENDSPIN_ONLY", True)  # not this computer's audio
-    monkeypatch.setattr(FoundList, "start", MagicMock(side_effect=Started))
-    core = LedFxCore(str(tmp_path), offline_mode=True)
+    start, add_wleds = MagicMock(), MagicMock()
+    monkeypatch.setattr(FoundList, "start", start)
+    monkeypatch.setattr(WLEDDiscovery, "add_wleds", add_wleds)
+    core = LedFxCore(str(tmp_path), offline_mode=offline)
+    core.config.scan_on_startup = True
     try:
         with pytest.raises(Started):
             core.loop.run_until_complete(core.async_start())
+        start.assert_called_once_with()  # which looks at offline_mode itself
+        assert add_wleds.called is not offline
     finally:
         core.thread_executor.shutdown()
         core.loop.close()
@@ -522,6 +579,31 @@ async def test_what_says_goodbye_leaves_at_once(
     await until(core.found.items)
 
 
+async def test_a_goodbye_counts_while_ledfx_looks_the_service_up(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core.found.start()
+    await until(lambda: core.found.state().state == "listening")
+    await until(lambda: not core.found.state().searching)
+    look_up = core.mdns.host_of
+
+    async def say_goodbye_meanwhile(
+        service_type: str, name: str
+    ) -> AsyncServiceInfo | None:
+        info = await look_up(service_type, name)
+        network.mdns.leave(name)
+        return info
+
+    with monkeypatch.context() as slow:
+        slow.setattr(core.mdns, "host_of", say_goodbye_meanwhile)
+        network.mdns.appear(KITCHEN)
+        await until(lambda: KITCHEN.name in core.found._gone)
+        await until(lambda: not core.found._reading)
+    assert core.found.items() == []
+    network.mdns.appear(KITCHEN)
+    await until(core.found.items)
+
+
 async def test_what_comes_back_is_heard_at_once(
     core: MagicMock, network: Network
 ) -> None:
@@ -582,6 +664,18 @@ async def test_a_search_that_failed_does_not_count(
         assert set(await searched(core)) == {THE_LAMP, THE_KITCHEN}
     warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
     assert warnings == ["Can't look for LIFX devices: Network is unreachable"]
+
+
+async def test_a_search_that_breaks_off_does_not_count(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No socket left, say."""
+    network.lifx.by_broadcast.append(LAMP)
+    assert THE_LAMP in await searched(core)
+    no_socket = AsyncMock(side_effect=OSError(24, "Too many open files"))
+    monkeypatch.setattr(lifx_discovery, "ask_the_network", no_socket)
+    for _ in range(4):
+        assert THE_LAMP in await searched(core)
 
 
 async def test_it_says_which_devices_it_can_not_look_for(
@@ -770,13 +864,18 @@ async def test_without_a_network_it_says_why_and_tries_again(
     zeroconf = ledfx.mdns.AsyncZeroconf
     no_network = MagicMock(side_effect=OSError(101, "Network is unreachable"))
     monkeypatch.setattr(ledfx.mdns, "AsyncZeroconf", no_network)
+    network.openrgb.devices.append(ServerDevice(0, "RAM", DeviceType.DRAM, 8))
     core.found.start()
     await until(lambda: no_network.call_count > 2)
+    await until(lambda: not core.found.state().searching)
     assert core.found.state() == FoundState(
         "failed", "[Errno 101] Network is unreachable", False
     )
+    # What runs on this computer needs no network.
+    assert [item.type for item in core.found.items()] == ["openrgb"]
+    assert network.lifx.broadcasts == []
     monkeypatch.setattr(ledfx.mdns, "AsyncZeroconf", zeroconf)
-    await until(core.found.items)
+    await until(lambda: len(core.found.items()) == 2)
     assert core.found.state().state == "listening"
     warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
     assert len(warnings) == 1
@@ -870,5 +969,8 @@ async def test_a_search_for_a_midi_system_that_hangs_asks_it_once(
     for _ in range(3):
         with pytest.raises(Unavailable):
             await launchpad_discovery.look_for_launchpad(core)
+    # LedFx's stop waits for the threads that are no daemons.
+    [asking] = [one for one in threading.enumerate() if one.name == "MIDI search"]
+    assert asking.daemon
     may_end.set()
     assert asked == [1]

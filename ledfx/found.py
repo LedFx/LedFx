@@ -2,6 +2,7 @@
 itself while it runs, and adds nothing: people do."""
 
 import asyncio
+import hashlib
 import logging
 from collections.abc import Mapping
 from contextlib import AsyncExitStack
@@ -112,6 +113,9 @@ class FoundList:
         # What each announced service said last, and its entry.
         self._announced: dict[str, tuple[object, str]] = {}
         self._reading: set[asyncio.Task[None]] = set()
+        # What said goodbye since the last search began: a look-up of it can still
+        # be running.
+        self._gone: set[str] = set()
         # The keys that answered the search that runs.
         self._answered: set[str] = set()
         self._has_heard = False
@@ -244,7 +248,7 @@ class FoundList:
         if not self._can_be_there(type_id, seen.address):
             _LOGGER.debug("Leaving out %s %r at %s", type_id, seen.id, seen.address)
             return None
-        key = f"{type_id}_{seen.id}"[:MOST_ID_LENGTH] if seen.id else type_id
+        key = _key_of(type_id, seen.id)
         known = self._entries.get(key)
         if known is None and len(self._entries) >= MOST_FOUND:
             return None
@@ -305,6 +309,7 @@ class FoundList:
                 self._log_once(f"Can't look for devices: {error.reason}")
                 self._state, self._reason = "failed", error.reason
                 self._tell()
+                await self._search(on_this_computer=True)
             await asyncio.sleep(TRY_AGAIN_AFTER_S)
 
     async def _listen_and_search(self) -> None:
@@ -357,14 +362,17 @@ class FoundList:
         self._tell()
         return is_new
 
-    async def _search(self) -> None:
+    async def _search(self, *, on_this_computer: bool = False) -> None:
         """Ask for each type in turn: that keeps each burst of packets small, as
         the lights may be on the same Wi-Fi. What didn't answer for a while
-        leaves the list."""
+        leaves the list. With on_this_computer, only for the types that need no
+        network: OpenRGB, and what is attached."""
         self._searching = True
         self._tell()
         try:
             for type_id, finder in self._finders().items():
+                if on_this_computer and finder.needs_the_network:
+                    continue
                 name = self._ledfx.devices.classes()[type_id].NAME
                 self._answered.clear()
                 try:
@@ -385,6 +393,7 @@ class FoundList:
     async def _search_for(self, type_id: str, finder: Finder) -> None:
         announcement = finder.announcement
         if announcement is not None:
+            self._gone.clear()
             await self._ledfx.mdns.search(
                 announcement.service_type,
                 MDNS_SEARCH_S,
@@ -403,6 +412,7 @@ class FoundList:
 
     def _on_heard(self, type_id: str, announcement: Announcement, name: str) -> None:
         """A service announced itself, or answered."""
+        self._gone.discard(name)
         if name in self._announced or len(self._reading) >= MOST_FOUND:
             return  # a search reads what it says now
         reading = asyncio.create_task(self._ask_and_read(type_id, announcement, name))
@@ -425,6 +435,8 @@ class FoundList:
         self, type_id: str, announcement: Announcement, info: AsyncServiceInfo
     ) -> None:
         self._has_heard = True
+        if info.name in self._gone:
+            return
         said = (
             info.server,
             info.parsed_addresses(),
@@ -442,6 +454,7 @@ class FoundList:
 
     def _on_gone(self, name: str) -> None:
         """A service said that it goes."""
+        self._gone.add(name)
         _, key = self._announced.pop(name, (None, None))
         # One that got a new name says goodbye to the old one.
         if key in self._entries and not self._names_of(key):
@@ -487,6 +500,15 @@ class FoundList:
         if message not in self._logged:
             self._logged.add(message)
             _LOGGER.warning(message)
+
+
+def _key_of(type_id: str, id: str) -> str:
+    """Of a limited length, and still another one for each id."""
+    key = f"{type_id}_{id}" if id else type_id
+    if len(key) <= MOST_ID_LENGTH:
+        return key
+    digest = hashlib.sha256(id.encode()).hexdigest()[:16]
+    return f"{key[: MOST_ID_LENGTH - 17]}_{digest}"
 
 
 def finders_of(classes: Mapping[str, type["Device"]]) -> dict[str, Finder]:

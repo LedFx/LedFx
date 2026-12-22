@@ -65,6 +65,8 @@ class Finder:
     # Whether it runs on LedFx's own computer, as OpenRGB does. All else that has
     # this computer's address is LedFx itself, or not there.
     is_on_this_computer: bool = False
+    # Not so for that, and for what is attached.
+    needs_the_network: bool = True
     # A search that asks, for what mDNS doesn't tell. It notes all it finds in
     # the found list (FoundList.note). Raises Unavailable when it can't ask.
     search: Callable[["LedFxCore"], Awaitable[None]] | None = None
@@ -84,7 +86,11 @@ def can_be_a_device(address: str) -> bool:
     if ip.is_unspecified or ip.is_multicast or ip.is_reserved or is_this_computer(ip):
         return False  # 255.255.255.255 is a reserved one
     networks = own_networks()
-    if any(ip == own.network.broadcast_address for own in networks):
+    # The first and the last stand for the network and for everybody in it.
+    if any(
+        ip in (own.network.network_address, own.network.broadcast_address)
+        for own in networks
+    ):
         return False
     if any(ip in own.network for own in networks):
         return True

@@ -13,7 +13,7 @@ LedFx runs on your computer and talks to the lights and devices in your network.
 
 As with every request on the internet, the other side sees your IP address.
 
-Looking for devices, and sending to them, stays in your own network, unless you enter the address of a device somewhere else. LedFx looks for devices while it runs; the setting `find_devices` turns that off.
+Looking for devices, and sending to them, stays in your own network, unless you enter the address of a device somewhere else. LedFx looks for devices while it runs; the setting `find_devices` turns that off. The setting `scan_on_startup` is another: with it on, LedFx also adds the WLEDs that it finds after its start.
 
 ## Nothing at all: `--offline`
 

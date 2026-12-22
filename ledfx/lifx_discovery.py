@@ -327,7 +327,9 @@ async def _search_by_broadcast(ledfx: "LedFxCore") -> None:
     [scan] = await search.run(
         ("udp",), BROADCAST_SEARCH_S, ledfx.config.lifx_broadcast_address
     )
-    if isinstance(scan.error, Unavailable):
+    if isinstance(scan.error, (LifxError, OSError)):
+        raise Unavailable("Searching the network", str(scan.error)) from scan.error
+    if scan.error is not None:
         raise scan.error
 
 
