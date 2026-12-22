@@ -428,8 +428,13 @@ class LedFxCore:
         """
 
         if show_check_notification and self.icon and self.icon.HAS_NOTIFICATION:
-            self.icon.notify("Checking for updates...", "LedFx")
-        status, latest = check_for_update()
+            self.icon.notify(
+                "LedFx runs with --offline: it doesn't check"
+                if self.offline_mode
+                else "Checking for updates...",
+                "LedFx",
+            )
+        status, latest = check_for_update(offline=self.offline_mode)
         if status == "check_failed":
             if show_check_notification and self.icon and self.icon.HAS_NOTIFICATION:
                 self.icon.notify("Unable to get update information", "LedFx")

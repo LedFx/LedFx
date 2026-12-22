@@ -26962,6 +26962,7 @@
           },
           "status": {
             "enum": [
+              "offline",
               "not_a_release",
               "check_failed",
               "up_to_date",
@@ -37206,7 +37207,7 @@
     },
     "/api/v2/system/updates": {
       "get": {
-        "description": "LedFx asks GitHub each time, unless it is not a release itself.",
+        "description": "LedFx asks GitHub each time, unless it runs with --offline or is not a\nrelease itself.",
         "operationId": "get_updates",
         "responses": {
           "200": {

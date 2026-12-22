@@ -268,6 +268,7 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core.loop = asyncio.new_event_loop()
     core.icon = icon
     core.exit_code = None
+    core.offline_mode = False
     # What async_stop shuts down: nothing is running, so stand-ins will do.
     core.audio_device_monitor = None
     core._smtc_now_playing = None
@@ -387,6 +388,25 @@ def test_an_update_shows_in_the_tray_and_a_failed_check_only_on_request(
         expected.append(shown)
     assert tray_without_display.notifications == expected
     assert [call.args[0] for call in browser.open.call_args_list] == opened
+
+
+def test_with_offline_the_tray_asks_nobody_and_opens_nothing(
+    monkeypatch: pytest.MonkeyPatch, tray_without_display: FakeTrayIcon
+) -> None:
+    monkeypatch.setenv("IS_RELEASE", "true")
+    get, browser = Mock(), Mock()
+    monkeypatch.setattr(requests, "get", get)
+    monkeypatch.setattr(webbrowser, "get", lambda: browser)
+    icon = tray_without_display
+    core = _core_with_tray_menu(icon)
+    core.offline_mode = True
+    try:
+        icon.click("Check for Update")
+    finally:
+        core.loop.close()
+    get.assert_not_called()
+    browser.open.assert_not_called()
+    assert icon.notifications == ["LedFx runs with --offline: it doesn't check"]
 
 
 def test_tray_check_for_update_shows_that_it_is_checking(
