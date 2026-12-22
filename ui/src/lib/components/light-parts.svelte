@@ -66,6 +66,7 @@
 		: submission.problem}
 	canSave={draft.isChanged && parts.length > 0}
 	isUnsaved={draft.isChanged}
+	isStale={draft.isStale}
 	onsave={save}
 	ondiscard={discard}
 >

@@ -222,6 +222,7 @@
 		{problem}
 		canSave={draft.isChanged && (!problem || problem === submission.problem)}
 		isUnsaved={draft.isChanged}
+		isStale={draft.isStale}
 		onsave={save}
 		ondiscard={() => {
 			draft.discard();

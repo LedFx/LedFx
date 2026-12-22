@@ -47,6 +47,7 @@
 	problem={submission.problem}
 	canSave={isChanged && (every || draft.items.length > 0)}
 	isUnsaved={isChanged}
+	isStale={draft.isStale}
 	onsave={save}
 	ondiscard={discard}
 >

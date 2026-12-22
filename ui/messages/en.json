@@ -939,6 +939,7 @@
 	"remove_device_about": "LedFx forgets the device and its settings. This can't be undone.",
 	"remove_done": "{name} is removed",
 	"remove_title": "Remove {name}?",
+	"save_form_changed_elsewhere": "Somebody else has changed this meanwhile. Saving replaces their change.",
 	"save_form_discard": "Discard",
 	"save_scene_about": "Keeps what these lights do now. Starting the scene leaves the other lights alone.",
 	"save_scene_change": "Change {name}",

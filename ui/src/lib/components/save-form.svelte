@@ -18,6 +18,8 @@
 		canSave: boolean;
 		/** Something that leaving would lose, also when it can't be saved as it is. */
 		isUnsaved?: boolean;
+		/** What LedFx has changed under it. */
+		isStale?: boolean;
 		onsave: () => Promise<void>;
 		/** Without it there is nothing to go back to. */
 		ondiscard?: () => void;
@@ -30,6 +32,7 @@
 		problem,
 		canSave,
 		isUnsaved = canSave,
+		isStale = false,
 		onsave,
 		ondiscard,
 		children
@@ -52,6 +55,9 @@
 <form onsubmit={submit} novalidate aria-label={label} class="panel">
 	<div bind:this={content} inert={submission.busy} class="p-4 md:p-5">{@render children()}</div>
 	<div class="flex flex-wrap items-center gap-2 border-t p-4 md:px-5">
+		<p role="status" class="w-full text-sm empty:hidden">
+			{#if isStale}{m.save_form_changed_elsewhere()}{/if}
+		</p>
 		<ErrorText message={problem} class="w-full" />
 		<Button type="submit" size="lg" disabled={submission.busy || !canSave}>
 			{submission.busy ? m.action_saving() : action}

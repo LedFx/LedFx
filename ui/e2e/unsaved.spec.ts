@@ -1,6 +1,8 @@
-import type { Page } from '@playwright/test';
-import { expect, read, test } from './fixtures/ledfx';
+import type { Locator, Page } from '@playwright/test';
+import { expect, PANEL, read, ROOM, SHELF, test } from './fixtures/ledfx';
+import { addScene, removeScene } from './fixtures/scenes';
 
+const WARNING = 'Somebody else has changed this meanwhile. Saving replaces their change.';
 const question = (page: Page) => page.getByRole('dialog', { name: 'Leave without saving?' });
 
 test('asks before a link, Back or a reload loses what is typed', async ({ page, request }) => {
@@ -70,4 +72,78 @@ test('a new device counts once something is typed, and saving it asks nothing', 
 		({ id }: { id: string }) => !before.some((each: { id: string }) => each.id === id)
 	);
 	for (const { id } of added) await request.delete(`/api/v2/devices/${id}`);
+});
+
+/** Notes whether the warning was ever there, however briefly. */
+const watch = (form: Locator) =>
+	form.evaluate((element, warning) => {
+		new MutationObserver(() => {
+			if (element.textContent?.includes(warning)) element.dataset.warned = 'yes';
+		}).observe(element, { subtree: true, childList: true, characterData: true });
+	}, WARNING);
+
+/** Changes a list, has it changed elsewhere, takes the newer one, then changes and saves it. */
+async function meet(form: Locator, change: () => Promise<void>, elsewhere: () => Promise<unknown>) {
+	const warning = form.getByText(WARNING);
+	await change();
+	await expect(warning).toBeHidden();
+	await elsewhere();
+	await expect(warning).toBeVisible();
+	await form.getByRole('button', { name: 'Discard' }).click();
+	await expect(warning).toBeHidden();
+
+	await change();
+	await watch(form);
+	const save = form.getByRole('button', { name: 'Save' });
+	await save.click();
+	await expect(save).toBeDisabled();
+	await expect(form).not.toHaveAttribute('data-warned');
+}
+
+test('says when somebody else changed a list that has changes of one’s own', async ({
+	page,
+	request
+}) => {
+	const scene = await addScene(request, 'Calm', SHELF, 'rainbow');
+	const data = { name: 'Friday', items: [{ scene_id: scene }] };
+	const playlist = await (await request.post('/api/v2/playlists', { data })).json();
+	await page.goto(`/#/playlists/${playlist.id}`);
+	const scenes = page.getByRole('form', { name: 'Scenes of the playlist' });
+	const seconds = scenes.getByRole('spinbutton', { name: 'Scene 1: seconds' });
+	let time = 40;
+	await meet(
+		scenes,
+		async () => {
+			await seconds.fill(String(time++));
+			await seconds.press('Tab');
+		},
+		() =>
+			request.patch(`/api/v2/playlists/${playlist.id}`, {
+				data: { items: [{ scene_id: scene, duration_ms: 70_000 }] }
+			})
+	);
+	await request.delete(`/api/v2/playlists/${playlist.id}`);
+	await removeScene(request, scene);
+});
+
+test('says so for the parts of a light and where its LEDs are', async ({ page, request }) => {
+	const at = `/api/v2/virtuals/${ROOM}`;
+	const { segments, config } = await read(request, at);
+	const restore = () => request.patch(at, { data: { segments, config: { rows: config.rows } } });
+	const elsewhere = () => request.patch(at, { data: { segments: segments.slice(0, 1) } });
+
+	await page.goto(`/#/light-settings/${ROOM}`);
+	const parts = page.getByRole('form', { name: 'Pixels' });
+	await meet(parts, () => parts.getByRole('button', { name: 'Add a part' }).click(), elsewhere);
+	await restore();
+
+	await page.goto(`/#/light-layout/${ROOM}`);
+	const layout = page.getByRole('form', { name: 'Where the LEDs are' });
+	const add = async () => {
+		await page.getByRole('button', { name: 'Add' }).click();
+		await page.getByRole('menuitem', { name: 'Panel' }).click();
+	};
+	await meet(layout, add, elsewhere);
+	await restore();
+	expect((await read(request, `/api/v2/virtuals/${PANEL}`)).segments).toHaveLength(1);
 });
