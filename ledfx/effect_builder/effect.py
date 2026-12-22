@@ -143,18 +143,24 @@ class BuiltEffect(AudioReactiveEffect):
             memory, signals = self._memory.copy(), self._signals
         return try_out(version, grid, budget, memory, signals)
 
-    def show(self, version: Version, pace: Pace = Pace.FULL) -> None:
+    def show(self, version: Version, pace: Pace | None = None) -> None:
         """Go over to version with the next frame, at the pace that try_out found
-        for it. The time goes on, and so does every node that is still there."""
+        for it, else at the present one. The time goes on, and so does every node
+        that is still there."""
         with self.lock:
-            if self._works_since is not None:
-                self._before = self._running, self._pace
-            self._running = version
-            self._works_since = None
+            self.go_over_to(version, pace)
+
+    def go_over_to(self, version: Version, pace: Pace | None = None) -> None:
+        """show, for a caller that holds self.lock."""
+        if self._works_since is not None:
+            self._before = self._running, self._pace
+        self._running = version
+        self._works_since = None
+        if pace is not None:
             self._pace = PaceKeeper(pace)
-            self._failure = None
-            self._dark = False
-            self._started_afresh_at = float("-inf")
+        self._failure = None
+        self._dark = False
+        self._started_afresh_at = float("-inf")
 
     # ---- the sound
 

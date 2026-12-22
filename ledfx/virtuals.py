@@ -3315,7 +3315,7 @@ class VirtualManager:
             (virtual, effect)
             for virtual in self.values()
             for effect in virtual.shown_effects()
-            if palette_id in effect.stored_config.as_dict().values()
+            if effect.uses_palette_entry(palette_id)
         ]
         with self._ledfx.events.automated():
             for virtual, effect in users:

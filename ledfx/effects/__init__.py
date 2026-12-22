@@ -420,6 +420,10 @@ class Effect(BaseRegistry):
         effect takes this; whoever draws, compares or answers v1 takes config."""
         return self._stored_config
 
+    def uses_palette_entry(self, palette_id: str) -> bool:
+        """Whether it draws the saved colour or gradient with this id."""
+        return palette_id in self._stored_config.as_dict().values()
+
     def __init__(self, ledfx, config):
         # Unlike id, which the registry hands out again once this effect is
         # gone, this number is never reused while LedFx runs.
