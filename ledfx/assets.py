@@ -225,7 +225,7 @@ def _load_asset_metadata_cache(assets_dir: str) -> dict:
 
     Returns:
         Dictionary mapping relative paths to cached metadata
-        (e.g., {gradients, modified_time, ...})
+        (e.g., {gradients, version}: see _file_version())
     """
     cache_path = os.path.join(assets_dir, ASSET_METADATA_CACHE_FILE)
 
@@ -700,8 +700,7 @@ def _forget_asset_metadata(config_dir: str, relative_path: str) -> None:
     """Drop a deleted asset's entry from the metadata cache."""
     assets_dir = get_assets_directory(config_dir)
     metadata_cache = _load_asset_metadata_cache(assets_dir)
-    # Normalize path for cache lookup
-    cache_key = relative_path.replace("\\", "/")
+    cache_key = listed_path(relative_path)
     if cache_key in metadata_cache:
         del metadata_cache[cache_key]
         _save_asset_metadata_cache(assets_dir, metadata_cache)
@@ -772,9 +771,20 @@ def _describe_asset(abs_path: str, path: str) -> ListedAsset:
 
 
 def _modified(stat_info: os.stat_result) -> str:
-    """When the file was last written. Colours are kept with it: they are
-    worked out once for each version of a file."""
+    """When the file was last written."""
     return datetime.fromtimestamp(stat_info.st_mtime, tz=UTC).isoformat()
+
+
+def _file_version(path: str) -> str:
+    """Changes when an upload replaces the picture. Its colours are kept with it:
+    they are worked out once for each version of a file. Raises OSError.
+
+    The time alone is not enough: two files written within one tick of the clock,
+    16 ms on Windows, have the same. An upload is a new file, made while the old one
+    is still there, so its number (st_ino) differs from that one's. A file that something else
+    writes over, and gives its old time, counts as the same: v1 is pinned to that."""
+    stat_info = os.stat(path)
+    return f"{_modified(stat_info)} {stat_info.st_ino}"
 
 
 def _picture_files(root_dir: str) -> Iterator[tuple[str, str]]:
@@ -822,9 +832,8 @@ def _list_assets_from_directory(
                 cached_entry = metadata_cache.get(rel_path) or {}
                 with asset_files_lock:
                     asset = _describe_asset(abs_path, rel_path)
-                    colours_are_known = (
-                        cached_entry.get("modified_time") == asset.modified
-                    )
+                    version = _file_version(abs_path)
+                    colours_are_known = cached_entry.get("version") == version
                     picture = None
                     if not colours_are_known:
                         try:
@@ -849,7 +858,7 @@ def _list_assets_from_directory(
                     # A failure is cached too, so that not every list tries again
                     metadata_cache[rel_path] = {
                         "gradients": gradient_data,
-                        "modified_time": asset.modified,
+                        "version": version,
                     }
                     cache_updated = True
 
@@ -930,21 +939,21 @@ def asset_gradients(config_dir: str, src: str) -> PictureGradients:
     cache_dir = _asset_folder(config_dir, source).metadata_cache
     cache_key = path.removeprefix(BUILTIN_PREFIX)
     with asset_files_lock:
-        modified = _modified(os.stat(absolute_path))
+        version = _file_version(absolute_path)
         picture = _read_file(absolute_path)
 
     with _metadata_cache_unless_busy() as may_use_cache:
         if may_use_cache:
             entry = _load_asset_metadata_cache(cache_dir).get(cache_key) or {}
             known = entry.get("gradients")
-            if known and entry.get("modified_time") == modified:
+            if known and entry.get("version") == version:
                 return known
 
     gradients = extract_gradient_metadata(picture)
     with _metadata_cache_unless_busy() as may_use_cache:
         if may_use_cache:
             cache = _load_asset_metadata_cache(cache_dir)
-            cache[cache_key] = {"gradients": gradients, "modified_time": modified}
+            cache[cache_key] = {"gradients": gradients, "version": version}
             _save_asset_metadata_cache(cache_dir, cache)
     return gradients
 

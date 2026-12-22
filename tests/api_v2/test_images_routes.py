@@ -4,9 +4,10 @@ import asyncio
 import base64
 import builtins
 import io
+import os
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from datetime import UTC, datetime, tzinfo
 from pathlib import Path
 from typing import ParamSpec, TypeVar
@@ -23,6 +24,7 @@ import ledfx.images
 from ledfx.api.v2.core.problem import PROBLEM_PREFIX
 from ledfx.api.v2.models.images import Asset, CachedPicture, ImageCacheState
 from ledfx.libraries.cache import ImageCache
+from ledfx.utilities.gradient_extraction import PictureGradients
 from ledfx.utils import get_image_cache, init_image_cache
 from tests.api_v2.conftest import Client
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -40,8 +42,10 @@ _R = TypeVar("_R")
 
 
 def png(color: str = "red", width: int = 32, height: int = 32) -> bytes:
+    """Not compressed, so that every colour takes the same number of bytes. What
+    a compressor makes of them differs from one system to the next."""
     data = io.BytesIO()
-    Image.new("RGB", (width, height), color).save(data, "PNG")
+    Image.new("RGB", (width, height), color).save(data, "PNG", compress_level=0)
     return data.getvalue()
 
 
@@ -310,6 +314,88 @@ async def test_a_replaced_picture_has_a_new_thumbnail_and_new_colours(
     )
     assert response.status == 201
     assert await shown() == ((0, 0, 255), "#0000ff")
+
+
+async def main_colour_in_v2(client: Client, _config_dir: str) -> str | None:
+    response = await client.get(
+        f"{V}/images/gradients", params={"src": "icons/led.png"}
+    )
+    return (await response.json())["background_color"]
+
+
+async def main_colour_in_v1(_client: Client, config_dir: str) -> str | None:
+    listed_in_v1 = await asyncio.to_thread(ledfx.assets.list_assets, config_dir)
+    [gradients] = [
+        asset["gradients"] for asset in listed_in_v1 if asset["path"] == "icons/led.png"
+    ]
+    assert gradients is not None
+    return gradients["metadata"]["background_color"]
+
+
+def write_at_the_same_time(picture: Path, data: bytes | None = None) -> None:
+    """As within one tick of the clock, which is 16 ms on Windows. Without data
+    the picture stays as it is."""
+    if data is not None:
+        picture.write_bytes(data)
+    os.utime(picture, (1_700_000_000, 1_700_000_000))
+
+
+@pytest.mark.parametrize("main_colour", [main_colour_in_v1, main_colour_in_v2])
+async def test_a_picture_replaced_within_a_tick_of_the_clock_has_new_colours(
+    v2_client: Client,
+    v2_ledfx: MagicMock,
+    pictures: Path,
+    main_colour: Callable[[Client, str], Awaitable[str | None]],
+) -> None:
+    """Of the same size, too."""
+    old, new = png("lime"), png("blue")
+    assert len(old) == len(new)
+    picture = pictures / "icons" / "led.png"
+    write_at_the_same_time(picture, old)
+    assert await main_colour(v2_client, v2_ledfx.config_dir) == "#00ff00"
+
+    await v2_ledfx.assets.store("icons/led.png", new, allow_overwrite=True)
+    write_at_the_same_time(picture)
+
+    assert await main_colour(v2_client, v2_ledfx.config_dir) == "#0000ff"
+
+
+async def test_colours_worked_out_during_an_upload_are_not_kept_for_the_new_picture(
+    v2_client: Client,
+    v2_ledfx: MagicMock,
+    pictures: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    picture = pictures / "icons" / "led.png"
+    write_at_the_same_time(picture, png("lime"))
+    extract = ledfx.assets.extract_gradient_metadata
+
+    def upload_meanwhile(old: io.BytesIO) -> PictureGradients:
+        ledfx.assets.store_asset(
+            v2_ledfx.config_dir, "icons/led.png", png("blue"), allow_overwrite=True
+        )
+        write_at_the_same_time(picture)
+        return extract(old)
+
+    with monkeypatch.context() as during_an_upload:
+        during_an_upload.setattr(
+            "ledfx.assets.extract_gradient_metadata", upload_meanwhile
+        )
+        assert await main_colour_in_v2(v2_client, v2_ledfx.config_dir) == "#00ff00"
+
+    assert await main_colour_in_v2(v2_client, v2_ledfx.config_dir) == "#0000ff"
+
+
+async def test_a_deleted_picture_leaves_no_colours_however_its_path_is_written(
+    v2_client: Client, v2_ledfx: MagicMock, pictures: Path
+) -> None:
+    await v2_client.get(f"{V}/images/gradients", params={"src": "icons/led.png"})
+    kept = ledfx.assets._load_asset_metadata_cache(str(pictures))
+    assert "icons/led.png" in kept
+
+    ledfx.assets.remove_asset(v2_ledfx.config_dir, "./icons//led.png")
+
+    assert ledfx.assets._load_asset_metadata_cache(str(pictures)) == {}
 
 
 @pytest.mark.parametrize(
