@@ -12146,13 +12146,6 @@
       "severity": "error"
     },
     {
-      "column": 21,
-      "path": "ledfx/utilities/security_utils.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `_ValidatedHTTPSHandler` has no attribute `_context`",
-      "severity": "error"
-    },
-    {
       "column": 37,
       "path": "ledfx/utils.py",
       "name": "bad-argument-type",
