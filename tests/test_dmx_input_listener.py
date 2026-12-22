@@ -199,6 +199,40 @@ async def test_reading_goes_on_after_a_packet_that_breaks_something(
     assert await channels_heard(integration, 1) == [1]
 
 
+async def test_only_errors_in_a_row_count(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    integration = running(core)
+    for universe in range(2):
+        fail_to_read(monkeypatch, core, times=MAX_ERRORS_IN_A_ROW - 1)
+        if universe == 0:
+            await integration.activate()
+            assert await settled(integration) == Status.CONNECTED
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as desk:
+            desk.sendto(
+                artdmx(universe, bytes([1])), ("127.0.0.1", integration.config.port)
+            )
+        assert await channels_heard(integration, universe) == [1]
+    assert integration.trouble is None
+
+
+async def test_an_error_that_asyncio_does_not_raise_counts_too(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On Windows it gives no data and no address for an answer nobody took."""
+
+    async def nothing(sock: socket.socket, size: int) -> tuple[bytes, None]:
+        return b"", None
+
+    monkeypatch.setattr(core.loop, "sock_recvfrom", nothing)
+    integration = running(core)
+    await integration.activate()
+    async with asyncio.timeout(5):
+        while integration.trouble is None:
+            await asyncio.sleep(0.01)
+    assert integration.status == Status.DISCONNECTED
+
+
 async def test_a_port_that_it_can_not_read_any_more_is_a_trouble(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
