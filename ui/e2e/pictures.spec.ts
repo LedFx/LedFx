@@ -1,4 +1,4 @@
-import { expect, PANEL, read, ROOM, test } from './fixtures/ledfx';
+import { expect, PANEL, read, SHELF, test } from './fixtures/ledfx';
 
 const pixel = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
 
@@ -111,17 +111,21 @@ test('removing a picture says what uses it, and a light that did says that it is
 	request
 }) => {
 	const effectOf = (light: string) => `/api/v2/virtuals/${light}/effect`;
-	const before = await read(request, effectOf(PANEL));
+	// Not one that shares LEDs with others: it would switch them off.
+	const [panel, shelf] = [
+		await read(request, effectOf(PANEL)),
+		await read(request, effectOf(SHELF))
+	];
 	const name = '100% & #1.gif';
 	const file = { name, mimeType: 'image/gif', buffer: pixel };
 	const stored = await request.post('/api/v2/assets', { multipart: { path: name, file } });
 	const { src } = await stored.json();
 	const data = { type: 'imagespin', config: { image_source: src } };
-	for (const light of [PANEL, ROOM]) {
+	for (const light of [PANEL, SHELF]) {
 		expect(await request.put(effectOf(light), { data })).toBeOK();
 	}
 	const elsewhere = await context.newPage();
-	await elsewhere.goto(`/#/lights/${ROOM}`);
+	await elsewhere.goto(`/#/lights/${SHELF}`);
 	const theirs = elsewhere.getByRole('button', { name: /^Picture/ });
 	await expect(theirs.locator('img')).toBeVisible();
 	await expect(theirs).toContainText(name);
@@ -132,13 +136,14 @@ test('removing a picture says what uses it, and a light that did says that it is
 	const question = page.getByRole('dialog', { name: `Remove ${name}?` });
 	const uses = question.getByRole('list', { name: 'What uses it' }).getByRole('listitem');
 	await expect(uses).toHaveCount(2);
-	await expect(uses.getByRole('link', { name: 'Whole room' })).toBeVisible();
+	await expect(uses.getByRole('link', { name: 'Shelf strip' })).toBeVisible();
 	await question.getByRole('button', { name: 'Remove' }).click();
 	await expect(question).toBeHidden();
 	await expect(theirs).toContainText('LedFx doesn’t have it any more');
 
-	await request.delete(effectOf(ROOM));
-	await request.put(effectOf(PANEL), { data: { type: before.type, config: before.config } });
+	const back = ({ type, config }: { type: string; config: object }) => ({ data: { type, config } });
+	await request.put(effectOf(PANEL), back(panel));
+	await request.put(effectOf(SHELF), back(shelf));
 });
 
 test('with many pictures, a search doesn’t hide what was added, nor stay unseen', async ({
