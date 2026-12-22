@@ -1,5 +1,5 @@
 // What a lighting desk does in LedFx: which of its channels do what with which lights.
-import { type DmxAction, type DmxValues } from '$lib/dmx';
+import { type DmxAction } from '$lib/dmx';
 import type { components } from '../generated/v2';
 import { renaming } from '../errors';
 import { answer, v2 } from '../http';
@@ -52,11 +52,6 @@ const atOne = (integration_id: IntegrationId, mapping_id: string) => ({
 
 export async function getDmxLinks(id: IntegrationId): Promise<DmxEntry[]> {
 	return (await answer(v2.GET(LIST, at(id)))).map(linkOf);
-}
-
-export async function getDmxValues(id: IntegrationId): Promise<DmxValues> {
-	const { universes } = await answer(v2.GET('/api/v2/integrations/{integration_id}/dmx', at(id)));
-	return Object.fromEntries(universes.map(({ universe, values }) => [universe, values]));
 }
 
 export function linkOf(mapping: StoredMapping): DmxEntry {

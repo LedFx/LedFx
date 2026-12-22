@@ -20,7 +20,6 @@ import {
 import { addVirtual, addVirtuals, removeVirtual } from './v2/virtuals';
 import {
 	getDmxLinks,
-	getDmxValues,
 	removeDmxLink,
 	saveDmxLink,
 	setDmxLinkActive
@@ -199,7 +198,6 @@ export const api = {
 	qlcLinks: getQlcLinks,
 	qlcWidgets: getQlcWidgets,
 	dmxLinks: getDmxLinks,
-	dmxValues: getDmxValues,
 	saveDmxLink,
 	setDmxLinkActive,
 	removeDmxLink,

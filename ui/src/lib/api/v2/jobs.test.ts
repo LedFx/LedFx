@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApiError } from '../errors';
 import { v2 } from '../http';
-import { runJob, searchEach } from './jobs';
+import { FALLBACK_MS, jobChanged, runJob, searchEach } from './jobs';
 
 vi.mock('../http');
 
@@ -95,4 +95,35 @@ test('one search that fails lets the others go on, and says why', async () => {
 	await searching;
 	expect(failed).toHaveBeenCalledTimes(1);
 	expect(names(tell)).toEqual([[], ['late']]);
+});
+
+test('reads at a notice about the job, and without one only now and then', async () => {
+	vi.mocked(v2.GET)
+		.mockResolvedValueOnce(job('running', ['a', 'b']))
+		.mockResolvedValueOnce(job('succeeded', ['a', 'b', 'c']));
+	const tell = vi.fn();
+	const run = runJob(start(job('running', ['a'])), isServer, tell, new AbortController().signal);
+	await vi.advanceTimersByTimeAsync(0);
+	jobChanged('another');
+	await vi.advanceTimersByTimeAsync(FALLBACK_MS - 1);
+	expect(v2.GET).not.toHaveBeenCalled();
+	await vi.advanceTimersByTimeAsync(1);
+	expect(v2.GET).toHaveBeenCalledTimes(1);
+	jobChanged('job');
+	await vi.advanceTimersByTimeAsync(0);
+	expect(v2.GET).toHaveBeenCalledTimes(2);
+	await run;
+	expect(vi.getTimerCount()).toBe(0);
+});
+
+test('a notice that comes before the answer to the start is not lost', async () => {
+	vi.mocked(v2.GET).mockResolvedValue(job('succeeded', ['a']));
+	let answer!: (first: never) => void;
+	const starting = () => new Promise<never>((done) => (answer = done));
+	const run = runJob(starting, isServer, vi.fn(), new AbortController().signal);
+	jobChanged('job');
+	answer(job('running', []));
+	await vi.advanceTimersByTimeAsync(0);
+	expect(v2.GET).toHaveBeenCalledTimes(1);
+	await run;
 });

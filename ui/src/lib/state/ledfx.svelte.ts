@@ -36,6 +36,7 @@ import {
 	type VirtualId
 } from '$lib/api/types';
 import { m } from '$lib/paraglide/messages.js';
+import type { DmxValues } from '$lib/dmx';
 import type { Available } from '$lib/layout/change';
 import type { Sources } from '$lib/components/schema-form/sources';
 import { Previews } from '$lib/preview/previews';
@@ -198,6 +199,11 @@ export class LedFx {
 	/** Calls the listener with each spectrum, until the returned function is called. */
 	onSpectrum(listener: (bands: number[]) => void): () => void {
 		return this.#live.onSpectrum(listener);
+	}
+
+	/** Calls the listener with what a lighting desk sends, until the returned function is called. */
+	onDmx(id: IntegrationId, listener: (values: DmxValues) => void): () => void {
+		return this.#live.onDmx(id, listener);
 	}
 
 	/** Calls the listener with new lines of LedFx's log, and how many were left out before them. */

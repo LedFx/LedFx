@@ -2,10 +2,12 @@
 import { readFrame, type Frame } from '$lib/preview/frame';
 import type { Wanted } from '$lib/preview/previews';
 import { websocketUrl } from './address';
+import { valuesOf, type DmxValues } from '$lib/dmx';
 import { BINARY_LAYOUTS } from './generated/live-messages';
 import { LiveSocket } from './live-socket';
 import { Notices, type Notice, type Resource } from './notices';
-import type { LogLine, VirtualId } from './types';
+import type { IntegrationId, LogLine, VirtualId } from './types';
+import { jobChanged } from './v2/jobs';
 
 export type ConnectionStatus = 'connecting' | 'ready' | 'reconnecting';
 
@@ -62,12 +64,14 @@ export class Live {
 			onLost: () => onStatus('reconnecting')
 		});
 		this.#notices = new Notices(this.#socket, {
-			resources: [...new Set(Object.values(TOPIC_OF).flat())],
+			resources: [...new Set<Resource>([...Object.values(TOPIC_OF).flat(), 'job'])],
 			onReady: () => {
 				onStatus('ready');
 				onReady();
 			}
 		});
+		// A job is no part of the store: whoever started it follows it.
+		this.#notices.on(['job'], (notices) => notices.forEach(({ id }) => jobChanged(id)));
 	}
 
 	connect = () => this.#socket.connect();
@@ -98,6 +102,14 @@ export class Live {
 					listener([...new Float32Array(message, BINARY_LAYOUTS.SpectrumFrame.data)]);
 				}
 			}
+		);
+	}
+
+	/** What a lighting desk sends, at once and at each change. Nothing in it while its input is off. */
+	onDmx(integration_id: IntegrationId, listener: (values: DmxValues) => void): () => void {
+		return this.#socket.open(
+			{ type: 'subscribe_dmx', integration_id },
+			{ onMessage: ({ universes }) => listener(valuesOf(universes)) }
 		);
 	}
 

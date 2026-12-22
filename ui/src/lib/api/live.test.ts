@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { FakeSockets } from './fake-sockets';
 import { BINARY_KINDS, BINARY_LAYOUTS } from './generated/live-messages';
 import { Live } from './live';
+import type { IntegrationId } from './types';
+import * as jobs from './v2/jobs';
 
 let server: FakeSockets;
 let live: Live;
@@ -69,6 +71,28 @@ test('gives how loud each band is', () => {
 	server.latest.receive({ type: 'spectrum_bands', id, frequencies_hz: [100, 1000] });
 	server.latest.onmessage?.({ data: frame });
 	expect(came.mock.calls).toEqual([[[0.5, 1]]]);
+	stop();
+	expect(server.latest.sent.at(-1)).toEqual({ id, type: 'close' });
+});
+
+test('asks to hear of jobs, and passes their notices to who follows them', async () => {
+	const changes = server.latest.sent.find(({ type }) => type === 'subscribe_changes')!;
+	expect(changes.resources).toContain('job');
+	const jobChanged = vi.spyOn(jobs, 'jobChanged');
+	server.latest.receive({
+		type: 'changes',
+		id: changes.id,
+		changes: [{ resource: 'job', id: 'job_1', change: 'changed' }]
+	});
+	expect(jobChanged).toHaveBeenCalledExactlyOnceWith('job_1');
+});
+
+test('gives what a lighting desk sends, by universe', () => {
+	const came = vi.fn();
+	const stop = live.onDmx('int_1' as IntegrationId, came);
+	const id = opened();
+	server.latest.receive({ type: 'dmx', id, universes: [{ universe: 3, values: [1] }] });
+	expect(came).toHaveBeenCalledExactlyOnceWith({ 3: [1] });
 	stop();
 	expect(server.latest.sent.at(-1)).toEqual({ id, type: 'close' });
 });

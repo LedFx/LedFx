@@ -140,7 +140,7 @@ v2 websocket ──► notices ──► which part of the store is stale → re
                  and the log: to the page that shows them
 ```
 
-- **Notices say what changed; REST says what it is now.** A notice never patches the store. That keeps one source for each value. Nothing polls, except what a lighting desk sends: LedFx has no notice for it.
+- **Notices say what changed; REST says what it is now.** A notice never patches the store. That keeps one source for each value. Nothing polls. What a lighting desk sends comes over the websocket while something shows it (`subscribe_dmx`). A search's job is read at its notice, and every 5 s in case one is missed.
 - **After each connect:** subscribe to the changes, wait for LedFx's `ok`, then read everything. Nothing can fall between (`docs/api_v2.md`,
   "The websocket"). It is the same after a restart (1012) and an overflow (1013).
 - **A connection that died without a close**, as when a phone slept, is noticed: after 30 s without a message, and at once when the page shows again or the browser says it is online, `live-socket.ts` asks for something, and drops the connection without an answer in 5 s. A hidden page runs no timer for it.
