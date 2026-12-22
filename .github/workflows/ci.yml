@@ -858,10 +858,34 @@ jobs:
       - docker
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read # the outcome of this run's jobs
     steps:
       - name: Fail if any job failed or was cancelled
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
+      # GitHub cancels a job that no runner took, and needs doesn't tell: this
+      # check passed without the macOS jobs. A release needs every job. Other
+      # PRs may be merged without them, as macOS runners are scarce.
+      - name: Fail a release if any job did not run
+        id: every-job
+        if: >-
+          startsWith(github.ref, 'refs/tags/')
+          || github.event_name == 'workflow_dispatch'
+          || startsWith(github.head_ref, 'release-please--')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          # The jobs of the newest attempt, this one among them (no conclusion yet).
+          missing=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs" \
+            --jq '.jobs[] | select(.conclusion | IN(null, "success", "skipped") | not) | "\(.name): \(.conclusion)"')
+          if [ -n "$missing" ]; then
+            echo "::error::These jobs did not run to the end. Re-run the failed jobs."
+            echo "$missing"
+            exit 1
+          fi
 
   # Release-please has already created the tag, changelog and draft. Promote
   # tested artifacts in one production job, then publish GitHub LAST with the
