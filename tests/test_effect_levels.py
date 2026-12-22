@@ -10,6 +10,7 @@ from ledfx.effects import Effect
 from ledfx.effects.blade_power_plus import BladePowerPlus
 from ledfx.effects.crawler import Crawler
 from ledfx.effects.fire import Fire
+from ledfx.effects.power import PowerAudioEffect
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 PIXELS = 100
@@ -88,3 +89,24 @@ def test_crawler_chops_its_brightness_apart_from_its_hues() -> None:
     hue, value = effect.hsv_array[:, 0], effect.hsv_array[:, 2]
     unchopped = effect.sin(hue) ** 2
     assert np.abs(value - unchopped).max() > 0.1
+
+
+# Power
+
+
+def _flat_melbank(filtered: bool, size: int) -> np.ndarray:
+    return np.zeros(size)
+
+
+def _no_lows(filtered: bool) -> float:
+    return 0.0
+
+
+def test_power_sparks_on_a_short_strip(monkeypatch: pytest.MonkeyPatch) -> None:
+    effect = _made(PowerAudioEffect, pixel_count=10)
+    assert isinstance(effect, PowerAudioEffect)
+    monkeypatch.setattr(effect, "melbank", _flat_melbank)
+
+    effect.audio_data_updated(SimpleNamespace(onset=lambda: True, lows_power=_no_lows))
+
+    assert effect.sparks_overlay.any()
