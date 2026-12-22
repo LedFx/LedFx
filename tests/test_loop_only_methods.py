@@ -110,10 +110,13 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
     },
     PlaylistManager: {
         "enum_source",
+        "get_or_raise",
         "get_playlist",
         "ids",
         "list_playlists",
         "log_name",
+        "missing_scene_ids",
+        "player",
         "recovery_checkpoint",
     },
     PresetManager: {

@@ -952,6 +952,42 @@ async def test_what_the_user_does_during_the_delete_stays(
     await ledfx.playlists.stop()
 
 
+@pytest.mark.asyncio
+async def test_a_playlist_the_user_pauses_in_silence_stays_paused(
+    core_with_real_virtuals: MagicMock,
+) -> None:
+    """LedFx paused it already, for the silence scene. The user's pause counts
+    all the same: the playlist doesn't play on when the sound is back."""
+    ledfx = core_with_real_virtuals
+    deliver_events(ledfx)
+    ledfx.playlists = PlaylistManager(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
+    await ledfx.playlists.create_or_replace(
+        {"id": "evening", "name": "Evening", "items": [{"scene_id": "party"}]}
+    )
+    assert await ledfx.playlists.start("evening")
+    await asyncio.sleep(0)  # it plays its scene
+    await asyncio.sleep(0)  # the events of all this are delivered
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(ledfx.config.audio.min_volume)
+    await asyncio.sleep(0)
+    await _elapse_timeout(controller)
+    assert controller.state == "silence_active"
+
+    assert await ledfx.playlists.set_paused(True)
+    await asyncio.sleep(0)  # the controller hears of it
+    controller.report_volume(ledfx.config.audio.min_volume + 0.01)
+    await asyncio.sleep(0)
+    if controller._operation is not None:
+        await controller._operation
+
+    player = ledfx.playlists.player()
+    assert player is not None and player.paused
+    await ledfx.playlists.stop()
+    controller.stop_monitoring()
+
+
 def test_audio_monitor_listens_while_monitoring(
     controller_core: tuple[SimpleNamespace, Path],
 ):

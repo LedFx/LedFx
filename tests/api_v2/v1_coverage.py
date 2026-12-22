@@ -24,7 +24,7 @@ END = "<!-- v1 coverage: end -->"
 # decided by the project owner, are operations of contributors' pull requests
 # that their web interface uses: the 7 of the venues (#1838), the 3 of the
 # DMX input (#1839) and the 3 that pause it (#1840).
-MISSING = 9
+MISSING = 2
 
 
 @dataclass(frozen=True)
@@ -149,7 +149,10 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "PATCH /scenes/{scene_id}",
         "POST /scenes/{scene_id}/activate",
         "POST /scenes/{scene_id}/deactivate",
-        lacks="Activating a scene after a delay",
+        leaves_out="Activating a scene after a delay. Only the web page asks "
+        "for it, to start a scene at a second of a song, and the scene still comes "
+        "when the song is paused or skipped. A client that wants a delay waits and "
+        "then activates",
     ),
     "POST /api/scenes": by(
         "POST /scenes", "PATCH /scenes/{scene_id}", "POST /scenes/{scene_id}/snapshot"

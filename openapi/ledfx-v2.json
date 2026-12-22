@@ -25579,6 +25579,599 @@
         "title": "Ping",
         "type": "object"
       },
+      "Playlist": {
+        "description": "Scenes to play one after another.",
+        "properties": {
+          "default_duration_ms": {
+            "description": "How long a scene plays that has no duration_ms of its own",
+            "title": "Default Duration Ms",
+            "type": "integer"
+          },
+          "every_scene": {
+            "description": "Whether it plays every scene there is when it starts. It has no items then",
+            "title": "Every Scene",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An icon's name, or an image's path or URL",
+            "title": "Image"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlaylistItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "missing_scene_ids": {
+            "description": "The scenes in items that don't exist",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Scene Ids",
+            "type": "array"
+          },
+          "mode": {
+            "description": "shuffle: every scene once, then all again in a new order",
+            "enum": [
+              "sequence",
+              "shuffle"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "timing": {
+            "$ref": "#/components/schemas/PlaylistTiming"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "image",
+          "every_scene",
+          "items",
+          "missing_scene_ids",
+          "default_duration_ms",
+          "mode",
+          "timing"
+        ],
+        "title": "Playlist",
+        "type": "object"
+      },
+      "PlaylistCreate": {
+        "additionalProperties": false,
+        "description": "POST /playlists. The id comes from the name (made unique).",
+        "properties": {
+          "default_duration_ms": {
+            "description": "How long a scene plays that has no duration_ms of its own. Left out: 30000",
+            "maximum": 604800000,
+            "minimum": 500,
+            "title": "Default Duration Ms",
+            "type": "integer"
+          },
+          "every_scene": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Play every scene there is when it starts. Without it, a playlist without items does so",
+            "title": "Every Scene"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An icon's name, or an image's path or URL. Left out: Wallpaper",
+            "title": "Image"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PlaylistItemPut"
+                },
+                "maxItems": 1000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "mode": {
+            "description": "Left out: sequence",
+            "enum": [
+              "sequence",
+              "shuffle"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "timing": {
+            "$ref": "#/components/schemas/PlaylistTimingPut"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PlaylistCreate",
+        "type": "object"
+      },
+      "PlaylistItem": {
+        "description": "A scene of a playlist.",
+        "properties": {
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long it plays; null: the playlist's default_duration_ms",
+            "title": "Duration Ms"
+          },
+          "scene_id": {
+            "title": "Scene Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene_id",
+          "duration_ms"
+        ],
+        "title": "PlaylistItem",
+        "type": "object"
+      },
+      "PlaylistItemPut": {
+        "additionalProperties": false,
+        "description": "A scene of a playlist.",
+        "properties": {
+          "duration_ms": {
+            "anyOf": [
+              {
+                "maximum": 604800000,
+                "minimum": 500,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long it plays; null: the playlist's default_duration_ms",
+            "title": "Duration Ms"
+          },
+          "scene_id": {
+            "maxLength": 8192,
+            "title": "Scene Id",
+            "type": "string",
+            "x-ledfx-enum-source": "scenes"
+          }
+        },
+        "required": [
+          "scene_id"
+        ],
+        "title": "PlaylistItemPut",
+        "type": "object"
+      },
+      "PlaylistJitter": {
+        "description": "Random times: each duration is multiplied by a factor between the two.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "factor_max": {
+            "title": "Factor Max",
+            "type": "number"
+          },
+          "factor_min": {
+            "title": "Factor Min",
+            "type": "number"
+          }
+        },
+        "required": [
+          "enabled",
+          "factor_min",
+          "factor_max"
+        ],
+        "title": "PlaylistJitter",
+        "type": "object"
+      },
+      "PlaylistJitterPut": {
+        "additionalProperties": false,
+        "description": "Random times: each duration is multiplied by a factor between the two.\nLeft out, enabled is false, and a factor is 1.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "factor_max": {
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Factor Max",
+            "type": "number"
+          },
+          "factor_min": {
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Factor Min",
+            "type": "number"
+          }
+        },
+        "title": "PlaylistJitterPut",
+        "type": "object"
+      },
+      "PlaylistPlayer": {
+        "description": "What plays now. When nothing does, playlist_id and the rest are null,\nscene_ids is empty and paused is false.",
+        "properties": {
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long that scene plays",
+            "title": "Duration Ms"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sequence",
+                  "shuffle"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mode it plays in: of its start, or else its own",
+            "title": "Mode"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "playlist_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playlist Id"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where in scene_ids it is, counted from 0",
+            "title": "Position"
+          },
+          "remaining_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is left of duration_ms. It stands still while paused",
+            "title": "Remaining Ms"
+          },
+          "scene_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scene that plays",
+            "title": "Scene Id"
+          },
+          "scene_ids": {
+            "description": "In the order of this round",
+            "items": {
+              "type": "string"
+            },
+            "title": "Scene Ids",
+            "type": "array"
+          },
+          "timing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaylistTiming"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The timing it plays with: of its start, or else its own"
+          }
+        },
+        "required": [
+          "playlist_id",
+          "paused",
+          "mode",
+          "timing",
+          "scene_ids",
+          "position",
+          "scene_id",
+          "duration_ms",
+          "remaining_ms"
+        ],
+        "title": "PlaylistPlayer",
+        "type": "object"
+      },
+      "PlaylistPlayerUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /playlist-player (as Partial[PlaylistPlayerUpdate]).",
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ],
+        "title": "PlaylistPlayerUpdate",
+        "type": "object"
+      },
+      "PlaylistPlayerUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /playlist-player (as Partial[PlaylistPlayerUpdate]).",
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "title": "PlaylistPlayerUpdate",
+        "type": "object"
+      },
+      "PlaylistStart": {
+        "additionalProperties": false,
+        "description": "POST /playlists/{playlist_id}/start.",
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sequence",
+                  "shuffle"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: the playlist's own",
+            "title": "Mode"
+          },
+          "timing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaylistTimingPut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: the playlist's own. A timing takes the place of all of it: what it leaves out is not the playlist's value (see PlaylistJitterPut)"
+          }
+        },
+        "title": "PlaylistStart",
+        "type": "object"
+      },
+      "PlaylistTiming": {
+        "properties": {
+          "jitter": {
+            "$ref": "#/components/schemas/PlaylistJitter"
+          }
+        },
+        "required": [
+          "jitter"
+        ],
+        "title": "PlaylistTiming",
+        "type": "object"
+      },
+      "PlaylistTimingPut": {
+        "additionalProperties": false,
+        "properties": {
+          "jitter": {
+            "$ref": "#/components/schemas/PlaylistJitterPut"
+          }
+        },
+        "title": "PlaylistTimingPut",
+        "type": "object"
+      },
+      "PlaylistUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /playlists/{playlist_id} (as Partial[PlaylistUpdate]): any of\nthese.",
+        "properties": {
+          "default_duration_ms": {
+            "maximum": 604800000,
+            "minimum": 500,
+            "title": "Default Duration Ms",
+            "type": "integer"
+          },
+          "every_scene": {
+            "title": "Every Scene",
+            "type": "boolean"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "items": {
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PlaylistItemPut"
+                }
+              ],
+              "required": [
+                "scene_id",
+                "duration_ms"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1000,
+            "title": "Items",
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "sequence",
+              "shuffle"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "timing": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlaylistTimingPut"
+              }
+            ],
+            "required": [
+              "jitter"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "image",
+          "every_scene",
+          "items",
+          "default_duration_ms",
+          "mode",
+          "timing"
+        ],
+        "title": "PlaylistUpdate",
+        "type": "object"
+      },
+      "PlaylistUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /playlists/{playlist_id} (as Partial[PlaylistUpdate]): any of\nthese.",
+        "properties": {
+          "default_duration_ms": {
+            "maximum": 604800000,
+            "minimum": 500,
+            "title": "Default Duration Ms",
+            "type": "integer"
+          },
+          "every_scene": {
+            "title": "Every Scene",
+            "type": "boolean"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlaylistItemPut"
+            },
+            "maxItems": 1000,
+            "title": "Items",
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "sequence",
+              "shuffle"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "timing": {
+            "$ref": "#/components/schemas/PlaylistTimingPut"
+          }
+        },
+        "title": "PlaylistUpdate",
+        "type": "object"
+      },
       "Preset": {
         "description": "A preset: an effect type with settings. Settings the preset does not\nstore have their defaults. A built-in one can't be changed.",
         "properties": {
@@ -40483,6 +41076,882 @@
         ]
       }
     },
+    "/api/v2/playlist-player": {
+      "get": {
+        "operationId": "get_playlist_player",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistPlayer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get what plays now, and how much of it is left.",
+        "tags": [
+          "playlists"
+        ]
+      },
+      "patch": {
+        "description": "Its scene stays on the lights while it is paused. When nothing plays, paused\nis a 409.",
+        "operationId": "update_playlist_player",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistPlayerUpdatePartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistPlayer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Pause the playlist that plays, or let it go on.",
+        "tags": [
+          "playlists"
+        ]
+      }
+    },
+    "/api/v2/playlist-player/next": {
+      "post": {
+        "operationId": "play_next_scene",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistPlayer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Go to the next scene now. When nothing plays it is a 409.",
+        "tags": [
+          "playlists"
+        ]
+      }
+    },
+    "/api/v2/playlist-player/prev": {
+      "post": {
+        "operationId": "play_previous_scene",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistPlayer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Go back to the previous scene now. When nothing plays it is a 409.",
+        "tags": [
+          "playlists"
+        ]
+      }
+    },
+    "/api/v2/playlist-player/stop": {
+      "post": {
+        "operationId": "stop_playlist",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistPlayer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Stop the playlist that plays, if one does. The lights stay as they are.",
+        "tags": [
+          "playlists"
+        ]
+      }
+    },
+    "/api/v2/playlists": {
+      "get": {
+        "operationId": "list_playlists",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Playlist"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the playlists.",
+        "tags": [
+          "playlists"
+        ]
+      },
+      "post": {
+        "description": "It plays the scenes in items, or every scene. An empty items list is a 422,\nand so is an item whose scene does not exist. A name another playlist has,\nignoring case and surrounding spaces, is a 409.",
+        "operationId": "create_playlist",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Playlist"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create a playlist.",
+        "tags": [
+          "playlists"
+        ]
+      }
+    },
+    "/api/v2/playlists/{playlist_id}": {
+      "delete": {
+        "description": "It stops first if it is playing, and LedFx no longer starts with it. Its\nscenes stay.",
+        "operationId": "delete_playlist",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "playlists"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete a playlist.",
+        "tags": [
+          "playlists"
+        ]
+      },
+      "get": {
+        "operationId": "get_playlist",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "playlists"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Playlist"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get a playlist.",
+        "tags": [
+          "playlists"
+        ]
+      },
+      "patch": {
+        "description": "Only the fields sent change; items replaces the whole list. every_scene: true\ndrops the items, and items make it a list again. An empty items list is a 422,\nand so is a new item whose scene does not exist; one that was in the list\nbefore may stay. All or nothing: a 4xx means nothing changed.",
+        "operationId": "update_playlist",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "playlists"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistUpdatePartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Playlist"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change a playlist. One that is playing goes on with the change at once.",
+        "tags": [
+          "playlists"
+        ]
+      }
+    },
+    "/api/v2/playlists/{playlist_id}/start": {
+      "post": {
+        "description": "It takes the place of the one that plays. A mode or timing in the body holds\nuntil it stops, and is not saved. With no scene to play it is a 409.",
+        "operationId": "start_playlist",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "playlists"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaylistStart"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistPlayer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Start a playlist, from the beginning.",
+        "tags": [
+          "playlists"
+        ]
+      }
+    },
     "/api/v2/scenes": {
       "get": {
         "operationId": "list_scenes",
@@ -48685,6 +50154,9 @@
     },
     {
       "name": "palette"
+    },
+    {
+      "name": "playlists"
     },
     {
       "name": "presets"
