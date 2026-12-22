@@ -35255,7 +35255,7 @@
         ]
       },
       "patch": {
-        "description": "Its id and its place in the list stay the same. Only what is sent changes,\nall or nothing. A config object merges into the preset's settings: one that\nis left out keeps its value. To replace them all, send every setting, for\nexample the whole config of the effect a virtual runs. The settings are\nchecked against the type's; one the change leaves alone is kept even if it\nlies outside the bounds v2 accepts in a request.\n409 for a built-in preset, and for a name that another of the user's\npresets for this type has.",
+        "description": "Its id stays the same. Only what is sent changes, all or nothing. A config\nobject merges into the preset's settings: one that is left out keeps its\nvalue. To replace them all, send every setting, for example the whole config\nof the effect a virtual runs. The settings are checked against the type's;\none the change leaves alone is kept even if it lies outside the bounds v2\naccepts in a request.\n\n409 for a built-in preset, for a name that another of the user's presets for\nthis type has, and for a change of the settings while a stored one that is\nnot sent has the wrong type.",
         "operationId": "update_preset",
         "parameters": [
           {

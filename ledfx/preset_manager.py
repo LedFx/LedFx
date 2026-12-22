@@ -286,8 +286,8 @@ class PresetManager:
         changes: Mapping[str, object] | None = None,
     ) -> None:
         """Give a user preset a new name, new values for some settings, or
-        both, and save. Its id and its place among the user's presets stay the
-        same. changes holds only the settings to change, already checked.
+        both, and save. Its id stays the same. changes holds only the settings
+        to change, already checked.
 
         Raises NotFound when there is no such preset, Invalid when the name
         is blank, Conflict for a built-in preset or when another user preset
