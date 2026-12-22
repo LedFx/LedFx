@@ -37,7 +37,7 @@ dependencies = [
     "pyfastnoiselite-ledfx>=0.0.9",
     "packaging>=21.0",
     "xled>=0.7.0",
-    "samplerate-ledfx>=0.2.3",
+    "samplerate-ledfx>=0.5.0",
     "audio-hotplug>=0.2.0", # 0.1.0 can't start on macOS
     "aiosendspin>=9.1.1,<9.2.0; python_version >= '3.12'",
     "pyflac>=2.2.0; python_version >= '3.12'",
