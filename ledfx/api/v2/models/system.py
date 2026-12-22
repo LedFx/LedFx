@@ -11,6 +11,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from ledfx.api.websocket import ClientType, WebsocketConnection
 from ledfx.client_log import MAX_LINE_LENGTH
 from ledfx.consts import PROJECT_VERSION
+from ledfx.nowplaying.local_players import can_read_local_players
 from ledfx.power import MAX_STOP_DELAY_S
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.silence_scene import SilenceSceneState
@@ -39,6 +40,14 @@ class Features(BaseModel):
         Field(
             description="Whether it can decode a Snapcast stream in flac, "
             "snapserver's default codec. If not, the stream must be in pcm."
+        ),
+    ]
+    local_players: Annotated[
+        bool,
+        Field(
+            description="Whether it can ask the media players on its computer what "
+            "they play (Windows and Linux). If not, local_players of /now-playing "
+            "has no effect, so don't show that switch."
         ),
     ]
 
@@ -142,7 +151,9 @@ class SystemInfo(BaseModel):
             restart_required=ledfx.settings.restart_required,
             paused=ledfx.virtuals.paused,
             features=Features(
-                sendspin=SENDSPIN_AVAILABLE, snapcast_flac=FLAC_AVAILABLE
+                sendspin=SENDSPIN_AVAILABLE,
+                snapcast_flac=FLAC_AVAILABLE,
+                local_players=can_read_local_players(),
             ),
             silence_scene=None
             if silence_scene is None

@@ -23625,6 +23625,11 @@
       "Features": {
         "description": "What this LedFx can do beyond what every LedFx can.",
         "properties": {
+          "local_players": {
+            "description": "Whether it can ask the media players on its computer what they play (Windows and Linux). If not, local_players of /now-playing has no effect, so don't show that switch.",
+            "title": "Local Players",
+            "type": "boolean"
+          },
           "sendspin": {
             "title": "Sendspin",
             "type": "boolean"
@@ -23637,7 +23642,8 @@
         },
         "required": [
           "sendspin",
-          "snapcast_flac"
+          "snapcast_flac",
+          "local_players"
         ],
         "title": "Features",
         "type": "object"
