@@ -6,6 +6,7 @@ from collections.abc import Iterator
 import numpy as np
 import pytest
 
+from ledfx.effects.concentric import Concentric
 from ledfx.effects.equalizer2d import Equalizer2d
 from ledfx.effects.plasmawled import Plasmawled
 from tests.test_utilities.matrix import MatrixEffects, drawn, matrix_effects
@@ -80,3 +81,15 @@ def test_plasma_keeps_its_pattern_far_into_the_clock(effects: MatrixEffects) -> 
         pictures.append(np.array(effect.matrix))
 
     np.testing.assert_array_equal(pictures[0], pictures[1])
+
+
+# Concentric
+
+
+def test_a_small_gradient_scale_repeats_the_rings(effects: MatrixEffects) -> None:
+    effect = effects.start(Concentric, 32, 32, gradient_scale=0.1, idle_speed=0)
+
+    picture = drawn(effect)
+
+    _, pixels_of_a_color = np.unique(picture.reshape(-1, 3), axis=0, return_counts=True)
+    assert pixels_of_a_color.max() < 32 * 32 / 10

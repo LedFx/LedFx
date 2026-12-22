@@ -100,8 +100,8 @@ class Concentric(Twod, GradientEffect):
         max_radius = np.hypot(self.center_x, self.center_y / self.h_stretch)
         if max_radius > 0:
             dist /= max_radius
-        dist = np.clip(dist, 0.0, 1.0)
 
+        # Above 1 with a gradient_scale below 1: draw repeats the gradient.
         self.dist = np.power(dist, 0.9)  # mild smoothing, lower values = softer
 
     def draw(self):
