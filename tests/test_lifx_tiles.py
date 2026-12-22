@@ -21,7 +21,7 @@ from lifx_emulator.repositories import DeviceRepository
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.devices import DeviceManager, MatrixShape
 from ledfx.devices.lifx import LifxDevice
-from ledfx.virtuals import Virtual
+from ledfx.virtuals import Virtual, stored_pixel_counts
 from tests.test_utilities.device_context import context_of_core, device_context
 from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -272,10 +272,10 @@ async def started_with(
     core.thread_executor = None  # the loop's own
     install_virtuals(core)
     core.devices = DeviceManager(core, context_of_core(core))
+    counts_before = stored_pixel_counts(core.config.devices)
     core.devices.create_from_config(core.config.devices)
-    stored = {device.id: device.pixel_count for device in core.devices.values()}
     await core.devices.async_initialize_devices()
-    core.virtuals.keep_own_virtuals_whole(stored)
+    core.virtuals.keep_own_virtuals_whole(counts_before)
     core.virtuals.create_from_config(core.config.virtuals)
     core.virtuals.add_missing_own_virtuals()
     try:

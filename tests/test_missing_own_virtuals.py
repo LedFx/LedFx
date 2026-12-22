@@ -16,6 +16,7 @@ from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.store import QUARANTINE_FILE_NAME, ConfigStore
 from ledfx.core import LedFxCore
 from ledfx.devices.dummy import DummyDevice
+from ledfx.devices.hue import HueDevice
 from ledfx.devices.wled import WLEDDevice
 from ledfx.events import Events
 from ledfx.ids import IdKind, is_id
@@ -413,3 +414,51 @@ def test_a_device_that_finds_more_pixels_at_the_start(
         "Other": [["strip", 0, 9, False]],
     }
     assert saved[-1] == [["strip", *segment] for segment in segments_now]
+
+
+def test_a_device_that_corrects_its_pixels_as_it_is_created(
+    start_core: Callable[[Mapping[str, object]], LedFxCore],
+) -> None:
+    """Twinkly Squares have 64 for each panel, whatever config.json says."""
+    config = {"name": "Squares", "ip_address": "127.0.0.1", "panel_count": 2}
+    squares = {
+        "id": "squares",
+        "type": "twinkly_squares",
+        "config": {**config, "pixel_count": 64},
+    }
+    own = own_virtual_entry("squares", "Squares", 63)
+    core = start_core({"devices": [squares], "virtuals": [own]})
+    (virtual,) = core.virtuals.values()
+    assert virtual.segments == [["squares", 0, 127, False]]
+
+
+def test_a_device_that_was_never_reached_until_now(
+    start_core: Callable[[Mapping[str, object]], LedFxCore],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It has no count in config.json, and its virtual has one pixel."""
+
+    async def find_the_lights(device: HueDevice) -> None:
+        device._set_config_values(pixel_count=7)
+
+    monkeypatch.setattr(HueDevice, "async_initialize", find_the_lights)
+    own = own_virtual_entry("hue", "Hue", 0)
+    core = start_core({"devices": [HUE], "virtuals": [own]})
+    (virtual,) = core.virtuals.values()
+    assert virtual.segments == [["hue", 0, 6, False]]
+
+
+def test_the_virtual_of_a_device_that_cannot_be_created_is_left_alone(
+    start_core: Callable[[Mapping[str, object]], LedFxCore],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail(device: DummyDevice, *_args: object) -> None:
+        raise ValueError("no such thing")
+
+    monkeypatch.setattr(DummyDevice, "__init__", fail)
+    own = own_virtual_entry("strip", "Strip", 9)
+    core = start_core({"devices": [STRIP], "virtuals": [own]})
+    assert core.devices.get("strip") is None
+    assert [virtual.segments for virtual in core.virtuals.values()] == [
+        [["strip", 0, 9, False]]
+    ]
