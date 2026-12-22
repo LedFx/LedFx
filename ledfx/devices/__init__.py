@@ -1237,14 +1237,15 @@ class Device(BaseRegistry, Generic[OutputT]):
 
     def _send_pixels(self, *, on_error: int) -> NDArray[np.float64] | None:
         """Send the pixels as they are, or the test pattern in their place, and
-        return the frame. None for a device in no use, or when the send raised:
-        that is logged at the level on_error. Waits for no send that hangs."""
+        return the frame. None for a device in no use, or after an error: that is
+        logged at the level on_error, and costs no other device its frame. Waits
+        for no send that hangs."""
         if not self.is_active() or self._pixels is None:
             return None
-        frame = self.assemble_frame()
-        if frame is None:
-            return None
         try:
+            frame = self.assemble_frame()
+            if frame is None:
+                return None
             # A light that is let go may be open, for a test pattern alone.
             if not self._is_let_go or self.shows_pattern:
                 # A copy: some senders convert the frame in place.
@@ -1796,9 +1797,9 @@ class DeviceManager(RegistryLoader[Device]):
             device.take_back()
 
     def keep_dark(self) -> None:
-        """Keep the lights that are in use now black until end_dark, also when
-        nothing uses them any more. One that stays black by itself needs nothing
-        for that. Loop only."""
+        """Keep the lights that are in use now black until end_dark, whenever
+        nothing draws for them. One that stays black by itself needs nothing for
+        that. Called again, it adds those in use since. Loop only."""
         assert_loop_thread(self._ledfx.loop)
         self._kept_dark = [
             DeviceIdStr(device.id)

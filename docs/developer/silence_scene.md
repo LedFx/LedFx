@@ -83,13 +83,19 @@ that back changes nothing; a scene chosen in v1 replaces `let_go`.
 ## Staying Dark
 
 With the action `dark`, the lights stay black until the sound is back or somebody
-starts something. Many go back to something of their own when no frame comes: a WLED
+starts a scene or a playlist. Many go back to something of their own when no frame comes: a WLED
 after 2.5 s, unless its owner set another timeout. LedFx keeps these on and sends
 them black every 0.25 s (`ledfx/keep_sending.py`), which beats any timeout of 0.3 s
 or more: WLED, UDP Realtime with a timeout, DDP, E1.31, Art-Net, Open Pixel Control,
 OSC, Adalight, Hue, Govee and Twinkly. The other kinds stay black by themselves
 (`Device.stays_black`), so LedFx closes them. A light that was off before the silence
 stays off.
+
+An effect that somebody sets, changes or clears concerns its virtual alone: the other
+lights stay dark, and what they showed comes back with the sound, the playlist too.
+That virtual leaves the recovery journal, so it then stays as it was left. Cleared
+again in the silence, its light goes dark again. A temporary effect changes nothing
+that comes back.
 
 LedFx's pause does the same while "Deactivate to black" is on. A scene's black light
 (`forceblack`) runs a black effect, which sends frames anyway. A light whose effect is
@@ -163,7 +169,8 @@ still silent, while the restored journal-free state is eligible for a new
 silence timeout.
 
 A deliberate scene/effect/playlist operation supersedes the temporary override
-and invalidates its journal. After a skip to the next or previous playlist item,
+and invalidates its journal, except for an effect while the lights are dark (see
+"Staying Dark"). After a skip to the next or previous playlist item,
 the playlist goes on from there, unless it was paused before the silence, and
 the virtuals that the new item's scene leaves alone are restored. A skip during
 the timeout doesn't stop the timeout. Disabling the feature or changing/deleting
