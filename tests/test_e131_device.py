@@ -15,7 +15,7 @@ from ledfx.devices.e131 import E131Device
 from ledfx.devices.output_supervisor import OutputNotReady
 from tests.native_sender_helpers import CapturedE131Senders, sender_that_receives
 from tests.test_utilities.device_context import device_context, device_context_parts
-from tests.test_utilities.device_output import reason_offline, settle
+from tests.test_utilities.device_output import reason_offline, settle, wait_until
 from tests.test_utilities.fake_ledfx import core_device_frames
 
 
@@ -213,9 +213,9 @@ async def test_a_replaced_sender_stops_being_serviced_and_its_replacement_starts
             patch.object(first_sender, "service") as old_service,
             patch.object(current, "service") as new_service,
         ):
-            await asyncio.sleep(0.6)
+            # Twice: a whole period, in which the old one would be serviced too.
+            await wait_until(lambda: new_service.call_count >= 2)
         old_service.assert_not_called()
-        new_service.assert_called()
         d.deactivate()
         await settle(d)
 
@@ -827,32 +827,30 @@ async def test_failing_maintenance_warns_once_until_it_works_again(
 
     sender = unicast_capture_sender()
     working_service = sender.service
-    failures = asyncio.Event()
 
     def failing_service(now: float | None = None) -> None:
-        failures.set()
         raise OSError("network is unreachable")
+
+    def levels() -> list[int]:
+        return [
+            record.levelno
+            for record in caplog.records
+            if record.name == "ledfx.devices.e131" and "maintenance" in record.message
+        ]
 
     sender.service = failing_service
     output = start_e131_output(sender, device_context(), "strip")
     try:
         with caplog.at_level(logging.DEBUG, logger="ledfx.devices.e131"):
-            # Three service calls, 0.25 s apart.
-            await asyncio.sleep(0.9)
+            await wait_until(lambda: len(levels()) >= 3)
             sender.service = working_service
-            await asyncio.sleep(0.4)
+            await wait_until(lambda: logging.INFO in levels())
     finally:
         await output.stop_service()
         output.close()
-    levels = [
-        record.levelno
-        for record in caplog.records
-        if record.name == "ledfx.devices.e131" and "maintenance" in record.message
-    ]
-    assert failures.is_set()
-    assert levels[0] == logging.WARNING
-    assert levels[1:-1] and set(levels[1:-1]) == {logging.DEBUG}
-    assert levels[-1] == logging.INFO
+    first, *between, last = levels()
+    assert (first, last) == (logging.WARNING, logging.INFO)
+    assert set(between) == {logging.DEBUG}
 
 
 async def test_editing_the_unused_address_keeps_a_multicast_output_open() -> None:

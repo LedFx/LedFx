@@ -2,7 +2,8 @@
 DeviceManager and VirtualManager: what the device is sent."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
+from contextlib import suppress
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -13,6 +14,7 @@ from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.devices import Device
 from ledfx.devices.dummy import NoOutput
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
+from tests.test_utilities.device_output import wait_until
 from tests.test_utilities.devices_core import devices_core
 from tests.test_utilities.virtuals_core import cfg
 
@@ -99,7 +101,16 @@ async def put(
         json={"parts": list(parts), "duration_s": duration_s},
     )
     assert resp.status == 204, await resp.text()
-    await asyncio.sleep(0.05)  # it is sent on another thread
+
+
+async def expect_shown(
+    sent: list[NDArray[np.float64]], shown: Sequence[tuple[int, ...]]
+) -> None:
+    """The device is sent these colours soon: a pattern goes out on another
+    thread, again and again."""
+    with suppress(TimeoutError):  # then the assert says what it was sent
+        await wait_until(lambda: bool(sent) and colours(sent[-1]) == shown)
+    assert [colours(frame) for frame in sent[-1:]] == [shown]
 
 
 async def end(client: Client, device_id: str) -> None:
@@ -117,10 +128,10 @@ async def test_the_parts_show_and_the_rest_is_black(
         {"start": 0, "end": 2, "color": "#ff0000"},
         {"start": 2, "end": 2, "color": "#00ff00"},
     )
-    assert colours(sent[-1]) == [RED, RED, GREEN, BLACK, BLACK]
+    await expect_shown(sent, [RED, RED, GREEN, BLACK, BLACK])
 
     await put(v2_client, DESK)
-    assert colours(sent[-1]) == [BLACK] * 5
+    await expect_shown(sent, [BLACK] * 5)
 
 
 async def test_pixels_are_numbered_as_in_segments(
@@ -130,7 +141,7 @@ async def test_pixels_are_numbered_as_in_segments(
     resp = await v2_client.patch(f"{D}/{DESK}", json={"config": {"center_offset": 1}})
     assert resp.status == 200, await resp.text()
     await put(v2_client, DESK, {"start": 0, "end": 0, "color": "#ff0000"})
-    assert colours(sent[-1]) == [BLACK, RED, BLACK, BLACK, BLACK]
+    await expect_shown(sent, [BLACK, RED, BLACK, BLACK, BLACK])
 
 
 async def test_it_covers_what_runs_on_the_device(
@@ -159,8 +170,7 @@ async def test_it_is_sent_again_and_again(
     for device_id in (LAMP, DESK):
         await put(v2_client, device_id, RED_PART)
         sent.clear()
-        await asyncio.sleep(0.1)
-        assert len(sent) > 2
+        await wait_until(lambda: len(sent) > 2)
         assert colours(sent[-1])[:3] == [BLACK, RED, RED]
         await end(v2_client, device_id)
 
@@ -188,8 +198,7 @@ async def test_a_light_that_stops_under_it_leaves_it(
     await put(v2_client, DESK, RED_PART)
     core_of(v2_client).virtuals.set_runtime_active(DESK_LIGHT, False)
     sent.clear()
-    await asyncio.sleep(0.05)
-    assert colours(sent[-1]) == [BLACK, RED, RED, BLACK, BLACK]
+    await expect_shown(sent, [BLACK, RED, RED, BLACK, BLACK])
 
     await end(v2_client, DESK)
     assert colours(sent[-1]) == [BLACK] * 5
@@ -214,15 +223,15 @@ async def test_it_ends_by_itself_unless_it_is_sent_again(
     v2_client: Client, sent: list[NDArray[np.float64]]
 ) -> None:
     await put(v2_client, LAMP, RED_PART, duration_s=1)
-    await asyncio.sleep(0.6)
+    await put(v2_client, LAMP, RED_PART, duration_s=60)
     sent.clear()
-    await put(v2_client, LAMP, RED_PART, duration_s=1)
-    await asyncio.sleep(0.6)
+    await asyncio.sleep(1.1)  # past the end of the first
+    await expect_shown(sent, [BLACK, RED, RED, BLACK])
     assert {tuple(colours(frame)) for frame in sent} == {(BLACK, RED, RED, BLACK)}
 
-    await asyncio.sleep(0.5)
+    await put(v2_client, LAMP, RED_PART, duration_s=1)
 
-    assert colours(sent[-1]) == [BLACK] * 4
+    await expect_shown(sent, [BLACK] * 4)
     assert not device_of(v2_client, LAMP).is_active()
 
 
@@ -232,10 +241,9 @@ async def test_it_follows_the_global_brightness(
     core = core_of(v2_client)
     core.config.global_brightness = 0.2
     await put(v2_client, LAMP, RED_PART)
-    assert colours(sent[-1]) == [BLACK, (51, 0, 0), (51, 0, 0), BLACK]
+    await expect_shown(sent, [BLACK, (51, 0, 0), (51, 0, 0), BLACK])
     core.config.global_brightness = 0
-    await asyncio.sleep(0.05)
-    assert colours(sent[-1]) == [BLACK] * 4
+    await expect_shown(sent, [BLACK] * 4)
 
 
 async def test_it_follows_the_number_of_pixels(
@@ -247,8 +255,7 @@ async def test_it_follows_the_number_of_pixels(
             f"{D}/{DESK}", json={"config": {"pixel_count": count}}
         )
         assert resp.status == 200, await resp.text()
-        await asyncio.sleep(0.05)
-        assert colours(sent[-1]) == shown
+        await expect_shown(sent, shown)
 
 
 async def test_no_frame_has_the_old_number_of_pixels(
@@ -259,6 +266,7 @@ async def test_no_frame_has_the_old_number_of_pixels(
     """The light draws at once, and the pattern is made anew a moment later."""
     monkeypatch.setattr("ledfx.device_patterns.RESEND_S", 60)
     await put(v2_client, DESK, RED_PART)
+    await expect_shown(sent, [BLACK, RED, RED, BLACK, BLACK])
     sent.clear()
     resp = await v2_client.patch(f"{D}/{DESK}", json={"config": {"pixel_count": 3}})
     assert resp.status == 200, await resp.text()
