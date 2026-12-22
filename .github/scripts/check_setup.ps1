@@ -9,7 +9,11 @@ Add-Type @"
 using System; using System.Runtime.InteropServices; using System.Text;
 public class Ui {
   delegate bool Each(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each e, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, Each e, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+  [DllImport("user32.dll")] static extern IntPtr FindWindowEx(IntPtr h, IntPtr after, string cls, string text);
+  [DllImport("user32.dll")] public static extern IntPtr GetLastActivePopup(IntPtr h);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
@@ -21,6 +25,23 @@ public class Ui {
     IntPtr found = IntPtr.Zero;
     EnumChildWindows(h, (c, l) => { if (IsWindowVisible(c) && Text(c).Contains(text)) { found = c; return false; } return true; }, IntPtr.Zero);
     return found;
+  }
+  public static IntPtr Page(IntPtr h) { // the page that the setup shows, a dialog in its window
+    IntPtr page = IntPtr.Zero;
+    while ((page = FindWindowEx(h, page, "#32770", null)) != IntPtr.Zero) if (IsWindowVisible(page)) return page;
+    return IntPtr.Zero;
+  }
+  public static bool Installs(IntPtr page) { return FindWindowEx(page, IntPtr.Zero, "msctls_progress32", null) != IntPtr.Zero; }
+  public static string Describe(int pid) { // the program's visible windows, and what is in them
+    var s = new StringBuilder();
+    EnumWindows((h, l) => {
+      int owner; GetWindowThreadProcessId(h, out owner);
+      if (owner != pid || !IsWindowVisible(h)) return true;
+      s.AppendLine("window: " + Text(h));
+      EnumChildWindows(h, (c, m) => { if (IsWindowVisible(c) && Text(c) != "") s.AppendLine("  " + (IsWindowEnabled(c) ? "" : "(disabled) ") + Text(c)); return true; }, IntPtr.Zero);
+      return true;
+    }, IntPtr.Zero);
+    return s.ToString();
   }
 }
 "@
@@ -77,35 +98,56 @@ function Click($control) {
 }
 function IsTicked($box) { [Ui]::SendMessage($box, 0xF0, $none, $none) -eq 1 } # BM_GETCHECK
 
+function Stop-Setup($process, $why) {
+  $seen = [Ui]::Describe($process.Id)
+  $running = (Get-Process LedFx -ErrorAction SilentlyContinue).Count
+  $process.Kill()
+  throw "$why. LedFx runs $running times. The setup showed:`n$seen"
+}
+
 # Go through the setup. $tick: $true or $false sets the box for crash reports,
 # $null leaves it alone. Returns whether the box was ticked when it was shown.
+#
+# Next is clicked once on each page, and never on the one that installs. The setup
+# leaves that one by itself, but shows it, with Next enabled, until the last page
+# is ready: a click then counts for the last page, whose boxes are still ticked,
+# and starts LedFx.
 function Install($tick) {
   $process = Start-Process $Setup -PassThru
   $end = (Get-Date).AddSeconds(90)
   $shown = $null
+  $done = $none # the page that Next was clicked on
   while (-not $process.HasExited) {
-    if ((Get-Date) -gt $end) { $process.Kill(); throw "The setup is stuck" }
-    Start-Sleep -Milliseconds 300
+    if ((Get-Date) -gt $end) { Stop-Setup $process "The setup is stuck" }
+    Start-Sleep -Milliseconds 200
     $process.Refresh()
     if ($process.HasExited -or $process.MainWindowHandle -eq $none) { continue }
     $window = $process.MainWindowHandle
-    $next = [Ui]::GetDlgItem($window, 1)
-    $accept = [Ui]::Find($window, "I &accept")
-    $box = [Ui]::Find($window, "&Send crash reports")
-    if ($accept -ne $none) { Click $accept }
-    if ($box -ne $none -and $null -eq $shown) {
-      $shown = IsTicked $box
-      if ($null -ne $tick -and $tick -ne $shown) { Click $box }
+    if ([Ui]::GetLastActivePopup($window) -ne $window) { Stop-Setup $process "The setup asks something" }
+    $page = [Ui]::Page($window)
+    if ($page -eq $none -or $page -eq $done -or [Ui]::Installs($page)) { continue }
+
+    $accept = [Ui]::Find($page, "I &accept")
+    if ($accept -ne $none -and -not (IsTicked $accept)) { Click $accept }
+    $box = [Ui]::Find($page, "&Send crash reports")
+    if ($box -ne $none) {
+      if ($null -eq $shown) { $shown = IsTicked $box }
+      if ($null -ne $tick -and $tick -ne (IsTicked $box)) { Click $box; continue }
     }
+    $next = [Ui]::GetDlgItem($window, 1)
+    if (-not [Ui]::IsWindowEnabled($next)) { continue }
+    if ([Ui]::Page($window) -ne $page) { continue } # it went meanwhile
     if ([Ui]::Text($next) -like "*Finish*") {
-      foreach ($start in "&Run LedFx", "Readme") {
-        $start = [Ui]::Find($window, $start)
-        if ($start -ne $none) { [Ui]::SendMessage($start, 0xF1, $none, $none) | Out-Null } # BM_SETCHECK: off
+      foreach ($text in "&Run LedFx", "Readme") {
+        $start = [Ui]::Find($page, $text)
+        if ($start -eq $none) { Stop-Setup $process "The last page has no box '$text'" }
+        [Ui]::SendMessage($start, 0xF1, $none, $none) | Out-Null # BM_SETCHECK: off
       }
     }
     # WM_COMMAND, what a click on Next sends. A posted BM_CLICK does nothing on a
     # custom page right after NSIS's licence page.
-    if ([Ui]::IsWindowEnabled($next)) { [Ui]::PostMessage($window, 0x111, [IntPtr]1, $next) | Out-Null }
+    [Ui]::PostMessage($window, 0x111, [IntPtr]1, $next) | Out-Null
+    $done = $page
   }
   if ($null -eq $shown) { throw "The setup didn't show the box for crash reports" }
   $shown

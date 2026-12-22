@@ -315,7 +315,9 @@ def test_the_web_page_is_built_for_whoever_needs_it() -> None:
 on_linux = pytest.mark.skipif(sys.platform != "linux", reason="runs on Linux in CI")
 
 
-def github_answers(tmp_path: Path, answer: dict[str, object]) -> dict[str, str]:
+def github_answers(
+    tmp_path: Path, answer: dict[str, object] | list[dict[str, str]]
+) -> dict[str, str]:
     """The environment of a step whose `gh api ... --jq <filter>` gets answer.
     Other gh commands are written to gh.log."""
     (tmp_path / "answer.json").write_text(json.dumps(answer))
@@ -337,9 +339,13 @@ def planned(
     head_ref: str = "",
     complete_runs: tuple[str, ...] = (),
     queue: str = "",
+    files: tuple[str, ...] = (),
+    head_repo: str = "a-fork/LedFx",
 ) -> dict[str, str]:
     """What Plan answers. complete_runs: the events of the runs that passed on
-    the same commit. queue: how "CI passed" ended in the merge queue there."""
+    the same commit. queue: how "CI passed" ended in the merge queue there.
+    files: what a PR changes. A PR from LedFx/LedFx has another one on top here:
+    the stand-in for gh answers each question with these files."""
     plan = steps_for(path(workflow("ci.yml"), "jobs", "plan"))
     script = text(next(step for step in plan if step.get("id") == "plan")["run"])
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "3.0.0"\n')
@@ -353,12 +359,19 @@ def planned(
     subprocess.run(
         ["bash", "-e", "-c", script],
         cwd=tmp_path,
-        env=github_answers(tmp_path, {"workflow_runs": runs, "jobs": jobs})
+        env=github_answers(
+            tmp_path,
+            [{"filename": name} for name in files]
+            if files
+            else {"workflow_runs": runs, "jobs": jobs},
+        )
         | {
             "REF": ref,
             "EVENT": event,
             "PR": "1" if head_ref else "",
             "HEAD_REF": head_ref,
+            "HEAD_REPO": head_repo,
+            "BASE_REF": "main",
             "REPO": "LedFx/LedFx",
             "GITHUB_SHA": "abc",
             "GITHUB_OUTPUT": str(output),
@@ -368,7 +381,7 @@ def planned(
     return dict(line.split("=", 1) for line in output.read_text().splitlines())
 
 
-KINDS = ("code", "tests", "platform", "build", "docker", "macos")
+KINDS = ("code", "tests", "platform", "build", "windows_build", "docker", "macos")
 
 
 @on_linux
@@ -392,6 +405,48 @@ def test_a_release_runs_everything(
     assert {kind: plan[kind] for kind in KINDS} == dict.fromkeys(KINDS, "true")
     assert json.loads(plan["pythons"]) == ["3.11", "3.12", "3.13", "3.14"]
     assert json.loads(plan["windows_pythons"]) == ["3.11", "3.14"]
+
+
+def kinds_for(tmp_path: Path, *files: str, head_repo: str = "a-fork/LedFx") -> set[str]:
+    """What runs for a PR to main that changes these files."""
+    plan = planned(
+        tmp_path,
+        "pull_request",
+        "refs/pull/1/merge",
+        "fix/x",
+        files=files,
+        head_repo=head_repo,
+    )
+    return {kind for kind in KINDS if plan[kind] == "true"}
+
+
+@on_linux
+def test_a_check_of_the_windows_app_is_tried_on_the_windows_app(
+    tmp_path: Path,
+) -> None:
+    """Without the Mac and Docker jobs."""
+    smoke = json.dumps(path(workflow("ci.yml"), "jobs", "smoke-windows"))
+    for name in ("check_setup.ps1", "check_loopback.py"):
+        assert f".github/scripts/{name}" in smoke
+        script = f".github/scripts/{name}"
+        assert kinds_for(tmp_path, script) == {"code", "windows_build"}
+        assert kinds_for(tmp_path, script, head_repo="LedFx/LedFx") == {"code"}
+    assert kinds_for(tmp_path, ".github/scripts/pr_title.py") == {"code"}
+    installer = kinds_for(tmp_path, "installer/ledfx.nsi")
+    assert installer == set(KINDS) - {"macos"}
+
+
+@on_linux
+def test_only_the_windows_build_follows_its_own_answer() -> None:
+    jobs = mapping(workflow("ci.yml")["jobs"])
+    follow = {
+        name
+        for name, job in jobs.items()
+        if "windows_build" in str(mapping(job).get("if"))
+    }
+    # It packs the web page.
+    assert follow == {"web-page", "frozen-windows"}
+    assert mapping(jobs["smoke-windows"])["needs"] == ["plan", "lint", "frozen-windows"]
 
 
 @on_linux
@@ -425,6 +480,173 @@ def test_main_does_not_test_again_what_the_merge_queue_tested(tmp_path: Path) ->
     assert past_the_queue == failed_there == queue
     kinds = {kind for kind in KINDS if after_the_queue[kind] == "true"}
     assert kinds == {"docker"}
+
+
+def docker_step(
+    tmp_path: Path, job: str, name: str, failures: int = 0, edge_stays: str = ""
+) -> tuple[bool, list[str]]:
+    """Whether the step passes, and the docker commands it ran. Each push fails so
+    many times before it works."""
+    steps = steps_for(path(workflow("ci.yml"), "jobs", job))
+    step = next(step for step in steps if step.get("name") == name)
+    log = tmp_path / "docker.log"
+    log.unlink(missing_ok=True)
+    docker = tmp_path / "docker"
+    docker.write_text(
+        "#!/bin/sh\n"
+        f'echo "$@" >> {log}\n'
+        '[ "$1" = push ] || exit 0\n'
+        f'if [ "$(grep -cxF "$*" {log})" -le {failures} ]; then echo "unknown blob"; exit 1; fi\n'
+        'echo "x: digest: sha256:abc size: 1"\n'
+    )
+    sleep = tmp_path / "sleep"
+    sleep.write_text("#!/bin/sh\n")
+    for program in (docker, sleep):
+        program.chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-e", "-c", text(step["run"])],
+        cwd=tmp_path,
+        env=os.environ
+        | {
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "GHCR_IMAGE": "ghcr.io/ledfx/ledfx",
+            "DOCKERHUB_IMAGE": "ledfxorg/ledfx",
+            "ARCH": "arm64",
+            "EDGE_STAYS": edge_stays,
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_SHA": "abc",
+        },
+        capture_output=True,
+        check=False,
+    )
+    return result.returncode == 0, log.read_text().splitlines()
+
+
+@on_linux
+@pytest.mark.parametrize(("failures", "passes"), [(0, True), (2, True), (3, False)])
+def test_a_push_that_the_registry_fails_is_tried_again(
+    tmp_path: Path, failures: int, passes: bool
+) -> None:
+    passed, commands = docker_step(
+        tmp_path, "docker-publish", "Push the tested image", failures
+    )
+    assert passed is passes
+    if passes:
+        pushes = [command for command in commands if command.startswith("push ")]
+        assert len(pushes) == 4 * (failures + 1)
+        assert (tmp_path / "docker-arm64.txt").read_text().splitlines() == [
+            "ghcr.io/ledfx/ledfx@sha256:abc",
+            "ledfxorg/ledfx@sha256:abc",
+        ]
+
+
+def test_a_step_that_waits_for_ubuntus_mirror_has_a_limit() -> None:
+    """It held a runner for 24 minutes."""
+    installs = ("apt-get", "sound-ci-helpers@", "--with-deps")
+    limited = 0
+    for job in mapping(workflow("ci.yml")["jobs"]).values():
+        for step in steps_for(job):
+            does = f"{step.get('uses', '')} {step.get('run', '')}"
+            if any(install in does for install in installs):
+                assert step.get("timeout-minutes"), step
+                limited += 1
+    assert limited == 10
+
+
+@on_linux
+@pytest.mark.parametrize(
+    ("too_slow", "passes"), [((), True), (("120",), True), (("120", "300"), False)]
+)
+def test_packages_come_from_another_server_when_the_first_is_slow(
+    tmp_path: Path, too_slow: tuple[str, ...], passes: bool
+) -> None:
+    log = tmp_path / "commands"
+    programs = {
+        "sudo": 'exec "$@"',
+        "find": "",
+        "sed": f'echo "sed $*" >> {log}',
+        "apt-get": f'echo "apt-get $*" >> {log}',
+        # timeout -k 10 SECONDS COMMAND...
+        "timeout": f'case " {" ".join(too_slow)} " in *" $3 "*) exit 124;; esac\n'
+        'shift 3; exec "$@"',
+    }
+    for name, script in programs.items():
+        program = tmp_path / name
+        program.write_text(f"#!/bin/sh\n{script}\n")
+        program.chmod(0o755)
+    [step] = [
+        step
+        for step in steps_for(path(workflow("ci.yml"), "jobs", "test-linux"))
+        if step.get("name") == "Install system dependencies"
+    ]
+    result = subprocess.run(
+        ["bash", "-e", "-c", text(step["run"])],
+        env=os.environ
+        | {
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "PACKAGES": "gcc portaudio19-dev",
+            "FETCH": "pulseaudio",
+        },
+        check=False,
+    )
+    assert (result.returncode == 0) is passes
+    commands = log.read_text().splitlines()
+    fetched = [
+        "apt-get update",
+        "apt-get install -y --download-only gcc portaudio19-dev pulseaudio",
+        "apt-get install -y gcc portaudio19-dev",
+    ]
+    other_server = ["sed -i /azure/d /etc/apt/apt-mirrors.txt"]
+    assert commands == (other_server if too_slow else []) + (fetched if passes else [])
+
+
+@on_linux
+@pytest.mark.parametrize("edge_stays", ["", "true"])
+def test_edge_moves_unless_it_stays(tmp_path: Path, edge_stays: str) -> None:
+    images = ("ghcr.io/ledfx/ledfx", "ledfxorg/ledfx")
+    passed, commands = docker_step(
+        tmp_path, "docker-publish", "Push the tested image", edge_stays=edge_stays
+    )
+    assert passed
+    pushed = {
+        command.removeprefix("push ") for command in commands if "push" in command
+    }
+    passed, commands = docker_step(
+        tmp_path, "docker-edge", "Create edge manifests", edge_stays=edge_stays
+    )
+    assert passed
+    pushed |= {tag for command in commands for tag in re.findall(r"-t (\S+)", command)}
+    of_the_commit = {f"{i}:edge{arch}-abc" for i in images for arch in ("", "-arm64")}
+    moving = {f"{i}:edge{arch}" for i in images for arch in ("", "-arm64")}
+    assert pushed == (of_the_commit if edge_stays else of_the_commit | moving)
+
+
+@on_linux
+@pytest.mark.parametrize(("newest", "stays"), [("abc", False), ("def", True)])
+def test_a_rerun_moves_edge_only_for_the_newest_commit(
+    tmp_path: Path, newest: str, stays: bool
+) -> None:
+    for job in ("docker-publish", "docker-edge"):
+        steps = steps_for(path(workflow("ci.yml"), "jobs", job))
+        names = [step.get("id") for step in steps]
+        step = steps[names.index("edge")]
+        assert str(step["if"]).startswith("github.run_attempt != 1 && ")
+        user = next(step for step in steps if "EDGE_STAYS" in str(step.get("env")))
+        assert steps.index(user) > names.index("edge")
+        assert mapping(user["env"])["EDGE_STAYS"] == "${{ steps.edge.outputs.stays }}"
+        output = tmp_path / "output"
+        output.write_text("")
+        subprocess.run(
+            ["bash", "-e", "-c", text(step["run"])],
+            env=github_answers(tmp_path, {"sha": newest})
+            | {
+                "REPO": "LedFx/LedFx",
+                "GITHUB_SHA": "abc",
+                "GITHUB_OUTPUT": str(output),
+            },
+            check=True,
+        )
+        assert output.read_text() == ("stays=true\n" if stays else "")
 
 
 @on_linux
