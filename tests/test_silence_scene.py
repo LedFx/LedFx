@@ -53,6 +53,7 @@ from ledfx.silence_scene import (
 from ledfx.temporary_effects import PreviousEffect
 from tests.test_scenes_api_integration import V1_DELETE_ROUTES, delete_scene_through_v1
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.palette import gradient_id, saved_gradients
 from tests.test_utilities.virtuals_core import cfg, deliver_events, running_core
 
 
@@ -1361,6 +1362,74 @@ async def test_a_temporary_effect_is_over_when_the_sound_is_back(
 
     assert _running(ledfx) == {"dj bird"}
     assert ledfx.virtuals.get_or_raise(VirtualIdStr("mirror")).active_effect is None
+
+
+@pytest.mark.asyncio
+async def test_a_changed_gradient_does_not_end_the_silence_scene_that_shows_it(
+    core_with_real_virtuals: MagicMock,
+) -> None:
+    ledfx = core_with_real_virtuals
+    deliver_events(ledfx)
+    ledfx.playlists = _Playlists()
+    ledfx.scenes = SceneManager(ledfx)
+    old = "linear-gradient(90deg, #000011 0%, #000022 100%)"
+    new = "linear-gradient(90deg, #110000 0%, #220000 100%)"
+    ledfx.config.user_gradients = saved_gradients({"Calm": old})
+    linked = {"type": "gradient", "config": {"gradient": gradient_id(0)}}
+    ledfx.config.scenes["quiet"] = Scene.model_validate(
+        {"name": "Quiet", "virtuals": {"matrix": linked}}
+    )
+    matrix = ledfx.virtuals.set_effect(VirtualIdStr("matrix"), "rainbow", cfg({}))
+    await asyncio.sleep(0)  # the events of all this are delivered
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(ledfx.config.audio.min_volume)
+    await asyncio.sleep(0)
+    await _elapse_timeout(controller)
+
+    ledfx.palette.gradients.update(gradient_id(0), value=new)
+    await asyncio.sleep(0)  # and those of the change
+    assert controller.state == "silence_active"
+    assert matrix.active_effect.config.gradient == new
+
+    controller.report_volume(ledfx.config.audio.min_volume + 0.01)
+    await asyncio.sleep(0)
+    if controller._operation is not None:
+        await controller._operation
+    assert controller.state == "normal"
+    assert matrix.active_effect.type == "rainbow"
+    controller.stop_monitoring()
+
+
+@pytest.mark.asyncio
+async def test_a_light_whose_stored_effect_uses_a_gradient_is_counted_during_the_silence(
+    core_with_real_virtuals: MagicMock,
+) -> None:
+    """The silence scene shows another effect, but the light's own comes back
+    with the sound: its gradient stays in use."""
+    ledfx = core_with_real_virtuals
+    deliver_events(ledfx)
+    ledfx.playlists = _Playlists()
+    ledfx.scenes = SceneManager(ledfx)
+    ledfx.config.user_gradients = saved_gradients(
+        {"Calm": "linear-gradient(90deg, #000011 0%, #000022 100%)"}
+    )
+    ledfx.config.scenes["quiet"] = Scene.model_validate(
+        {"name": "Quiet", "virtuals": {"matrix": {"type": "rainbow", "config": {}}}}
+    )
+    linked = cfg({"gradient": gradient_id(0)})
+    matrix = ledfx.virtuals.set_effect(VirtualIdStr("matrix"), "gradient", linked)
+    await asyncio.sleep(0)
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(ledfx.config.audio.min_volume)
+    await asyncio.sleep(0)
+    await _elapse_timeout(controller)
+    assert controller.state == "silence_active"
+    assert matrix.active_effect.type == "rainbow"
+
+    assert ledfx.virtuals.using(gradient_id(0)) == [matrix.name]
+    controller.stop_monitoring()
 
 
 @pytest.mark.asyncio

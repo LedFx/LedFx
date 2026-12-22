@@ -42,7 +42,7 @@ This operation is exposed as a bulk action on the existing **effects collection*
 **Notes:**
 
 - At least one configuration field must be provided.
-- `gradient` supports built-in gradients, user-defined gradients, and full gradient definitions. Preset names are resolved to full definitions for storage.
+- `gradient` supports built-in gradients, user-defined gradients, and full gradient definitions. A light that is given a gradient by its name follows it: a later change of that gradient changes the light. A full definition is stored as it is.
 - A gradient name is looked up in the user's own gradients first, then in the built-in ones.
 - `background_color` is validated using `validate_color`.
 - Boolean fields (`flip`, `mirror`) support `"toggle"` to flip the current state of each effect.

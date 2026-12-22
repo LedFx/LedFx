@@ -33,7 +33,9 @@ from ledfx.configuration.fields import (
     AudioDeviceIndex,
     CoercedFloat,
     CoercedInt,
+    ColorValue,
     DeviceId,
+    GradientValue,
     IPv4,
     JsonExtra,
     OneOf,
@@ -46,6 +48,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.lenient import MALFORMED_ENTRY
 from ledfx.errors import Invalid
+from ledfx.ids import IdKind, is_id
 from ledfx.snapcast.config import (
     DEFAULT_CLIENT_NAME,
     DEFAULT_PORT,
@@ -608,8 +611,8 @@ class ApplyConfigResult(NamedTuple):
 class GlobalEffectUpdate:
     """Settings VirtualManager.apply_global_config writes into running effects
     (None: leave as is). The fractions are 0..1 and background_color a colour
-    string (Invalid at body.<field> otherwise); a gradient is resolved when
-    it is applied."""
+    string or the id of a palette entry (Invalid at body.<field> otherwise); a
+    gradient is resolved when it is applied."""
 
     gradient: str | None = None
     background_color: str | None = None
@@ -623,9 +626,10 @@ class GlobalEffectUpdate:
             value = getattr(self, field)
             if value is not None and not 0.0 <= value <= 1.0:
                 raise Invalid(f"{field} must be between 0 and 1", loc=("body", field))
-        if self.background_color is not None:
+        color = self.background_color
+        if color is not None and not is_id(IdKind.COLOR, color):
             try:
-                validate_color(self.background_color)
+                validate_color(color)
             except ValueError as err:
                 raise Invalid(str(err), loc=("body", "background_color")) from err
 
@@ -787,6 +791,20 @@ class NowPlayingConfig(LedFxModel):
     album_art: NowPlayingAlbumArt = NowPlayingAlbumArt()
 
 
+class SavedColor(LedFxModel):
+    """A colour the user saved, by its id in LedFxConfig.user_colors."""
+
+    name: str
+    value: ColorValue
+
+
+class SavedGradient(LedFxModel):
+    """A gradient the user saved, by its id in LedFxConfig.user_gradients."""
+
+    name: str
+    value: GradientValue
+
+
 # A pad is drawn as it is, so one that does not parse, or a gradient with no
 # colour stops, is refused here rather than when it is drawn.
 PadColor = Annotated[str, AfterValidator(validate_color_or_gradient)]
@@ -902,11 +920,11 @@ class LedFxConfig(HoldsSecrets):
         description="Changes to any virtual's transitions apply to all other virtuals",
         json_schema_extra={X_RESTART: True},
     )
-    user_colors: dict[str, str] = Field(
-        dict[str, str](), json_schema_extra=_legacy_type("dict", {})
+    user_colors: dict[str, SavedColor] = Field(
+        dict[str, SavedColor](), json_schema_extra=_legacy_type("dict", {})
     )
-    user_gradients: dict[str, str] = Field(
-        dict[str, str](), json_schema_extra=_legacy_type("dict", {})
+    user_gradients: dict[str, SavedGradient] = Field(
+        dict[str, SavedGradient](), json_schema_extra=_legacy_type("dict", {})
     )
     scan_on_startup: bool = False
     create_segments: bool = False

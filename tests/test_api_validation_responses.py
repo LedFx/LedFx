@@ -45,7 +45,6 @@ from ledfx.devices.e131 import E131Device
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.effects import EffectRegistry
 from ledfx.integrations.spotify import Spotify
-from ledfx.palette import Palette
 from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
@@ -53,6 +52,7 @@ from ledfx.utils import BaseRegistry
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
+from tests.test_utilities.palette import saved_colors
 
 
 def _request(method: str, body: object = None, raw: str | None = None) -> MagicMock:
@@ -289,14 +289,14 @@ async def test_a_body_that_is_not_an_object_is_rejected(body: object) -> None:
 
 
 async def test_colors_delete_still_takes_a_list() -> None:
-    ledfx = fake_ledfx({"user_colors": {"my_red": "#ff0000", "keep": "#00ff00"}})
-    ledfx.palette = Palette(ledfx)
+    colors = saved_colors({"my_red": "#ff0000", "keep": "#00ff00"})
+    ledfx = fake_ledfx({"user_colors": colors})
     status, response = await _call(ColorEndpoint(ledfx), "DELETE", ["my_red"])
     assert status == 200 and response["status"] == "success"
-    assert ledfx.config.user_colors == {"keep": "#00ff00"}
+    assert ledfx.palette.colors.own == {"keep": "#00ff00"}
     _, response = await _call(ColorEndpoint(ledfx), "DELETE", {"keep": 1})
     assert _reason(response) == "Request body must be a JSON list of color names"
-    assert ledfx.config.user_colors == {"keep": "#00ff00"}
+    assert ledfx.palette.colors.own == {"keep": "#00ff00"}
 
 
 async def test_a_get_body_may_still_be_a_list() -> None:
@@ -802,10 +802,11 @@ async def test_bad_effect_posts_are_named(body: object, reason: str) -> None:
 async def test_effect_put_without_type_updates_the_active_effect() -> None:
     ledfx, virtual = _with_virtual()
     virtual.active_effect.config = PluginConfig.model_validate({})
+    virtual.active_effect.stored_config = virtual.active_effect.config
     ledfx.effects.get_class.return_value.config_model.return_value = PluginConfig
     # The real conversion, over the mocked effect class.
-    ledfx.effects.validate_config.side_effect = partial(
-        EffectRegistry.validate_config, ledfx.effects
+    ledfx.effects.validate_plain_config.side_effect = partial(
+        EffectRegistry.validate_plain_config, ledfx.effects
     )
     virtual.active_effect.name = "Single Color"
     body = {"config": {"brightness": 0.5}}

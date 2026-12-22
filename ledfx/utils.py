@@ -41,7 +41,6 @@ import psutil
 from dotenv import load_dotenv
 from PIL import Image, ImageFile, ImageFont
 
-from ledfx.color import LEDFX_GRADIENTS
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import RefusedConfig
 from ledfx.libraries.cache import ImageCache
@@ -1639,18 +1638,8 @@ def get_font(font_list, size):
 
 
 def generate_default_config(ledfx_effects, effect_id):
-    """
-    Generate config out of the schema for an effect to use as a defualt
-
-    Any manipulations must be made in here, such as expanding gradient strings to fully defined gradients
-    """
-    config = ledfx_effects.get_class(effect_id).get_combined_default_schema()
-    gradient = config.get("gradient", None)
-    gradient_str = LEDFX_GRADIENTS.get(gradient, None)
-    if gradient_str:
-        config["gradient"] = gradient_str
-        config["gradient_name"] = gradient
-    return config
+    """The default settings of an effect."""
+    return ledfx_effects.get_class(effect_id).get_combined_default_schema()
 
 
 def log_packages():

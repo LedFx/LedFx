@@ -255,7 +255,9 @@ class EffectsEndpoint(RestEndpoint):
             # v1-compat: check the config up front; a bad one is counted, below.
             if type_id in self._ledfx.effects.types() and effect_config is not None:
                 try:
-                    config = self._ledfx.effects.validate_config(type_id, effect_config)
+                    config = self._ledfx.effects.validate_plain_config(
+                        type_id, effect_config
+                    )
                 except ValidationError:
                     # v1-compat: a bad config is one failure per virtual that
                     # would have run it, not an error.

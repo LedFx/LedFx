@@ -104,7 +104,9 @@ async def list_virtual_presets(
     except Conflict:  # it runs none
         return []
     return [
-        VirtualPreset.of_running(preset, active=preset.is_shown_by(running_config))
+        VirtualPreset.of_running(
+            preset, active=ledfx.presets.is_shown_by(preset, running_config)
+        )
         for preset in ledfx.presets.presets_of(effect_type)
     ]
 

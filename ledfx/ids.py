@@ -33,6 +33,8 @@ class IdKind(StrEnum):
     PLAYLIST = "pls"
     INTEGRATION = "int"
     VENUE = "ven"
+    COLOR = "col"
+    GRADIENT = "grd"
 
 
 def id_pattern(kind: IdKind) -> str:

@@ -3,7 +3,7 @@
     "schemas": {
       "ApplyConfig": {
         "additionalProperties": false,
-        "description": "POST /virtuals/apply-config: write these settings into every running\neffect that has them (default: on all virtuals). flip and mirror are\nexplicit booleans: v2 has no \"toggle\".",
+        "description": "POST /virtuals/apply-config: write these settings into every running\neffect that has them (default: on all virtuals). gradient is a gradient,\nor the id or name of a saved or built-in one; background_color a colour or\nthe id of one. flip and mirror are explicit booleans: v2 has no\n\"toggle\".",
         "properties": {
           "background_brightness": {
             "anyOf": [
@@ -8731,19 +8731,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -8864,19 +8851,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -9017,19 +8991,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -9185,19 +9146,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -9364,19 +9312,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -9552,19 +9487,6 @@
             "title": "Foreground Stretch",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "invert_mask": {
             "default": false,
             "description": "Switch Foreground and Background",
@@ -9676,19 +9598,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -9814,19 +9723,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -9964,19 +9860,6 @@
             "description": "flip the image vertically",
             "title": "Flip Vertical",
             "type": "boolean"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "height": {
             "default": 128,
@@ -10137,19 +10020,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -10317,19 +10187,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -10506,19 +10363,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -10703,19 +10547,6 @@
             "title": "Flip",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": true,
             "description": "Mirror the effect",
@@ -10813,19 +10644,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -10955,19 +10773,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_repeat": {
             "default": 6,
@@ -11137,19 +10942,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -11341,19 +11133,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -11491,19 +11270,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -11638,19 +11404,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -11794,19 +11547,6 @@
             "description": "flip the image vertically",
             "title": "Flip Vertical",
             "type": "boolean"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "high_band": {
             "default": "#0000FF",
@@ -11961,19 +11701,6 @@
             "title": "Flip Vertical",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -12108,19 +11835,6 @@
             ],
             "title": "Frequency Range",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "health_check_interval": {
             "default": 5,
@@ -12272,19 +11986,6 @@
             "title": "Gif Fps",
             "type": "integer"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "image_location": {
             "default": "",
             "description": "Load GIF from URL/local file",
@@ -12397,19 +12098,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -12535,19 +12223,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -12704,19 +12379,6 @@
             "title": "Flip",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -12865,19 +12527,6 @@
             ],
             "title": "Frequency Range",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "image_source": {
             "default": "",
@@ -13063,19 +12712,6 @@
             "title": "Force Fit",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "half_beat": {
             "default": false,
             "description": "half the beat input impulse, slow things down",
@@ -13252,19 +12888,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -13395,19 +13018,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -13514,19 +13124,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -13650,19 +13247,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -13794,19 +13378,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -13987,19 +13558,6 @@
             "title": "Flip",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -14117,19 +13675,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -14268,19 +13813,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -14507,19 +14039,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -14777,19 +14296,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -14903,19 +14409,6 @@
             "description": "Flip the effect",
             "title": "Flip",
             "type": "boolean"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "mirror": {
             "default": false,
@@ -15077,19 +14570,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -15270,19 +14750,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -15446,19 +14913,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -15616,19 +15070,6 @@
             "title": "Frequency Range",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -15771,19 +15212,6 @@
             "description": "Flip the effect",
             "title": "Flip",
             "type": "boolean"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "high_color": {
             "default": "blue",
@@ -15928,19 +15356,6 @@
             "title": "Frequency",
             "type": "number"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -16015,19 +15430,6 @@
             "description": "Flip the effect",
             "title": "Flip",
             "type": "boolean"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "hit_color": {
             "default": "#FFFFFF",
@@ -16175,24 +15577,11 @@
             "type": "boolean"
           },
           "gradient": {
-            "default": "Dancefloor",
+            "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 0, 178) 50%, rgb(0, 0, 255) 100%)",
             "description": "Color scheme for bass strobe to cycle through",
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -16378,19 +15767,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -16578,19 +15954,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -16810,19 +16173,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -16986,19 +16336,6 @@
             "title": "Flip",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": true,
             "description": "Mirror the effect",
@@ -17111,19 +16448,6 @@
             "title": "Flip",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": true,
             "description": "Mirror the effect",
@@ -17213,19 +16537,6 @@
             "description": "Flip the effect",
             "title": "Flip",
             "type": "boolean"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "mirror": {
             "default": false,
@@ -17359,19 +16670,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -17576,19 +16874,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -17713,19 +16998,6 @@
             "title": "Flip",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -17829,19 +17101,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -17989,19 +17248,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -18193,19 +17439,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -18464,19 +17697,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -18623,19 +17843,6 @@
             "title": "Flip",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "max_volume": {
             "default": 0.8,
             "description": "Cut off limit for max volume warning",
@@ -18747,19 +17954,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -18959,19 +18153,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -19092,19 +18273,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,

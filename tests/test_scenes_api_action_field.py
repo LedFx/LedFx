@@ -31,6 +31,7 @@ class MockLedFx:
         self.integrations = MagicMock()
         self.playlists = PlaylistManager(self)
         self.presets = PresetManager(fake)
+        self.palette = fake.palette
         self.scenes = SceneManager(self)
 
 

@@ -91,6 +91,13 @@ Scenes:
 | `POST /scenes/{scene_id}/activate` | Give the virtuals what the scene has for them; `not_set` names those that could not be set, and why |
 | `POST /scenes/{scene_id}/deactivate` | Clear the effects of the virtuals that the scene sets |
 
+A setting of an effect that holds a colour or a gradient takes a value (`#ff8800`,
+`linear-gradient(90deg, …)`) or the id of a saved or built-in one
+(`"gradient": "grd_7k2m9q4xwz"`). With an id the light follows the entry: when
+that changes, the light changes too. Reads answer what is stored, so an id stays
+an id. An id that names nothing is a 422. The name of a built-in gradient is
+stored as its id.
+
 System:
 
 | Method and path | What it does |
@@ -381,8 +388,7 @@ Behaviour worth knowing:
   `apply-preset` takes the type too. A built-in preset cannot be renamed or
   deleted: that is a 409.
 - A preset is `active` when the running effect has all its settings, so several
-  can be, or none. `diag`, `advanced` and `gradient_name` do not count: only the
-  UI uses them.
+  can be, or none. `diag` and `advanced` do not count: only the UI uses them.
 - Applying a preset with a stored setting that its effect type no longer takes
   is a 409 naming the setting, and nothing starts.
 - An entry of a scene has an `action`: `activate`, `stop` (clear the effect),

@@ -42,11 +42,6 @@ class ListedPreset:
     builtin: bool
     config: dict[str, object]
 
-    def is_shown_by(self, settings: Mapping[str, object] | PluginConfig) -> bool:
-        """Whether an effect of this type with these settings looks as the
-        preset does: the settings that only the UI uses don't count."""
-        return configs_match(self.config, settings)
-
 
 def _with_defaults(
     settings: Mapping[str, object], defaults: Mapping[str, object]
@@ -84,6 +79,15 @@ class PresetManager:
             effects=self._ledfx.effects,
             category=category,
         )
+
+    def using(self, palette_id: str) -> list[str]:
+        """The names of the user's presets that use a colour or gradient."""
+        return [
+            preset.name
+            for presets in self._user_presets.values()
+            for preset in presets.values()
+            if palette_id in preset.config.values()
+        ]
 
     def presets_of(self, effect_type: str) -> list[ListedPreset]:
         """Every preset of a registered effect type: the built-in ones, of which
@@ -125,6 +129,15 @@ class PresetManager:
                 return preset
         raise NotFound("Preset", preset_id)
 
+    def is_shown_by(
+        self, preset: ListedPreset, settings: Mapping[str, object] | PluginConfig
+    ) -> bool:
+        """Whether an effect of the preset's type with these settings, as drawn,
+        looks as the preset does. A saved colour or gradient is compared by its
+        value, and the settings that only the UI uses don't count."""
+        drawn = self._ledfx.palette.plain_settings(preset.effect_type, preset.config)
+        return configs_match(drawn, settings)
+
     def ensure_effect_type(self, effect_type: str) -> None:
         """Raise NotFound for an effect type that isn't registered."""
         if effect_type not in self._ledfx.effects.types():
@@ -133,10 +146,12 @@ class PresetManager:
     def every_setting(
         self, effect_type: str, settings: Mapping[str, object]
     ) -> dict[str, object]:
-        """settings with the defaults of those they leave out, for a registered
-        effect type."""
+        """settings as an effect of a registered type draws them: with the value
+        of each saved colour and gradient, and the defaults of the settings they
+        leave out."""
         defaults = generate_default_config(self._ledfx.effects, effect_type)
-        return _with_defaults(settings, defaults)
+        drawn = self._ledfx.palette.plain_settings(effect_type, settings)
+        return _with_defaults(drawn, defaults)
 
     def matching(
         self, effect_type: str, settings: Mapping[str, object]
@@ -148,7 +163,7 @@ class PresetManager:
             return None
         every_setting = self.every_setting(effect_type, settings)
         for preset in self.presets_of(effect_type):
-            if preset.is_shown_by(every_setting):
+            if self.is_shown_by(preset, every_setting):
                 return preset
         return None
 

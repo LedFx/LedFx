@@ -16,6 +16,7 @@ from tests.api_v2.virtuals_client import (
     core_of,
     expect_problem,
 )
+from tests.test_utilities.palette import gradient_id, saved_gradients
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     enter_safe_mode,
@@ -26,6 +27,7 @@ P = "/api/v2/effects/rainbow/presets"
 SLOW = "slow"
 FAST = "fast"
 NO_PRESET = "ghost"
+DUSK = "linear-gradient(90deg, #0000ff 0%, #800080 100%)"
 # A virtual whose effect's plugin is gone.
 OLD = "old"
 
@@ -261,6 +263,31 @@ async def test_the_active_preset_is_marked(v2_client: Client) -> None:
     await v2_client.patch(f"{BIRD}/effect", json={"config": {"speed": 0.75}})
     presets = await _of_virtual(v2_client)
     assert not any(preset["active"] for preset in presets.values())
+
+
+async def test_a_preset_with_a_saved_gradient_is_active_while_its_value_shows(
+    v2_client: Client,
+) -> None:
+    core = core_of(v2_client)
+    core.config.user_gradients = saved_gradients({"Dusk": DUSK})
+    linked = {"gradient": gradient_id(0)}
+    core.config.user_presets["gradient"] = {SLOW: Preset(name="Slow", config=linked)}
+
+    applied = await _apply(v2_client, "gradient", SLOW)
+
+    preset = (await _of_virtual(v2_client))[SLOW]
+    assert preset["active"]
+    assert preset["effect"] == applied
+    assert applied["config"]["gradient"] == gradient_id(0)
+
+
+async def test_every_built_in_preset_shows_the_effect_it_starts(
+    v2_client: Client,
+) -> None:
+    for effect_type in ("gradient", "energy", "real_strobe"):
+        for preset in await _list(v2_client, f"/api/v2/effects/{effect_type}/presets"):
+            applied = await _apply(v2_client, effect_type, preset["id"])
+            assert preset["effect"] == applied, (effect_type, preset["id"])
 
 
 async def test_a_virtual_that_runs_nothing_has_no_presets(v2_client: Client) -> None:

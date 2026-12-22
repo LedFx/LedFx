@@ -622,6 +622,8 @@ class LedFxCore:
         self.silence_scene = SilenceSceneController(self)
         self.audio_service.attach_silence_observer(self.silence_scene)
         self.palette = Palette(self)
+        register_enum_source("colors", self.palette.colors.enum_source())
+        register_enum_source("gradients", self.palette.gradients.enum_source())
         # Generated on the loop, the settings schemas held up the first GET
         # /api/schema. Pydantic builds a model on first use; a build here and
         # one on the loop at the same moment is a case it allows for.

@@ -5,8 +5,14 @@ from typing import ClassVar, Literal
 import numpy as np
 from pydantic import Field
 
-from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, Gradient
+from ledfx.color import LEDFX_GRADIENTS, parse_color
+from ledfx.configuration.fields import (
+    X_LEGACY,
+    CoercedFloat,
+    CoercedInt,
+    Color,
+    Gradient,
+)
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
@@ -42,7 +48,9 @@ class Strobe(AudioReactiveEffect, GradientEffect):
 
     class Config(GradientEffect.Config):
         gradient: Gradient = Field(
-            "Dancefloor", description="Color scheme for bass strobe to cycle through"
+            LEDFX_GRADIENTS["Dancefloor"],
+            description="Color scheme for bass strobe to cycle through",
+            json_schema_extra={X_LEGACY: {"default": "Dancefloor"}},
         )
         color_step: CoercedFloat = Field(
             0.0625, description="Amount of color change per bass strobe", ge=0, le=0.25
