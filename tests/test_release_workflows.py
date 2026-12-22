@@ -482,30 +482,27 @@ def test_main_does_not_test_again_what_the_merge_queue_tested(tmp_path: Path) ->
     assert kinds == {"docker"}
 
 
-@on_linux
-@pytest.mark.parametrize(
-    ("failures", "passes"), [(0, True), (2, True), (3, False)], ids=str
-)
-def test_a_push_that_the_registry_fails_is_tried_again(
-    tmp_path: Path, failures: int, passes: bool
-) -> None:
-    """Each push of a tag fails so many times before it works."""
-    steps = steps_for(path(workflow("ci.yml"), "jobs", "docker-publish"))
-    step = next(step for step in steps if step.get("name") == "Push the tested image")
+def docker_step(
+    tmp_path: Path, job: str, name: str, failures: int = 0, edge_stays: str = ""
+) -> tuple[bool, list[str]]:
+    """Whether the step passes, and the docker commands it ran. Each push fails so
+    many times before it works."""
+    steps = steps_for(path(workflow("ci.yml"), "jobs", job))
+    step = next(step for step in steps if step.get("name") == name)
+    log = tmp_path / "docker.log"
+    log.unlink(missing_ok=True)
     docker = tmp_path / "docker"
     docker.write_text(
         "#!/bin/sh\n"
+        f'echo "$@" >> {log}\n'
         '[ "$1" = push ] || exit 0\n'
-        f'tries="{tmp_path}/$(echo "$2" | tr /: __)"\n'
-        'echo try >> "$tries"\n'
-        f'if [ "$(wc -l < "$tries")" -le {failures} ]; then echo "unknown blob"; exit 1; fi\n'
+        f'if [ "$(grep -cxF "$*" {log})" -le {failures} ]; then echo "unknown blob"; exit 1; fi\n'
         'echo "x: digest: sha256:abc size: 1"\n'
     )
     sleep = tmp_path / "sleep"
     sleep.write_text("#!/bin/sh\n")
     for program in (docker, sleep):
         program.chmod(0o755)
-
     result = subprocess.run(
         ["bash", "-e", "-c", text(step["run"])],
         cwd=tmp_path,
@@ -515,22 +512,81 @@ def test_a_push_that_the_registry_fails_is_tried_again(
             "GHCR_IMAGE": "ghcr.io/ledfx/ledfx",
             "DOCKERHUB_IMAGE": "ledfxorg/ledfx",
             "ARCH": "arm64",
+            "EDGE_STAYS": edge_stays,
             "GITHUB_REF": "refs/heads/main",
             "GITHUB_SHA": "abc",
         },
         capture_output=True,
-        text=True,
         check=False,
     )
+    return result.returncode == 0, log.read_text().splitlines()
 
-    assert (result.returncode == 0) is passes, result.stdout + result.stderr
+
+@on_linux
+@pytest.mark.parametrize(("failures", "passes"), [(0, True), (2, True), (3, False)])
+def test_a_push_that_the_registry_fails_is_tried_again(
+    tmp_path: Path, failures: int, passes: bool
+) -> None:
+    passed, commands = docker_step(
+        tmp_path, "docker-publish", "Push the tested image", failures
+    )
+    assert passed is passes
     if passes:
+        pushes = [command for command in commands if command.startswith("push ")]
+        assert len(pushes) == 4 * (failures + 1)
         assert (tmp_path / "docker-arm64.txt").read_text().splitlines() == [
             "ghcr.io/ledfx/ledfx@sha256:abc",
             "ledfxorg/ledfx@sha256:abc",
         ]
-        pushed = [file.read_text().count("try") for file in tmp_path.glob("*edge*")]
-        assert pushed == [failures + 1] * 4
+
+
+@on_linux
+@pytest.mark.parametrize("edge_stays", ["", "true"])
+def test_edge_moves_unless_it_stays(tmp_path: Path, edge_stays: str) -> None:
+    images = ("ghcr.io/ledfx/ledfx", "ledfxorg/ledfx")
+    passed, commands = docker_step(
+        tmp_path, "docker-publish", "Push the tested image", edge_stays=edge_stays
+    )
+    assert passed
+    pushed = {
+        command.removeprefix("push ") for command in commands if "push" in command
+    }
+    passed, commands = docker_step(
+        tmp_path, "docker-edge", "Create edge manifests", edge_stays=edge_stays
+    )
+    assert passed
+    pushed |= {tag for command in commands for tag in re.findall(r"-t (\S+)", command)}
+    of_the_commit = {f"{i}:edge{arch}-abc" for i in images for arch in ("", "-arm64")}
+    moving = {f"{i}:edge{arch}" for i in images for arch in ("", "-arm64")}
+    assert pushed == (of_the_commit if edge_stays else of_the_commit | moving)
+
+
+@on_linux
+@pytest.mark.parametrize(("newest", "stays"), [("abc", False), ("def", True)])
+def test_a_rerun_moves_edge_only_for_the_newest_commit(
+    tmp_path: Path, newest: str, stays: bool
+) -> None:
+    for job in ("docker-publish", "docker-edge"):
+        steps = steps_for(path(workflow("ci.yml"), "jobs", job))
+        names = [step.get("id") for step in steps]
+        step = steps[names.index("edge")]
+        assert str(step["if"]).startswith("github.run_attempt != 1 && ")
+        user = next(step for step in steps if "EDGE_STAYS" in str(step.get("env")))
+        assert steps.index(user) > names.index("edge")
+        assert mapping(user["env"])["EDGE_STAYS"] == "${{ steps.edge.outputs.stays }}"
+        output = tmp_path / "output"
+        output.write_text("")
+        subprocess.run(
+            ["bash", "-e", "-c", text(step["run"])],
+            env=github_answers(tmp_path, {"sha": newest})
+            | {
+                "REPO": "LedFx/LedFx",
+                "GITHUB_SHA": "abc",
+                "GITHUB_OUTPUT": str(output),
+            },
+            check=True,
+        )
+        assert output.read_text() == ("stays=true\n" if stays else "")
 
 
 @on_linux

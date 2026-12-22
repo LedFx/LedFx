@@ -1019,7 +1019,22 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - *docker-build
       - *docker-smoke
+      - &edge-stays
+        name: A rerun doesn't move edge back
+        id: edge
+        if: github.run_attempt != 1 && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          newest=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          if [ "$newest" != "$GITHUB_SHA" ]; then
+            echo "::notice::main is at $newest by now: edge stays as it is"
+            echo "stays=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Push the tested image
+        env:
+          EDGE_STAYS: ${{ steps.edge.outputs.stays }}
         run: |
           # A registry fails now and then: "unknown blob", with every layer pushed.
           push() {
@@ -1032,7 +1047,7 @@ jobs:
           }
           for image in "$GHCR_IMAGE" "$DOCKERHUB_IMAGE"; do
             # Only main moves edge: a tag on an older commit would roll it back
-            if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            if [[ "$GITHUB_REF" == refs/heads/main && "$EDGE_STAYS" != true ]]; then
               docker tag ledfx:ci "$image:edge-$ARCH"
               push "$image:edge-$ARCH"
             fi
@@ -1061,6 +1076,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read # main's newest commit
       packages: write  # pushes the merged edge manifest to GHCR
     steps:
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
@@ -1072,10 +1088,15 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - *edge-stays
       - name: Create edge manifests
+        env:
+          EDGE_STAYS: ${{ steps.edge.outputs.stays }}
         run: |
           for image in "$GHCR_IMAGE" "$DOCKERHUB_IMAGE"; do
-            docker buildx imagetools create -t "$image:edge" -t "$image:edge-$GITHUB_SHA" \
+            tags=(-t "$image:edge-$GITHUB_SHA")
+            [ "$EDGE_STAYS" = true ] || tags+=(-t "$image:edge")
+            docker buildx imagetools create "${tags[@]}" \
               "$image:edge-amd64-$GITHUB_SHA" "$image:edge-arm64-$GITHUB_SHA"
           done
 
