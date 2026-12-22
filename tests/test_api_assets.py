@@ -131,7 +131,12 @@ class TestAssetsAPIUpload:
         requests.delete(ASSETS_API_URL, params={"path": "large.png"}, timeout=5)
 
     def test_upload_over_the_limit_says_why(self):
-        """The answer has LedFx's own shape, so today's frontend shows it."""
+        """The answer has LedFx's own shape, so today's frontend shows it.
+
+        This reason comes only from aiohttp stopping the read at the limit
+        (3.14.0 and newer). An older aiohttp reads the whole upload, and
+        saving it then refuses it with a different reason.
+        """
         files = {"file": ("huge.png", io.BytesIO(png_of_size(11)), "image/png")}
 
         resp = requests.post(
