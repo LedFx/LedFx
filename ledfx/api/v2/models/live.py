@@ -15,9 +15,26 @@ MAX_ID = 2**32 - 1  # it has 4 bytes in a binary message
 StreamId = Annotated[int, Field(ge=0, le=MAX_ID)]
 
 
-# Little-endian: the kind, 0, rows, columns, 0, and the id it belongs to. The
-# data starts at byte 12, where a Float32Array can begin.
-_BINARY_HEADER = struct.Struct("<BBHHHI")
+BinaryType = Literal["uint8", "uint16", "uint32", "float32"]
+_STRUCT_CODES: dict[BinaryType, str] = {
+    "uint8": "B",
+    "uint16": "H",
+    "uint32": "I",
+    "float32": "f",
+}
+# What each binary message begins with. None: always 0. The data starts at byte
+# 12, where a Float32Array can begin.
+_HEADER_FIELDS: tuple[tuple[str | None, BinaryType], ...] = (
+    ("kind", "uint8"),
+    (None, "uint8"),
+    ("rows", "uint16"),
+    ("columns", "uint16"),
+    (None, "uint16"),
+    ("id", "uint32"),
+)
+_BINARY_HEADER = struct.Struct(
+    "<" + "".join(_STRUCT_CODES[type] for _, type in _HEADER_FIELDS)
+)
 _HEADER_LAYOUT = (
     "Little-endian. Byte 0: {kind}, the kind. 1: 0. 2-3: rows. 4-5: columns."
     " 6-7: 0. 8-11: the id of the message that opened it. From 12: "
@@ -33,6 +50,8 @@ class BinaryMessage:
     name: str
     summary: str
     data: str  # what follows the header
+    data_type: BinaryType
+    values_per_cell: int  # a cell is one column of one row
 
     @property
     def description(self) -> str:
@@ -40,6 +59,17 @@ class BinaryMessage:
 
     def pack(self, id: int, rows: int, columns: int, data: bytes) -> bytes:
         return _BINARY_HEADER.pack(self.kind, 0, rows, columns, 0, id) + data
+
+
+def binary_header_layout() -> dict[str, object]:
+    """The header of every binary message, for a program that reads it."""
+    fields: list[dict[str, object]] = []
+    offset = 0
+    for name, type in _HEADER_FIELDS:
+        if name is not None:
+            fields.append({"name": name, "offset": offset, "type": type})
+        offset += struct.calcsize(_STRUCT_CODES[type])
+    return {"byte_order": "little", "length": offset, "fields": fields}
 
 
 class ClientMessage(BaseModel):

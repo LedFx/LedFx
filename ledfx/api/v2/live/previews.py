@@ -21,6 +21,8 @@ PREVIEW_FRAME = BinaryMessage(
     name="PreviewFrame",
     summary="What a light shows now.",
     data="the pixels, row by row, a byte each for red, green and blue.",
+    data_type="uint8",
+    values_per_cell=3,
 )
 
 

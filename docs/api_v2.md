@@ -681,6 +681,10 @@ LedFx   <binary: 12 bytes of header, then the pixels>
 | 8-11 | uint32 | The `id` of the subscription |
 | 12- | uint8 | Red, green, blue of each pixel, row by row |
 
+The AsyncAPI document says this for a program: `x-ledfx-binary-kind`,
+`x-ledfx-binary-header` and `x-ledfx-binary-data` of each binary message. A byte
+that no field of the header has is 0.
+
 The colours are those the lights get: `ui_brightness_boost`,
 `visualisation_fps` and `visualisation_maxlen` are for v1 only. The setting
 `preview_max_fps` (1 to 120, by default 120) caps the rate of every v2 preview:
