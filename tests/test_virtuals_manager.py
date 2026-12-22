@@ -733,7 +733,16 @@ def test_an_effect_that_does_not_stop_makes_way_all_the_same(
         virtual.config, transition_mode="Add", transition_time=transition_time
     )
     ledfx.virtuals.set_config(BIRD, config)
-    fails = MagicMock(side_effect=IndexError("boom"))
+    stop = RainbowEffect.deactivate
+    stopped: list[RainbowEffect] = []
+
+    def fails(effect: RainbowEffect) -> None:
+        # What it does comes first: left out, the effect is drawn until the
+        # test run ends, on a thread that sleeps during other tests.
+        stop(effect)
+        stopped.append(effect)
+        raise IndexError("boom")
+
     monkeypatch.setattr(RainbowEffect, "deactivate", fails)
     ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     ledfx.virtuals.set_effect(BIRD, "scroll", cfg({}))
@@ -741,7 +750,8 @@ def test_an_effect_that_does_not_stop_makes_way_all_the_same(
     assert virtual.active
     assert virtual.entry is not None and virtual.entry.effect is not None
     assert virtual.entry.effect.type == "scroll"
-    fails.assert_called_once_with()
+    assert len(stopped) == 1
+    assert not ledfx.drawing.is_drawn(stopped[0]._steps)
 
 
 # ---- bulk actions and tools ------------------------------------------------
