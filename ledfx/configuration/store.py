@@ -551,7 +551,7 @@ class ConfigStore:
         Never call inside mutate(): the lock is not re-entrant.
         """
         async with self._lock:
-            previous = (self.data, self.error, self._blocked_logged)
+            previous = (self.data, self.error, self._blocked_logged, self.replaced)
             self.data = data
             self.replaced = True
             self.error = None
@@ -559,8 +559,7 @@ class ConfigStore:
             if await self.flush():
                 self.on_defaults = False
                 return True
-            self.data, self.error, self._blocked_logged = previous
-            self.replaced = False
+            self.data, self.error, self._blocked_logged, self.replaced = previous
             return False
 
     @contextlib.asynccontextmanager

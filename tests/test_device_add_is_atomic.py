@@ -434,6 +434,19 @@ async def test_an_add_that_starts_while_the_config_is_replaced(
         assert entry_names(core) == ["Shelf", "Strip"]
 
 
+async def test_an_add_stays_out_when_a_second_import_fails(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx still restarts with the first one."""
+    store = core.config_store
+    assert await store.replace(LedFxConfig())
+    monkeypatch.setattr(store, "flush", AsyncMock(return_value=False))
+    assert not await store.replace(LedFxConfig())
+    core.config = store.data
+    with pytest.raises(ValueError, match="restarts with another config"):
+        await core.devices.add_new_device("dummy", dict(STRIP))
+
+
 @pytest.mark.parametrize(
     ("matrix", "rows"),
     [

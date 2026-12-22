@@ -2037,9 +2037,16 @@ class _ShrinkingVirtual:
         the segments. Raises ValueError, unchanged, if they are refused."""
         self.virtual.update_segments(self.kept_segments)
 
-    def put_segments_back(self) -> None:
-        """Undo shrink(): the segments it had before, the same way."""
-        self.virtual.update_segments(self.segments_before)
+    def put_segments_back(self, gone_device_ids: Collection[str]) -> None:
+        """Undo shrink(): the segments it had before, the same way, but none on
+        a device that is gone by now."""
+        self.virtual.update_segments(
+            [
+                segment
+                for segment in self.segments_before
+                if segment[0] not in gone_device_ids
+            ]
+        )
 
 
 @dataclass(frozen=True)
@@ -2958,21 +2965,21 @@ class VirtualManager:
                 virtuals=removal.shrinking_virtual_ids()
             ):
                 self._shrink_virtuals(device_id, removal.virtuals_to_shrink)
-                try:
-                    for virtual in removal.other_virtuals():
+                for virtual in removal.other_virtuals():
+                    self._delete_virtual(virtual)
+                    deleted_virtuals.append(virtual)
+                # device_id is the first of them.
+                for removed_device_id in reversed(removal.device_ids):
+                    for virtual in removal.own_virtuals(removed_device_id):
                         self._delete_virtual(virtual)
                         deleted_virtuals.append(virtual)
-                    # device_id is the first of them.
-                    for removed_device_id in reversed(removal.device_ids):
-                        for virtual in removal.own_virtuals(removed_device_id):
-                            self._delete_virtual(virtual)
-                            deleted_virtuals.append(virtual)
-                        self._delete_device(removed_device_id)
-                except BaseException:
-                    # As their stored entries: a repeated removal then shrinks
-                    # them again, and stores that.
-                    self._put_segments_back(removal.virtuals_to_shrink)
-                    raise
+                    self._delete_device(removed_device_id)
+        except BaseException:
+            # A repeated removal shrinks them again, and stores that. After the
+            # transaction, which puts back entries that name a deleted device.
+            self._put_segments_back(removal.virtuals_to_shrink, removal.device_ids)
+            self.check_and_deactivate_devices()
+            raise
         finally:
             # Also after an error: a virtual deleted before it is gone from
             # the registry, and the listeners must still hear of it.
@@ -3268,12 +3275,17 @@ class VirtualManager:
         finally:
             self.check_and_deactivate_devices()
 
-    def _put_segments_back(self, shrunk: list[_ShrinkingVirtual]) -> None:
-        """Undo shrinking; a virtual that cannot be restored is logged, so
+    def _put_segments_back(
+        self, shrunk: list[_ShrinkingVirtual], going_device_ids: Iterable[str] = ()
+    ) -> None:
+        """Undo shrinking, but for the segments on those of the going devices that
+        are deleted already. A virtual that cannot be restored is logged, so
         the error that stopped the removal is the one raised."""
+        store = self._ledfx.config_store
+        gone = [id for id in going_device_ids if store.device_entry(id) is None]
         for shrunk_virtual in reversed(shrunk):
             try:
-                shrunk_virtual.put_segments_back()
+                shrunk_virtual.put_segments_back(gone)
             except Exception:
                 _LOGGER.exception(
                     "Could not give virtual %s its segments back",
