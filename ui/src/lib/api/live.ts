@@ -22,6 +22,7 @@ const TOPIC_OF = {
 	venues: ['venue'],
 	integrations: ['integration'],
 	palette: ['color', 'gradient'],
+	effects: ['effect_definition'],
 	audio: ['audio_device', 'sendspin_server', 'snapcast_server'],
 	nowPlaying: ['now_playing'],
 	config: ['config'],
@@ -64,7 +65,7 @@ export class Live {
 			onLost: () => onStatus('reconnecting')
 		});
 		this.#notices = new Notices(this.#socket, {
-			resources: [...new Set<Resource>([...Object.values(TOPIC_OF).flat(), 'job'])],
+			resources: [...new Set<Resource>([...Object.values(TOPIC_OF).flat(), 'job', 'schema'])],
 			onReady: () => {
 				onStatus('ready');
 				onReady();
@@ -79,6 +80,17 @@ export class Live {
 
 	onChanged(topic: Topic, listener: () => void): () => void {
 		return this.#notices.on(TOPIC_OF[topic], listener);
+	}
+
+	/** A type of effect whose schema changed or is gone. null: any may have. */
+	onEffectSchemaChanged(listener: (type: string | null) => void): () => void {
+		return this.#notices.on(['schema'], (notices) => {
+			for (const { id } of notices) {
+				const [kind, type] = id?.split('/') ?? [];
+				if (id === null) listener(null);
+				else if (kind === 'effect' && type) listener(type);
+			}
+		});
 	}
 
 	/** The presets of a type of effect. */

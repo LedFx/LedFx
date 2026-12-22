@@ -19,6 +19,15 @@ import {
 } from './v2/integrations';
 import { addVirtual, addVirtuals, removeVirtual } from './v2/virtuals';
 import {
+	addSavedEffect,
+	getEffectNodes,
+	getEffectRecipes,
+	getSavedEffects,
+	getSavedEffectUse,
+	removeSavedEffect,
+	renameSavedEffect
+} from './v2/effect-definitions';
+import {
 	getDmxLinks,
 	removeDmxLink,
 	saveDmxLink,
@@ -66,7 +75,7 @@ import {
 	retakeScene,
 	startScene
 } from './v2/scenes';
-import { getSchemas } from './v2/schemas';
+import { getEffectType, getSchemas } from './v2/schemas';
 import {
 	addVenue,
 	getVenues,
@@ -242,6 +251,15 @@ export const api = {
 	restart,
 	updates: getUpdates,
 	schemas: getSchemas,
+	effectType: getEffectType,
+
+	savedEffects: getSavedEffects,
+	addSavedEffect,
+	renameSavedEffect,
+	removeSavedEffect,
+	savedEffectUse: getSavedEffectUse,
+	effectRecipes: getEffectRecipes,
+	effectNodes: getEffectNodes,
 	updateReport: getUpdateReport,
 	dismissUpdateReport
 };

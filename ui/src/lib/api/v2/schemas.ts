@@ -2,6 +2,7 @@
 import { m } from '$lib/paraglide/messages.js';
 import type { FieldOptions } from '$lib/schema/fields';
 import type { components } from '../generated/v2';
+import { ApiError } from '../errors';
 import { answer, v2 } from '../http';
 import type { Settings } from '../types';
 
@@ -121,6 +122,20 @@ type Schema = Answer[
 ];
 type Kind = Schema['kind'];
 
+const effectTypeOf = ({ type, ...rest }: Answer['EffectSchema']) => ({ id: type, ...rest });
+
+/** One type of effect. None when there is no such effect (any more). */
+export async function getEffectType(type: string) {
+	const path = { kind: 'effect' as const, type };
+	try {
+		const schema = await answer(v2.GET('/api/v2/schemas/{kind}/{type}', { params: { path } }));
+		return effectTypeOf(schema as Answer['EffectSchema']);
+	} catch (error) {
+		if (error instanceof ApiError && error.status === 404) return undefined;
+		throw error;
+	}
+}
+
 export async function getSchemas(): Promise<Schemas> {
 	const all: Schema[] = await answer(v2.GET('/api/v2/schemas'));
 	const of = <K extends Kind>(kind: K) =>
@@ -136,7 +151,7 @@ export async function getSchemas(): Promise<Schemas> {
 	const audio = section('audio');
 	const elsewhere = [...ELSEWHERE, ...ACCESS];
 	return {
-		effectTypes: of('effect').map(({ type, ...rest }) => ({ id: type, ...rest })),
+		effectTypes: of('effect').map(effectTypeOf),
 		deviceTypes: of('device').map(
 			({ type, hidden, search_schema, ask_when_adding, ...rest }) => ({
 				id: type,

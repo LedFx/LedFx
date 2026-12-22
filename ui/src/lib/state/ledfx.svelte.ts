@@ -20,6 +20,7 @@ import {
 	type Player,
 	type Playlist,
 	type PlaylistId,
+	type SavedEffect,
 	type Scene,
 	type SceneId,
 	type Segment,
@@ -84,6 +85,8 @@ export class LedFx {
 	/** LedFx's own settings. There are more in it than a form shows. */
 	config = $state.raw<Settings>({});
 	palette = $state.raw<Palette>({ colors: [], gradients: [] });
+	/** The effects that people built. Each is one of effectTypes too. */
+	savedEffects = $state.raw<SavedEffect[]>([]);
 	/** What an update of LedFx changed, until someone has seen it. */
 	updateReport = $state.raw<UpdateReport | null>(null);
 	/** Everything has been read at least once. */
@@ -106,6 +109,7 @@ export class LedFx {
 		});
 		this.previews = new Previews(this.#live);
 		for (const topic of TOPICS) this.#live.onChanged(topic, () => void this.refresh(topic));
+		this.#live.onEffectSchemaChanged((type) => this.#rereadSchemas(type));
 	}
 
 	/** Every light stands still, whether it is on or not. */
@@ -143,6 +147,9 @@ export class LedFx {
 		palette: this.#reader('palette', async () => {
 			this.palette = await api.palette();
 		}),
+		effects: this.#reader('effects', async () => {
+			this.savedEffects = await api.savedEffects();
+		}),
 		audio: this.#reader('audio', async () => {
 			[this.audio, this.soundServers] = await Promise.all([api.audio(), api.soundServers()]);
 		}),
@@ -157,7 +164,25 @@ export class LedFx {
 			this.updateReport = await api.updateReport().catch(() => null);
 		})
 	};
+	/** What of the schemas is out of date: these types of effect, or everything (null). */
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing shows it
+	#stale = new Set<string | null>();
+	// One reader for all of it, so that an older answer never takes the place of a newer one.
 	#readSchemas = this.#reader('schemas', async () => {
+		const stale = [...this.#stale];
+		this.#stale.clear();
+		try {
+			if (stale.includes(null)) await this.#readAllSchemas();
+			else for (const type of stale) await this.#readEffectType(type!);
+		} catch (error) {
+			for (const type of stale) this.#stale.add(type);
+			throw error;
+		}
+		// Made here, outside any $derived, so that a page can look them up in one.
+		for (const { id } of this.effectTypes) this.presetsOf(id);
+	});
+
+	async #readAllSchemas(): Promise<void> {
 		({
 			effectTypes: this.effectTypes,
 			deviceTypes: this.deviceTypes,
@@ -166,9 +191,18 @@ export class LedFx {
 			settings: this.settings,
 			nowPlayingEffects: this.nowPlayingEffects
 		} = await api.schemas());
-		// Made here, outside any $derived, so that a page can look them up in one.
-		for (const { id } of this.effectTypes) this.presetsOf(id);
-	});
+	}
+
+	async #readEffectType(type: string): Promise<void> {
+		const read = await api.effectType(type);
+		const others = this.effectTypes.filter(({ id }) => id !== type);
+		this.effectTypes = read ? [...others, read] : others;
+	}
+
+	#rereadSchemas(type: string | null): void {
+		this.#stale.add(type);
+		void this.#readSchemas();
+	}
 
 	/** Reads a topic again. After a change of our own: LedFx's notice about it may come later. */
 	refresh(topic: Topic): Promise<void> {
@@ -345,7 +379,7 @@ export class LedFx {
 
 	/** Also after each reconnect: what changed meanwhile was announced to nobody. */
 	#readAll(): void {
-		void this.#readSchemas();
+		this.#rereadSchemas(null);
 		for (const topic of TOPICS) void this.refresh(topic);
 		for (const presets of this.#presets.values()) presets.readAgain();
 	}

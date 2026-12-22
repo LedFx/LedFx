@@ -49,6 +49,7 @@ export type { BrokenDmxLink, DmxDraft, DmxEntry, DmxLink, DmxTarget } from './v2
 export type { QlcEvent, QlcLink, QlcLinkDraft, QlcWidget } from './v2/qlc';
 export type { AcceptedPictures, Picture } from './v2/pictures';
 export type { Preset } from './v2/presets';
+export type { EffectRecipe, SavedEffect } from './v2/effect-definitions';
 export type { Player, Playlist, PlaylistItem } from './v2/playlists';
 export type { NotSet, Scene, SceneEntry } from './v2/scenes';
 export type { Palette, Swatch, SwatchKind, SwatchUse } from './v2/palette';
