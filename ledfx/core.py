@@ -738,7 +738,7 @@ class LedFxCore:
         if self._stopping:
             # A stop began while recovery read its journal. Its shutdown
             # listeners have already blanked the LEDs; starting a scene now
-            # would light them again and leave a render thread running.
+            # would light them again.
             _LOGGER.debug("LedFx is stopping: not starting the startup output.")
             return
         if recovery_outcome == StartupRecoveryOutcome.NO_RECOVERY:

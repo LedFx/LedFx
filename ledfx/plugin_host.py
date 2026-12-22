@@ -137,7 +137,7 @@ class EffectHost(Protocol):
 
     @property
     def loop(self) -> asyncio.AbstractEventLoop:
-        """The event loop, to hand work to it from the render thread."""
+        """The event loop, to hand work to it from the drawing thread."""
         ...
 
     @property

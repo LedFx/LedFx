@@ -44,7 +44,8 @@ QUICK_DRAW_S = 0.025
 # each draw on the main lane is this much of it, and one longer than
 # HANG_AFTER_S counts as that long. So one draw alone never makes a quick light
 # late work, nor do a few slow ones in a row, and a light at 80 ms is late work
-# with its fourth.
+# with its fourth. The price: a light that hangs now and then, but less often than
+# about every sixth draw, stays here and holds up the others each time.
 SHARE_OF_ONE_DRAW = 0.1
 # Late work goes back to the main lane after this long, however slow it is: two
 # threads that draw wait for each other's interpreter lock, and a frame of 7 ms
@@ -96,7 +97,8 @@ def _stack_of(thread: threading.Thread) -> str:
 class WhenItHangs(enum.Enum):
     """What happens to a Drawn whose draw hangs."""
 
-    # It moves to the lane for late work, and is tried again later.
+    # The others go on without it. Its next draw waits until this one has ended,
+    # and it counts as a slow one.
     MOVES = "moves"
     # It is dropped: it isn't drawn again, and its on_dropped is called.
     IS_DROPPED = "is dropped"
