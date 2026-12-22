@@ -9,6 +9,20 @@ Discord workflow; notification failures cannot rerun publication.
 
 ## Before merging the release PR
 
+The release PR stays a draft until its release. release-please pushes to it
+after every merge to main, and CI runs nothing for those pushes. The required
+check `CI passed` is then missing, and GitHub doesn't merge a draft.
+
+To release:
+
+1. Run the full CI on main, as described below.
+2. Mark the PR ready for review. That starts CI on its newest commit. A merge
+   to main pushes to the PR again, and CI then starts again too.
+3. Merge the PR once `CI passed` is green on its newest commit.
+
+To put the release off, convert the PR back to a draft. Other pull requests run
+CI as drafts too, and marking one ready starts nothing.
+
 Pull requests run the macOS jobs only when they change macOS packaging,
 macOS-only code, `ci.yml` or a dependency with a macOS wheel, because GitHub's
 macOS runners are scarce. The release PR changes only version files, so it
