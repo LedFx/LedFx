@@ -43,9 +43,10 @@ class _SubscribePreview(ClientMessage):
 class SubscribeVirtualPreview(_SubscribePreview):
     """Watch what a virtual shows.
 
-    The colours are those its lights get. The first frame comes at once: what
-    the virtual shows now, unless it has shown nothing since LedFx started. A
-    light that is not being drawn, as while LedFx is paused, sends no more.
+    The colours are those its lights get, or would get if the lights weren't off
+    (lights_off of GET /system). The first frame comes at once: what the virtual
+    shows now, unless it has shown nothing since LedFx started. A light that is
+    not being drawn, as while sending_paused is on, sends no more.
     Only the newest frame waits for a slow client. When the virtual is deleted
     the frames stop; they go on if one with its id is made.
     """
@@ -55,7 +56,7 @@ class SubscribeVirtualPreview(_SubscribePreview):
 
 
 class SubscribeDevicePreview(_SubscribePreview):
-    """Watch what a device is sent.
+    """Watch what a device is sent, or would be if the lights weren't off.
 
     As for a virtual, with the frames of whichever virtuals stream to it, in
     the rows of the device's own virtual. A device that no virtual uses has no

@@ -506,7 +506,8 @@ export interface paths {
         /**
          * Light pixels of a device, in place of what runs on it.
          * @description To find out where they are. They are numbered as in a virtual's segments,
-         *     and the global brightness applies. It also shows while LedFx is paused.
+         *     and the global brightness applies. It also shows while the lights are off, or
+         *     the sending to them is paused.
          *
          *     It ends by itself after duration_s seconds, and what runs on the device
          *     shows again. Send the request again before then to go on, with the same
@@ -2127,9 +2128,14 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Pause every virtual, or let them all go on.
-         * @description LedFx does not save it: after a restart nothing is paused. It also works in
-         *     safe mode.
+         * Turn the lights off or on again, or pause the sending to them.
+         * @description Turn them off to have it dark: nothing but lights_off: false lights them
+         *     again, whatever starts meanwhile, apart from a test pattern. They then show
+         *     what their effects are at. While the sending is paused too, that is the last
+         *     picture before the pause.
+         *
+         *     LedFx saves neither: after a restart the lights are on, and it sends to them.
+         *     Both also work in safe mode.
          */
         patch: operations["update_system"];
         trace?: never;
@@ -3677,7 +3683,7 @@ export interface components {
             find_devices?: boolean;
             /**
              * Dark when a light stops
-             * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.
+             * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.
              */
             flush_on_deactivate?: boolean;
             /** Brightness of all lights */
@@ -3866,7 +3872,7 @@ export interface components {
             find_devices?: boolean;
             /**
              * Dark when a light stops
-             * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.
+             * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.
              * @default false
              */
             flush_on_deactivate?: boolean;
@@ -4007,7 +4013,7 @@ export interface components {
             find_devices?: boolean;
             /**
              * Dark when a light stops
-             * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.
+             * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.
              */
             flush_on_deactivate?: boolean;
             /** Brightness of all lights */
@@ -20173,6 +20179,11 @@ export interface components {
             hosts: string[];
             /** Is Release */
             is_release: boolean;
+            /**
+             * Lights Off
+             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is
+             */
+            lights_off: boolean;
             /** Name */
             name: string;
             /**
@@ -20180,11 +20191,6 @@ export interface components {
              * @description Whether LedFx runs with --offline: it sends no crash reports and doesn't check for updates, whatever the settings say
              */
             offline: boolean;
-            /**
-             * Paused
-             * @description Whether every virtual is paused
-             */
-            paused: boolean;
             /**
              * Platform
              * @description The operating system, its version and the processor's kind, such as Windows-11-10.0.26100-SP0
@@ -20197,6 +20203,11 @@ export interface components {
              * @description Whether a changed setting waits for a restart
              */
             restart_required: boolean;
+            /**
+             * Sending Paused
+             * @description Whether LedFx has stopped sending to the lights. What they show then is up to them: a WLED goes back to its own effect after a moment, and others keep the last picture. With the setting flush_on_deactivate, LedFx turns them black and keeps them so
+             */
+            sending_paused: boolean;
             /** @description null while LedFx starts */
             silence_scene: components["schemas"]["SilenceSceneStatus"] | null;
             /**
@@ -20212,16 +20223,32 @@ export interface components {
          * @description What a client can change about the running LedFx. Nothing of it is saved.
          */
         SystemUpdate: {
-            /** Paused */
-            paused: boolean;
+            /**
+             * Lights Off
+             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is
+             */
+            lights_off: boolean;
+            /**
+             * Sending Paused
+             * @description Whether LedFx has stopped sending to the lights. What they show then is up to them: a WLED goes back to its own effect after a moment, and others keep the last picture. With the setting flush_on_deactivate, LedFx turns them black and keeps them so
+             */
+            sending_paused: boolean;
         };
         /**
          * SystemUpdate
          * @description What a client can change about the running LedFx. Nothing of it is saved.
          */
         SystemUpdatePartial: {
-            /** Paused */
-            paused?: boolean;
+            /**
+             * Lights Off
+             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is
+             */
+            lights_off?: boolean;
+            /**
+             * Sending Paused
+             * @description Whether LedFx has stopped sending to the lights. What they show then is up to them: a WLED goes back to its own effect after a moment, and others keep the last picture. With the setting flush_on_deactivate, LedFx turns them black and keeps them so
+             */
+            sending_paused?: boolean;
         };
         /**
          * Track

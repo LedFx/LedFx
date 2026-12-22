@@ -357,7 +357,7 @@ export interface components {
         };
         /**
          * SubscribeDevicePreview
-         * @description Watch what a device is sent.
+         * @description Watch what a device is sent, or would be if the lights weren't off.
          *
          *     As for a virtual, with the frames of whichever virtuals stream to it, in
          *     the rows of the device's own virtual. A device that no virtual uses has no
@@ -481,9 +481,10 @@ export interface components {
          * SubscribeVirtualPreview
          * @description Watch what a virtual shows.
          *
-         *     The colours are those its lights get. The first frame comes at once: what
-         *     the virtual shows now, unless it has shown nothing since LedFx started. A
-         *     light that is not being drawn, as while LedFx is paused, sends no more.
+         *     The colours are those its lights get, or would get if the lights weren't off
+         *     (lights_off of GET /system). The first frame comes at once: what the virtual
+         *     shows now, unless it has shown nothing since LedFx started. A light that is
+         *     not being drawn, as while sending_paused is on, sends no more.
          *     Only the newest frame waits for a slow client. When the virtual is deleted
          *     the frames stop; they go on if one with its id is made.
          */
@@ -566,7 +567,7 @@ export interface components {
             render_ms_min: number;
             /**
              * Sends Frames
-             * @description False while it is drawn for its preview only: LedFx is paused, or preview_only is on
+             * @description False while it is drawn for its preview only: sending_paused of GET /system or preview_only is on
              */
             sends_frames: boolean;
             /**

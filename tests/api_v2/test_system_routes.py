@@ -72,7 +72,8 @@ async def test_get_answers_what_a_client_needs_at_its_start(v2_client: Client) -
         "hosts": ["10.0.0.2", "10.0.0.3"],
         "config_error": None,
         "restart_required": False,
-        "paused": False,
+        "lights_off": False,
+        "sending_paused": False,
         "features": {
             "sendspin": True,
             "snapcast_flac": True,
@@ -205,11 +206,12 @@ async def test_pause_is_a_value(v2_client: Client, safe_mode: bool) -> None:
         enter_safe_mode(core)
 
     for paused in (True, True, False):  # sent twice, it stays paused
-        resp = await v2_client.patch(SYSTEM, json={"paused": paused})
+        resp = await v2_client.patch(SYSTEM, json={"sending_paused": paused})
         assert resp.status == 200
-        assert (await resp.json())["paused"] is paused
+        assert (await resp.json())["sending_paused"] is paused
         assert core.virtuals.paused is paused
-        assert (await (await v2_client.get(SYSTEM)).json())["paused"] is paused
+        body = await (await v2_client.get(SYSTEM)).json()
+        assert body["sending_paused"] is paused
 
     fired = [call.args[0] for call in core.events.fire_event.call_args_list]
     assert [e.paused for e in fired if isinstance(e, GlobalPauseEvent)] == [
@@ -219,6 +221,28 @@ async def test_pause_is_a_value(v2_client: Client, safe_mode: bool) -> None:
     ]
 
 
+@pytest.mark.parametrize("safe_mode", [False, True])
+async def test_the_lights_go_off_and_on(v2_client: Client, safe_mode: bool) -> None:
+    core = core_of(v2_client)
+    if safe_mode:
+        enter_safe_mode(core)
+
+    for off in (True, True, False):
+        resp = await v2_client.patch(SYSTEM, json={"lights_off": off})
+        assert resp.status == 200
+        body = await resp.json()
+        assert body["lights_off"] is off
+        assert body["sending_paused"] is False
+        assert core.devices.lights_off is off
+        assert (await (await v2_client.get(SYSTEM)).json())["lights_off"] is off
+
+
+async def test_both_can_change_at_once(v2_client: Client) -> None:
+    both = {"lights_off": True, "sending_paused": True}
+    resp = await v2_client.patch(SYSTEM, json=both)
+    assert both.items() <= (await resp.json()).items()
+
+
 async def test_an_empty_patch_changes_nothing(v2_client: Client) -> None:
     core = core_of(v2_client)
     core.virtuals.set_paused(True)
@@ -226,11 +250,14 @@ async def test_an_empty_patch_changes_nothing(v2_client: Client) -> None:
 
     resp = await v2_client.patch(SYSTEM, json={})
 
-    assert (await resp.json())["paused"] is True
+    assert (await resp.json())["sending_paused"] is True
     core.events.fire_event.assert_not_called()
 
 
-@pytest.mark.parametrize("body", [{"paused": 1}, {"paused": None}, {"name": "x"}])
+@pytest.mark.parametrize(
+    "body",
+    [{"sending_paused": 1}, {"lights_off": None}, {"paused": True}, {"name": "x"}],
+)
 async def test_patch_refuses_anything_else(
     v2_client: Client, body: dict[str, object]
 ) -> None:

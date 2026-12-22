@@ -78,6 +78,25 @@ class SilenceSceneStatus(BaseModel):
     ]
 
 
+LightsOff = Annotated[
+    bool,
+    Field(
+        description="Whether the lights are off. LedFx sends them black, and what "
+        "runs on them goes on, as the previews show. These are the lights that LedFx "
+        "lights, or comes to light meanwhile. One that it doesn't use stays as it is"
+    ),
+]
+SendingPaused = Annotated[
+    bool,
+    Field(
+        description="Whether LedFx has stopped sending to the lights. What they show "
+        "then is up to them: a WLED goes back to its own effect after a moment, and "
+        "others keep the last picture. With the setting flush_on_deactivate, LedFx "
+        "turns them black and keeps them so"
+    ),
+]
+
+
 class SystemInfo(BaseModel):
     """LedFx itself: what it is, and how it runs."""
 
@@ -124,7 +143,8 @@ class SystemInfo(BaseModel):
     restart_required: Annotated[
         bool, Field(description="Whether a changed setting waits for a restart")
     ]
-    paused: Annotated[bool, Field(description="Whether every virtual is paused")]
+    lights_off: LightsOff
+    sending_paused: SendingPaused
     features: Features
     silence_scene: Annotated[
         SilenceSceneStatus | None, Field(description="null while LedFx starts")
@@ -149,7 +169,8 @@ class SystemInfo(BaseModel):
             hosts=ledfx.hosts,
             config_error=ledfx.settings.safe_mode_reason,
             restart_required=ledfx.settings.restart_required,
-            paused=ledfx.virtuals.paused,
+            lights_off=ledfx.devices.lights_off,
+            sending_paused=ledfx.virtuals.paused,
             features=Features(
                 sendspin=SENDSPIN_AVAILABLE,
                 snapcast_flac=FLAC_AVAILABLE,
@@ -168,7 +189,8 @@ class SystemUpdate(BaseModel):
 
     model_config = _CLOSED
 
-    paused: bool
+    lights_off: LightsOff
+    sending_paused: SendingPaused
 
 
 class Release(BaseModel):

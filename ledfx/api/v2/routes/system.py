@@ -58,14 +58,25 @@ async def get_system(ledfx: LedFxDep) -> SystemInfo:
 
 @router.patch("/system")
 async def update_system(body: Partial[SystemUpdate], ledfx: LedFxDep) -> SystemInfo:
-    """Pause every virtual, or let them all go on.
+    """Turn the lights off or on again, or pause the sending to them.
 
-    LedFx does not save it: after a restart nothing is paused. It also works in
-    safe mode.
+    Turn them off to have it dark: nothing but lights_off: false lights them
+    again, whatever starts meanwhile, apart from a test pattern. They then show
+    what their effects are at. While the sending is paused too, that is the last
+    picture before the pause.
+
+    LedFx saves neither: after a restart the lights are on, and it sends to them.
+    Both also work in safe mode.
     """
-    update = body.apply(SystemUpdate(paused=ledfx.virtuals.paused))
-    if ("paused",) in body.changed:
-        ledfx.virtuals.set_paused(update.paused)
+    update = body.apply(
+        SystemUpdate(
+            lights_off=ledfx.devices.lights_off, sending_paused=ledfx.virtuals.paused
+        )
+    )
+    if ("lights_off",) in body.changed:
+        ledfx.devices.set_lights_off(update.lights_off)
+    if ("sending_paused",) in body.changed:
+        ledfx.virtuals.set_paused(update.sending_paused)
     return await _system_info(ledfx)
 
 

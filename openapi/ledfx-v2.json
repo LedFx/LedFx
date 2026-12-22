@@ -1765,7 +1765,7 @@
             "type": "boolean"
           },
           "flush_on_deactivate": {
-            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.",
+            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.",
             "title": "Dark when a light stops",
             "type": "boolean"
           },
@@ -2046,7 +2046,7 @@
           },
           "flush_on_deactivate": {
             "default": false,
-            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.",
+            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.",
             "title": "Dark when a light stops",
             "type": "boolean"
           },
@@ -2243,7 +2243,7 @@
             "type": "boolean"
           },
           "flush_on_deactivate": {
-            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.",
+            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.",
             "title": "Dark when a light stops",
             "type": "boolean"
           },
@@ -34936,6 +34936,11 @@
             "title": "Is Release",
             "type": "boolean"
           },
+          "lights_off": {
+            "description": "Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is",
+            "title": "Lights Off",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -34943,11 +34948,6 @@
           "offline": {
             "description": "Whether LedFx runs with --offline: it sends no crash reports and doesn't check for updates, whatever the settings say",
             "title": "Offline",
-            "type": "boolean"
-          },
-          "paused": {
-            "description": "Whether every virtual is paused",
-            "title": "Paused",
             "type": "boolean"
           },
           "platform": {
@@ -34962,6 +34962,11 @@
           "restart_required": {
             "description": "Whether a changed setting waits for a restart",
             "title": "Restart Required",
+            "type": "boolean"
+          },
+          "sending_paused": {
+            "description": "Whether LedFx has stopped sending to the lights. What they show then is up to them: a WLED goes back to its own effect after a moment, and others keep the last picture. With the setting flush_on_deactivate, LedFx turns them black and keeps them so",
+            "title": "Sending Paused",
             "type": "boolean"
           },
           "silence_scene": {
@@ -35001,7 +35006,8 @@
           "hosts",
           "config_error",
           "restart_required",
-          "paused",
+          "lights_off",
+          "sending_paused",
           "features",
           "silence_scene"
         ],
@@ -35012,13 +35018,20 @@
         "additionalProperties": false,
         "description": "What a client can change about the running LedFx. Nothing of it is saved.",
         "properties": {
-          "paused": {
-            "title": "Paused",
+          "lights_off": {
+            "description": "Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is",
+            "title": "Lights Off",
+            "type": "boolean"
+          },
+          "sending_paused": {
+            "description": "Whether LedFx has stopped sending to the lights. What they show then is up to them: a WLED goes back to its own effect after a moment, and others keep the last picture. With the setting flush_on_deactivate, LedFx turns them black and keeps them so",
+            "title": "Sending Paused",
             "type": "boolean"
           }
         },
         "required": [
-          "paused"
+          "lights_off",
+          "sending_paused"
         ],
         "title": "SystemUpdate",
         "type": "object"
@@ -35027,8 +35040,14 @@
         "additionalProperties": false,
         "description": "What a client can change about the running LedFx. Nothing of it is saved.",
         "properties": {
-          "paused": {
-            "title": "Paused",
+          "lights_off": {
+            "description": "Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is",
+            "title": "Lights Off",
+            "type": "boolean"
+          },
+          "sending_paused": {
+            "description": "Whether LedFx has stopped sending to the lights. What they show then is up to them: a WLED goes back to its own effect after a moment, and others keep the last picture. With the setting flush_on_deactivate, LedFx turns them black and keeps them so",
+            "title": "Sending Paused",
             "type": "boolean"
           }
         },
@@ -40225,7 +40244,7 @@
         ]
       },
       "put": {
-        "description": "To find out where they are. They are numbered as in a virtual's segments,\nand the global brightness applies. It also shows while LedFx is paused.\n\nIt ends by itself after duration_s seconds, and what runs on the device\nshows again. Send the request again before then to go on, with the same\nparts or others. Nothing is saved. A device that is offline is a 503, and a\npart past its last pixel a 422.",
+        "description": "To find out where they are. They are numbered as in a virtual's segments,\nand the global brightness applies. It also shows while the lights are off, or\nthe sending to them is paused.\n\nIt ends by itself after duration_s seconds, and what runs on the device\nshows again. Send the request again before then to go on, with the same\nparts or others. Nothing is saved. A device that is offline is a 503, and a\npart past its last pixel a 422.",
         "operationId": "show_test_pattern",
         "parameters": [
           {
@@ -49915,7 +49934,7 @@
         ]
       },
       "patch": {
-        "description": "LedFx does not save it: after a restart nothing is paused. It also works in\nsafe mode.",
+        "description": "Turn them off to have it dark: nothing but lights_off: false lights them\nagain, whatever starts meanwhile, apart from a test pattern. They then show\nwhat their effects are at. While the sending is paused too, that is the last\npicture before the pause.\n\nLedFx saves neither: after a restart the lights are on, and it sends to them.\nBoth also work in safe mode.",
         "operationId": "update_system",
         "requestBody": {
           "content": {
@@ -50009,7 +50028,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Pause every virtual, or let them all go on.",
+        "summary": "Turn the lights off or on again, or pause the sending to them.",
         "tags": [
           "system"
         ]
