@@ -33,6 +33,15 @@ RESTARTING = ["import_config", "reset_config"]
 # These stop LedFx. test_system_routes.py checks their answers.
 STOPPING = ["shut_down", "restart"]
 
+# These reach for any address that schemathesis makes up. test_images_routes.py
+# has them, with a stand-in for the web.
+DOWNLOADING = ["refresh_cached_image"]
+
+# aiohttp refuses a longer URL before any route sees it. A src may have 2048
+# characters, for the long URLs there are; those are ASCII, and schemathesis
+# also tries characters that take twelve in a URL.
+MAX_URL_LENGTH = 8000
+
 # schemathesis.check is typed as returning a function or a check class; these
 # three are functions.
 CHECKS = cast(
@@ -77,10 +86,10 @@ def live_v2_schema(base_url: str) -> schemathesis.BaseSchema:
     return schemathesis.openapi.from_dict(_fetch_spec(base_url), config=config)
 
 
-# Lazy: the spec is fetched when the test runs, not at collection. The exclusion belongs here: this schema's
-# filters replace those of the fixture's.
+# Lazy: the spec is fetched when the test runs, not at collection. The exclusion
+# belongs here: this schema's filters replace those of the fixture's.
 schema = schemathesis.pytest.from_fixture("live_v2_schema").exclude(
-    operation_id=[*RESTARTING, *STOPPING]
+    operation_id=[*RESTARTING, *STOPPING, *DOWNLOADING]
 )
 
 
@@ -101,4 +110,5 @@ def test_v2_contract(case: "OpenApiCase", base_url: str) -> None:
     # A query value that can be repeated can make one too long.
     assume(len(_request_line(case, base_url)) <= LONGEST_REQUEST_LINE)
     response = case.call(base_url=base_url)
+    assume(len(str(response.request.url)) < MAX_URL_LENGTH)
     case.validate_response(response, checks=CHECKS)

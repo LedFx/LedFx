@@ -1,0 +1,213 @@
+"""v2 models of pictures: the user's assets, the built-in ones, and those from the
+web, which are cached."""
+
+import re
+from datetime import datetime
+from typing import Annotated, Self
+
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
+
+from ledfx.api.v2.core.form import UploadFile
+from ledfx.assets import (
+    BUILTIN_PREFIX,
+    DEFAULT_MAX_ASSET_SIZE_BYTES,
+    AssetSource,
+    ListedAsset,
+)
+from ledfx.images import (
+    CONTENT_TYPES,
+    MAX_THUMBNAIL_SIZE,
+    MIN_THUMBNAIL_SIZE,
+    is_url,
+)
+from ledfx.libraries.cache import CachedImage
+from ledfx.utilities.gradient_extraction import PictureGradients
+
+_CLOSED = ConfigDict(extra="forbid", frozen=True)
+
+_MAX_SRC_LENGTH = 2048
+
+
+def _with_plain_scheme(src: object) -> object:
+    """HTTPS:// and Builtin:// mean the same as in small letters."""
+    if not isinstance(src, str):
+        return src
+    return re.sub(
+        r"^(https?|builtin)://", lambda m: m[0].lower(), src, flags=re.IGNORECASE
+    )
+
+
+def _no_folder_above(src: str) -> str:
+    """A picture's path names no folder above another (..). The list never
+    shows one, and after a link in the folder it would name another picture
+    than it reads as."""
+    if not is_url(src) and ".." in re.split(r"[\\/]", src.removeprefix(BUILTIN_PREFIX)):
+        raise ValueError("'..' is not allowed in a path in the assets")
+    return src
+
+
+PictureSrc = Annotated[
+    str,
+    Field(
+        min_length=1,
+        max_length=_MAX_SRC_LENGTH,
+        description="A picture: `icons/led.png` in the user's assets,"
+        " `builtin://skull.gif`, or an http(s) URL, which is downloaded once.",
+    ),
+    BeforeValidator(_with_plain_scheme),
+    AfterValidator(_no_folder_above),
+]
+AssetPath = Annotated[
+    str,
+    Field(
+        min_length=1,
+        max_length=_MAX_SRC_LENGTH,
+        description="Where it is in the user's assets, for example `icons/led.png`.",
+    ),
+    AfterValidator(_no_folder_above),
+]
+PictureUrl = Annotated[
+    str,
+    Field(min_length=1, max_length=_MAX_SRC_LENGTH, pattern=r"^https?://"),
+    BeforeValidator(_with_plain_scheme),
+]
+SizePx = Annotated[int, Field(ge=MIN_THUMBNAIL_SIZE, le=MAX_THUMBNAIL_SIZE)]
+
+
+class Asset(BaseModel):
+    """A picture of the user's or a built-in one. One that LedFx can't read has no
+    width, height and format."""
+
+    model_config = _CLOSED
+
+    src: str = Field(description="What the other routes and effect settings take.")
+    source: AssetSource
+    path: str
+    size_bytes: int
+    modified_at: datetime
+    width: int | None
+    height: int | None
+    format: str | None = Field(description="Such as `PNG` or `GIF`.")
+    frame_count: int
+    animated: bool
+
+    @classmethod
+    def of(cls, source: AssetSource, asset: ListedAsset) -> Self:
+        return cls(
+            src=asset.path if source == "user" else BUILTIN_PREFIX + asset.path,
+            source=source,
+            path=asset.path,
+            size_bytes=asset.size,
+            modified_at=datetime.fromisoformat(asset.modified),
+            width=asset.width or None,
+            height=asset.height or None,
+            format=asset.format,
+            frame_count=asset.n_frames,
+            animated=asset.is_animated,
+        )
+
+
+class AssetUpload(BaseModel):
+    """POST /assets: a form with a picture."""
+
+    model_config = _CLOSED
+
+    path: AssetPath
+    file: Annotated[bytes, UploadFile(max_bytes=DEFAULT_MAX_ASSET_SIZE_BYTES)] = Field(
+        description="The picture, up to 10 MB."
+    )
+    overwrite: bool = Field(
+        default=False, description="Replace the picture that has this path."
+    )
+
+
+class PictureFrames(BaseModel):
+    """The first frames of a picture."""
+
+    model_config = _CLOSED
+
+    frame_count: int = Field(description="How many the picture has in all.")
+    frames: list[str] = Field(description="Each a JPEG, in base64.")
+
+
+class PictureColors(BaseModel):
+    """Gradients made of a picture's colours, as CSS linear-gradients, which is
+    what gradient settings take."""
+
+    model_config = _CLOSED
+
+    led_safe: str = Field(description="The colours as they are in the picture.")
+    led_punchy: str = Field(description="Stronger colours.")
+    led_max: str = Field(description="The strongest and brightest colours.")
+    background_color: str | None = Field(
+        description="The colour that most of the picture has, as `#rrggbb`."
+    )
+
+    @classmethod
+    def of(cls, gradients: PictureGradients) -> Self:
+        return cls(
+            led_safe=gradients["led_safe"]["gradient"],
+            led_punchy=gradients["led_punchy"]["gradient"],
+            led_max=gradients["led_max"]["gradient"],
+            background_color=gradients["metadata"]["background_color"],
+        )
+
+
+class CachedPicture(BaseModel):
+    """A picture from the web, as LedFx keeps it."""
+
+    model_config = _CLOSED
+
+    url: str
+    cached_at: datetime
+    last_used_at: datetime
+    use_count: int
+    size_bytes: int
+    content_type: str
+    width: int | None
+    height: int | None
+    format: str | None
+    frame_count: int
+    animated: bool
+
+    @classmethod
+    def of(cls, entry: CachedImage) -> Self:
+        return cls(
+            url=entry["url"],
+            cached_at=datetime.fromisoformat(entry["cached_at"]),
+            last_used_at=datetime.fromisoformat(entry["last_accessed"]),
+            use_count=entry["access_count"],
+            size_bytes=entry["file_size"],
+            # What the server said may be wrong
+            content_type=CONTENT_TYPES.get(
+                entry["format"] or "", entry["content_type"]
+            ),
+            width=entry["width"] or None,
+            height=entry["height"] or None,
+            format=entry["format"],
+            frame_count=entry["n_frames"],
+            animated=entry["is_animated"],
+        )
+
+
+class ImageCacheState(BaseModel):
+    """What LedFx keeps of pictures: those from the web, and thumbnails. Over a
+    limit, those that were not used for longest go."""
+
+    model_config = _CLOSED
+
+    size_bytes: int = Field(description="Of the pictures and all thumbnails.")
+    max_size_bytes: int
+    count: int = Field(description="Of the pictures and all thumbnails.")
+    max_count: int
+    pictures: list[CachedPicture] = Field(
+        description="Those from the web, the most used first."
+    )
+
+
+class RefreshPicture(BaseModel):
+    """POST /image-cache/refresh: the picture to download again."""
+
+    model_config = _CLOSED
+
+    url: PictureUrl

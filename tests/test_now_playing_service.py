@@ -23,6 +23,7 @@ from ledfx.core import LedFxCore
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.audio import AudioInputSource
 from ledfx.effects.gradient import GradientEffect
+from ledfx.errors import Invalid
 from ledfx.events import (
     EffectSetEvent,
     EffectUpdatedEvent,
@@ -457,6 +458,20 @@ class TestNowPlayingServiceSetArtworkBytes:
             assert Path(prepared.reference.cache_key).read_bytes() == data
             cache.return_value.delete_all_for_url.assert_called_once_with(
                 "asset://now_playing/now_playing.png"
+            )
+
+    @pytest.mark.parametrize(
+        "refusal",
+        [Invalid("Not a valid image file"), OSError(errno.ENOSPC, "disk full")],
+    )
+    def test_a_cover_that_cannot_be_stored_is_no_cover(
+        self, service: NowPlayingService, refusal: Exception
+    ) -> None:
+        service.set_metadata("sendspin", TrackMetadata(source_id="sendspin", title="A"))
+        with patch("ledfx.nowplaying.service.stage_asset", side_effect=refusal):
+            assert (
+                service.prepare_artwork("sendspin", _make_test_png(), "image/png")
+                is None
             )
 
     def test_a_cover_is_a_changed_image_once_it_is_published(

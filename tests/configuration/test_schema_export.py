@@ -564,6 +564,21 @@ def test_read_only_follows_permitted_keys() -> None:
     assert "x-ledfx-readonly" not in json.dumps(out)
 
 
+def test_the_settings_that_take_a_picture_are_marked() -> None:
+    effects = json.loads(_served())["effects"]
+    marked = {
+        (effect, name)
+        for effect, entry in effects.items()
+        for name, prop in entry["schema"]["properties"].items()
+        if prop.get("x-ledfx-picture") is True
+    }
+    assert marked == {
+        ("gifplayer", "image_location"),
+        ("imagespin", "image_source"),
+        ("keybeat2d", "image_location"),
+    }
+
+
 def test_read_only_does_not_leak_into_legacy() -> None:
     from tests.configuration.legacy_schema import render_legacy_schema
 

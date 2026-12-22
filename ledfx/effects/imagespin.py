@@ -5,7 +5,7 @@ from typing import Annotated, ClassVar
 from PIL import Image
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, OneOf
+from ledfx.configuration.fields import CoercedFloat, OneOf, PictureSrc
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.effects.audio import AudioReactiveEffect
@@ -48,7 +48,7 @@ class Imagespin(Twod):
             False,
             description="When spinning the image, force fit to frame, or allow clipping",
         )
-        image_source: str = Field("", description="Load image from")
+        image_source: PictureSrc = Field("", description="Load image from")
         album_art: bool = Field(
             False, description="Configuration for Album art display"
         )

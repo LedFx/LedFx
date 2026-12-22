@@ -220,7 +220,7 @@ async def test_an_upload_during_a_thumbnail_is_what_the_next_one_shows(
 
     def upload_meanwhile(
         picture: io.BytesIO, options: ledfx.images.ThumbnailOptions
-    ) -> ledfx.images.Thumbnail:
+    ) -> ledfx.images.PictureFile:
         ledfx.assets.save_asset(
             str(tmp_path), "still.png", png("blue"), allow_overwrite=True
         )
@@ -438,7 +438,7 @@ async def test_at_most_two_thumbnails_are_made_at_once(
 
     def make_and_count(
         picture: io.BytesIO, options: ledfx.images.ThumbnailOptions
-    ) -> ledfx.images.Thumbnail:
+    ) -> ledfx.images.PictureFile:
         with lock:
             running[0] += 1
             most.append(running[0])

@@ -156,7 +156,7 @@ async def test_private_urls_are_refused_before_any_fetch(
 ) -> None:
     # The real URL check (no public_url): SSRF protection.
     nothing = FakeWeb({})
-    monkeypatch.setattr("ledfx.utils.safe_urlopen", nothing.urlopen)
+    monkeypatch.setattr("ledfx.utils.safe_urlopen_within", nothing.urlopen)
     response = await client.get("/api/assets/download", params={"path": url})
     assert await failure_reason(response) == (
         f"Failed to download or validate URL: {url}"

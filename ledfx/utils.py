@@ -21,7 +21,7 @@ from collections import deque
 from collections.abc import Callable
 from contextlib import suppress
 from functools import lru_cache
-from http.client import HTTPException
+from http.client import HTTPException, IncompleteRead
 from importlib import metadata
 from platform import (
     processor,
@@ -53,7 +53,7 @@ from ledfx.utilities.security_utils import (
     error_for_log,
     is_allowed_image_extension,
     resolve_safe_path_in_directory,
-    safe_urlopen,
+    safe_urlopen_within,
     url_for_log,
     validate_image_mime_type,
     validate_local_path,
@@ -1188,19 +1188,38 @@ def image_from_url(
     url: str, *, force_refresh: bool = False, timeout: float = DOWNLOAD_TIMEOUT
 ) -> ImageFile.ImageFile:
     """The picture at an http(s) URL: the cached one, or a download, which is
-    cached. With force_refresh it is always a download.
+    cached. With force_refresh it is always a download. The timeout is for the
+    whole of it, however slowly the server sends.
 
     Every picture from the web comes through here, for the checks of its
     address, size and content. The log says why one is refused. Raises Invalid
     for an address or a file that LedFx doesn't take, and NotReady when the
     server doesn't give it.
     """
-    shown = url_for_log(url)
     if _image_cache and not force_refresh:
         cached = _cached_image(_image_cache, url)
         if cached is not None:
             return cached
 
+    image, _stored = _download(url, timeout)
+    return image
+
+
+def download_into_cache(url: str, *, timeout: float) -> ImageFile.ImageFile:
+    """The picture at an http(s) URL, downloaded again in place of the cached
+    one. Raises as image_from_url() does, and NotReady when the cache can't
+    store it, so that the old one stays."""
+    image, stored = _download(url, timeout)
+    if not stored:
+        image.close()
+        raise NotReady(f"LedFx could not store {url_for_log(url)}")
+    return image
+
+
+def _download(url: str, timeout: float) -> tuple[ImageFile.ImageFile, bool]:
+    """The picture at an http(s) URL, downloaded and checked, and whether the
+    cache stored it."""
+    shown = url_for_log(url)
     if not is_allowed_image_extension(url):
         _LOGGER.warning("URL has invalid image extension: %s", shown)
         raise Invalid(f"LedFx doesn't take pictures of this type: {shown}")
@@ -1216,7 +1235,7 @@ def image_from_url(
         f"The picture is larger than {MAX_IMAGE_SIZE_BYTES // 1024**2} MB: {shown}"
     )
     try:
-        with safe_urlopen(build_browser_request(url), timeout=timeout) as response:
+        with safe_urlopen_within(timeout, build_browser_request(url)) as response:
             content_length = response.headers.get("Content-Length")
             if content_length and int(content_length) > MAX_IMAGE_SIZE_BYTES:
                 _LOGGER.warning(
@@ -1227,6 +1246,9 @@ def image_from_url(
                 raise too_large
             data = response.read(MAX_IMAGE_SIZE_BYTES + 1)
             headers = response.headers
+            # Python doesn't say so itself when it is asked for a number of bytes.
+            if content_length and len(data) < int(content_length):
+                raise IncompleteRead(data, int(content_length) - len(data))
     except urllib.error.HTTPError as e:
         _LOGGER.warning("HTTP error fetching %s: %s %s", shown, e.code, e.reason)
         raise NotReady(f"The server answered {e.code} for {shown}") from e
@@ -1249,16 +1271,14 @@ def image_from_url(
         _LOGGER.warning("Invalid PIL format or dimensions: %s", shown)
         raise Invalid(f"LedFx doesn't take this picture's format or size: {shown}")
 
-    if _image_cache:
-        content_type = headers.get("Content-Type", "image/jpeg")
-        _image_cache.put(
-            url,
-            data,
-            content_type.split(";")[0].strip().lower(),
-            headers.get("ETag"),
-            headers.get("Last-Modified"),
-        )
-    return _with_frame_count(image)
+    stored = _image_cache is not None and _image_cache.put(
+        url,
+        data,
+        headers.get("Content-Type", "image/jpeg").split(";")[0].strip().lower(),
+        headers.get("ETag"),
+        headers.get("Last-Modified"),
+    )
+    return _with_frame_count(image), stored
 
 
 def _cached_image(cache: ImageCache, url: str) -> ImageFile.ImageFile | None:

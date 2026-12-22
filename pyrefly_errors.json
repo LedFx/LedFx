@@ -10823,20 +10823,6 @@
       "severity": "error"
     },
     {
-      "column": 28,
-      "path": "ledfx/libraries/cache.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/libraries/cache.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
       "column": 51,
       "path": "ledfx/libraries/cache.py",
       "name": "implicit-any-type-argument",

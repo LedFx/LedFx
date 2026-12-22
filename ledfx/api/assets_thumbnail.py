@@ -21,7 +21,7 @@ from ledfx.utils import get_image_cache
 _LOGGER = logging.getLogger(__name__)
 
 
-def _picture_response(thumbnail: images.Thumbnail) -> web.Response:
+def _picture_response(thumbnail: images.PictureFile) -> web.Response:
     return web.Response(
         body=thumbnail.data, headers={"Content-Type": thumbnail.content_type}
     )

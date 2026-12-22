@@ -295,6 +295,10 @@ must check those as well as properties:
 For these string fields `""` means none: no COM port, no blender layer, no
 startup scene or playlist.
 
+A field with `x-ledfx-picture: true` takes a picture: a path in the user's assets
+(`icons/led.png`), a built-in one (`builtin://skull.gif`) or an http(s) URL. `""`
+means none.
+
 Frame rates (`refresh_rate`) are an integer with `examples` listing the rates
 this machine can deliver. Any integer is accepted: below the fastest rate it
 is rounded up to the next available rate, and above it it is clamped down to

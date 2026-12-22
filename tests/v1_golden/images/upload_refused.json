@@ -81,7 +81,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Not a valid image file: cannot identify image file <_io.BytesIO object at 0x0>\"}}"
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Not a valid image file\"}}"
   },
   {
     "request": [

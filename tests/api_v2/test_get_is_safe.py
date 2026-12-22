@@ -7,9 +7,11 @@ device write fails it). A new GET route whose path has a parameter fails here
 until its id is added to PATH_PARAM_FIXTURES and the resource is seeded.
 """
 
+import inspect
 import re
 import urllib.request
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import quote
 from uuid import UUID
@@ -40,6 +42,7 @@ from ledfx.integrations import IntegrationManager
 from ledfx.integrations.qlc import QLC
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.scenes import SceneManager
+from ledfx.utils import init_image_cache
 from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core
@@ -75,6 +78,9 @@ _INTEGRATION_WITH: dict[str, str] = {
     "/integrations/{integration_id}/mappings/{mapping_id}": "lights",
     "/integrations/{integration_id}/dmx": "lights",
 }
+
+# The value of each query parameter that a route can't do without.
+QUERY_PARAM_FIXTURES: dict[str, str] = {"src": "builtin://skull.gif"}
 
 # The only calls a GET may make on the fake core (the last name of each
 # recorded call). Anything else (save, fire_event, destroy, create, flush,
@@ -297,16 +303,24 @@ async def test_get_is_safe(
     spec: RouteSpec,
     v2_client: TestClient[web.Request, web.Application],
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     path = _fill_path(spec.path)
+    query = {
+        name: value
+        for name, value in QUERY_PARAM_FIXTURES.items()
+        if name in inspect.signature(spec.handler).parameters
+    }
     _seed(v2_client.app, monkeypatch)
+    v2_client.app[LEDFX_KEY].config_dir = str(tmp_path)
+    init_image_cache(str(tmp_path))
     blocked = _block_outbound(monkeypatch, v2_client)
     core = v2_client.app[LEDFX_KEY]
     assert isinstance(core, MagicMock)  # tests/api_v2/conftest.py: fake_ledfx()
     before = len(core.mock_calls)
     config_before = core.config.model_dump()
 
-    resp = await v2_client.get(V2_PREFIX + path)
+    resp = await v2_client.get(V2_PREFIX + path, params=query)
 
     assert not blocked, f"GET {spec.path} reached the network: {blocked}"
     assert resp.status == 200, await resp.text()

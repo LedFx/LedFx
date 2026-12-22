@@ -3450,7 +3450,8 @@
     "default": "",
     "description": "Load GIF from URL/local file",
     "title": "Image Location",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-picture": true
    },
    "bounce": {
     "default": false,
@@ -4031,7 +4032,8 @@
     "default": "",
     "description": "Load image from",
     "title": "Image Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-picture": true
    },
    "album_art": {
     "default": false,
@@ -4199,7 +4201,8 @@
     "default": "",
     "description": "Load gif from url or path",
     "title": "Image Location",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-picture": true
    },
    "beat_frames": {
     "default": "",
