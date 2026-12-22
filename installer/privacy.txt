@@ -1,0 +1,14 @@
+LedFx and your privacy
+
+LedFx runs on your computer and talks to the lights and devices in your network. It needs no account, shows no advertising and collects no usage statistics.
+
+It contacts others on the internet in these cases:
+
+- Crash reports: only if you agree. When something goes wrong in LedFx, it sends a report to its developers at Sentry (sentry.io). A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings.
+- New versions: when it starts, LedFx asks GitHub for the newest release. You can turn that off in the settings.
+- Album covers: only if you turn on Now Playing. LedFx then sends the artist, title and album of what plays to MusicBrainz and gets the cover from the Cover Art Archive.
+- Pictures, servers and services that you enter yourself, such as the web address of a GIF.
+
+As with every request on the internet, the other side sees your IP address.
+
+The whole list, and how to turn each one off: https://docs.ledfx.app/en/latest/privacy.html

@@ -6,7 +6,10 @@
 Unicode true
 !include FileFunc.nsh
 !include LogicLib.nsh
+!include nsDialogs.nsh
 !include Sections.nsh
+!include StrFunc.nsh
+!include TextFunc.nsh
 !include x64.nsh
 
 ; HM NIS Edit Wizard helper defines
@@ -32,6 +35,8 @@ Unicode true
 ; License page
 !define MUI_LICENSEPAGE_RADIOBUTTONS
 !insertmacro MUI_PAGE_LICENSE "..\LICENSE.txt"
+; Privacy page
+Page custom ShowPrivacy LeavePrivacy
 ; Components page
 !insertmacro MUI_PAGE_COMPONENTS
 ; Directory page
@@ -68,6 +73,84 @@ VIAddVersionKey "FileVersion" "${VERSION_NUMBER}"
 VIAddVersionKey "LegalCopyright" "${PRODUCT_COPYRIGHT}"
 
 !ifndef UNINSTALLER
+; The page about privacy. It leaves the answer about crash reports in a file,
+; which LedFx takes over when it starts.
+${Using:StrFunc} StrStr
+Var CrashReportsBox
+Var CrashReports ; ${BST_CHECKED} or ${BST_UNCHECKED}; empty when the page was not shown
+Var CrashReportsBefore
+
+Function ReadCrashReports
+  StrCpy $CrashReportsBefore ${BST_UNCHECKED}
+  ; An answer that LedFx hasn't taken over yet counts before the config's.
+  ClearErrors
+  FileOpen $0 "$APPDATA\.ledfx\crash-reports-answer.txt" r
+  ${IfNot} ${Errors}
+    FileRead $0 $1
+    FileClose $0
+    ${If} $1 == "yes"
+      StrCpy $CrashReportsBefore ${BST_CHECKED}
+    ${EndIf}
+    Return
+  ${EndIf}
+  ClearErrors
+  FileOpen $0 "$APPDATA\.ledfx\config.json" r
+  ${If} ${Errors}
+    Return
+  ${EndIf}
+  ${Do}
+    ClearErrors
+    FileRead $0 $1
+    ${If} ${Errors}
+      ${Break}
+    ${EndIf}
+    ${StrStr} $2 $1 '"crash_reports": true'
+    ${If} $2 != ""
+      StrCpy $CrashReportsBefore ${BST_CHECKED}
+      ${Break}
+    ${EndIf}
+  ${Loop}
+  FileClose $0
+FunctionEnd
+
+Function ShowPrivacy
+  ${If} $CrashReports == ""
+    Call ReadCrashReports
+    StrCpy $CrashReports $CrashReportsBefore
+  ${EndIf}
+  !insertmacro MUI_HEADER_TEXT "Your privacy" "What LedFx sends over the internet, and your choice about it."
+  nsDialogs::Create 1018
+  Pop $0
+  nsDialogs::CreateControl EDIT "${DEFAULT_STYLES}|${WS_TABSTOP}|${WS_VSCROLL}|${ES_MULTILINE}|${ES_READONLY}" "${WS_EX_CLIENTEDGE}" 0 0 100% 100u ""
+  Pop $1
+  ; Line by line, as a string in NSIS holds only 1024 characters.
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\privacy.txt" "privacy.txt"
+  FileOpen $2 "$PLUGINSDIR\privacy.txt" r
+  ${Do}
+    ClearErrors
+    FileRead $2 $3
+    ${If} ${Errors}
+      ${Break}
+    ${EndIf}
+    ${TrimNewLines} $3 $3
+    SendMessage $1 ${EM_REPLACESEL} 0 "STR:$3$\r$\n"
+  ${Loop}
+  FileClose $2
+  SendMessage $1 ${EM_SETSEL} 0 0
+  SendMessage $1 ${EM_SCROLLCARET} 0 0
+  ${NSD_CreateCheckbox} 0 106u 100% 12u "&Send crash reports to LedFx's developers"
+  Pop $CrashReportsBox
+  ${NSD_SetState} $CrashReportsBox $CrashReports
+  ${NSD_CreateLabel} 12u 120u 100% 12u "You can change this later: see docs.ledfx.app/en/latest/privacy.html"
+  Pop $0
+  nsDialogs::Show
+FunctionEnd
+
+Function LeavePrivacy
+  ${NSD_GetState} $CrashReportsBox $CrashReports
+FunctionEnd
+
 ; The setup runs as admin. Start LedFx through Explorer so it runs as the
 ; signed-in user, with their config, instead of inheriting admin rights.
 Function RunLedFx
@@ -164,6 +247,24 @@ SectionEnd
 Section /o "Start on login" SEC02
   SetRegView 64
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "LedFx" '"$InstDir\LedFx.exe"'
+SectionEnd
+
+; Only a changed answer: LedFx still asks somebody who left the box alone, and an
+; update takes back nothing. A silent install shows no page and writes nothing.
+Section -CrashReports
+  ${If} $CrashReports == $CrashReportsBefore
+    Return
+  ${EndIf}
+  SetShellVarContext current
+  CreateDirectory "$APPDATA\.ledfx"
+  FileOpen $0 "$APPDATA\.ledfx\crash-reports-answer.txt" w
+  ${If} $CrashReports == ${BST_CHECKED}
+    FileWrite $0 "yes"
+  ${Else}
+    FileWrite $0 "no"
+  ${EndIf}
+  FileClose $0
+  SetShellVarContext all
 SectionEnd
 
 Section -AdditionalIcons

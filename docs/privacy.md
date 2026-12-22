@@ -23,6 +23,7 @@ With the [command line option](launch.md) `--offline`, LedFx sends no crash repo
 
 LedFx sends none until somebody agrees, and no answer is a no. You can answer in several ways, and change it at any time:
 
+- in LedFx's setup for Windows
 - in a client that shows the setting; it holds at once
 - start LedFx once with `--crash-reports yes`, or `no`. LedFx stores the answer
 - write `"crash_reports": true`, or `false`, into `config.json` while LedFx is not running

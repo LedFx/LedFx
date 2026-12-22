@@ -33,7 +33,7 @@ permissions:
   contents: read
 
 env:
-  UV_PYTHON: "3.12" # frozen builds, wheel; test jobs override
+  UV_PYTHON: "3.12" # wheel, OpenAPI spec; test jobs and frozen builds override
   GHCR_IMAGE: ghcr.io/ledfx/ledfx
   DOCKERHUB_IMAGE: ledfxorg/ledfx
 
@@ -541,6 +541,9 @@ jobs:
     if: needs.plan.outputs.build == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
+    outputs:
+      portaudio-key: ${{ steps.portaudio.outputs.cache-primary-key }}
+      portaudio-tested: ${{ steps.portaudio.outputs.cache-hit }}
     env:
       VERSION: ${{ needs.plan.outputs.version }}
     defaults:
@@ -552,8 +555,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # LedFx.exe ships this Python: python.org's, whose files are signed. uv's
+      # own builds aren't. Move on when python.org makes no more installers for it.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        with:
+          python-version: "3.14"
+          check-latest: true
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          python-version: ${{ steps.python.outputs.python-path }}
           enable-cache: ${{ needs.plan.outputs.release != 'true' }} # zizmor: ignore[cache-poisoning] off on release runs
       - name: Install NSIS
         shell: pwsh
@@ -563,14 +574,14 @@ jobs:
           echo "C:\Program Files (x86)\NSIS" | Out-File -FilePath "$env:GITHUB_PATH" -Append
       # The bootloader is the program part of LedFx.exe. PyInstaller's common one
       # is in malware too, so virus scanners report it. Its source package has
-      # the common one as well, hence the variable.
+      # the common one as well, hence the variable. uv's cache keeps the result.
       - name: Install LedFx, with a bootloader compiled here
         env:
           PYINSTALLER_COMPILE_BOOTLOADER: "1"
         run: uv sync --extra hue --group build --no-binary-package pyinstaller
       - name: Check that the bootloader isn't the common one
         run: |
-          version=$(uv pip show pyinstaller 2>/dev/null | sed -n 's/^Version: //p')
+          version=$(uv pip show --python .venv pyinstaller 2>/dev/null | sed -n 's/^Version: //p')
           uv pip install --no-deps --only-binary :all: --target "$RUNNER_TEMP/common" "pyinstaller==$version"
           file=PyInstaller/bootloader/Windows-64bit-intel/run.exe
           test -f ".venv/Lib/site-packages/$file"
@@ -583,21 +594,36 @@ jobs:
         run: uv run pyinstaller windows-binary.spec
       # LedFx hears what the computer plays through WASAPI loopback devices.
       # sounddevice brings PortAudio 19.7.0, from before it had them, and there
-      # is no release since, so this is a commit of its master branch.
+      # is no release since, so this is a commit of its master branch. It is
+      # compiled and tested again when one of the files below or Windows' image
+      # changes, and for each release: the smoke test keeps what passed.
+      - id: image
+        run: echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: portaudio
+        if: needs.plan.outputs.release != 'true'
+        with:
+          path: portaudio.dll
+          key: portaudio-${{ steps.image.outputs.os }}-${{ hashFiles('.github/workflows/ci.yml', '.github/scripts/check_loopback.py', 'loopback/libportaudio64bit.dll') }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.portaudio.outputs.cache-hit != 'true'
         with:
           repository: PortAudio/portaudio
           ref: c1214824ab5b8e2229654aa737e7435782fd56d9
           path: portaudio
           persist-credentials: false
       - name: Build PortAudio with WASAPI loopback
+        if: steps.portaudio.outputs.cache-hit != 'true'
         run: |
           cmake -S portaudio -B portaudio/build -A x64 -DBUILD_SHARED_LIBS=ON \
             -DPA_USE_ASIO=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5
           cmake --build portaudio/build --config Release
+          cp portaudio/build/Release/portaudio.dll portaudio.dll
+      - name: Put PortAudio into the build
+        run: |
           binaries=dist/LedFx/_internal/_sounddevice_data/portaudio-binaries
           test -f "$binaries/libportaudio64bit.dll"
-          cp portaudio/build/Release/portaudio.dll "$binaries/libportaudio64bit.dll"
+          cp portaudio.dll "$binaries/libportaudio64bit.dll"
       - name: Build uninstaller
         run: cd installer && makensis //DUNINSTALLER ledfx.nsi
       - name: Build installer # ledfx.nsi packs dist\LedFx, so package after this
@@ -634,14 +660,24 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       SUFFIX: ${{ matrix.suffix }}
       CFLAGS: -Wno-incompatible-function-pointer-types
+      # What numpy needs. Without it, python-rtmidi is compiled for the runner's macOS.
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Install system dependencies
         run: brew install portaudio
+      # As on Windows. By itself uv may take Homebrew's, which needs a macOS as
+      # new as the runner's.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        with:
+          python-version: "3.14"
+          check-latest: true
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          python-version: ${{ steps.python.outputs.python-path }}
           enable-cache: ${{ needs.plan.outputs.release != 'true' }} # zizmor: ignore[cache-poisoning] off on release runs
       - name: Install LedFx
         run: |
@@ -675,9 +711,15 @@ jobs:
       run:
         shell: bash
     steps:
-      # Not v1.0.5: the loopback of its newer virtual cable (pack 46) records
-      # silence, whatever program records it. Pack 43 records what plays.
-      - uses: LABSN/sound-ci-helpers@d08c889a7bba7d9b1b059f8f76dac4672ea3a9cf # v1.0.4
+      # Without this option the loopback of the virtual cable that the next step
+      # installs is silent: https://github.com/LABSN/sound-ci-helpers/issues/30
+      - name: Turn on the virtual cable's loopback
+        shell: pwsh
+        run: |
+          $key = "HKLM:\SOFTWARE\VB-Audio\Cable"
+          New-Item $key -Force | Out-Null
+          New-ItemProperty $key VBAudioCableWDM_LoopBack -Value 1 -PropertyType DWord | Out-Null
+      - uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a # v1.0.5
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-win-x64
@@ -685,8 +727,6 @@ jobs:
         run: |
           7z x "LedFx-$VERSION-win-x64.zip"
           "LedFx-$VERSION/LedFx.exe" -vv --ci-smoke-test --offline
-      # The library of the build, and the one that developers install with
-      # ledfx-loopback-install.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -694,10 +734,14 @@ jobs:
           sparse-checkout: |
             .github/scripts
             loopback
+      # The library of the build, and the one that developers install with
+      # ledfx-loopback-install. Not again if the build took a tested library.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: needs.frozen-windows.outputs.portaudio-tested != 'true'
         with:
           enable-cache: false
       - name: Record what the computer plays
+        if: needs.frozen-windows.outputs.portaudio-tested != 'true'
         run: |
           binaries="LedFx-$VERSION/_internal/_sounddevice_data/portaudio-binaries"
           for library in "$binaries/libportaudio64bit.dll" source/loopback/libportaudio64bit.dll; do
@@ -705,6 +749,12 @@ jobs:
             uv run --no-project --with sounddevice==0.5.6 --with numpy \
               source/.github/scripts/check_loopback.py "$library"
           done
+          cp "$binaries/libportaudio64bit.dll" portaudio.dll
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.frozen-windows.outputs.portaudio-tested != 'true' && needs.plan.outputs.release != 'true'
+        with:
+          path: portaudio.dll # the same path as in the build, or it isn't found
+          key: ${{ needs.frozen-windows.outputs.portaudio-key }}
       # //S: Git Bash would rewrite /S as a path. The second install runs over
       # a running LedFx, which the installer must close rather than half-replace.
       - name: Install, then upgrade over a running LedFx
@@ -731,6 +781,9 @@ jobs:
           $expected = if ($env:RELEASE -eq "true") { $env:VERSION } else { "$env:VERSION (test build *)" }
           if ($versions.Count -ne 1 -or $versions[0] -notlike $expected) { throw "Wrong product version: $versions" }
           if (@($shown | Where-Object ProductName -ne "LedFx")) { throw "Wrong product name" }
+      - name: Click through the setup, and check the answer about crash reports
+        shell: pwsh
+        run: source/.github/scripts/check_setup.ps1 "LedFx-$env:VERSION-setup.exe"
       # _?= makes the uninstaller run in place, so -Wait waits for it. It must be
       # last and unquoted, which Git Bash can't pass.
       - name: Uninstall
