@@ -410,6 +410,21 @@ def test_a_re_sync_after_a_hold_is_not_a_wrap(
     assert values == pytest.approx([0.90, 0.90, 0.38, 0.45])
 
 
+def test_between_counted_beats_the_oscillator_goes_by_the_clock_of_the_audio(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr("timeit.default_timer", lambda: clock[0])
+    _use(monkeypatch)
+    source = _source()
+    _fake(source).beats = [True]
+
+    [beat] = _run(source, 1)
+    clock[0] += 0.25  # half a beat
+
+    assert _run(source, 1) == [pytest.approx(beat + 0.5)]
+
+
 @pytest.mark.parametrize("then", ["dropout", "beats"])
 def test_after_a_hold_across_the_beat_the_fallback_continues_from_it(
     monkeypatch: pytest.MonkeyPatch, then: str
