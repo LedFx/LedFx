@@ -8,7 +8,6 @@ from typing import cast
 import numpy as np
 import pytest
 
-from ledfx.effects import drop_pulse as drop_pulse_module
 from ledfx.effects.audio import (
     SECTION_BREAKDOWN,
     SECTION_DROP,
@@ -42,7 +41,9 @@ def no_bass(filtered: bool, size: int) -> np.ndarray:
 
 
 class Clock:
-    """time.monotonic for the effect: moves only when told to."""
+    """The engine's clock (timeit.default_timer): when each audio block comes
+    (AudioAnalysisSource.block_time) and each frame is drawn (Effect.now).
+    Moves only when told to."""
 
     def __init__(self) -> None:
         self.t = 100.0
@@ -56,9 +57,9 @@ def make_effect(
 ) -> SimpleNamespace:
     """The state DropPulse reads and writes, without a LedFx core."""
     clock = Clock()
-    monkeypatch.setattr(drop_pulse_module.time, "monotonic", clock)
     effect = SimpleNamespace(
         clock=clock,
+        now=clock.t,
         pixel_count=n,
         _virtual=SimpleNamespace(rows=rows),
         pixels=np.zeros((n, 3)),
@@ -86,13 +87,25 @@ def make_data(
     return data
 
 
+def hear(effect: SimpleNamespace, data: SimpleNamespace) -> None:
+    """An audio block comes now, by the effect's clock."""
+    data.block_time = lambda: effect.clock.t
+    DropPulse.audio_data_updated(
+        cast(DropPulse, effect), cast(AudioAnalysisSource, data)
+    )
+
+
+def draw(effect: SimpleNamespace) -> None:
+    """A frame now, timed as Effect._render times it: Effect.now first."""
+    effect.now = effect.clock.t
+    DropPulse.render(cast(DropPulse, effect))
+
+
 def run(effect: SimpleNamespace, data: SimpleNamespace, blocks: int = 1) -> np.ndarray:
     for _ in range(blocks):
         effect.clock.t += 1 / 60
-        DropPulse.audio_data_updated(
-            cast(DropPulse, effect), cast(AudioAnalysisSource, data)
-        )
-        DropPulse.render(cast(DropPulse, effect))
+        hear(effect, data)
+        draw(effect)
     return effect.pixels
 
 
@@ -152,12 +165,10 @@ def play(
     at = np.arange(blocks * fps // 60 + 1) / fps if times is None else times
     for i in range(blocks):
         effect.clock.t = start + i / 60
-        DropPulse.audio_data_updated(
-            cast(DropPulse, effect), cast(AudioAnalysisSource, data(i))
-        )
+        hear(effect, data(i))
         while drawn < len(at) and at[drawn] < (i + 1) / 60:
             effect.clock.t = max(start + i / 60, start + at[drawn])
-            DropPulse.render(cast(DropPulse, effect))
+            draw(effect)
             frames.append(effect.pixels.copy())
             drawn += 1
     effect.clock.t = start + blocks / 60

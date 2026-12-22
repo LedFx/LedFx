@@ -4,9 +4,10 @@ These check LedFx's wiring to aubio-ledfx's section tracker, with a stand-in
 tracker: when it is built, that it is only fed while read, and what the effect
 draws for what the tracker reports. Not aubio's results."""
 
+import timeit
 from collections.abc import Callable
 from types import SimpleNamespace
-from typing import ClassVar
+from typing import ClassVar, cast
 
 import numpy as np
 import pytest
@@ -23,11 +24,13 @@ from ledfx.effects.audio import (
     SongSection,
 )
 from ledfx.effects.demand import READ_WITHIN_BLOCKS
+from ledfx.effects.drop_pulse import DropPulse
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
 from tests.drop_pulse_helpers import (
     BREAKDOWN,
     DROP,
     RISING,
+    Clock,
     count_hits,
     flat_melbank,
     make_data,
@@ -91,6 +94,24 @@ def _next_block(source: AudioAnalysisSource) -> None:
     source.sections.cache_clear()
     source._sections_compute.cache_clear()
     source._sections_tick()
+
+
+def test_block_time_is_the_engine_clock_when_the_block_came(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The clock Effect.now reads, taken once a block: every effect reading it
+    for this block gets the same time."""
+    clock = Clock()
+    monkeypatch.setattr(timeit, "default_timer", clock)
+    source = AudioAnalysisSource.__new__(AudioAnalysisSource)
+    source._ledfx = fake_ledfx({"melbanks": {}})
+    source._config = AudioConfig.model_validate({})
+    source.initialise_analysis()
+    came = source.block_time()
+    clock.t += 0.01
+    assert source.block_time() == came == 100.0
+    source._invalidate_caches()  # the next block
+    assert source.block_time() == clock.t
 
 
 def test_without_a_section_tracker_sections_is_none(
@@ -311,6 +332,43 @@ def test_the_same_music_looks_alike_at_30_60_and_120_frames_a_second(
             (at[after][np.argmax(x[after])], x[after].max()) for x in level.values()
         ]
         assert len(set(peaks)) == 1  # the same moment, as bright
+
+
+def test_frames_the_engine_draws_move_by_its_frame_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A real Drop Pulse, its frames drawn by Effect._render, which sets
+    Effect.now from timeit.default_timer, and its blocks timed by
+    AudioAnalysisSource.block_time on that clock: at 30 and 120 frames a second
+    it draws what the stand-in draws at the same times."""
+    kicks = range(630, 900, 24)
+    drawn = {}
+    for fps in (30, 120):
+        clock = Clock()  # as the stand-in's, so that the sums come out the same
+        monkeypatch.setattr(timeit, "default_timer", clock)
+        effect = DropPulse(fake_ledfx(), DropPulse.Config())
+        effect.pixels = np.zeros((144, 3))
+        effect.on_activate(144)
+        effect._active = True
+        heard = _build_then_drop(cast(SimpleNamespace, effect), kicks)
+        frames: list[np.ndarray] = []
+        start, at = clock.t, np.arange(900 * fps // 60 + 1) / fps
+        for i in range(900):
+            clock.t = start + i / 60
+            data = heard(i)
+            data.block_time = timeit.default_timer
+            effect.audio_data_updated(cast(AudioAnalysisSource, data))
+            for f in at[(at >= i / 60) & (at < (i + 1) / 60)]:
+                clock.t = start + f
+                effect._render()
+                frames.append(effect.pixels.copy())
+        effect._active = False
+        drawn[fps] = np.array(frames)[:: fps // 30][:450]  # every 1/30 s
+        stand_in = make_effect(monkeypatch, 144)
+        same = play(stand_in, 900, _build_then_drop(stand_in, kicks), fps)
+        np.testing.assert_array_equal(frames, same[: len(frames)])
+    drop = np.arange(450) / 30 >= 10
+    np.testing.assert_array_equal(drawn[120][drop], drawn[30][drop])
 
 
 def test_snares_sparkle_white_in_the_drop(monkeypatch: pytest.MonkeyPatch) -> None:

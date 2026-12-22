@@ -2421,6 +2421,7 @@ class AudioAnalysisSource(AudioInputSource):
         self.volume_beat_now.cache_clear()
         self._volume_beat_compute.cache_clear()
         self.bar_oscillator.cache_clear()
+        self.block_time.cache_clear()
         self.sections.cache_clear()
         self._sections_compute.cache_clear()
         self.lows_clock.cache_clear()
@@ -2451,6 +2452,13 @@ class AudioAnalysisSource(AudioInputSource):
             riser=float(finder.get_riser()),
             drop_start=bool(drop_start()) if drop_start is not None else False,
         )
+
+    @cache  # noqa: B019
+    def block_time(self) -> float:
+        """When this block of audio came, on the clock Effect.now reads
+        (timeit.default_timer), as the lows clock hears it: an effect that times
+        what it hears by this and draws by Effect.now has one timeline."""
+        return timeit.default_timer()
 
     @cache  # noqa: B019
     def sections(self) -> "SongSection | None":
