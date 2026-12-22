@@ -235,6 +235,11 @@ export class LedFx {
 		return this.#live.onSpectrum(listener);
 	}
 
+	/** Calls the listener with how loud the sound is, until the returned function is called. */
+	onSoundLevel(listener: (level: number | null) => void): () => void {
+		return this.#live.onSoundLevel(listener);
+	}
+
 	/** Calls the listener with what a lighting desk sends, until the returned function is called. */
 	onDmx(id: IntegrationId, listener: (values: DmxValues) => void): () => void {
 		return this.#live.onDmx(id, listener);
