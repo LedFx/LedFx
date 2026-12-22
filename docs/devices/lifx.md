@@ -24,6 +24,12 @@ The LIFX Candle, Path, and Spot are matrix devices, but with very few actual pix
 
 The LIFX Mirror has two rings of 25 zones each: a front ring facing the room and a back ring facing the wall. LedFx adds the Mirror as a single 50-pixel device (front zones first, then back zones) and also creates two 25-pixel strip virtuals, **`<name>-Front`** and **`<name>-Back`**, so each ring can run its own effect. Each ring is a closed loop around the mirror's capsule-shaped edge, so its first and last pixels sit next to each other. LedFx reverses the back ring so that both rings run in the same direction: the same effect on `<name>-Front` and `<name>-Back`, or on a virtual that spans both, moves the same way around each ring. To have the back ring run the other way, turn on **Reverse** for its segment.
 
+### Several LIFX Tiles
+
+LedFx draws one picture over all the tiles of a chain, laid out as you arranged them in the LIFX app, and turns it for tiles that hang sideways or upside down. The picture is as large as the smallest rectangle around all the tiles, so where there is space between them, the pixel count includes pixels that no tile shows.
+
+Tiles that you have not arranged in the LIFX app yet stand side by side in the picture, in the order of the chain. So do tiles that are more than 15 tile widths apart. After you arrange them, restart LedFx.
+
 ## Key Features
 
 ### Auto-Detection
@@ -185,8 +191,8 @@ If effects appear to strobe or flicker:
 For matrix devices showing wrong dimensions:
 
 1. Power cycle the LIFX device
-2. Remove and re-add the device in LedFx
-3. Check the device configuration in the LIFX app
+2. For several LIFX Tiles, arrange them in the LIFX app as they hang on the wall
+3. Restart LedFx: it reads the arrangement when it starts
 
 ## Further Information
 

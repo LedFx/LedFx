@@ -7,7 +7,7 @@ from typing import Self
 from unittest.mock import patch
 
 from lifx import MatrixLight, MirrorLight, TileInfo
-from lifx.products import MirrorComponentLayout, get_mirror_layout
+from lifx.products import MirrorComponentLayout, get_mirror_layout, get_product
 from typing_extensions import override
 
 MIRROR_PRODUCT_ID = 267  # LIFX Mirror
@@ -89,8 +89,11 @@ def a_mirror_on_the_network() -> Iterator[None]:
         yield
 
 
+TILE_PRODUCT_ID = 55
+
+
 def tile(user_y: float) -> TileInfo:
-    """An 8x8 tile whose top edge is at user_y."""
+    """An 8x8 tile at user_y, which is in tile widths and upwards."""
     return TileInfo(
         tile_index=0,
         accel_meas_x=0,
@@ -102,7 +105,7 @@ def tile(user_y: float) -> TileInfo:
         height=8,
         supported_frame_buffers=1,
         device_version_vendor=1,
-        device_version_product=55,
+        device_version_product=TILE_PRODUCT_ID,
         device_version_version=0,
         firmware_build=0,
         firmware_version_minor=0,
@@ -116,6 +119,7 @@ class FakeMatrix(MatrixLight):
     def __init__(self, tiles: list[TileInfo], serial: str, ip: str, port: int) -> None:
         super().__init__(serial=serial, ip=ip, port=port)
         self.tiles = tiles
+        self._capabilities = get_product(TILE_PRODUCT_ID)
 
     @override
     async def __aenter__(self) -> Self:
@@ -132,6 +136,7 @@ class FakeMatrix(MatrixLight):
 
     @override
     async def get_device_chain(self) -> list[TileInfo]:
+        self._device_chain = self.tiles
         return self.tiles
 
 
