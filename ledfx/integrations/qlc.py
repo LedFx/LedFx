@@ -433,7 +433,7 @@ class QLC(Integration):
         QLC+ does not send its widgets."""
         client = self._client
         if client is None or not client.is_connected():
-            raise Conflict(f"Integration {self.id} is not connected to QLC+")
+            raise Conflict("The integration is not connected to QLC+")
         return await self._read_widgets(client)
 
     async def _read_widgets(self, client: "QLCWebsocketClient") -> list[ConsoleWidget]:
@@ -446,7 +446,7 @@ class QLC(Integration):
             _LOGGER.warning("QLC+ %s did not send its widgets: %r", self.name, e)
             raise NotReady("QLC+ did not send its widgets") from e
         if self._client is not client:
-            raise Conflict(f"Integration {self.id} was disconnected from QLC+")
+            raise Conflict("The integration was disconnected from QLC+")
         return self._widgets_on(pages)
 
     async def get_widgets(self) -> list[tuple[str, str, str]]:

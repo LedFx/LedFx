@@ -107,7 +107,7 @@ async def test_a_moment_has_one_trigger(v2_client: Client, scene_id: str) -> Non
         json={**NEW, "scene_id": scene_id, "song_id": "song1", "position_ms": 0},
     )
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == "Trigger song1-0 already activates scene party"
+    assert problem["detail"] == "This moment of the song already activates a scene"
     assert problem["in_use_by"] == {"kind": "trigger", "id": "song1-0"}
     assert await listed(v2_client) == before
 

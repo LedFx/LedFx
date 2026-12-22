@@ -103,7 +103,7 @@ async def test_put_refusals_are_conflicts(v2_client: Client) -> None:
         f"{V}/matrix/effect", json={"type": "singleColor", "fallback_s": 5}
     )
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == "Virtual matrix is being streamed to"
+    assert body["detail"] == '"matrix" is being streamed to'
 
 
 async def test_put_with_a_stale_stored_config_is_a_409(v2_client: Client) -> None:
@@ -233,7 +233,7 @@ async def test_patch_on_an_effect_swapped_after_the_check_is_a_conflict(
     monkeypatch.setattr(virtual_effect, "checked_change", swap_then_check)
     resp = await v2_client.patch(EFFECT, json={"config": {"speed": 3.0}})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == "Virtual dj bird runs singleColor, not rainbow"
+    assert body["detail"] == '"dj bird" runs singleColor, not rainbow'
 
 
 def test_a_stored_setting_of_the_wrong_type_is_a_409() -> None:
@@ -263,7 +263,7 @@ async def test_patch_for_another_type_changes_nothing(v2_client: Client) -> None
         EFFECT, json={"type": "singleColor", "config": {"color": "#ff0000"}}
     )
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == "Virtual dj bird runs rainbow, not singleColor"
+    assert body["detail"] == '"dj bird" runs rainbow, not singleColor'
     assert core.config.model_dump() == saved
     core.config_store.request_save.assert_not_called()
 
@@ -275,7 +275,7 @@ async def test_patch_for_a_type_while_none_runs_is_a_conflict(
         EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
     )
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == "Virtual dj bird has no active effect"
+    assert body["detail"] == '"dj bird" has no active effect'
 
 
 async def test_patch_for_a_type_means_the_temporary_effect_while_it_runs(
@@ -316,10 +316,38 @@ async def test_patch_for_a_type_means_the_effect_under_a_pad(
     await expect_problem(other, 409, "conflict")
 
 
+async def test_a_refusal_has_the_name_of_the_virtual_and_not_its_id(
+    v2_client: Client,
+) -> None:
+    async def refusal(method: str, path: str, body: object) -> object:
+        resp = await v2_client.request(method, f"{BIRD}{path}", json=body)
+        return (await expect_problem(resp, 409, "conflict"))["detail"]
+
+    await v2_client.patch(BIRD, json={"config": {"name": "Shelf"}})
+    copy = {"targets": ["mirror"]}
+    assert await refusal("POST", "/copy-effect", copy) == (
+        '"Shelf" has no active effect'
+    )
+    assert await refusal("PATCH", "/effect", {"config": {"blur": 1}}) == (
+        '"Shelf" has no active effect'
+    )
+    assert await refusal("PATCH", "", {"active": True}) == (
+        "Cannot activate, no configured effect"
+    )
+    assert await refusal("POST", "/oneshot", {"hold_ms": 500}) == (
+        '"Shelf" is not active'
+    )
+    await _put(v2_client, {"type": "rainbow"})
+    energy = {"type": "energy", "config": {"blur": 1}}
+    assert await refusal("PATCH", "/effect", energy) == (
+        '"Shelf" runs rainbow, not energy'
+    )
+
+
 async def test_patch_without_an_effect_is_a_conflict(v2_client: Client) -> None:
     resp = await v2_client.patch(EFFECT, json={"config": {"speed": 3.0}})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == "Virtual dj bird has no active effect"
+    assert body["detail"] == '"dj bird" has no active effect'
 
 
 async def test_put_changes_the_type(v2_client: Client) -> None:

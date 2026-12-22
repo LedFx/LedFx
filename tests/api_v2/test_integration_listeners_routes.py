@@ -416,7 +416,7 @@ async def test_widgets(v2_client: Client) -> None:
 async def test_widgets_need_a_connection(v2_client: Client) -> None:
     resp = await v2_client.get(f"{DESK}/widgets")
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == "Integration desk is not connected to QLC+"
+    assert problem["detail"] == "The integration is not connected to QLC+"
 
     give_connection(v2_client).is_connected.return_value = False
     await expect_problem(await v2_client.get(f"{DESK}/widgets"), 409, "conflict")

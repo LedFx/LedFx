@@ -562,7 +562,7 @@ class IntegrationManager(RegistryLoader[Integration]):
         if integration is not None:
             return integration
         if self._entry(integration_id) is not None:
-            raise Conflict(f"Integration {integration_id} could not be loaded")
+            raise Conflict("The integration could not be loaded")
         raise NotFound("Integration", integration_id)
 
     def not_loaded(self) -> list[IntegrationEntry]:

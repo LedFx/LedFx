@@ -218,7 +218,7 @@ async def test_a_virtual_is_in_one_venue(v2_client: Client) -> None:
         STAGE, json={"name": "Hall", "virtual_ids": ["empty", "mirror"]}
     )
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == "Virtual 'mirror' is already in the venue 'The Bar'"
+    assert problem["detail"] == '"Mirror" is already in the venue "The Bar"'
     assert problem["in_use_by"] == {"kind": "venue", "id": "the-bar"}
     resp = await v2_client.patch(STAGE, json={"virtual_ids": ["empty", "ghost"]})
     problem = await expect_problem(resp, 404, "not-found")

@@ -301,7 +301,7 @@ class SceneManager:
         for virtual_id, virtual_config in scene.virtuals.items():
             if self._ledfx.virtuals.get(virtual_id) is None:
                 # virtual has been deleted since scene was created
-                not_set[virtual_id] = NotFound("Virtual", virtual_id).detail
+                not_set[virtual_id] = "It does not exist any more"
                 continue
             try:
                 self._apply(VirtualIdStr(virtual_id), virtual_config, persist=persist)

@@ -183,7 +183,7 @@ async def test_oneshot_on_one_virtual(v2_client: Client) -> None:
         f"{BIRD}/oneshot", json={"color": "blue", "hold_ms": 500}
     )
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == "Virtual dj bird is not active"
+    assert body["detail"] == '"dj bird" is not active'
     await _start(v2_client, "dj bird")
     assert (await v2_client.post(f"{BIRD}/oneshot", json={})).status == 204
     assert _flashes(v2_client, "dj bird") == 1
@@ -208,7 +208,7 @@ async def test_a_full_virtual_refuses_another_oneshot(
         assert resp.status == 204
     resp = await v2_client.post(f"{BIRD}/oneshot", json=long_flash)
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == "Virtual dj bird already runs 2 flashes"
+    assert body["detail"] == '"dj bird" already runs 2 flashes'
     # Flashing every virtual passes a full one over.
     assert (await v2_client.post(f"{V}/oneshot", json=long_flash)).status == 204
     assert _flashes(v2_client, "dj bird") == 2
@@ -448,7 +448,7 @@ async def test_copy_effect(v2_client: Client) -> None:
     assert resp.status == 200
     [refused] = (await resp.json())["not_set"]
     assert refused["virtual_id"] == "empty"
-    assert "segments" in refused["reason"]
+    assert refused["reason"] == "Cannot activate, no configured device segments"
     assert _running(v2_client, "mirror") == "rainbow"
     # The answer says why too when no target takes it.
     resp = await v2_client.post(f"{BIRD}/copy-effect", json={"targets": ["empty"]})

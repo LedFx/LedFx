@@ -185,7 +185,7 @@ class EffectsEndpoint(RestEndpoint):
         except ValidationError as err:
             return await self.validation_error(err)
         except (Invalid, Conflict) as err:
-            error_message = f"Unable to set effect: {err.detail}"
+            error_message = f"Unable to set effect: {err}"
             _LOGGER.warning(error_message)
             return await self.invalid_request(error_message, "warning")
 
@@ -255,13 +255,11 @@ class EffectsEndpoint(RestEndpoint):
         except ValidationError as err:
             return await self.validation_error(err)
         except EffectRejected as err:
-            error_message = (
-                f"Unable to set effect {err.effect} on {virtual_id}: {err.detail}"
-            )
+            error_message = f"Unable to set effect {err.effect} on {virtual_id}: {err}"
             _LOGGER.warning(error_message)
             return await self.invalid_request(error_message)
         except Conflict as err:
-            error_message = f"Unable to set effect: {err.detail}"
+            error_message = f"Unable to set effect: {err}"
             _LOGGER.warning(error_message)
             return await self.invalid_request(error_message, "error", resp_code=409)
 
