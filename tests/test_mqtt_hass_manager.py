@@ -12,6 +12,7 @@ import pytest
 import ledfx.integrations.mqtt_hass as hass_module
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Preset, Scene
+from ledfx.effect_builder.description import read_description
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual
@@ -24,6 +25,8 @@ from tests.test_utilities.virtuals_core import (
 )
 
 BIRD = VirtualIdStr("dj bird")
+# An effect that draws nothing.
+NOTHING = read_description({"version": 1, "nodes": [], "output": None})
 
 
 @pytest.fixture
@@ -72,6 +75,94 @@ def test_an_effect_is_applied(ledfx: MagicMock, integration: MQTT_HASS) -> None:
     send(integration, "dj bird", {"state": "on", "effect": "rainbow"})
     assert running(ledfx, "dj bird") == "rainbow"
     assert ledfx.virtuals.get_or_raise(BIRD).active is True
+
+
+def test_a_saved_effect_is_chosen_by_its_name(
+    ledfx: MagicMock, integration: MQTT_HASS
+) -> None:
+    effect_id = ledfx.saved_effects.create('My "wave"', NOTHING).id
+    [name] = set(integration._effect_list()) - ledfx.effects.classes().keys()
+    # Home Assistant puts what is chosen into the command as it is.
+    command = json.loads('{"state": "on", "effect": "' + name + '"}')
+    send(integration, "dj bird", command)
+    assert running(ledfx, "dj bird") == effect_id
+
+
+def test_a_saved_effect_can_have_the_old_name_of_a_built_in_one(
+    ledfx: MagicMock, integration: MQTT_HASS
+) -> None:
+    send(integration, "dj bird", {"state": "on", "effect": "singleColor"})
+    assert running(ledfx, "dj bird") == "single_color"
+    effect_id = ledfx.saved_effects.create("singleColor", NOTHING).id
+    send(integration, "dj bird", {"state": "on", "effect": "singleColor"})
+    assert running(ledfx, "dj bird") == effect_id
+
+
+def last_offered(client: MagicMock) -> list[str]:
+    """The effects in the last announcement of a light."""
+    return json.loads(client.publish.call_args.args[1])["effect_list"]
+
+
+@pytest.mark.parametrize(
+    ("name", "offered"), [("Loud", "Loud"), ("Party", "Party (preset)")]
+)
+def test_the_presets_of_a_saved_effect_can_be_chosen(
+    ledfx: MagicMock, integration: MQTT_HASS, name: str, offered: str
+) -> None:
+    """Also one with the name of the effect."""
+    effect_id = ledfx.saved_effects.create("Party", NOTHING).id
+    ledfx.presets.create(effect_id, name, {"brightness": 0.3})
+    client = MagicMock()
+    integration._handle_message(
+        client, mqtt_message("ha/light/dj bird/set", b'{"effect": "Party"}')
+    )
+    assert last_offered(client) == ["back", offered]
+
+    send(integration, "dj bird", {"state": "on", "effect": offered})
+    assert running(ledfx, "dj bird") == effect_id
+    assert ledfx.virtuals.get_or_raise(BIRD).active_effect.config.brightness == 0.3
+
+
+def test_a_choice_means_what_the_light_shows(
+    ledfx: MagicMock, integration: MQTT_HASS
+) -> None:
+    """A saved effect can have the name of a built-in preset."""
+    effect_id = ledfx.saved_effects.create("cascade", NOTHING).id
+    send(integration, "dj bird", {"state": "on", "effect": "rainbow"})
+    send(integration, "dj bird", {"state": "on", "effect": "cascade"})
+    assert running(ledfx, "dj bird") == "rainbow"
+
+    send(integration, "dj bird", {"state": "on", "effect": "back"})
+    send(integration, "dj bird", {"state": "on", "effect": "cascade"})
+    assert running(ledfx, "dj bird") == effect_id
+
+
+def test_the_list_that_was_announced_last_counts(
+    ledfx: MagicMock, integration: MQTT_HASS
+) -> None:
+    """Somebody chooses a preset, and LedFx has just changed the effect."""
+    ledfx.presets.create("rainbow", "Mine", {"blur": 3.3})
+    send(integration, "dj bird", {"state": "on", "effect": "rainbow"})
+    ledfx.virtuals.set_effect(BIRD, "fade", None)
+    send(integration, "dj bird", {"state": "on", "effect": "Mine"})
+    assert running(ledfx, "dj bird") == "rainbow"
+    assert ledfx.virtuals.get_or_raise(BIRD).active_effect.config.blur == 3.3
+
+    # From another list, a script's choice goes by the effect that runs.
+    send(integration, "dj bird", {"state": "on", "effect": "back"})
+    send(integration, "dj bird", {"state": "on", "effect": "Mine"})
+    assert running(ledfx, "dj bird") == "rainbow"
+
+
+def test_a_built_in_effect_wins_over_a_saved_one_of_that_name(
+    ledfx: MagicMock, integration: MQTT_HASS
+) -> None:
+    """Which a later LedFx can bring."""
+    effect_id = ledfx.saved_effects.create("Mine", NOTHING).id
+    ledfx.effects.get_class(effect_id).NAME = "rainbow"
+    assert integration._effect_list().count("rainbow") == 1
+    send(integration, "dj bird", {"state": "on", "effect": "rainbow"})
+    assert running(ledfx, "dj bird") == "rainbow"
 
 
 def test_home_assistants_off_switches_the_virtual_off(
@@ -389,6 +480,21 @@ def test_a_user_preset_named_like_another_choice_can_be_chosen(
 
     assert running(ledfx, "dj bird") == "rainbow"
     assert ledfx.virtuals.get_or_raise(BIRD).active_effect.config.blur == 3.3
+
+
+@pytest.mark.parametrize(
+    "names", [["fade", "fade (preset)"], ["fade (preset)", "fade"]]
+)
+def test_every_user_preset_has_a_label_of_its_own(
+    ledfx: MagicMock, integration: MQTT_HASS, names: list[str]
+) -> None:
+    """A preset that is called what another would be offered as keeps its name."""
+    ids = {name: ledfx.presets.create("rainbow", name, {}) for name in names}
+    ledfx.saved_effects.create("fade (preset) (2)", NOTHING)
+    assert integration._offered_user_presets("rainbow") == {
+        "fade (preset)": ids["fade (preset)"],
+        "fade (preset) (3)": ids["fade"],
+    }
 
 
 def test_reset_restores_the_running_effects_defaults(

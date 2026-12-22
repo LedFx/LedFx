@@ -15,6 +15,7 @@ from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Segment, VirtualConfig, replace_model
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import SubVirtual
+from ledfx.effect_builder.description import read_description
 from ledfx.effects.audio import AudioInputSource
 from ledfx.integrations.mqtt_hass import MQTT_HASS, answer_delay
 from ledfx.virtuals import Virtual
@@ -291,6 +292,35 @@ async def test_a_new_icon_goes_to_the_light() -> None:
     await asyncio.sleep(0)
     [announcement] = published(client, "homeassistant/light/first/config")
     assert json.loads(announcement)["icon"] == "mdi:lamp"
+
+
+def effect_lists(client: MagicMock) -> list[list[str]]:
+    """The effects in each announcement of the first virtual's light."""
+    announcements = published(client, "homeassistant/light/first/config")
+    return [json.loads(announcement)["effect_list"] for announcement in announcements]
+
+
+async def test_saved_effects_are_offered_by_their_names() -> None:
+    core, integration, client = connected("homeassistant")
+    [built_in] = effect_lists(client)
+    client.reset_mock()
+    nothing = read_description({"version": 1, "nodes": [], "output": None})
+    effect_id = core.saved_effects.create("My wave", nothing).id
+    await asyncio.sleep(0)
+    core.saved_effects.update(effect_id, name="Our wave")
+    await asyncio.sleep(0)
+    assert effect_lists(client) == [[*built_in, "My wave"], [*built_in, "Our wave"]]
+
+    # A light that offers the presets of an effect goes on doing so.
+    chosen = mqtt_message(
+        "homeassistant/light/first/set", b'{"state": "on", "effect": "single_color"}'
+    )
+    integration._handle_message(client, chosen)
+    client.reset_mock()
+    core.saved_effects.delete(effect_id)
+    await asyncio.sleep(0)
+    stop_virtuals(core)
+    assert effect_lists(client) == []
 
 
 async def test_other_settings_announce_no_light_again() -> None:
