@@ -179,14 +179,30 @@ async def test_an_upload_answers_with_the_listed_picture(
     assert (pictures / "new" / "deep" / "lime.png").read_bytes() == file
 
 
+async def test_a_free_name_has_no_thumbnail_of_an_earlier_picture(
+    v2_client: Client, pictures: Path
+) -> None:
+    """Which stays when somebody deletes the file by hand."""
+    for color, shown in (("lime", (0, 255, 0)), ("blue", (0, 0, 255))):
+        response = await v2_client.post(
+            f"{V}/assets", data=upload("icons/led.png", png(color))
+        )
+        src = (await response.json())["src"]
+        assert src == "icons/led (2).png"
+        thumbnail = await picture_of(v2_client, "/images/thumbnail", src=src)
+        assert thumbnail.getpixel((0, 0)) == shown
+        (pictures / src).unlink()
+
+
 async def test_an_upload_answers_also_when_the_picture_is_deleted_at_once(
     v2_client: Client, pictures: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     publish = ledfx.assets.StagedAsset.publish
 
-    def publish_then_delete(staged: ledfx.assets.StagedAsset) -> None:
-        publish(staged)
-        Path(staged.path).unlink()
+    def publish_then_delete(staged: ledfx.assets.StagedAsset) -> str:
+        path = publish(staged)
+        Path(path).unlink()
+        return path
 
     monkeypatch.setattr(ledfx.assets.StagedAsset, "publish", publish_then_delete)
     response = await v2_client.post(f"{V}/assets", data=upload("new.png", png()))
@@ -201,17 +217,19 @@ async def test_an_upload_replaces_a_picture_only_when_told(
     response = await v2_client.post(
         f"{V}/assets", data=upload("icons/led.png", png("lime"))
     )
-    assert response.status == 409
-    assert (await response.json())["detail"] == (
-        "File already exists: icons/led.png. Send overwrite=true to replace it"
-    )
+    assert response.status == 201
+    stored = Asset.model_validate_json(await response.read())
+    assert (stored.src, stored.path) == ("icons/led (2).png",) * 2
+    assert stored in await listed(v2_client, source="user")
     assert (pictures / "icons" / "led.png").read_bytes() == png()
+    assert (pictures / "icons" / "led (2).png").read_bytes() == png("lime")
 
     response = await v2_client.post(
-        f"{V}/assets", data=upload("icons/led.png", png("lime"), overwrite="true")
+        f"{V}/assets", data=upload("icons/led.png", png("blue"), overwrite="true")
     )
     assert response.status == 201
-    assert (pictures / "icons" / "led.png").read_bytes() == png("lime")
+    assert (await response.json())["path"] == "icons/led.png"
+    assert (pictures / "icons" / "led.png").read_bytes() == png("blue")
 
 
 @pytest.mark.parametrize("uploaded_as", ["icons/led.png", "./icons//led.png"])
@@ -297,13 +315,14 @@ async def test_the_other_pages_hear_of_a_change(
         return (await v2_client.delete(f"{V}/assets", params={"path": path})).status
 
     assert await send("new/./deep\\lime.png", png("lime")) == 201
-    assert await send("icons/led.png", png("lime")) == 409
+    assert await send("icons/led.png", png("lime")) == 201
     assert await send("icons/led.png", b"no picture", overwrite="true") == 422
     assert await send("icons/led.png", png("lime"), overwrite="true") == 201
     assert await delete("./icons//led.png") == 204
     assert await delete("icons/led.png") == 404
     assert resource_changes(v2_ledfx) == [
         ("asset", "new/deep/lime.png", "changed"),
+        ("asset", "icons/led (2).png", "changed"),
         ("asset", "icons/led.png", "changed"),
         ("asset", "icons/led.png", "removed"),
     ]

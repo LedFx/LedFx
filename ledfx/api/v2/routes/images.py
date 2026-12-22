@@ -55,9 +55,12 @@ async def upload_asset(body: AssetUpload, ledfx: LedFxDep) -> Asset:
 
     It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in
     the path are made. Names that mean something else to Windows are refused, such
-    as `CON.png` and `a:b.png`. 409 when there is a picture with this path: send
-    `overwrite=true` to replace it. Effects that use it show the new one when they
-    start again.
+    as `CON.png` and `a:b.png`.
+
+    When something has this path, the picture gets a free one beside it, such as
+    `icons/led (2).png`: use the `src` of the answer. With `overwrite=true` it
+    replaces the picture that is there. Effects that use that one show the new one
+    when they start again.
     """
     stored = await ledfx.assets.store(
         body.path, body.file, allow_overwrite=body.overwrite

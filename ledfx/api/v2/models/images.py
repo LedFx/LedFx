@@ -117,7 +117,9 @@ class AssetUpload(BaseModel):
         description="The picture, up to 10 MB."
     )
     overwrite: bool = Field(
-        default=False, description="Replace the picture that has this path."
+        default=False,
+        description="Replace the picture that has this path, instead of storing"
+        " this one beside it.",
     )
 
 
