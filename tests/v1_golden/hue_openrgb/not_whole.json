@@ -1,0 +1,22 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/devices",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"devices\": {\"unpaired\": {\"config\": {\"name\": \"Unpaired\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.1\", \"group_name\": \"Room\", \"udp_port\": 2100, \"pixel_order\": \"position\"}, \"id\": \"unpaired\", \"type\": \"hue\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}, \"board\": {\"config\": {\"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.9\", \"name\": \"Board\", \"openrgb_id\": 0, \"pixel_count\": 2, \"port\": 6742, \"create_segments\": false}, \"id\": \"board\", \"type\": \"openrgb\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}, \"again\": {\"config\": {\"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.9\", \"name\": \"Again\", \"openrgb_id\": 0, \"pixel_count\": 2, \"port\": 6742, \"create_segments\": false}, \"id\": \"again\", \"type\": \"openrgb\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "devices"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"devices\": [{\"id\": \"unpaired\", \"type\": \"hue\", \"config\": {\"name\": \"Unpaired\", \"ip_address\": \"127.0.0.1\", \"group_name\": \"Room\"}}, {\"id\": \"board\", \"type\": \"openrgb\", \"config\": {\"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.9\", \"name\": \"Board\", \"openrgb_id\": 0, \"pixel_count\": 2, \"port\": 6742, \"create_segments\": false}}, {\"id\": \"again\", \"type\": \"openrgb\", \"config\": {\"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.9\", \"name\": \"Again\", \"openrgb_id\": 0, \"pixel_count\": 2, \"port\": 6742, \"create_segments\": false}}]}"
+  }
+]

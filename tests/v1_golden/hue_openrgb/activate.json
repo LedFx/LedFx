@@ -1,0 +1,29 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/devices/lounge",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"virtuals\": {}, \"paused\": false}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/devices/attic",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"virtuals\": {}, \"paused\": false}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/devices/board",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"virtuals\": {}, \"paused\": false}"
+  }
+]

@@ -1,0 +1,105 @@
+[
+  {
+    "request": [
+      "DELETE",
+      "/api/devices/board",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/devices/fans",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/devices",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"devices\": {\"lounge\": {\"config\": {\"name\": \"Lounge\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.1\", \"group_name\": \"Room\", \"udp_port\": 2100, \"pixel_order\": \"channel\", \"username\": \"first-login\", \"clientkey\": \"11111111111111111111111111111111\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"12345678-1234-1234-1234-123456789abc\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}, \"id\": \"lounge\", \"type\": \"hue\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}, \"kitchen\": {\"config\": {\"name\": \"Kitchen\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.1\", \"group_name\": \"Kitchen\", \"udp_port\": 2100, \"pixel_order\": \"channel\", \"username\": \"first-login\", \"clientkey\": \"11111111111111111111111111111111\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}, \"id\": \"kitchen\", \"type\": \"hue\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}, \"guests\": {\"config\": {\"name\": \"Guests\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.1\", \"group_name\": \"Guests\", \"udp_port\": 2101, \"pixel_order\": \"channel\", \"username\": \"second-login\", \"clientkey\": \"33333333333333333333333333333333\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"12345678-1234-1234-1234-123456789abc\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}, \"id\": \"guests\", \"type\": \"hue\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}, \"attic\": {\"config\": {\"name\": \"Attic\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"hue.test\", \"group_name\": \"Room\", \"udp_port\": 2100, \"pixel_order\": \"channel\", \"username\": \"first-login\", \"clientkey\": \"11111111111111111111111111111111\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"12345678-1234-1234-1234-123456789abc\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}, \"id\": \"attic\", \"type\": \"hue\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}, \"pc\": {\"config\": {\"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.9\", \"name\": \"PC\", \"openrgb_id\": 0, \"pixel_count\": 2, \"port\": 6743, \"create_segments\": false}, \"id\": \"pc\", \"type\": \"openrgb\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "devices"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"devices\": [{\"id\": \"lounge\", \"type\": \"hue\", \"config\": {\"name\": \"Lounge\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.1\", \"group_name\": \"Room\", \"udp_port\": 2100, \"pixel_order\": \"channel\", \"username\": \"first-login\", \"clientkey\": \"11111111111111111111111111111111\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"12345678-1234-1234-1234-123456789abc\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}}, {\"id\": \"kitchen\", \"type\": \"hue\", \"config\": {\"name\": \"Kitchen\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.1\", \"group_name\": \"Kitchen\", \"udp_port\": 2100, \"pixel_order\": \"channel\", \"username\": \"first-login\", \"clientkey\": \"11111111111111111111111111111111\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}}, {\"id\": \"guests\", \"type\": \"hue\", \"config\": {\"name\": \"Guests\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.1\", \"group_name\": \"Guests\", \"udp_port\": 2101, \"pixel_order\": \"channel\", \"username\": \"second-login\", \"clientkey\": \"33333333333333333333333333333333\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"12345678-1234-1234-1234-123456789abc\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}}, {\"id\": \"attic\", \"type\": \"hue\", \"config\": {\"name\": \"Attic\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"hue.test\", \"group_name\": \"Room\", \"udp_port\": 2100, \"pixel_order\": \"channel\", \"username\": \"first-login\", \"clientkey\": \"11111111111111111111111111111111\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"12345678-1234-1234-1234-123456789abc\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}}, {\"id\": \"pc\", \"type\": \"openrgb\", \"config\": {\"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.9\", \"name\": \"PC\", \"openrgb_id\": 0, \"pixel_count\": 2, \"port\": 6743, \"create_segments\": false}}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/devices",
+      {
+        "type": "openrgb",
+        "config": {
+          "name": "Board",
+          "ip_address": "127.0.0.9",
+          "port": 6742,
+          "openrgb_id": 0,
+          "pixel_count": 2
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error creating device: Ignoring 127.0.0.9: Shares IP and OpenRGB ID with existing device PC\"}}"
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/devices/pc",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/devices",
+      {
+        "type": "openrgb",
+        "config": {
+          "name": "Board",
+          "ip_address": "127.0.0.9",
+          "port": 6742,
+          "openrgb_id": 0,
+          "pixel_count": 2
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created device Board\"}, \"device\": {\"type\": \"openrgb\", \"config\": {\"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.9\", \"name\": \"Board\", \"openrgb_id\": 0, \"pixel_count\": 2, \"port\": 6742, \"create_segments\": false}, \"id\": \"dev_0000000001\", \"virtuals\": [], \"own_virtual_id\": \"vrt_0000000002\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/devices",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"devices\": {\"lounge\": {\"config\": {\"name\": \"Lounge\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.1\", \"group_name\": \"Room\", \"udp_port\": 2100, \"pixel_order\": \"channel\", \"username\": \"first-login\", \"clientkey\": \"11111111111111111111111111111111\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"12345678-1234-1234-1234-123456789abc\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}, \"id\": \"lounge\", \"type\": \"hue\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}, \"kitchen\": {\"config\": {\"name\": \"Kitchen\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.1\", \"group_name\": \"Kitchen\", \"udp_port\": 2100, \"pixel_order\": \"channel\", \"username\": \"first-login\", \"clientkey\": \"11111111111111111111111111111111\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}, \"id\": \"kitchen\", \"type\": \"hue\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}, \"guests\": {\"config\": {\"name\": \"Guests\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.1\", \"group_name\": \"Guests\", \"udp_port\": 2101, \"pixel_order\": \"channel\", \"username\": \"second-login\", \"clientkey\": \"33333333333333333333333333333333\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"12345678-1234-1234-1234-123456789abc\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}, \"id\": \"guests\", \"type\": \"hue\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}, \"attic\": {\"config\": {\"name\": \"Attic\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"hue.test\", \"group_name\": \"Room\", \"udp_port\": 2100, \"pixel_order\": \"channel\", \"username\": \"first-login\", \"clientkey\": \"11111111111111111111111111111111\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"12345678-1234-1234-1234-123456789abc\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}, \"id\": \"attic\", \"type\": \"hue\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": null}, \"dev_0000000001\": {\"config\": {\"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.9\", \"name\": \"Board\", \"openrgb_id\": 0, \"pixel_count\": 2, \"port\": 6742, \"create_segments\": false}, \"id\": \"dev_0000000001\", \"type\": \"openrgb\", \"online\": true, \"virtuals\": [], \"active_virtuals\": [], \"own_virtual_id\": \"vrt_0000000002\"}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "devices"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"devices\": [{\"id\": \"lounge\", \"type\": \"hue\", \"config\": {\"name\": \"Lounge\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.1\", \"group_name\": \"Room\", \"udp_port\": 2100, \"pixel_order\": \"channel\", \"username\": \"first-login\", \"clientkey\": \"11111111111111111111111111111111\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"12345678-1234-1234-1234-123456789abc\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}}, {\"id\": \"kitchen\", \"type\": \"hue\", \"config\": {\"name\": \"Kitchen\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.1\", \"group_name\": \"Kitchen\", \"udp_port\": 2100, \"pixel_order\": \"channel\", \"username\": \"first-login\", \"clientkey\": \"11111111111111111111111111111111\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}}, {\"id\": \"guests\", \"type\": \"hue\", \"config\": {\"name\": \"Guests\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.1\", \"group_name\": \"Guests\", \"udp_port\": 2101, \"pixel_order\": \"channel\", \"username\": \"second-login\", \"clientkey\": \"33333333333333333333333333333333\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"12345678-1234-1234-1234-123456789abc\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}}, {\"id\": \"attic\", \"type\": \"hue\", \"config\": {\"name\": \"Attic\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"hue.test\", \"group_name\": \"Room\", \"udp_port\": 2100, \"pixel_order\": \"channel\", \"username\": \"first-login\", \"clientkey\": \"11111111111111111111111111111111\", \"hue_application_id\": \"first-application\", \"entertainment_id\": \"12345678-1234-1234-1234-123456789abc\", \"channel_ids\": [7, 12], \"pixel_lights\": {\"7\": [0.0, 0.0, 0.0], \"12\": [0.0, 0.0, 0.0]}, \"pixel_count\": 2, \"group_id\": \"1\"}}, {\"id\": \"dev_0000000001\", \"type\": \"openrgb\", \"config\": {\"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.9\", \"name\": \"Board\", \"openrgb_id\": 0, \"pixel_count\": 2, \"port\": 6742, \"create_segments\": false}}]}"
+  }
+]
