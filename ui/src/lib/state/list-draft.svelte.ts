@@ -1,7 +1,3 @@
-/**
- * A list that is edited in place and saved as a whole. Until something changes it shows what is stored.
- * The key stays with an item when it moves, so that the focus does too.
- */
 /** Whether two lists of flat items say the same. */
 export function isSameList(one: readonly object[], other: readonly object[]): boolean {
 	// The key is the draft's own, not the item's.
@@ -14,6 +10,10 @@ export function isSameList(one: readonly object[], other: readonly object[]): bo
 	return one.length === other.length && one.every((item, at) => text(item) === text(other[at]!));
 }
 
+/**
+ * A list that is edited in place and saved as a whole. Until something changes it shows what is stored.
+ * The key stays with an item when it moves, so that the focus does too.
+ */
 export class ListDraft<Item extends object> {
 	#stored: () => Item[];
 	#edited = $state<(Item & { key: number })[]>();

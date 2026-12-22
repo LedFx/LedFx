@@ -35,7 +35,7 @@ test('a refused size of the grid is named as the form names it', async () => {
 	const errors = [{ loc: ['body', 'color_pads', 'cols'], msg: 'Too many', type: 'validation' }];
 	vi.mocked(v2.PATCH).mockRejectedValueOnce(new ApiError(422, 'Too many', {}, errors));
 	const grid = { rows: 1, columns: 99, pads: [] };
-	await expect(updateVenue('hall' as VenueId, 'Hall', grid)).rejects.toMatchObject({
+	await expect(updateVenue('hall' as VenueId, grid)).rejects.toMatchObject({
 		fields: { columns: 'Too many' }
 	});
 });
