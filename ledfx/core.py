@@ -69,6 +69,7 @@ from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
+from ledfx.smoke_test import check_modules, check_windows_media
 from ledfx.snapcast.stream import FLAC_AVAILABLE
 from ledfx.snapcast_servers import SnapcastServers
 from ledfx.spectrum import Spectrum
@@ -755,6 +756,10 @@ class LedFxCore:
         freeze_what_stays()
 
         if self.ci_testing:
+            check_modules()
+            if sys.platform == "win32":
+                await check_windows_media()
+            _LOGGER.info("No module is missing")
             # Frozen/Docker jobs must load and exercise the shipped extension.
             # Capture mode never opens a socket or contacts a physical receiver.
             from ledfx_senders import E131Sender

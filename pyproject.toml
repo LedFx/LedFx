@@ -42,9 +42,9 @@ dependencies = [
     "audio-hotplug>=0.1.0",
     "aiosendspin>=9.1.1,<9.2.0; python_version >= '3.12'",
     "pyflac>=2.2.0; python_version >= '3.12'",
-    "winrt-Windows.Foundation>=2.0.0; sys_platform == \"win32\"",
-    "winrt-Windows.Media.Control>=2.0.0; sys_platform == \"win32\"",
-    "winrt-Windows.Storage.Streams>=2.0.0; sys_platform == \"win32\"",
+    "winrt-Windows.Foundation>=3.2.1; sys_platform == \"win32\"",
+    "winrt-Windows.Media.Control>=3.2.1; sys_platform == \"win32\"",
+    "winrt-Windows.Storage.Streams>=3.2.1; sys_platform == \"win32\"",
     "dbus-fast>=5.0.22,<6.0.0; sys_platform == \"linux\"",
 ]
 name = "LedFx"

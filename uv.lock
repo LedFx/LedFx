@@ -1607,9 +1607,9 @@ requires-dist = [
     { name = "spidev", marker = "sys_platform == 'linux' and extra == 'spi'", specifier = ">=3.5" },
     { name = "typing-extensions", specifier = ">=4.4" },
     { name = "wheel", specifier = ">=0.36.2" },
-    { name = "winrt-windows-foundation", marker = "sys_platform == 'win32'", specifier = ">=2.0.0" },
-    { name = "winrt-windows-media-control", marker = "sys_platform == 'win32'", specifier = ">=2.0.0" },
-    { name = "winrt-windows-storage-streams", marker = "sys_platform == 'win32'", specifier = ">=2.0.0" },
+    { name = "winrt-windows-foundation", marker = "sys_platform == 'win32'", specifier = ">=3.2.1" },
+    { name = "winrt-windows-media-control", marker = "sys_platform == 'win32'", specifier = ">=3.2.1" },
+    { name = "winrt-windows-storage-streams", marker = "sys_platform == 'win32'", specifier = ">=3.2.1" },
     { name = "xled", specifier = ">=0.7.0" },
     { name = "zeroconf", specifier = ">=0.131.0" },
 ]
