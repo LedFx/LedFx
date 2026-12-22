@@ -116,9 +116,6 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
         self.last_time = self.now
 
     def config_updated(self, config):
-        self.background_color = np.array(
-            parse_color(self.config.background_color), dtype=float
-        )
         self.scans[Power.LOWS].set_color_scan_cache(self.config.color_low)
         self.scans[Power.MIDS].set_color_scan_cache(self.config.color_mid)
         self.scans[Power.HIGH].set_color_scan_cache(self.config.color_high)
@@ -172,9 +169,7 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
             max(1, int(self.pixel_count / 100.0 * self.config.scan_width))
         )
 
-        self.pixels[0 : self.pixel_count] = (
-            self.background_color * self.config.background_brightness
-        )
+        self.pixels[0 : self.pixel_count] = 0  # get_pixels adds the background
 
         for scan in self.scans:
             step_size = base_step_size * scan.bar

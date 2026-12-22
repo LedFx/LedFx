@@ -75,9 +75,6 @@ class MetroEffect(AudioReactiveEffect):
         pass
 
     def config_updated(self, config):
-        self.background_color = np.array(
-            parse_color(self.config.background_color), dtype=float
-        )
         self.flash_color = np.array(parse_color(self.config.flash_color), dtype=float)
 
         self.cycle_threshold = self.config.pulse_period * (self.config.pulse_ratio)
@@ -131,7 +128,7 @@ class MetroEffect(AudioReactiveEffect):
 
         if cycle_time > self.cycle_threshold:
             if self.was_flash:
-                self.pixels[0 : self.pixel_count] = self.background_color
+                self.pixels[0 : self.pixel_count] = 0  # get_pixels adds the background
                 self.was_flash = False
         else:
             if not self.was_flash:

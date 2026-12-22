@@ -59,9 +59,6 @@ class PixelsEffect(TemporalEffect):
         self.last_cycle_time = 20
 
     def config_updated(self, config):
-        self.background_color = np.array(
-            parse_color(self.config.background_color), dtype=float
-        )
         self.pixel_color = np.array(parse_color(self.config.pixel_color), dtype=float)
 
     def effect_loop(self):
@@ -70,7 +67,7 @@ class PixelsEffect(TemporalEffect):
 
         if cycle_time < self.last_cycle_time:
             if self.current_pixel == 0 or not self.config.build_up:
-                self.pixels[0 : self.pixel_count] = self.background_color
+                self.pixels[0 : self.pixel_count] = 0  # get_pixels adds the background
 
             self.pixels[
                 self.current_pixel : min(

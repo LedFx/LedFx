@@ -1,6 +1,7 @@
 """Strip effects draw within a light's range, so that their brightness and
 background settings do what they say."""
 
+import timeit
 from types import SimpleNamespace
 
 import numpy as np
@@ -10,7 +11,11 @@ from ledfx.effects import Effect
 from ledfx.effects.blade_power_plus import BladePowerPlus
 from ledfx.effects.crawler import Crawler
 from ledfx.effects.fire import Fire
+from ledfx.effects.metro import MetroEffect
+from ledfx.effects.pixels import PixelsEffect
 from ledfx.effects.power import PowerAudioEffect
+from ledfx.effects.scan_and_flare import ScanAndFlareAudioEffect
+from ledfx.effects.scan_multi import ScanMultiAudioEffect
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 PIXELS = 100
@@ -110,3 +115,46 @@ def test_power_sparks_on_a_short_strip(monkeypatch: pytest.MonkeyPatch) -> None:
     effect.audio_data_updated(SimpleNamespace(onset=lambda: True, lows_power=_no_lows))
 
     assert effect.sparks_overlay.any()
+
+
+# Background
+
+GREY = {"background_color": "#202020", "blur": 0}
+
+
+@pytest.mark.parametrize(
+    "effect_class", [ScanAndFlareAudioEffect, ScanMultiAudioEffect]
+)
+def test_scans_show_the_background_as_set(effect_class: type[Effect]) -> None:
+    effect = _made(effect_class, **GREY)
+    assert isinstance(effect, ScanAndFlareAudioEffect | ScanMultiAudioEffect)
+    effect.audio_data_updated(SILENCE)
+
+    effect.render()
+
+    np.testing.assert_array_equal(_sent(effect), np.full((PIXELS, 3), 0x20))
+
+
+def test_metro_shows_the_background_as_set_between_flashes() -> None:
+    effect = _made(MetroEffect, pulse_period=10, steps=1, **GREY)
+    assert isinstance(effect, MetroEffect)
+    effect.start_time = timeit.default_timer()
+    effect.render()
+    assert np.all(_sent(effect) >= 255)
+
+    effect.start_time -= 5  # past the flash
+
+    effect.render()
+    np.testing.assert_array_equal(_sent(effect), np.full((PIXELS, 3), 0x20))
+
+
+def test_pixels_shows_the_background_as_set() -> None:
+    # Stopped: started, a thread of its own would draw it.
+    effect = _stopped(PixelsEffect, PIXELS, GREY)
+    assert isinstance(effect, PixelsEffect)
+
+    effect.effect_loop()
+
+    sent = _sent(effect)
+    assert np.all(sent[0] >= 255)
+    np.testing.assert_array_equal(sent[1:], np.full((PIXELS - 1, 3), 0x20))
