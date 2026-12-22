@@ -1,7 +1,7 @@
 """The jobs that v2 routes started: running, or finished lately."""
 
 import asyncio
-from collections.abc import Coroutine, Sequence
+from collections.abc import Coroutine
 from functools import partial
 from typing import Annotated
 from uuid import uuid4
@@ -10,7 +10,7 @@ from aiohttp import web
 
 from ledfx.api.v2.core.binding import Depends
 from ledfx.api.v2.core.problem import logged_problem
-from ledfx.api.v2.models.jobs import FoundDevice, Job, JobKind
+from ledfx.api.v2.models.jobs import Found, Job, JobKind
 from ledfx.configuration.fields import JobId
 from ledfx.errors import NotFound
 
@@ -33,7 +33,7 @@ class Jobs:
         self,
         kind: JobKind,
         work: Coroutine[object, object, None],
-        result: Sequence[FoundDevice] | None = None,
+        result: Found | None = None,
         target: str | None = None,
     ) -> Job:
         """Run work as a job. result is the list that work appends to. target

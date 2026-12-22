@@ -6,7 +6,7 @@ import threading
 from collections.abc import AsyncIterator
 from concurrent.futures import Executor, ThreadPoolExecutor
 from dataclasses import replace
-from ipaddress import IPv4Address
+from ipaddress import IPv4Address, IPv6Address
 from unittest.mock import MagicMock
 
 import pytest
@@ -202,16 +202,31 @@ async def test_two_wleds_that_give_the_same_address_are_both_listed(
     assert found == ["wled-kitchen.local", "wled-porch.local"]
 
 
+async def test_a_wled_is_listed_by_its_ipv4_address(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx sends to no other."""
+    both = replace(
+        KITCHEN, address=IPv6Address("2001:db8::7"), second_address=KITCHEN.address
+    )
+    FakeMdns(both).install(monkeypatch, mdns_manager)
+    (found,) = await search(core)
+    assert found.address == str(KITCHEN.address)
+
+
 async def test_only_a_wled_that_appears_is_reported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Not one that changed or went: the fake reports those too."""
+    """Not when it changes or goes: the fake reports those too."""
     FakeMdns(KITCHEN).install(monkeypatch, mdns_manager)
     seen: list[str] = []
     zeroconf = mdns_manager.AsyncZeroconf()
-    async with zeroconf, mdns_manager.browse_for_wleds(zeroconf, seen.append):
+    async with (
+        zeroconf,
+        mdns_manager.browse(zeroconf, mdns_manager.WLED_SERVICE, seen.append),
+    ):
         await asyncio.sleep(0.01)
-    assert seen == [KITCHEN.name]
+    assert seen == [KITCHEN.name] * 2  # it came back
 
 
 @pytest.mark.parametrize(

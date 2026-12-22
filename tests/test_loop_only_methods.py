@@ -161,7 +161,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "values",
     },
     NetworkAudioServers: {"all", "get_or_raise"},
-    SendspinServers: {"all"},
+    SendspinServers: {"all", "id_of_url"},
     Settings: {"export"},
     SnapcastServers: {"all"},
     TemporaryEffects: set(),

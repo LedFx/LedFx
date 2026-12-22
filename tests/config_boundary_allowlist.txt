@@ -7,7 +7,6 @@ ledfx/api/integration_qlc.py:core-config:1
 ledfx/api/origin_policy.py:core-config:1
 ledfx/api/preset_delete.py:core-config:1
 ledfx/api/presets.py:core-config:2
-ledfx/api/sendspin_discover.py:core-config:1
 ledfx/api/virtual_presets.py:core-config:1
 ledfx/errors.py:config-store:1
 ledfx/nowplaying/service.py:config-store:1

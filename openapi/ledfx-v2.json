@@ -22307,6 +22307,47 @@
         "title": "FoundOpenRGB",
         "type": "object"
       },
+      "FoundSendspinServer": {
+        "description": "A Sendspin server on the network. To add it, create a Sendspin server\nwith this name and server_url.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          },
+          "server_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Id"
+          },
+          "server_url": {
+            "title": "Server Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "port",
+          "server_url",
+          "server_id"
+        ],
+        "title": "FoundSendspinServer",
+        "type": "object"
+      },
       "FoundWLED": {
         "description": "A WLED on the network. To add it, create a device with this type and\nconfig.",
         "properties": {
@@ -23695,7 +23736,8 @@
               "discover-wled",
               "discover-lifx",
               "discover-launchpad",
-              "discover-openrgb"
+              "discover-openrgb",
+              "discover-sendspin"
             ],
             "title": "Kind",
             "type": "string"
@@ -23737,6 +23779,12 @@
                       "$ref": "#/components/schemas/FoundOpenRGB"
                     }
                   ]
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FoundSendspinServer"
                 },
                 "type": "array"
               },
@@ -35719,6 +35767,78 @@
           }
         },
         "summary": "List the devices of an OpenRGB server.",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/v2/discovery/sendspin": {
+      "post": {
+        "description": "Answers at once with a job, which runs for about 3 seconds, and for 6 at\nmost when a server is slow to answer; read it with GET /jobs/{job_id}. Its\nresult grows as servers answer. The search adds none: to add one, send its\nname and server_url to POST /sendspin-servers. server_id names the server\nthat LedFx already had with that server_url when it was found, also when\nLedFx keeps a login or a token in it, or is null.\nWhile a search runs, another request gets the same job. Answers 503 when\nthis LedFx can't use Sendspin.",
+        "operationId": "discover_sendspin_servers",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Search the network for Sendspin servers.",
         "tags": [
           "discovery"
         ]

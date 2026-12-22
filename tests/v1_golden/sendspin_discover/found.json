@@ -1,0 +1,11 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/sendspin/discover?timeout=0.1",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"info\", \"reason\": \"Discovery complete. 5 server(s) found.\"}, \"data\": {\"servers\": [{\"name\": \"Kitchen\", \"server_url\": \"ws://192.0.2.7:8927/sendspin\", \"host\": \"192.0.2.7\", \"port\": 8927, \"already_configured\": true}, {\"name\": \"Music (2be6)\", \"server_url\": \"ws://192.0.2.8:9000/music\", \"host\": \"192.0.2.8\", \"port\": 9000, \"already_configured\": false}, {\"name\": \"Porch\", \"server_url\": \"ws://porch.local:8927/sendspin\", \"host\": \"porch.local\", \"port\": 8927, \"already_configured\": false}, {\"name\": \"Attic\", \"server_url\": \"ws://[2001:db8::7]:8927/sendspin\", \"host\": \"2001:db8::7\", \"port\": 8927, \"already_configured\": false}, {\"name\": \"Cellar\", \"server_url\": \"ws://169.254.0.9:8927/sendspin\", \"host\": \"169.254.0.9\", \"port\": 8927, \"already_configured\": false}]}}"
+  }
+]
