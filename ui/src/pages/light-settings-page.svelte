@@ -41,7 +41,7 @@
 		<DuplicateLight {light} />
 		<SplitLight {light} />
 		<!-- A device's own light, and those for its parts, go when the device goes. -->
-		{#if !light.is_device && !light.auto_generated}
+		{#if !light.device_id && !light.auto_generated}
 			<RemoveButton
 				name={light.name}
 				description={m.light_settings_remove_about()}

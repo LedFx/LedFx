@@ -67,7 +67,7 @@ test.each([
 	],
 	['the rows somebody set, over what it reports', { rows: 8, columns: 16 }, 4, { rows: 4 }]
 ])('the shape of a device is %s', (_, reported, set, shape) => {
-	ledfx.virtuals = set ? [{ id: 'vrt_a', is_device: 'dev_a', config: { rows: set } } as never] : [];
+	ledfx.virtuals = set ? [{ id: 'vrt_a', device_id: 'dev_a', config: { rows: set } } as never] : [];
 	const device = { id: 'dev_a', pixels: 128, ...reported } as never;
 	expect(ledfx.shapeOf(device)).toEqual({ id: 'dev_a', pixels: 128, ...shape });
 });

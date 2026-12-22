@@ -366,7 +366,7 @@ export class LedFx {
 
 	/** What is known of a device's shape. Rows that somebody set on its own light go before what it reports. */
 	shapeOf({ id, pixels, rows, columns }: Device): Available {
-		const own = this.virtuals.find(({ is_device }) => is_device === id);
+		const own = this.virtuals.find(({ device_id }) => device_id === id);
 		const set = Number(own?.config.rows ?? 1);
 		if (set > 1 || !rows || !columns) return { id, pixels, rows: set };
 		return { id, pixels, rows, columns };
@@ -376,7 +376,7 @@ export class LedFx {
 	lightsOn({ id }: Device): Virtual[] {
 		return this.virtuals
 			.filter((virtual) => virtual.segments.some((part) => part.device_id === id))
-			.sort((a, b) => Number(b.is_device === id) - Number(a.is_device === id));
+			.sort((a, b) => Number(b.device_id === id) - Number(a.device_id === id));
 	}
 
 	/** Also after each reconnect: what changed meanwhile was announced to nobody. */

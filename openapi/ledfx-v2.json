@@ -35104,8 +35104,8 @@
       "VenueColorPads": {
         "description": "The grid of pads, row by row.",
         "properties": {
-          "cols": {
-            "title": "Cols",
+          "columns": {
+            "title": "Columns",
             "type": "integer"
           },
           "pads": {
@@ -35122,7 +35122,7 @@
         },
         "required": [
           "rows",
-          "cols",
+          "columns",
           "pads"
         ],
         "title": "VenueColorPads",
@@ -35130,12 +35130,12 @@
       },
       "VenueColorPadsPut": {
         "additionalProperties": false,
-        "description": "The grid of pads, row by row: exactly rows x cols of them.",
+        "description": "The grid of pads, row by row: exactly rows x columns of them.",
         "properties": {
-          "cols": {
+          "columns": {
             "maximum": 16,
             "minimum": 1,
-            "title": "Cols",
+            "title": "Columns",
             "type": "integer"
           },
           "pads": {
@@ -35164,7 +35164,7 @@
         },
         "required": [
           "rows",
-          "cols",
+          "columns",
           "pads"
         ],
         "title": "VenueColorPadsPut",
@@ -35172,12 +35172,12 @@
       },
       "VenueColorPadsPutPartial": {
         "additionalProperties": false,
-        "description": "The grid of pads, row by row: exactly rows x cols of them.",
+        "description": "The grid of pads, row by row: exactly rows x columns of them.",
         "properties": {
-          "cols": {
+          "columns": {
             "maximum": 16,
             "minimum": 1,
-            "title": "Cols",
+            "title": "Columns",
             "type": "integer"
           },
           "pads": {
@@ -35202,10 +35202,10 @@
         "additionalProperties": false,
         "description": "POST /venues.",
         "properties": {
-          "cols": {
+          "columns": {
             "maximum": 16,
             "minimum": 1,
-            "title": "Cols",
+            "title": "Columns",
             "type": "integer"
           },
           "move": {
@@ -35435,6 +35435,18 @@
           },
           "config": {
             "$ref": "#/components/schemas/VirtualConfigView"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The device whose own virtual this is. Null for any other, whichever devices its segments are on",
+            "title": "Device Id"
           },
           "dmx_mapped": {
             "description": "Whether a DMX input controls this virtual, itself or by its venue",
@@ -35737,7 +35749,7 @@
             "title": "Id",
             "type": "string"
           },
-          "is_device": {
+          "last_effect_type": {
             "anyOf": [
               {
                 "type": "string"
@@ -35746,19 +35758,7 @@
                 "type": "null"
               }
             ],
-            "description": "The device's id when this is a device's own virtual",
-            "title": "Is Device"
-          },
-          "last_effect": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Effect"
+            "title": "Last Effect Type"
           },
           "led_count": {
             "description": "How many device pixels the segments hold, without the gaps; a pixel that two segments share counts once",
@@ -35813,7 +35813,7 @@
           "id",
           "name",
           "config",
-          "is_device",
+          "device_id",
           "part_of",
           "auto_generated",
           "segments",
@@ -35821,7 +35821,7 @@
           "led_count",
           "active",
           "streaming",
-          "last_effect",
+          "last_effect_type",
           "effect",
           "matching_preset_id",
           "color_override",
@@ -49135,7 +49135,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A name another venue has, ignoring\ncase and surrounding spaces, is a 409. A virtual in another venue is a\n409 that names that venue; with move, it leaves that venue in the same\nstep. While a pad is on, a virtual that joins gets its colour at once, and\none that leaves loses it. A pads list that does not have one pad for each\ncell is a 422, so new rows or cols need new pads with them. Changed pads\ncount from the next press.\n\ndmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears\nthe pad that is on.",
+        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A name another venue has, ignoring\ncase and surrounding spaces, is a 409. A virtual in another venue is a\n409 that names that venue; with move, it leaves that venue in the same\nstep. While a pad is on, a virtual that joins gets its colour at once, and\none that leaves loses it. A pads list that does not have one pad for each\ncell is a 422, so new rows or columns need new pads with them. Changed pads\ncount from the next press.\n\ndmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears\nthe pad that is on.",
         "operationId": "update_venue",
         "parameters": [
           {

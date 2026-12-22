@@ -47,7 +47,7 @@ async def test_list_virtuals(v2_client: Client) -> None:
     assert body[0]["segments"] == [
         {"device_id": IDS.strip, "start": 0, "end": 49, "invert": False}
     ]
-    assert body[3]["is_device"] == IDS.matrix_device
+    assert body[3]["device_id"] == IDS.matrix_device
 
 
 @pytest.mark.parametrize(
@@ -873,7 +873,7 @@ async def test_a_duplicate_of_a_devices_virtual_is_the_users(
 
     copy = await _duplicate(v2_client, f"{V}/{IDS.matrix}", "Matrix 2")
 
-    assert (copy["is_device"], copy["part_of"]) == (None, None)
+    assert (copy["device_id"], copy["part_of"]) == (None, None)
     assert (copy["auto_generated"], copy["dmx_paused"]) == (False, False)
     assert list(core.config.scenes["s"].virtuals) == [IDS.matrix]
     assert core.venues.get_or_raise("ven_stage00000").virtual_ids == [IDS.matrix]

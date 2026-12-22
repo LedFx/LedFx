@@ -93,26 +93,34 @@ class VenueColorPads(BaseModel):
     model_config = _CLOSED
 
     rows: int
-    cols: int
+    columns: int
     pads: list[VenuePad]
 
     @classmethod
     def of(cls, color_pads: StoredColorPads) -> Self:
         return cls.model_construct(
             rows=color_pads.rows,
-            cols=color_pads.cols,
+            columns=color_pads.cols,
             pads=[VenuePad.of(pad) for pad in color_pads.pads],
         )
 
 
 class VenueColorPadsPut(BaseModel):
-    """The grid of pads, row by row: exactly rows x cols of them."""
+    """The grid of pads, row by row: exactly rows x columns of them."""
 
     model_config = _CLOSED
 
     rows: GridSide
-    cols: GridSide
+    columns: GridSide
     pads: Annotated[list[VenuePadPut], Field(max_length=VENUE_GRID_MAX**2)]
+
+    def stored(self) -> StoredColorPads:
+        """These as LedFx stores them, and v1 shows them."""
+        return StoredColorPads(
+            rows=self.rows,
+            cols=self.columns,
+            pads=[StoredPad(color=p.color, gradient=p.gradient) for p in self.pads],
+        )
 
 
 class VenueCreate(BaseModel):
@@ -122,7 +130,7 @@ class VenueCreate(BaseModel):
 
     name: VenueName
     rows: GridSide = 4
-    cols: GridSide = 4
+    columns: GridSide = 4
     virtual_ids: VenueVirtualIds = []
     move: Move = False
 

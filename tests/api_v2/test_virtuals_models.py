@@ -131,7 +131,7 @@ def _round_trip(value: Virtual) -> None:
 def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
     bird = ledfx.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
     view = Virtual.of(bird, ledfx.effects, dmx_mapped=False, matching_preset_id=None)
-    assert (view.id, view.name, view.effect, view.is_device) == (
+    assert (view.id, view.name, view.effect, view.device_id) == (
         IDS.bird,
         "dj bird",
         None,
@@ -147,7 +147,7 @@ def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
     view = Virtual.of(bird, ledfx.effects, dmx_mapped=False, matching_preset_id=None)
     assert type(view.effect).__name__ == "EffectState_rainbow"
     assert view.model_dump(mode="json")["effect"]["config"]["speed"] == 2.0
-    assert view.last_effect == "rainbow"
+    assert view.last_effect_type == "rainbow"
     _round_trip(view)
     assert (
         Virtual.of(
@@ -155,7 +155,7 @@ def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
             ledfx.effects,
             dmx_mapped=False,
             matching_preset_id=None,
-        ).is_device
+        ).device_id
         == IDS.matrix_device
     )
 
@@ -220,7 +220,7 @@ def test_a_wrongly_typed_stored_effect_that_does_not_run(ledfx: MagicMock) -> No
     view = Virtual.of(old, ledfx.effects, dmx_mapped=False, matching_preset_id=None)
     assert view.effect is None
     assert old.entry is not None
-    assert view.last_effect == old.entry.last_effect
+    assert view.last_effect_type == old.entry.last_effect
     view.model_dump(mode="json")
     _round_trip(view)
 

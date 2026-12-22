@@ -69,7 +69,7 @@ async def test_read(v2_client: Client) -> None:
         "id": STAGE_ID,
         "name": "Stage",
         "virtual_ids": [IDS.bird],
-        "color_pads": {"rows": 1, "cols": 2, "pads": [RED, CYAN]},
+        "color_pads": {"rows": 1, "columns": 2, "pads": [RED, CYAN]},
         "active_pad": None,
         "dmx_mapped": False,
         "dmx_paused": False,
@@ -91,7 +91,7 @@ async def test_create(v2_client: Client) -> None:
     assert len(body["color_pads"]["pads"]) == 16
     assert await venue(v2_client, resp.headers["Location"]) == body
 
-    again = await v2_client.post(A, json={"name": "Side Hall", "rows": 2, "cols": 3})
+    again = await v2_client.post(A, json={"name": "Side Hall", "rows": 2, "columns": 3})
     body = await again.json()
     assert is_id(IdKind.VENUE, body["id"]) and body["id"] != first_id
     assert len(body["color_pads"]["pads"]) == 6
@@ -140,7 +140,7 @@ async def test_two_stored_venues_with_one_name_can_be_mended(
         ({"name": ""}, "name"),
         ({"name": " "}, "name"),
         ({"name": "A", "rows": 0}, "rows"),
-        ({"name": "A", "cols": 17}, "cols"),
+        ({"name": "A", "columns": 17}, "columns"),
         ({"name": "A", "rows": "2"}, "rows"),
         ({"name": "A", "id": "a"}, "id"),
         ({"name": "A", "move": "yes"}, "move"),
@@ -168,7 +168,7 @@ async def test_patch_changes_only_what_is_sent(v2_client: Client) -> None:
     resp = await v2_client.patch(STAGE, json={"color_pads": {"pads": pads}})
     assert (await resp.json())["color_pads"] == {
         "rows": 1,
-        "cols": 2,
+        "columns": 2,
         "pads": [
             {"color": None, "gradient": GRADIENT},
             {"color": "#0000ff", "gradient": None},
@@ -187,7 +187,7 @@ async def test_the_pads_read_can_be_sent_back(v2_client: Client) -> None:
     shown = (await venue(v2_client))["color_pads"]
     assert shown == {
         "rows": 3,
-        "cols": 1,
+        "columns": 1,
         "pads": [
             {"color": None, "gradient": GRADIENT},
             {"color": "#ffffff", "gradient": None},

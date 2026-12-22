@@ -2086,7 +2086,7 @@ export interface paths {
          *     409 that names that venue; with move, it leaves that venue in the same
          *     step. While a pad is on, a virtual that joins gets its colour at once, and
          *     one that leaves loses it. A pads list that does not have one pad for each
-         *     cell is a 422, so new rows or cols need new pads with them. Changed pads
+         *     cell is a 422, so new rows or columns need new pads with them. Changed pads
          *     count from the next press.
          *
          *     dmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears
@@ -20098,8 +20098,8 @@ export interface components {
          * @description The grid of pads, row by row.
          */
         VenueColorPads: {
-            /** Cols */
-            cols: number;
+            /** Columns */
+            columns: number;
             /** Pads */
             pads: components["schemas"]["VenuePad"][];
             /** Rows */
@@ -20107,11 +20107,11 @@ export interface components {
         };
         /**
          * VenueColorPadsPut
-         * @description The grid of pads, row by row: exactly rows x cols of them.
+         * @description The grid of pads, row by row: exactly rows x columns of them.
          */
         VenueColorPadsPut: {
-            /** Cols */
-            cols: number;
+            /** Columns */
+            columns: number;
             /** Pads */
             pads: WithRequired<components["schemas"]["VenuePadPut"], "color" | "gradient">[];
             /** Rows */
@@ -20119,11 +20119,11 @@ export interface components {
         };
         /**
          * VenueColorPadsPut
-         * @description The grid of pads, row by row: exactly rows x cols of them.
+         * @description The grid of pads, row by row: exactly rows x columns of them.
          */
         VenueColorPadsPutPartial: {
-            /** Cols */
-            cols?: number;
+            /** Columns */
+            columns?: number;
             /** Pads */
             pads?: components["schemas"]["VenuePadPut"][];
             /** Rows */
@@ -20134,8 +20134,8 @@ export interface components {
          * @description POST /venues.
          */
         VenueCreate: {
-            /** Cols */
-            cols?: number;
+            /** Columns */
+            columns?: number;
             /**
              * Move
              * @description Take the virtuals in virtual_ids that are in another venue out of it. Without it, such a virtual is a 409
@@ -20237,6 +20237,11 @@ export interface components {
             color_override: string | null;
             config: components["schemas"]["VirtualConfigView"];
             /**
+             * Device Id
+             * @description The device whose own virtual this is. Null for any other, whichever devices its segments are on
+             */
+            device_id: string | null;
+            /**
              * Dmx Mapped
              * @description Whether a DMX input controls this virtual, itself or by its venue
              */
@@ -20250,13 +20255,8 @@ export interface components {
             effect: (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"] | null;
             /** Id */
             id: string;
-            /**
-             * Is Device
-             * @description The device's id when this is a device's own virtual
-             */
-            is_device: string | null;
-            /** Last Effect */
-            last_effect: string | null;
+            /** Last Effect Type */
+            last_effect_type: string | null;
             /**
              * Led Count
              * @description How many device pixels the segments hold, without the gaps; a pixel that two segments share counts once

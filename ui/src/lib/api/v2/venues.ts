@@ -21,12 +21,12 @@ const at = (id: VenueId) => ({ params: { path: { venue_id: id } } });
 export async function getVenues(): Promise<Venue[]> {
 	const venues = await answer(v2.GET('/api/v2/venues'));
 	return venues.map(
-		({ id, name, virtual_ids, color_pads: { rows, cols, pads }, active_pad, dmx_mapped, dmx_paused }) => ({
+		({ id, name, virtual_ids, color_pads: { rows, columns, pads }, active_pad, dmx_mapped, dmx_paused }) => ({
 		id: id as VenueId,
 		name,
 		lights: virtual_ids as VirtualId[],
 		rows,
-		columns: cols,
+		columns,
 		pads: pads.map(({ color, gradient }) => (color ?? gradient)!), // always one of them
 		pressed: active_pad,
 		desk: dmx_mapped ? { isPaused: dmx_paused } : undefined
@@ -38,7 +38,7 @@ async function change(
 	id: VenueId,
 	body: components['schemas']['VenueUpdatePartial']
 ): Promise<void> {
-	const names = { 'color_pads.rows': 'rows', 'color_pads.cols': 'columns' };
+	const names = { 'color_pads.rows': 'rows', 'color_pads.columns': 'columns' };
 	await renaming(names, answer(v2.PATCH('/api/v2/venues/{venue_id}', { ...at(id), body })));
 }
 
@@ -61,7 +61,7 @@ export async function updateVenue(
 		...(pads && {
 			color_pads: {
 				rows,
-				cols: columns,
+				columns,
 				pads: pads.map((pad) => (isGradient(pad) ? { gradient: pad } : { color: pad }))
 			}
 		})
