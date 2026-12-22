@@ -137,6 +137,18 @@ async def test_a_dial_with_a_name_that_ledfx_uses(v2_client: Client, path: str) 
     assert await (await v2_client.get(PATH)).json() == []
 
 
+async def test_a_dial_named_like_a_setting_that_only_v1_shows(
+    v2_client: Client,
+) -> None:
+    dials = [
+        {"id": "audio_device", "node": "a", "param": "width"},
+        {"id": "complex_segments", "node": "a", "param": "speed"},
+    ]
+    saved = await _save(v2_client, definition={**_waves(), "dials": dials})
+    form = await (await v2_client.get(f"{SCHEMAS}/{saved['id']}")).json()
+    assert {"audio_device", "complex_segments"} <= set(form["schema"]["properties"])
+
+
 async def test_a_good_definition_passes_the_check_and_is_not_saved(
     v2_client: Client,
 ) -> None:
