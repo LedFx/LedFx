@@ -1,4 +1,5 @@
 import { pasted } from './fixtures/clipboard';
+import type { components } from '../src/lib/api/generated/v2';
 import { expect, test } from './fixtures/ledfx';
 
 test('says what LedFx is, who made it, and what to put in a report', async ({ page, request }) => {
@@ -38,7 +39,13 @@ test('copies on an address without https too', async ({ page }) => {
 test('links to a newer LedFx only where a page is', async ({ page }) => {
 	let url = 'https://github.com/LedFx/LedFx/releases/tag/v99.0.0';
 	await page.route('**/api/v2/system/updates', (route) =>
-		route.fulfill({ json: { status: 'available', latest: { version: '99.0.0', url } } })
+		route.fulfill({
+			json: {
+				status: 'available',
+				current_version: '2.2.0',
+				latest: { version: '99.0.0', url, age_days: 3 }
+			} satisfies components['schemas']['Updates']
+		})
 	);
 	await page.goto('/#/about');
 	const check = page.getByRole('button', { name: 'Check for updates' });

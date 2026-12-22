@@ -1,5 +1,8 @@
 // The answers to LedFx's searches, so that a test never looks at a network or a USB port.
 import type { Page } from '@playwright/test';
+import type { components } from '../../src/lib/api/generated/v2';
+
+type Job = components['schemas']['Job'];
 
 export interface Search {
 	result?: object[];
@@ -47,12 +50,23 @@ export async function answerSearches(page: Page, searches: Record<string, Search
 		const over = ended && done();
 		return {
 			id: type,
-			kind: `discover-${type}`,
+			// A later LedFx can have kinds of its own, which a test of the page makes up.
+			kind: `discover-${type}` as Job['kind'],
 			status: over ? (stopped ? 'cancelled' : problem ? 'failed' : 'succeeded') : 'running',
 			can_cancel: true,
-			result: over || searches[type]?.done ? result : [],
-			problem: over && problem ? { status: 503, detail: problem } : null
-		};
+			// What was found is each test's own.
+			result: (over || searches[type]?.done ? result : []) as Job['result'],
+			problem:
+				over && problem
+					? {
+							status: 503,
+							title: 'Unavailable',
+							detail: problem,
+							type: 'about:blank',
+							instance: `/api/v2/jobs/${type}`
+						}
+					: null
+		} satisfies Job;
 	};
 	const tell = await jobNotices(page);
 	/** Of the searches that have not been read to their end. */
