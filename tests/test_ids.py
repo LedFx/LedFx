@@ -7,7 +7,6 @@ import pytest
 from ledfx.ids import (
     ID_BITS,
     IdKind,
-    IdSource,
     RandomIdSource,
     id_from_number,
     id_pattern,
@@ -15,16 +14,7 @@ from ledfx.ids import (
     is_id,
     new_id,
 )
-
-
-class ListedIdSource(IdSource):
-    """Gives these numbers, in this order."""
-
-    def __init__(self, numbers: list[int]) -> None:
-        self._numbers = iter(numbers)
-
-    def next_number(self) -> int:
-        return next(self._numbers)
+from tests.test_utilities.listed_ids import ListedIdSource
 
 
 def test_the_prefixes_never_change() -> None:
@@ -115,7 +105,7 @@ def test_the_source_is_put_back_after_an_error() -> None:
 def test_no_id_can_come_from_a_name() -> None:
     """Ids made from names, as before, hold no underscore. So the step to
     new ids can tell which a config already has."""
-    from ledfx.utils import generate_id
+    from ledfx.configuration.migrations.legacy import generate_id
 
     names = ["vrt_0000000000", "Kitchen", "a_b", "灯", "x" * 200]
     assert not any("_" in generate_id(name) for name in names)

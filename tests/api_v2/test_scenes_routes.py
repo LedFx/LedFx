@@ -12,8 +12,11 @@ from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from tests.api_v2.virtuals_client import (
     BIRD,
+    IDS,
+    NO_VIRTUAL,
     Client,
     EffectJson,
+    V,
     core_of,
     expect_problem,
 )
@@ -22,10 +25,10 @@ from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 
 S = "/api/v2/scenes"
 SLOW = "slow"
-PARTY = "party"
+PARTY = "scn_party00000"
 # One entry of every kind that a stored scene can hold.
-EVERY = "every"
-NO_SCENE = "ghost"
+EVERY = "scn_every00000"
+NO_SCENE = "scn_gh0st00000"
 # A virtual deleted long ago.
 LOST = VirtualIdStr("lost light")
 
@@ -61,17 +64,17 @@ NO_ENTRIES: list[EntryJson] = []
 SLOW_REF = {"type": "rainbow", "preset_id": SLOW}
 EVERY_ENTRY: dict[str, dict[str, object]] = {
     # With an action of its own, and as v1 wrote them before actions.
-    "dj bird": {"action": "activate", "type": "rainbow", "preset": SLOW},
-    "matrix": {"type": "rainbow", "config": {"speed": 3.0}},
-    "mirror": {"action": "activate", "type": "nosuchtype", "config": {"x": 1}},
-    "empty": NO_SETTINGS,
+    IDS.bird: {"action": "activate", "type": "rainbow", "preset": SLOW},
+    IDS.matrix: {"type": "rainbow", "config": {"speed": 3.0}},
+    IDS.mirror: {"action": "activate", "type": "nosuchtype", "config": {"x": 1}},
+    IDS.empty: NO_SETTINGS,
     LOST: {"action": "activate", "type": "singleColor", "config": NO_SETTINGS},
 }
 
 
 @pytest.fixture
 def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    for core in running_core(monkeypatch):
+    for core in running_core(monkeypatch, IDS):
         core.config.user_presets = {
             "rainbow": {SLOW: Preset(name="Slow", config={"speed": 0.5})}
         }
@@ -82,7 +85,7 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
             "scene_puturl": "http://example.invalid/hook",
             "scene_payload": "{}",
             "scene_midiactivate": "note 60",
-            "virtuals": {"dj bird": {"action": "activate", **RED}},
+            "virtuals": {IDS.bird: {"action": "activate", **RED}},
         }
         every = {"name": "Every", "virtuals": EVERY_ENTRY}
         core.config.scenes = {
@@ -153,7 +156,7 @@ async def test_a_scene_shows_what_each_light_gets(v2_client: Client) -> None:
         "a,b",
     )
     [entry] = scene["virtuals"]
-    assert (entry["virtual_id"], entry["action"]) == ("dj bird", "activate")
+    assert (entry["virtual_id"], entry["action"]) == (IDS.bird, "activate")
     assert entry["effect"] is not None
     assert entry["effect"]["config"]["color"] == "#ff0000"
     assert "blur" in entry["effect"]["config"]  # settings it doesn't store too
@@ -169,21 +172,21 @@ async def test_what_only_the_old_web_page_uses_is_not_shown(v2_client: Client) -
 async def test_every_kind_of_entry_can_be_read(v2_client: Client) -> None:
     entries = await _entries(v2_client, EVERY)
 
-    follows = entries["dj bird"]
+    follows = entries[IDS.bird]
     assert follows["preset"] == SLOW_REF
     assert follows["effect"] is not None
     assert follows["effect"]["config"]["speed"] == 0.5
     assert follows["matching_preset_id"] == SLOW
-    old = entries["matrix"]
+    old = entries[IDS.matrix]
     assert (old["action"], old["preset"]) == ("activate", None)
-    gone = entries["mirror"]
+    gone = entries[IDS.mirror]
     assert gone["effect"] == {
         "type": "nosuchtype",
         "config": {"x": 1},
         "available": False,
     }
     assert gone["matching_preset_id"] is None
-    assert entries["empty"] == {"virtual_id": "empty", "action": "ignore"}
+    assert entries[IDS.empty] == {"virtual_id": IDS.empty, "action": "ignore"}
     assert entries[LOST]["action"] == "activate"
 
 
@@ -226,7 +229,7 @@ async def test_an_odd_entry_sent_back_as_read_is_kept(
     # Answers with a stored value beyond the bounds, as in production.
     monkeypatch.setenv("LEDFX_API_VALIDATE_RESPONSES", "0")
     core_of(v2_client).config.scenes[PARTY] = Scene.model_validate(
-        {"name": "Party", "virtuals": {"dj bird": stored}}
+        {"name": "Party", "virtuals": {IDS.bird: stored}}
     )
     before = _stored_entries(v2_client, PARTY)
 
@@ -239,9 +242,9 @@ async def test_an_odd_entry_sent_back_as_read_is_kept(
 
 async def test_an_entry_can_change_next_to_those_kept(v2_client: Client) -> None:
     expected = _stored_entries(v2_client, EVERY)
-    expected["empty"] = SceneVirtual(action="stop")
+    expected[IDS.empty] = SceneVirtual(action="stop")
     entries = await _entries(v2_client, EVERY)
-    entries["empty"] = {"virtual_id": "empty", "action": "stop"}
+    entries[IDS.empty] = {"virtual_id": IDS.empty, "action": "stop"}
 
     await _change(v2_client, EVERY, virtuals=list(entries.values()))
 
@@ -274,7 +277,7 @@ async def test_a_name_in_use_is_a_conflict(v2_client: Client) -> None:
 
 
 async def test_an_entry_can_have_settings_of_its_own(v2_client: Client) -> None:
-    entry = {"virtual_id": "dj bird", "action": "activate", "effect": RED}
+    entry = {"virtual_id": IDS.bird, "action": "activate", "effect": RED}
     await _change(v2_client, EVERY, virtuals=[entry])
     [stored] = _stored(v2_client, EVERY).virtuals.values()
     assert stored == SceneVirtual.model_validate({"action": "activate", **RED})
@@ -282,11 +285,11 @@ async def test_an_entry_can_have_settings_of_its_own(v2_client: Client) -> None:
 
 async def test_an_entry_can_follow_a_preset(v2_client: Client) -> None:
     """It gets what the preset has at that time, not what it had when saved."""
-    entry = {"virtual_id": "dj bird", "action": "activate", "preset": SLOW_REF}
+    entry = {"virtual_id": IDS.bird, "action": "activate", "preset": SLOW_REF}
     await _change(v2_client, PARTY, virtuals=[entry])
     core_of(v2_client).presets.create_or_replace("rainbow", "Slow", {"speed": 0.25})
 
-    shown = (await _entries(v2_client, PARTY))["dj bird"]
+    shown = (await _entries(v2_client, PARTY))[IDS.bird]
     assert shown["effect"] is not None
     assert shown["effect"]["config"]["speed"] == 0.25
     await v2_client.post(f"{S}/{PARTY}/activate")
@@ -298,14 +301,14 @@ async def test_a_changed_setting_next_to_a_preset_is_refused(
     v2_client: Client,
 ) -> None:
     """The preset would win, and the change be lost without a word."""
-    entry = dict((await _entries(v2_client, EVERY))["dj bird"])
+    entry = dict((await _entries(v2_client, EVERY))[IDS.bird])
     entry["effect"] = {"type": "rainbow", "config": {"speed": 0.75}}
 
     msg = await _refused(v2_client, entry, 0, "effect", scene_id=EVERY)
     assert "send preset null to use these settings" in msg
 
     await _change(v2_client, EVERY, virtuals=[{**entry, "preset": None}])
-    stored = _stored_entries(v2_client, EVERY)["dj bird"]
+    stored = _stored_entries(v2_client, EVERY)[IDS.bird]
     assert (stored.preset, stored.config) == (None, {"speed": 0.75})
 
 
@@ -313,16 +316,16 @@ async def test_a_new_entry_may_hold_a_preset_and_its_settings(
     v2_client: Client,
 ) -> None:
     """An entry copied from another scene, for another light."""
-    entry = dict((await _entries(v2_client, EVERY))["dj bird"])
-    entry["virtual_id"] = "matrix"
+    entry = dict((await _entries(v2_client, EVERY))[IDS.bird])
+    entry["virtual_id"] = IDS.matrix
     await _change(v2_client, PARTY, virtuals=[entry])
-    stored = _stored_entries(v2_client, PARTY)["matrix"]
+    stored = _stored_entries(v2_client, PARTY)[IDS.matrix]
     assert (stored.type, stored.preset) == ("rainbow", SLOW)
 
 
 async def test_the_matching_preset_in_a_request_is_ignored(v2_client: Client) -> None:
     entry = {
-        "virtual_id": "dj bird",
+        "virtual_id": IDS.bird,
         "action": "activate",
         "effect": {"type": "rainbow", "config": NO_SETTINGS},
         "matching_preset_id": "cascade",
@@ -333,7 +336,7 @@ async def test_the_matching_preset_in_a_request_is_ignored(v2_client: Client) ->
 
 async def test_an_entry_that_cannot_work_is_refused(v2_client: Client) -> None:
     def entry(**of: object) -> dict[str, object]:
-        return {"virtual_id": "dj bird", "action": "activate", **of}
+        return {"virtual_id": IDS.bird, "action": "activate", **of}
 
     await _refused(v2_client, entry(), 0)
     await _refused(
@@ -351,7 +354,7 @@ async def test_an_entry_that_cannot_work_is_refused(v2_client: Client) -> None:
 
 
 async def test_a_light_can_be_in_a_scene_once(v2_client: Client) -> None:
-    entry = {"virtual_id": "dj bird", "action": "stop"}
+    entry = {"virtual_id": IDS.bird, "action": "stop"}
     resp = await v2_client.patch(f"{S}/{PARTY}", json={"virtuals": [entry, entry]})
     problem = await expect_problem(resp, 422, "validation")
     assert problem["errors"][0]["loc"] == ["body", "virtuals", 1, "virtual_id"]
@@ -377,10 +380,10 @@ async def test_create_saves_the_current_look(v2_client: Client) -> None:
     )
     actions = {entry["virtual_id"]: entry["action"] for entry in created["virtuals"]}
     assert actions == {
-        "dj bird": "activate",
-        "mirror": "stop",
-        "empty": "stop",
-        "matrix": "stop",
+        IDS.bird: "activate",
+        IDS.mirror: "stop",
+        IDS.empty: "stop",
+        IDS.matrix: "stop",
     }
 
 
@@ -388,7 +391,7 @@ async def test_starting_a_saved_look_gives_that_look_again(v2_client: Client) ->
     """Also the darkness of a light that ran nothing when it was saved."""
     await _run_red_on_bird(v2_client)
     created: SceneJson = await (await v2_client.post(S, json={"name": "Now"})).json()
-    matrix = "/api/v2/virtuals/matrix/effect"
+    matrix = f"{V}/{IDS.matrix}/effect"
     assert (await v2_client.put(matrix, json=RED)).status == 200
     assert (await _get(v2_client, created["id"]))["active"] is False
 
@@ -399,7 +402,7 @@ async def test_starting_a_saved_look_gives_that_look_again(v2_client: Client) ->
 
 
 async def _saved_for_bird(client: Client) -> EntryJson:
-    resp = await client.post(S, json={"name": "Now", "virtual_ids": ["dj bird"]})
+    resp = await client.post(S, json={"name": "Now", "virtual_ids": [IDS.bird]})
     assert resp.status == 201, await resp.text()
     entry: EntryJson = (await resp.json())["virtuals"][0]
     return entry
@@ -414,17 +417,17 @@ async def test_a_saved_look_keeps_following_a_saved_gradient(
     resp = await v2_client.put(f"{BIRD}/effect", json=linked)
     assert resp.status == 200, await resp.text()
 
-    resp = await v2_client.post(S, json={"name": "Evening", "virtual_ids": ["dj bird"]})
+    resp = await v2_client.post(S, json={"name": "Evening", "virtual_ids": [IDS.bird]})
     assert resp.status == 201, await resp.text()
     created: SceneJson = await resp.json()
     resp = await v2_client.post(
-        f"{S}/{PARTY}/snapshot", json={"virtual_ids": ["dj bird"]}
+        f"{S}/{PARTY}/snapshot", json={"virtual_ids": [IDS.bird]}
     )
     assert resp.status == 200, await resp.text()
 
     core.palette.gradients.update(gradient_id(0), value=DAWN)
     for scene_id in (created["id"], PARTY):
-        stored = _stored_entries(v2_client, scene_id)["dj bird"].config
+        stored = _stored_entries(v2_client, scene_id)[IDS.bird].config
         assert stored is not None
         assert stored["gradient"] == gradient_id(0)
         scene = await _get(v2_client, scene_id)
@@ -442,7 +445,7 @@ async def test_a_preset_with_a_saved_gradient_is_compared_by_its_value(
     presets = core.config.user_presets
     presets["gradient"] = {SLOW: Preset(name="S", config={"gradient": gradient_id(0)})}
     entry = {
-        "virtual_id": "dj bird",
+        "virtual_id": IDS.bird,
         "action": "activate",
         "effect": {"type": "gradient", "config": {"gradient": DUSK}},
     }
@@ -460,7 +463,7 @@ async def test_an_entry_with_the_id_of_no_gradient_is_refused(
 ) -> None:
     effect = {"type": "gradient", "config": {"gradient": gradient_id(0)}}
     entry: dict[str, object] = {
-        "virtual_id": "dj bird",
+        "virtual_id": IDS.bird,
         "action": "activate",
         "effect": effect,
     }
@@ -488,7 +491,7 @@ async def test_a_temporary_effect_is_not_saved(v2_client: Client) -> None:
     assert (await v2_client.put(f"{BIRD}/effect", json=temporary)).status == 200
     await v2_client.patch(f"{S}/{PARTY}", json={"virtuals": NO_ENTRIES})
     path = f"{S}/{PARTY}/snapshot"
-    resp = await v2_client.post(path, json={"virtual_ids": ["dj bird"]})
+    resp = await v2_client.post(path, json={"virtual_ids": [IDS.bird]})
     [entry] = (await resp.json())["virtuals"]
     assert (entry["action"], entry["effect"]) == ("activate", red)
     await v2_client.post(f"{BIRD}/fallback")
@@ -496,12 +499,12 @@ async def test_a_temporary_effect_is_not_saved(v2_client: Client) -> None:
 
 async def test_create_can_save_the_look_of_some_lights(v2_client: Client) -> None:
     await _run_red_on_bird(v2_client)
-    resp = await v2_client.post(S, json={"name": "Now", "virtual_ids": ["dj bird"]})
-    assert [e["virtual_id"] for e in (await resp.json())["virtuals"]] == ["dj bird"]
+    resp = await v2_client.post(S, json={"name": "Now", "virtual_ids": [IDS.bird]})
+    assert [e["virtual_id"] for e in (await resp.json())["virtuals"]] == [IDS.bird]
 
 
 async def test_create_can_say_what_each_light_gets(v2_client: Client) -> None:
-    entry = {"virtual_id": "matrix", "action": "forceblack"}
+    entry = {"virtual_id": IDS.matrix, "action": "forceblack"}
     body = {"name": "Dark", "image": "moon.png", "tags": "night", "virtuals": [entry]}
     resp = await v2_client.post(S, json=body)
     created: SceneJson = await resp.json()
@@ -510,36 +513,36 @@ async def test_create_can_say_what_each_light_gets(v2_client: Client) -> None:
 
 
 async def test_create_takes_one_way_to_name_the_lights(v2_client: Client) -> None:
-    body = {"name": "Two", "virtuals": NO_ENTRIES, "virtual_ids": ["dj bird"]}
+    body = {"name": "Two", "virtuals": NO_ENTRIES, "virtual_ids": [IDS.bird]}
     await expect_problem(await v2_client.post(S, json=body), 422, "validation")
-    unknown = {"name": "Two", "virtual_ids": ["dj bird", "ghost"]}
+    unknown = {"name": "Two", "virtual_ids": [IDS.bird, NO_VIRTUAL]}
     problem = await expect_problem(
         await v2_client.post(S, json=unknown), 404, "not-found"
     )
-    assert "ghost" in problem["detail"]
+    assert NO_VIRTUAL in problem["detail"]
     assert len(core_of(v2_client).config.scenes) == 2
 
 
 async def test_a_snapshot_keeps_to_the_lights_of_the_scene(v2_client: Client) -> None:
     await _run_red_on_bird(v2_client)
-    await v2_client.put("/api/v2/virtuals/matrix/effect", json=RED)
+    await v2_client.put(f"{V}/{IDS.matrix}/effect", json=RED)
     await _change(
-        v2_client, PARTY, virtuals=[{"virtual_id": "dj bird", "action": "stop"}]
+        v2_client, PARTY, virtuals=[{"virtual_id": IDS.bird, "action": "stop"}]
     )
 
     resp = await v2_client.post(f"{S}/{PARTY}/snapshot", json={})
 
     scene: SceneJson = await resp.json()
     [entry] = scene["virtuals"]
-    assert (entry["virtual_id"], entry["action"]) == ("dj bird", "activate")
+    assert (entry["virtual_id"], entry["action"]) == (IDS.bird, "activate")
     assert scene["active"] is True
 
 
 async def test_a_snapshot_can_name_the_lights(v2_client: Client) -> None:
     path = f"{S}/{PARTY}/snapshot"
-    resp = await v2_client.post(path, json={"virtual_ids": ["matrix"]})
-    assert [e["virtual_id"] for e in (await resp.json())["virtuals"]] == ["matrix"]
-    unknown = await v2_client.post(path, json={"virtual_ids": ["ghost"]})
+    resp = await v2_client.post(path, json={"virtual_ids": [IDS.matrix]})
+    assert [e["virtual_id"] for e in (await resp.json())["virtuals"]] == [IDS.matrix]
+    unknown = await v2_client.post(path, json={"virtual_ids": [NO_VIRTUAL]})
     await expect_problem(unknown, 404, "not-found")
 
 
@@ -549,7 +552,7 @@ async def test_a_snapshot_keeps_the_entries_it_does_not_set(
     """Of a missing light, and of one that the scene ignores. The others get
     what they run now, which is nothing."""
     expected = _stored_entries(v2_client, EVERY)
-    for virtual_id in ("dj bird", "matrix", "mirror"):
+    for virtual_id in (IDS.bird, IDS.matrix, IDS.mirror):
         expected[virtual_id] = SceneVirtual(action="stop")
     await v2_client.post(f"{S}/{EVERY}/snapshot", json={})
     assert _stored_entries(v2_client, EVERY) == expected
@@ -564,8 +567,8 @@ async def test_activate_says_which_lights_it_could_not_set(v2_client: Client) ->
 
     resp = await v2_client.post(f"{S}/{EVERY}/activate")
     not_set = {e["virtual_id"]: e["reason"] for e in (await resp.json())["not_set"]}
-    assert not_set.keys() == {"mirror", LOST}
-    assert "nosuchtype" in not_set["mirror"]
+    assert not_set.keys() == {IDS.mirror, LOST}
+    assert "nosuchtype" in not_set[IDS.mirror]
     assert not_set[LOST] == "It does not exist any more"
     running = await (await v2_client.get(f"{BIRD}/effect")).json()
     assert running["config"]["speed"] == 0.5
@@ -577,13 +580,13 @@ async def test_activate_names_the_setting_that_an_effect_refuses(
     """For a person to read: which stored setting it is, and what is wrong."""
     stored = {"type": "rainbow", "config": {"speed": "fast", "blur": -1}}
     core_of(v2_client).config.scenes[PARTY] = Scene.model_validate(
-        {"name": "Party", "virtuals": {"dj bird": stored}}
+        {"name": "Party", "virtuals": {IDS.bird: stored}}
     )
 
     resp = await v2_client.post(f"{S}/{PARTY}/activate")
 
     [refused] = (await resp.json())["not_set"]
-    assert refused["virtual_id"] == "dj bird"
+    assert refused["virtual_id"] == IDS.bird
     assert refused["reason"].split("; ") == [
         "Setting 'blur' is invalid: Input should be greater than or equal to 0",
         "Setting 'speed' is invalid: could not convert string to float: 'fast'",
@@ -618,7 +621,7 @@ async def test_safe_mode_refuses_every_change(v2_client: Client) -> None:
     enter_safe_mode(core_of(v2_client))
     path = f"{S}/{NO_SCENE}"
     for resp in (
-        await v2_client.post(S, json={"name": "X", "virtual_ids": ["ghost"]}),
+        await v2_client.post(S, json={"name": "X", "virtual_ids": [NO_VIRTUAL]}),
         await v2_client.patch(path, json={"name": "X"}),
         await v2_client.delete(path),
         await v2_client.post(f"{path}/activate"),

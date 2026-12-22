@@ -21,7 +21,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"data\": {\"playlist\": {\"id\": \"night\", \"name\": \"Night\", \"items\": [], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+    "body": "{\"status\": \"success\", \"data\": {\"playlist\": {\"id\": \"pls_0000000001\", \"name\": \"Night\", \"items\": [], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
   },
   {
     "request": [
@@ -63,7 +63,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"playlists\": {\"day\": {\"id\": \"day\", \"name\": \"Day\", \"items\": [{\"scene_id\": \"dawn\", \"duration_ms\": 60000}, {\"scene_id\": \"noon\"}, {\"scene_id\": \"dusk\", \"duration_ms\": 180000}], \"default_duration_ms\": 120000, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}, \"all\": {\"id\": \"all\", \"name\": \"All\", \"items\": [], \"default_duration_ms\": 60000, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}, \"night\": {\"id\": \"night\", \"name\": \"Night\", \"items\": [], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+    "body": "{\"playlists\": {\"day\": {\"id\": \"day\", \"name\": \"Day\", \"items\": [{\"scene_id\": \"dawn\", \"duration_ms\": 60000}, {\"scene_id\": \"noon\"}, {\"scene_id\": \"dusk\", \"duration_ms\": 180000}], \"default_duration_ms\": 120000, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}, \"all\": {\"id\": \"all\", \"name\": \"All\", \"items\": [], \"default_duration_ms\": 60000, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}, \"pls_0000000001\": {\"id\": \"pls_0000000001\", \"name\": \"Night\", \"items\": [], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
   },
   {
     "stored": {
@@ -111,8 +111,8 @@
         "tags": [],
         "image": "Wallpaper"
       },
-      "night": {
-        "id": "night",
+      "pls_0000000001": {
+        "id": "pls_0000000001",
         "name": "Night",
         "items": [],
         "default_duration_ms": 500,

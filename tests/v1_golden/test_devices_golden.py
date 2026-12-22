@@ -171,8 +171,8 @@ SCENARIOS: dict[str, list[Step]] = {
         ("POST", D, wled()),
         ("POST", D, wled(ip_address="silent.test")),
         ("POST", D, wled(ip_address="printer.test")),
-        ("GET", f"{D}/kitchen", None),
-        ("POST", f"{D}/kitchen", None),
+        ("GET", f"{D}/dev_0000000001", None),
+        ("POST", f"{D}/dev_0000000001", None),
     ],
     "update": [
         ("PUT", DESK, {"config": {"pixel_count": 8}}),

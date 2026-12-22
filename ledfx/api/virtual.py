@@ -9,6 +9,7 @@ from ledfx.configuration.models import Segment
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, Invalid
 from ledfx.integrations.dmx_input import compute_dmx_mapped
+from ledfx.utils import GAP
 from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,14 +56,22 @@ def _v1_segments(virtual: Virtual, value: object) -> list[Segment]:
     v1's text."""
     if isinstance(value, (list, tuple)):
         return [
-            Segment._make(
-                virtual.validate_segment(
-                    list(item) if isinstance(item, (list, tuple)) else item
-                )
-            )
+            Segment._make(virtual.validate_segment(_with_gap_named(item)))
             for item in value
         ]
     raise ValueError(f"Invalid segments: {value}, should be a list of segments")
+
+
+def _with_gap_named(item: object) -> object:
+    """v1-compat: clients up to 2.2.0 send "gap-<virtual id>" for a gap. No
+    device has such an id."""
+    match item:
+        case [str() as device_id, *others] if device_id.startswith("gap-"):
+            return [GAP, *others]
+        case list() | tuple():
+            return list(item)
+        case _:
+            return item
 
 
 class VirtualEndpoint(RestEndpoint):

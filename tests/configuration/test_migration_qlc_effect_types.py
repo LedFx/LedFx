@@ -2,6 +2,7 @@
 
 import pytest
 
+from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.migrations import run_migrations
 from ledfx.configuration.migrations.qlc_effect_types import (
     EFFECT_TYPES_BY_NAME,
@@ -75,10 +76,9 @@ def test_what_it_does_not_know_stays(raw: dict[str, object]) -> None:
 def test_a_file_of_schema_9_gets_the_types() -> None:
     event = ["effect_set", {"effect_name": "Rainbow"}, True, SENT]
     out = run_migrations({"schema_version": 9, **qlc(event)})
-    assert (
-        out["integrations"]
-        == qlc(["effect_set", {"effect_type": "rainbow"}, True, SENT])["integrations"]
-    )
+    [integration] = as_list(out["integrations"])
+    listener = ["effect_set", {"effect_type": "rainbow"}, True, SENT]
+    assert as_dict(integration)["data"] == [listener]
 
 
 # The effects whose type isn't their name in small letters with underscores.

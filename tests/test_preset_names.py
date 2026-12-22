@@ -1,7 +1,6 @@
 """User preset names are unique per effect type, ignoring case and
-surrounding spaces. Saving under a preset's own name updates it, as the
-bundled UI's cloud presets do; saving a name that would overwrite a
-different preset is refused (findings 7 and 18 of the ids plan)."""
+surrounding spaces. Saving under a name that a preset has updates that one,
+as the bundled page does with its cloud presets."""
 
 from collections.abc import Iterator
 from unittest.mock import MagicMock
@@ -10,6 +9,7 @@ import pytest
 
 from ledfx.configuration.models import Preset
 from ledfx.errors import Conflict, Invalid
+from ledfx.ids import IdKind, is_id
 from ledfx.preset_manager import PresetManager
 from tests.test_utilities.virtuals_core import running_core
 
@@ -42,16 +42,15 @@ def test_saving_under_a_presets_own_name_updates_it(
     assert rainbow_presets(ledfx)["slow"].config == {"speed": 0.1}
 
 
-def test_a_name_that_would_overwrite_another_preset_is_refused(
+def test_a_name_that_differs_makes_another_preset(
     ledfx: MagicMock, presets: PresetManager
 ) -> None:
-    """ "Slow!" gives the id of "Slow", a different name: saving it used to
-    replace "Slow" without a word."""
+    """ "Slow!" is not "Slow"."""
     before = rainbow_presets(ledfx)
-    with pytest.raises(Conflict, match='A preset called "Slow" already exists'):
-        presets.create_or_replace("rainbow", "Slow!", {"speed": 9.0})
-    assert rainbow_presets(ledfx) == before
-    ledfx.config_store.request_save.assert_not_called()
+    preset_id = presets.create_or_replace("rainbow", "Slow!", {"speed": 9.0})
+    assert is_id(IdKind.USER_PRESET, preset_id)
+    new = Preset(name="Slow!", config={"speed": 9.0})
+    assert rainbow_presets(ledfx) == {**before, preset_id: new}
 
 
 def test_a_stored_preset_without_a_name_may_not_get_another_blank_name(
@@ -80,13 +79,11 @@ def test_a_preset_needs_a_name(ledfx: MagicMock, presets: PresetManager) -> None
     ledfx.config_store.request_save.assert_not_called()
 
 
-def test_a_name_another_preset_has_is_refused(
+def test_a_renamed_preset_is_found_by_its_new_name(
     ledfx: MagicMock, presets: PresetManager
 ) -> None:
-    before = rainbow_presets(ledfx)
-    with pytest.raises(Conflict, match='A preset called "Calm" already exists'):
-        presets.create_or_replace("rainbow", "calm", {"speed": 9.0})
-    assert rainbow_presets(ledfx) == before
+    assert presets.create_or_replace("rainbow", "calm", {"speed": 9.0}) == "fast"
+    assert len(rainbow_presets(ledfx)) == 2
 
 
 def test_a_rename_may_not_take_another_presets_name(
@@ -102,7 +99,8 @@ def test_a_rename_may_not_take_another_presets_name(
 def test_another_effects_presets_may_share_a_name(
     ledfx: MagicMock, presets: PresetManager
 ) -> None:
-    assert presets.create_or_replace("scroll", "Calm", {}) == "calm"
+    preset_id = presets.create_or_replace("scroll", "Calm", {})
+    assert list(ledfx.config.user_presets["scroll"]) == [preset_id]
 
 
 def test_stored_duplicate_names_stay_editable(

@@ -41,7 +41,7 @@ device_tests = {
                         "name": "CI Test Jig",
                         "ip_address": "127.0.0.1",
                     },
-                    "id": "ci-test-jig",
+                    "id": "<device CI Test Jig>",
                     "virtuals": [],
                 }
             },
@@ -57,7 +57,7 @@ device_tests = {
             {
                 "status": "success",
                 "devices": {
-                    "ci-test-jig": {
+                    "<device CI Test Jig>": {
                         "config": {
                             "icon_name": "mdi:led-strip",
                             "center_offset": 0,
@@ -68,12 +68,12 @@ device_tests = {
                             "name": "CI Test Jig",
                             "ip_address": "127.0.0.1",
                         },
-                        "id": "ci-test-jig",
+                        "id": "<device CI Test Jig>",
                         "type": "ddp",
                         "online": True,
                         "virtuals": [],
                         "active_virtuals": [],
-                        "own_virtual_id": "ci-test-jig",
+                        "own_virtual_id": "<virtual CI Test Jig>",
                     }
                 },
             }
@@ -82,7 +82,7 @@ device_tests = {
     "delete_test_device": APITestCase(
         execution_order=3,
         method="DELETE",
-        api_endpoint="/api/virtuals/ci-test-jig",
+        api_endpoint="/api/virtuals/<virtual CI Test Jig>",
         expected_return_code=200,
         expected_response_keys=["status"],
         expected_response_values=[{"status": "success"}],
@@ -130,7 +130,7 @@ device_tests = {
                         "name": "CI Test Jig",
                         "ip_address": "127.0.0.1",
                     },
-                    "id": "ci-test-jig",
+                    "id": "<device CI Test Jig>",
                     "virtuals": [],
                 }
             },

@@ -61,8 +61,8 @@ async def test_loading_the_stored_ones_changes_nothing(ledfx: MagicMock) -> None
 
 
 async def test_a_new_one_changed(ledfx: MagicMock) -> None:
-    ledfx.integrations.add("spotify", {"name": "My Spotify"})
-    assert await settled(ledfx) == [("integration", "my-spotify", "changed")]
+    added = ledfx.integrations.add("spotify", {"name": "My Spotify"})
+    assert await settled(ledfx) == [("integration", added.id, "changed")]
 
 
 async def test_one_switched_on_or_off_changed_and_tells_of_its_connection(

@@ -17,7 +17,7 @@ from ledfx.events import Event, Resource
 from ledfx.nowplaying.models import ArtworkReference, NowPlayingState, TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.utils import open_image
-from tests.api_v2.virtuals_client import Client, core_of, expect_problem
+from tests.api_v2.virtuals_client import IDS, Client, core_of, expect_problem
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 
 NOW_PLAYING = "/api/v2/now-playing"
@@ -32,7 +32,7 @@ DEFAULTS: dict[str, dict[str, object]] = {
 
 @pytest.fixture
 def v2_ledfx(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[MagicMock]:
-    for ledfx in running_core(monkeypatch):
+    for ledfx in running_core(monkeypatch, IDS):
         ledfx.config_dir = str(tmp_path)
         ledfx.now_playing = NowPlayingService(ledfx)
         yield ledfx
@@ -136,7 +136,7 @@ async def test_change_only_what_is_sent(v2_client: Client) -> None:
         NOW_PLAYING,
         json={
             "config": {
-                "gradient": {"enabled": True, "virtual_ids": ["dj bird"]},
+                "gradient": {"enabled": True, "virtual_ids": [IDS.bird]},
                 "track_text": {"preset": "reset"},
             }
         },
@@ -146,7 +146,7 @@ async def test_change_only_what_is_sent(v2_client: Client) -> None:
         "gradient": {
             **DEFAULTS["gradient"],
             "enabled": True,
-            "virtual_ids": ["dj bird"],
+            "virtual_ids": [IDS.bird],
         },
         "track_text": {**DEFAULTS["track_text"], "preset": "reset"},
         "album_art": DEFAULTS["album_art"],
@@ -175,7 +175,7 @@ async def test_a_change_to_the_same_value_tells_nobody(v2_client: Client) -> Non
     [
         ("gradient", {"variant": "loud"}, ["variant"]),
         ("gradient", {"enabled": "yes"}, ["enabled"]),
-        ("gradient", {"virtual_ids": ["dj bird", "ghost"]}, ["virtual_ids", 1]),
+        ("gradient", {"virtual_ids": [IDS.bird, "ghost"]}, ["virtual_ids", 1]),
         ("track_text", {"virtual_ids": ["ghost"]}, ["virtual_ids", 0]),
         ("track_text", {"duration": 61}, ["duration"]),
         ("track_text", {"duration": "7"}, ["duration"]),
@@ -206,14 +206,14 @@ async def test_a_list_may_keep_a_virtual_that_is_gone(v2_client: Client) -> None
     )
     for change in (
         {"album_art": {"duration": 5}},
-        {"gradient": {"virtual_ids": ["ghost", "mirror"]}},
+        {"gradient": {"virtual_ids": ["ghost", IDS.mirror]}},
         {"track_text": {"preset": "gone"}},
     ):
         resp = await v2_client.patch(NOW_PLAYING, json={"config": change})
         assert resp.status == 200, await resp.text()
     assert (await config_of(v2_client))["gradient"]["virtual_ids"] == [
         "ghost",
-        "mirror",
+        IDS.mirror,
     ]
     await expect_problem(
         await v2_client.patch(
@@ -228,9 +228,9 @@ async def test_deleting_a_virtual_tells_that_the_settings_changed(
     v2_client: Client,
 ) -> None:
     await v2_client.patch(
-        NOW_PLAYING, json={"config": {"album_art": {"virtual_ids": ["mirror"]}}}
+        NOW_PLAYING, json={"config": {"album_art": {"virtual_ids": [IDS.mirror]}}}
     )
-    core_of(v2_client).virtuals.remove(VirtualIdStr("mirror"))
+    core_of(v2_client).virtuals.remove(VirtualIdStr(IDS.mirror))
     assert (await config_of(v2_client))["album_art"]["virtual_ids"] == []
     assert settings_told(v2_client) == 2
 

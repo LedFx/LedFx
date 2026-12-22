@@ -16,6 +16,7 @@ from ledfx.devices.addresses import LOOKUP_TIMEOUT_S
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.hue import HueDevice
 from ledfx.errors import SafeMode
+from ledfx.ids import IdKind, is_id
 from ledfx.utils import WLED
 from tests.api_v2.virtuals_client import (
     Client,
@@ -401,6 +402,7 @@ async def test_add_answers_with_the_device_and_its_virtual(v2_client: Client) ->
     )
     assert resp.status == 201, await resp.text()
     lamp: DeviceJson = await resp.json()
+    assert is_id(IdKind.DEVICE, lamp["id"])
     assert resp.headers["Location"] == f"{D}/{lamp['id']}"
     assert await get(v2_client, lamp["id"]) == lamp
     own_virtual = core.virtuals.own_virtual(lamp["id"])
@@ -1005,6 +1007,15 @@ async def test_an_unknown_device_is_a_404(
     resp = await v2_client.request(method, f"{D}/{NO_DEVICE}{path}", json=body)
     problem = await expect_problem(resp, 404, "not-found")
     assert problem["detail"] == f"Device '{NO_DEVICE}' not found"
+
+
+@pytest.mark.parametrize(("method", "path", "body"), OPERATIONS)
+async def test_an_id_of_another_form_is_a_422(
+    v2_client: Client, method: str, path: str, body: object
+) -> None:
+    resp = await v2_client.request(method, f"{D}/{DESK_LIGHT}{path}", json=body)
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["path", "device_id"]
 
 
 @pytest.mark.parametrize(

@@ -35,7 +35,7 @@ ENDPOINTS: tuple[type[RestEndpoint], ...] = (
 )
 
 A = "/api/venues"
-STAGE = f"{A}/stage"
+STAGE = f"{A}/ven_0000000001"
 OVERRIDE = f"{STAGE}/override"
 GRADIENT = "linear-gradient(90deg, #00ff00 0%, #ff00ff 100%)"
 NEW_STAGE: Step = ("POST", A, {"name": "Stage", "rows": 1, "cols": 2})
@@ -60,7 +60,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("POST", A, {"name": "Text", "rows": "abc"}),
         ("POST", A, Raw("{")),
         ("GET", A, None),
-        ("GET", f"{A}/main-stage-1", None),
+        ("GET", f"{A}/ven_0000000002", None),
         ("GET", f"{A}/ghost", None),
     ],
     "change": [
@@ -91,7 +91,7 @@ SCENARIOS: dict[str, list[Step]] = {
         NEW_BAR,
         ADD_BIRD,
         ADD_BIRD,
-        member("add_virtual", "dj bird", f"{A}/bar"),
+        member("add_virtual", "dj bird", f"{A}/ven_0000000002"),
         member("add_virtual", "ghost"),
         member("add_virtual", None),
         member("add_virtual", "dj bird", f"{A}/ghost"),

@@ -53,10 +53,7 @@ async def list_virtuals(ledfx: LedFxDep) -> list[Virtual]:
 async def create_virtual(body: VirtualCreate, ledfx: LedFxDep) -> Virtual:
     """Create a virtual.
 
-    Its id is made from the name (lowercase, other characters as "-") and
-    made unique with a numeric suffix; it is at most 128 characters, so a long
-    name is cut. A name another virtual has, ignoring case and surrounding
-    spaces, is a 409.
+    A name another virtual has, ignoring case and surrounding spaces, is a 409.
 
     Without segments it has no pixels until a PATCH gives it some. Segments
     are checked as a PATCH checks them. All or nothing: a 4xx means that no
@@ -122,8 +119,8 @@ async def duplicate_virtual(
     original is a device's; it is in no scene and no venue, and a DMX pause is
     not copied.
 
-    Its id is made from the name, as for a new virtual. A name another virtual
-    or a device has, ignoring case and surrounding spaces, is a 409.
+    A name another virtual or a device has, ignoring case and surrounding
+    spaces, is a 409.
     """
     return _shown(ledfx, ledfx.virtuals.duplicate(virtual_id, body.name))
 

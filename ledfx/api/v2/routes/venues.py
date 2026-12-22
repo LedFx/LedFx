@@ -45,7 +45,6 @@ async def create_venue(body: VenueCreate, ledfx: LedFxDep) -> Venue:
     """Create a venue.
 
     It has the virtuals sent, or none, and the hues of a rainbow on its pads.
-    Its id is made from the name, with a numeric suffix if another venue has it.
     A virtual in another venue is a 409 that names that venue; with move, it
     leaves that venue. All or nothing: a 4xx means no venue was made and no
     virtual moved.

@@ -12,6 +12,7 @@ from ledfx.configuration.models import IntegrationEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Event, Resource, ResourceChange, ResourceChangedEvent
+from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
@@ -20,12 +21,7 @@ from ledfx.loop_thread import (
 )
 from ledfx.names import ensure_unique_name, name_and_id, stored_name_and_id
 from ledfx.trouble import Trouble, TroubleCode, trouble_after_failure
-from ledfx.utils import (
-    MAX_ID_LENGTH,
-    BaseRegistry,
-    RegistryLoader,
-    generate_id,
-)
+from ledfx.utils import BaseRegistry, RegistryLoader
 
 if TYPE_CHECKING:
     from ledfx.scenes import SceneManager
@@ -394,9 +390,7 @@ class IntegrationManager(RegistryLoader[Integration]):
 
     def add(self, integration_type: str, config: Mapping[str, object]) -> Integration:
         """Create an integration of integration_type, switched off, and store
-        it. Its id is made from its config's name ("My Desk" is "my-desk"),
-        numbered past the ids already taken, also by one that LedFx could not
-        load. config must already be valid for the type.
+        it under a new id. config must already be valid for the type.
 
         Raises Invalid when the name is blank, and Conflict when another
         integration has it, ignoring case and surrounding spaces; nothing is
@@ -405,8 +399,10 @@ class IntegrationManager(RegistryLoader[Integration]):
         ensure_writable(self._ledfx)
         integration_class = self._class_or_raise(integration_type)
         self._check_name(integration_class.name_in(config))
+        # Also one that LedFx could not load has an entry.
+        taken_ids = [entry.id for entry in self._ledfx.config.integrations]
         integration = self._create_switched_off(
-            self._new_id(config.get("name")), integration_type, config, data=None
+            new_id(IdKind.INTEGRATION, taken_ids), integration_type, config, data=None
         )
         entry = {
             "id": integration.id,
@@ -471,15 +467,6 @@ class IntegrationManager(RegistryLoader[Integration]):
             entry.active = switch_on
         self._save_change(integration_id)
         return integration
-
-    def _new_id(self, name: object) -> str:
-        wanted = new_id = generate_id(name)[:MAX_ID_LENGTH]
-        number = 0
-        while self._entry(new_id) is not None or self._is_id_taken(new_id):
-            number += 1
-            suffix = f"-{number}"
-            new_id = f"{wanted[: MAX_ID_LENGTH - len(suffix)]}{suffix}"
-        return new_id
 
     def _check_name(self, name: str, renamed: Integration | None = None) -> None:
         """Conflict (loc body.config.name) when another integration is
@@ -569,8 +556,8 @@ class IntegrationManager(RegistryLoader[Integration]):
         config: Mapping[str, object],
         data: list[object] | dict[str, object] | None,
     ) -> Integration:
-        """A new running integration, not yet active. Its id is numbered past
-        the ids already taken. Raises NotFound for an unregistered type."""
+        """A new running integration, not yet active. Raises NotFound for an
+        unregistered type."""
         integration = self.create(
             id=integration_id,
             type=integration_type,

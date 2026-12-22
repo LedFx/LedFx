@@ -53,7 +53,7 @@
       }
     ],
     "status": 400,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"missing\", \"loc\": [\"items\"], \"msg\": \"Field required\", \"input\": {\"name\": \"No items\", \"id\": \"no-items\"}}]}"
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"missing\", \"loc\": [\"items\"], \"msg\": \"Field required\", \"input\": {\"name\": \"No items\", \"id\": \"pls_0000000003\"}}]}"
   },
   {
     "request": [
@@ -154,8 +154,8 @@
         "items": []
       }
     ],
-    "status": 400,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"string_type\", \"loc\": [\"id\"], \"msg\": \"Input should be a valid string\", \"input\": 5}]}"
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Playlist '5' not found\"}}"
   },
   {
     "request": [

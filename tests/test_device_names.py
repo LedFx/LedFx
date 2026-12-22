@@ -12,12 +12,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import requests
 
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceIdStr
 from ledfx.configuration.models import VirtualConfig, replace_model
 from ledfx.devices import Device, DeviceManager, SubVirtual
 from ledfx.devices.wled import WLEDDevice
 from ledfx.errors import Conflict, Invalid, SafeMode
-from ledfx.virtuals import MAX_ID_LENGTH
+from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_wled_http import http_answered_by
@@ -25,6 +25,7 @@ from tests.test_utilities.virtuals_core import (
     enter_safe_mode,
     install_virtuals,
     stop_virtuals,
+    virtual_called,
 )
 from tests.test_wled_requests import kitchen_reply
 
@@ -43,15 +44,20 @@ async def core() -> AsyncIterator[MagicMock]:
 
 
 def desk(core: MagicMock) -> Device:
-    device = core.devices.get("desk")
+    """The fixture's device, whatever it is called now."""
+    device = core.devices.get(core.config.devices[0].id)
     assert device is not None
     return device
 
 
+def own_virtual(core: MagicMock) -> Virtual:
+    virtual = core.virtuals.own_virtual(desk(core).id)
+    assert virtual is not None
+    return virtual
+
+
 def own_virtual_name(core: MagicMock) -> str:
-    own_virtual = core.virtuals.own_virtual("desk")
-    assert own_virtual is not None
-    return own_virtual.name
+    return own_virtual(core).name
 
 
 def stored_names(core: MagicMock) -> tuple[list[str], list[str]]:
@@ -69,7 +75,7 @@ async def test_a_new_device_may_not_take_a_name_in_use(
     before = stored_names(core)
     with pytest.raises(Conflict, match="already exists"):
         await core.devices.add_new_device("dummy", {"name": name, "pixel_count": 5})
-    assert [device.id for device in core.devices.values()] == ["desk"]
+    assert [device.name for device in core.devices.values()] == ["Desk"]
     assert stored_names(core) == before
 
 
@@ -125,13 +131,13 @@ async def test_a_stored_duplicate_may_change_the_case_of_its_name(
     second = await core.devices.add_new_device(
         "dummy", {"name": "Second", "pixel_count": 10}
     )
-    own_virtual = core.virtuals.own_virtual(second.id)
+    seconds_virtual = core.virtuals.own_virtual(second.id)
     second.update_config({"name": "desk "})
-    own_virtual.replace_config(replace_model(own_virtual.config, name="desk "))
+    seconds_virtual.replace_config(replace_model(seconds_virtual.config, name="desk "))
 
     core.devices.update_device_config(second, {"name": "DESK"})
 
-    assert (second.name, own_virtual.name) == ("DESK", "DESK")
+    assert (second.name, seconds_virtual.name) == ("DESK", "DESK")
     assert desk(core).name == "Desk"
 
 
@@ -141,11 +147,7 @@ async def test_resending_the_name_leaves_a_renamed_own_virtual_alone(
     """The UI's device settings send the whole config back. A device whose
     own virtual the user renamed keeps that virtual's name when the
     device's name is sent unchanged."""
-    own_virtual = core.virtuals.own_virtual("desk")
-    assert own_virtual is not None
-    core.virtuals.set_config(
-        VirtualIdStr(own_virtual.id), replace_model(own_virtual.config, name="Lamp")
-    )
+    core.virtuals.rename(own_virtual(core).id, "Lamp")
 
     core.devices.update_device_config(desk(core), {"name": "Desk", "pixel_count": 12})
 
@@ -297,7 +299,7 @@ async def test_a_new_virtual_may_not_take_a_devices_name(
 ) -> None:
     """A device's name is held by the device as well as by its own
     virtual: once that virtual is renamed, the name stays taken."""
-    core.virtuals.rename(VirtualIdStr("desk"), "Desk strip")
+    core.virtuals.rename(own_virtual(core).id, "Desk strip")
     with pytest.raises(Conflict, match='A device called "Desk" already exists'):
         core.virtuals.add(VirtualConfig(name=name))
 
@@ -305,7 +307,7 @@ async def test_a_new_virtual_may_not_take_a_devices_name(
 async def test_a_device_may_change_its_case_beside_a_renamed_own_virtual(
     core: MagicMock,
 ) -> None:
-    core.virtuals.rename(VirtualIdStr("desk"), "Desk strip")
+    core.virtuals.rename(own_virtual(core).id, "Desk strip")
     core.devices.update_device_config(desk(core), {"name": "DESK"})
     assert desk(core).name == "DESK"
 
@@ -315,8 +317,8 @@ async def test_a_device_may_not_take_a_name_its_own_virtual_shares(
 ) -> None:
     """A config saved before names were unique: the own virtual and "Shelf"
     have the same name. It is the device that would newly take it."""
-    own_virtual = core.virtuals.own_virtual("desk")
-    own_virtual.replace_config(replace_model(own_virtual.config, name="Shelf"))
+    virtual = own_virtual(core)
+    virtual.replace_config(replace_model(virtual.config, name="Shelf"))
     with pytest.raises(Conflict, match='A virtual called "Shelf" already exists'):
         core.devices.update_device_config(desk(core), {"name": "Shelf"})
     assert desk(core).name == "Desk"
@@ -325,49 +327,33 @@ async def test_a_device_may_not_take_a_name_its_own_virtual_shares(
 async def test_a_device_without_its_own_virtual_may_not_take_a_virtuals_name(
     core: MagicMock,
 ) -> None:
-    core.virtuals.destroy("desk")
+    core.virtuals.destroy(own_virtual(core).id)
     with pytest.raises(Conflict, match='A virtual called "Shelf" already exists'):
         core.devices.update_device_config(desk(core), {"name": "Shelf"})
     assert desk(core).name == "Desk"
 
 
-async def test_a_numbered_parts_id_can_still_be_addressed(core: MagicMock) -> None:
-    """v2 refuses an id over MAX_ID_LENGTH, so a part's is cut to it, as a
-    new virtual's is. Its name is kept whole."""
-    long_name = "a" * (MAX_ID_LENGTH - 6)
-    core.virtuals.add(VirtualConfig(name=f"{long_name}-Front"))
-    device = await core.devices.add_new_device(
-        "dummy", {"name": long_name, "pixel_count": 10}
-    )
-    core.virtuals.add_sub_virtuals(
-        DeviceIdStr(device.id),
-        [SubVirtual("front", "Front", None, [(0, 9)], rows=1)],
-    )
-    part = core.virtuals.part_virtual(DeviceIdStr(device.id), "front")
-    assert part is not None
-    assert part.name == f"{long_name}-Front (2)"
-    assert len(part.id) == MAX_ID_LENGTH
-
-
 async def test_a_virtual_rename_may_not_take_a_devices_name(core: MagicMock) -> None:
-    core.virtuals.rename(VirtualIdStr("desk"), "Desk strip")
+    core.virtuals.rename(own_virtual(core).id, "Desk strip")
+    shelf = virtual_called(core, "Shelf")
     with pytest.raises(Conflict, match='A device called "Desk" already exists'):
-        core.virtuals.rename(VirtualIdStr("shelf"), "DESK")
-    assert core.virtuals.get_or_raise(VirtualIdStr("shelf")).name == "Shelf"
+        core.virtuals.rename(shelf.id, "DESK")
+    assert shelf.name == "Shelf"
 
 
 async def test_an_own_virtual_may_take_its_devices_name_back(core: MagicMock) -> None:
-    core.virtuals.rename(VirtualIdStr("desk"), "Desk strip")
-    core.virtuals.rename(VirtualIdStr("desk"), "desk")
+    core.virtuals.rename(own_virtual(core).id, "Desk strip")
+    core.virtuals.rename(own_virtual(core).id, "desk")
     assert own_virtual_name(core) == "desk"
 
 
 async def test_a_part_is_numbered_past_a_devices_name(core: MagicMock) -> None:
     await core.devices.add_new_device("dummy", {"name": "Desk-Front", "pixel_count": 5})
-    core.virtuals.rename(VirtualIdStr("desk-front"), "Front strip")
+    core.virtuals.rename(virtual_called(core, "Desk-Front").id, "Front strip")
+    desk_id = DeviceIdStr(desk(core).id)
     core.virtuals.add_sub_virtuals(
-        DeviceIdStr("desk"), [SubVirtual("front", "Front", None, [(0, 9)], rows=1)]
+        desk_id, [SubVirtual("front", "Front", None, [(0, 9)], rows=1)]
     )
-    part = core.virtuals.part_virtual(DeviceIdStr("desk"), "front")
+    part = core.virtuals.part_virtual(desk_id, "front")
     assert part is not None
     assert part.name == "Desk-Front (2)"

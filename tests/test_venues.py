@@ -17,6 +17,7 @@ from ledfx.api.venues import VenuesEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import (
     VENUE_GRID_MAX,
+    Venue,
     VenueColorPads,
     VenuePad,
     VirtualConfig,
@@ -25,10 +26,16 @@ from ledfx.configuration.models import (
 from ledfx.core import LedFxCore
 from ledfx.errors import InUse, Invalid, NotFound, SafeMode
 from ledfx.events import Resource, ResourceChangedEvent
+from ledfx.ids import IdKind, id_from_number, ids_from, is_id
 from ledfx.venues import VenueManager, rainbow_pads
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
-from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
+from tests.test_utilities.listed_ids import ListedIdSource
+from tests.test_utilities.virtuals_core import (
+    add_venue,
+    enter_safe_mode,
+    running_core,
+)
 
 
 def _make_ledfx() -> MagicMock:
@@ -78,10 +85,22 @@ def test_create_venue_defaults(mgr: VenueManager) -> None:
     assert len(venue.color_pads.pads) == 16
 
 
-def test_create_venue_dedupes_id(mgr: VenueManager) -> None:
+def test_a_venue_gets_an_id_that_its_name_says_nothing_about(
+    mgr: VenueManager,
+) -> None:
     v1_id, _ = mgr.create(name="Patio")
     v2_id, _ = mgr.create(name="Patio")
     assert v1_id != v2_id
+    assert is_id(IdKind.VENUE, v1_id) and is_id(IdKind.VENUE, v2_id)
+
+
+def test_two_venues_never_get_one_id(mgr: VenueManager) -> None:
+    with ids_from(ListedIdSource(iter([1, 1, 2]))):
+        first_id, _ = mgr.create(name="Patio")
+        second_id, _ = mgr.create(name="Deck")
+    assert first_id == id_from_number(IdKind.VENUE, 1)
+    assert second_id == id_from_number(IdKind.VENUE, 2)
+    assert [venue.name for venue in mgr.list_venues().values()] == ["Patio", "Deck"]
 
 
 def test_list_and_get_venue(mgr: VenueManager) -> None:
@@ -231,11 +250,11 @@ def test_a_new_venue_does_not_have_the_color_of_a_deleted_one(
     mgr: VenueManager, ledfx: MagicMock
 ) -> None:
     light = _add_virtual(ledfx, "light")
-    mgr.create(name="Stage")
-    mgr.activate_override("stage", 0)
-    mgr.delete("stage")
-    mgr.create(name="Stage")
-    mgr.add_virtual("stage", VirtualIdStr("light"))
+    deleted_id, _ = mgr.create(name="Stage")
+    mgr.activate_override(deleted_id, 0)
+    mgr.delete(deleted_id)
+    venue_id, _ = mgr.create(name="Stage")
+    mgr.add_virtual(venue_id, VirtualIdStr("light"))
     light.set_color_override.assert_not_called()
 
 
@@ -403,8 +422,8 @@ def test_safe_mode_refuses_every_venue_change(
     """Nothing could be saved, so nothing changes, overrides included."""
     member = _add_virtual(ledfx, "member")
     _add_virtual(ledfx, "outside")
-    mgr.create(name="Stage")
-    mgr.add_virtual("stage", VirtualIdStr("member"))
+    stage = Venue(name="Stage", virtual_ids=[VirtualIdStr("member")])
+    ledfx.config.venues["stage"] = stage
     before = ledfx.config.model_dump()["venues"]
     enter_safe_mode(ledfx)
 
@@ -421,7 +440,7 @@ def test_every_venue_change_is_saved(
 ) -> None:
     _add_virtual(ledfx, "member")
     _add_virtual(ledfx, "outside")
-    mgr.create(name="Stage")
+    add_venue(ledfx, "stage", "Stage", 4, 4)
     mgr.add_virtual("stage", VirtualIdStr("member"))
     ledfx.config_store.request_save.reset_mock()
 
@@ -454,19 +473,19 @@ def test_replacing_the_virtuals_is_all_or_nothing(
     left_light = _add_virtual(ledfx, left)
     _add_virtual(ledfx, right)
     _add_virtual(ledfx, free)
-    mgr.create(name="Stage")
-    mgr.create(name="Bar")
-    mgr.update("stage", virtual_ids=[left])
-    mgr.update("bar", virtual_ids=[right])
+    stage_id, _ = mgr.create(name="Stage")
+    bar_id, _ = mgr.create(name="Bar")
+    mgr.update(stage_id, virtual_ids=[left])
+    mgr.update(bar_id, virtual_ids=[right])
 
     with pytest.raises(InUse):
-        mgr.update("stage", virtual_ids=[free, right])
+        mgr.update(stage_id, virtual_ids=[free, right])
     with pytest.raises(NotFound):
-        mgr.update("stage", virtual_ids=[free, VirtualIdStr("ghost")])
-    assert mgr.get_or_raise("stage").virtual_ids == [left]
+        mgr.update(stage_id, virtual_ids=[free, VirtualIdStr("ghost")])
+    assert mgr.get_or_raise(stage_id).virtual_ids == [left]
     left_light.clear_color_override.assert_not_called()
 
-    assert mgr.update("stage", virtual_ids=[free, free]).virtual_ids == [free]
+    assert mgr.update(stage_id, virtual_ids=[free, free]).virtual_ids == [free]
     left_light.clear_color_override.assert_called_once()
 
 
@@ -474,8 +493,8 @@ def _stage_and_bar(mgr: VenueManager, ledfx: MagicMock) -> dict[str, MagicMock]:
     """The venue "stage" with the light "left", and "bar" with "right" and
     "far". Answers the lights, and one that is in no venue, by id."""
     lights = {v: _add_virtual(ledfx, v) for v in ("left", "right", "far", "free")}
-    mgr.create(name="Stage", rows=1, cols=2)
-    mgr.create(name="Bar", rows=1, cols=2)
+    add_venue(ledfx, "stage", "Stage", 1, 2)
+    add_venue(ledfx, "bar", "Bar", 1, 2)
     mgr.update("stage", virtual_ids=[VirtualIdStr("left")])
     mgr.update("bar", virtual_ids=[VirtualIdStr("right"), VirtualIdStr("far")])
     return lights
@@ -552,7 +571,7 @@ def test_a_venue_is_made_with_its_virtuals(mgr: VenueManager, ledfx: MagicMock) 
     assert venue.virtual_ids == ["free", "right"]
     assert mgr.get_or_raise(venue_id) == venue
     assert mgr.get_or_raise("bar").virtual_ids == ["far"]
-    assert _venue_events(ledfx) == [("bar", "changed"), ("new", "changed")]
+    assert _venue_events(ledfx) == [("bar", "changed"), (venue_id, "changed")]
     ledfx.config_store.request_save.assert_called_once_with()
     lights["right"].clear_color_override.assert_called_once_with()
     lights["free"].clear_color_override.assert_not_called()
@@ -574,53 +593,45 @@ def test_every_change_of_a_venue_fires_one_event(
 ) -> None:
     light = VirtualIdStr("light")
     _add_virtual(ledfx, light)
-    changed = [("stage", "changed")]
 
-    mgr.create(name="Stage", rows=1, cols=2)
+    stage_id, _ = mgr.create(name="Stage", rows=1, cols=2)
+    changed = [(stage_id, "changed")]
     assert _venue_events(ledfx) == changed
-    mgr.update("stage", name="Hall")
+    mgr.update(stage_id, name="Hall")
     assert _venue_events(ledfx) == changed
-    mgr.update("stage", name="Hall")
+    mgr.update(stage_id, name="Hall")
     assert _venue_events(ledfx) == []
-    mgr.add_virtual("stage", light)
+    mgr.add_virtual(stage_id, light)
     assert _venue_events(ledfx) == changed
-    mgr.activate_override("stage", 1)
+    mgr.activate_override(stage_id, 1)
     assert _venue_events(ledfx) == changed
-    mgr.activate_override("stage", 1)
+    mgr.activate_override(stage_id, 1)
     assert _venue_events(ledfx) == []
-    mgr.clear_override("stage")
+    mgr.clear_override(stage_id)
     assert _venue_events(ledfx) == changed
-    mgr.clear_override("stage")
+    mgr.clear_override(stage_id)
     assert _venue_events(ledfx) == []
     mgr.cleanup_virtual(light)
     assert _venue_events(ledfx) == changed
-    mgr.delete("stage")
-    assert _venue_events(ledfx) == [("stage", "removed")]
+    mgr.delete(stage_id)
+    assert _venue_events(ledfx) == [(stage_id, "removed")]
 
 
 def test_the_active_pad_is_the_one_pressed_last(mgr: VenueManager) -> None:
-    mgr.create(name="Stage", rows=1, cols=2)
-    assert mgr.active_pad("stage") is None
-    mgr.activate_override("stage", 0)
-    mgr.activate_override("stage", 1)
-    assert mgr.active_pad("stage") == 1
+    stage_id, _ = mgr.create(name="Stage", rows=1, cols=2)
+    assert mgr.active_pad(stage_id) is None
+    mgr.activate_override(stage_id, 0)
+    mgr.activate_override(stage_id, 1)
+    assert mgr.active_pad(stage_id) == 1
     # The lights keep the colour, so the pad is still on.
-    mgr.update("stage", color_pads=rainbow_pads(1, 1))
-    assert mgr.active_pad("stage") == 1
-    mgr.clear_override("stage")
-    assert mgr.active_pad("stage") is None
+    mgr.update(stage_id, color_pads=rainbow_pads(1, 1))
+    assert mgr.active_pad(stage_id) == 1
+    mgr.clear_override(stage_id)
+    assert mgr.active_pad(stage_id) is None
 
-    mgr.activate_override("stage", 0)
-    mgr.delete("stage")
-    mgr.create(name="Stage")
-    assert mgr.active_pad("stage") is None
-
-
-def test_an_id_from_a_long_name_leaves_room_for_a_number(mgr: VenueManager) -> None:
-    """v2 takes ids of at most 128 characters."""
-    ids = [mgr.create(name="a" * 200)[0] for _ in range(2)]
-    assert ids[0] != ids[1]
-    assert all(len(venue_id) <= 128 for venue_id in ids)
+    mgr.activate_override(stage_id, 0)
+    mgr.delete(stage_id)
+    assert mgr.active_pad(stage_id) is None
 
 
 def test_a_virtual_tells_when_its_override_changes(

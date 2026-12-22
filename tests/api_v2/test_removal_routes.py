@@ -19,7 +19,15 @@ from ledfx.nowplaying.service import NowPlayingService
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from ledfx.venues import VenueManager
-from tests.api_v2.virtuals_client import BIRD, Client, V, core_of, expect_problem
+from tests.api_v2.virtuals_client import (
+    BIRD,
+    IDS,
+    NO_VIRTUAL,
+    Client,
+    V,
+    core_of,
+    expect_problem,
+)
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -28,13 +36,29 @@ from tests.test_utilities.virtuals_core import (
 )
 
 S = "/api/v2/scenes"
+PARTY = "scn_party00000"
+MIRRORED = "scn_m1rr0red00"
+CALM = "scn_ca1m000000"
+NO_SCENE = "scn_n0svch0000"
+CORNER = "vrt_c0rner0000"
+BOTH = "vrt_b0th000000"
+ONLY_PARTY = "pls_0n1yparty0"
+EVENING = "pls_ev3n1ng000"
+QUIET = "pls_qv1et00000"
+EVERY_SCENE = "pls_every00000"
+STAGE = "ven_stage00000"
+BAR = "ven_bar0000000"
+MUSIC = "int_mvs1c00000"
+DESK = "int_desk000000"
+LIGHTING_DESK = "int_11ghts0000"
+SPARE = "int_spare00000"
 ON_BIRD = "dmx_b1rd000000"
 ON_STAGE = "dmx_stage00000"
 UNUSABLE = "dmx_br0ken0000"
 RAINBOW: dict[str, object] = {"type": "rainbow", "config": {}}
 SHOWS_BIRD: dict[str, object] = {
     "type": "radial",
-    "config": {"source_virtual": "dj bird"},
+    "config": {"source_virtual": IDS.bird},
 }
 NOTHING: dict[str, object] = {
     "device_ids": [],
@@ -60,45 +84,43 @@ def playlist(playlist_id: str, *scene_ids: str) -> Playlist:
 
 @pytest.fixture
 def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    for core in running_core(monkeypatch):
+    for core in running_core(monkeypatch, IDS):
         config = core.config
         config.scenes = {
-            "party": scene("Party", {"dj bird": RAINBOW, "matrix": RAINBOW}),
-            "mirrored": scene("Mirrored", {"matrix": SHOWS_BIRD}),
-            "calm": scene("Calm", {"matrix": RAINBOW}),
+            PARTY: scene("Party", {IDS.bird: RAINBOW, IDS.matrix: RAINBOW}),
+            MIRRORED: scene("Mirrored", {IDS.matrix: SHOWS_BIRD}),
+            CALM: scene("Calm", {IDS.matrix: RAINBOW}),
         }
         config.playlists = {
-            "only-party": playlist("only-party", "party", "party"),
-            "evening": playlist("evening", "calm", "party"),
-            "quiet": playlist("quiet", "calm"),
-            "every-scene": playlist("every-scene"),
+            ONLY_PARTY: playlist(ONLY_PARTY, PARTY, PARTY),
+            EVENING: playlist(EVENING, CALM, PARTY),
+            QUIET: playlist(QUIET, CALM),
+            EVERY_SCENE: playlist(EVERY_SCENE),
         }
         config.venues = {
-            "stage": Venue.model_validate(
-                {"name": "Stage", "virtual_ids": ["dj bird"]}
-            ),
-            "bar": Venue.model_validate({"name": "Bar", "virtual_ids": ["matrix"]}),
+            STAGE: Venue.model_validate({"name": "Stage", "virtual_ids": [IDS.bird]}),
+            BAR: Venue.model_validate({"name": "Bar", "virtual_ids": [IDS.matrix]}),
         }
         config.now_playing = NowPlayingConfig.model_validate(
             {
-                "gradient": {"virtual_ids": ["dj bird"]},
-                "album_art": {"virtual_ids": ["matrix", "dj bird"]},
-                "track_text": {"virtual_ids": ["matrix"]},
+                "gradient": {"virtual_ids": [IDS.bird]},
+                "album_art": {"virtual_ids": [IDS.matrix, IDS.bird]},
+                "track_text": {"virtual_ids": [IDS.matrix]},
             }
         )
-        party_filter = {"scene_id": "party"}
+        party_filter = {"scene_id": PARTY}
         config.integrations = [
             IntegrationEntry(
-                id="music",
+                id=MUSIC,
                 type="spotify",
                 config={"name": "Music"},
                 data={
-                    "party": {"song-1000": ["song", "Song", 1000]},
-                    "calm": {"song-2000": ["song", "Song", 2000]},
+                    PARTY: {"song-1000": ["song", "Song", 1000]},
+                    CALM: {"song-2000": ["song", "Song", 2000]},
                 },
             ),
             IntegrationEntry(
-                id="desk",
+                id=DESK,
                 type="qlc",
                 config={"name": "Desk"},
                 data=[
@@ -107,18 +129,18 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
                 ],
             ),
             IntegrationEntry(
-                id="lighting-desk",
+                id=LIGHTING_DESK,
                 type="dmx_input",
                 config={"name": "Lighting desk"},
                 data={
                     "mappings": [
-                        {"id": ON_BIRD, "type": "color", "virtual_id": "dj bird"},
-                        {"id": ON_STAGE, "type": "color", "venue_id": "stage"},
+                        {"id": ON_BIRD, "type": "color", "virtual_id": IDS.bird},
+                        {"id": ON_STAGE, "type": "color", "venue_id": STAGE},
                         {"id": UNUSABLE, "type": "color", "channels": "none"},
                     ]
                 },
             ),
-            IntegrationEntry(id="spare", type="spotify", config={"name": "Spare"}),
+            IntegrationEntry(id=SPARE, type="spotify", config={"name": "Spare"}),
         ]
         core.scenes = SceneManager(core)
         core.playlists = PlaylistManager(core)
@@ -158,32 +180,32 @@ def dumped(models: Mapping[str, BaseModel]) -> dict[str, object]:
 
 async def test_removing_a_virtual(v2_client: Client) -> None:
     core = core_of(v2_client)
-    core.virtuals.set_effect("matrix", "radial", cfg({"source_virtual": "dj bird"}))
+    core.virtuals.set_effect(IDS.matrix, "radial", cfg({"source_virtual": IDS.bird}))
     scenes, venues = dumped(core.config.scenes), dumped(core.config.venues)
 
     assert await removal_of(v2_client, BIRD) == {
         **NOTHING,
-        "virtual_ids": ["dj bird"],
-        "changed_virtual_ids": ["matrix"],
-        "scene_ids": ["party", "mirrored"],
-        "venue_ids": ["stage"],
+        "virtual_ids": [IDS.bird],
+        "changed_virtual_ids": [IDS.matrix],
+        "scene_ids": [PARTY, MIRRORED],
+        "venue_ids": [STAGE],
         "now_playing": ["gradient", "album_art"],
-        "dmx_mappings": [{"integration_id": "lighting-desk", "entry_ids": [ON_BIRD]}],
+        "dmx_mappings": [{"integration_id": LIGHTING_DESK, "entry_ids": [ON_BIRD]}],
     }
 
     await delete(v2_client, BIRD)
-    assert changed(scenes, core.config.scenes) == ["party", "mirrored"]
-    assert changed(venues, core.config.venues) == ["stage"]
-    matrix = core.virtuals.get("matrix").active_effect
+    assert changed(scenes, core.config.scenes) == [PARTY, MIRRORED]
+    assert changed(venues, core.config.venues) == [STAGE]
+    matrix = core.virtuals.get(IDS.matrix).active_effect
     assert (matrix.type, matrix.config.source_virtual) == ("radial", "")
     now_playing = core.config.now_playing
     assert (now_playing.gradient.virtual_ids, now_playing.gradient.enabled) == (
         [],
         False,
     )
-    assert now_playing.album_art.virtual_ids == ["matrix"]
-    assert now_playing.track_text.virtual_ids == ["matrix"]
-    mappings = core.integrations.get("lighting-desk").stored_mappings()
+    assert now_playing.album_art.virtual_ids == [IDS.matrix]
+    assert now_playing.track_text.virtual_ids == [IDS.matrix]
+    mappings = core.integrations.get(LIGHTING_DESK).stored_mappings()
     assert [mapping.id for mapping in mappings] == [ON_BIRD, ON_STAGE, UNUSABLE]
 
 
@@ -192,53 +214,56 @@ async def test_removing_a_virtual_that_a_temporary_effect_hides(
 ) -> None:
     """The effect that comes back afterwards names it. It isn't stored either."""
     core = core_of(v2_client)
-    shows_bird = cfg({"source_virtual": "dj bird"})
-    core.virtuals.set_effect("matrix", "radial", shows_bird, store=False)
-    core.virtuals.set_effect("matrix", "rainbow", cfg({}), fallback=60, store=False)
+    shows_bird = cfg({"source_virtual": IDS.bird})
+    core.virtuals.set_effect(IDS.matrix, "radial", shows_bird, store=False)
+    core.virtuals.set_effect(IDS.matrix, "rainbow", cfg({}), fallback=60, store=False)
 
     removal = await removal_of(v2_client, BIRD)
 
-    assert removal["changed_virtual_ids"] == ["matrix"]
+    assert removal["changed_virtual_ids"] == [IDS.matrix]
 
 
 async def test_settings_only_remembered_are_not_a_change(v2_client: Client) -> None:
     core = core_of(v2_client)
-    core.virtuals.set_effect("matrix", "radial", cfg({"source_virtual": "dj bird"}))
-    core.virtuals.set_effect("matrix", "rainbow", cfg({}))
+    core.virtuals.set_effect(IDS.matrix, "radial", cfg({"source_virtual": IDS.bird}))
+    core.virtuals.set_effect(IDS.matrix, "rainbow", cfg({}))
 
     assert (await removal_of(v2_client, BIRD))["changed_virtual_ids"] == []
 
 
 async def test_removing_a_virtual_that_nothing_names(v2_client: Client) -> None:
-    empty = await removal_of(v2_client, f"{V}/empty")
+    empty = await removal_of(v2_client, f"{V}/{IDS.empty}")
 
-    assert empty == {**NOTHING, "virtual_ids": ["empty"]}
+    assert empty == {**NOTHING, "virtual_ids": [IDS.empty]}
 
 
 async def test_removing_a_devices_own_virtual(v2_client: Client) -> None:
     """It takes the device with it, and the virtuals it leaves without pixels."""
     core = core_of(v2_client)
     # It goes too, so what its effect names doesn't matter.
-    shows_matrix = {"type": "radial", "config": {"source_virtual": "matrix"}}
-    corner: list[list[object]] = [["matrix", 0, 9, False]]
-    add_virtual(core, "corner", "Corner", corner, effect=shows_matrix)
-    both: list[list[object]] = [["matrix", 10, 19, False], ["strip", 0, 9, False]]
-    add_virtual(core, "both", "Both", both)
+    shows_matrix = {"type": "radial", "config": {"source_virtual": IDS.matrix}}
+    corner: list[list[object]] = [[IDS.matrix_device, 0, 9, False]]
+    add_virtual(core, CORNER, "Corner", corner, effect=shows_matrix)
+    both: list[list[object]] = [
+        [IDS.matrix_device, 10, 19, False],
+        [IDS.strip, 0, 9, False],
+    ]
+    add_virtual(core, BOTH, "Both", both)
 
-    removal = await removal_of(v2_client, f"{V}/matrix")
+    removal = await removal_of(v2_client, f"{V}/{IDS.matrix}")
 
     assert removal == {
         **NOTHING,
-        "device_ids": ["matrix"],
-        "virtual_ids": ["matrix", "corner"],
-        "shortened_virtual_ids": ["both"],
-        "scene_ids": ["party", "mirrored", "calm"],
-        "venue_ids": ["bar"],
+        "device_ids": [IDS.matrix_device],
+        "virtual_ids": [IDS.matrix, CORNER],
+        "shortened_virtual_ids": [BOTH],
+        "scene_ids": [PARTY, MIRRORED, CALM],
+        "venue_ids": [BAR],
         "now_playing": ["track_text", "album_art"],
     }
-    await delete(v2_client, f"{V}/matrix")
-    assert core.virtuals.ids() == ["dj bird", "mirror", "empty", "both"]
-    assert core.devices.ids() == ["strip"]
+    await delete(v2_client, f"{V}/{IDS.matrix}")
+    assert core.virtuals.ids() == [IDS.bird, IDS.mirror, IDS.empty, BOTH]
+    assert core.devices.ids() == [IDS.strip]
 
 
 # Scenes
@@ -247,43 +272,43 @@ async def test_removing_a_devices_own_virtual(v2_client: Client) -> None:
 async def test_removing_a_scene(v2_client: Client) -> None:
     core = core_of(v2_client)
     config = core.config
-    config.startup_scene_id = "party"
-    config.startup_playlist_id = "only-party"
-    config.silence_scene = SilenceSceneConfig(enabled=True, scene_id="party")
+    config.startup_scene_id = PARTY
+    config.startup_playlist_id = ONLY_PARTY
+    config.silence_scene = SilenceSceneConfig(enabled=True, scene_id=PARTY)
     playlists = dumped(config.playlists)
     listeners = await (
-        await v2_client.get("/api/v2/integrations/desk/listeners")
+        await v2_client.get(f"/api/v2/integrations/{DESK}/listeners")
     ).json()
     to_party, to_every_scene = (listener["id"] for listener in listeners)
 
-    assert await removal_of(v2_client, f"{S}/party") == {
-        "playlist_ids": ["only-party"],
-        "shortened_playlist_ids": ["evening"],
+    assert await removal_of(v2_client, f"{S}/{PARTY}") == {
+        "playlist_ids": [ONLY_PARTY],
+        "shortened_playlist_ids": [EVENING],
         "integrations": [
-            {"integration_id": "music", "entry_ids": ["song-1000"]},
-            {"integration_id": "desk", "entry_ids": [to_party]},
+            {"integration_id": MUSIC, "entry_ids": ["song-1000"]},
+            {"integration_id": DESK, "entry_ids": [to_party]},
         ],
         "startup_scene": True,
         "startup_playlist": True,
         "silence_scene": True,
     }
 
-    await delete(v2_client, f"{S}/party")
-    assert changed(playlists, config.playlists) == ["only-party", "evening"]
-    assert "only-party" not in config.playlists
+    await delete(v2_client, f"{S}/{PARTY}")
+    assert changed(playlists, config.playlists) == [ONLY_PARTY, EVENING]
+    assert ONLY_PARTY not in config.playlists
     assert (config.startup_scene_id, config.startup_playlist_id) == ("", "")
     assert (config.silence_scene.enabled, config.silence_scene.scene_id) == (
         False,
         None,
     )
-    left = await (await v2_client.get("/api/v2/integrations/desk/listeners")).json()
+    left = await (await v2_client.get(f"/api/v2/integrations/{DESK}/listeners")).json()
     assert [listener["id"] for listener in left] == [to_every_scene]
-    triggers = await v2_client.get("/api/v2/integrations/music/triggers")
+    triggers = await v2_client.get(f"/api/v2/integrations/{MUSIC}/triggers")
     assert [trigger["id"] for trigger in await triggers.json()] == ["song-2000"]
 
 
 async def test_removing_a_scene_that_nothing_uses(v2_client: Client) -> None:
-    assert await removal_of(v2_client, f"{S}/mirrored") == {
+    assert await removal_of(v2_client, f"{S}/{MIRRORED}") == {
         "playlist_ids": [],
         "shortened_playlist_ids": [],
         "integrations": [],
@@ -293,7 +318,7 @@ async def test_removing_a_scene_that_nothing_uses(v2_client: Client) -> None:
     }
 
 
-@pytest.mark.parametrize("path", [f"{V}/ghost", f"{S}/ghost"])
+@pytest.mark.parametrize("path", [f"{V}/{NO_VIRTUAL}", f"{S}/{NO_SCENE}"])
 async def test_an_unknown_one_is_a_404(v2_client: Client, path: str) -> None:
     await expect_problem(await v2_client.get(f"{path}/removal"), 404, "not-found")
 
@@ -302,4 +327,4 @@ async def test_safe_mode_still_answers(v2_client: Client) -> None:
     enter_safe_mode(core_of(v2_client))
 
     assert (await v2_client.get(f"{BIRD}/removal")).status == 200
-    assert (await v2_client.get(f"{S}/party/removal")).status == 200
+    assert (await v2_client.get(f"{S}/{PARTY}/removal")).status == 200

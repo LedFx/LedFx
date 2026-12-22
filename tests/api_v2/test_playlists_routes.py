@@ -19,8 +19,8 @@ from tests.test_utilities.virtuals_core import enter_safe_mode
 from tests.v1_golden.harness import build_app
 
 A = "/api/v2/playlists"
-EVENING = f"{A}/evening"
-ALL = f"{A}/all"
+EVENING = f"{A}/pls_ev3n1ng000"
+ALL = f"{A}/pls_a110000000"
 START = f"{EVENING}/start"
 PLAYER = "/api/v2/playlist-player"
 MINUTE = 60_000
@@ -28,13 +28,13 @@ NONE: list[str] = []
 STEADY = {"jitter": {"enabled": False, "factor_min": 1.0, "factor_max": 1.0}}
 
 EVENING_JSON = {
-    "id": "evening",
+    "id": "pls_ev3n1ng000",
     "name": "Evening",
     "image": "moon",
     "every_scene": False,
     "items": [
-        {"scene_id": "warm", "duration_ms": MINUTE},
-        {"scene_id": "calm", "duration_ms": None},
+        {"scene_id": "scn_warm000000", "duration_ms": MINUTE},
+        {"scene_id": "scn_ca1m000000", "duration_ms": None},
     ],
     "missing_scene_ids": NONE,
     "default_duration_ms": 2 * MINUTE,
@@ -66,8 +66,8 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
 
 @pytest.fixture
 async def v2_ledfx(clock: SimpleNamespace) -> AsyncIterator[MagicMock]:
-    """The scenes warm, calm and bright; "evening" plays the first two, and
-    "all" every scene."""
+    """The scenes warm, calm and bright; "Evening" plays the first two, and
+    "All" every scene."""
     evening = {
         key: value
         for key, value in EVENING_JSON.items()
@@ -77,13 +77,13 @@ async def v2_ledfx(clock: SimpleNamespace) -> AsyncIterator[MagicMock]:
         {
             "scenes": {
                 scene_id: {"name": scene_id, "virtuals": {}}
-                for scene_id in ("warm", "calm", "bright")
+                for scene_id in ("scn_warm000000", "scn_ca1m000000", "scn_br1ght0000")
             },
             "playlists": {
-                "evening": {**evening, "tags": ["kept"], "extra": 1},
-                "all": {"id": "all", "name": "All", "items": []},
+                "pls_ev3n1ng000": {**evening, "tags": ["kept"], "extra": 1},
+                "pls_a110000000": {"id": "pls_a110000000", "name": "All", "items": []},
             },
-            "startup_playlist_id": "evening",
+            "startup_playlist_id": "pls_ev3n1ng000",
         }
     )
     core.scenes = SceneManager(core)
@@ -108,7 +108,7 @@ async def send(
     return answer
 
 
-def stored(client: Client, playlist_id: str = "evening") -> Playlist:
+def stored(client: Client, playlist_id: str = "pls_ev3n1ng000") -> Playlist:
     playlist: Playlist = core_of(client).config.playlists[playlist_id]
     return playlist
 
@@ -126,7 +126,7 @@ async def test_read(v2_client: Client) -> None:
     assert await get(v2_client, EVENING) == EVENING_JSON
     listed = await (await v2_client.get(A)).json()
     assert listed == [EVENING_JSON, await get(v2_client, ALL)]
-    await expect_problem(await v2_client.get(f"{A}/nope"), 404, "not-found")
+    await expect_problem(await v2_client.get(f"{A}/pls_n0svch0000"), 404, "not-found")
 
 
 async def test_a_playlist_of_every_scene_says_so(v2_client: Client) -> None:
@@ -135,12 +135,15 @@ async def test_a_playlist_of_every_scene_says_so(v2_client: Client) -> None:
 
 
 async def test_a_scene_that_is_gone_is_named(v2_client: Client) -> None:
-    twice = [*EVENING_JSON["items"], {"scene_id": "calm", "duration_ms": MINUTE}]
+    twice = [
+        *EVENING_JSON["items"],
+        {"scene_id": "scn_ca1m000000", "duration_ms": MINUTE},
+    ]
     await send(v2_client, "PATCH", EVENING, {"items": twice})
-    core_of(v2_client).config.scenes.pop("calm")
+    core_of(v2_client).config.scenes.pop("scn_ca1m000000")
     playlist = await get(v2_client, EVENING)
     assert playlist["items"] == twice
-    assert playlist["missing_scene_ids"] == ["calm"]
+    assert playlist["missing_scene_ids"] == ["scn_ca1m000000"]
     assert playlist["every_scene"] is False
 
 
@@ -149,19 +152,23 @@ async def test_create(v2_client: Client) -> None:
         v2_client,
         "POST",
         A,
-        {"name": "Evening!", "items": [{"scene_id": "calm"}], "mode": "shuffle"},
+        {
+            "name": "Evening!",
+            "items": [{"scene_id": "scn_ca1m000000"}],
+            "mode": "shuffle",
+        },
         status=201,
     )
     assert made == {
         **EVENING_JSON,
-        "id": "evening-1",
+        "id": made["id"],
         "name": "Evening!",
         "image": "Wallpaper",
-        "items": [{"scene_id": "calm", "duration_ms": None}],
+        "items": [{"scene_id": "scn_ca1m000000", "duration_ms": None}],
         "default_duration_ms": 30_000,
         "mode": "shuffle",
     }
-    assert await get(v2_client, f"{A}/evening-1") == made
+    assert await get(v2_client, f"{A}/{made['id']}") == made
     core_of(v2_client).config_store.request_save.assert_called_once()
 
 
@@ -175,7 +182,7 @@ async def test_create_one_of_every_scene(
     assert (made["every_scene"], made["items"]) == (True, [])
 
 
-WARM = {"scene_id": "warm"}
+WARM = {"scene_id": "scn_warm000000"}
 GHOST = {"scene_id": "ghost"}
 
 
@@ -244,7 +251,7 @@ async def test_a_patch_changes_only_what_it_sends(v2_client: Client) -> None:
 
 async def test_what_is_read_can_be_sent_back(v2_client: Client) -> None:
     core = core_of(v2_client)
-    core.config.scenes.pop("calm")
+    core.config.scenes.pop("scn_ca1m000000")
     before = stored(v2_client)
     for path in (EVENING, ALL):
         playlist = await get(v2_client, path)
@@ -260,32 +267,34 @@ async def test_a_stored_value_beyond_the_bounds_may_stay(v2_client: Client) -> N
     core = core_of(v2_client)
     month = 30 * 24 * 60 * MINUTE
     v1_body = {
-        "id": "long",
         "name": "Long",
         "items": [WARM],
         "default_duration_ms": month,
         "timing": {"jitter": {"enabled": True, "factor_max": 500}, "extra": 1},
     }
-    await core.playlists.create_or_replace(v1_body)
+    long_id = (await core.playlists.create_or_replace(v1_body))["id"]
     changed = await send(
         v2_client,
         "PATCH",
-        f"{A}/long",
-        {"items": [{"scene_id": "calm"}], "timing": {"jitter": {"factor_min": 2}}},
+        f"{A}/{long_id}",
+        {
+            "items": [{"scene_id": "scn_ca1m000000"}],
+            "timing": {"jitter": {"factor_min": 2}},
+        },
     )
-    assert changed["items"] == [{"scene_id": "calm", "duration_ms": None}]
+    assert changed["items"] == [{"scene_id": "scn_ca1m000000", "duration_ms": None}]
     assert changed["default_duration_ms"] == month
     assert changed["timing"] == {
         "jitter": {"enabled": True, "factor_min": 2.0, "factor_max": 500.0}
     }
-    assert stored(v2_client, "long").timing.model_extra == {"extra": 1}
+    assert stored(v2_client, long_id).timing.model_extra == {"extra": 1}
 
 
 async def test_a_name_in_use_is_refused(v2_client: Client) -> None:
     for method, path in (("POST", A), ("PATCH", EVENING)):
         resp = await v2_client.request(method, path, json={"name": " all "})
         problem = await expect_problem(resp, 409, "conflict")
-        assert problem["in_use_by"] == {"kind": "playlist", "id": "all"}
+        assert problem["in_use_by"] == {"kind": "playlist", "id": "pls_a110000000"}
     assert stored(v2_client).name == "Evening"
 
 
@@ -293,7 +302,7 @@ async def test_delete(v2_client: Client) -> None:
     await send(v2_client, "POST", START)
     assert (await v2_client.delete(EVENING)).status == 204
     core = core_of(v2_client)
-    assert list(core.config.playlists) == ["all"]
+    assert list(core.config.playlists) == ["pls_a110000000"]
     assert core.config.startup_playlist_id == ""
     assert await get(v2_client, PLAYER) == NOTHING_PLAYS
     await expect_problem(await v2_client.delete(EVENING), 404, "not-found")
@@ -303,9 +312,9 @@ async def test_a_deleted_scene_never_makes_a_list_every_scene(
     v2_client: Client,
 ) -> None:
     core = core_of(v2_client)
-    await core.scenes.destroy("warm")
+    await core.scenes.destroy("scn_warm000000")
     assert (await get(v2_client, EVENING))["items"] == EVENING_JSON["items"][1:]
-    await core.scenes.destroy("calm")
+    await core.scenes.destroy("scn_ca1m000000")
     await expect_problem(await v2_client.get(EVENING), 404, "not-found")
 
 
@@ -313,13 +322,13 @@ async def test_start_plays_the_first_scene(
     v2_client: Client, clock: SimpleNamespace
 ) -> None:
     playing = {
-        "playlist_id": "evening",
+        "playlist_id": "pls_ev3n1ng000",
         "paused": False,
         "mode": "sequence",
         "timing": STEADY,
-        "scene_ids": ["warm", "calm"],
+        "scene_ids": ["scn_warm000000", "scn_ca1m000000"],
         "position": 0,
-        "scene_id": "warm",
+        "scene_id": "scn_warm000000",
         "duration_ms": MINUTE,
         "remaining_ms": MINUTE,
     }
@@ -368,18 +377,21 @@ async def test_resuming_shows_the_time_of_a_scene_that_begins(
     """The scene that was playing was removed during the pause."""
     await send(v2_client, "POST", START)
     await send(v2_client, "PATCH", PLAYER, {"paused": True})
-    await core_of(v2_client).scenes.destroy("warm")
+    await core_of(v2_client).scenes.destroy("scn_warm000000")
     resumed = await send(v2_client, "PATCH", PLAYER, {"paused": False})
-    assert (resumed["scene_id"], resumed["remaining_ms"]) == ("calm", 2 * MINUTE)
+    assert (resumed["scene_id"], resumed["remaining_ms"]) == (
+        "scn_ca1m000000",
+        2 * MINUTE,
+    )
 
 
 async def test_next_and_prev(v2_client: Client) -> None:
     await send(v2_client, "POST", START)
     second = await send(v2_client, "POST", f"{PLAYER}/next")
-    assert (second["position"], second["scene_id"]) == (1, "calm")
+    assert (second["position"], second["scene_id"]) == (1, "scn_ca1m000000")
     assert second["remaining_ms"] == 2 * MINUTE
     first = await send(v2_client, "POST", f"{PLAYER}/prev")
-    assert (first["position"], first["scene_id"]) == (0, "warm")
+    assert (first["position"], first["scene_id"]) == (0, "scn_warm000000")
 
 
 async def test_controls_with_nothing_playing(v2_client: Client) -> None:
@@ -433,13 +445,17 @@ async def test_the_timing_of_a_start_takes_the_place_of_the_playlists(
 
 async def test_what_has_no_scene_to_play_does_not_start(v2_client: Client) -> None:
     core = core_of(v2_client)
-    await expect_problem(await v2_client.post(f"{A}/nope/start"), 404, "not-found")
+    await expect_problem(
+        await v2_client.post(f"{A}/pls_n0svch0000/start"), 404, "not-found"
+    )
     await send(v2_client, "POST", f"{ALL}/start")
 
-    core.config.scenes = {"bright": core.config.scenes["bright"]}
+    core.config.scenes = {"scn_br1ght0000": core.config.scenes["scn_br1ght0000"]}
     problem = await expect_problem(await v2_client.post(START), 409, "conflict")
     assert problem["detail"] == "None of this playlist's scenes exist any more"
-    assert (await get(v2_client, PLAYER))["playlist_id"] == "all"  # it plays on
+    assert (await get(v2_client, PLAYER))[
+        "playlist_id"
+    ] == "pls_a110000000"  # it plays on
 
     core.config.scenes.clear()
     problem = await expect_problem(
@@ -459,27 +475,28 @@ async def test_a_new_playlist_gets_no_scene_that_was_deleted_as_it_waited(
     v2_client: Client,
 ) -> None:
     core = core_of(v2_client)
-    new = {"name": "New", "items": [{"scene_id": "bright"}]}
+    new = {"name": "New", "items": [{"scene_id": "scn_br1ght0000"}]}
     async with core.playlists._lock:
         creating = asyncio.create_task(v2_client.post(A, json=new))
         await waits_for_its_turn(core, 1)
-        deleting = asyncio.create_task(core.scenes.destroy("bright"))
+        deleting = asyncio.create_task(core.scenes.destroy("scn_br1ght0000"))
         await asyncio.sleep(0)
-        assert "bright" not in core.scenes.ids()
+        assert "scn_br1ght0000" not in core.scenes.ids()
 
     await expect_problem(await creating, 422, "validation")
     await deleting
-    assert "new" not in core.config.playlists
+    names = [playlist.name for playlist in core.config.playlists.values()]
+    assert "New" not in names
 
 
 async def test_a_playlist_that_lost_its_last_scene_as_it_waited_does_not_start(
     v2_client: Client,
 ) -> None:
     core = core_of(v2_client)
-    del core.config.scenes["calm"]
+    del core.config.scenes["scn_ca1m000000"]
     await send(v2_client, "POST", f"{ALL}/start")
     async with core.playlists._lock:
-        only_the_gone_one = {"items": [{"scene_id": "calm"}]}
+        only_the_gone_one = {"items": [{"scene_id": "scn_ca1m000000"}]}
         changing = asyncio.create_task(v2_client.patch(EVENING, json=only_the_gone_one))
         await waits_for_its_turn(core, 1)
         starting = asyncio.create_task(v2_client.post(START))
@@ -487,7 +504,9 @@ async def test_a_playlist_that_lost_its_last_scene_as_it_waited_does_not_start(
 
     assert (await changing).status == 200
     await expect_problem(await starting, 409, "conflict")
-    assert (await get(v2_client, PLAYER))["playlist_id"] == "all"  # it plays on
+    assert (await get(v2_client, PLAYER))[
+        "playlist_id"
+    ] == "pls_a110000000"  # it plays on
 
 
 async def test_a_change_counts_at_once(
@@ -495,10 +514,10 @@ async def test_a_change_counts_at_once(
 ) -> None:
     await send(v2_client, "POST", START)
     clock.now += 20
-    items = [{"scene_id": "bright"}, {**WARM, "duration_ms": 2 * MINUTE}]
+    items = [{"scene_id": "scn_br1ght0000"}, {**WARM, "duration_ms": 2 * MINUTE}]
     await send(v2_client, "PATCH", EVENING, {"items": items})
     player = await get(v2_client, PLAYER)
-    assert player["scene_ids"] == ["bright", "warm"]
+    assert player["scene_ids"] == ["scn_br1ght0000", "scn_warm000000"]
     assert (player["position"], player["remaining_ms"]) == (1, 100_000)
 
 
@@ -524,9 +543,9 @@ async def test_changes_and_starts_are_refused_in_safe_mode(v2_client: Client) ->
     for method, path, body in (
         ("POST", A, {"name": "New", "items": NONE}),
         ("PATCH", EVENING, {"items": NONE}),
-        ("PATCH", f"{A}/nope", {"name": "New"}),
-        ("DELETE", f"{A}/nope", None),
-        ("POST", f"{A}/nope/start", None),
+        ("PATCH", f"{A}/pls_n0svch0000", {"name": "New"}),
+        ("DELETE", f"{A}/pls_n0svch0000", None),
+        ("POST", f"{A}/pls_n0svch0000/start", None),
     ):
         resp = await v2_client.request(method, path, json=body)
         await expect_problem(resp, 409, "safe-mode")
@@ -540,8 +559,8 @@ async def test_a_change_is_told_once(v2_client: Client) -> None:
     await send(v2_client, "PATCH", EVENING, {"name": "Late"})
     assert (await v2_client.delete(ALL)).status == 204
     assert resource_changes(core) == [
-        ("playlist", "evening", "changed"),
-        ("playlist", "all", "removed"),
+        ("playlist", "pls_ev3n1ng000", "changed"),
+        ("playlist", "pls_a110000000", "removed"),
     ]
 
 

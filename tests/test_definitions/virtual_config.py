@@ -6,7 +6,7 @@ virtual_config_tests = {
     "cleanup_ci-test-device": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/virtuals/ci-test-jig",
+        api_endpoint="/api/virtuals/<virtual CI Test Jig>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],
@@ -40,7 +40,7 @@ virtual_config_tests = {
                         "pixel_count": 32,
                         "name": "test dummy",
                     },
-                    "id": "test-dummy",
+                    "id": "<device test dummy>",
                     "virtuals": [],
                 }
             },
@@ -74,7 +74,7 @@ virtual_config_tests = {
                         "pixel_count": 128,
                         "name": "test dummy 2",
                     },
-                    "id": "test-dummy-2",
+                    "id": "<device test dummy 2>",
                     "virtuals": [],
                 }
             },
@@ -83,7 +83,7 @@ virtual_config_tests = {
     "modify_dummy_device": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="PUT",
-        api_endpoint="/api/devices/test-dummy",
+        api_endpoint="/api/devices/<device test dummy>",
         expected_return_code=200,
         payload_to_send={
             "type": "dummy",
@@ -109,7 +109,7 @@ virtual_config_tests = {
             {"status": "success"},
             {
                 "devices": {
-                    "test-dummy": {
+                    "<device test dummy>": {
                         "config": {
                             "icon_name": "mdi:led-strip",
                             "center_offset": 0,
@@ -117,14 +117,14 @@ virtual_config_tests = {
                             "pixel_count": 64,
                             "name": "test dummy",
                         },
-                        "id": "test-dummy",
+                        "id": "<device test dummy>",
                         "type": "dummy",
                         "online": True,
                         "virtuals": [],
                         "active_virtuals": [],
-                        "own_virtual_id": "test-dummy",
+                        "own_virtual_id": "<virtual test dummy>",
                     },
-                    "test-dummy-2": {
+                    "<device test dummy 2>": {
                         "config": {
                             "icon_name": "mdi:led-strip",
                             "center_offset": 0,
@@ -132,12 +132,12 @@ virtual_config_tests = {
                             "pixel_count": 128,
                             "name": "test dummy 2",
                         },
-                        "id": "test-dummy-2",
+                        "id": "<device test dummy 2>",
                         "type": "dummy",
                         "online": True,
                         "virtuals": [],
                         "active_virtuals": [],
-                        "own_virtual_id": "test-dummy-2",
+                        "own_virtual_id": "<virtual test dummy 2>",
                     },
                 }
             },
@@ -186,7 +186,7 @@ virtual_config_tests = {
                         "rotate": 0,
                         "complex_segments": False,
                     },
-                    "id": "first-virt",
+                    "id": "<virtual first virt>",
                     "is_device": False,
                     "auto_generated": False,
                 }
@@ -199,7 +199,7 @@ virtual_config_tests = {
         api_endpoint="/api/virtuals",
         expected_return_code=200,
         payload_to_send={
-            "id": "first-virt",
+            "id": "<virtual first virt>",
             "config": {
                 "mapping": "span",
                 "grouping": 1,
@@ -237,7 +237,7 @@ virtual_config_tests = {
                         "rotate": 0,
                         "complex_segments": False,
                     },
-                    "id": "first-virt",
+                    "id": "<virtual first virt>",
                     "is_device": False,
                     "auto_generated": False,
                 }
@@ -247,23 +247,23 @@ virtual_config_tests = {
     "add_first_segment": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="POST",
-        api_endpoint="/api/virtuals/first-virt",
+        api_endpoint="/api/virtuals/<virtual first virt>",
         expected_return_code=200,
-        payload_to_send={"segments": [["test-dummy", 0, 60, False]]},
+        payload_to_send={"segments": [["<device test dummy>", 0, 60, False]]},
         expected_response_keys=["status"],
         expected_response_values=[
-            {"status": "success", "segments": [["test-dummy", 0, 60, False]]}
+            {"status": "success", "segments": [["<device test dummy>", 0, 60, False]]}
         ],
     ),
     "add_second_segment": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="POST",
-        api_endpoint="/api/virtuals/first-virt",
+        api_endpoint="/api/virtuals/<virtual first virt>",
         expected_return_code=200,
         payload_to_send={
             "segments": [
-                ["test-dummy", 0, 63, False],
-                ["test-dummy-2", 70, 127, False],
+                ["<device test dummy>", 0, 63, False],
+                ["<device test dummy 2>", 70, 127, False],
             ]
         },
         expected_response_keys=["status"],
@@ -271,8 +271,8 @@ virtual_config_tests = {
             {
                 "status": "success",
                 "segments": [
-                    ["test-dummy", 0, 63, False],
-                    ["test-dummy-2", 70, 127, False],
+                    ["<device test dummy>", 0, 63, False],
+                    ["<device test dummy 2>", 70, 127, False],
                 ],
             }
         ],
@@ -280,7 +280,7 @@ virtual_config_tests = {
     "delete_dummy_device": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/virtuals/test-dummy",
+        api_endpoint="/api/virtuals/<virtual test dummy>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],
@@ -296,7 +296,7 @@ virtual_config_tests = {
             {"status": "success"},
             {
                 "virtuals": {
-                    "test-dummy-2": {
+                    "<virtual test dummy 2>": {
                         "config": {
                             "name": "test dummy 2",
                             "icon_name": "mdi:led-strip",
@@ -313,11 +313,11 @@ virtual_config_tests = {
                             "rotate": 0,
                             "complex_segments": False,
                         },
-                        "id": "test-dummy-2",
-                        "is_device": "test-dummy-2",
+                        "id": "<virtual test dummy 2>",
+                        "is_device": "<device test dummy 2>",
                         "part_of": None,
                         "auto_generated": False,
-                        "segments": [["test-dummy-2", 0, 127, False]],
+                        "segments": [["<device test dummy 2>", 0, 127, False]],
                         "pixel_count": 128,
                         "active": False,
                         "streaming": False,
@@ -326,7 +326,7 @@ virtual_config_tests = {
                         "dmx_paused": False,
                         "effect": {},
                     },
-                    "first-virt": {
+                    "<virtual first virt>": {
                         "config": {
                             "mapping": "span",
                             "grouping": 1,
@@ -343,11 +343,11 @@ virtual_config_tests = {
                             "rotate": 0,
                             "complex_segments": False,
                         },
-                        "id": "first-virt",
+                        "id": "<virtual first virt>",
                         "is_device": False,
                         "part_of": None,
                         "auto_generated": False,
-                        "segments": [["test-dummy-2", 70, 127, False]],
+                        "segments": [["<device test dummy 2>", 70, 127, False]],
                         "pixel_count": 58,
                         "active": False,
                         "streaming": False,
@@ -363,7 +363,7 @@ virtual_config_tests = {
     "set_effect_to_virtual": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="POST",
-        api_endpoint="/api/virtuals/test-dummy-2/effects",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/effects",
         expected_return_code=200,
         payload_to_send={"type": "rainbow"},
         expected_response_keys=["status", "effect"],
@@ -375,7 +375,7 @@ virtual_config_tests = {
     "modify_effect_to_virtual": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="PUT",
-        api_endpoint="/api/virtuals/test-dummy-2/effects",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/effects",
         expected_return_code=200,
         payload_to_send={
             "type": "rainbow",
@@ -390,7 +390,7 @@ virtual_config_tests = {
     "delete_effect_from_virtual": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/virtuals/test-dummy-2/effects",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/effects",
         expected_return_code=200,
         payload_to_send={},
         expected_response_keys=["status", "effect"],
@@ -401,7 +401,7 @@ virtual_config_tests = {
     "set_effect_to_last_active": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="PUT",
-        api_endpoint="/api/virtuals/test-dummy-2",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>",
         expected_return_code=200,
         payload_to_send={"active": True},
         expected_response_keys=["status", "active"],
@@ -410,7 +410,7 @@ virtual_config_tests = {
     "check_effect_is_last_effect": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="GET",
-        api_endpoint="/api/virtuals/test-dummy-2/effects",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/effects",
         expected_return_code=200,
         payload_to_send={},
         expected_response_keys=["effect"],
@@ -441,7 +441,7 @@ virtual_config_tests = {
     "delete_effect_from_virtual_again": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/virtuals/test-dummy-2/effects",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/effects",
         expected_return_code=200,
         payload_to_send={},
         expected_response_keys=["status", "effect"],
@@ -454,7 +454,7 @@ virtual_config_tests = {
     "set_effect_to_last_active_again": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="PUT",
-        api_endpoint="/api/virtuals/test-dummy-2",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>",
         expected_return_code=200,
         payload_to_send={"active": True},
         expected_response_keys=["status", "active"],
@@ -463,7 +463,7 @@ virtual_config_tests = {
     "check_effect_is_last_effect_again": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="GET",
-        api_endpoint="/api/virtuals/test-dummy-2/effects",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/effects",
         expected_return_code=200,
         payload_to_send={},
         expected_response_keys=["effect"],
@@ -494,7 +494,7 @@ virtual_config_tests = {
     "delete_effect_from_effects_from_virtual": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="POST",
-        api_endpoint="/api/virtuals/test-dummy-2/effects/delete",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/effects/delete",
         expected_return_code=200,
         payload_to_send={"type": "rainbow"},
         expected_response_keys=["status"],
@@ -505,7 +505,7 @@ virtual_config_tests = {
     "set_preset_effect_to_virtual": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="PUT",
-        api_endpoint="/api/virtuals/test-dummy-2/presets",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/presets",
         expected_return_code=200,
         payload_to_send={
             "category": "ledfx_presets",
@@ -521,7 +521,7 @@ virtual_config_tests = {
     "set_user_preset_to_current": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="POST",
-        api_endpoint="/api/virtuals/test-dummy-2/presets",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/presets",
         expected_return_code=200,
         payload_to_send={"name": "cheap-trick"},
         expected_response_keys=["status", "preset"],
@@ -533,12 +533,12 @@ virtual_config_tests = {
     "set_user_preset_effect_to_virtual": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="PUT",
-        api_endpoint="/api/virtuals/test-dummy-2/presets",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/presets",
         expected_return_code=200,
         payload_to_send={
             "category": "user_presets",
             "effect_id": "rainbow",
-            "preset_id": "cheap-trick",
+            "preset_id": "<preset cheap-trick>",
         },
         expected_response_keys=["status", "effect"],
         expected_response_values=[
@@ -574,7 +574,7 @@ virtual_config_tests = {
                         "pixel_count": 32,
                         "name": "test dummy",
                     },
-                    "id": "test-dummy",
+                    "id": "<device test dummy>",
                     "virtuals": [],
                 }
             },
@@ -608,7 +608,7 @@ virtual_config_tests = {
                         "pixel_count": 32,
                         "name": "test dummy 3",
                     },
-                    "id": "test-dummy-3",
+                    "id": "<device test dummy 3>",
                     "virtuals": [],
                 }
             },
@@ -617,7 +617,7 @@ virtual_config_tests = {
     "set_effect_to_virtual_again": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="POST",
-        api_endpoint="/api/virtuals/test-dummy-2/effects",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/effects",
         expected_return_code=200,
         payload_to_send={"type": "rainbow"},
         expected_response_keys=["status", "effect"],
@@ -629,11 +629,11 @@ virtual_config_tests = {
     "copy_effects_to_virtuals": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="PUT",
-        api_endpoint="/api/virtuals_tools/test-dummy-2",
+        api_endpoint="/api/virtuals_tools/<virtual test dummy 2>",
         expected_return_code=200,
         payload_to_send={
             "tool": "copy",
-            "target": ["test-dummy", "test-dummy-3"],
+            "target": ["<virtual test dummy>", "<virtual test dummy 3>"],
         },
         expected_response_keys=["status", "tool"],
         expected_response_values=[
@@ -644,7 +644,7 @@ virtual_config_tests = {
     "get_effect_for_dummy_1": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="GET",
-        api_endpoint="/api/virtuals/test-dummy/effects",
+        api_endpoint="/api/virtuals/<virtual test dummy>/effects",
         expected_return_code=200,
         payload_to_send={},
         expected_response_keys=["effect"],
@@ -675,7 +675,7 @@ virtual_config_tests = {
     "get_effect_for_dummy_2": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="GET",
-        api_endpoint="/api/virtuals/test-dummy-2/effects",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/effects",
         expected_return_code=200,
         payload_to_send={},
         expected_response_keys=["effect"],
@@ -706,7 +706,7 @@ virtual_config_tests = {
     "get_effect_for_dummy_3": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="GET",
-        api_endpoint="/api/virtuals/test-dummy-3/effects",
+        api_endpoint="/api/virtuals/<virtual test dummy 3>/effects",
         expected_return_code=200,
         payload_to_send={},
         expected_response_keys=["effect"],
@@ -737,7 +737,7 @@ virtual_config_tests = {
     "cleanup_dummy_device": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/virtuals/test-dummy",
+        api_endpoint="/api/virtuals/<virtual test dummy>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],
@@ -746,7 +746,7 @@ virtual_config_tests = {
     "cleanup_dummy_device_2": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/virtuals/test-dummy-2",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],
@@ -755,7 +755,7 @@ virtual_config_tests = {
     "cleanup_dummy_device_3": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/virtuals/test-dummy-3",
+        api_endpoint="/api/virtuals/<virtual test dummy 3>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],

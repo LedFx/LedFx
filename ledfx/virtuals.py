@@ -6,7 +6,7 @@ from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from functools import cached_property
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -69,7 +69,7 @@ from ledfx.events import (
     VirtualRemovedEvent,
     VirtualUpdateEvent,
 )
-from ledfx.ids import IdKind, is_id
+from ledfx.ids import IdKind, is_id, new_id
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
 from ledfx.names import (
     NAME_IN_BODY,
@@ -89,23 +89,13 @@ from ledfx.temporary_effects import (
 from ledfx.transitions import Transitions
 from ledfx.utils import (
     GAP,
-    MAX_ID_LENGTH,
     Teleplot,
     fps_to_sleep_interval,
-    generate_id,
     get_icon_name,
-    is_gap_device,
     pixel_range_problem,
 )
 
-if TYPE_CHECKING:
-    from ledfx.devices import DeviceManager
-
 _LOGGER = logging.getLogger(__name__)
-
-# The ids of the v2 collection paths /virtuals/oneshot and /virtuals/force-color,
-# which win over /virtuals/{virtual_id}: add() refuses them.
-RESERVED_IDS = frozenset({"oneshot", "force-color"})
 
 # The most pixels a virtual's gaps may take together in a request: a matrix
 # of 512 x 512. No device bounds a gap, and the effect draws its pixels too.
@@ -205,15 +195,10 @@ def unknown_device(device_id: str) -> str:
     return f"Unknown device: {device_id}"
 
 
-def is_gap(devices: "DeviceManager", device_id: str) -> bool:
+def is_gap(device_id: str) -> bool:
     """Whether a segment with this device id is a gap: pixels of the effect
-    that go to no device. Its id is GAP, or "gap-<virtual id>" as the 2.1.9
-    and 2.2.0 frontends send it, with or without the dummy device they make.
-    Any other device that has such an id is a device."""
-    device = devices.get(device_id)
-    if device is not None:
-        return is_gap_device(device)
-    return device_id == GAP or device_id.startswith("gap-")
+    that go to no device."""
+    return device_id == GAP
 
 
 def segment_problem(
@@ -223,7 +208,7 @@ def segment_problem(
     or None. Gaps (see is_gap) are exempt from the checks unless exempt_gaps
     is False (a highlight lights real pixels). The one rule behind the strict
     request checks (segments, highlight) and the load path's repair."""
-    if exempt_gaps and is_gap(devices, device_id):
+    if exempt_gaps and is_gap(device_id):
         return None
     device = devices.get(device_id)
     if device is None:
@@ -407,9 +392,9 @@ class Virtual:
         # Group segments by device for batch adding
         segments_by_device = {}
         for device_id, start_pixel, end_pixel, _invert in segments:
-            # A gap lights nothing, so there is no device to activate.
+            # A gap has no device to activate.
             device = self._ledfx.devices.get(device_id)
-            if device is None or is_gap_device(device):
+            if device is None:
                 continue
             if device_id not in segments_by_device:
                 segments_by_device[device_id] = []
@@ -611,7 +596,7 @@ class Virtual:
         widths = [
             end - start + 1
             for device_id, start, end, _ in self._segments
-            if not is_gap(self._ledfx.devices, device_id)
+            if not is_gap(device_id)
         ]
         return len(widths) >= AT_ONCE_FROM_SEGMENTS and sum(
             widths
@@ -641,7 +626,7 @@ class Virtual:
 
             # Skip gaps - they are placeholders for empty space
             # But still advance virtual_offset to consume those pixels from the virtual's buffer
-            if is_gap(self._ledfx.devices, device_id):
+            if is_gap(device_id):
                 virtual_offset += segment_width
                 continue
 
@@ -686,7 +671,7 @@ class Virtual:
                 ),
             }
 
-        # Filter out devices that don't exist (like gap-mapping)
+        # Filter out devices that don't exist
         device_remap = {
             device_id: remap
             for device_id, remap in device_remap.items()
@@ -1721,7 +1706,7 @@ class Virtual:
 
             # Skip gaps - they are placeholders for empty space
             # But still advance data_start to consume those pixels from the virtual's buffer
-            if is_gap(self._ledfx.devices, device_id):
+            if is_gap(device_id):
                 data_start += segment_width
                 continue
 
@@ -1755,8 +1740,7 @@ class Virtual:
         return [
             self._ledfx.devices.get(device_id)
             for device_id in {segment[0] for segment in self._segments}
-            if not is_gap(self._ledfx.devices, device_id)
-            and self._ledfx.devices.get(device_id) is not None
+            if not is_gap(device_id) and self._ledfx.devices.get(device_id) is not None
         ]
 
     @cached_property
@@ -1773,7 +1757,7 @@ class Virtual:
         pixel_count, so the count doesn't change when the device comes back."""
         ranges_by_device: dict[str, list[tuple[int, int]]] = {}
         for device_id, start, end, _invert in self._segments:
-            if not is_gap(self._ledfx.devices, device_id):
+            if not is_gap(device_id):
                 ranges_by_device.setdefault(device_id, []).append((start, end))
         count = 0
         for ranges in ranges_by_device.values():
@@ -1789,7 +1773,7 @@ class Virtual:
         if self._config.mapping == "span":
             total = 0
             for device_id, start_pixel, end_pixel, invert in self._segments:
-                # Include ALL pixels, even gap devices
+                # Include ALL pixels, even those of gaps
                 # Gap pixels are rendered but not displayed - they create empty space in the layout
                 total += end_pixel - start_pixel + 1
             return total
@@ -2209,6 +2193,9 @@ class VirtualManager:
         assert_loop_thread(self._ledfx.loop)
         for entry in config:
             _LOGGER.debug("Loading virtual from config: %s", entry.id)
+            if entry.id in self._virtuals:
+                _LOGGER.warning("Left out a second virtual with the id %s", entry.id)
+                continue
             new_virtual = self._ledfx.virtuals.create(
                 id=entry.id,
                 config=entry.config,
@@ -2299,11 +2286,12 @@ class VirtualManager:
                 slot,
             )
 
-    def create(self, id=None, *args, **kwargs):
-        """Creates a virtual"""
+    def create(self, id: str, *args, **kwargs):
+        """Creates a virtual. Raises ValueError when there is one with this
+        id."""
         assert_loop_thread(self._ledfx.loop)
-
-        id = self._free_id(str(id))
+        if id in self._virtuals:
+            raise ValueError(f"There is a virtual {id} already")
 
         # Create the new virtual and validate the schema.
         _config = kwargs.pop("config", None)
@@ -2469,21 +2457,19 @@ class VirtualManager:
         return virtual
 
     def add(self, config: VirtualConfig, segments: Sequence[Segment] = ()) -> Virtual:
-        """Create a virtual (id from its name, made unique) and store it.
+        """Create a virtual with a new id, and store it.
 
         Raises Invalid (loc body.config.<field>) for a frequency range with
-        min >= max or a rotate with one row, Invalid (loc body.config.name)
-        when the name gives a reserved id (RESERVED_IDS), and Conflict (loc
+        min >= max or a rotate with one row, and Conflict (loc
         body.config.name) when another virtual has the name (check_name);
         for segments, Invalid like set_segments. Nothing is created then."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         self._check_config(config, None)
         self._check_segments(segments)
-        wanted_id = self._id_from_name(config.name)
         self.check_name(config.name)
         virtual = self.create(
-            id=wanted_id,
+            id=new_id(IdKind.VIRTUAL, self._virtuals),
             config=config,
             is_device=False,
             ledfx=self._ledfx,
@@ -2516,18 +2502,17 @@ class VirtualManager:
         of the user's: it does not go with a device, as the original may. It is
         in no scene and no venue, and its DMX input is not paused.
 
-        Raises NotFound, Invalid (loc body.name) when the name is blank or
-        gives a reserved id, and Conflict (loc body.name) when it is taken
-        (check_name). Nothing is created then."""
+        Raises NotFound, Invalid (loc body.name) when the name is blank, and
+        Conflict (loc body.name) when it is taken (check_name). Nothing is
+        created then."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         original = self.get_or_raise(virtual_id)
-        wanted_id = self._id_from_name(name, loc=NAME_IN_BODY)
         self.check_name(name, loc=NAME_IN_BODY)
         stored = original.entry
         assert stored is not None
         entry = VirtualEntry(
-            id=self._free_id(wanted_id),
+            id=new_id(IdKind.VIRTUAL, self._virtuals),
             config=replace_model(stored.config, name=name),
             segments=stored.segments,
             active=False,
@@ -2538,29 +2523,6 @@ class VirtualManager:
         self._ledfx.config_store.add_virtual(entry)
         self.create_from_config([entry], pause_all=self._paused)
         return self.get_or_raise(VirtualIdStr(entry.id))
-
-    def _id_from_name(
-        self, name: str, *, loc: tuple[str | int, ...] = NAME_IN_CONFIG
-    ) -> str:
-        """The id a new virtual called name wants. Invalid when it is reserved."""
-        wanted_id = generate_id(name)[:MAX_ID_LENGTH]
-        if wanted_id in RESERVED_IDS:
-            raise Invalid(
-                f"The id '{wanted_id}' is reserved; give the virtual another name",
-                loc=loc,
-            )
-        return wanted_id
-
-    def _free_id(self, wanted_id: str) -> str:
-        """wanted_id, with a number after it if a virtual has it. It stays
-        within MAX_ID_LENGTH, so it can be addressed."""
-        free_id = wanted_id
-        number = 1
-        while free_id in self._virtuals:
-            suffix = f"-{number}"
-            free_id = f"{wanted_id[: MAX_ID_LENGTH - len(suffix)]}{suffix}"
-            number += 1
-        return free_id
 
     def add_missing_own_virtuals(self) -> None:
         """Give each device that has no own virtual one, as an add does, with
@@ -2583,7 +2545,7 @@ class VirtualManager:
         devices_without = [
             device
             for device in self._ledfx.devices.values()
-            if device.id not in devices_with_one and not is_gap_device(device)
+            if device.id not in devices_with_one
         ]
         if not devices_without:
             return
@@ -2654,7 +2616,7 @@ class VirtualManager:
         else:
             rows = getattr(device.config, "rows", 1)
         virtual = self.create(
-            id=generate_id(device.name)[:MAX_ID_LENGTH],
+            id=new_id(IdKind.VIRTUAL, self._virtuals),
             config={
                 # An add has refused a name that a virtual has; a device in
                 # config.json may have one.
@@ -2707,7 +2669,7 @@ class VirtualManager:
         if icon_name == "wled" and sub_virtual.icon_name is not None:
             icon_name = sub_virtual.icon_name
         virtual = self.create(
-            id=generate_id(name)[:MAX_ID_LENGTH],
+            id=new_id(IdKind.VIRTUAL, self._virtuals),
             config={
                 "name": name,
                 "icon_name": icon_name,
@@ -2989,8 +2951,7 @@ class VirtualManager:
     def fit_to_device(self, device_id: DeviceIdStr) -> None:
         """Fit the virtuals on a device to its config, as a reload would. The
         DeviceGeometryChangedEvent listener calls this after the device is
-        added (virtuals may have segments on it from when it was missing) or
-        its config changes.
+        added or its config changes.
 
         The device's own virtual reads its refresh rate again. One that spanned
         the whole device still does; one that a user laid out otherwise keeps
@@ -2998,9 +2959,10 @@ class VirtualManager:
         past the device's end are clamped to it (Virtual.update_segments); a
         running virtual the clamp would put on another running virtual's pixels
         pauses. Each active virtual on the device registers its segments again,
-        as the device may be new or have rebuilt its output: at once, so that
-        the next virtual is checked against them. Saves when segments changed; like the device's own
-        config change it runs in safe mode, where the save is not written.
+        as the device may have rebuilt its output: at once, so that the next
+        virtual is checked against them. Saves when segments changed; like the
+        device's own config change it runs in safe mode, where the save is
+        not written.
         Does nothing for a device removed meanwhile.
 
         It reads the device's pixel count when it runs: the event that asked
@@ -3021,9 +2983,8 @@ class VirtualManager:
                     segments_changed = True
                 virtual.invalidate_cached_props()
             elif self._uses_device(virtual, device.id):
-                # The device may be new, and missing until now.
+                # The refresh rate is the lowest of its devices'.
                 virtual.invalidate_cached_props()
-                virtual._compile_device_remap()
                 # Clamped once, for both the overlap check and the refit, so
                 # each clamp is logged once.
                 clamped_segments = [
@@ -3062,9 +3023,7 @@ class VirtualManager:
             for segment in own.segments
             if segment[0] != device.id or segment[1] <= last
         ]
-        lights_something = any(
-            not is_gap(self._ledfx.devices, segment.device_id) for segment in fitting
-        )
+        lights_something = any(not is_gap(segment.device_id) for segment in fitting)
         if len(fitting) < len(own.segments) and not lights_something:
             return [Segment(device.id, 0, last, False)]
         return fitting
@@ -3518,7 +3477,7 @@ class VirtualManager:
             if list(segment) in may_stay:
                 may_stay.remove(list(segment))
                 problem = None
-            if is_gap(devices, segment.device_id):
+            if is_gap(segment.device_id):
                 gap_pixels += segment.end - segment.start + 1
                 if segment.start > segment.end:
                     problem = "start", "start must not be after end"
@@ -4488,12 +4447,11 @@ class VirtualManager:
         self, segments: Sequence[Segment]
     ) -> list[tuple[Device, list[tuple[int, int]]]]:
         """Each device segments name, with their (start, end) pixel ranges
-        on it. Leaves out a device that is gone and a gap device, which is
-        a placeholder, not hardware."""
+        on it. Leaves out gaps, and a device that is gone."""
         ranges_on_hardware: list[tuple[Device, list[tuple[int, int]]]] = []
         for device_id, pixel_ranges in self._pixel_ranges_by_device(segments).items():
             device = self._ledfx.devices.get(device_id)
-            if device is None or is_gap_device(device):
+            if device is None:
                 continue
             ranges_on_hardware.append((device, pixel_ranges))
         return ranges_on_hardware

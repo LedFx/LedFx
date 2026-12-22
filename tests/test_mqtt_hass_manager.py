@@ -336,17 +336,38 @@ def test_a_system_preset_is_applied(ledfx: MagicMock, integration: MQTT_HASS) ->
     assert bird.entry.effect.config["blur"] == 7.7
 
 
-def test_a_user_preset_is_applied(ledfx: MagicMock, integration: MQTT_HASS) -> None:
+# Home Assistant sends back what the light's effect list offered, and an
+# automation may hold the id.
+@pytest.mark.parametrize("chosen", ["Mine", "pst_7k2m9x4qwe"])
+def test_a_user_preset_is_applied(
+    ledfx: MagicMock, integration: MQTT_HASS, chosen: str
+) -> None:
     ledfx.config.user_presets["rainbow"] = {
-        "mine": Preset(name="mine", config={"blur": 3.3, "speed": 2.2})
+        "pst_7k2m9x4qwe": Preset(name="Mine", config={"blur": 3.3, "speed": 2.2})
     }
     send(integration, "dj bird", {"state": "on", "effect": "rainbow"})
 
-    send(integration, "dj bird", {"state": "on", "effect": "mine"})
+    send(integration, "dj bird", {"state": "on", "effect": chosen})
 
     bird = ledfx.virtuals.get_or_raise(BIRD)
     assert bird.active_effect.config.blur == 3.3
     assert bird.active_effect.config.speed == 2.2
+
+
+def test_home_assistant_offers_user_presets_by_name(
+    ledfx: MagicMock, integration: MQTT_HASS
+) -> None:
+    ledfx.config.user_presets["rainbow"] = {
+        "pst_7k2m9x4qwe": Preset(name="Mine", config={})
+    }
+    client = MagicMock()
+    command = json.dumps({"state": "on", "effect": "rainbow"}).encode()
+    integration._handle_message(client, mqtt_message("ha/light/dj bird/set", command))
+
+    announced = json.loads(client.publish.call_args.args[1])
+    assert announced["effect_list"][0] == "back"
+    assert "cascade" in announced["effect_list"]
+    assert announced["effect_list"][-1] == "Mine"
 
 
 def test_reset_restores_the_running_effects_defaults(

@@ -28,7 +28,6 @@ from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import EffectEntry
 from ledfx.configuration.plugin import PluginConfig
 from tests.test_utilities.virtuals_core import (
-    FakeDevice,
     enter_safe_mode,
     running_core,
 )
@@ -81,7 +80,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("GET", V, None),
         ("PUT", V, None),
         ("PATCH", V, None),
-        # The ids of the v2 collection paths /virtuals/oneshot and /force-color.
+        # The v2 collection paths /virtuals/oneshot and /force-color.
         ("POST", V, {"config": {"name": "oneshot"}}),
         ("POST", V, {"config": {"name": "Force Color"}}),
     ],
@@ -113,7 +112,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("DELETE", f"{V}/matrix", None),
         ("GET", V, None),
     ],
-    # A gap names no device. The bundled frontend sends "gap-<virtual id>".
+    # A gap names no device. Clients up to 2.2.0 send "gap-<virtual id>".
     "gaps": [
         (
             "POST",
@@ -132,7 +131,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("POST", BIRD, {"segments": [["strip", 30, 10, False]]}),
         ("POST", BIRD, {"segments": [["strip", -5, 10, True]]}),
         ("POST", BIRD, {"segments": [["strip", 60, 70, False]]}),
-        ("POST", BIRD, {"segments": [["gap-1", 0, 500, False]]}),
+        ("POST", BIRD, {"segments": [["gap", 0, 500, False]]}),
         ("POST", BIRD, {"segments": "strip"}),
         ("POST", BIRD, {"segments": {"device": "strip"}}),
         ("POST", BIRD, {"segments": [5]}),
@@ -515,13 +514,13 @@ SCENARIOS: dict[str, list[Step]] = {
             {"action": "apply_global", "background_color": [-1, 0, 0]},
         ),
     ],
-    # Highlight on a registered gap device is range-checked like any device.
+    # A gap has no pixels to light.
     "highlight_gap": [
         ("PUT", f"{V}_tools/dj%20bird", {"tool": "calibration", "mode": "on"}),
         (
             "PUT",
             f"{V}_tools/dj%20bird",
-            {"tool": "highlight", "device": "gap-1", "start": 0, "stop": 99},
+            {"tool": "highlight", "device": "gap", "start": 0, "stop": 99},
         ),
     ],
     # Highlight ranges the manager no longer accepts, and unknown ids in bulk.
@@ -821,10 +820,8 @@ SCENARIOS: dict[str, list[Step]] = {
         ],
         ("POST", f"{V}_tools", {"tool": "oneshot", "hold": 60000}),
     ],
-    # A generated id is cut to 128 characters (a longer one cannot be addressed
-    # in v2).
+    # A name may be longer than 128 characters, and "!" makes it another one.
     "long_names": [
-        # Each pair are two names that give one id ("!" is dropped from it).
         ("POST", V, {"config": {"name": "a" * 130}}),
         ("POST", V, {"config": {"name": "a" * 130 + "!"}}),
         ("POST", V, {"config": {"name": "b" * 128}}),
@@ -888,10 +885,6 @@ async def test_v1_virtuals_family_is_unchanged(
     if name == "start_effect_active":
         # GET /api/config dumps every key in set order: keep only the virtuals.
         monkeypatch.setattr("ledfx.api.config.CONFIG_KEYS", frozenset({"virtuals"}))
-    if name == "highlight_gap":
-        gap = FakeDevice(ledfx, "gap-1", 10)
-        gap.type = "dummy"
-        ledfx.devices._objects["gap-1"] = gap
     if name == "oneshot_cap":
         monkeypatch.setattr("ledfx.virtuals.MAX_ONESHOTS_PER_VIRTUAL", 2)
     if name == "effect_typing":

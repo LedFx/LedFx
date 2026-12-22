@@ -39,12 +39,12 @@ async def test_events_include_timing_fields(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "evt1",
         "name": "Evt1",
         "items": [{"scene_id": "s1", "duration_ms": 700}],
     }
-    await manager.create_or_replace(playlist)
-    await manager.start("evt1")
+    created = await manager.create_or_replace(playlist)
+    playlist_id = created["id"]
+    await manager.start(playlist_id)
     await asyncio.sleep(0.05)
 
     # ensure we recorded events and that at least one has effective_duration_ms
@@ -64,9 +64,8 @@ async def test_recovery_checkpoint_preserves_playlist_position_and_order(
 ):
     core = DummyCoreWithEvents(str(tmp_path))
     manager = PlaylistManager(core)
-    await manager.create_or_replace(
+    created = await manager.create_or_replace(
         {
-            "id": "recovery",
             "name": "Recovery",
             "items": [
                 {"scene_id": f"scene-{index}", "duration_ms": 10000}
@@ -75,18 +74,19 @@ async def test_recovery_checkpoint_preserves_playlist_position_and_order(
             "mode": "shuffle",
         }
     )
-    await manager.start("recovery")
+    playlist_id = created["id"]
+    await manager.start(playlist_id)
     await asyncio.sleep(0.02)
     checkpoint = manager.recovery_checkpoint()
     await manager.pause()
 
     assert checkpoint["active"] is True
-    assert checkpoint["playlist_id"] == "recovery"
+    assert checkpoint["playlist_id"] == playlist_id
     assert len(checkpoint["order"]) == 4
     assert checkpoint["remaining_ms"] is not None
     assert await manager.restore_checkpoint(checkpoint)
     state = await manager.get_state()
-    assert state["active_playlist"] == "recovery"
+    assert state["active_playlist"] == playlist_id
     assert state["index"] == checkpoint["index"]
     assert state["order"] == checkpoint["order"]
     await manager.stop()
@@ -98,16 +98,16 @@ async def test_delete_emits_stopped_event(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "del1",
         "name": "Del1",
         "items": [{"scene_id": "x", "duration_ms": 1000}],
     }
-    await manager.create_or_replace(playlist)
-    await manager.start("del1")
+    created = await manager.create_or_replace(playlist)
+    playlist_id = created["id"]
+    await manager.start(playlist_id)
     await asyncio.sleep(0.01)
 
     # delete should stop and fire a stopped event
-    await manager.delete("del1")
+    await manager.delete(playlist_id)
     await asyncio.sleep(0.01)
     fired_types = [getattr(e, "event_type", None) for e in core.events.fired]
     assert "playlist_stopped" in fired_types
@@ -168,14 +168,15 @@ async def test_empty_playlist_resolves_to_all_scenes(tmp_path):
     }
     manager = PlaylistManager(core)
 
-    await manager.create_or_replace({"id": "empty", "name": "Empty", "items": []})
-    ok = await manager.start("empty")
+    created = await manager.create_or_replace({"name": "Empty", "items": []})
+    playlist_id = created["id"]
+    ok = await manager.start(playlist_id)
     # Should succeed because empty list resolves to all scenes
     assert ok is True
 
     # Verify runtime items were populated with all scene IDs
     state = await manager.get_state()
-    assert state.get("active_playlist") == "empty"
+    assert state.get("active_playlist") == playlist_id
 
     await manager.stop()
 
@@ -188,8 +189,9 @@ async def test_empty_playlist_fails_when_no_scenes(tmp_path):
     core.config.scenes.clear()
     manager = PlaylistManager(core)
 
-    await manager.create_or_replace({"id": "empty", "name": "Empty", "items": []})
-    ok = await manager.start("empty")
+    created = await manager.create_or_replace({"name": "Empty", "items": []})
+    playlist_id = created["id"]
+    ok = await manager.start(playlist_id)
     # Should fail because no scenes to resolve to
     assert ok is False
 
@@ -200,13 +202,13 @@ async def test_jitter_bounds(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "j1",
         "name": "J1",
         "items": [{"scene_id": "s", "duration_ms": 1000}],
         "timing": {"jitter": {"enabled": True, "factor_min": 0.5, "factor_max": 2.0}},
     }
-    await manager.create_or_replace(playlist)
-    await manager.start("j1")
+    created = await manager.create_or_replace(playlist)
+    playlist_id = created["id"]
+    await manager.start(playlist_id)
     await asyncio.sleep(0.05)
     state = await manager.get_state()
     eff = state.get("effective_duration_ms")
@@ -229,20 +231,20 @@ async def test_empty_playlist_get_state_returns_scenes(tmp_path):
     manager = PlaylistManager(core)
 
     # Create empty playlist in sequence mode
-    await manager.create_or_replace(
+    created = await manager.create_or_replace(
         {
-            "id": "empty-seq",
             "name": "Empty Sequence",
             "items": [],
             "mode": "sequence",
         }
     )
-    ok = await manager.start("empty-seq")
+    playlist_id = created["id"]
+    ok = await manager.start(playlist_id)
     assert ok is True
 
     # Get state and verify scenes are included
     state = await manager.get_state()
-    assert state.get("active_playlist") == "empty-seq"
+    assert state.get("active_playlist") == playlist_id
     assert state.get("mode") == "sequence"
 
     # Should have scenes list with all scene IDs

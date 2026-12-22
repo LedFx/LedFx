@@ -14,7 +14,7 @@ from tests.test_definitions.proof_of_life import proof_of_life_tests
 from tests.test_definitions.virtual_config import virtual_config_tests
 from tests.test_definitions.virtual_fallback import virtual_fallback_tests
 from tests.test_utilities.consts import SERVER_PATH
-from tests.test_utilities.test_utils import HTTPSession
+from tests.test_utilities.test_utils import HTTPSession, IdsByName
 
 
 @pytest.fixture
@@ -55,8 +55,9 @@ for group_name, group in test_groups:
 @pytest.mark.parametrize("group_name,test_name,case", test_cases)
 def test_api(group_name, test_name, case, http_session):
     # Run the test case
-    url = f"http://{SERVER_PATH}{case.api_endpoint}"
-    payload = case.payload_to_send if case.payload_to_send else None
+    ids = IdsByName(SERVER_PATH)
+    url = ids.in_text(f"http://{SERVER_PATH}{case.api_endpoint}")
+    payload = ids.in_json(case.payload_to_send) if case.payload_to_send else None
     response = HTTPSession.send_test_api_request(
         self=http_session,
         url=url,
@@ -73,10 +74,12 @@ def test_api(group_name, test_name, case, http_session):
         assert not missing_keys, f"Missing expected keys in response: {missing_keys}"
     if case.expected_response_values:
         response_dict = response.json()
+        ids = IdsByName(SERVER_PATH)
         for expected_dict in case.expected_response_values:
-            for key, value in expected_dict.items():
+            for key, value in ids.in_json(expected_dict).items():
                 if key in response_dict and isinstance(response_dict[key], dict):
                     try:
+                        assert isinstance(value, dict)
                         assert value.items() <= response_dict[key].items()
                     except AssertionError as exc:
                         error_detail = find_first_error(value, response_dict[key])

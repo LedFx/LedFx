@@ -17,12 +17,12 @@
       "/api/virtuals_tools/dj%20bird",
       {
         "tool": "highlight",
-        "device": "gap-1",
+        "device": "gap",
         "start": 0,
         "stop": 99
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"highlight error: start and end must be less than 10\"}}"
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"highlight error: Device gap not found\"}}"
   }
 ]

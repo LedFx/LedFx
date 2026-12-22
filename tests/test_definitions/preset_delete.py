@@ -22,7 +22,7 @@ preset_delete_tests = {
     "set_effect_for_preset_test": APITestCase(
         execution_order=2,
         method="POST",
-        api_endpoint="/api/virtuals/preset-test-device/effects",
+        api_endpoint="/api/virtuals/<virtual preset-test-device>/effects",
         expected_return_code=200,
         payload_to_send={
             "type": "rainbow",
@@ -34,7 +34,7 @@ preset_delete_tests = {
     "create_user_preset_for_delete": APITestCase(
         execution_order=3,
         method="POST",
-        api_endpoint="/api/virtuals/preset-test-device/presets",
+        api_endpoint="/api/virtuals/<virtual preset-test-device>/presets",
         expected_return_code=200,
         payload_to_send={
             "name": "test-preset-to-delete",
@@ -46,7 +46,7 @@ preset_delete_tests = {
     "delete_user_preset_restful_success": APITestCase(
         execution_order=4,
         method="DELETE",
-        api_endpoint="/api/effects/rainbow/presets/test-preset-to-delete",
+        api_endpoint="/api/effects/rainbow/presets/<preset test-preset-to-delete>",
         expected_return_code=200,
         expected_response_keys=["status"],
         expected_response_values=[{"status": "success"}],
@@ -70,7 +70,7 @@ preset_delete_tests = {
     "cleanup_test_device": APITestCase(
         execution_order=7,
         method="DELETE",
-        api_endpoint="/api/devices/preset-test-device",
+        api_endpoint="/api/devices/<device preset-test-device>",
         expected_return_code=200,
         expected_response_keys=["status"],
         expected_response_values=[{"status": "success"}],

@@ -13413,13 +13413,6 @@
       "severity": "error"
     },
     {
-      "column": 49,
-      "path": "tests/playlist/test_playlists.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_create_generates_id_when_missing` is missing an annotation for parameter `tmp_path`",
-      "severity": "error"
-    },
-    {
       "column": 50,
       "path": "tests/playlist/test_playlists.py",
       "name": "implicit-any-parameter",
@@ -15909,20 +15902,6 @@
       "path": "tests/test_audio_device_persistence.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_delay_only_update_keeps_selected_device` is missing an annotation for parameter `mock_resolve`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "tests/test_gap_devices.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `device_id`",
-      "severity": "error"
-    },
-    {
-      "column": 35,
-      "path": "tests/test_gap_devices.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `device_type`",
       "severity": "error"
     },
     {

@@ -28,10 +28,10 @@ import ledfx.integrations.mqtt_hass as hass_module
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.errors import NotFound
 from ledfx.events import Event
+from ledfx.ids import IdKind, new_id
 from ledfx.integrations import IntegrationManager, Status
 from ledfx.integrations.mqtt import MQTT, MqttClient
 from ledfx.integrations.mqtt_hass import MQTT_HASS
-from ledfx.utils import generate_id
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.mqtt_message import mqtt_message
 from tests.test_utilities.virtuals_core import add_virtual, install_virtuals
@@ -210,8 +210,7 @@ class Managed:
     off: deletion and activation go through the manager, as the API's do."""
 
     def __init__(self, kind: str, listeners: ListenerCount) -> None:
-        # The id the API gives an integration of this name.
-        self.id = generate_id(kind)
+        self.id = new_id(IdKind.INTEGRATION, taken=())
         core = fake_ledfx(
             {
                 "integrations": [
@@ -922,9 +921,7 @@ async def test_a_reactivation_does_not_stop_the_deletions_own_connection() -> No
 
 
 async def test_an_integration_added_during_a_deletion_keeps_its_entry() -> None:
-    """The deleted integration's id is free once remove() starts: one added
-    with the same name meanwhile takes it, and must keep its stored entry
-    when the deletion's clean-up finishes."""
+    """One with the same name, as a user who starts again would add."""
     managed = Managed("mqtt_hass", ListenerCount())
     client = await managed.activate()
     await _paho_reports_a_connection(managed.integration, client)
@@ -937,7 +934,7 @@ async def test_an_integration_added_during_a_deletion_keeps_its_entry() -> None:
     _report_connection(managed.integration, cleanup_client)
     await removing
 
-    assert replacement.id == managed.id
-    assert managed.manager.get(managed.id) is replacement
+    assert managed.manager.get(managed.id) is None
+    assert managed.manager.get(replacement.id) is replacement
     stored = [entry.id for entry in managed.core.config.integrations]
-    assert stored == [managed.id]
+    assert stored == [replacement.id]

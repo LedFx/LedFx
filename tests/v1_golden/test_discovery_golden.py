@@ -8,6 +8,7 @@ with:
 """
 
 import asyncio
+import copy
 import socket
 from collections.abc import AsyncIterator
 from dataclasses import replace
@@ -19,6 +20,8 @@ import pytest
 import ledfx.utils
 from ledfx import mdns_manager
 from ledfx.api.find_devices import FindDevicesEndpoint
+from ledfx.configuration.models import DeviceEntry
+from ledfx.ids import IdKind, is_id
 from ledfx.mdns_manager import WLEDHost, ZeroConfRunner
 from ledfx.utils import WLED
 from tests.test_utilities.device_context import context_of_core
@@ -92,13 +95,23 @@ async def core(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
         await fake.zeroconf.async_close()
 
 
-async def devices_stored(core: MagicMock, count: int) -> list[object]:
+def device_name(entry: DeviceEntry) -> str:
+    return str(entry.config["name"])
+
+
+async def devices_stored(core: MagicMock, count: int) -> list[DeviceEntry]:
     """The stored device entries, by name, once there are count of them."""
     async with asyncio.timeout(5):
         while len(core.config.devices) < count:
             await asyncio.sleep(0.01)
-    entries = sorted(core.config.devices, key=lambda entry: entry.id)
-    return [entry.model_dump(mode="json") for entry in entries]
+    return sorted(copy.deepcopy(core.config.devices), key=device_name)
+
+
+def without_id(entry: DeviceEntry) -> dict[str, object]:
+    """entry as a golden shows it. WLEDs found together are added in no fixed
+    order, so which of them gets which id differs from run to run."""
+    assert is_id(IdKind.DEVICE, entry.id)
+    return entry.model_dump(mode="json", exclude={"id"})
 
 
 async def replay_find(core: MagicMock, steps: list[Step]) -> list[object]:
@@ -108,7 +121,8 @@ async def replay_find(core: MagicMock, steps: list[Step]) -> list[object]:
 @pytest.mark.parametrize("name", sorted(SCENARIOS))
 async def test_v1_find_devices_is_unchanged(name: str, core: MagicMock) -> None:
     records = await replay_find(core, SCENARIOS[name])
-    records.append({"stored": await devices_stored(core, 2)})
+    stored = await devices_stored(core, 2)
+    records.append({"stored": [without_id(entry) for entry in stored]})
     check("discovery", name, records)
 
 

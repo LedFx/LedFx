@@ -40,7 +40,6 @@ async def test_start_and_advance(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "p1",
         "name": "P1",
         "items": [
             {"scene_id": "s1", "duration_ms": 600},
@@ -48,8 +47,9 @@ async def test_start_and_advance(tmp_path):
         ],
     }
 
-    await manager.create_or_replace(playlist)
-    ok = await manager.start("p1")
+    created = await manager.create_or_replace(playlist)
+    playlist_id = created["id"]
+    ok = await manager.start(playlist_id)
     assert ok
 
     # allow runner to activate first item and advance
@@ -71,13 +71,13 @@ async def test_pause_resume(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "p2",
         "name": "P2",
         "items": [{"scene_id": "sA", "duration_ms": 600}],
     }
 
-    await manager.create_or_replace(playlist)
-    await manager.start("p2")
+    created = await manager.create_or_replace(playlist)
+    playlist_id = created["id"]
+    await manager.start(playlist_id)
     await asyncio.sleep(0.1)
     await manager.pause()
     # capture current activation count

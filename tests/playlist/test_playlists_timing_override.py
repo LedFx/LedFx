@@ -40,21 +40,21 @@ async def test_runtime_timing_override_applies(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "rt1",
         "name": "RT1",
         "items": [{"scene_id": "s", "duration_ms": 1000}],
         # configured timing disabled — we'll provide runtime override
         "timing": {"jitter": {"enabled": False}},
     }
 
-    await manager.create_or_replace(playlist)
+    created = await manager.create_or_replace(playlist)
+    playlist_id = created["id"]
 
     # deterministic sampling
     random.seed(1)
     timing_override = {
         "jitter": {"enabled": True, "factor_min": 1.2, "factor_max": 1.5}
     }
-    await manager.start("rt1", timing=timing_override)
+    await manager.start(playlist_id, timing=timing_override)
     await asyncio.sleep(0.05)
     state = await manager.get_state()
     eff = state.get("effective_duration_ms")
@@ -70,19 +70,19 @@ async def test_runtime_timing_override_preserved_across_pause_resume(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "rt2",
         "name": "RT2",
         "items": [{"scene_id": "sX", "duration_ms": 1000}],
     }
 
-    await manager.create_or_replace(playlist)
+    created = await manager.create_or_replace(playlist)
+    playlist_id = created["id"]
 
     # deterministic sampling
     random.seed(7)
     timing_override = {
         "jitter": {"enabled": True, "factor_min": 1.0, "factor_max": 1.7}
     }
-    await manager.start("rt2", timing=timing_override)
+    await manager.start(playlist_id, timing=timing_override)
     await asyncio.sleep(0.05)
 
     state_before = await manager.get_state()
@@ -111,15 +111,15 @@ async def test_configured_timing_used_when_no_override(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "rt3",
         "name": "RT3",
         "items": [{"scene_id": "sY", "duration_ms": 1000}],
         "timing": {"jitter": {"enabled": True, "factor_min": 0.8, "factor_max": 1.2}},
     }
 
-    await manager.create_or_replace(playlist)
+    created = await manager.create_or_replace(playlist)
+    playlist_id = created["id"]
     random.seed(3)
-    await manager.start("rt3")
+    await manager.start(playlist_id)
     await asyncio.sleep(0.05)
     state = await manager.get_state()
     eff = state.get("effective_duration_ms")

@@ -203,7 +203,7 @@ def test_what_a_client_sends_is_closed_and_bounded(document: Document) -> None:
             if schema.get("type") == "integer":
                 assert {"minimum", "maximum"} <= set(schema)
             if schema.get("type") == "string" and not {"const", "enum"} & set(schema):
-                assert "maxLength" in schema
+                assert {"maxLength", "pattern"} & set(schema)
 
 
 def test_what_ledfx_sends_is_open(document: Document) -> None:

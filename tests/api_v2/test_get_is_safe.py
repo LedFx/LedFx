@@ -54,18 +54,18 @@ load_plugin_registries()
 
 # Path parameter name -> the id of a resource _seed() creates.
 PATH_PARAM_FIXTURES: dict[str, str] = {
-    "virtual_id": "dj bird",
+    "virtual_id": "vrt_djb1rd0000",
     "device_id": "dev_str1p00000",
     "kind": "effect",
     "type": "rainbow",
     "job_id": "00000000-0000-4000-8000-000000000001",
     "effect_type": "rainbow",
     "preset_id": "reset",
-    "scene_id": "party",
-    "playlist_id": "evening",
+    "scene_id": "scn_party00000",
+    "playlist_id": "pls_ev3n1ng000",
     "server_id": "kitchen",
-    "venue_id": "stage",
-    "integration_id": "broker",
+    "venue_id": "ven_stage00000",
+    "integration_id": "int_br0ker0000",
     # Built in, so they need no seeding.
     "color_id": LEDFX_COLOR_IDS["red"],
     "gradient_id": LEDFX_GRADIENT_IDS["Rainbow"],
@@ -73,13 +73,13 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
 }
 # Routes that only one type of integration has, and the id of one.
 _INTEGRATION_WITH: dict[str, str] = {
-    "/integrations/{integration_id}/triggers": "music",
-    "/integrations/{integration_id}/listeners": "desk",
-    "/integrations/{integration_id}/event-types": "desk",
-    "/integrations/{integration_id}/widgets": "desk",
-    "/integrations/{integration_id}/mappings": "lights",
-    "/integrations/{integration_id}/mappings/{mapping_id}": "lights",
-    "/integrations/{integration_id}/dmx": "lights",
+    "/integrations/{integration_id}/triggers": "int_mvs1c00000",
+    "/integrations/{integration_id}/listeners": "int_desk000000",
+    "/integrations/{integration_id}/event-types": "int_desk000000",
+    "/integrations/{integration_id}/widgets": "int_desk000000",
+    "/integrations/{integration_id}/mappings": "int_11ghts0000",
+    "/integrations/{integration_id}/mappings/{mapping_id}": "int_11ghts0000",
+    "/integrations/{integration_id}/dmx": "int_11ghts0000",
 }
 
 # The value of each query parameter that a route can't do without.
@@ -142,7 +142,7 @@ def _fill_path(path: str) -> str:
 
 def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     """Create the resources PATH_PARAM_FIXTURES names."""
-    # A real VirtualManager over the fake core. "dj bird" has an effect
+    # A real VirtualManager over the fake core. Its virtual has an effect
     # history and a stored effect whose plugin is gone, so nothing runs.
     core = app[LEDFX_KEY]
     assert isinstance(core, MagicMock)
@@ -159,12 +159,12 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     core.devices = DeviceManager(core, context_of_core(core))
     core.devices.create_from_config(core.config.devices)
     core.config.integrations = [
-        IntegrationEntry(id="broker", type="mqtt", config={"name": "Broker"}),
+        IntegrationEntry(id="int_br0ker0000", type="mqtt", config={"name": "Broker"}),
         IntegrationEntry(id="gone", type="gone", config={"name": "Gone"}),
-        IntegrationEntry(id="music", type="spotify", config={"name": "Music"}),
-        IntegrationEntry(id="desk", type="qlc", config={"name": "Desk"}),
+        IntegrationEntry(id="int_mvs1c00000", type="spotify", config={"name": "Music"}),
+        IntegrationEntry(id="int_desk000000", type="qlc", config={"name": "Desk"}),
         IntegrationEntry(
-            id="lights",
+            id="int_11ghts0000",
             type="dmx_input",
             config={"name": "Lights"},
             data={"mappings": [{"type": "trigger", "id": "dmx_0123456789"}]},
@@ -173,12 +173,12 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     core.integrations = IntegrationManager(core)
     core.integrations.create_from_config(core.config.integrations)
     # A connection to QLC+, which has no widgets.
-    desk = core.integrations.get("desk")
+    desk = core.integrations.get("int_desk000000")
     assert isinstance(desk, QLC)
     desk._client = MagicMock(read_console=AsyncMock(return_value=[]))
     add_virtual(
         core,
-        "dj bird",
+        "vrt_djb1rd0000",
         "dj bird",
         [["dev_str1p00000", 0, 49, False]],
         effect={"type": "gone", "config": {"x": 1}},
@@ -187,14 +187,14 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
             "gone": {"type": "gone", "config": {"x": 1}},
         },
     )
-    core.config.venues = {"stage": Venue(name="Stage")}
+    core.config.venues = {"ven_stage00000": Venue(name="Stage")}
     core.venues = VenueManager(core)
     rainbow = {"type": "rainbow", "preset": "reset"}
-    party = {"name": "Party", "virtuals": {"dj bird": rainbow}}
-    core.config.scenes = {"party": Scene.model_validate(party)}
+    party = {"name": "Party", "virtuals": {"vrt_djb1rd0000": rainbow}}
+    core.config.scenes = {"scn_party00000": Scene.model_validate(party)}
     core.scenes = SceneManager(core)
     core.config.playlists = {
-        "evening": Playlist(id="evening", name="Evening", items=[])
+        "pls_ev3n1ng000": Playlist(id="pls_ev3n1ng000", name="Evening", items=[])
     }
     core.playlists = PlaylistManager(core)
     monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)

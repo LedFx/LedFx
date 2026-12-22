@@ -1,6 +1,9 @@
+import json
 import os
+import re
 import tempfile
 import time
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Literal
 
@@ -29,6 +32,10 @@ class APITestCase:
     """
     Represents a test case for the test runner.
 
+    LedFx chooses the ids, so a case can't name one. Where it needs the id of
+    what an earlier case made, it has "<device NAME>", "<virtual NAME>" or
+    "<preset NAME>": see IdsByName.
+
     Attributes:
         execution_order (int): The order in which the test case should be executed. This order is within the test type/grouping, not the overall order of the tests.
         method (str): The HTTP method to be used for the API request.
@@ -48,6 +55,43 @@ class APITestCase:
     expected_response_keys: list[str] = None
     expected_response_values: list[dict[str, object]] | None = None
     sleep_after_test: float = 0
+
+
+class IdsByName:
+    """The ids of the devices, virtuals and user presets that a running LedFx
+    has now, to put in the place of "<device NAME>" and so on."""
+
+    def __init__(self, server: str) -> None:
+        config = requests.get(f"http://{server}/api/config", timeout=10).json()
+        self._ids: dict[str, str] = {}
+        for device in config["devices"]:
+            self._ids[f"<device {device['config']['name']}>"] = device["id"]
+        for virtual in config["virtuals"]:
+            self._ids[f"<virtual {virtual['config']['name']}>"] = virtual["id"]
+        for presets in config["user_presets"].values():
+            for preset_id, preset in presets.items():
+                self._ids[f"<preset {preset['name']}>"] = preset_id
+
+    def in_text(self, text: str) -> str:
+        return re.sub("<[a-z]+ [^>]+>", self._id_of, text)
+
+    def in_json(self, values: dict[str, object]) -> dict[str, object]:
+        """A copy of values, with the ids in their places at any depth."""
+        with_ids: dict[str, object] = json.loads(self.in_text(json.dumps(values)))
+        return with_ids
+
+    def _id_of(self, place: re.Match[str]) -> str:
+        return self._ids[place.group()]
+
+
+def delete_virtuals(server: str, names: Collection[str]) -> None:
+    """Delete the virtuals with these names, and the devices whose own ones
+    they are. A name that no virtual has is fine."""
+    url = f"http://{server}/api/virtuals"
+    virtuals = requests.get(url, timeout=10).json()["virtuals"]
+    for virtual_id, virtual in virtuals.items():
+        if virtual["config"]["name"] in names:
+            requests.delete(f"{url}/{virtual_id}", timeout=10)
 
 
 class HTTPSession:

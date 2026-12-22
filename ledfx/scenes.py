@@ -24,6 +24,7 @@ from ledfx.events import (
     SceneDeletedEvent,
     SceneNamesChangedEvent,
 )
+from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.names import (
     NAME_IN_BODY,
@@ -32,7 +33,7 @@ from ledfx.names import (
     is_same_name,
     name_and_id,
 )
-from ledfx.utils import generate_default_config, generate_id
+from ledfx.utils import generate_default_config
 
 if TYPE_CHECKING:
     from ledfx.virtuals import Virtual
@@ -130,9 +131,7 @@ class SceneManager:
         self._ledfx.config_store.request_save()
 
     def create(self, scene: Scene) -> str:
-        """Store a new scene and save. It never replaces one: its id is made
-        from its name ("my-scene"), numbered past the ids already taken
-        ("my-scene-1", "my-scene-2", ...). Returns the id.
+        """Store a new scene under a new id, and save. Returns the id.
 
         Raises Invalid when the name is blank, and Conflict when another
         scene has it, ignoring case and surrounding spaces; nothing is
@@ -140,12 +139,7 @@ class SceneManager:
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         self._check_name(scene.name)
-        name_id = generate_id(scene.name)
-        scene_id = name_id
-        copy_number = 1
-        while scene_id in self._scenes:
-            scene_id = f"{name_id}-{copy_number}"
-            copy_number += 1
+        scene_id = new_id(IdKind.SCENE, self._scenes)
         self._scenes[scene_id] = scene
         self.save_to_config()
         self._ledfx.events.fire_event(SceneNamesChangedEvent())

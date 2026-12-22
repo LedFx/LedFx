@@ -21,12 +21,13 @@ import logging
 import threading
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import numpy as np
 import pytest
 
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import Segment, VirtualEntry
 from ledfx.configuration.store import ConfigStore
 from ledfx.errors import Invalid
@@ -290,13 +291,6 @@ def _stop_virtuals_after_each_test():
     _managers_made.clear()
 
 
-@pytest.fixture(autouse=True)
-def _mock_is_gap_device():
-    """Gap devices should return False for our test devices."""
-    with patch("ledfx.virtuals.is_gap_device", return_value=False):
-        yield
-
-
 # ---------------------------------------------------------------------------
 # Test 1: Device deletion destroys user-created virtual with zero segments
 # ---------------------------------------------------------------------------
@@ -424,7 +418,9 @@ class TestActiveSurvivesRestart:
             **extra,
         }
         (tmp_path / "config.json").write_text(
-            json.dumps({"schema_version": 2, "virtuals": [virtual]})
+            json.dumps(
+                {"schema_version": CURRENT_SCHEMA_VERSION, "virtuals": [virtual]}
+            )
         )
         assert ConfigStore.load(str(tmp_path)).save_now()
         saved = json.loads((tmp_path / "config.json").read_text())

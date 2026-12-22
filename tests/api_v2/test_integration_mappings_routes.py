@@ -15,21 +15,21 @@ from ledfx.configuration.models import IntegrationEntry
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.dmx_input import DMXInput, FixtureSettings
 from ledfx.venues import VenueManager
-from tests.api_v2.virtuals_client import Client, core_of, expect_problem, told
-from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
+from tests.api_v2.virtuals_client import IDS, Client, core_of, expect_problem, told
+from tests.test_utilities.virtuals_core import add_venue, enter_safe_mode, running_core
 
-URL = "/api/v2/integrations/desk/mappings"
+URL = "/api/v2/integrations/int_desk000000/mappings"
 WASH: dict[str, object] = {
     "name": "Wash",
     "type": "fixture",
     "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4},
-    "virtual_id": "dj bird",
+    "virtual_id": IDS.bird,
 }
 BUTTON: dict[str, object] = {
     "name": "Button",
     "type": "trigger",
     "channels": [5],
-    "venue_id": "stage",
+    "venue_id": "ven_stage00000",
     "pad_index": 1,
 }
 # As v1 stores it: LedFx can't use it, and the editor's own key stays.
@@ -40,17 +40,19 @@ UNKNOWN = "dmx_0000000000"
 @pytest.fixture
 def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     """The DMX input "desk" has a wash on "dj bird" and a mapping that v1 stored
-    and LedFx can't use. The venue "stage" has two pads, and "music" is a
+    and LedFx can't use. The venue "Stage" has two pads, and "Music" is a
     Spotify integration."""
-    for core in running_core(monkeypatch):
+    for core in running_core(monkeypatch, IDS):
         core.venues = VenueManager(core)
-        core.venues.create("Stage", rows=1, cols=2)
-        core.venues.add_virtual("stage", VirtualIdStr("dj bird"))
+        add_venue(core, "ven_stage00000", "Stage", 1, 2)
+        core.venues.add_virtual("ven_stage00000", VirtualIdStr(IDS.bird))
         core.config.integrations += [
             IntegrationEntry(
-                id="desk", type="dmx_input", data={"mappings": [WASH, BROKEN]}
+                id="int_desk000000", type="dmx_input", data={"mappings": [WASH, BROKEN]}
             ),
-            IntegrationEntry(id="music", type="spotify", config={"name": "Music"}),
+            IntegrationEntry(
+                id="int_mvs1c00000", type="spotify", config={"name": "Music"}
+            ),
         ]
         core.integrations = IntegrationManager(core)
         core.integrations.create_from_config(core.config.integrations)
@@ -59,7 +61,7 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 
 def desk(client: Client) -> DMXInput:
-    return core_of(client).integrations.get_of_type("desk", DMXInput)
+    return core_of(client).integrations.get_of_type("int_desk000000", DMXInput)
 
 
 def stored(client: Client) -> list[dict[str, object]]:
@@ -151,7 +153,7 @@ async def test_a_mapping_that_v1_stored_beyond_the_bounds_is_shown_as_stored(
     beyond_the_bounds: list[dict[str, object]] = [
         {**WASH, "name": "L" * 200},
         {**BUTTON, "pad_index": -1},
-        {"type": "color", "channels": [1] * 600, "virtual_id": "dj bird"},
+        {"type": "color", "channels": [1] * 600, "virtual_id": IDS.bird},
     ]
     for mapping in beyond_the_bounds:
         desk(v2_client).add_mapping(mapping)
@@ -179,7 +181,7 @@ async def test_create(v2_client: Client) -> None:
         "on_threshold": 128,
         "off_threshold": 96,
     }
-    assert ("integration", "desk", "changed") in told(v2_client)
+    assert ("integration", "int_desk000000", "changed") in told(v2_client)
 
 
 @pytest.mark.parametrize(
@@ -235,7 +237,7 @@ async def test_replace_keeps_the_id_and_lets_go_of_the_lights(
     for dmx in (bytes(4), bytes([255, 255, 0, 0])):
         integration._on_dmx("10.0.0.2", 0, dmx)
         integration._process()
-    bird = core_of(v2_client).virtuals.get("dj bird")
+    bird = core_of(v2_client).virtuals.get(IDS.bird)
     assert bird._dmx_wash is not None
     resp = await v2_client.put(f"{URL}/{wash_id}", json=BUTTON)
     assert resp.status == 200, await resp.text()
@@ -260,7 +262,7 @@ async def test_delete(v2_client: Client) -> None:
     wash_id = (await listed(v2_client))[0]["id"]
     assert (await v2_client.delete(f"{URL}/{wash_id}")).status == 204
     assert [m["id"] for m in await listed(v2_client)] != [wash_id]
-    assert core_of(v2_client).virtuals.get("dj bird") is not None
+    assert core_of(v2_client).virtuals.get(IDS.bird) is not None
     for resp in (
         await v2_client.get(f"{URL}/{wash_id}"),
         await v2_client.delete(f"{URL}/{wash_id}"),
@@ -272,9 +274,9 @@ async def test_delete(v2_client: Client) -> None:
 @pytest.mark.parametrize(
     "url",
     [
-        "/api/v2/integrations/music/mappings",
-        "/api/v2/integrations/nosuch/mappings",
-        "/api/v2/integrations/music/dmx",
+        "/api/v2/integrations/int_mvs1c00000/mappings",
+        "/api/v2/integrations/int_n0svch0000/mappings",
+        "/api/v2/integrations/int_mvs1c00000/dmx",
     ],
 )
 async def test_only_a_dmx_input_has_them(v2_client: Client, url: str) -> None:
@@ -295,12 +297,12 @@ async def test_safe_mode_refuses_every_change(v2_client: Client) -> None:
 
 
 async def test_the_dmx_it_hears(v2_client: Client) -> None:
-    resp = await v2_client.get("/api/v2/integrations/desk/dmx")
+    resp = await v2_client.get("/api/v2/integrations/int_desk000000/dmx")
     assert await resp.json() == {"universes": []}
     integration = desk(v2_client)
     integration._on_dmx("10.0.0.2", 3, bytes([1, 2, 3]))
     integration._on_dmx("10.0.0.2", 0, bytes([4]))
-    resp = await v2_client.get("/api/v2/integrations/desk/dmx")
+    resp = await v2_client.get("/api/v2/integrations/int_desk000000/dmx")
     assert await resp.json() == {
         "universes": [
             {"universe": 0, "values": [4]},
@@ -314,7 +316,7 @@ async def test_v1_and_v2_name_the_same_mappings(v2_client: Client) -> None:
     core = core_of(v2_client)
     v1 = DMXInputEndpoint(core)
     mapping = await created(v2_client, BUTTON)
-    shown_in_v1 = (await v1.get("desk")).text
+    shown_in_v1 = (await v1.get("int_desk000000")).text
     assert shown_in_v1 is not None
     assert str(mapping["id"]) in shown_in_v1
     desk(v2_client).update_mapping(str(mapping["id"]), WASH)
@@ -325,7 +327,7 @@ async def test_the_ids_stay_when_the_settings_change(v2_client: Client) -> None:
     """The desk's mappings were added to config.json without ids."""
     before = await (await v2_client.get(URL)).json()
     resp = await v2_client.patch(
-        "/api/v2/integrations/desk", json={"config": {"name": "Lights"}}
+        "/api/v2/integrations/int_desk000000", json={"config": {"name": "Lights"}}
     )
     assert resp.status == 200, await resp.text()
     assert await (await v2_client.get(URL)).json() == before

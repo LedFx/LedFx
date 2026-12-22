@@ -150,9 +150,11 @@ def show_an_audio_effect(ledfx: RunningLedFx) -> None:
     api = f"http://127.0.0.1:{ledfx.port}/api"
     device = {"type": "dummy", "config": {"name": "dummy", "pixel_count": 8}}
     requests.post(f"{api}/devices", json=device, timeout=10).raise_for_status()
-    requests.post(
-        f"{api}/virtuals/dummy/effects", json={"type": "energy"}, timeout=10
-    ).raise_for_status()
+    [virtual_id] = requests.get(f"{api}/virtuals", timeout=10).json()["virtuals"]
+    shown = requests.post(
+        f"{api}/virtuals/{virtual_id}/effects", json={"type": "energy"}, timeout=10
+    )
+    assert shown.json()["status"] == "success", shown.text
 
 
 def wait_for_log(ledfx: RunningLedFx, text: str) -> None:

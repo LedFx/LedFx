@@ -15,14 +15,8 @@ from ledfx.api.info import InfoEndpoint
 from ledfx.api.migration_report import MigrationReportEndpoint
 from ledfx.api.migration_report_ack import MigrationReportAckEndpoint
 from ledfx.api.v2.models.migration_report import MigrationReport as V2Report
-from ledfx.configuration import migrations
 from ledfx.configuration.migration_report import write_report
-from ledfx.configuration.migrations import (
-    CURRENT_SCHEMA_VERSION,
-    MIGRATIONS,
-    ReportingStep,
-)
-from ledfx.configuration.migrations.new_ids import give_new_ids
+from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.migrations.report import MigrationReport, no_such
 from ledfx.configuration.models import MigrationReportFile
 from ledfx.configuration.store import ConfigStore
@@ -41,21 +35,6 @@ SNAPSHOT: dict[str, object] = {
     "virtuals": {"desk": {"active": True, "effect_type": None, "effect_config": None}},
     "playlist": {"active": False},
 }
-
-
-# The step that gives new ids, which MIGRATIONS doesn't have yet.
-NEW_IDS = ReportingStep(CURRENT_SCHEMA_VERSION + 1, give_new_ids)
-
-
-@pytest.fixture(autouse=True)
-def new_ids_step(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(migrations, "MIGRATIONS", [*MIGRATIONS, NEW_IDS])
-    for module in (
-        "ledfx.api.config",
-        "ledfx.configuration.migration_report",
-        "ledfx.configuration.store",
-    ):
-        monkeypatch.setattr(f"{module}.CURRENT_SCHEMA_VERSION", NEW_IDS.to)
 
 
 def write_config(config_dir: Path, config: dict[str, object]) -> None:
@@ -101,7 +80,7 @@ def test_a_migration_writes_a_report_that_config_json_names(tmp_path: Path) -> N
         {"kind": "scene", "id": second, "from": "Party", "to": "Party (2)"}
     ]
     assert (report["removed"], report["kept"]) == ([], [])
-    assert (report["from"], report["to"]) == (0, NEW_IDS.to)
+    assert (report["from"], report["to"]) == (0, CURRENT_SCHEMA_VERSION)
     (backup,) = tmp_path.glob("config_backup_VERSION_*.json")
     assert report["backup"] == backup.name
     stored = store.data.migration_report
@@ -169,7 +148,7 @@ def test_without_a_report_config_json_stays_the_old_one(
     again = ConfigStore.load(str(tmp_path))
     assert again.error is None
     assert again.data.virtuals == store.data.virtuals
-    assert config_on_disk(tmp_path)["schema_version"] == NEW_IDS.to
+    assert config_on_disk(tmp_path)["schema_version"] == CURRENT_SCHEMA_VERSION
 
 
 # Half of an emoji: JSON can hold it, but UTF-8 has no bytes for it. Both names
@@ -189,7 +168,7 @@ def test_a_report_can_hold_half_an_emoji(tmp_path: Path) -> None:
     assert store.error is None
     names = {scene.name for scene in store.data.scenes.values()}
     assert names == {"Fire \ud83d", "fire \ud83d (2)"}
-    assert config_on_disk(tmp_path)["schema_version"] == NEW_IDS.to
+    assert config_on_disk(tmp_path)["schema_version"] == CURRENT_SCHEMA_VERSION
     [report] = reports_in(tmp_path)
     assert "fire \\ud83d (2)" in report.read_text(encoding="utf-8")
 
@@ -227,7 +206,7 @@ def test_a_step_that_fails_leaves_the_config_for_the_next_release(
     assert config_on_disk(tmp_path) == OLD
 
     assert ConfigStore.load(str(tmp_path)).error is None
-    assert config_on_disk(tmp_path)["schema_version"] == NEW_IDS.to
+    assert config_on_disk(tmp_path)["schema_version"] == CURRENT_SCHEMA_VERSION
 
 
 def test_the_restored_backup_gives_the_same_ids(tmp_path: Path) -> None:
@@ -273,7 +252,7 @@ async def test_info_says_that_there_is_a_report(tmp_path: Path) -> None:
     assert info["migration_report"] == {
         "file": path.name,
         "from": 0,
-        "to": NEW_IDS.to,
+        "to": CURRENT_SCHEMA_VERSION,
         "created": report["created"],
         "acknowledged": False,
     }

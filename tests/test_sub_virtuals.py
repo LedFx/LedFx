@@ -23,9 +23,11 @@ from tests.test_utilities.fake_wled import fake_wled
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     entry_ids,
+    entry_names,
     install_virtuals,
     running_core,
     stop_virtuals,
+    virtual_called,
 )
 
 
@@ -44,9 +46,8 @@ def test_each_part_gets_a_stored_and_saved_virtual(ledfx: MagicMock) -> None:
         ],
     )
 
-    front = ledfx.virtuals.get_or_raise(VirtualIdStr("strip-front"))
-    back = ledfx.virtuals.get_or_raise(VirtualIdStr("strip-back"))
-    assert front.config.name == "strip-Front"
+    front = virtual_called(ledfx, "strip-Front")
+    back = virtual_called(ledfx, "strip-Back")
     # No icon comes from the name, so the part's icon is used, else "wled".
     assert front.config.icon_name == "mdi:mirror"
     assert back.config.icon_name == "wled"
@@ -57,7 +58,7 @@ def test_each_part_gets_a_stored_and_saved_virtual(ledfx: MagicMock) -> None:
     assert front.auto_generated and front.is_device is False
     assert front.part_of == DevicePart(device_id="strip", part="front")
     assert back.part_of == DevicePart(device_id="strip", part="back")
-    assert entry_ids(ledfx)[-2:] == ["strip-front", "strip-back"]
+    assert entry_ids(ledfx)[-2:] == [front.id, back.id]
     stored = front.entry
     assert stored is not None
     assert stored.segments == front.segments and stored.auto_generated
@@ -197,10 +198,11 @@ async def test_a_new_device_gets_the_virtuals_of_its_parts(
             DummyDevice, "find_sub_virtuals", AsyncMock(return_value=parts)
         ):
             await devices.add_new_device("dummy", {"name": "d", "pixel_count": 10})
-        assert entry_ids(core) == ["d", "d-top"]
-        top = core.virtuals.get_or_raise(VirtualIdStr("d-top"))
-        assert top.segments == [["d", 0, 4, False]]
-        assert top.part_of == DevicePart(device_id="d", part="top")
+        assert entry_names(core) == ["d", "d-Top"]
+        (device_id,) = devices.ids()
+        top = virtual_called(core, "d-Top")
+        assert top.segments == [[device_id, 0, 4, False]]
+        assert top.part_of == DevicePart(device_id=device_id, part="top")
     finally:
         stop_virtuals(core)
 

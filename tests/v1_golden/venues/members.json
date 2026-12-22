@@ -10,7 +10,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Stage'\"}, \"data\": {\"venue\": {\"id\": \"ven_0000000001\", \"name\": \"Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -26,7 +26,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Bar'\"}, \"data\": {\"venue\": {\"id\": \"bar\", \"name\": \"Bar\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{\"color\": \"#ff0000\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Bar'\"}, \"data\": {\"venue\": {\"id\": \"ven_0000000002\", \"name\": \"Bar\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{\"color\": \"#ff0000\"}]}}}}"
   },
   {
     "overrides": {}
@@ -34,14 +34,14 @@
   {
     "request": [
       "PUT",
-      "/api/venues/stage",
+      "/api/venues/ven_0000000001",
       {
         "action": "add_virtual",
         "virtual_id": "dj bird"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'dj bird' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'dj bird' to venue 'ven_0000000001'\"}, \"data\": {\"venue\": {\"id\": \"ven_0000000001\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -49,14 +49,14 @@
   {
     "request": [
       "PUT",
-      "/api/venues/stage",
+      "/api/venues/ven_0000000001",
       {
         "action": "add_virtual",
         "virtual_id": "dj bird"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'dj bird' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'dj bird' to venue 'ven_0000000001'\"}, \"data\": {\"venue\": {\"id\": \"ven_0000000001\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -64,14 +64,14 @@
   {
     "request": [
       "PUT",
-      "/api/venues/bar",
+      "/api/venues/ven_0000000002",
       {
         "action": "add_virtual",
         "virtual_id": "dj bird"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Virtual 'dj bird' already belongs to venue 'stage'\"}}"
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Virtual 'dj bird' already belongs to venue 'ven_0000000001'\"}}"
   },
   {
     "overrides": {}
@@ -79,7 +79,7 @@
   {
     "request": [
       "PUT",
-      "/api/venues/stage",
+      "/api/venues/ven_0000000001",
       {
         "action": "add_virtual",
         "virtual_id": "ghost"
@@ -94,7 +94,7 @@
   {
     "request": [
       "PUT",
-      "/api/venues/stage",
+      "/api/venues/ven_0000000001",
       {
         "action": "add_virtual",
         "virtual_id": null
@@ -124,14 +124,14 @@
   {
     "request": [
       "PUT",
-      "/api/venues/stage",
+      "/api/venues/ven_0000000001",
       {
         "action": "remove_virtual",
         "virtual_id": "mirror"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Removed virtual 'mirror' from venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Removed virtual 'mirror' from venue 'ven_0000000001'\"}, \"data\": {\"venue\": {\"id\": \"ven_0000000001\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -139,7 +139,7 @@
   {
     "request": [
       "PUT",
-      "/api/venues/stage",
+      "/api/venues/ven_0000000001",
       {
         "action": "remove_virtual",
         "virtual_id": null
@@ -154,14 +154,14 @@
   {
     "request": [
       "PUT",
-      "/api/venues/stage",
+      "/api/venues/ven_0000000001",
       {
         "action": "remove_virtual",
         "virtual_id": "dj bird"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Removed virtual 'dj bird' from venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Removed virtual 'dj bird' from venue 'ven_0000000001'\"}, \"data\": {\"venue\": {\"id\": \"ven_0000000001\", \"name\": \"Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -184,14 +184,14 @@
   {
     "request": [
       "PUT",
-      "/api/venues/stage",
+      "/api/venues/ven_0000000001",
       {
         "action": "add_virtual",
         "virtual_id": "dj bird"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'dj bird' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'dj bird' to venue 'ven_0000000001'\"}, \"data\": {\"venue\": {\"id\": \"ven_0000000001\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -215,7 +215,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"venues\": [{\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}, \"dmx_mapped\": false}, {\"id\": \"bar\", \"name\": \"Bar\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{\"color\": \"#ff0000\"}]}, \"dmx_mapped\": false}]}"
+    "body": "{\"venues\": [{\"id\": \"ven_0000000001\", \"name\": \"Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}, \"dmx_mapped\": false}, {\"id\": \"ven_0000000002\", \"name\": \"Bar\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{\"color\": \"#ff0000\"}]}, \"dmx_mapped\": false}]}"
   },
   {
     "overrides": {}

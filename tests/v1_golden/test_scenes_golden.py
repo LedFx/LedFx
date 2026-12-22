@@ -238,12 +238,11 @@ SCENARIOS: dict[str, list[Step]] = {
                 },
             },
         ),
-        ("GET", f"{S}/fresh", None),
+        ("GET", f"{S}/scn_0000000001", None),
         # No virtuals: a snapshot of what every virtual runs now.
         put("plain", "activate"),
-        # "Fresh!" and "Fresh?" are new names that give the id of "Fresh".
         ("POST", S, {"name": "Fresh!"}),
-        ("GET", f"{S}/fresh-1", None),
+        ("GET", f"{S}/scn_0000000002", None),
         # snapshot wins over the virtuals sent with it.
         (
             "POST",
@@ -263,7 +262,7 @@ SCENARIOS: dict[str, list[Step]] = {
                 "scene_midiactivate": "note 60",
             },
         ),
-        ("GET", f"{S}/dressed-up", None),
+        ("GET", f"{S}/scn_0000000004", None),
     ],
     "create_refused": [
         ("POST", S, {"virtuals": {}}),

@@ -2,7 +2,6 @@
 hand, or not loaded (an unregistered type, an unusable config). The virtual
 keeps it, as pixels that light nothing, and its other segments work."""
 
-import asyncio
 from collections.abc import Iterator
 from typing import Literal
 from unittest.mock import MagicMock
@@ -21,11 +20,9 @@ from ledfx.configuration.models import (
     Segment,
     VirtualConfig,
 )
-from ledfx.devices import Device
 from ledfx.effects import DummyEffect
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.errors import Conflict, Invalid
-from ledfx.events import Event
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual, VirtualChanges, VirtualManager
 from tests.test_api_validation_responses import _devices
@@ -34,7 +31,6 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
-    deliver_events,
     draw_segments,
     install_virtuals,
     no_render,
@@ -292,84 +288,15 @@ def test_the_missing_devices_own_virtual_is_not_streamed_to(
     assert own.streaming is False
 
 
-async def add_lamp(ledfx: MagicMock, pixel_count: int) -> Device:
-    """Add the missing device again, under the id it had."""
-    deliver_events(ledfx)
-    ledfx.events.add_listener(
-        ledfx.virtuals._on_device_geometry_changed, Event.DEVICE_GEOMETRY_CHANGED
-    )
+async def test_a_device_added_under_the_old_name_is_another_one(
+    ledfx: MagicMock,
+) -> None:
+    """It gets a new id, so the segment stays dark until the user puts the
+    virtual on the new device."""
+    room = load_room(ledfx)
     lamp = await ledfx.devices.add_new_device(
-        "dummy", {"name": "lamp", "pixel_count": pixel_count}
+        "dummy", {"name": "lamp", "pixel_count": 10}
     )
-    assert lamp.id == "lamp"
-    await asyncio.sleep(0)  # the listener that fits the virtuals to it
-    return lamp
-
-
-@pytest.mark.parametrize("at_once", [False, True])
-@pytest.mark.parametrize(("pixel_count", "lamp_pixels"), [(4, 4), (30, 10)])
-async def test_the_device_lights_once_it_is_back(
-    ledfx: MagicMock,
-    monkeypatch: pytest.MonkeyPatch,
-    at_once: bool,
-    pixel_count: int,
-    lamp_pixels: int,
-) -> None:
-    """Added again while LedFx runs: the segment is fitted to it, as at a
-    start, when it has fewer pixels now."""
-    draw_segments(monkeypatch, at_once=at_once)
-    room = load_room(ledfx)
-    lamp = await add_lamp(ledfx, pixel_count)
-    assert room.segments[1] == ["lamp", 0, lamp_pixels - 1, False]
-    assert room.active is True
-    assert lamp.is_active()
-    last = room.pixel_count
-    assert lit_by(room) == [1, 2, 3, 4, 5, *range(last, last - 5, -1)]
-    frame = lamp.assemble_frame()
-    assert frame is not None
-    assert list(frame[:lamp_pixels, 0]) == list(range(6, 6 + lamp_pixels))
-    # The effect still starts, and the lamp's own virtual makes way.
-    ledfx.virtuals.set_effect(ROOM, "singleColor", cfg({}))
-    assert ledfx.virtuals.own_virtual("lamp").streaming is True
-
-
-async def test_two_virtuals_do_not_both_draw_on_a_device_that_is_back(
-    ledfx: MagicMock,
-) -> None:
-    """Nothing overlapped while it was missing. The later one makes way, as at
-    a shrink; one on other pixels of the lamp keeps running."""
-    room = load_room(ledfx)
-    desk = add_virtual(
-        ledfx,
-        "work",
-        "Work",
-        [["desk", 0, 9, False], ["lamp", 5, 9, False]],
-        effect=RAINBOW,
-    )
-    apart = add_virtual(
-        ledfx,
-        "apart",
-        "Apart",
-        [["desk", 10, 19, False], ["lamp", 10, 19, False]],
-        effect=RAINBOW,
-    )
-    assert (room.active, desk.active, apart.active) == (True, True, True)
-    lamp = await add_lamp(ledfx, 20)
-    assert (room.active, desk.active, apart.active) == (True, False, True)
-    assert sorted(lamp.active_virtuals) == ["apart", "room"]
-
-
-async def test_a_virtual_that_cannot_refit_does_not_undo_the_add(
-    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    room = load_room(ledfx)
-
-    def fail() -> None:
-        raise RuntimeError("the effect did not restart")
-
-    monkeypatch.setattr(room, "_reactivate_effect", fail)
-    lamp = await add_lamp(ledfx, 4)
-    assert ledfx.devices.get("lamp") is lamp
-    assert ledfx.virtuals.own_virtual("lamp") is not None
-    assert [entry.id for entry in ledfx.config.devices] == ["lamp"]
     assert room.segments == ROOM_SEGMENTS
+    assert room.active is True
+    assert not lamp.is_active()

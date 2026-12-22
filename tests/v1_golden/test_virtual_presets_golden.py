@@ -53,10 +53,10 @@ SCENARIOS: dict[str, list[Step]] = {
         apply("rainbow", "reset"),
         ("GET", BIRD, None),
         ("POST", PRESETS, {"name": "My Rainbow"}),
-        apply("rainbow", "my-rainbow", "user_presets"),
+        apply("rainbow", "pst_0000000001", "user_presets"),
         ("GET", PRESETS, None),
         apply("singleColor", "reset"),
-        apply("rainbow", "my-rainbow", "user_presets"),
+        apply("rainbow", "pst_0000000001", "user_presets"),
         ("GET", BIRD, None),
     ],
     # "active" marks the presets that have the running effect's settings.
@@ -82,8 +82,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("GET", PRESETS, None),
         ("POST", PRESETS, {"name": "Fading"}),
     ],
-    # Saving under a preset's own name updates it; a name giving its id
-    # under another name would overwrite it, and is refused.
+    # Saving under the name of a preset updates it; another name makes another.
     "save_name_in_use": [
         apply("rainbow", "reset"),
         ("POST", PRESETS, {"name": "My Rainbow"}),

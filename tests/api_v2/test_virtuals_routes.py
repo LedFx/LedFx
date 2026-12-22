@@ -3,40 +3,51 @@ ids and rollback."""
 
 from collections.abc import Iterator
 from unittest.mock import MagicMock
-from urllib.parse import quote
 
 import pytest
-from aiohttp.test_utils import TestClient, TestServer
 
-from ledfx.api.virtuals import VirtualsEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import EffectEntry, Scene, replace_model
+from ledfx.ids import IdKind, is_id
 from ledfx.scenes import SceneManager
 from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
-from tests.api_v2.virtuals_client import BIRD, Client, V, core_of, expect_problem
+from tests.api_v2.virtuals_client import (
+    BIRD,
+    IDS,
+    NO_DEVICE,
+    NO_VIRTUAL,
+    Client,
+    V,
+    core_of,
+    expect_problem,
+)
 from tests.test_utilities.virtuals_core import (
+    FakeDevice,
+    add_venue,
     add_virtual,
     enter_safe_mode,
     running_core,
 )
-from tests.v1_golden.harness import build_app
+
+# A virtual whose name was cut in the middle of an emoji.
+CUT = VirtualIdStr("vrt_ha1f000000")
 
 
 @pytest.fixture
 def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    yield from running_core(monkeypatch)
+    yield from running_core(monkeypatch, IDS)
 
 
 async def test_list_virtuals(v2_client: Client) -> None:
     resp = await v2_client.get(V)
     assert resp.status == 200
     body = await resp.json()
-    assert [v["id"] for v in body] == ["dj bird", "mirror", "empty", "matrix"]
+    assert [v["id"] for v in body] == [IDS.bird, IDS.mirror, IDS.empty, IDS.matrix]
     assert body[0]["segments"] == [
-        {"device_id": "strip", "start": 0, "end": 49, "invert": False}
+        {"device_id": IDS.strip, "start": 0, "end": 49, "invert": False}
     ]
-    assert body[3]["is_device"] == "matrix"
+    assert body[3]["is_device"] == IDS.matrix_device
 
 
 @pytest.mark.parametrize(
@@ -57,28 +68,25 @@ async def test_create_refuses_config_it_would_repair(
     assert core.config.model_dump() == before
 
 
-async def test_create_makes_an_id_from_the_name(v2_client: Client) -> None:
-    """A non-ASCII name, and a Location the client can follow."""
+async def test_create_makes_a_new_id(v2_client: Client) -> None:
+    """And a Location the client can follow."""
     resp = await v2_client.post(V, json={"config": {"name": "Küche"}})
     assert resp.status == 201
     body = await resp.json()
-    assert body["id"] == "k-che"
+    assert is_id(IdKind.VIRTUAL, body["id"])
     assert body["name"] == "Küche"
-    assert resp.headers["Location"] == f"{V}/{quote(body['id'], safe='')}"
+    assert resp.headers["Location"] == f"{V}/{body['id']}"
     followed = await v2_client.get(resp.headers["Location"])
-    assert (await followed.json())["id"] == "k-che"
-    # Another name that gives the same id.
-    again = await v2_client.post(V, json={"config": {"name": "K che"}})
-    assert (await again.json())["id"] == "k-che-1"
+    assert (await followed.json())["id"] == body["id"]
     core = core_of(v2_client)
-    assert [e.id for e in core.config.virtuals][-2:] == ["k-che", "k-che-1"]
+    assert core.config.virtuals[-1].id == body["id"]
     core.config_store.request_save.assert_called()
 
 
 async def test_create_with_segments(v2_client: Client) -> None:
     """One request makes the whole virtual; a gap may be part of it."""
     segments = [
-        {"device_id": "strip", "start": 0, "end": 9, "invert": True},
+        {"device_id": IDS.strip, "start": 0, "end": 9, "invert": True},
         {"device_id": "gap", "start": 0, "end": 4, "invert": False},
     ]
     resp = await v2_client.post(
@@ -98,9 +106,9 @@ async def test_led_count_leaves_out_the_gaps(
     """pixel_count is what the effect draws: gaps too, and for "copy" only the
     longest segment. led_count is what the segments light."""
     segments = [
-        _segment("strip", 0, 9),
+        _segment(IDS.strip, 0, 9),
         _segment("gap", 0, 4),
-        _segment("strip", 20, 29),
+        _segment(IDS.strip, 20, 29),
     ]
     resp = await v2_client.post(
         V,
@@ -125,7 +133,7 @@ async def test_led_count_counts_a_shared_pixel_once(
     v2_client: Client, ranges: list[tuple[int, int]]
 ) -> None:
     """Two segments may light the same LEDs; those LEDs are there only once."""
-    segments = [_segment("strip", start, end) for start, end in ranges]
+    segments = [_segment(IDS.strip, start, end) for start, end in ranges]
     resp = await v2_client.post(
         V, json={"config": {"name": "Shelf"}, "segments": segments}
     )
@@ -135,7 +143,7 @@ async def test_led_count_counts_a_shared_pixel_once(
 
 async def test_led_count_counts_each_device_apart(v2_client: Client) -> None:
     """Pixel 0 of one device is not pixel 0 of another."""
-    segments = [_segment("strip", 0, 4), _segment("matrix", 0, 4)]
+    segments = [_segment(IDS.strip, 0, 4), _segment(IDS.matrix_device, 0, 4)]
     resp = await v2_client.post(
         V, json={"config": {"name": "Shelf"}, "segments": segments}
     )
@@ -155,7 +163,9 @@ async def test_a_name_in_use_is_a_409(v2_client: Client) -> None:
     resp = await v2_client.post(V, json={"config": {"name": "MIRROR"}})
     body = await expect_problem(resp, 409, "conflict")
     assert body["detail"] == 'A virtual called "Mirror" already exists'
-    resp = await v2_client.patch(f"{V}/mirror", json={"config": {"name": "empty"}})
+    resp = await v2_client.patch(
+        f"{V}/{IDS.mirror}", json={"config": {"name": "empty"}}
+    )
     body = await expect_problem(resp, 409, "conflict")
     assert body["detail"] == 'A virtual called "Empty" already exists'
     assert core.config.model_dump() == before
@@ -168,33 +178,44 @@ async def test_a_blank_name_is_a_422(v2_client: Client) -> None:
     resp = await v2_client.post(V, json={"config": {"name": " "}})
     body = await expect_problem(resp, 422, "validation")
     assert body["errors"][0]["loc"] == ["body", "config", "name"]
-    resp = await v2_client.patch(f"{V}/mirror", json={"config": {"name": ""}})
+    resp = await v2_client.patch(f"{V}/{IDS.mirror}", json={"config": {"name": ""}})
     await expect_problem(resp, 422, "validation")
     assert core.config.model_dump() == before
 
 
-async def test_an_id_with_a_space_is_one_path_segment(v2_client: Client) -> None:
-    resp = await v2_client.get(BIRD)
-    assert resp.status == 200
-    assert (await resp.json())["id"] == "dj bird"
-
-
-async def test_v1_and_v2_make_the_same_id(v2_client: Client) -> None:
-    """One name gives one id, whichever API creates it."""
+async def test_a_stored_id_of_another_form_is_shown_and_left_alone(
+    v2_client: Client,
+) -> None:
+    """In an edited config.json. The virtual's other settings can be changed."""
     core = core_of(v2_client)
-    async with TestClient(TestServer(build_app(core, (VirtualsEndpoint,)))) as v1:
-        created = await v1.post("/api/virtuals", json={"config": {"name": "Küche"}})
-        v1_id = (await created.json())["virtual"]["id"]
-    assert (await v2_client.delete(f"{V}/{quote(v1_id, safe='')}")).status == 204
-    resp = await v2_client.post(V, json={"config": {"name": "Küche"}})
-    assert v1_id == (await resp.json())["id"] == "k-che"
+    core.devices._objects["my strip"] = FakeDevice(core, "my strip", 10)
+    hand_made = "vrt_handmade00"
+    add_virtual(core, hand_made, "Hand made", [["my strip", 0, 9, False]])
+    resp = await v2_client.patch(
+        f"{V}/{hand_made}", json={"config": {"name": "Renamed"}}
+    )
+    assert resp.status == 200, await resp.text()
+    body = await resp.json()
+    assert (body["name"], body["segments"][0]["device_id"]) == ("Renamed", "my strip")
+
+
+@pytest.mark.parametrize(
+    "virtual_id", ["dj%20bird", "dev_djb1rd0000", "vrt_DJB1RD0000"]
+)
+async def test_an_id_of_another_form_is_refused(
+    v2_client: Client, virtual_id: str
+) -> None:
+    for method in ("GET", "PATCH", "DELETE"):
+        resp = await v2_client.request(method, f"{V}/{virtual_id}", json={})
+        body = await expect_problem(resp, 422, "validation")
+        assert body["errors"][0]["loc"] == ["path", "virtual_id"]
 
 
 async def test_an_unknown_id_is_a_404_problem(v2_client: Client) -> None:
     for method in ("GET", "PATCH", "DELETE"):
-        resp = await v2_client.request(method, f"{V}/nope", json={})
+        resp = await v2_client.request(method, f"{V}/{NO_VIRTUAL}", json={})
         body = await expect_problem(resp, 404, "not-found")
-        assert body["detail"] == "Virtual 'nope' not found"
+        assert body["detail"] == f"Virtual '{NO_VIRTUAL}' not found"
 
 
 async def test_create_refuses_unknown_and_bad_fields(v2_client: Client) -> None:
@@ -212,12 +233,12 @@ async def test_patch_changes_only_what_is_sent(v2_client: Client) -> None:
     body = await resp.json()
     assert body["config"]["max_brightness"] == 0.5
     assert body["config"]["name"] == "dj bird"
-    entry = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr("dj bird")).entry
+    entry = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird)).entry
     assert entry.config.max_brightness == 0.5
 
 
 async def test_patch_segments_and_active(v2_client: Client) -> None:
-    segments = [{"device_id": "strip", "start": 0, "end": 24, "invert": True}]
+    segments = [{"device_id": IDS.strip, "start": 0, "end": 24, "invert": True}]
     resp = await v2_client.patch(BIRD, json={"segments": segments, "active": False})
     assert resp.status == 200
     body = await resp.json()
@@ -237,13 +258,13 @@ def _segment(device_id: str, start: int, end: int) -> dict[str, object]:
 @pytest.mark.parametrize(
     ("segments", "loc"),
     [
-        ([_segment("strip", 0, 99)], ["body", "segments", 0, "end"]),
+        ([_segment(IDS.strip, 0, 99)], ["body", "segments", 0, "end"]),
         (
-            [_segment("strip", 0, 9), _segment("strip", 50, 60)],
+            [_segment(IDS.strip, 0, 9), _segment(IDS.strip, 50, 60)],
             ["body", "segments", 1, "start"],
         ),
-        ([_segment("strip", 30, 10)], ["body", "segments", 0, "start"]),
-        ([_segment("ghost", 0, 9)], ["body", "segments", 0, "device_id"]),
+        ([_segment(IDS.strip, 30, 10)], ["body", "segments", 0, "start"]),
+        ([_segment(NO_DEVICE, 0, 9)], ["body", "segments", 0, "device_id"]),
     ],
     ids=["end-past-device", "start-past-device", "start-after-end", "unknown-device"],
 )
@@ -268,11 +289,15 @@ async def test_segments_it_would_repair_are_refused(
 
 
 async def test_a_part_names_its_device(v2_client: Client) -> None:
-    part_of = {"device_id": "matrix", "part": "segment-0"}
+    part_of = {"device_id": IDS.matrix_device, "part": "segment-0"}
     add_virtual(
-        core_of(v2_client), "half", "Half", [["matrix", 0, 31, False]], part_of=part_of
+        core_of(v2_client),
+        "vrt_ha1f000000",
+        "Half",
+        [[IDS.matrix_device, 0, 31, False]],
+        part_of=part_of,
     )
-    body = await (await v2_client.get(f"{V}/half")).json()
+    body = await (await v2_client.get(f"{V}/vrt_ha1f000000")).json()
     assert body["part_of"] == part_of
     body = await (await v2_client.get(BIRD)).json()
     assert body["part_of"] is None
@@ -281,7 +306,7 @@ async def test_a_part_names_its_device(v2_client: Client) -> None:
 async def test_patch_takes_a_gap_and_refuses_one_past_the_limit(
     v2_client: Client,
 ) -> None:
-    segments = [_segment("strip", 0, 4), _segment("gap", 5, 9)]
+    segments = [_segment(IDS.strip, 0, 4), _segment("gap", 5, 9)]
     resp = await v2_client.patch(BIRD, json={"segments": segments})
     assert resp.status == 200
     body = await resp.json()
@@ -294,7 +319,7 @@ async def test_patch_takes_a_gap_and_refuses_one_past_the_limit(
     assert body["pixel_count"] == 10
 
     # As many pixels as #2045 reports, a million to each.
-    segments = [_segment(f"gap-{n}", 0, 1_000_000) for n in range(20)]
+    segments = [_segment("gap", 0, 1_000_000) for _part in range(20)]
     resp = await v2_client.patch(BIRD, json={"segments": segments})
     assert resp.status == 422
     (error,) = (await resp.json())["errors"]
@@ -302,21 +327,21 @@ async def test_patch_takes_a_gap_and_refuses_one_past_the_limit(
 
 
 async def test_patch_accepts_a_gap_segment_beyond_any_range(v2_client: Client) -> None:
-    resp = await v2_client.patch(BIRD, json={"segments": [_segment("gap-1", 0, 500)]})
+    resp = await v2_client.patch(BIRD, json={"segments": [_segment("gap", 0, 500)]})
     assert resp.status == 200
-    expected = [{"device_id": "gap-1", "start": 0, "end": 500, "invert": False}]
+    expected = [{"device_id": "gap", "start": 0, "end": 500, "invert": False}]
     assert (await resp.json())["segments"] == expected
-    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr("dj bird"))
-    assert virtual.segments == [["gap-1", 0, 500, False]]
+    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    assert virtual.segments == [["gap", 0, 500, False]]
     assert virtual.entry is not None
-    assert virtual.entry.segments == [["gap-1", 0, 500, False]]
+    assert virtual.entry.segments == [["gap", 0, 500, False]]
 
 
 async def test_safe_mode_answers_before_a_404_or_a_422(v2_client: Client) -> None:
     enter_safe_mode(core_of(v2_client))
     for path, body in (
-        (f"{V}/nope", {"active": False}),
-        (BIRD, {"segments": [_segment("ghost", 0, 9)]}),
+        (f"{V}/{NO_VIRTUAL}", {"active": False}),
+        (BIRD, {"segments": [_segment(NO_DEVICE, 0, 9)]}),
     ):
         resp = await v2_client.patch(path, json=body)
         await expect_problem(resp, 409, "safe-mode")
@@ -328,14 +353,14 @@ async def test_safe_mode_answers_before_a_404_or_a_422(v2_client: Client) -> Non
 @pytest.mark.parametrize(
     ("method", "path", "body"),
     [
-        ("PUT", f"{V}/ghost/effect", {"type": "rainbow"}),
+        ("PUT", f"{V}/{NO_VIRTUAL}/effect", {"type": "rainbow"}),
         ("PUT", f"{BIRD}/effect", {"type": "nope"}),
         ("PUT", f"{BIRD}/effect", {"type": "rainbow", "config": {"speed": "fast"}}),
-        ("PATCH", f"{V}/ghost/effect", {"config": {"speed": 1}}),
+        ("PATCH", f"{V}/{NO_VIRTUAL}/effect", {"config": {"speed": 1}}),
         ("PATCH", f"{BIRD}/effect", {"config": {"speed": 1}}),
         ("PATCH", f"{BIRD}/effect", {"config": {"speed": "fast"}}),
         ("POST", f"{V}/set-effect", {"type": "nope"}),
-        ("POST", f"{V}/set-effect", {"type": "rainbow", "virtual_ids": ["ghost"]}),
+        ("POST", f"{V}/set-effect", {"type": "rainbow", "virtual_ids": [NO_VIRTUAL]}),
         ("POST", f"{V}/set-effect", {"type": "rainbow", "config": {"speed": "fast"}}),
     ],
     ids=[
@@ -362,12 +387,12 @@ async def test_every_saving_route_answers_safe_mode_first(
 
 
 async def test_a_refused_patch_keeps_a_config_v1_stored(v2_client: Client) -> None:
-    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr("empty"))
+    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.empty))
     virtual._config = replace_model(virtual.config, rows=1, rotate=2)
     assert virtual.entry is not None
     virtual.entry.config = virtual._config
     resp = await v2_client.patch(
-        f"{V}/empty", json={"config": {"rotate": 0}, "active": True}
+        f"{V}/{IDS.empty}", json={"config": {"rotate": 0}, "active": True}
     )
     await expect_problem(resp, 409, "conflict")
     assert virtual.config.rotate == 2
@@ -418,7 +443,7 @@ async def test_a_rule_has_one_error_shape(
 async def test_fewer_rows_under_a_stored_rotate_blames_rows(
     v2_client: Client,
 ) -> None:
-    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird))
     virtual._config = replace_model(virtual.config, rows=2, rotate=2)
     resp = await v2_client.patch(BIRD, json={"config": {"rows": 1}})
     body = await expect_problem(resp, 422, "validation")
@@ -443,7 +468,7 @@ async def test_null_for_a_setting_is_422_and_changes_nothing(
 async def test_a_stored_setting_beyond_the_bounds_does_not_block_a_patch(
     v2_client: Client,
 ) -> None:
-    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird))
     virtual._config = replace_model(virtual.config, grouping=5000)  # v2 max 4096
     resp = await v2_client.patch(BIRD, json={"config": {"name": "Bird"}})
     assert resp.status == 200, await resp.text()
@@ -457,9 +482,9 @@ async def test_a_stored_setting_beyond_the_bounds_beside_half_an_emoji(
     v2_client: Client,
 ) -> None:
     name = "灯 \ud83d"
-    virtual = add_virtual(core_of(v2_client), "cut", name, [])
+    virtual = add_virtual(core_of(v2_client), CUT, name, [])
     virtual._config = replace_model(virtual.config, grouping=5000)  # v2 max 4096
-    resp = await v2_client.patch(f"{V}/cut", json={"config": {"rows": 2}})
+    resp = await v2_client.patch(f"{V}/{CUT}", json={"config": {"rows": 2}})
     assert resp.status == 200, await resp.text()
     config = (await resp.json())["config"]
     assert (config["name"], config["grouping"], config["rows"]) == (name, 5000, 2)
@@ -471,7 +496,7 @@ async def test_a_stored_setting_of_the_wrong_type_is_still_a_409(
     v2_client: Client,
 ) -> None:
     core = core_of(v2_client)
-    virtual = core.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    virtual = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
     stored = {**virtual.config.model_dump(), "grouping": "x"}
     virtual._config = virtual.config.model_construct(**stored)
     resp = await v2_client.patch(BIRD, json={"config": {"name": "Bird"}})
@@ -484,7 +509,7 @@ async def test_a_patch_checks_the_bounds_of_the_fields_it_sets(
     v2_client: Client,
 ) -> None:
     core = core_of(v2_client)
-    virtual = core.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    virtual = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
     virtual._config = replace_model(virtual.config, grouping=5000)
     before = core.config.model_dump()
     resp = await v2_client.patch(BIRD, json={"config": {"grouping": 6000}})
@@ -500,17 +525,17 @@ async def test_a_stored_rotate_on_one_row_does_not_block_a_patch(
 ) -> None:
     """v1 create can store rows 1 with rotate 2; v2 only refuses a PATCH that
     changes rotate or rows into that state."""
-    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr("empty"))
+    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.empty))
     virtual._config = replace_model(virtual.config, rows=1, rotate=2)
     assert virtual.entry is not None
     virtual.entry.config = virtual._config
-    resp = await v2_client.patch(f"{V}/empty", json={"config": {"name": "E"}})
+    resp = await v2_client.patch(f"{V}/{IDS.empty}", json={"config": {"name": "E"}})
     assert resp.status == 200, await resp.text()
     assert (virtual.config.rows, virtual.config.rotate) == (1, 2)
-    resp = await v2_client.patch(f"{V}/empty", json={"config": {"rotate": 3}})
+    resp = await v2_client.patch(f"{V}/{IDS.empty}", json={"config": {"rotate": 3}})
     body = await expect_problem(resp, 422, "validation")
     assert body["errors"][0]["loc"] == ["body", "config", "rotate"]
-    resp = await v2_client.patch(f"{V}/empty", json={"config": {"rotate": 0}})
+    resp = await v2_client.patch(f"{V}/{IDS.empty}", json={"config": {"rotate": 0}})
     assert resp.status == 200
 
 
@@ -530,16 +555,16 @@ async def test_a_stored_name_with_half_an_emoji(
     """It is sent as JSON's own escape, as in config.json, and doesn't stop
     the list. A PATCH can give the virtual a better name."""
     name = "灯 \ud83d"
-    add_virtual(core_of(v2_client), "cut", name, [])
+    add_virtual(core_of(v2_client), CUT, name, [])
     resp = await v2_client.get(V)
     assert resp.status == 200, await resp.text()
     assert (await resp.json())[-1]["config"]["name"] == name
     assert '"灯 \\ud83d"' in await resp.text()
 
     monkeypatch.setenv("LEDFX_API_VALIDATE_RESPONSES", "0")
-    assert (await v2_client.get(f"{V}/cut")).status == 200
+    assert (await v2_client.get(f"{V}/{CUT}")).status == 200
 
-    renamed = await v2_client.patch(f"{V}/cut", json={"config": {"name": "灯 😀"}})
+    renamed = await v2_client.patch(f"{V}/{CUT}", json={"config": {"name": "灯 😀"}})
     assert renamed.status == 200, await renamed.text()
     assert (await renamed.json())["config"]["name"] == "灯 😀"
 
@@ -553,32 +578,19 @@ async def test_a_name_with_half_an_emoji_stands_no_change_in_the_way(
     v2_client: Client, change: dict[str, object]
 ) -> None:
     name = "灯 \ud83d😀"
-    segments: list[list[object]] = [["strip", 0, 9, False]]
-    add_virtual(core_of(v2_client), "cut", name, segments)
-    resp = await v2_client.patch(f"{V}/cut", json=change)
+    segments: list[list[object]] = [[IDS.strip, 0, 9, False]]
+    add_virtual(core_of(v2_client), CUT, name, segments)
+    resp = await v2_client.patch(f"{V}/{CUT}", json=change)
     assert resp.status == 200, await resp.text()
     assert (await resp.json())["config"]["name"] == name
-    assert core_of(v2_client).virtuals.get_or_raise("cut").config.name == name
+    assert core_of(v2_client).virtuals.get_or_raise(CUT).config.name == name
 
 
 async def test_delete(v2_client: Client) -> None:
-    resp = await v2_client.delete(f"{V}/mirror")
+    resp = await v2_client.delete(f"{V}/{IDS.mirror}")
     assert resp.status == 204
-    assert (await v2_client.get(f"{V}/mirror")).status == 404
-    assert "mirror" not in [e.id for e in core_of(v2_client).config.virtuals]
-
-
-async def test_two_long_names_give_two_addressable_ids(v2_client: Client) -> None:
-    ids = []
-    # Two 128-character names that give one id: " " and "-" both become "-".
-    for name in ("a" * 64 + " " + "a" * 63, "a" * 64 + "-" + "a" * 63):
-        resp = await v2_client.post(V, json={"config": {"name": name}})
-        assert resp.status == 201, await resp.text()
-        ids.append((await resp.json())["id"])
-    assert len(set(ids)) == 2
-    for virtual_id in ids:
-        assert len(virtual_id) <= 128
-        assert (await v2_client.get(f"{V}/{virtual_id}")).status == 200
+    assert (await v2_client.get(f"{V}/{IDS.mirror}")).status == 404
+    assert IDS.mirror not in [e.id for e in core_of(v2_client).config.virtuals]
 
 
 async def test_safe_mode_refuses_changes_but_serves_reads(v2_client: Client) -> None:
@@ -598,16 +610,16 @@ async def test_safe_mode_refuses_changes_but_serves_reads(v2_client: Client) -> 
     assert (await v2_client.get(BIRD)).status == 200
 
 
-MIRROR = f"{V}/mirror"
+MIRROR = f"{V}/{IDS.mirror}"
 MIRROR_PATCH = {
-    "segments": [{"device_id": "strip", "start": 0, "end": 4, "invert": True}],
+    "segments": [{"device_id": IDS.strip, "start": 0, "end": 4, "invert": True}],
     "config": {"max_brightness": 0.5, "mapping": "copy"},
     "active": True,
 }
 
 
 def _snapshot(core: MagicMock) -> tuple[object, ...]:
-    virtual = core.virtuals.get_or_raise(VirtualIdStr("mirror"))
+    virtual = core.virtuals.get_or_raise(VirtualIdStr(IDS.mirror))
     return (
         virtual.config,
         list(virtual.segments),
@@ -632,7 +644,7 @@ async def test_activating_over_a_stale_stored_config_is_a_clean_409(
     v2_client: Client,
 ) -> None:
     core = core_of(v2_client)
-    virtual = core.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    virtual = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
     assert virtual.entry is not None
     virtual.entry.last_effect = "rainbow"
     virtual.entry.effects["rainbow"] = EffectEntry(
@@ -696,23 +708,28 @@ async def test_delete_a_devices_virtual_removes_its_device_and_scene_entry(
     core = core_of(v2_client)
     core.scenes = SceneManager(core)
     core.config.scenes["s"] = Scene.model_validate(
-        {"name": "S", "virtuals": {"matrix": {}, "mirror": {}}}
+        {"name": "S", "virtuals": {IDS.matrix: {}, IDS.mirror: {}}}
     )
-    assert (await v2_client.delete(f"{V}/matrix")).status == 204
-    assert core.devices.get("matrix") is None
-    assert list(core.config.scenes["s"].virtuals) == ["mirror"]
+    assert (await v2_client.delete(f"{V}/{IDS.matrix}")).status == 204
+    assert core.devices.get(IDS.matrix_device) is None
+    assert list(core.config.scenes["s"].virtuals) == [IDS.mirror]
 
 
+@pytest.mark.parametrize("missing_id", [NO_DEVICE, "old lamp"])
 async def test_a_segment_on_a_missing_device_is_shown_and_kept(
-    v2_client: Client,
+    v2_client: Client, missing_id: str
 ) -> None:
-    """A PATCH may send it back unchanged, or leave it out to remove it."""
+    """A PATCH may send it back unchanged, or leave it out to remove it. A
+    device that was gone before the ids changed is still named by its old id."""
     core = core_of(v2_client)
-    stored: list[list[object]] = [["strip", 0, 4, False], ["ghost", 0, 9, True]]
-    add_virtual(core, "room", "Room", stored)
-    room = f"{V}/room"
-    strip = {**_segment("strip", 0, 4), "invert": False}
-    ghost = {**_segment("ghost", 0, 9), "invert": True}
+    stored: list[list[object]] = [
+        [IDS.strip, 0, 4, False],
+        [missing_id, 0, 9, True],
+    ]
+    add_virtual(core, NO_VIRTUAL, "Room", stored)
+    room = f"{V}/{NO_VIRTUAL}"
+    strip = {**_segment(IDS.strip, 0, 4), "invert": False}
+    ghost = {**_segment(missing_id, 0, 9), "invert": True}
     body = await (await v2_client.get(room)).json()
     assert body["segments"] == [strip, ghost]
     assert (body["pixel_count"], body["led_count"]) == (15, 15)
@@ -750,11 +767,12 @@ async def test_a_duplicate_has_what_the_original_has_and_is_off(
 
     copy = await _duplicate(v2_client, BIRD, "Bird 2")
 
-    original = before["dj bird"]
+    bird_2 = f"{V}/{copy['id']}"
+    original = before[IDS.bird]
     assert isinstance(original, dict)
     assert copy == {
         **original,
-        "id": "bird-2",
+        "id": copy["id"],
         "name": "Bird 2",
         "config": {**original["config"], "name": "Bird 2"},
         "active": False,
@@ -762,47 +780,46 @@ async def test_a_duplicate_has_what_the_original_has_and_is_off(
     assert original["active"] is True
     # The settings remembered for the other effect too.
     remembered = [
-        await (await v2_client.get(f"{path}/effects")).json()
-        for path in (BIRD, f"{V}/bird-2")
+        await (await v2_client.get(f"{path}/effects")).json() for path in (BIRD, bird_2)
     ]
     assert remembered[0] == remembered[1]
     assert {effect["type"] for effect in remembered[1]} == {"singleColor", "rainbow"}
     # Nothing else changed, and no LED: the devices draw the same virtuals.
-    assert await _all_shown(v2_client) == {**before, "bird-2": copy}
+    assert await _all_shown(v2_client) == {**before, copy["id"]: copy}
     assert {d.id: list(d.segments) for d in core.devices.values()} == lit
 
     # It runs when it is switched on.
-    resp = await v2_client.patch(f"{V}/bird-2", json={"active": True})
+    resp = await v2_client.patch(bird_2, json={"active": True})
     assert (await resp.json())["active"] is True
 
 
 async def test_a_duplicate_shares_nothing_with_the_original(v2_client: Client) -> None:
     await v2_client.put(f"{BIRD}/effect", json={"type": "rainbow"})
-    await _duplicate(v2_client, BIRD, "Bird 2")
-    before = (await _all_shown(v2_client))["dj bird"]
+    copy_id = str((await _duplicate(v2_client, BIRD, "Bird 2"))["id"])
+    before = (await _all_shown(v2_client))[IDS.bird]
     # A colour that is deleted is replaced inside these.
     stored = {entry.id: entry for entry in core_of(v2_client).config.virtuals}
-    original, copy = stored["dj bird"], stored["bird-2"]
+    original, copy = stored[IDS.bird], stored[copy_id]
     assert original.effect == copy.effect and original.effect is not copy.effect
     assert original.effects["rainbow"] is not copy.effects["rainbow"]
 
-    await v2_client.patch(f"{V}/bird-2/effect", json={"config": {"speed": 7.0}})
-    await v2_client.patch(f"{V}/bird-2", json={"segments": [], "active": False})
+    await v2_client.patch(f"{V}/{copy_id}/effect", json={"config": {"speed": 7.0}})
+    await v2_client.patch(f"{V}/{copy_id}", json={"segments": [], "active": False})
 
-    assert (await _all_shown(v2_client))["dj bird"] == before
-    assert original.segments == [["strip", 0, 49, False]]
+    assert (await _all_shown(v2_client))[IDS.bird] == before
+    assert original.segments == [[IDS.strip, 0, 49, False]]
     assert original.effects["rainbow"].config["speed"] != 7.0
 
 
 async def test_a_duplicate_keeps_a_segment_on_a_missing_device(
     v2_client: Client,
 ) -> None:
-    stored: list[list[object]] = [["strip", 0, 4, False], ["ghost", 0, 9, True]]
-    add_virtual(core_of(v2_client), "room", "Room", stored)
-    copy = await _duplicate(v2_client, f"{V}/room", "Room 2")
+    stored: list[list[object]] = [[IDS.strip, 0, 4, False], [NO_DEVICE, 0, 9, True]]
+    add_virtual(core_of(v2_client), "vrt_r00m000000", "Room", stored)
+    copy = await _duplicate(v2_client, f"{V}/vrt_r00m000000", "Room 2")
     assert copy["segments"] == [
-        {**_segment("strip", 0, 4), "invert": False},
-        {**_segment("ghost", 0, 9), "invert": True},
+        {**_segment(IDS.strip, 0, 4), "invert": False},
+        {**_segment(NO_DEVICE, 0, 9), "invert": True},
     ]
 
 
@@ -814,20 +831,20 @@ async def test_a_duplicate_of_a_devices_virtual_is_the_users(
     core.venues = VenueManager(core)
     core.scenes = SceneManager(core)
     core.config.scenes["s"] = Scene.model_validate(
-        {"name": "S", "virtuals": {"matrix": {}}}
+        {"name": "S", "virtuals": {IDS.matrix: {}}}
     )
-    core.venues.create("Stage")
-    core.venues.add_virtual("stage", VirtualIdStr("matrix"))
-    core.virtuals.set_dmx_paused(VirtualIdStr("matrix"), True)
+    add_venue(core, "ven_stage00000", "Stage", 1, 1)
+    core.venues.add_virtual("ven_stage00000", VirtualIdStr(IDS.matrix))
+    core.virtuals.set_dmx_paused(VirtualIdStr(IDS.matrix), True)
 
-    copy = await _duplicate(v2_client, f"{V}/matrix", "Matrix 2")
+    copy = await _duplicate(v2_client, f"{V}/{IDS.matrix}", "Matrix 2")
 
     assert (copy["is_device"], copy["part_of"]) == (None, None)
     assert (copy["auto_generated"], copy["dmx_paused"]) == (False, False)
-    assert list(core.config.scenes["s"].virtuals) == ["matrix"]
-    assert core.venues.get_or_raise("stage").virtual_ids == ["matrix"]
-    assert (await v2_client.delete(f"{V}/matrix-2")).status == 204
-    assert core.devices.get("matrix") is not None
+    assert list(core.config.scenes["s"].virtuals) == [IDS.matrix]
+    assert core.venues.get_or_raise("ven_stage00000").virtual_ids == [IDS.matrix]
+    assert (await v2_client.delete(f"{V}/{copy['id']}")).status == 204
+    assert core.devices.get(IDS.matrix_device) is not None
 
 
 async def test_a_duplicate_has_the_effect_that_a_temporary_one_replaced(
@@ -844,8 +861,8 @@ async def test_a_duplicate_keeps_an_effect_whose_type_is_gone(
     v2_client: Client,
 ) -> None:
     gone = {"type": "gone", "config": {"x": 1}}
-    add_virtual(core_of(v2_client), "old", "Old", [], effect=gone)
-    copy = await _duplicate(v2_client, f"{V}/old", "Old 2")
+    add_virtual(core_of(v2_client), "vrt_01d0000000", "Old", [], effect=gone)
+    copy = await _duplicate(v2_client, f"{V}/vrt_01d0000000", "Old 2")
     assert copy["effect"] == {**gone, "available": False}
 
 
@@ -854,8 +871,8 @@ async def test_a_duplicate_made_while_all_is_paused_is_paused(
 ) -> None:
     virtuals = core_of(v2_client).virtuals
     virtuals.set_paused(True)
-    await _duplicate(v2_client, BIRD, "Bird 2")
-    assert virtuals.get("bird-2")._paused is True
+    copy = await _duplicate(v2_client, BIRD, "Bird 2")
+    assert virtuals.get(copy["id"])._paused is True
 
 
 @pytest.mark.parametrize(
@@ -863,10 +880,9 @@ async def test_a_duplicate_made_while_all_is_paused_is_paused(
     [
         (BIRD, "Mirror", 409, "conflict"),
         (BIRD, " DJ Bird ", 409, "conflict"),
-        (BIRD, "oneshot", 422, "validation"),
         (BIRD, "  ", 422, "validation"),
         (BIRD, "a" * 129, 422, "validation"),
-        (f"{V}/nope", "Mirror", 404, "not-found"),
+        (f"{V}/{NO_VIRTUAL}", "Mirror", 404, "not-found"),
     ],
 )
 async def test_a_refused_duplicate_makes_nothing(
@@ -879,15 +895,15 @@ async def test_a_refused_duplicate_makes_nothing(
     if status == 422:
         assert problem["errors"][0]["loc"] == ["body", "name"]
     assert core.config.model_dump() == before
-    assert core.virtuals.ids() == ["dj bird", "mirror", "empty", "matrix"]
+    assert core.virtuals.ids() == [IDS.bird, IDS.mirror, IDS.empty, IDS.matrix]
 
 
 async def test_safe_mode_refuses_a_duplicate(v2_client: Client) -> None:
     core = core_of(v2_client)
     enter_safe_mode(core)
-    resp = await v2_client.post(f"{V}/nope/duplicate", json={"name": "A"})
+    resp = await v2_client.post(f"{V}/{NO_VIRTUAL}/duplicate", json={"name": "A"})
     await expect_problem(resp, 409, "safe-mode")
-    assert core.virtuals.ids() == ["dj bird", "mirror", "empty", "matrix"]
+    assert core.virtuals.ids() == [IDS.bird, IDS.mirror, IDS.empty, IDS.matrix]
 
 
 async def test_the_patch_schema_requires_whole_segments(v2_client: Client) -> None:

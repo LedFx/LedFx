@@ -73,6 +73,7 @@ from ledfx.events import (
     DeviceGeometryChangedEvent,
     DevicesUpdatedEvent,
 )
+from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
@@ -92,14 +93,11 @@ from ledfx.preview import PreviewKind
 from ledfx.trouble import Trouble
 from ledfx.utils import (
     AVAILABLE_FPS,
-    GAP,
     WLED,
     BaseRegistry,
     RegistryLoader,
     clean_ip,
-    generate_id,
     get_icon_name,
-    is_gap_device,
     wled_support_DDP,
 )
 
@@ -988,10 +986,7 @@ class Device(BaseRegistry, Generic[OutputT]):
     ) -> set[str]:
         """The ids of the other virtuals registered here whose pixels overlap
         pixel_ranges (inclusive start and end pixels). Changes nothing: the
-        VirtualManager decides what runs. A gap device is a placeholder, not
-        hardware, so nothing overlaps on it."""
-        if is_gap_device(self):
-            return set()
+        VirtualManager decides what runs."""
         overlapping: set[str] = set()
         for other_id, segment_start, segment_end in self._segments:
             if other_id == virtual_id:
@@ -1856,10 +1851,6 @@ class DeviceManager(RegistryLoader[Device]):
             device_config, context=RUNTIME_CONTEXT
         )
         self.check_name(device_config["name"])
-        device_id = generate_id(device_config["name"])
-        if device_id == GAP:
-            # That id in a segment means no device.
-            device_id = "device-gap"
 
         # Create the device
         _LOGGER.info(
@@ -1868,7 +1859,8 @@ class DeviceManager(RegistryLoader[Device]):
             config,
         )
         device: Device = device_class(context=self._context, config=config)
-        device.identify(self._first_free_id(device_id), device_type)
+        taken_ids = [known.id for known in self._known_devices()]
+        device.identify(new_id(IdKind.DEVICE, taken_ids), device_type)
         self._being_added[device.id] = _DeviceBeingAdded(device, resolved_dest)
         try:
             # All the waiting: nothing is registered or stored before it ends.
@@ -1885,7 +1877,7 @@ class DeviceManager(RegistryLoader[Device]):
         finally:
             del self._being_added[device.id]
         self._ledfx.events.fire_event(DeviceCreatedEvent(device.name))
-        # A virtual may have segments on it from when it was missing.
+        # This one has the id, for a client that lists the devices.
         self._ledfx.events.fire_event(DeviceGeometryChangedEvent(device.id))
         return device
 
@@ -1918,10 +1910,6 @@ class DeviceManager(RegistryLoader[Device]):
                 super().destroy(device.id)
                 config.devices = entries_before
                 raise
-
-    @override
-    def _is_id_taken(self, id: str) -> bool:
-        return id in self._being_added or super()._is_id_taken(id)
 
     def _known_devices(self) -> list[Device]:
         """The devices, and those being added."""

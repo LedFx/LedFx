@@ -11,6 +11,10 @@ from ledfx.api.v2.models.ids import (
     DeviceIdParam,
     IntegrationIdParam,
     JobIdParam,
+    PlaylistIdParam,
+    SceneIdParam,
+    SegmentDeviceIdParam,
+    VenueIdParam,
     VirtualIdParam,
 )
 from ledfx.configuration.fields import (
@@ -22,29 +26,36 @@ from ledfx.configuration.fields import (
     VirtualId,
     VirtualIdStr,
 )
-from ledfx.utils import generate_id
-
-ID_PARAMS = [
-    VirtualIdParam,
-    DeviceIdParam,
-    IntegrationIdParam,
-]
-UNUSUAL_IDS = ["dj bird", "Rainbow-lr", "bass_only", "Küche", "x" * 128]
+from ledfx.ids import IdKind, new_id
 
 
-@pytest.mark.parametrize("param", ID_PARAMS)
-@pytest.mark.parametrize("value", UNUSUAL_IDS)
-def test_v2_ids_accept_opaque_strings(param: TypeForm[str], value: str) -> None:
+@pytest.mark.parametrize(
+    ("param", "kind"),
+    [
+        (VirtualIdParam, IdKind.VIRTUAL),
+        (DeviceIdParam, IdKind.DEVICE),
+        (VenueIdParam, IdKind.VENUE),
+        (IntegrationIdParam, IdKind.INTEGRATION),
+        (SceneIdParam, IdKind.SCENE),
+        (PlaylistIdParam, IdKind.PLAYLIST),
+    ],
+)
+def test_v2_takes_the_ids_that_ledfx_makes(param: TypeForm[str], kind: IdKind) -> None:
     adapter = TypeAdapter[str](param)
-    assert adapter.validate_python(value) == value
-    assert adapter.validate_json(json.dumps(value), strict=True) == value
+    made = new_id(kind, taken=())
+    assert adapter.validate_json(json.dumps(made), strict=True) == made
+    of_a_preset = new_id(IdKind.USER_PRESET, taken=())
+    for other in ["", "dj bird", "gap", of_a_preset, f"{made}\n"]:
+        with pytest.raises(ValidationError):
+            adapter.validate_python(other)
 
 
-@pytest.mark.parametrize("param", ID_PARAMS)
-@pytest.mark.parametrize("value", ["", "x" * 129])
-def test_v2_ids_reject_empty_and_overlong(param: TypeForm[str], value: str) -> None:
-    with pytest.raises(ValidationError):
-        TypeAdapter[str](param).validate_python(value)
+def test_a_segment_may_name_a_device_by_an_old_id() -> None:
+    """The VirtualManager says whether it may, for a device that is gone."""
+    adapter = TypeAdapter[str](SegmentDeviceIdParam)
+    for device_id in ("gap", "old lamp", new_id(IdKind.DEVICE, taken=())):
+        assert adapter.validate_python(device_id) == device_id
+    assert adapter.json_schema()[X_ENUM_SOURCE] == "devices"
 
 
 @pytest.mark.parametrize(
@@ -57,8 +68,7 @@ def test_v2_ids_reject_empty_and_overlong(param: TypeForm[str], value: str) -> N
 def test_v2_ids_keep_the_enum_source_marker(param: TypeForm[str], source: str) -> None:
     schema = TypeAdapter[str](param).json_schema()
     assert schema[X_ENUM_SOURCE] == source
-    assert (schema["minLength"], schema["maxLength"]) == (1, 128)
-    assert "pattern" not in schema
+    assert "pattern" in schema
 
 
 @pytest.mark.parametrize("alias", [VirtualId, DeviceId, SceneId, PlaylistId])
@@ -82,11 +92,6 @@ def test_job_id_is_a_uuid_string() -> None:
     ]:
         with pytest.raises(ValidationError):
             adapter.validate_python(bad)
-
-
-def test_generate_id_examples() -> None:
-    assert generate_id("Küche") == "k-che"
-    assert generate_id("DJ Bird") == "dj-bird"
 
 
 def _virtual_only(virtual_id: VirtualIdStr) -> str:

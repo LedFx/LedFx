@@ -130,7 +130,7 @@ class PlaylistTimingPut(BaseModel):
 
 
 class PlaylistCreate(BaseModel):
-    """POST /playlists. The id comes from the name (made unique)."""
+    """POST /playlists. LedFx makes the id."""
 
     model_config = _CLOSED
 

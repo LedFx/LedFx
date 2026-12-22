@@ -16,10 +16,12 @@ from ledfx.api.integrations import IntegrationsEndpoint
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.events import Event, Events, LedFxShutdownEvent
+from ledfx.ids import IdKind, id_from_number, ids_from, is_id
 from ledfx.integrations import Integration, IntegrationManager
 from ledfx.integrations.qlc import QLC, WEBSOCKET_CLOSE_TIMEOUT
 from ledfx.integrations.spotify import Spotify
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.listed_ids import ListedIdSource
 from tests.test_utilities.virtuals_core import enter_safe_mode
 from tests.v1_golden.harness import Step, build_app, replay
 
@@ -181,9 +183,9 @@ async def test_set_active_switches_an_integration_on_and_stores_it(
 async def test_add_stores_a_new_integration_switched_off(core: MagicMock) -> None:
     added = core.integrations.add("spotify", {"name": "My Spotify"})
 
-    assert added.id == "my-spotify"
+    assert is_id(IdKind.INTEGRATION, added.id)
     assert not added.active
-    assert stored(core, "my-spotify").config == {
+    assert stored(core, added.id).config == {
         "name": "My Spotify",
         "description": "Activate scenes with Spotify",
     }
@@ -194,22 +196,15 @@ async def test_a_new_one_never_gets_the_id_of_one_that_did_not_load(
     core: MagicMock,
 ) -> None:
     """Deleting it would then delete the other one too."""
-    gone = IntegrationEntry(id="desk", type="gone", config={"name": "Old"})
+    gone_id = id_from_number(IdKind.INTEGRATION, 1)
+    gone = IntegrationEntry(id=gone_id, type="gone", config={"name": "Old"})
     core.config.integrations.append(gone)
-    added = core.integrations.add("qlc", {"name": "Desk"})
-    assert added.id == "desk-1"
+    with ids_from(ListedIdSource(iter([1, 2]))):
+        added = core.integrations.add("qlc", {"name": "Desk"})
+    assert added.id == id_from_number(IdKind.INTEGRATION, 2)
     assert core.integrations.not_loaded() == [gone]
-    await core.integrations.remove("desk-1")
+    await core.integrations.remove(added.id)
     assert gone in core.config.integrations
-
-
-async def test_the_id_of_a_new_one_has_at_most_128_characters(core: MagicMock) -> None:
-    ids = [
-        core.integrations.add("spotify", {"name": name}).id
-        for name in ("a" * 64 + "-" + "b" * 80, "a" * 64 + "." + "b" * 80)
-    ]
-    assert [len(new_id) for new_id in ids] == [128, 128]
-    assert ids[1].endswith("b-1")
 
 
 async def test_update_keeps_the_stored_data_and_restarts_a_running_one(

@@ -17,6 +17,8 @@ from ledfx.configuration.plugin import PluginConfig
 from ledfx.venues import VenueManager
 from tests.api_v2.virtuals_client import (
     BIRD,
+    IDS,
+    NO_VIRTUAL,
     Client,
     EffectJson,
     V,
@@ -24,6 +26,7 @@ from tests.api_v2.virtuals_client import (
     expect_problem,
 )
 from tests.test_utilities.virtuals_core import (
+    add_venue,
     add_virtual,
     enter_safe_mode,
     running_core,
@@ -33,15 +36,19 @@ EFFECT = f"{BIRD}/effect"
 DAWN = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
 
 
+# A virtual whose effect's plugin is gone.
+OLD = "vrt_01d0000000"
+
+
 @pytest.fixture
 def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    for core in running_core(monkeypatch):
+    for core in running_core(monkeypatch, IDS):
         # A stored effect whose plugin is gone.
         add_virtual(
             core,
-            "old",
+            OLD,
             "Old",
-            [["strip", 10, 19, False]],
+            [[IDS.strip, 10, 19, False]],
             effect={"type": "gone", "config": {"x": 1}},
             effects={"gone": {"type": "gone", "config": {"x": 1}}},
         )
@@ -66,7 +73,7 @@ async def test_put_starts_an_effect(v2_client: Client) -> None:
     assert body["type"] == "rainbow"
     assert body["config"]["speed"] == 2.0
     assert await (await v2_client.get(EFFECT)).json() == body
-    entry = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr("dj bird")).entry
+    entry = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird)).entry
     assert entry.effect.type == "rainbow"
 
 
@@ -90,17 +97,17 @@ async def test_put_checks_the_config_against_the_type(
 
 
 async def test_put_refusals_are_conflicts(v2_client: Client) -> None:
-    resp = await v2_client.put(f"{V}/empty/effect", json={"type": "rainbow"})
+    resp = await v2_client.put(f"{V}/{IDS.empty}/effect", json={"type": "rainbow"})
     body = await expect_problem(resp, 409, "conflict")
     assert "no configured device segments" in str(body["detail"])
     core = core_of(v2_client)
     core.virtuals.set_segments(
-        VirtualIdStr("dj bird"),
-        [Segment("strip", 0, 49, False), Segment("matrix", 0, 63, False)],
+        VirtualIdStr(IDS.bird),
+        [Segment(IDS.strip, 0, 49, False), Segment(IDS.matrix_device, 0, 63, False)],
     )
     await _put(v2_client, {"type": "rainbow"})
     resp = await v2_client.put(
-        f"{V}/matrix/effect", json={"type": "singleColor", "fallback_s": 5}
+        f"{V}/{IDS.matrix}/effect", json={"type": "singleColor", "fallback_s": 5}
     )
     body = await expect_problem(resp, 409, "conflict")
     assert body["detail"] == '"matrix" is being streamed to'
@@ -108,7 +115,7 @@ async def test_put_refusals_are_conflicts(v2_client: Client) -> None:
 
 async def test_put_with_a_stale_stored_config_is_a_409(v2_client: Client) -> None:
     core = core_of(v2_client)
-    entry = core.virtuals.get_or_raise(VirtualIdStr("dj bird")).entry
+    entry = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird)).entry
     assert entry is not None
     entry.effects["rainbow"] = EffectEntry(type="rainbow", config={"speed": "x"})
     known = len(list(core.effects))
@@ -125,15 +132,15 @@ async def test_a_streamed_to_refusal_creates_no_effect(
 ) -> None:
     core = core_of(v2_client)
     core.virtuals.set_segments(
-        VirtualIdStr("dj bird"),
-        [Segment("strip", 0, 49, False), Segment("matrix", 0, 63, False)],
+        VirtualIdStr(IDS.bird),
+        [Segment(IDS.strip, 0, 49, False), Segment(IDS.matrix_device, 0, 63, False)],
     )
     await _put(v2_client, {"type": "rainbow"})
     known = len(list(core.effects))
     create = MagicMock(wraps=core.effects.create)
     monkeypatch.setattr(core.effects, "create", create)
     resp = await v2_client.put(
-        f"{V}/matrix/effect", json={"type": "singleColor", "fallback_s": 5}
+        f"{V}/{IDS.matrix}/effect", json={"type": "singleColor", "fallback_s": 5}
     )
     await expect_problem(resp, 409, "conflict")
     create.assert_not_called()
@@ -161,7 +168,7 @@ async def test_patch_checks_against_the_running_type(
     """PATCH applies to the current type."""
     await _put(v2_client, {"type": "rainbow"})
     core = core_of(v2_client)
-    effect = core.virtuals.get_or_raise(VirtualIdStr("dj bird")).active_effect
+    effect = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird)).active_effect
     assert effect is not None
     stored, saved = effect.config, core.config.model_dump()
     core.config_store.request_save.reset_mock()
@@ -178,7 +185,7 @@ async def test_a_stored_text_with_half_an_emoji_does_not_block_a_patch(
 ) -> None:
     text = "Party \ud83d"
     core_of(v2_client).virtuals.set_effect(
-        VirtualIdStr("dj bird"),
+        VirtualIdStr(IDS.bird),
         "texter2d",
         PluginConfig.model_validate({"text": text}),
     )
@@ -195,7 +202,7 @@ async def test_a_stored_setting_beyond_the_bounds_does_not_block_a_patch(
     core = core_of(v2_client)
     long_text = "x" * 9000
     core.virtuals.set_effect(
-        VirtualIdStr("dj bird"),
+        VirtualIdStr(IDS.bird),
         "texter2d",
         PluginConfig.model_validate({"text": long_text}),
     )
@@ -227,7 +234,7 @@ async def test_patch_on_an_effect_swapped_after_the_check_is_a_conflict(
         stored: PluginConfig,
         sent: Mapping[str, object],
     ) -> dict[str, object]:
-        core.virtuals.set_effect(VirtualIdStr("dj bird"), "singleColor", None)
+        core.virtuals.set_effect(VirtualIdStr(IDS.bird), "singleColor", None)
         return check(variant, stored, sent)
 
     monkeypatch.setattr(virtual_effect, "checked_change", swap_then_check)
@@ -303,9 +310,9 @@ async def test_patch_for_a_type_means_the_effect_under_a_pad(
     await _put(v2_client, {"type": "rainbow"})
     core = core_of(v2_client)
     core.venues = VenueManager(core)
-    core.venues.create("Stage", rows=1, cols=1)
-    core.venues.add_virtual("stage", VirtualIdStr("dj bird"))
-    core.venues.activate_override("stage", 0)
+    add_venue(core, "ven_stage00000", "Stage", 1, 1)
+    core.venues.add_virtual("ven_stage00000", VirtualIdStr(IDS.bird))
+    core.venues.activate_override("ven_stage00000", 0)
     resp = await v2_client.patch(
         EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
     )
@@ -324,7 +331,7 @@ async def test_a_refusal_has_the_name_of_the_virtual_and_not_its_id(
         return (await expect_problem(resp, 409, "conflict"))["detail"]
 
     await v2_client.patch(BIRD, json={"config": {"name": "Shelf"}})
-    copy = {"targets": ["mirror"]}
+    copy = {"targets": [IDS.mirror]}
     assert await refusal("POST", "/copy-effect", copy) == (
         '"Shelf" has no active effect'
     )
@@ -362,11 +369,11 @@ async def test_an_unregistered_stored_effect_is_an_unknown_plugin(
 ) -> None:
     unknown = {"type": "gone", "config": {"x": 1}, "available": False}
     listed = await (await v2_client.get(V)).json()
-    assert [v["effect"] for v in listed if v["id"] == "old"] == [unknown]
-    assert await (await v2_client.get(f"{V}/old/effect")).json() == unknown
-    history = await (await v2_client.get(f"{V}/old/effects")).json()
+    assert [v["effect"] for v in listed if v["id"] == OLD] == [unknown]
+    assert await (await v2_client.get(f"{V}/{OLD}/effect")).json() == unknown
+    history = await (await v2_client.get(f"{V}/{OLD}/effects")).json()
     assert history == [unknown]
-    resp = await v2_client.put(f"{V}/old/effect", json={"type": "gone"})
+    resp = await v2_client.put(f"{V}/{OLD}/effect", json={"type": "gone"})
     body = await expect_problem(resp, 422, "validation")
     assert body["detail"] == "Unknown effect type: gone"
     assert body["errors"][0]["loc"] == ["body", "type"]
@@ -400,7 +407,7 @@ async def test_a_restart_keeps_a_paused_virtual_paused(
     resp = await v2_client.request(method, path, json=body)
     assert resp.status == 200, await resp.text()
     assert (await (await v2_client.get(BIRD)).json())["active"] is False
-    entry = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr("dj bird")).entry
+    entry = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird)).entry
     assert entry is not None and entry.active is False
 
 
@@ -426,7 +433,9 @@ async def test_delete_from_the_history(v2_client: Client) -> None:
 
 async def test_fallback(v2_client: Client) -> None:
     assert (await v2_client.post(f"{BIRD}/fallback")).status == 204
-    await expect_problem(await v2_client.post(f"{V}/nope/fallback"), 404, "not-found")
+    await expect_problem(
+        await v2_client.post(f"{V}/{NO_VIRTUAL}/fallback"), 404, "not-found"
+    )
 
 
 async def test_fallback_runs_the_virtual_again_that_the_effect_paused(
@@ -434,15 +443,15 @@ async def test_fallback_runs_the_virtual_again_that_the_effect_paused(
 ) -> None:
     await _put(v2_client, {"type": "rainbow"})
     resp = await v2_client.put(
-        f"{V}/mirror/effect", json={"type": "singleColor", "fallback_s": 60}
+        f"{V}/{IDS.mirror}/effect", json={"type": "singleColor", "fallback_s": 60}
     )
     assert resp.status == 200, await resp.text()
     assert (await (await v2_client.get(BIRD)).json())["active"] is False
 
-    assert (await v2_client.post(f"{V}/mirror/fallback")).status == 204
+    assert (await v2_client.post(f"{V}/{IDS.mirror}/fallback")).status == 204
 
     assert (await (await v2_client.get(BIRD)).json())["active"] is True
-    assert (await (await v2_client.get(f"{V}/mirror")).json())["active"] is False
+    assert (await (await v2_client.get(f"{V}/{IDS.mirror}")).json())["active"] is False
 
 
 async def test_safe_mode_refuses_changes_but_serves_reads(v2_client: Client) -> None:
@@ -473,7 +482,7 @@ async def test_put_refuses_a_setting_naming_a_missing_virtual(
     v2_client: Client, effect_type: str, setting: str
 ) -> None:
     resp = await v2_client.put(
-        f"{V}/matrix/effect",
+        f"{V}/{IDS.matrix}/effect",
         json={"type": effect_type, "config": {setting: "ghost"}},
     )
     body = await expect_problem(resp, 422, "validation")
@@ -486,7 +495,7 @@ async def test_an_effects_own_settings_can_be_sent_back(
     v2_client: Client, effect_type: str
 ) -> None:
     """The defaults name no virtual, which is not naming a missing one."""
-    effect = f"{V}/matrix/effect"
+    effect = f"{V}/{IDS.matrix}/effect"
     assert (await v2_client.put(effect, json={"type": effect_type})).status == 200
     assert (await v2_client.post(f"{effect}/reset")).status == 200
     shown = await (await v2_client.get(effect)).json()
@@ -499,7 +508,7 @@ async def test_an_effects_own_settings_can_be_sent_back(
 
 async def test_radials_former_default_can_still_be_sent(v2_client: Client) -> None:
     """A client may have kept "unknown", its default before "", for none."""
-    effect = f"{V}/matrix/effect"
+    effect = f"{V}/{IDS.matrix}/effect"
     config = {"source_virtual": "unknown"}
     resp = await v2_client.put(effect, json={"type": "radial", "config": config})
     assert resp.status == 200, await resp.text()
@@ -508,7 +517,7 @@ async def test_radials_former_default_can_still_be_sent(v2_client: Client) -> No
     assert (await resp.json())["config"]["source_virtual"] == "unknown"
     resp = await v2_client.post(
         f"{V}/set-effect",
-        json={"type": "radial", "config": config, "virtual_ids": ["matrix"]},
+        json={"type": "radial", "config": config, "virtual_ids": [IDS.matrix]},
     )
     assert await resp.json() == {"applied": 1, "blocked": 0, "failed": 0}
 
@@ -517,9 +526,11 @@ async def test_a_patch_leaves_a_stored_reference_to_nothing_alone(
     v2_client: Client,
 ) -> None:
     core_of(v2_client).virtuals.set_effect(
-        VirtualIdStr("matrix"), "blender", PluginConfig.model_validate({"mask": "gone"})
+        VirtualIdStr(IDS.matrix),
+        "blender",
+        PluginConfig.model_validate({"mask": "gone"}),
     )
-    effect = f"{V}/matrix/effect"
+    effect = f"{V}/{IDS.matrix}/effect"
     resp = await v2_client.patch(effect, json={"config": {"brightness": 0.5}})
     assert resp.status == 200, await resp.text()
     config = (await resp.json())["config"]
@@ -531,7 +542,7 @@ async def test_a_patch_leaves_a_stored_reference_to_nothing_alone(
 
 async def test_a_patch_is_checked_with_the_stored_settings(v2_client: Client) -> None:
     virtuals = core_of(v2_client).virtuals
-    bird = virtuals.set_effect(VirtualIdStr("dj bird"), "rainbow", PluginConfig())
+    bird = virtuals.set_effect(VirtualIdStr(IDS.bird), "rainbow", PluginConfig())
     effect = bird.active_effect
     # No config can store a number here, so only this check can meet it.
     effect._stored_config = effect.config.model_copy(update={"background_color": 5})
@@ -544,11 +555,12 @@ async def test_a_patch_is_checked_with_the_stored_settings(v2_client: Client) ->
 
 async def test_put_takes_a_setting_naming_a_live_virtual(v2_client: Client) -> None:
     resp = await v2_client.put(
-        f"{V}/matrix/effect", json={"type": "blender", "config": {"mask": "dj bird"}}
+        f"{V}/{IDS.matrix}/effect",
+        json={"type": "blender", "config": {"mask": IDS.bird}},
     )
     assert resp.status == 200, await resp.text()
     body = await resp.json()
-    assert body["config"]["mask"] == "dj bird"
+    assert body["config"]["mask"] == IDS.bird
 
 
 async def test_a_setting_can_be_the_id_of_a_saved_gradient(v2_client: Client) -> None:
@@ -560,7 +572,7 @@ async def test_a_setting_can_be_the_id_of_a_saved_gradient(v2_client: Client) ->
     # Another setting is changed, and the id stays.
     resp = await v2_client.patch(EFFECT, json={"config": {"brightness": 0.5}})
     assert (await resp.json())["config"]["gradient"] == dawn.id
-    virtual = core.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    virtual = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
     assert virtual.active_effect.config.gradient == DAWN
 
 

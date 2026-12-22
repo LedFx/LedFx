@@ -9,13 +9,24 @@ from aiohttp.test_utils import TestClient, TestServer
 from ledfx.api.venues import VenuesEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Venue, VenueColorPads, VenuePad
-from ledfx.venues import VenueManager
-from tests.api_v2.virtuals_client import BIRD, Client, V, core_of, expect_problem
+from ledfx.ids import IdKind, is_id
+from ledfx.venues import VenueManager, rainbow_pads
+from tests.api_v2.virtuals_client import (
+    BIRD,
+    IDS,
+    Client,
+    V,
+    core_of,
+    expect_problem,
+)
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 from tests.v1_golden.harness import build_app
 
 A = "/api/v2/venues"
-STAGE = f"{A}/stage"
+STAGE_ID = "ven_stage00000"
+BAR_ID = "ven_bar0000000"
+NO_VENUE = "ven_gh0st00000"
+STAGE = f"{A}/{STAGE_ID}"
 OVERRIDE = f"{STAGE}/override"
 GRADIENT = "linear-gradient(90deg, #00ff00 0%, #ff00ff 100%)"
 RED = {"color": "#ff0000", "gradient": None}
@@ -24,13 +35,21 @@ CYAN = {"color": "#00feff", "gradient": None}
 
 @pytest.fixture
 def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    """Two venues: "stage" with the virtual "dj bird", and "bar" with "mirror"."""
-    for core in running_core(monkeypatch):
+    """Two venues: the stage with the virtual IDS.bird, the bar with IDS.mirror."""
+    for core in running_core(monkeypatch, IDS):
+        core.config.venues = {
+            STAGE_ID: Venue(
+                name="Stage",
+                virtual_ids=[VirtualIdStr(IDS.bird)],
+                color_pads=rainbow_pads(1, 2),
+            ),
+            BAR_ID: Venue(
+                name="The Bar",
+                virtual_ids=[VirtualIdStr(IDS.mirror)],
+                color_pads=rainbow_pads(1, 1),
+            ),
+        }
         core.venues = VenueManager(core)
-        core.venues.create("Stage", rows=1, cols=2)
-        core.venues.add_virtual("stage", VirtualIdStr("dj bird"))
-        core.venues.create("The Bar", rows=1, cols=1)
-        core.venues.add_virtual("the-bar", VirtualIdStr("mirror"))
         yield core
 
 
@@ -47,9 +66,9 @@ async def color_override(client: Client, path: str = BIRD) -> object:
 
 async def test_read(v2_client: Client) -> None:
     stage = {
-        "id": "stage",
+        "id": STAGE_ID,
         "name": "Stage",
-        "virtual_ids": ["dj bird"],
+        "virtual_ids": [IDS.bird],
         "color_pads": {"rows": 1, "cols": 2, "pads": [RED, CYAN]},
         "active_pad": None,
         "dmx_mapped": False,
@@ -57,7 +76,7 @@ async def test_read(v2_client: Client) -> None:
     }
     assert await venue(v2_client) == stage
     listed = await (await v2_client.get(A)).json()
-    assert [v["id"] for v in listed] == ["stage", "the-bar"]
+    assert [v["id"] for v in listed] == [STAGE_ID, BAR_ID]
     assert listed[0] == stage
 
 
@@ -65,14 +84,16 @@ async def test_create(v2_client: Client) -> None:
     resp = await v2_client.post(A, json={"name": "Main Hall"})
     assert resp.status == 201
     body = await resp.json()
-    assert (body["id"], body["name"]) == ("main-hall", "Main Hall")
+    first_id = body["id"]
+    assert is_id(IdKind.VENUE, body["id"])
+    assert body["name"] == "Main Hall"
     assert (body["virtual_ids"], body["active_pad"]) == ([], None)
     assert len(body["color_pads"]["pads"]) == 16
     assert await venue(v2_client, resp.headers["Location"]) == body
 
     again = await v2_client.post(A, json={"name": "Main Hall", "rows": 2, "cols": 3})
     body = await again.json()
-    assert body["id"] == "main-hall-1"
+    assert is_id(IdKind.VENUE, body["id"]) and body["id"] != first_id
     assert len(body["color_pads"]["pads"]) == 6
 
 
@@ -124,7 +145,7 @@ async def test_the_pads_read_can_be_sent_back(v2_client: Client) -> None:
     """Also the ones stored with both a colour and a gradient, or neither."""
     core = core_of(v2_client)
     pads = [VenuePad(color="red", gradient=GRADIENT), VenuePad(), VenuePad(color="red")]
-    core.config.venues["stage"] = Venue(
+    core.config.venues[STAGE_ID] = Venue(
         name="Stage", color_pads=VenueColorPads(rows=3, cols=1, pads=pads)
     )
     shown = (await venue(v2_client))["color_pads"]
@@ -144,7 +165,7 @@ async def test_the_pads_read_can_be_sent_back(v2_client: Client) -> None:
 async def test_what_a_patch_leaves_alone_can_break_a_bound(v2_client: Client) -> None:
     core = core_of(v2_client)
     long_name = "a" * 200
-    core.venues.update("stage", name=long_name)
+    core.venues.update(STAGE_ID, name=long_name)
     resp = await v2_client.patch(STAGE, json={"virtual_ids": []})
     assert resp.status == 200, await resp.text()
     assert (await resp.json())["name"] == long_name
@@ -193,7 +214,7 @@ async def test_a_refused_patch_changes_nothing(
     v2_client: Client, body: dict[str, object], loc: list[str | int]
 ) -> None:
     before = core_of(v2_client).config.model_dump()
-    resp = await v2_client.patch(STAGE, json={"virtual_ids": ["empty"], **body})
+    resp = await v2_client.patch(STAGE, json={"virtual_ids": [IDS.empty], **body})
     problem = await expect_problem(resp, 422, "validation")
     assert problem["errors"][0]["loc"] == ["body", *loc]
     assert core_of(v2_client).config.model_dump() == before
@@ -204,23 +225,23 @@ async def test_the_virtuals_are_replaced_as_one_list(v2_client: Client) -> None:
     # Counts from the next press.
     blue = {"color": "#0000ff"}
     await v2_client.patch(STAGE, json={"color_pads": {"pads": [blue, blue]}})
-    resp = await v2_client.patch(STAGE, json={"virtual_ids": ["matrix", "empty"]})
-    assert (await resp.json())["virtual_ids"] == ["matrix", "empty"]
+    resp = await v2_client.patch(STAGE, json={"virtual_ids": [IDS.matrix, IDS.empty]})
+    assert (await resp.json())["virtual_ids"] == [IDS.matrix, IDS.empty]
     assert await color_override(v2_client) is None
-    assert await color_override(v2_client, f"{V}/matrix") == "#ff0000"
+    assert await color_override(v2_client, f"{V}/{IDS.matrix}") == "#ff0000"
     await v2_client.put(OVERRIDE, json={"pad_index": 0})
-    assert await color_override(v2_client, f"{V}/matrix") == "#0000ff"
+    assert await color_override(v2_client, f"{V}/{IDS.matrix}") == "#0000ff"
 
 
 async def test_a_virtual_is_in_one_venue(v2_client: Client) -> None:
     before = await venue(v2_client)
     resp = await v2_client.patch(
-        STAGE, json={"name": "Hall", "virtual_ids": ["empty", "mirror"]}
+        STAGE, json={"name": "Hall", "virtual_ids": [IDS.empty, IDS.mirror]}
     )
     problem = await expect_problem(resp, 409, "conflict")
     assert problem["detail"] == '"Mirror" is already in the venue "The Bar"'
-    assert problem["in_use_by"] == {"kind": "venue", "id": "the-bar"}
-    resp = await v2_client.patch(STAGE, json={"virtual_ids": ["empty", "ghost"]})
+    assert problem["in_use_by"] == {"kind": "venue", "id": BAR_ID}
+    resp = await v2_client.patch(STAGE, json={"virtual_ids": [IDS.empty, "ghost"]})
     problem = await expect_problem(resp, 404, "not-found")
     assert problem["detail"] == "Virtual 'ghost' not found"
     assert await venue(v2_client) == before
@@ -229,44 +250,46 @@ async def test_a_virtual_is_in_one_venue(v2_client: Client) -> None:
 async def test_a_patch_can_move_a_virtual_from_another_venue(
     v2_client: Client,
 ) -> None:
-    body = {"virtual_ids": ["dj bird", "mirror"], "move": True}
+    body = {"virtual_ids": [IDS.bird, IDS.mirror], "move": True}
     resp = await v2_client.patch(STAGE, json=body)
     assert resp.status == 200, await resp.text()
-    assert (await resp.json())["virtual_ids"] == ["dj bird", "mirror"]
-    assert (await venue(v2_client, f"{A}/the-bar"))["virtual_ids"] == []
+    assert (await resp.json())["virtual_ids"] == [IDS.bird, IDS.mirror]
+    assert (await venue(v2_client, f"{A}/{BAR_ID}"))["virtual_ids"] == []
 
     # Without move, or with it off, it stays where it is.
     for stays in (
-        {"virtual_ids": ["mirror"]},
-        {"virtual_ids": ["mirror"], "move": False},
+        {"virtual_ids": [IDS.mirror]},
+        {"virtual_ids": [IDS.mirror], "move": False},
     ):
-        resp = await v2_client.patch(f"{A}/the-bar", json=stays)
+        resp = await v2_client.patch(f"{A}/{BAR_ID}", json=stays)
         await expect_problem(resp, 409, "conflict")
-    assert (await venue(v2_client))["virtual_ids"] == ["dj bird", "mirror"]
+    assert (await venue(v2_client))["virtual_ids"] == [IDS.bird, IDS.mirror]
 
 
 async def test_a_move_works_beside_a_stored_value_that_breaks_a_bound(
     v2_client: Client,
 ) -> None:
-    core_of(v2_client).venues.update("stage", name="a" * 200)
-    resp = await v2_client.patch(STAGE, json={"virtual_ids": ["mirror"], "move": True})
+    core_of(v2_client).venues.update(STAGE_ID, name="a" * 200)
+    resp = await v2_client.patch(
+        STAGE, json={"virtual_ids": [IDS.mirror], "move": True}
+    )
     assert resp.status == 200, await resp.text()
-    assert (await venue(v2_client, f"{A}/the-bar"))["virtual_ids"] == []
+    assert (await venue(v2_client, f"{A}/{BAR_ID}"))["virtual_ids"] == []
 
 
 async def test_create_with_virtuals(v2_client: Client) -> None:
-    body = {"name": "Hall", "virtual_ids": ["matrix", "mirror"]}
+    body = {"name": "Hall", "virtual_ids": [IDS.matrix, IDS.mirror]}
     problem = await expect_problem(await v2_client.post(A, json=body), 409, "conflict")
-    assert problem["in_use_by"] == {"kind": "venue", "id": "the-bar"}
-    ghost = {**body, "virtual_ids": ["matrix", "ghost"]}
+    assert problem["in_use_by"] == {"kind": "venue", "id": BAR_ID}
+    ghost = {**body, "virtual_ids": [IDS.matrix, "ghost"]}
     await expect_problem(await v2_client.post(A, json=ghost), 404, "not-found")
     listed = await (await v2_client.get(A)).json()
-    assert [v["id"] for v in listed] == ["stage", "the-bar"]
+    assert [v["id"] for v in listed] == [STAGE_ID, BAR_ID]
 
     resp = await v2_client.post(A, json={**body, "move": True})
     assert resp.status == 201, await resp.text()
-    assert (await resp.json())["virtual_ids"] == ["matrix", "mirror"]
-    assert (await venue(v2_client, f"{A}/the-bar"))["virtual_ids"] == []
+    assert (await resp.json())["virtual_ids"] == [IDS.matrix, IDS.mirror]
+    assert (await venue(v2_client, f"{A}/{BAR_ID}"))["virtual_ids"] == []
 
 
 async def test_press_and_clear(v2_client: Client) -> None:
@@ -274,9 +297,9 @@ async def test_press_and_clear(v2_client: Client) -> None:
     assert resp.status == 200
     assert (await resp.json())["active_pad"] == 1
     assert (await venue(v2_client))["active_pad"] == 1
-    assert (await venue(v2_client, f"{A}/the-bar"))["active_pad"] is None
+    assert (await venue(v2_client, f"{A}/{BAR_ID}"))["active_pad"] is None
     assert await color_override(v2_client) == "#00feff"
-    assert await color_override(v2_client, f"{V}/mirror") is None
+    assert await color_override(v2_client, f"{V}/{IDS.mirror}") is None
 
     for _ in range(2):
         assert (await v2_client.delete(OVERRIDE)).status == 204
@@ -317,9 +340,9 @@ async def test_a_deleted_virtual_leaves_its_venue(v2_client: Client) -> None:
 async def test_an_unknown_venue_is_a_404(
     v2_client: Client, method: str, path: str, body: dict[str, object] | None
 ) -> None:
-    resp = await v2_client.request(method, f"{A}/nope{path}", json=body)
+    resp = await v2_client.request(method, f"{A}/{NO_VENUE}{path}", json=body)
     problem = await expect_problem(resp, 404, "not-found")
-    assert problem["detail"] == "Venue 'nope' not found"
+    assert problem["detail"] == f"Venue '{NO_VENUE}' not found"
 
 
 async def test_safe_mode_refuses_changes_but_not_the_override(
@@ -331,7 +354,7 @@ async def test_safe_mode_refuses_changes_but_not_the_override(
     for method, path, body in (
         ("POST", A, {"name": "A"}),
         ("PATCH", STAGE, {"name": ""}),
-        ("PATCH", f"{A}/nope", {"name": "A"}),
+        ("PATCH", f"{A}/{NO_VENUE}", {"name": "A"}),
         ("DELETE", STAGE, None),
     ):
         resp = await v2_client.request(method, path, json=body)

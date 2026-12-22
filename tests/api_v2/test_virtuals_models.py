@@ -20,18 +20,20 @@ from ledfx.api.v2.models.virtuals import (
     VirtualConfig,
     VirtualCreate,
     VirtualSegment,
+    VirtualSegmentView,
     VirtualUpdate,
 )
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.plugin import PluginConfig
+from tests.api_v2.virtuals_client import IDS
 from tests.test_utilities.virtuals_core import add_virtual, running_core
 
-SEGMENT = {"device_id": "strip", "start": 0, "end": 9}
+SEGMENT = {"device_id": IDS.strip, "start": 0, "end": 9}
 
 
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    yield from running_core(monkeypatch)
+    yield from running_core(monkeypatch, IDS)
 
 
 def _rejects(model: type[BaseModel], body: object) -> list[tuple[object, ...]]:
@@ -101,7 +103,7 @@ def test_segments_are_capped() -> None:
 
 
 def test_apply_config_needs_a_setting() -> None:
-    assert _rejects(ApplyConfig, {"virtual_ids": ["a"]}) == [()]
+    assert _rejects(ApplyConfig, {"virtual_ids": [IDS.bird]}) == [()]
     assert ApplyConfig.model_validate_json('{"flip": true}').flip is True
 
 
@@ -127,18 +129,20 @@ def _round_trip(value: Virtual) -> None:
 
 
 def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
-    bird = ledfx.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    bird = ledfx.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
     view = Virtual.of(bird, dmx_mapped=False, matching_preset_id=None)
     assert (view.id, view.name, view.effect, view.is_device) == (
-        "dj bird",
+        IDS.bird,
         "dj bird",
         None,
         None,
     )
-    assert view.segments == [VirtualSegment(device_id="strip", start=0, end=49)]
+    assert view.segments == [
+        VirtualSegmentView(device_id=IDS.strip, start=0, end=49, invert=False)
+    ]
     _round_trip(view)
     ledfx.virtuals.set_effect(
-        VirtualIdStr("dj bird"), "rainbow", PluginConfig.model_validate({"speed": 2.0})
+        VirtualIdStr(IDS.bird), "rainbow", PluginConfig.model_validate({"speed": 2.0})
     )
     view = Virtual.of(bird, dmx_mapped=False, matching_preset_id=None)
     assert type(view.effect).__name__ == "EffectState_rainbow"
@@ -147,11 +151,11 @@ def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
     _round_trip(view)
     assert (
         Virtual.of(
-            ledfx.virtuals.get_or_raise(VirtualIdStr("matrix")),
+            ledfx.virtuals.get_or_raise(VirtualIdStr(IDS.matrix)),
             dmx_mapped=False,
             matching_preset_id=None,
         ).is_device
-        == "matrix"
+        == IDS.matrix_device
     )
 
 
@@ -179,7 +183,7 @@ def test_a_response_says_which_settings_are_always_there(ledfx: MagicMock) -> No
     defs = TypeAdapter(Virtual).json_schema(mode="serialization")["$defs"]
     required = set(defs["VirtualConfigView"]["required"])
     assert required == set(defs["VirtualConfigView"]["properties"])
-    empty = ledfx.virtuals.get_or_raise(VirtualIdStr("empty"))
+    empty = ledfx.virtuals.get_or_raise(VirtualIdStr(IDS.empty))
     assert (
         set(
             Virtual.of(empty, dmx_mapped=False, matching_preset_id=None).model_dump(
@@ -207,7 +211,7 @@ def test_a_wrongly_typed_stored_effect_that_does_not_run(ledfx: MagicMock) -> No
     """No segments, so the effect never starts: it is not shown."""
     old = add_virtual(
         ledfx,
-        "empty",
+        IDS.empty,
         "Empty",
         [],
         effect={"type": "rainbow", "config": {"speed": "fast"}},
@@ -227,7 +231,7 @@ def test_a_wrongly_typed_stored_effect_that_runs_is_repaired(
         ledfx,
         "typed",
         "Typed",
-        [["strip", 0, 9, False]],
+        [[IDS.strip, 0, 9, False]],
         effect={"type": "rainbow", "config": {"speed": "fast"}},
     )
     view = Virtual.of(old, dmx_mapped=False, matching_preset_id=None)

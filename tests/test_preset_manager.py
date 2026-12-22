@@ -16,6 +16,7 @@ from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Preset
 from ledfx.configuration.presets import configs_match
 from ledfx.errors import Conflict, NotFound, SafeMode
+from ledfx.ids import IdKind, is_id
 from ledfx.preset_manager import PresetManager
 from ledfx.presets import ledfx_presets
 from ledfx.utils import generate_default_config
@@ -227,13 +228,13 @@ def test_save_running_effect_refuses_when_no_effect_runs(
     assert list(user_presets(ledfx)["rainbow"]) == ["slow"]
 
 
-def test_create_or_replace_stores_a_preset_under_an_id_from_its_name(
+def test_create_or_replace_stores_a_preset_under_a_new_id(
     ledfx: MagicMock, presets: PresetManager
 ) -> None:
     preset_id = presets.create_or_replace("rainbow", "My Rainbow", {"speed": 2.0})
 
-    assert preset_id == "my-rainbow"
-    assert user_presets(ledfx)["rainbow"]["my-rainbow"] == Preset(
+    assert is_id(IdKind.USER_PRESET, preset_id)
+    assert user_presets(ledfx)["rainbow"][preset_id] == Preset(
         name="My Rainbow", config={"speed": 2.0}
     )
     ledfx.config_store.request_save.assert_called_once()

@@ -53,10 +53,10 @@ def playlists(ledfx: MagicMock) -> PlaylistManager:
 async def test_a_playlist_made_or_replaced_changed(
     ledfx: MagicMock, playlists: PlaylistManager
 ) -> None:
-    await playlists.create_or_replace({"name": "New", "items": [_item("party")]})
+    new = await playlists.create_or_replace({"name": "New", "items": [_item("party")]})
     await playlists.create_or_replace({"id": "day", "name": "Day", "items": []})
     assert resource_changes(ledfx) == [
-        ("playlist", "new", "changed"),
+        ("playlist", new["id"], "changed"),
         ("playlist", "day", "changed"),
     ]
 

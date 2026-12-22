@@ -6,9 +6,11 @@ from pathlib import Path
 
 import pytest
 
+from ledfx.configuration.migrations.new_ids import give_new_ids
 from ledfx.configuration.migrations.palette import give_the_palette_ids
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.store import QUARANTINE_FILE_NAME, ConfigStore
+from ledfx.ids import IdKind, is_id
 
 HERE = os.path.dirname(__file__)
 CORPUS = sorted(
@@ -35,6 +37,28 @@ def test_every_known_config_loads_without_quarantine_and_round_trips(
     assert json.loads(first)["configuration_version"] == "2.3.6"
 
 
+@pytest.mark.parametrize("source", CORPUS, ids=os.path.basename)
+def test_every_known_config_gets_ids_that_resolve(tmp_path: Path, source: str) -> None:
+    shutil.copy(source, tmp_path / "config.json")
+    config = ConfigStore.load(str(tmp_path)).data
+    devices = {device.id for device in config.devices}
+    virtuals = {virtual.id for virtual in config.virtuals}
+    assert all(is_id(IdKind.DEVICE, device_id) for device_id in devices)
+    assert all(is_id(IdKind.VIRTUAL, virtual_id) for virtual_id in virtuals)
+    assert all(is_id(IdKind.SCENE, scene_id) for scene_id in config.scenes)
+    assert all(is_id(IdKind.PLAYLIST, playlist_id) for playlist_id in config.playlists)
+    for integration in config.integrations:
+        assert is_id(IdKind.INTEGRATION, integration.id)
+    for presets in config.user_presets.values():
+        assert all(is_id(IdKind.USER_PRESET, preset_id) for preset_id in presets)
+
+    for virtual in config.virtuals:
+        assert {segment[0] for segment in virtual.segments} <= devices | {"gap"}
+        assert virtual.is_device is False or virtual.is_device in devices
+    for scene in config.scenes.values():
+        assert set(scene.virtuals) <= virtuals
+
+
 EVERY_PLUGIN = os.path.join(HERE, "..", "configs", "v2_3_6_every_plugin.json")
 
 
@@ -48,15 +72,16 @@ def test_every_plugin_2_3_6_config_keeps_every_entry(tmp_path: Path) -> None:
     shutil.copy(EVERY_PLUGIN, tmp_path / "config.json")
     store = ConfigStore.load(str(tmp_path))
     assert store.error is None and store.quarantined == 0
+    # Every id changes, and the order stays. What names an id is checked in
+    # test_migration_new_ids_is_complete.py; here, only Blender and the scenes do.
+    expected = json.loads(json.dumps(give_new_ids(raw, MigrationReport())))
     saved = json.loads(store.serialise())
     for section in ("devices", "virtuals", "integrations"):
-        before = {entry["id"]: entry for entry in raw[section]}
-        after = {entry["id"]: entry for entry in saved[section]}
-        assert before.keys() == after.keys(), section
-        for entry_id, entry in before.items():
-            assert entry["config"].items() <= after[entry_id]["config"].items(), (
-                entry_id
-            )
+        assert len(saved[section]) == len(raw[section]), section
+        for before, after in zip(expected[section], saved[section], strict=True):
+            assert before["id"] == after["id"]
+            assert before["config"].items() <= after["config"].items(), before["id"]
+    raw = expected
     for virtual in raw["virtuals"]:
         kept = next(v for v in saved["virtuals"] if v["id"] == virtual["id"])
         assert kept.get("active") == virtual.get("active"), virtual["id"]
