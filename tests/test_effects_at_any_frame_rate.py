@@ -20,7 +20,7 @@ from ledfx.effects.rain import RainAudioEffect
 from ledfx.effects.real_strobe import Strobe
 from ledfx.effects.scan_and_flare import ScanAndFlareAudioEffect, Sparkle
 from ledfx.effects.scroll import ScrollAudioEffect
-from ledfx.effects.water import Water
+from ledfx.effects.water import MOST_BLOCKS_WAITING, Water
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 EffectT = TypeVar("EffectT", bound=Effect)
@@ -220,6 +220,22 @@ def test_flares_start_as_often() -> None:
     assert len(slow) == len(usual) == len(fast) == 8
 
 
+def test_flares_that_start_in_one_frame_are_apart_as_if_each_had_its_own() -> None:
+    effect = running(ScanAndFlareAudioEffect, sparkles_max=20, sparkles_time=1.0)
+    effect.power = 2.0
+    draw(effect, 1, 31)
+    first, second = (flare.pos for flare in effect.sparkles)
+    speed = effect.sparkles[0].speed
+    assert second - first == pytest.approx(speed / USUAL_FRAME_RATE)
+
+
+def test_a_long_frame_starts_no_more_flares_than_the_most() -> None:
+    effect = running(ScanAndFlareAudioEffect, sparkles_max=3, sparkles_time=1.0)
+    effect.power = 2.0
+    draw(effect, 1, 5)
+    assert len(effect.sparkles) == 3
+
+
 def test_the_waves_of_water_run_as_far() -> None:
     def start() -> Water:
         effect = running(Water, speed=1, viscosity=6)
@@ -259,3 +275,25 @@ def test_water_takes_the_drops_of_one_block_a_step(
     monkeypatch.setattr(effect, "_create_drop", note_drop)
     draw(effect, 1, 31)
     assert created == [(20, 1.0, 1), (60, 1.0, 2)]
+
+
+@pytest.mark.parametrize(
+    ("waiting", "taken"),
+    [(3, [0, 1, 2]), (300, list(range(300 - MOST_BLOCKS_WAITING, 300)))],
+    ids=["a few", "after a pause of the light"],
+)
+def test_water_takes_the_newest_blocks_and_leaves_none_waiting(
+    monkeypatch: pytest.MonkeyPatch, waiting: int, taken: list[int]
+) -> None:
+    effect = running(Water)
+    for block in range(waiting):
+        effect.drops_queue.put([(50, float(block))])
+    created: list[int] = []
+
+    def note_drop(position: int, height: float) -> None:
+        created.append(int(height))
+
+    monkeypatch.setattr(effect, "_create_drop", note_drop)
+    draw(effect, 1, USUAL_FRAME_RATE)
+    assert created == taken
+    assert effect.drops_queue.empty()

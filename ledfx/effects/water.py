@@ -5,11 +5,14 @@ from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects import smooth
+from ledfx.effects import LONGEST_STEP_SECONDS, USUAL_FRAME_RATE, smooth
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
 from ledfx.effects.math import triangle
 from ledfx.utils import empty_queue
+
+# As many blocks of audio as steps in the longest frame.
+MOST_BLOCKS_WAITING = int(LONGEST_STEP_SECONDS * USUAL_FRAME_RATE)
 
 
 class Water(AudioReactiveEffect, HSVEffect):
@@ -123,6 +126,10 @@ class Water(AudioReactiveEffect, HSVEffect):
         self.drops_queue.put(drops)
 
     def render_hsv(self):
+        # A light that drew nothing for a while does not catch up on the audio.
+        while self.drops_queue.qsize() > MOST_BLOCKS_WAITING:
+            self.drops_queue.get()
+
         for _ in range(self.whole_steps()):
             # Run water calculations
             for _ in range(self._speed_int):
@@ -132,7 +139,7 @@ class Water(AudioReactiveEffect, HSVEffect):
             # The drops of one block of audio, which comes about once a step.
             self._create_next_drops()
 
-        # Those of blocks that came faster, as after a pause.
+        # Those of blocks that came faster.
         while not self.drops_queue.empty():
             self._create_next_drops()
 
