@@ -270,6 +270,48 @@ def test_shared_policy_and_same_run_inputs_are_explicit() -> None:
     assert text(path(retained, "with", "path")).count("outputs.bundle-path") == 3
 
 
+def test_nothing_is_packed_without_the_web_page() -> None:
+    """LedFx starts without it too, and only says how to build it."""
+    jobs = mapping(workflow("ci.yml")["jobs"])
+    packs = {
+        "package": "uv build",
+        "frozen-windows": "pyinstaller",
+        "frozen-macos": "pyinstaller",
+        "docker": "docker/build-push-action@",
+        "docker-publish": "docker/build-push-action@",
+    }
+    for name, build in packs.items():
+        job = mapping(jobs[name])
+        needs = job["needs"]
+        assert isinstance(needs, list)
+        assert "web-page" in needs
+        does = [
+            f"{step.get('uses', '')} {step.get('run', '')}" for step in steps_for(job)
+        ]
+        checks = next(
+            at for at, step in enumerate(does) if "test -s ledfx/web/index.html" in step
+        )
+        assert checks < next(at for at, step in enumerate(does) if build in step), name
+    assert "web-page" in text(str(path(jobs, "ci-passed", "needs")))
+
+
+def test_the_web_page_is_built_for_whoever_needs_it() -> None:
+    """After the merge queue only the Docker images are left to do. A job whose
+    condition has no status check of its own is skipped when lint is."""
+    jobs = mapping(workflow("ci.yml")["jobs"])
+    for name in ("web-page", "docker-publish"):
+        condition = text(path(jobs, name, "if"))
+        assert "!cancelled()" in condition, name
+        assert "needs.lint.result != 'failure'" in condition, name
+        assert "needs.plan.outputs.docker == 'true'" in condition, name
+    # The tests on a Mac start LedFx with the page, also when nothing is built.
+    on_a_mac = text(path(jobs, "test-macos", "if"))
+    assert on_a_mac in text(path(jobs, "web-page", "if"))
+    # !cancelled() alone would also publish an image without the page.
+    publishes = text(path(jobs, "docker-publish", "if"))
+    assert "needs.web-page.result == 'success'" in publishes
+
+
 on_linux = pytest.mark.skipif(sys.platform != "linux", reason="runs on Linux in CI")
 
 
