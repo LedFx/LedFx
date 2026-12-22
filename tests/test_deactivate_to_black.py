@@ -259,3 +259,56 @@ def test_a_test_pattern_stays_when_everything_pauses(
     device.end_pattern()
     shown = device.assemble_frame()
     assert shown is not None and is_black(shown)
+
+
+def test_the_previews_are_black_also_under_a_test_pattern(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing gives them another frame when the pattern ends in the pause."""
+    lamp(ledfx, monkeypatch)
+    add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
+    ledfx.devices.get("lamp").show_pattern(lit(4))
+    ledfx.events.has_listeners.return_value = True
+    ledfx.preview_sampler.wants_virtual.return_value = False
+    ledfx.preview_sampler.wants_device.return_value = False
+    ledfx.events.fire_event.reset_mock()
+
+    ledfx.virtuals.set_paused(True)
+
+    fired = [call.args[0] for call in ledfx.events.fire_event.call_args_list]
+    shown = [event.pixels for event in fired if isinstance(event, DeviceUpdateEvent)]
+    assert len(shown) == 1 and is_black(shown[0])
+
+
+def test_a_virtual_made_during_a_pause_waits_for_its_end(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_paused(True)
+    new = ledfx.virtuals.create(id="new", config={"name": "new"}, ledfx=ledfx)
+    assert new._paused
+
+    ledfx.virtuals.set_paused(False)
+    assert not new._paused
+
+
+def test_a_light_whose_send_fails_leaves_the_others_black(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    broken = ledfx.devices.create(
+        id="broken",
+        type="dummy",
+        config={"name": "broken", "pixel_count": 4},
+        context=context_of_core(ledfx),
+    )
+    monkeypatch.setattr(broken, "flush", MagicMock(side_effect=OSError("gone")))
+    frames = lamp(ledfx, monkeypatch)
+    for device_id in ("broken", "lamp"):
+        add_virtual(
+            ledfx,
+            f"on-{device_id}",
+            device_id,
+            [[device_id, 0, 3, False]],
+            effect=SOLID,
+        )
+
+    ledfx.virtuals.set_paused(True)
+
+    assert len(frames) == 1 and is_black(frames[0])

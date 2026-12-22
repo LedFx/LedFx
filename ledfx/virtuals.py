@@ -2233,6 +2233,7 @@ class VirtualManager:
         obj.is_device = _is_device
         obj.auto_generated = _auto_generated
         obj.part_of = _part_of
+        obj._paused = self._paused
         if self._retired:
             obj.retire()
 

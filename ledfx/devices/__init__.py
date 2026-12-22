@@ -1056,18 +1056,18 @@ class Device(BaseRegistry, Generic[OutputT]):
         paused, so no renderer sends another frame. The segments stay. A test
         pattern goes on in place of the black, which shows once it ends.
 
-        Returns a copy of the frame, for the previews: also when the light is
-        offline, as after any other frame. None for a device in no use, or when
-        the send raised."""
+        Returns a black frame for the previews: also when the light is offline,
+        as after any other frame, and under a test pattern, as nothing gives
+        them another when it ends. None for a device in no use, or when the
+        send raised."""
         if not self.is_active() or self._pixels is None:
             return None
         self._pixels[:] = 0
         frame = self.assemble_frame()
         if frame is None:
             return None
-        # Some senders convert the frame in place.
-        sent_frame = frame.copy()
         try:
+            # A copy: some senders convert the frame in place.
             self.flush(frame.copy())
         except Exception:
             _LOGGER.warning(
@@ -1076,7 +1076,7 @@ class Device(BaseRegistry, Generic[OutputT]):
                 exc_info=True,
             )
             return None
-        return sent_frame
+        return np.zeros((len(frame), 3))
 
     def clear_segments(self):
         self._segments = []

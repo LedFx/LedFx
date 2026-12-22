@@ -309,7 +309,10 @@ async def test_the_black_of_a_pause_replaces_a_lit_frame_that_waits() -> None:
     output.wait_for("sending 1")
     device.flush(frame(2))
 
-    assert device.send_black() is not None  # returns while the send waits
+    started = time.perf_counter()
+    assert device.send_black() is not None
+    took = time.perf_counter() - started
+    assert took < 1.0
 
     output.release()
     output.wait_for("sent 0")
