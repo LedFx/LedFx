@@ -25,7 +25,7 @@ import sys
 import threading
 import time
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 _LOGGER = logging.getLogger(__name__)
@@ -199,18 +199,27 @@ class Drawing:
         """Draw drawn no more. When its draw runs at that moment, wait for it
         to end, at most timeout seconds. Returns whether no draw of it runs
         any more: one that hangs ends unseen, and drawn isn't drawn again."""
+        return not self.remove_all([drawn], timeout)
+
+    def remove_all(self, all_drawn: Iterable[Drawn], timeout: float) -> list[Drawn]:
+        """remove for several, which are waited for at the same time: at most
+        timeout seconds, however many hang. Returns those whose draw still runs."""
         with self._changed:
-            entry = self._entries.get(drawn)
-            if entry is None:
-                return True
-            entry.wanted = False
-            if entry.drawing_since is None:
-                del self._entries[drawn]
-                return True
-            if entry.drawing_on is threading.current_thread():
-                # drawn takes itself off while it draws: it ends with this draw.
-                return True
-            return self._changed.wait_for(lambda: entry.drawing_since is None, timeout)
+            running: list[_Entry] = []
+            for drawn in all_drawn:
+                entry = self._entries.get(drawn)
+                if entry is None:
+                    continue
+                entry.wanted = False
+                if entry.drawing_since is None:
+                    del self._entries[drawn]
+                elif entry.drawing_on is not threading.current_thread():
+                    running.append(entry)
+                # Else drawn takes itself off while it draws: it ends with this draw.
+            self._changed.wait_for(
+                lambda: all(entry.drawing_since is None for entry in running), timeout
+            )
+            return [e.drawn for e in running if e.drawing_since is not None]
 
     def is_drawn(self, drawn: Drawn) -> bool:
         """Whether drawn is on the list (or its last draw still runs)."""
