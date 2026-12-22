@@ -242,6 +242,44 @@ def test_safe_urlopen_within_limits_what_is_read(
         assert raised.value.partial == b""
 
 
+def _answer(start: bytes, size: int) -> bytes:
+    return start + b"Content-Length: %d\r\n\r\n" % size + bytes(size)
+
+
+@pytest.mark.usefixtures("public_port")
+def test_safe_urlopen_within_reads_an_answer_as_large_as_allowed() -> None:
+    with (
+        slow_server(_answer(b"HTTP/1.1 200 OK\r\n", 1000)) as port,
+        safe_urlopen_within(
+            5, f"http://127.0.0.1:{port}/a.png", max_bytes=1000
+        ) as resp,
+    ):
+        assert resp.read() == bytes(1000)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param(_answer(b"HTTP/1.1 200 OK\r\n", 2_000_000), id="one answer"),
+        # Each is within the limit, two are not.
+        pytest.param(
+            _answer(b"HTTP/1.1 302 Found\r\nLocation: /a.png\r\n", 600_000),
+            id="redirects",
+        ),
+    ],
+)
+@pytest.mark.usefixtures("public_port")
+def test_safe_urlopen_within_adds_up_what_is_read(answer: bytes) -> None:
+    with (
+        slow_server(answer) as port,
+        pytest.raises(DownloadTooLarge, match="larger than 1000 bytes"),
+        safe_urlopen_within(
+            5, f"http://127.0.0.1:{port}/a.png", max_bytes=1000
+        ) as resp,
+    ):
+        resp.read()
+
+
 @pytest.mark.parametrize(
     "first",
     [

@@ -79,7 +79,8 @@ async def test_loopback_and_link_local_are_rejected(ip):
 async def test_lan_device_is_contacted(ip, port, url):
     body, urlopen = await _post(ip, port)
     assert body == {"auth_token": "abc"}
-    _seconds, request = urlopen.call_args.args
+    seconds, request = urlopen.call_args.args
+    assert seconds == 6
     assert request.full_url == url
     assert request.get_method() == "POST"
     assert urlopen.call_args.kwargs["allow_private"] is True
@@ -93,7 +94,7 @@ async def test_an_answer_without_end_is_given_up(monkeypatch: pytest.MonkeyPatch
         resp = await endpoint.post(_Request({"ip_address": "127.0.0.1", "port": port}))
     assert isinstance(resp.body, bytes)
     reason = json.loads(resp.body)["payload"]["reason"]
-    assert "The answer is larger than" in reason
+    assert "The answer is larger than 65536 bytes" in reason
 
 
 @pytest.mark.parametrize(
