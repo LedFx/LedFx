@@ -63,6 +63,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "is_ddp_destination_separated",
         "is_general_port_separated",
         "is_hue_group_separated",
+        "is_kept_dark",
         "is_openrgb_id_separated",
         "is_osc_port_path_separated",
         "is_universe_separated",

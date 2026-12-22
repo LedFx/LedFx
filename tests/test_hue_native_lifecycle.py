@@ -1222,6 +1222,7 @@ def hue_with_owner_virtual(
     device = HueDevice(context_of_core(core), config())
     device.__dict__["_id"] = "hue"
     core.devices = MagicMock()
+    core.devices.is_kept_dark.return_value = False
     core.devices.values.return_value = [device]
     core.devices.get.side_effect = {"hue": device}.get
     add_virtual(

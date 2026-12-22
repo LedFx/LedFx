@@ -125,6 +125,15 @@ class FakeDeviceManager:
     def end_patterns(self) -> None:
         """A FakeDevice shows no test pattern."""
 
+    def is_kept_dark(self, device: FakeDevice) -> bool:
+        return False
+
+    def keep_dark(self) -> None:
+        """A FakeDevice stays black by itself."""
+
+    def end_dark(self) -> None:
+        """See keep_dark."""
+
     def ids(self) -> list[str]:
         return list(self._objects)
 

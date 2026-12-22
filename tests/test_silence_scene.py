@@ -160,6 +160,16 @@ class _VirtualManager:
         )
 
 
+class _DeviceManager:
+    """Its lights stay black by themselves (see test_dark_stays_dark.py)."""
+
+    def keep_dark(self) -> None:
+        pass
+
+    def end_dark(self) -> None:
+        pass
+
+
 @pytest_asyncio.fixture
 async def controller_core(tmp_path: Path) -> tuple[SimpleNamespace, Path]:
     config = LedFxConfig.model_validate(
@@ -180,6 +190,7 @@ async def controller_core(tmp_path: Path) -> tuple[SimpleNamespace, Path]:
         events=_Events(),
         playlists=_Playlists(),
         virtuals=_VirtualManager(),
+        devices=_DeviceManager(),
     )
     core.scenes = _SceneManager(journal_path)
     return core, journal_path
