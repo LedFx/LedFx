@@ -299,3 +299,19 @@ async def test_a_device_whose_sends_never_wait_sends_on_the_caller() -> None:
     await settle(device)
     device.flush(frame(1))
     assert device.outputs[0].sent_on == [threading.current_thread().name]
+
+
+async def test_the_black_of_a_pause_replaces_a_lit_frame_that_waits() -> None:
+    device = await strip()
+    output = device.outputs[0]
+    output.hold()
+    device.flush(frame(1))
+    output.wait_for("sending 1")
+    device.flush(frame(2))
+
+    assert device.send_black() is not None  # returns while the send waits
+
+    output.release()
+    output.wait_for("sent 0")
+    assert "sent 2" not in output.happened
+    await device.async_shutdown()

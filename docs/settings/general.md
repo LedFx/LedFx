@@ -13,4 +13,4 @@
 - **Scan on startup** Scan for any new WLED devices on every launch of LedFx.
 - **Scene on startup** Force scene selection to selected option on LedFx startup. In this example the scene *elephant* will be activated at startup.
 - **Auto-generate Virtuals for Segments** When adding WLED devices to LedFx will also create individual Virtuals for each Segment defined on the WLED device.
-- **Deactivate to black** When deactivating a virtual, will force pixels to black prior to ceasing data transmission. Prevents orphaned pixel display from last transmitted frame in scenarios such as overriding new virtual segments, deactivating prior virtual segments.
+- **Deactivate to black** When deactivating a virtual, will force pixels to black prior to ceasing data transmission. Prevents orphaned pixel display from last transmitted frame in scenarios such as overriding new virtual segments, deactivating prior virtual segments. Pausing LedFx turns the lights black too; without this setting they keep the last frame. A light that has effects of its own, such as a WLED, goes back to them a few seconds after the last frame, also after the black one.

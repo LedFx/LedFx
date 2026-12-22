@@ -860,6 +860,13 @@ class Virtual:
         if assembled_frame is not None:
             self.deactivate()
 
+    def show_black_while_paused(self) -> None:
+        """Wait for a frame that was being drawn as the pause came, and show
+        black in the previews. The devices get theirs from the manager."""
+        assert_loop_thread(self._ledfx.loop)
+        with self.lock:
+            self._fire_update_event(np.zeros((self.effective_pixel_count, 3)))
+
     def force_frame(self, color):
         """
         Force all pixels in device to color
@@ -2306,13 +2313,31 @@ class VirtualManager:
         return self._paused
 
     def set_paused(self, paused: bool) -> bool:
-        """Pause or resume every virtual. Runtime only, so allowed in safe mode."""
+        """Pause or resume every virtual. Runtime only, so allowed in safe mode.
+
+        A pause leaves the lights as they are, or turns them black when the
+        setting "Deactivate to black" (flush_on_deactivate) is on."""
         assert_loop_thread(self._ledfx.loop)
+        pauses_now = paused and not self._paused
         self._paused = paused
         for virtual in self.values():
             virtual._paused = paused
+        if pauses_now and self._ledfx.config.flush_on_deactivate:
+            self._turn_lights_black()
         self._ledfx.events.fire_event(GlobalPauseEvent(paused))
         return paused
+
+    def _turn_lights_black(self) -> None:
+        """Send black to every device in use, after everything was paused."""
+        for virtual in self.values():
+            if virtual.active:
+                virtual.show_black_while_paused()
+        # Only now: no virtual draws any more, so none puts its picture back
+        # on a device that several share.
+        for device in self._ledfx.devices.values():
+            sent_frame = device.send_black()
+            if sent_frame is not None:
+                self._device_frames.publish(device.id, sent_frame)
 
     def ensure_known(self, ids: Sequence[VirtualIdStr] | None) -> None:
         """Raise one NotFound naming every unknown id once, before any change."""
