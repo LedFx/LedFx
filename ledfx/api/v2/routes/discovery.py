@@ -85,10 +85,11 @@ async def discover_openrgb(body: OpenRGBServer, ledfx: LedFxDep, jobs: JobsDep) 
 
     Answers at once with a job, which usually ends within a second, and after
     about 20 seconds at most when the server is silent; read it with
-    GET /jobs/{job_id}. Devices without LEDs are left out. It adds no device: to
-    add one, create a device with its type and config. device_id names the
-    device that LedFx already had for it when it was found, or is null. While a
-    server is asked, another request for it gets the same job.
+    GET /jobs/{job_id}. Devices that LedFx can't drive are left out: those
+    without LEDs, and those without a direct mode. It adds no device: to add
+    one, create a device with its type and config. device_id names the device
+    that LedFx already had for it when it was found, or is null. While a server
+    is asked, another request for it gets the same job.
     """
     server = f"{body.ip_address}:{body.port}"
     found = GrowingList[FoundOpenRGB]()

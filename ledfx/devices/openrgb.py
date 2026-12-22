@@ -67,6 +67,12 @@ class OpenRGBOutput:
         self.client.disconnect()
 
 
+def has_direct_mode(device: OpenRGBServerDevice) -> bool:
+    """Whether the device shows the colours that it is sent at once, which
+    LedFx needs."""
+    return any(mode.name.lower() == "direct" for mode in device.modes)
+
+
 def connect_to_server(
     destination: str, port: int, client_name: str, openrgb_id: int
 ) -> OpenRGBOutput:
@@ -94,7 +100,7 @@ def connect_to_server(
             f"the server gave no usable answer about device {openrgb_id}",
             told="OpenRGB's description of this device can't be read",
         )
-    if not any(mode.name.lower() == "direct" for mode in device.modes):
+    if not has_direct_mode(device):
         client.disconnect()
         raise OutputUnsupported(
             f"OpenRGB device {openrgb_id} doesn't support direct mode, "

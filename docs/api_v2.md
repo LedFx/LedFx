@@ -426,8 +426,9 @@ Behaviour worth knowing:
 - Listing the devices of an OpenRGB server asks one server: send `{}` for the one
   on LedFx's own machine, at port 6742, or `{"ip_address": "…", "port": 6742}`
   with one or both for another. Several servers can be asked at once; a `POST`
-  for one that is being asked returns the same job. Devices without LEDs are
-  left out.
+  for one that is being asked returns the same job. Devices that
+  LedFx can't drive are left out: those without LEDs, and those without a direct
+  mode.
 - A search for Sendspin servers listens for 3 seconds, and takes 6 at most. It
   adds no server: send the `name` and `server_url` of one it found to
   `POST /sendspin-servers`. `server_id` is the server LedFx already had with

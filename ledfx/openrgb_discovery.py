@@ -11,7 +11,7 @@ from typing_extensions import TypedDict
 from ledfx.configuration.fields import DeviceIdStr
 from ledfx.devices.addresses import Host, address_text
 from ledfx.devices.addresses import look_up as look_up_host
-from ledfx.devices.openrgb import PROTOCOL_VERSION, OpenRGB
+from ledfx.devices.openrgb import PROTOCOL_VERSION, OpenRGB, has_direct_mode
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Unavailable
 from ledfx.names import reported_name
@@ -65,9 +65,9 @@ class FoundOpenRGB:
 async def find_openrgb_devices(
     ledfx: "LedFxCore", server: Host, port: int, found: list[FoundOpenRGB]
 ) -> None:
-    """Append each device of the OpenRGB server to found, but not those without
-    LEDs: LedFx has no device of no pixels. Adds no device. Raises Unavailable
-    when no OpenRGB server answers there."""
+    """Append each device of the OpenRGB server to found, but not those that LedFx
+    can't drive: without LEDs, or without a direct mode. Adds no device. Raises
+    Unavailable when no OpenRGB server answers there."""
     try:
         address = await look_up_host(server, ledfx.thread_executor)
         devices = await asyncio.to_thread(
@@ -85,6 +85,9 @@ async def find_openrgb_devices(
     for device in devices:
         if not device.leds:
             _LOGGER.debug("OpenRGB device %s has no LEDs: left out", device.name)
+            continue
+        if not has_direct_mode(device):
+            _LOGGER.info("OpenRGB device %s has no direct mode: left out", device.name)
             continue
         name = reported_name(device.name, otherwise=f"OpenRGB device {device.id}")
         existing = at_server.get((port, device.id))

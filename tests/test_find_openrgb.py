@@ -15,7 +15,7 @@ from ledfx.openrgb_discovery import FoundOpenRGB, find_openrgb_devices
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.device_core import core_with_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
-from tests.test_utilities.fake_openrgb import FakeOpenRGB, ServerDevice
+from tests.test_utilities.fake_openrgb import FakeOpenRGB, Mode, ServerDevice
 
 STRIPS = [ServerDevice(n, f"Strip {n}", DeviceType.LEDSTRIP, 10) for n in range(3)]
 
@@ -89,6 +89,19 @@ async def test_each_found_device_can_be_added_by_the_name_it_comes_with(
     assert [device.name for device in found] == ["RAM"] * 3
     # The second is the one LedFx has.
     assert [device.config["name"] for device in found] == ["RAM (2)", "RAM", "RAM (3)"]
+
+
+async def test_a_device_without_a_direct_mode_is_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LedFx can't drive it, so it could be added and would never light up."""
+    no_direct = ServerDevice(3, "Fan", DeviceType.COOLER, 10, modes=(Mode("Static"),))
+    server = FakeOpenRGB("127.0.0.1", 6742, STRIPS[0], no_direct)
+    server.install(monkeypatch, openrgb_discovery)
+    found: list[FoundOpenRGB] = []
+    async with core_with_devices(monkeypatch) as core:
+        await find_openrgb_devices(core, "127.0.0.1", 6742, found)
+    assert [device.name for device in found] == ["Strip 0"]
 
 
 async def test_a_device_without_a_name_gets_one(
