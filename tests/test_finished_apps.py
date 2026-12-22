@@ -1,13 +1,16 @@
-"""A finished test's application, and all it holds, can be freed."""
+"""A finished application, and all it holds, can be freed."""
 
+import asyncio
 import gc
 import weakref
 from collections.abc import Awaitable, Callable
+from unittest.mock import MagicMock
 
-from aiohttp import web
+from aiohttp import ClientSession, web
 from aiohttp.test_utils import TestClient, TestServer
 
-from tests.test_utilities.finished_apps import forget_finished_apps
+from ledfx.configuration.models import LedFxConfig
+from ledfx.http_manager import HttpServer, forget_finished_apps
 
 
 @web.middleware
@@ -38,3 +41,23 @@ async def test_a_closed_app_is_freed() -> None:
     forget_finished_apps()
     gc.collect()
     assert app() is None
+
+
+async def _served_core() -> weakref.ref[MagicMock]:
+    """The core of a web server that answered a request, now stopped."""
+    core = MagicMock(icon=None, loop=asyncio.get_running_loop(), config=LedFxConfig())
+    server = HttpServer(core, "127.0.0.1", 0, 0)
+    await server.start()
+    assert server.runner is not None
+    port = server.runner.addresses[0][1]
+    async with ClientSession() as client:
+        await client.get(f"http://127.0.0.1:{port}/manifest.json")
+    await server.stop()
+    return weakref.ref(core)
+
+
+async def test_a_stopped_web_server_lets_go_of_its_core() -> None:
+    """An in-place restart makes a new core: the one before it must not stay."""
+    core = await _served_core()
+    gc.collect()
+    assert core() is None

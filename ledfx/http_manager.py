@@ -5,7 +5,7 @@ import ssl
 import sys
 from pathlib import Path
 
-from aiohttp import web
+from aiohttp import web, web_app
 
 import ledfx_frontend
 from ledfx.api import RestApi
@@ -18,6 +18,15 @@ except BaseException:  # noqa: BLE001
     base_path = os.path.abspath(".")
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def forget_finished_apps() -> None:
+    """Empty aiohttp's cache of handlers wrapped in their middlewares.
+
+    It is one for the whole process and holds the applications of its last 1024
+    entries, and through LedFx's the whole core. aiohttp has no public way to
+    let go of one. An application that still runs fills it again."""
+    web_app._cached_build_middleware.cache_clear()
 
 
 class HttpServer:
@@ -164,6 +173,10 @@ class HttpServer:
             # Never started: aiohttp refuses to shut down an app that was
             # never set up, and there is nothing to clean up (#2260).
             return
-        await self.app.shutdown()
-        await self.runner.cleanup()
-        await self.app.cleanup()
+        try:
+            await self.app.shutdown()
+            await self.runner.cleanup()
+            await self.app.cleanup()
+        finally:
+            # Or each in-place restart keeps the LedFx before it.
+            forget_finished_apps()
