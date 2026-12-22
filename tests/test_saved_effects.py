@@ -215,6 +215,39 @@ def test_a_palette_colour_in_it_is_in_use_and_redraws(
         colors.delete(teal)
 
 
+@pytest.mark.parametrize(
+    ("palette", "node_type", "setting", "value"),
+    [
+        ("colors", "solid", "color", "#ff0000"),
+        (
+            "gradients",
+            "gradient",
+            "gradient",
+            "linear-gradient(90deg, #ff0000 0%, #0000ff 100%)",
+        ),
+    ],
+)
+async def test_a_node_that_is_not_drawn_keeps_a_deleted_colour(
+    core: MagicMock, palette: str, node_type: str, setting: str, value: str
+) -> None:
+    """Else the definition would be refused when it is sent back."""
+    entries = getattr(core.palette, palette)
+    entry = entries.create("Mine", value)
+
+    def document(used: str) -> Json:
+        drawn = {"id": "a", "type": "solid", "params": {"color": "#ff0000"}}
+        spare = {"id": "b", "type": node_type, "params": {setting: used}}
+        return {"version": 1, "nodes": [drawn, spare], "output": "a"}
+
+    description = read_description(document(entry.id))
+    effect_id = core.saved_effects.create("Mine", description).id
+    draft = await core.drafts.create(description, duration_s=60)
+    entries.delete(entry.id)
+    assert core.saved_effects.get_or_raise(effect_id).document == document(value)
+    assert draft.description.document == document(value)
+    core.drafts.end(draft.id)
+
+
 # ---- presets and scenes ----------------------------------------------------
 
 

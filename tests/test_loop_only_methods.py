@@ -16,6 +16,7 @@ import pytest
 from ledfx.assets import Assets
 from ledfx.configuration.store import ConfigStore
 from ledfx.devices import DeviceManager
+from ledfx.drafts import Drafts
 from ledfx.hubs import HubManager
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.dmx_input import DMXInput
@@ -159,6 +160,11 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "types",
         "validate_leniently",
         "values",
+    },
+    Drafts: {
+        "all",
+        "get_or_raise",
+        "on_light",
     },
     SavedEffects: {
         "entries",

@@ -36,6 +36,9 @@ class Version:
         # As it was drawn last.
         self.program: Program | None = None
 
+    def has_colors_of(self, other: "Version") -> bool:
+        return self._palette == other._palette
+
     def on(self, grid: Grid) -> Program:
         if self.program is None or self.program.grid != grid:
             self.program = compile_program(self.description, grid, self._palette)

@@ -17,7 +17,9 @@ from ledfx.effect_builder.description import (
     DescriptionRefused,
     Document,
     Problem,
+    has_setting,
     read_description,
+    with_setting_replaced,
 )
 from ledfx.effect_builder.program import palette_ids
 from ledfx.effect_builder.saved_type import (
@@ -193,6 +195,17 @@ class SavedEffects:
         del self._stored[effect_id]
         _LOGGER.info("Deleted effect: %s", name)
         self._changed(effect_id, "removed")
+
+    def replace_in_definitions(self, palette_id: str, value: str) -> None:
+        """A colour or gradient that no saved effect draws is about to be deleted.
+        Those with it in a node that isn't drawn keep its value: a definition with an
+        id that is gone would be refused."""
+        assert_loop_thread(self._ledfx.loop)
+        for effect_id, saved_type in list(self._types.items()):
+            description = saved_type.DESCRIPTION
+            if has_setting(description, palette_id):
+                mended = with_setting_replaced(description, palette_id, value)
+                self._store(effect_id, saved_type.NAME, mended)
 
     def _ensure_free(self, name: str, renamed_id: str | None = None) -> None:
         # Home Assistant lists the built-in effects by their types, and the

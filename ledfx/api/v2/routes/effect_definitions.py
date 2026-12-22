@@ -34,7 +34,7 @@ MAX_DEFINITION_BYTES = 64 * 1024
 _IN_BODY = ("body", "definition")
 
 
-def _checked(definition: Mapping[str, object]) -> Description:
+def checked(definition: Mapping[str, object]) -> Description:
     """A definition from a request. All that is wrong with it is one 422."""
     if len(json.dumps(definition).encode()) > MAX_DEFINITION_BYTES:
         raise Invalid("A definition can take 64 KB at most", loc=_IN_BODY)
@@ -94,14 +94,14 @@ async def create_effect_definition(
     one too, ignoring case and surrounding spaces, is a 409.
     """
     ensure_writable(ledfx)  # safe mode answers before a 422
-    description = _checked(body.definition)
+    description = checked(body.definition)
     return shown_definition(ledfx.saved_effects.create(body.name, description))
 
 
 @router.post("/effect-definitions/validate", status=204)
 async def validate_effect_definition(body: DefinitionToCheck) -> None:
     """Check a definition without saving it: 204, or a 422 as when saving."""
-    _checked(body.definition)
+    checked(body.definition)
 
 
 @router.get("/effect-definitions/{effect_id}")
@@ -146,7 +146,7 @@ async def replace_effect_definition(
         ledfx.saved_effects.update(
             effect_id,
             name=body.name,
-            description=_checked(body.definition) if is_new else None,
+            description=checked(body.definition) if is_new else None,
         )
     )
 

@@ -1,0 +1,255 @@
+"""/api/v2/effect-drafts: an effect that is made while a light shows it."""
+
+import asyncio
+from collections.abc import AsyncIterator
+from typing import TypedDict
+from unittest.mock import MagicMock
+
+import pytest
+
+from ledfx.configuration.fields import VirtualIdStr
+from tests.api_v2.virtuals_client import (
+    BIRD,
+    IDS,
+    NO_VIRTUAL,
+    Client,
+    core_of,
+    expect_problem,
+    told,
+)
+from tests.test_utilities.virtuals_core import cfg, enter_safe_mode, running_core
+
+Json = dict[str, object]
+PATH = "/api/v2/effect-drafts"
+DEFINITIONS = "/api/v2/effect-definitions"
+GONE = "drf_0000000000"
+
+
+class ProblemOfDraftJson(TypedDict):
+    node: str | None
+    loc: list[str | int]
+    msg: str
+
+
+class DraftJson(TypedDict):
+    id: str
+    name: str | None
+    effect_id: str | None
+    definition: Json
+    revision: int
+    running_revision: int
+    problem: ProblemOfDraftJson | None
+    slowed: str | None
+    virtual_id: str | None
+    light_lost: str | None
+    duration_s: float
+
+
+@pytest.fixture
+async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
+    for core in running_core(monkeypatch, IDS):
+        core.loop = asyncio.get_running_loop()
+        yield core
+        for draft in core.drafts.all():
+            core.drafts.end(draft.id)
+
+
+def _solid(color: str = "#ff0000") -> Json:
+    return {
+        "version": 1,
+        "nodes": [{"id": "a", "type": "solid", "params": {"color": color}}],
+        "output": "a",
+    }
+
+
+async def _start(client: Client, **body: object) -> DraftJson:
+    resp = await client.post(
+        PATH, json={"definition": _solid(), "virtual_id": IDS.bird, **body}
+    )
+    assert resp.status == 201, await resp.text()
+    draft: DraftJson = await resp.json()
+    assert resp.headers["Location"] == f"{PATH}/{draft['id']}"
+    return draft
+
+
+async def _get(client: Client, draft: DraftJson) -> DraftJson:
+    shown: DraftJson = await (await client.get(f"{PATH}/{draft['id']}")).json()
+    return shown
+
+
+async def test_a_draft_from_its_first_definition_to_its_end(
+    v2_client: Client,
+) -> None:
+    draft = await _start(v2_client, duration_s=180)
+    where = f"{PATH}/{draft['id']}"
+    expected: Json = {
+        "id": draft["id"],
+        "name": None,
+        "effect_id": None,
+        "definition": _solid(),
+        "revision": 1,
+        "running_revision": 1,
+        "problem": None,
+        "slowed": None,
+        "virtual_id": IDS.bird,
+        "light_lost": None,
+        "duration_s": 180,
+    }
+    assert draft == expected
+    assert await _get(v2_client, draft) == expected
+    assert await (await v2_client.get(PATH)).json() == [expected]
+
+    changes: list[Json] = [{}, {"definition": _solid("#0000ff"), "name": "Mine"}]
+    for change in changes:
+        resp = await v2_client.put(where, json=change)
+        assert resp.status == 200, await resp.text()
+        revision = 2 if change else 1
+        assert await resp.json() == {
+            **expected,
+            **change,
+            "revision": revision,
+            "running_revision": revision,
+        }
+
+    resp = await v2_client.put(f"{where}/output", json={"virtual_id": IDS.matrix})
+    assert (await resp.json())["virtual_id"] == IDS.matrix
+    assert (await v2_client.delete(where)).status == 204
+    renewal: Json = {}
+    for gone in (
+        await v2_client.get(where),
+        await v2_client.put(where, json=renewal),
+        await v2_client.delete(where),
+        await v2_client.put(f"{where}/output", json={"virtual_id": None}),
+        await v2_client.post(f"{where}/save", json={"name": "Mine"}),
+    ):
+        await expect_problem(gone, 404, "not-found")
+    # Renewing it is no news.
+    assert [notice for notice in told(v2_client) if notice[0] == "effect_draft"] == [
+        ("effect_draft", draft["id"], change)
+        for change in ("changed", "changed", "changed", "removed")
+    ]
+
+
+async def test_the_light_names_the_draft_and_is_else_as_before(
+    v2_client: Client,
+) -> None:
+    core_of(v2_client).virtuals.set_effect(VirtualIdStr(IDS.bird), "rainbow", cfg({}))
+    before = await (await v2_client.get(BIRD)).json()
+    assert before["draft"] is None
+    draft = await _start(v2_client, name="Mine")
+    shown = await (await v2_client.get(BIRD)).json()
+    assert shown == {**before, "draft": {"id": draft["id"], "name": "Mine"}}
+    await v2_client.delete(f"{PATH}/{draft['id']}")
+    assert await (await v2_client.get(BIRD)).json() == before
+
+
+async def test_a_person_who_operates_the_light_gets_it(v2_client: Client) -> None:
+    draft = await _start(v2_client)
+    resp = await v2_client.put(f"{BIRD}/effect", json={"type": "rainbow"})
+    assert resp.status == 200, await resp.text()
+    shown = await _get(v2_client, draft)
+    assert (shown["virtual_id"], shown["light_lost"]) == (None, "effect")
+
+
+async def test_a_refused_definition_changes_nothing(v2_client: Client) -> None:
+    draft = await _start(v2_client)
+    broken = _solid()
+    broken["nodes"] = [{"id": "a", "type": "solid", "params": {"brightness": 7}}]
+    for resp in (
+        await v2_client.post(PATH, json={"definition": broken}),
+        await v2_client.put(f"{PATH}/{draft['id']}", json={"definition": broken}),
+    ):
+        problem = await expect_problem(resp, 422, "validation")
+        assert [error["loc"] for error in problem["errors"]] == [
+            ["body", "definition", "nodes", 0, "params", "brightness"]
+        ]
+    assert await (await v2_client.get(PATH)).json() == [draft]
+
+
+async def test_what_fails_while_it_is_drawn_is_named_as_an_error_is(
+    v2_client: Client,
+) -> None:
+    draft = await _start(v2_client)
+    core = core_of(v2_client)
+    effect = core.drafts.get_or_raise(draft["id"]).effect
+    effect.running.on = MagicMock(side_effect=ValueError("broken"))
+    with effect.lock:
+        effect.render()
+    shown = await _get(v2_client, draft)
+    assert shown["problem"] == {
+        "node": None,
+        "loc": ["body", "definition"],
+        "msg": "ValueError: broken",
+    }
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"virtual_id": IDS.matrix},
+        {"definition": _solid(), "duration_s": 4},
+        {"definition": _solid(), "duration_s": 301},
+        {"definition": _solid(), "effect_id": "rainbow"},
+        {"definition": _solid(), "color": "#ff0000"},
+    ],
+)
+async def test_a_body_that_does_not_fit(v2_client: Client, body: Json) -> None:
+    await expect_problem(await v2_client.post(PATH, json=body), 422, "validation")
+
+
+async def test_a_light_that_can_not_show_it(v2_client: Client) -> None:
+    for virtual_id, status, problem in (
+        (IDS.empty, 409, "conflict"),
+        (NO_VIRTUAL, 404, "not-found"),
+    ):
+        body: Json = {"definition": _solid(), "virtual_id": virtual_id}
+        await expect_problem(await v2_client.post(PATH, json=body), status, problem)
+
+
+async def test_saving_answers_with_the_saved_effect(v2_client: Client) -> None:
+    draft = await _start(v2_client)
+    resp = await v2_client.post(f"{PATH}/{draft['id']}/save", json={"name": "Mine"})
+    assert resp.status == 200, await resp.text()
+    saved = await resp.json()
+    definition = {
+        "id": saved["id"],
+        "name": "Mine",
+        "definition": _solid(),
+        "available": True,
+    }
+    assert saved == {**definition, "adjusted": []}
+    assert await (await v2_client.get(DEFINITIONS)).json() == [definition]
+    light = await (await v2_client.get(BIRD)).json()
+    assert light["effect"]["type"] == saved["id"]
+    assert (light["active"], light["draft"]) == (True, None)
+
+    draft = await _start(v2_client, definition=_solid("#0000ff"), effect_id=saved["id"])
+    resp = await v2_client.post(
+        f"{PATH}/{draft['id']}/save", json={"effect_id": saved["id"]}
+    )
+    changed: Json = {**definition, "definition": _solid("#0000ff"), "adjusted": []}
+    assert await resp.json() == changed
+
+
+async def test_a_name_that_is_taken_leaves_the_draft(v2_client: Client) -> None:
+    draft = await _start(v2_client)
+    save = f"{PATH}/{draft['id']}/save"
+    await expect_problem(
+        await v2_client.post(save, json={"name": "Rainbow"}), 409, "conflict"
+    )
+    nothing: Json = {}
+    problem = await expect_problem(
+        await v2_client.post(save, json=nothing), 422, "validation"
+    )
+    assert [error["loc"] for error in problem["errors"]] == [["body", "name"]]
+    assert await _get(v2_client, draft) == draft
+
+
+async def test_safe_mode_shows_drafts_and_saves_none(v2_client: Client) -> None:
+    enter_safe_mode(core_of(v2_client))
+    draft = await _start(v2_client)
+    save = f"{PATH}/{draft['id']}/save"
+    await expect_problem(
+        await v2_client.post(save, json={"name": "Mine"}), 409, "safe-mode"
+    )
+    await expect_problem(await v2_client.get(f"{PATH}/{GONE}"), 404, "not-found")

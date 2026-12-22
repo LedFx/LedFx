@@ -160,7 +160,7 @@ class PaletteEntries(ABC, Generic[Saved]):
 
     def delete(self, entry_id: str) -> None:
         """Delete an entry of the user. A light that used it before keeps its
-        value in the history.
+        value in the history, and a draft with it does too.
 
         Raises NotFound for an unknown id, and Conflict for a built-in or while
         a light, a scene, a preset or a saved effect uses it."""
@@ -169,6 +169,8 @@ class PaletteEntries(ABC, Generic[Saved]):
         if refusal := self.in_use(entry_id):
             raise refusal
         self._ledfx.virtuals.replace_in_effect_history(entry_id, entry.value)
+        self._ledfx.saved_effects.replace_in_definitions(entry_id, entry.value)
+        self._ledfx.drafts.replace_in_definitions(entry_id, entry.value)
         del self._stored[entry_id]
         _LOGGER.info("Deleted %s: %s", self.kind, entry.name)
         self._changed(entry_id, "removed")
@@ -223,6 +225,7 @@ class PaletteEntries(ABC, Generic[Saved]):
         self._stored[entry_id] = self._to_store(name, value)
         _LOGGER.info("Saved %s: %s", self.kind, name)
         self._ledfx.virtuals.redraw_users_of(entry_id)
+        self._ledfx.drafts.redraw_users_of(entry_id)
         self._changed(entry_id, "changed")
 
     def _changed(self, entry_id: str, change: "ResourceChange") -> None:

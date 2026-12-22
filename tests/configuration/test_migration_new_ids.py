@@ -173,6 +173,7 @@ def test_an_id_is_computed_from_the_old_one() -> None:
         IdKind.DMX_MAPPING: "dmx_ndvq978pnc",
         IdKind.QLC_LISTENER: "lst_d3xnj1faxv",
         IdKind.SAVED_EFFECT: "eff_9jqbs7q0k0",
+        IdKind.DRAFT: "drf_wy7b3xnrag",
     }
     preset_of_energy = computed_id(IdKind.USER_PRESET, "kitchen", set(), "energy")
     assert preset_of_energy == "pst_03x2kdfa6s"

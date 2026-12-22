@@ -754,6 +754,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/effect-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the effects that are being made. */
+        get: operations["list_effect_drafts"];
+        put?: never;
+        /**
+         * Start an effect, on a light if one is given.
+         * @description The light shows the draft in place of its own effect, which goes on when the
+         *     draft leaves. For everybody else the light stays as it is, and nothing of a draft
+         *     is ever stored. The draft leaves the light when somebody operates that, or when
+         *     another light needs its pixels: light_lost says why. A light that is switched off
+         *     stays dark (light_lost is "off"); one that has no effect shows the draft. What
+         *     LedFx starts by itself meanwhile, such as the next scene of a playlist, shows
+         *     after the draft.
+         *
+         *     A draft ends duration_s seconds after the last PUT that was accepted. There can
+         *     be 8.
+         *
+         *     404 for an unknown light or saved effect. 409 for a light that is streamed to or
+         *     has no pixels. 422 as when saving a
+         *     definition, and when the light can't draw it in time.
+         */
+        post: operations["create_effect_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/effect-drafts/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a draft, and how it runs. */
+        get: operations["get_effect_draft"];
+        /**
+         * Change a draft, or only renew it (an empty object).
+         * @description The light shows a new definition from its next frame on, and what moves goes on
+         *     moving. One that is refused (422) changes nothing. Of two that are sent at once
+         *     the later one counts, for each field that both have.
+         */
+        put: operations["change_effect_draft"];
+        post?: never;
+        /** End a draft. Its light shows its own effect again. */
+        delete: operations["delete_effect_draft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/effect-drafts/{draft_id}/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Show a draft on another light, on none, or again on one that it lost.
+         * @description This renews it too. 409 when the light can't show it, and the draft stays where
+         *     it is. Of two that are sent at once the later one counts.
+         */
+        put: operations["move_effect_draft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/effect-drafts/{draft_id}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a draft as a new effect, or in place of a saved one, and end it.
+         * @description Its light runs the saved effect from now on, and what moves goes on moving. The
+         *     answer is that of PUT /effect-definitions/{effect_id}. When it is refused, the
+         *     draft goes on.
+         */
+        post: operations["save_effect_draft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/effect-nodes": {
         parameters: {
             query?: never;
@@ -8204,6 +8305,34 @@ export interface components {
             /** Propertyname */
             propertyName: string;
         };
+        /**
+         * DraftOnLight
+         * @description The draft that a virtual shows in place of its effect.
+         */
+        DraftOnLight: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string | null;
+        };
+        /**
+         * DraftProblem
+         * @description Why a definition that passed the check can't be drawn.
+         */
+        DraftProblem: {
+            /**
+             * Loc
+             * @description Where that is, as an error of a refused definition has it
+             */
+            loc: (string | number)[];
+            /** Msg */
+            msg: string;
+            /**
+             * Node
+             * @description The node that failed, if it was a single one
+             */
+            node: string | null;
+        };
         /** EffectConfig_bands */
         EffectConfig_bands: {
             /** Advanced */
@@ -14570,6 +14699,115 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * EffectDraft
+         * @description An effect that is being made, and how it runs.
+         */
+        EffectDraft: {
+            /**
+             * Definition
+             * @description As it was sent last
+             */
+            definition: components["schemas"]["EffectDescription-Output"];
+            /**
+             * Duration S
+             * @description It ends this many seconds after the last PUT that was accepted
+             */
+            duration_s: number;
+            /**
+             * Effect Id
+             * @description The saved effect that it is to change
+             */
+            effect_id: string | null;
+            /** Id */
+            id: string;
+            /** @description Why it no longer shows on its light, unless a request took it off */
+            light_lost: components["schemas"]["LightLost"] | null;
+            /** Name */
+            name: string | null;
+            problem: components["schemas"]["DraftProblem"] | null;
+            /**
+             * Revision
+             * @description Goes up with each definition that is taken
+             */
+            revision: number;
+            /**
+             * Running Revision
+             * @description Lower than revision when the last definition can't be drawn: then the one before is shown again
+             */
+            running_revision: number;
+            /**
+             * Slowed
+             * @description How it is drawn to stay within the time that its light has for a frame: at half the width and height, and then only every second frame too
+             */
+            slowed: ("half_size" | "half_rate") | null;
+            /**
+             * Virtual Id
+             * @description The light that shows it
+             */
+            virtual_id: string | null;
+        };
+        /**
+         * EffectDraftChange
+         * @description PUT /effect-drafts/{draft_id}. Without anything, it renews the draft.
+         */
+        EffectDraftChange: {
+            /** Definition */
+            definition?: components["schemas"]["EffectDescription-Input"] | null;
+            /** Duration S */
+            duration_s?: number | null;
+            /** Name */
+            name?: string | null;
+        };
+        /**
+         * EffectDraftCreate
+         * @description POST /effect-drafts.
+         */
+        EffectDraftCreate: {
+            /** Definition */
+            definition: components["schemas"]["EffectDescription-Input"];
+            /** Duration S */
+            duration_s?: number;
+            /**
+             * Effect Id
+             * @description The saved effect that it is to change. On a light that runs it, the draft goes on from where that is
+             */
+            effect_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Virtual Id
+             * @description The light to show it on
+             */
+            virtual_id?: string | null;
+        };
+        /**
+         * EffectDraftOutput
+         * @description PUT /effect-drafts/{draft_id}/output.
+         */
+        EffectDraftOutput: {
+            /**
+             * Virtual Id
+             * @description Null for no light
+             */
+            virtual_id: string | null;
+        };
+        /**
+         * EffectDraftSave
+         * @description POST /effect-drafts/{draft_id}/save.
+         */
+        EffectDraftSave: {
+            /**
+             * Effect Id
+             * @description The saved effect to change. Null for a new one
+             */
+            effect_id?: string | null;
+            /**
+             * Name
+             * @description A new effect needs one. A saved one keeps its own without it
+             */
+            name?: string | null;
+        };
         /** EffectNodeParams_bars */
         "EffectNodeParams_bars-Input": {
             /**
@@ -17674,6 +17912,12 @@ export interface components {
             type: "let_go";
         };
         /**
+         * LightLost
+         * @description Why a draft no longer shows on its light, though nobody took it off.
+         * @enum {string}
+         */
+        LightLost: "effect" | "off" | "other_draft" | "other_light" | "gone" | "failed" | "too_slow";
+        /**
          * Listener
          * @description Sends its values to QLC+ whenever its event happens, while it is active
          *     and the integration is connected.
@@ -20454,6 +20698,8 @@ export interface components {
              * @description Whether the DMX input is kept off this virtual. A pause of its venue or of the DMX input does not show here.
              */
             dmx_paused: boolean;
+            /** @description An effect that somebody makes at this moment and that shows in place of this virtual's (GET /effect-drafts/{draft_id}), also while it is not active. Everything else here is as without it. */
+            draft: components["schemas"]["DraftOnLight"] | null;
             /** Effect */
             effect: (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"] | null;
             /** Id */
@@ -23676,6 +23922,566 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_effect_drafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectDraft"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_effect_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EffectDraftCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectDraft"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_effect_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectDraft"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_effect_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EffectDraftChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectDraft"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_effect_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    move_effect_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EffectDraftOutput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectDraft"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_effect_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EffectDraftSave"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedEffectDefinition"] | components["schemas"]["UnavailableEffectDefinition"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

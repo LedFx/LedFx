@@ -330,3 +330,22 @@ def read_description(
     (ledfx.configuration.fields) the id of a saved colour or gradient must be
     one that exists."""
     return _Reader(document, context).read()
+
+
+def has_setting(description: Description, value: str) -> bool:
+    """Whether value is a setting of any node, drawn or not."""
+    return any(
+        setting == value for node in description.nodes for _name, setting in node.params
+    )
+
+
+def with_setting_replaced(description: Description, old: str, new: str) -> Description:
+    """The description with new in each setting that is old."""
+    nodes: list[object] = []
+    for value in _Whole.model_validate(description.document).nodes:
+        node = _AnyNode.model_validate(value)
+        for name, setting in node.params.items():
+            if setting == old:
+                node.params[name] = new
+        nodes.append(node.model_dump(exclude_unset=True))
+    return read_description({**description.document, "nodes": nodes})

@@ -8134,6 +8134,75 @@
         "title": "Discriminator",
         "type": "object"
       },
+      "DraftOnLight": {
+        "description": "The draft that a virtual shows in place of its effect.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "DraftOnLight",
+        "type": "object"
+      },
+      "DraftProblem": {
+        "description": "Why a definition that passed the check can't be drawn.",
+        "properties": {
+          "loc": {
+            "description": "Where that is, as an error of a refused definition has it",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Loc",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Msg",
+            "type": "string"
+          },
+          "node": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The node that failed, if it was a single one",
+            "title": "Node"
+          }
+        },
+        "required": [
+          "node",
+          "loc",
+          "msg"
+        ],
+        "title": "DraftProblem",
+        "type": "object"
+      },
       "EffectConfig_bands": {
         "properties": {
           "advanced": {
@@ -17235,6 +17304,288 @@
           "output"
         ],
         "title": "EffectDescription",
+        "type": "object"
+      },
+      "EffectDraft": {
+        "description": "An effect that is being made, and how it runs.",
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/EffectDescription-Output",
+            "description": "As it was sent last",
+            "title": "Definition"
+          },
+          "duration_s": {
+            "description": "It ends this many seconds after the last PUT that was accepted",
+            "title": "Duration S",
+            "type": "number"
+          },
+          "effect_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The saved effect that it is to change",
+            "title": "Effect Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "light_lost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LightLost"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it no longer shows on its light, unless a request took it off"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftProblem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "description": "Goes up with each definition that is taken",
+            "title": "Revision",
+            "type": "integer"
+          },
+          "running_revision": {
+            "description": "Lower than revision when the last definition can't be drawn: then the one before is shown again",
+            "title": "Running Revision",
+            "type": "integer"
+          },
+          "slowed": {
+            "anyOf": [
+              {
+                "enum": [
+                  "half_size",
+                  "half_rate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it is drawn to stay within the time that its light has for a frame: at half the width and height, and then only every second frame too",
+            "title": "Slowed"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The light that shows it",
+            "title": "Virtual Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "effect_id",
+          "definition",
+          "revision",
+          "running_revision",
+          "problem",
+          "slowed",
+          "virtual_id",
+          "light_lost",
+          "duration_s"
+        ],
+        "title": "EffectDraft",
+        "type": "object"
+      },
+      "EffectDraftChange": {
+        "additionalProperties": false,
+        "description": "PUT /effect-drafts/{draft_id}. Without anything, it renews the draft.",
+        "properties": {
+          "definition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectDescription-Input"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "maximum": 300,
+                "minimum": 5,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "EffectDraftChange",
+        "type": "object"
+      },
+      "EffectDraftCreate": {
+        "additionalProperties": false,
+        "description": "POST /effect-drafts.",
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/EffectDescription-Input",
+            "title": "Definition"
+          },
+          "duration_s": {
+            "maximum": 300,
+            "minimum": 5,
+            "title": "Duration S",
+            "type": "number"
+          },
+          "effect_id": {
+            "anyOf": [
+              {
+                "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The saved effect that it is to change. On a light that runs it, the draft goes on from where that is",
+            "title": "Effect Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+                "type": "string",
+                "x-ledfx-enum-source": "virtuals"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The light to show it on",
+            "title": "Virtual Id"
+          }
+        },
+        "required": [
+          "definition"
+        ],
+        "title": "EffectDraftCreate",
+        "type": "object"
+      },
+      "EffectDraftOutput": {
+        "additionalProperties": false,
+        "description": "PUT /effect-drafts/{draft_id}/output.",
+        "properties": {
+          "virtual_id": {
+            "anyOf": [
+              {
+                "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+                "type": "string",
+                "x-ledfx-enum-source": "virtuals"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for no light",
+            "title": "Virtual Id"
+          }
+        },
+        "required": [
+          "virtual_id"
+        ],
+        "title": "EffectDraftOutput",
+        "type": "object"
+      },
+      "EffectDraftSave": {
+        "additionalProperties": false,
+        "description": "POST /effect-drafts/{draft_id}/save.",
+        "properties": {
+          "effect_id": {
+            "anyOf": [
+              {
+                "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The saved effect to change. Null for a new one",
+            "title": "Effect Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A new effect needs one. A saved one keeps its own without it",
+            "title": "Name"
+          }
+        },
+        "title": "EffectDraftSave",
         "type": "object"
       },
       "EffectNodeParams_bars-Input": {
@@ -26551,6 +26902,20 @@
         "title": "LetGo",
         "type": "object"
       },
+      "LightLost": {
+        "description": "Why a draft no longer shows on its light, though nobody took it off.",
+        "enum": [
+          "effect",
+          "off",
+          "other_draft",
+          "other_light",
+          "gone",
+          "failed",
+          "too_slow"
+        ],
+        "title": "LightLost",
+        "type": "string"
+      },
       "Listener": {
         "description": "Sends its values to QLC+ whenever its event happens, while it is active\nand the integration is connected.",
         "properties": {
@@ -35704,6 +36069,17 @@
             "title": "Dmx Paused",
             "type": "boolean"
           },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftOnLight"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An effect that somebody makes at this moment and that shows in place of this virtual's (GET /effect-drafts/{draft_id}), also while it is not active. Everything else here is as without it."
+          },
           "effect": {
             "anyOf": [
               {
@@ -36072,6 +36448,7 @@
           "matching_preset_id",
           "color_override",
           "dmx_mapped",
+          "draft",
           "dmx_paused"
         ],
         "title": "Virtual",
@@ -40922,6 +41299,689 @@
           }
         },
         "summary": "Get what uses a saved effect, before it is changed or deleted.",
+        "tags": [
+          "effects"
+        ]
+      }
+    },
+    "/api/v2/effect-drafts": {
+      "get": {
+        "operationId": "list_effect_drafts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EffectDraft"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the effects that are being made.",
+        "tags": [
+          "effects"
+        ]
+      },
+      "post": {
+        "description": "The light shows the draft in place of its own effect, which goes on when the\ndraft leaves. For everybody else the light stays as it is, and nothing of a draft\nis ever stored. The draft leaves the light when somebody operates that, or when\nanother light needs its pixels: light_lost says why. A light that is switched off\nstays dark (light_lost is \"off\"); one that has no effect shows the draft. What\nLedFx starts by itself meanwhile, such as the next scene of a playlist, shows\nafter the draft.\n\nA draft ends duration_s seconds after the last PUT that was accepted. There can\nbe 8.\n\n404 for an unknown light or saved effect. 409 for a light that is streamed to or\nhas no pixels. 422 as when saving a\ndefinition, and when the light can't draw it in time.",
+        "operationId": "create_effect_draft",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EffectDraftCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectDraft"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Start an effect, on a light if one is given.",
+        "tags": [
+          "effects"
+        ]
+      }
+    },
+    "/api/v2/effect-drafts/{draft_id}": {
+      "delete": {
+        "operationId": "delete_effect_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "pattern": "^drf_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "End a draft. Its light shows its own effect again.",
+        "tags": [
+          "effects"
+        ]
+      },
+      "get": {
+        "operationId": "get_effect_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "pattern": "^drf_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectDraft"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get a draft, and how it runs.",
+        "tags": [
+          "effects"
+        ]
+      },
+      "put": {
+        "description": "The light shows a new definition from its next frame on, and what moves goes on\nmoving. One that is refused (422) changes nothing. Of two that are sent at once\nthe later one counts, for each field that both have.",
+        "operationId": "change_effect_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "pattern": "^drf_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EffectDraftChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectDraft"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change a draft, or only renew it (an empty object).",
+        "tags": [
+          "effects"
+        ]
+      }
+    },
+    "/api/v2/effect-drafts/{draft_id}/output": {
+      "put": {
+        "description": "This renews it too. 409 when the light can't show it, and the draft stays where\nit is. Of two that are sent at once the later one counts.",
+        "operationId": "move_effect_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "pattern": "^drf_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EffectDraftOutput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectDraft"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Show a draft on another light, on none, or again on one that it lost.",
+        "tags": [
+          "effects"
+        ]
+      }
+    },
+    "/api/v2/effect-drafts/{draft_id}/save": {
+      "post": {
+        "description": "Its light runs the saved effect from now on, and what moves goes on moving. The\nanswer is that of PUT /effect-definitions/{effect_id}. When it is refused, the\ndraft goes on.",
+        "operationId": "save_effect_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "pattern": "^drf_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EffectDraftSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ChangedEffectDefinition"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnavailableEffectDefinition"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Save a draft as a new effect, or in place of a saved one, and end it.",
         "tags": [
           "effects"
         ]

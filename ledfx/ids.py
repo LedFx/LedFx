@@ -40,6 +40,7 @@ class IdKind(StrEnum):
     DMX_MAPPING = "dmx"
     QLC_LISTENER = "lst"
     SAVED_EFFECT = "eff"
+    DRAFT = "drf"
 
 
 def id_pattern(kind: IdKind) -> str:

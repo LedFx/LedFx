@@ -41,6 +41,9 @@ from ledfx.configuration.models import (
     Venue,
 )
 from ledfx.devices import DeviceManager
+from ledfx.drafts import Draft, DraftEffect
+from ledfx.effect_builder.description import read_description
+from ledfx.effect_builder.version import version_of
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.qlc import QLC
 from ledfx.nowplaying.service import NowPlayingService
@@ -73,6 +76,7 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "gradient_id": LEDFX_GRADIENT_IDS["Rainbow"],
     "mapping_id": "dmx_0123456789",
     "effect_id": "eff_0000000001",
+    "draft_id": "drf_0000000001",
 }
 # Routes that only one type of integration has, and the id of one.
 _INTEGRATION_WITH: dict[str, str] = {
@@ -158,6 +162,15 @@ async def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
         name="Mine", definition={"version": 1, "nodes": [], "output": None}
     )
     install_virtuals(core)
+    nothing_drawn = read_description({"version": 1, "nodes": [], "output": None})
+    core.drafts._drafts["drf_0000000001"] = Draft(
+        id="drf_0000000001",
+        name="Mine",
+        effect_id=None,
+        description=nothing_drawn,
+        duration_s=60,
+        effect=DraftEffect(core, version_of(nothing_drawn, core.palette), MagicMock()),
+    )
     core.config.devices = [
         DeviceEntry(
             id="dev_str1p00000",

@@ -4396,6 +4396,10 @@ class VirtualManager:
             )
         if virtual.pixel_count == 0:
             raise Conflict(f'"{virtual.name}" has no pixels')
+        if all(is_gap(segment[0]) for segment in virtual.segments):
+            raise Conflict(f'"{virtual.name}" has no lamps to light')
+        if not virtual._devices:
+            raise Conflict(f'LedFx doesn\'t have the devices of "{virtual.name}"')
         return virtual
 
     def is_switched_off(self, virtual_id: VirtualIdStr) -> bool:
