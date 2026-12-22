@@ -483,6 +483,57 @@ def test_main_does_not_test_again_what_the_merge_queue_tested(tmp_path: Path) ->
 
 
 @on_linux
+@pytest.mark.parametrize(
+    ("failures", "passes"), [(0, True), (2, True), (3, False)], ids=str
+)
+def test_a_push_that_the_registry_fails_is_tried_again(
+    tmp_path: Path, failures: int, passes: bool
+) -> None:
+    """Each push of a tag fails so many times before it works."""
+    steps = steps_for(path(workflow("ci.yml"), "jobs", "docker-publish"))
+    step = next(step for step in steps if step.get("name") == "Push the tested image")
+    docker = tmp_path / "docker"
+    docker.write_text(
+        "#!/bin/sh\n"
+        '[ "$1" = push ] || exit 0\n'
+        f'tries="{tmp_path}/$(echo "$2" | tr /: __)"\n'
+        'echo try >> "$tries"\n'
+        f'if [ "$(wc -l < "$tries")" -le {failures} ]; then echo "unknown blob"; exit 1; fi\n'
+        'echo "x: digest: sha256:abc size: 1"\n'
+    )
+    sleep = tmp_path / "sleep"
+    sleep.write_text("#!/bin/sh\n")
+    for program in (docker, sleep):
+        program.chmod(0o755)
+
+    result = subprocess.run(
+        ["bash", "-e", "-c", text(step["run"])],
+        cwd=tmp_path,
+        env=os.environ
+        | {
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "GHCR_IMAGE": "ghcr.io/ledfx/ledfx",
+            "DOCKERHUB_IMAGE": "ledfxorg/ledfx",
+            "ARCH": "arm64",
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_SHA": "abc",
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert (result.returncode == 0) is passes, result.stdout + result.stderr
+    if passes:
+        assert (tmp_path / "docker-arm64.txt").read_text().splitlines() == [
+            "ghcr.io/ledfx/ledfx@sha256:abc",
+            "ledfxorg/ledfx@sha256:abc",
+        ]
+        pushed = [file.read_text().count("try") for file in tmp_path.glob("*edge*")]
+        assert pushed == [failures + 1] * 4
+
+
+@on_linux
 def test_the_merge_queue_gets_no_secret_and_no_write_right() -> None:
     """Its branches hold contributors' code."""
     jobs = mapping(workflow("ci.yml")["jobs"])

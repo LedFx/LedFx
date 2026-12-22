@@ -1021,14 +1021,23 @@ jobs:
       - *docker-smoke
       - name: Push the tested image
         run: |
+          # A registry fails now and then: "unknown blob", with every layer pushed.
+          push() {
+            for pause in 15 45; do
+              docker push "$1" && return
+              echo "::warning::Pushing $1 failed. Trying again in $pause seconds" >&2
+              sleep "$pause"
+            done
+            docker push "$1"
+          }
           for image in "$GHCR_IMAGE" "$DOCKERHUB_IMAGE"; do
             # Only main moves edge: a tag on an older commit would roll it back
             if [[ "$GITHUB_REF" == refs/heads/main ]]; then
               docker tag ledfx:ci "$image:edge-$ARCH"
-              docker push "$image:edge-$ARCH"
+              push "$image:edge-$ARCH"
             fi
             docker tag ledfx:ci "$image:edge-$ARCH-$GITHUB_SHA"
-            digest=$(docker push "$image:edge-$ARCH-$GITHUB_SHA" | awk '/digest: sha256:/ {print $3}')
+            digest=$(push "$image:edge-$ARCH-$GITHUB_SHA" | awk '/digest: sha256:/ {print $3}')
             test -n "$digest"
             echo "$image@$digest" >> "docker-$ARCH.txt"
           done
