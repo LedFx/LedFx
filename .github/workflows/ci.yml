@@ -186,6 +186,7 @@ jobs:
               [ "$macos" = false ] || macos=true
             fi
           fi
+          build=false macos=false # DO NOT MERGE: only the test jobs
           [ "$code" = true ] || tests=false
           [ "$tests" = true ] || platform=false
           [ "$code" = true ] || build=false
@@ -302,15 +303,17 @@ jobs:
           github-token: "" # no PR comment
 
   test-linux:
-    name: Test (Ubuntu, py${{ matrix.python }})
+    name: Test (Ubuntu, py${{ matrix.python }}, run ${{ matrix.run }})
     needs: [plan, lint]
     if: needs.plan.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
         python: ${{ fromJSON(needs.plan.outputs.pythons) }}
+        run: [1, 2, 3, 4, 5]
     env:
       UV_PYTHON: ${{ matrix.python }}
     steps:
@@ -347,19 +350,21 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: ledfx-log-linux-py${{ matrix.python }}
+          name: ledfx-log-linux-py${{ matrix.python }}-${{ matrix.run }}
           path: ${{ runner.temp }}/ledfx-test/**/*.log
 
   test-windows:
-    name: Test (Windows, py${{ matrix.python }})
+    name: Test (Windows, py${{ matrix.python }}, run ${{ matrix.run }})
     needs: [plan, lint]
     if: needs.plan.outputs.platform == 'true'
     runs-on: windows-2022 # pinned until we understand why windows-2025 has audio device issues
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
         python: ${{ fromJSON(needs.plan.outputs.windows_pythons) }}
+        run: [1, 2, 3, 4, 5]
     env:
       UV_PYTHON: ${{ matrix.python }}
     steps:
@@ -384,7 +389,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: ledfx-log-windows-py${{ matrix.python }}
+          name: ledfx-log-windows-py${{ matrix.python }}-${{ matrix.run }}
           path: ${{ runner.temp }}/ledfx-test/**/*.log
 
   test-macos:
