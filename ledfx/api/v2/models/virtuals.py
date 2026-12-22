@@ -288,6 +288,10 @@ class Virtual(BaseModel):
     streaming: bool
     last_effect: str | None
     effect: EffectState | UnknownPlugin | None
+    matching_preset_id: str | None = Field(
+        description="The first preset of the effect's type with the settings of "
+        "effect, or null"
+    )
     color_override: str | None = Field(
         description="The colour or gradient of the venue's pad that recolours "
         "this virtual, or null"
@@ -301,7 +305,13 @@ class Virtual(BaseModel):
     )
 
     @classmethod
-    def of(cls, virtual: "VirtualObject", *, dmx_mapped: bool) -> Self:
+    def of(
+        cls,
+        virtual: "VirtualObject",
+        *,
+        dmx_mapped: bool,
+        matching_preset_id: str | None,
+    ) -> Self:
         entry = virtual.entry
         return cls.model_construct(
             id=virtual.id,
@@ -317,6 +327,7 @@ class Virtual(BaseModel):
             streaming=virtual.streaming,
             last_effect=entry.last_effect if entry is not None else None,
             effect=current_effect(virtual),
+            matching_preset_id=matching_preset_id,
             color_override=virtual.color_override,
             dmx_mapped=dmx_mapped,
             dmx_paused=virtual.is_dmx_paused(),

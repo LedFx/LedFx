@@ -339,6 +339,41 @@ async def test_the_active_preset_is_marked(v2_client: Client) -> None:
     assert not any(preset["active"] for preset in presets.values())
 
 
+async def _matching(client: Client) -> object:
+    """matching_preset_id of the virtual, the same in the list of virtuals."""
+    shown = (await (await client.get(BIRD)).json())["matching_preset_id"]
+    listed = await (await client.get("/api/v2/virtuals")).json()
+    assert {v["id"]: v["matching_preset_id"] for v in listed}["dj bird"] == shown
+    return shown
+
+
+async def test_a_virtual_names_the_preset_its_effect_matches(
+    v2_client: Client,
+) -> None:
+    assert await _matching(v2_client) is None  # it runs nothing
+    await _apply(v2_client, "rainbow", SLOW)
+    assert await _matching(v2_client) == SLOW
+
+    await v2_client.patch(f"{BIRD}/effect", json={"config": {"speed": 0.7}})
+    assert await _matching(v2_client) is None
+    await v2_client.patch(f"{BIRD}/effect", json={"config": {"speed": 0.5}})
+    assert await _matching(v2_client) == SLOW
+
+    # It follows the presets too.
+    assert (await v2_client.delete(f"{P}/{SLOW}")).status == 204
+    assert await _matching(v2_client) is None
+
+
+async def test_a_virtual_names_the_first_of_the_presets_that_are_active(
+    v2_client: Client,
+) -> None:
+    await _apply(v2_client, "rainbow", "reset")
+    await v2_client.post(f"{BIRD}/save-preset", json={"name": "Mine"})
+    active = [p["id"] for p in (await _of_virtual(v2_client)).values() if p["active"]]
+    assert active == ["reset", "mine"]
+    assert await _matching(v2_client) == "reset"
+
+
 async def test_a_preset_with_a_saved_gradient_is_active_while_its_value_shows(
     v2_client: Client,
 ) -> None:

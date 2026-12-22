@@ -115,6 +115,9 @@ def _drop_what_another_resource_says(resource: Resource, answer: Json) -> None:
     (docs/api_v2.md)."""
     if resource is Resource.DEVICE:
         del answer["virtuals"], answer["active_virtuals"]
+    # An effect may be null, and the effects a virtual remembers are a list.
+    if resource is Resource.VIRTUAL and isinstance(answer, dict):
+        answer.pop("matching_preset_id", None)
     if resource is Resource.SCENE:
         del answer["active"]
         for entry in cast(list[Json], answer["virtuals"]):
