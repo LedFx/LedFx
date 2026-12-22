@@ -10,7 +10,7 @@
 	import Player from '$lib/components/player.svelte';
 	import SaveScene from '$lib/components/save-scene.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { focusTitle } from '$lib/focus';
+	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -63,10 +63,5 @@
 {/if}
 
 <!-- The first steps may be gone with the button that opened it. -->
-<SaveScene
-	bind:open={saving}
-	onclosed={() => {
-		if (document.activeElement === document.body) void focusTitle();
-	}}
-/>
+<SaveScene bind:open={saving} onclosed={keepFocus} />
 <NewLight bind:open={making} />
