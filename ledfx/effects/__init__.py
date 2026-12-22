@@ -302,6 +302,16 @@ def _default_settings(model: type[PluginConfig]) -> Mapping[str, object]:
     return settings
 
 
+# An effect that is mirrored from the start has the setting anew, with this type.
+Mirror = Annotated[
+    bool,
+    InForms(
+        help="Both halves of the light show the same, and what starts at one end of "
+        "it starts in the middle."
+    ),
+]
+
+
 @BaseRegistry.no_registration
 class Effect(BaseRegistry):
     """
@@ -338,17 +348,27 @@ class Effect(BaseRegistry):
         blur: CoercedFloat = Field(
             0.0, description="Amount to blur the effect", ge=0.0, le=10
         )
-        flip: bool = Field(False, description="Flip the effect")
-        mirror: bool = Field(False, description="Mirror the effect")
+        flip: Annotated[
+            bool,
+            InForms(
+                title="Turn around",
+                help="The effect starts at the other end of the light.",
+            ),
+        ] = Field(False, description="Flip the effect")
+        mirror: Mirror = Field(False, description="Mirror the effect")
         brightness: CoercedFloat = Field(
             1.0, description="Brightness of strip", ge=0.0, le=1.0
         )
         background_color: Color = Field(
             "#000000", description="Apply a background color"
         )
-        background_brightness: CoercedFloat = Field(
-            1.0, description="Brightness of the background color", ge=0.0, le=1.0
-        )
+        background_brightness: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How bright the background color is. You see no change while that "
+                "is black."
+            ),
+        ] = Field(1.0, description="Brightness of the background color", ge=0.0, le=1.0)
         diag: Annotated[
             bool,
             InForms(

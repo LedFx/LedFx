@@ -1,7 +1,9 @@
+from typing import Annotated
+
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedInt
+from ledfx.configuration.fields import CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
@@ -18,9 +20,14 @@ class BlocksAudioEffect(AudioReactiveEffect, GradientEffect):
     USES_MELBANK_RANGE = True
 
     class Config(GradientEffect.Config):
-        block_count: CoercedInt = Field(
-            4, description="Number of color blocks", ge=1, le=10
-        )
+        block_count: Annotated[
+            CoercedInt,
+            InForms(
+                title="Blocks",
+                help="How many blocks of color there are, each for its own range of "
+                "the sound, from bass to treble.",
+            ),
+        ] = Field(4, description="Number of color blocks", ge=1, le=10)
 
     config = TypedConfig(Config)
 

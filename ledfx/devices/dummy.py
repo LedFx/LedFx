@@ -1,4 +1,5 @@
 import logging
+from typing import Annotated
 
 import numpy as np
 from numpy.typing import NDArray
@@ -7,7 +8,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import Device
+from ledfx.devices import LED_COUNT, Device
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OpenAttempt
 
@@ -33,7 +34,7 @@ class DummyDevice(Device[NoOutput]):
     SENDS_CAN_WAIT = False
 
     class Config(Device.Config):
-        pixel_count: int = Field(
+        pixel_count: Annotated[int, LED_COUNT] = Field(
             1,
             description="Number of individual pixels",
             ge=1,

@@ -18,6 +18,7 @@ from typing_extensions import TypedDict, override
 
 from ledfx.configuration.fields import (
     X_OMIT_DEFAULT,
+    InForms,
     OutputSetting,
     Secret,
 )
@@ -364,9 +365,14 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         auth_token: Annotated[str | None, Secret(), OutputSetting()] = Field(
             None, description="Auth token", json_schema_extra={X_OMIT_DEFAULT: True}
         )
-        sync_mode: Annotated[Literal["TCP", "UDP"], OutputSetting()] = Field(
-            "UDP", description="Streaming protocol to Nanoleaf device"
-        )
+        sync_mode: Annotated[
+            Literal["TCP", "UDP"],
+            OutputSetting(),
+            InForms(
+                title="How LedFx sends to Nanoleaf",
+                help="Try TCP if the panels show nothing with UDP. UDP is faster.",
+            ),
+        ] = Field("UDP", description="Streaming protocol to Nanoleaf device")
         # Read from the device at setup, not set by the user: left out of
         # the schema.
         model: Annotated[SkipJsonSchema[str | None], OutputSetting()] = Field(

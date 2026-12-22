@@ -164,8 +164,9 @@ class AudioInputConfig(LedFxModel):
     min_volume: Annotated[
         CoercedFloat,
         InForms(
-            title="Silence up to",
-            help="LedFx takes sound that is no louder than this for silence.",
+            title="Loudest sound that counts as silence",
+            help="Raise it if the lights move while no music plays. Lower it if they "
+            "stand still while the music is quiet.",
         ),
     ] = Field(0.2, ge=0.0, le=1.0)
     audio_device: AudioDeviceIndex = None
@@ -182,7 +183,14 @@ class AudioInputConfig(LedFxModel):
             X_LEGACY: {"omit": True},
         },
     )
-    delay_ms: Annotated[CoercedInt, InForms(title="Delay (ms)")] = Field(
+    delay_ms: Annotated[
+        CoercedInt,
+        InForms(
+            title="Delay of the lights (ms)",
+            help="Raise it if the lights are ahead of the music, as with Bluetooth "
+            "speakers. 1000 is a second.",
+        ),
+    ] = Field(
         0,
         ge=0,
         le=5000,
@@ -214,7 +222,13 @@ class AudioAnalysisConfig(LedFxModel):
     pitch_method: Annotated[
         Literal["yinfft", "yin", "yinfast", "pyinfft"],
         BeforeValidator(_retire_pitch_method),
-        ADVANCED,
+        InForms(
+            title="How to find the note",
+            help="For effects that show the note that plays. pyinfft is steady, but "
+            "takes a moment to follow a big jump in the melody. yinfft follows at once, "
+            "but jumps about more.",
+            advanced=True,
+        ),
     ] = Field(
         # The default since 2026-12-18: on 14 annotated recordings (MDB-stem-
         # synth, vocadito) at LedFx's settings it matched yinfft's raw pitch
@@ -239,9 +253,9 @@ class AudioAnalysisConfig(LedFxModel):
         Field(examples=["default", "beatnn"]),
         JsonExtra({X_LEGACY_SOURCE: "tempo_methods"}),
         InForms(
-            help="How beats are found. default: aubio's beat tracker. beatnn: the same "
-            "tracker led by a small neural network, better on most music but worse on "
-            "some songs.",
+            title="How to find the beat",
+            help="Try the other one if the lights miss the beat. beatnn has the help "
+            "of a small neural network: better on most music, but worse on some songs.",
             advanced=True,
         ),
     ] = Field(
@@ -634,12 +648,18 @@ class VirtualConfig(LedFxModel):
         "mdi:led-strip-variant", description="Icon for the device*"
     )
     max_brightness: Annotated[
-        CoercedFloat, InForms(help="The light never gets brighter than this.")
+        CoercedFloat,
+        InForms(
+            title="Brightness of this light",
+            help="At 0.5, all that it shows is half as bright.",
+        ),
     ] = Field(1.0, ge=0, le=1, description="Max brightness for the device")
     center_offset: Annotated[
         int,
         InForms(
-            help="By how many pixels the effect is shifted along the light.",
+            title="Shift along the light",
+            help="By how many LEDs the effect moves along the light. Below 0 it moves "
+            "the other way.",
             advanced=True,
         ),
     ] = Field(0, description="Number of pixels from the perceived center of the device")

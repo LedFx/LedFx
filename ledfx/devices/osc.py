@@ -6,7 +6,7 @@ from ledfx_senders import OSCSender
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, OutputSetting
+from ledfx.configuration.fields import X_REQUIRED, InForms, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
 from ledfx.devices.native_packet import NativePacketDevice, PacedOutput
@@ -28,7 +28,14 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
             le=65535,
             json_schema_extra={X_REQUIRED: True},
         )
-        pixel_count: Annotated[int, OutputSetting()] = Field(
+        pixel_count: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                title="Number of lights",
+                help="For how many LEDs or lamps LedFx sends colors.",
+            ),
+        ] = Field(
             1,
             description="The amount of channels OR if address_type == Three_addresses then this is the amount of RGB subsequent addresses (set to 3 if your addresses are defined like R,G,B,R,G,B)",
             ge=1,

@@ -7,6 +7,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, Color, OneOf
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.droplets import DROPLET_NAMES, load_droplet
 
@@ -22,7 +23,7 @@ class RainAudioEffect(AudioReactiveEffect):
     USES_MELBANK_RANGE = True
 
     class Config(AudioReactiveEffect.Config):
-        mirror: bool = Field(True, description="Mirror the effect")
+        mirror: Mirror = Field(True, description="Mirror the effect")
         # TODO drops should be controlled by some sort of effectlet class,
         # which will provide a list of available drop names rather than just
         # this static range

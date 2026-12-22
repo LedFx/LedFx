@@ -22,7 +22,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import Device
+from ledfx.devices import LED_COUNT, Device
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
@@ -179,7 +179,7 @@ class SPI_WS281X(Device[SpiStripOutput]):
     SENDS_CAN_WAIT = True
 
     class Config(Device.Config):
-        pixel_count: Annotated[int, OutputSetting()] = Field(
+        pixel_count: Annotated[int, OutputSetting(), LED_COUNT] = Field(
             1,
             description="Number of individual pixels",
             ge=1,

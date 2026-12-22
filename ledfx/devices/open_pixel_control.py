@@ -8,7 +8,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import LED_COUNT, NetworkedDevice
 from ledfx.devices.native_packet import NativePacketDevice
 
 _LOGGER = logging.getLogger(__name__)
@@ -21,7 +21,7 @@ class OpenPixelControl(NativePacketDevice[OPCSender]):
     SUMMARY = "LED controllers that take Open Pixel Control over UDP."
 
     class Config(NetworkedDevice.Config):
-        pixel_count: Annotated[int, OutputSetting()] = Field(
+        pixel_count: Annotated[int, OutputSetting(), LED_COUNT] = Field(
             1,
             description="Number of individual pixels",
             ge=1,

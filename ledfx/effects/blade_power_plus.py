@@ -7,6 +7,7 @@ from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat, Color, OneOf
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
 
@@ -23,7 +24,7 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
     SEARCH_WORDS = ("volume", "level", "meter", "kick")
 
     class Config(HSVEffect.Config):
-        mirror: bool = Field(False, description="Mirror the effect")
+        mirror: Mirror = Field(False, description="Mirror the effect")
         blur: CoercedFloat = Field(
             2, description="Amount to blur the effect", ge=0.0, le=10
         )

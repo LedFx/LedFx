@@ -10,7 +10,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, InForms, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import try_lock
+from ledfx.devices import LED_COUNT, try_lock
 from ledfx.devices.addresses import address_text
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import NativePacketDevice
@@ -27,7 +27,7 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
     SUMMARY = "Stage lights and LED controllers that take Art-Net."
 
     class Config(NativePacketDevice.Config):
-        pixel_count: Annotated[int, OutputSetting()] = Field(
+        pixel_count: Annotated[int, OutputSetting(), LED_COUNT] = Field(
             1,
             description="Number of individual pixels",
             ge=1,

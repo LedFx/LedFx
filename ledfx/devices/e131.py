@@ -13,7 +13,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, InForms, OutputSetting, RequiredWhen
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import AddressLookupDevice, Device
+from ledfx.devices import LED_COUNT, AddressLookupDevice, Device
 from ledfx.devices.addresses import Host, OptionalHost, address_text
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
@@ -145,7 +145,7 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
         ] = Field(
             None, description="Hostname or IP address of the device (unicast only)"
         )
-        pixel_count: Annotated[int, OutputSetting()] = Field(
+        pixel_count: Annotated[int, OutputSetting(), LED_COUNT] = Field(
             1,
             description="Number of individual pixels",
             ge=1,

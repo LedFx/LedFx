@@ -287,7 +287,14 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     ONLY_COUNT_WHEN_ADDED = ("create_segments",)
 
     class Config(NetworkedDevice.Config):
-        sync_mode: Annotated[SyncModeName, OutputSetting()] = Field(
+        sync_mode: Annotated[
+            SyncModeName,
+            OutputSetting(),
+            InForms(
+                title="How LedFx sends to WLED",
+                help="DDP is best from WLED 0.13 on. Choose UDP for an older one.",
+            ),
+        ] = Field(
             "DDP",
             description="Streaming protocol to WLED device. Recommended: DDP for 0.13 or later. Use UDP for older versions.",
         )

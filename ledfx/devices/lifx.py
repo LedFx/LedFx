@@ -35,14 +35,20 @@ from pydantic.json_schema import JsonDict
 from typing_extensions import override
 
 from ledfx.configuration.fields import (
-    ADVANCED,
     X_LEGACY,
     X_OMIT_DEFAULT,
     X_READONLY,
     Fps,
+    InForms,
 )
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import MatrixShape, NetworkedDevice, Preparation, SubVirtual
+from ledfx.devices import (
+    FRAMES_PER_SECOND,
+    MatrixShape,
+    NetworkedDevice,
+    Preparation,
+    SubVirtual,
+)
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
     FrameDropped,
@@ -476,10 +482,14 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
     SENDS_CAN_WAIT = False
 
     class Config(NetworkedDevice.Config):
-        pixel_count: int = Field(
-            1, description="Number of pixels (auto-detected on connect)", ge=1
-        )
-        refresh_rate: Annotated[Fps, ADVANCED] = Field(
+        pixel_count: Annotated[
+            int,
+            InForms(
+                title="Number of LEDs",
+                help="LedFx asks the light for it when it connects.",
+            ),
+        ] = Field(1, description="Number of pixels (auto-detected on connect)", ge=1)
+        refresh_rate: Annotated[Fps, FRAMES_PER_SECOND] = Field(
             next(
                 (f for f in AVAILABLE_FPS if f >= 30),
                 list(AVAILABLE_FPS)[-1],

@@ -4,6 +4,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, Color
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 
@@ -19,7 +20,7 @@ class PowerAudioEffect(AudioReactiveEffect, GradientEffect):
     USES_MELBANK_RANGE = True
 
     class Config(GradientEffect.Config):
-        mirror: bool = Field(True, description="Mirror the effect")
+        mirror: Mirror = Field(True, description="Mirror the effect")
         blur: CoercedFloat = Field(
             0.0, description="Amount to blur the effect", ge=0.0, le=10
         )

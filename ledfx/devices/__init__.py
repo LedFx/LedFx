@@ -29,7 +29,6 @@ from pydantic import Field, TypeAdapter, ValidationError
 from typing_extensions import override
 
 from ledfx.configuration.fields import (
-    ADVANCED,
     RUNTIME_CONTEXT,
     X_REQUIRED,
     DeviceIdStr,
@@ -182,6 +181,19 @@ class SubVirtual:
     rows: int
 
 
+# How forms show settings that several device types have.
+LED_COUNT = InForms(
+    title="Number of LEDs",
+    help="How many LEDs the device has. With too low a number, the last ones stay dark.",
+)
+FRAMES_PER_SECOND = InForms(
+    title="Frames per second",
+    help="How often LedFx sends new colors. More looks smoother; take fewer if the "
+    "device can't keep up.",
+    advanced=True,
+)
+
+
 @BaseRegistry.no_registration
 class Device(BaseRegistry, Generic[OutputT]):
     """A device LedFx sends frames to, through one output of type OutputT.
@@ -249,10 +261,18 @@ class Device(BaseRegistry, Generic[OutputT]):
             "mdi:led-strip",
             description="https://material-ui.com/components/material-icons/",
         )
-        center_offset: Annotated[int, ADVANCED] = Field(
+        center_offset: Annotated[
+            int,
+            InForms(
+                title="Shift along the device",
+                help="By how many LEDs the picture moves along the device. Below 0 it "
+                "moves the other way.",
+                advanced=True,
+            ),
+        ] = Field(
             0, description="Number of pixels from the perceived center of the device"
         )
-        refresh_rate: Annotated[Fps, ADVANCED] = Field(
+        refresh_rate: Annotated[Fps, FRAMES_PER_SECOND] = Field(
             next(
                 (f for f in AVAILABLE_FPS if f >= 60),
                 list(AVAILABLE_FPS)[-1],

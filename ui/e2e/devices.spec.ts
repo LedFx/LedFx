@@ -10,7 +10,7 @@ test('add a device, see its light, rename it, remove it', async ({ page, request
 	await page.getByRole('link', { name: 'Dummy' }).click();
 
 	await page.getByRole('textbox', { name: 'Name' }).fill('Window');
-	await page.getByRole('spinbutton', { name: 'Pixel count' }).fill('30');
+	await page.getByRole('spinbutton', { name: 'Number of LEDs' }).fill('30');
 	await page.getByRole('button', { name: 'Add device' }).click();
 
 	// Its light opens.

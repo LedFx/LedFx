@@ -1,5 +1,6 @@
 import logging
 from ipaddress import IPv4Address
+from typing import Annotated
 
 import flux_led
 import numpy as np
@@ -9,7 +10,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import LED_COUNT, NetworkedDevice
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OpenAttempt, OutputLost, OutputNotReady
 
@@ -87,7 +88,7 @@ class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
     SENDS_CAN_WAIT = True
 
     class Config(NetworkedDevice.Config):
-        pixel_count: int = Field(
+        pixel_count: Annotated[int, LED_COUNT] = Field(
             1,
             description="Number of individual pixels",
             ge=1,

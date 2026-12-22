@@ -11,7 +11,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, OneOf
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import SerialDevice
+from ledfx.devices import LED_COUNT, SerialDevice
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OutputLost
 
@@ -62,7 +62,7 @@ class AdalightDevice(SerialDevice[AdalightOutput]):
         return False
 
     class Config(SerialDevice.Config):
-        pixel_count: int = Field(
+        pixel_count: Annotated[int, LED_COUNT] = Field(
             1,
             description="Number of individual pixels",
             ge=1,

@@ -1,10 +1,11 @@
 import timeit
-from typing import NamedTuple
+from typing import Annotated, NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
 from pydantic import Field
 
+from ledfx.configuration.fields import InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Effect
 from ledfx.effects.gradient import GradientEffect
@@ -51,9 +52,14 @@ class _Sawtooth(NamedTuple):
 @Effect.no_registration
 class HSVEffect(GradientEffect):
     class Config(GradientEffect.Config):
-        fix_hues: bool = Field(
-            True, description="Use perceptually even hue distribution"
-        )
+        fix_hues: Annotated[
+            bool,
+            InForms(
+                title="Less of the middle colors",
+                help="A rainbow looks more even with less green in its middle. Off: "
+                "all colors of the gradient get the same room.",
+            ),
+        ] = Field(True, description="Use perceptually even hue distribution")
 
     config = TypedConfig(Config)
 

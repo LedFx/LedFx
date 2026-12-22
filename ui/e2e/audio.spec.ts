@@ -26,7 +26,7 @@ test('choose an input, see that LedFx hears it, set what counts as silence', asy
 	const level = page.getByTestId('sound-level');
 	const [loud, mark] = [level.locator('div'), level.locator('span')];
 	await expect.poll(async () => (await loud.boundingBox())!.width).toBeGreaterThan(50);
-	const minimum = page.getByRole('spinbutton', { name: 'Silence up to' });
+	const minimum = page.getByRole('spinbutton', { name: 'Loudest sound that counts as silence' });
 	await minimum.fill('1');
 	await minimum.press('Enter');
 	await expect(mark).toHaveAttribute('style', /left: 100%/);

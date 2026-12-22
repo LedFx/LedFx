@@ -3149,8 +3149,8 @@ export interface components {
              */
             beat_oscillator_source?: "beats" | "phase";
             /**
-             * Delay (ms)
-             * @description Add a delay to LedFx's output to sync with your audio. Useful for Bluetooth devices which typically have a short audio lag.
+             * Delay of the lights (ms)
+             * @description Raise it if the lights are ahead of the music, as with Bluetooth speakers. 1000 is a second.
              * @default 0
              */
             delay_ms?: number;
@@ -3166,8 +3166,8 @@ export interface components {
              */
             readonly mic_rate?: number;
             /**
-             * Silence up to
-             * @description LedFx takes sound that is no louder than this for silence.
+             * Loudest sound that counts as silence
+             * @description Raise it if the lights move while no music plays. Lower it if they stand still while the music is quiet.
              * @default 0.2
              */
             min_volume?: number;
@@ -3186,8 +3186,8 @@ export interface components {
              */
             onset_method?: "energy" | "hfc" | "complex" | "phase" | "wphase" | "specdiff" | "kl" | "mkl" | "specflux" | "superflux";
             /**
-             * Pitch Method
-             * @description Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. yinfft follows leaps at once, but jumps between notes more often and reports a pitch for many frames with no note in them.
+             * How to find the note
+             * @description For effects that show the note that plays. pyinfft is steady, but takes a moment to follow a big jump in the melody. yinfft follows at once, but jumps about more.
              * @default pyinfft
              * @enum {string}
              */
@@ -3211,8 +3211,8 @@ export interface components {
              */
             tempo_bpm?: number;
             /**
-             * Tempo Method
-             * @description How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs.
+             * How to find the beat
+             * @description Try the other one if the lights miss the beat. beatnn has the help of a small neural network: better on most music, but worse on some songs.
              * @default default
              * @example default
              * @example beatnn
@@ -3247,14 +3247,14 @@ export interface components {
              */
             beat_oscillator_source?: "beats" | "phase";
             /**
-             * Delay (ms)
-             * @description Add a delay to LedFx's output to sync with your audio. Useful for Bluetooth devices which typically have a short audio lag.
+             * Delay of the lights (ms)
+             * @description Raise it if the lights are ahead of the music, as with Bluetooth speakers. 1000 is a second.
              * @default 0
              */
             delay_ms?: number;
             /**
-             * Silence up to
-             * @description LedFx takes sound that is no louder than this for silence.
+             * Loudest sound that counts as silence
+             * @description Raise it if the lights move while no music plays. Lower it if they stand still while the music is quiet.
              * @default 0.2
              */
             min_volume?: number;
@@ -3273,8 +3273,8 @@ export interface components {
              */
             onset_method?: "energy" | "hfc" | "complex" | "phase" | "wphase" | "specdiff" | "kl" | "mkl" | "specflux" | "superflux";
             /**
-             * Pitch Method
-             * @description Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. yinfft follows leaps at once, but jumps between notes more often and reports a pitch for many frames with no note in them.
+             * How to find the note
+             * @description For effects that show the note that plays. pyinfft is steady, but takes a moment to follow a big jump in the melody. yinfft follows at once, but jumps about more.
              * @default pyinfft
              * @enum {string}
              */
@@ -3292,8 +3292,8 @@ export interface components {
              */
             tempo_bpm?: number;
             /**
-             * Tempo Method
-             * @description How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs.
+             * How to find the beat
+             * @description Try the other one if the lights miss the beat. beatnn has the help of a small neural network: better on most music, but worse on some songs.
              * @default default
              * @example default
              * @example beatnn
@@ -3326,13 +3326,13 @@ export interface components {
              */
             beat_oscillator_source?: "beats" | "phase";
             /**
-             * Delay (ms)
-             * @description Add a delay to LedFx's output to sync with your audio. Useful for Bluetooth devices which typically have a short audio lag.
+             * Delay of the lights (ms)
+             * @description Raise it if the lights are ahead of the music, as with Bluetooth speakers. 1000 is a second.
              */
             delay_ms?: number;
             /**
-             * Silence up to
-             * @description LedFx takes sound that is no louder than this for silence.
+             * Loudest sound that counts as silence
+             * @description Raise it if the lights move while no music plays. Lower it if they stand still while the music is quiet.
              */
             min_volume?: number;
             /**
@@ -3348,8 +3348,8 @@ export interface components {
              */
             onset_method?: "energy" | "hfc" | "complex" | "phase" | "wphase" | "specdiff" | "kl" | "mkl" | "specflux" | "superflux";
             /**
-             * Pitch Method
-             * @description Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. yinfft follows leaps at once, but jumps between notes more often and reports a pitch for many frames with no note in them.
+             * How to find the note
+             * @description For effects that show the note that plays. pyinfft is steady, but takes a moment to follow a big jump in the melody. yinfft follows at once, but jumps about more.
              * @enum {string}
              */
             pitch_method?: "yinfft" | "yin" | "yinfast" | "pyinfft";
@@ -3364,8 +3364,8 @@ export interface components {
              */
             tempo_bpm?: number;
             /**
-             * Tempo Method
-             * @description How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs.
+             * How to find the beat
+             * @description Try the other one if the lights miss the beat. beatnn has the help of a small neural network: better on most music, but worse on some songs.
              * @example default
              * @example beatnn
              */
@@ -4232,8 +4232,8 @@ export interface components {
              */
             baudrate?: number;
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -4262,14 +4262,14 @@ export interface components {
              */
             name: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              * @default 1
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -4323,8 +4323,8 @@ export interface components {
         /** DeviceConfigView_artnet */
         DeviceConfigView_artnet: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -4363,8 +4363,8 @@ export interface components {
              */
             packet_size?: number;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              * @default 1
              */
             pixel_count?: number;
@@ -4393,8 +4393,8 @@ export interface components {
              */
             pre_amble?: string;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -4468,8 +4468,8 @@ export interface components {
         /** DeviceConfigView_ddp */
         DeviceConfigView_ddp: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -4496,8 +4496,8 @@ export interface components {
              */
             name: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              * @default 1
              */
             pixel_count?: number;
@@ -4508,8 +4508,8 @@ export interface components {
              */
             port?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -4563,8 +4563,8 @@ export interface components {
         /** DeviceConfigView_dummy */
         DeviceConfigView_dummy: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -4580,14 +4580,14 @@ export interface components {
              */
             name: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              * @default 1
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -4641,8 +4641,8 @@ export interface components {
         /** DeviceConfigView_e131 */
         DeviceConfigView_e131: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -4676,14 +4676,14 @@ export interface components {
              */
             packet_priority?: number;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              * @default 1
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -4756,8 +4756,8 @@ export interface components {
         /** DeviceConfigView_govee */
         DeviceConfigView_govee: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -4784,14 +4784,14 @@ export interface components {
              */
             name: string;
             /**
-             * Pixel Count
-             * @description Number of segments (seen in app)
+             * Number of segments
+             * @description As many as the Govee app shows for this light.
              * @default 1
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 30
              * @example 10
              * @example 11
@@ -4851,8 +4851,8 @@ export interface components {
         /** DeviceConfigView_hue */
         DeviceConfigView_hue: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -4885,8 +4885,8 @@ export interface components {
              */
             pixel_order?: "channel" | "position";
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -4952,8 +4952,8 @@ export interface components {
              */
             alpha_options?: boolean;
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -4981,14 +4981,14 @@ export interface components {
              */
             name: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of pads
+             * @description How many pads and buttons light up.
              * @default 81
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -5048,8 +5048,8 @@ export interface components {
         /** DeviceConfigView_lifx */
         DeviceConfigView_lifx: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5090,14 +5090,14 @@ export interface components {
              */
             name: string;
             /**
-             * Pixel Count
-             * @description Number of pixels (auto-detected on connect)
+             * Number of LEDs
+             * @description LedFx asks the light for it when it connects.
              * @default 1
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 30
              * @example 10
              * @example 11
@@ -5156,8 +5156,8 @@ export interface components {
         /** DeviceConfigView_nanoleaf */
         DeviceConfigView_nanoleaf: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5184,8 +5184,8 @@ export interface components {
              */
             port?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -5236,8 +5236,8 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Sync Mode
-             * @description Streaming protocol to Nanoleaf device
+             * How LedFx sends to Nanoleaf
+             * @description Try TCP if the panels show nothing with UDP. UDP is faster.
              * @default UDP
              * @enum {string}
              */
@@ -5252,8 +5252,8 @@ export interface components {
         /** DeviceConfigView_open_pixel_control */
         DeviceConfigView_open_pixel_control: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5280,14 +5280,14 @@ export interface components {
              */
             name: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              * @default 1
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -5341,8 +5341,8 @@ export interface components {
         /** DeviceConfigView_openrgb */
         DeviceConfigView_openrgb: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5375,8 +5375,8 @@ export interface components {
              */
             openrgb_id?: number;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description LedFx asks OpenRGB for it when it connects.
              * @default 1
              */
             pixel_count?: number;
@@ -5387,8 +5387,8 @@ export interface components {
              */
             port?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -5442,8 +5442,8 @@ export interface components {
         /** DeviceConfigView_osc */
         DeviceConfigView_osc: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5470,8 +5470,8 @@ export interface components {
              */
             path?: string;
             /**
-             * Pixel Count
-             * @description The amount of channels OR if address_type == Three_addresses then this is the amount of RGB subsequent addresses (set to 3 if your addresses are defined like R,G,B,R,G,B)
+             * Number of lights
+             * @description For how many LEDs or lamps LedFx sends colors.
              * @default 1
              */
             pixel_count?: number;
@@ -5482,8 +5482,8 @@ export interface components {
              */
             port?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -5550,8 +5550,8 @@ export interface components {
         /** DeviceConfigView_rpi_ws281x */
         DeviceConfigView_rpi_ws281x: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5581,14 +5581,14 @@ export interface components {
              */
             name: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              * @default 1
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -5649,8 +5649,8 @@ export interface components {
         /** DeviceConfigView_spi_ws281x */
         DeviceConfigView_spi_ws281x: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5673,14 +5673,14 @@ export interface components {
              */
             name: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              * @default 1
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -5748,8 +5748,8 @@ export interface components {
         /** DeviceConfigView_twinkly_squares */
         DeviceConfigView_twinkly_squares: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5776,8 +5776,8 @@ export interface components {
              */
             panel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -5831,8 +5831,8 @@ export interface components {
         /** DeviceConfigView_udp */
         DeviceConfigView_udp: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5859,8 +5859,8 @@ export interface components {
              */
             name: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              * @default 1
              */
             pixel_count?: number;
@@ -5871,8 +5871,8 @@ export interface components {
              */
             port?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -5923,8 +5923,8 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Timeout
-             * @description Seconds to wait after the last received packet to yield device control
+             * Seconds until the device goes its own way again
+             * @description How long it waits after LedFx stops before it shows its own effect. 255: for ever.
              * @default 1
              */
             timeout?: number;
@@ -5939,8 +5939,8 @@ export interface components {
         /** DeviceConfigView_wled */
         DeviceConfigView_wled: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5967,8 +5967,8 @@ export interface components {
              */
             name: string;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -6019,8 +6019,8 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Sync Mode
-             * @description Streaming protocol to WLED device. Recommended: DDP for 0.13 or later. Use UDP for older versions.
+             * How LedFx sends to WLED
+             * @description DDP is best from WLED 0.13 on. Choose UDP for an older one.
              * @default DDP
              * @enum {string}
              */
@@ -6035,8 +6035,8 @@ export interface components {
         /** DeviceConfigView_zengee */
         DeviceConfigView_zengee: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -6057,14 +6057,14 @@ export interface components {
              */
             name: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              * @default 1
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
              * @example 10
              * @example 11
@@ -6123,8 +6123,8 @@ export interface components {
              */
             baudrate?: number;
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6149,13 +6149,13 @@ export interface components {
              */
             name?: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -6208,8 +6208,8 @@ export interface components {
         /** DeviceConfig_artnet_Partial */
         DeviceConfig_artnet_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6243,8 +6243,8 @@ export interface components {
              */
             packet_size?: number;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              */
             pixel_count?: number;
             /**
@@ -6268,8 +6268,8 @@ export interface components {
              */
             pre_amble?: string;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -6339,8 +6339,8 @@ export interface components {
         /** DeviceConfig_ddp_Partial */
         DeviceConfig_ddp_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6364,8 +6364,8 @@ export interface components {
              */
             name?: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              */
             pixel_count?: number;
             /**
@@ -6374,8 +6374,8 @@ export interface components {
              */
             port?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -6428,8 +6428,8 @@ export interface components {
         /** DeviceConfig_dummy_Partial */
         DeviceConfig_dummy_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6443,13 +6443,13 @@ export interface components {
              */
             name?: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -6502,8 +6502,8 @@ export interface components {
         /** DeviceConfig_e131_Partial */
         DeviceConfig_e131_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6532,13 +6532,13 @@ export interface components {
              */
             packet_priority?: number;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -6607,8 +6607,8 @@ export interface components {
         /** DeviceConfig_govee_Partial */
         DeviceConfig_govee_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6632,13 +6632,13 @@ export interface components {
              */
             name?: string;
             /**
-             * Pixel Count
-             * @description Number of segments (seen in app)
+             * Number of segments
+             * @description As many as the Govee app shows for this light.
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -6696,8 +6696,8 @@ export interface components {
         /** DeviceConfig_hue_Partial */
         DeviceConfig_hue_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /** Clientkey */
@@ -6729,8 +6729,8 @@ export interface components {
              */
             pixel_order?: "channel" | "position";
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -6795,8 +6795,8 @@ export interface components {
              */
             alpha_options?: boolean;
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6820,13 +6820,13 @@ export interface components {
              */
             name?: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of pads
+             * @description How many pads and buttons light up.
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -6884,8 +6884,8 @@ export interface components {
         /** DeviceConfig_lifx_Partial */
         DeviceConfig_lifx_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6924,13 +6924,13 @@ export interface components {
              */
             name?: string;
             /**
-             * Pixel Count
-             * @description Number of pixels (auto-detected on connect)
+             * Number of LEDs
+             * @description LedFx asks the light for it when it connects.
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -6993,8 +6993,8 @@ export interface components {
              */
             auth_token?: string | null;
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7018,8 +7018,8 @@ export interface components {
              */
             port?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -7069,8 +7069,8 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Sync Mode
-             * @description Streaming protocol to Nanoleaf device
+             * How LedFx sends to Nanoleaf
+             * @description Try TCP if the panels show nothing with UDP. UDP is faster.
              * @enum {string}
              */
             sync_mode?: "TCP" | "UDP";
@@ -7083,8 +7083,8 @@ export interface components {
         /** DeviceConfig_open_pixel_control_Partial */
         DeviceConfig_open_pixel_control_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7108,13 +7108,13 @@ export interface components {
              */
             name?: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -7167,8 +7167,8 @@ export interface components {
         /** DeviceConfig_openrgb_Partial */
         DeviceConfig_openrgb_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7197,8 +7197,8 @@ export interface components {
              */
             openrgb_id?: number;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description LedFx asks OpenRGB for it when it connects.
              */
             pixel_count?: number;
             /**
@@ -7207,8 +7207,8 @@ export interface components {
              */
             port?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -7261,8 +7261,8 @@ export interface components {
         /** DeviceConfig_osc_Partial */
         DeviceConfig_osc_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7286,8 +7286,8 @@ export interface components {
              */
             path?: string;
             /**
-             * Pixel Count
-             * @description The amount of channels OR if address_type == Three_addresses then this is the amount of RGB subsequent addresses (set to 3 if your addresses are defined like R,G,B,R,G,B)
+             * Number of lights
+             * @description For how many LEDs or lamps LedFx sends colors.
              */
             pixel_count?: number;
             /**
@@ -7296,8 +7296,8 @@ export interface components {
              */
             port?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -7361,8 +7361,8 @@ export interface components {
         /** DeviceConfig_rpi_ws281x_Partial */
         DeviceConfig_rpi_ws281x_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7388,13 +7388,13 @@ export interface components {
              */
             name?: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -7453,8 +7453,8 @@ export interface components {
         /** DeviceConfig_spi_ws281x_Partial */
         DeviceConfig_spi_ws281x_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7474,13 +7474,13 @@ export interface components {
              */
             name?: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -7545,8 +7545,8 @@ export interface components {
         /** DeviceConfig_twinkly_squares_Partial */
         DeviceConfig_twinkly_squares_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7570,8 +7570,8 @@ export interface components {
              */
             panel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -7624,8 +7624,8 @@ export interface components {
         /** DeviceConfig_udp_Partial */
         DeviceConfig_udp_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7649,8 +7649,8 @@ export interface components {
              */
             name?: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              */
             pixel_count?: number;
             /**
@@ -7659,8 +7659,8 @@ export interface components {
              */
             port?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -7710,8 +7710,8 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Timeout
-             * @description Seconds to wait after the last received packet to yield device control
+             * Seconds until the device goes its own way again
+             * @description How long it waits after LedFx stops before it shows its own effect. 255: for ever.
              */
             timeout?: number;
             /**
@@ -7724,8 +7724,8 @@ export interface components {
         /** DeviceConfig_wled_Partial */
         DeviceConfig_wled_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7749,8 +7749,8 @@ export interface components {
              */
             name?: string;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -7800,8 +7800,8 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Sync Mode
-             * @description Streaming protocol to WLED device. Recommended: DDP for 0.13 or later. Use UDP for older versions.
+             * How LedFx sends to WLED
+             * @description DDP is best from WLED 0.13 on. Choose UDP for an older one.
              * @enum {string}
              */
             sync_mode?: "DDP" | "UDP" | "E131";
@@ -7814,8 +7814,8 @@ export interface components {
         /** DeviceConfig_zengee_Partial */
         DeviceConfig_zengee_Partial: {
             /**
-             * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7834,13 +7834,13 @@ export interface components {
              */
             name?: string;
             /**
-             * Pixel Count
-             * @description Number of individual pixels
+             * Number of LEDs
+             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
              */
             pixel_count?: number;
             /**
-             * Refresh Rate
-             * @description Target rate that pixels are sent to the device
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
              * @example 11
              * @example 12
@@ -8376,7 +8376,7 @@ export interface components {
             align?: "left" | "right" | "invert" | "center";
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -8386,8 +8386,8 @@ export interface components {
              */
             background_color?: string;
             /**
-             * Band Count
-             * @description Number of bands
+             * Bars
+             * @description How many bars there are, each for its own range of the sound, from bass to treble.
              */
             band_count?: number;
             /**
@@ -8406,8 +8406,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -8417,13 +8417,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -8434,7 +8434,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
         };
@@ -8444,7 +8444,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -8454,8 +8454,8 @@ export interface components {
              */
             background_color?: string;
             /**
-             * Band Count
-             * @description Number of bands
+             * Bars
+             * @description How many bars there are, each for its own range of the sound, from bass to treble.
              */
             band_count?: number;
             /**
@@ -8474,8 +8474,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -8495,13 +8495,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -8512,7 +8512,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
         };
@@ -8522,7 +8522,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -8569,8 +8569,8 @@ export interface components {
              */
             ease_method?: "ease_in_out" | "ease_in" | "ease_out" | "linear";
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -8580,13 +8580,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -8602,7 +8602,7 @@ export interface components {
             invert?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -8624,7 +8624,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -8654,13 +8654,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Fix Hues
-             * @description Use perceptually even hue distribution
+             * Less of the middle colors
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
              */
             fix_hues?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -8676,13 +8676,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -8693,7 +8693,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -8708,7 +8708,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -8749,8 +8749,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -8781,13 +8781,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -8798,7 +8798,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -8843,7 +8843,7 @@ export interface components {
             background?: string;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -8874,8 +8874,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -8912,7 +8912,7 @@ export interface components {
             mask_stretch?: "2d full" | "2d tile";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
         };
@@ -8922,7 +8922,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -8947,13 +8947,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Fix Hues
-             * @description Use perceptually even hue distribution
+             * Less of the middle colors
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
              */
             fix_hues?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -8963,13 +8963,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -8980,7 +8980,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9000,7 +9000,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -9010,8 +9010,8 @@ export interface components {
              */
             background_color?: string;
             /**
-             * Block Count
-             * @description Number of color blocks
+             * Blocks
+             * @description How many blocks of color there are, each for its own range of the sound, from bass to treble.
              */
             block_count?: number;
             /**
@@ -9030,8 +9030,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -9041,13 +9041,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -9058,7 +9058,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
         };
@@ -9073,7 +9073,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -9113,8 +9113,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -9134,7 +9134,7 @@ export interface components {
             height?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9164,7 +9164,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -9189,8 +9189,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -9210,7 +9210,7 @@ export interface components {
             level_decay_s?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9225,7 +9225,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -9265,8 +9265,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -9292,13 +9292,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -9324,7 +9324,7 @@ export interface components {
             invert?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9354,7 +9354,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -9384,13 +9384,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Fix Hues
-             * @description Use perceptually even hue distribution
+             * Less of the middle colors
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
              */
             fix_hues?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -9400,13 +9400,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -9417,7 +9417,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9452,7 +9452,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -9492,8 +9492,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -9513,13 +9513,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -9535,7 +9535,7 @@ export interface components {
             impulse_decay?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9580,7 +9580,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -9605,28 +9605,28 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Drop Hit S
-             * @description How long the drop's white shockwave lasts, in seconds
+             * Flash at the drop (seconds)
+             * @description How long the white flash takes to run out from the middle.
              */
             drop_hit_s?: number;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
-             * Riser Floor
-             * @description Riser level from which the build shows
+             * Weakest build-up to show
+             * @description How strong the rising sound before a drop has to be before the light grows with it. Lower: it starts sooner, and more often.
              */
             riser_floor?: number;
             /**
-             * Surge
-             * @description How far the bass has to jump over its level of the last second or two to start a drop
+             * Jump of the bass at a drop
+             * @description How much louder the bass has to come back to set off the white flash at once. Higher: fewer false flashes, but some come late.
              */
             surge?: number;
         };
@@ -9636,7 +9636,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -9684,13 +9684,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9711,7 +9711,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -9736,13 +9736,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Fix Hues
-             * @description Use perceptually even hue distribution
+             * Less of the middle colors
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
              */
             fix_hues?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -9752,13 +9752,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -9769,7 +9769,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9795,7 +9795,7 @@ export interface components {
             align?: "left" | "right" | "invert" | "center";
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -9820,8 +9820,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -9836,13 +9836,13 @@ export interface components {
              */
             gradient_repeat?: number;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -9853,7 +9853,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
         };
@@ -9863,7 +9863,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -9913,8 +9913,8 @@ export interface components {
              */
             filtered?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -9940,13 +9940,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -9962,7 +9962,7 @@ export interface components {
             max_vs_mean?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -10029,7 +10029,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -10054,8 +10054,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -10065,13 +10065,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -10082,7 +10082,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -10097,7 +10097,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -10133,8 +10133,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -10150,13 +10150,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -10167,7 +10167,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -10187,7 +10187,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -10216,13 +10216,13 @@ export interface components {
             /** Fade Chance */
             fade_chance?: number;
             /**
-             * Fix Hues
-             * @description Use perceptually even hue distribution
+             * Less of the middle colors
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
              */
             fix_hues?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -10232,13 +10232,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -10251,7 +10251,7 @@ export interface components {
             intensity?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /** Speed */
@@ -10263,7 +10263,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -10303,8 +10303,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -10342,7 +10342,7 @@ export interface components {
             mid_band?: string;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -10372,7 +10372,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -10407,8 +10407,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -10423,7 +10423,7 @@ export interface components {
             flip_vertical?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -10443,7 +10443,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -10488,8 +10488,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -10526,7 +10526,7 @@ export interface components {
             impulse_decay?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -10546,7 +10546,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -10586,8 +10586,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -10612,7 +10612,7 @@ export interface components {
             image_location?: string;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -10638,7 +10638,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -10663,13 +10663,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Fix Hues
-             * @description Use perceptually even hue distribution
+             * Less of the middle colors
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
              */
             fix_hues?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -10679,13 +10679,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -10696,7 +10696,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -10721,7 +10721,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -10746,8 +10746,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -10757,13 +10757,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -10774,7 +10774,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -10805,7 +10805,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -10853,13 +10853,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -10889,7 +10889,7 @@ export interface components {
             album_art?: boolean;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -10934,8 +10934,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -10966,7 +10966,7 @@ export interface components {
             min_size?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11001,7 +11001,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -11061,8 +11061,8 @@ export interface components {
              */
             fake_beat?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -11102,7 +11102,7 @@ export interface components {
             keep_aspect_ratio?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11153,7 +11153,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -11183,13 +11183,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Fix Hues
-             * @description Use perceptually even hue distribution
+             * Less of the middle colors
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
              */
             fix_hues?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -11199,13 +11199,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -11216,7 +11216,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11236,7 +11236,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -11261,8 +11261,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -11278,13 +11278,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -11295,7 +11295,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
         };
@@ -11305,7 +11305,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -11330,13 +11330,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Fix Hues
-             * @description Use perceptually even hue distribution
+             * Less of the middle colors
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
              */
             fix_hues?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -11346,13 +11346,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -11363,7 +11363,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11383,7 +11383,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -11408,13 +11408,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Fix Hues
-             * @description Use perceptually even hue distribution
+             * Less of the middle colors
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
              */
             fix_hues?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -11424,13 +11424,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -11441,7 +11441,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11461,7 +11461,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -11491,13 +11491,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Fix Hues
-             * @description Use perceptually even hue distribution
+             * Less of the middle colors
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
              */
             fix_hues?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -11507,13 +11507,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -11529,7 +11529,7 @@ export interface components {
             lava_width?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11574,7 +11574,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -11615,13 +11615,13 @@ export interface components {
              */
             flash_color?: string;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11646,7 +11646,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -11682,8 +11682,8 @@ export interface components {
              */
             ease_method?: "ease_in_out" | "ease_in" | "ease_out" | "linear";
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -11693,13 +11693,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -11710,7 +11710,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11726,7 +11726,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -11761,8 +11761,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -11782,13 +11782,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -11809,7 +11809,7 @@ export interface components {
             intensity?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11854,7 +11854,7 @@ export interface components {
             alpha?: boolean;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -11899,8 +11899,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -11926,13 +11926,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -11953,7 +11953,7 @@ export interface components {
             impulse_decay?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12048,7 +12048,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -12078,8 +12078,8 @@ export interface components {
              */
             fade_rate?: number;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -12089,13 +12089,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -12106,7 +12106,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12121,7 +12121,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -12156,13 +12156,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12193,7 +12193,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -12238,8 +12238,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -12265,13 +12265,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -12287,7 +12287,7 @@ export interface components {
             lower?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12317,7 +12317,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -12352,8 +12352,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -12379,13 +12379,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -12396,7 +12396,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12441,7 +12441,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -12471,8 +12471,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -12482,13 +12482,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -12499,7 +12499,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12520,7 +12520,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -12560,8 +12560,8 @@ export interface components {
              */
             edges?: number;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -12582,7 +12582,7 @@ export interface components {
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12642,7 +12642,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -12667,8 +12667,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -12706,7 +12706,7 @@ export interface components {
             mids_sensitivity?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12728,7 +12728,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -12753,8 +12753,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -12764,7 +12764,7 @@ export interface components {
             frequency?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12779,7 +12779,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -12804,8 +12804,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -12831,7 +12831,7 @@ export interface components {
             hit_relative_size?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12846,7 +12846,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -12892,8 +12892,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -12903,13 +12903,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -12920,7 +12920,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12952,7 +12952,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -12998,8 +12998,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -13020,13 +13020,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -13037,7 +13037,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13083,7 +13083,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -13124,8 +13124,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -13141,13 +13141,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -13158,7 +13158,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13213,7 +13213,7 @@ export interface components {
             attack?: number;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -13276,8 +13276,8 @@ export interface components {
              */
             filter?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -13287,13 +13287,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -13310,7 +13310,7 @@ export interface components {
             input_source?: "Power" | "Melbank";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13340,7 +13340,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -13388,13 +13388,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13414,7 +13414,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -13462,13 +13462,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13488,7 +13488,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -13519,13 +13519,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13556,7 +13556,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -13591,8 +13591,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -13612,13 +13612,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -13634,7 +13634,7 @@ export interface components {
             impulse_decay?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13674,7 +13674,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -13714,8 +13714,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -13741,13 +13741,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -13763,7 +13763,7 @@ export interface components {
             intensity?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13788,7 +13788,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -13813,13 +13813,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13834,7 +13834,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -13876,8 +13876,8 @@ export interface components {
              */
             fade_time?: number;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -13887,13 +13887,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -13914,7 +13914,7 @@ export interface components {
             max_active_spots?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13939,7 +13939,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -13969,8 +13969,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -13980,13 +13980,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -13997,7 +13997,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -14029,7 +14029,7 @@ export interface components {
             alpha?: boolean;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -14069,8 +14069,8 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -14096,13 +14096,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -14123,7 +14123,7 @@ export interface components {
             impulse_decay?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -14202,7 +14202,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -14237,13 +14237,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Fix Hues
-             * @description Use perceptually even hue distribution
+             * Less of the middle colors
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
              */
             fix_hues?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -14259,13 +14259,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -14276,7 +14276,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -14301,7 +14301,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -14350,8 +14350,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -14361,7 +14361,7 @@ export interface components {
             max_volume?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -14381,7 +14381,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -14411,13 +14411,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Fix Hues
-             * @description Use perceptually even hue distribution
+             * Less of the middle colors
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
              */
             fix_hues?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -14427,13 +14427,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -14454,7 +14454,7 @@ export interface components {
             mids_size?: number;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -14479,7 +14479,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -14534,8 +14534,8 @@ export interface components {
              */
             fade_out?: number;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -14555,13 +14555,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -14577,7 +14577,7 @@ export interface components {
             max_vs_mean?: boolean;
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -14597,7 +14597,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background Brightness
-             * @description Brightness of the background color
+             * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
@@ -14622,8 +14622,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flip
-             * @description Flip the effect
+             * Turn around
+             * @description The effect starts at the other end of the light.
              */
             flip?: boolean;
             /**
@@ -14633,13 +14633,13 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Roll
-             * @description Amount to shift the gradient
+             * Color speed
+             * @description How fast the colors of the gradient move on. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
-             * Faster with the bass
-             * @description How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0
+             * Extra color speed with the bass
+             * @description How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.
              */
             gradient_roll_bass?: number;
             /**
@@ -14650,7 +14650,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Mirror the effect
+             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
         };
@@ -14874,7 +14874,7 @@ export interface components {
             softness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Speed
-             * @description How often it passes in a second. Below 0, the other way
+             * @description How often it passes in a second. Below 0 it runs backwards
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
@@ -14913,7 +14913,7 @@ export interface components {
             softness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Speed
-             * @description How often it passes in a second. Below 0, the other way
+             * @description How often it passes in a second. Below 0 it runs backwards
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
@@ -14952,7 +14952,7 @@ export interface components {
             repeat?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Speed
-             * @description How often it passes in a second. Below 0, the other way
+             * @description How often it passes in a second. Below 0 it runs backwards
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
@@ -14991,7 +14991,7 @@ export interface components {
             repeat?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Speed
-             * @description How often it passes in a second. Below 0, the other way
+             * @description How often it passes in a second. Below 0 it runs backwards
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
@@ -15420,7 +15420,7 @@ export interface components {
             size?: number;
             /**
              * Speed
-             * @description How many widths of the light it moves in a second. Below 0, the other way. 0: it stands at its place. A speed that follows the sound or is a formula stops it where it is
+             * @description How many widths of the light it moves in a second. Below 0 it runs backwards. 0: it stands at its place. A speed that follows the sound or is a formula stops it where it is
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15470,7 +15470,7 @@ export interface components {
             size?: number;
             /**
              * Speed
-             * @description How many widths of the light it moves in a second. Below 0, the other way. 0: it stands at its place. A speed that follows the sound or is a formula stops it where it is
+             * @description How many widths of the light it moves in a second. Below 0 it runs backwards. 0: it stands at its place. A speed that follows the sound or is a formula stops it where it is
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15514,7 +15514,7 @@ export interface components {
             gradient?: string;
             /**
              * Speed
-             * @description How often it passes in a second. Below 0, the other way
+             * @description How often it passes in a second. Below 0 it runs backwards
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15548,7 +15548,7 @@ export interface components {
             gradient?: string;
             /**
              * Speed
-             * @description How often it passes in a second. Below 0, the other way
+             * @description How often it passes in a second. Below 0 it runs backwards
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -20778,8 +20778,8 @@ export interface components {
          */
         VirtualConfig: {
             /**
-             * Center Offset
-             * @description By how many pixels the effect is shifted along the light.
+             * Shift along the light
+             * @description By how many LEDs the effect moves along the light. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -20809,8 +20809,8 @@ export interface components {
              */
             mapping?: "span" | "copy";
             /**
-             * Max Brightness
-             * @description The light never gets brighter than this.
+             * Brightness of this light
+             * @description At 0.5, all that it shows is half as bright.
              */
             max_brightness?: number;
             /**
@@ -20852,8 +20852,8 @@ export interface components {
          */
         VirtualConfigPartial: {
             /**
-             * Center Offset
-             * @description By how many pixels the effect is shifted along the light.
+             * Shift along the light
+             * @description By how many LEDs the effect moves along the light. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -20883,8 +20883,8 @@ export interface components {
              */
             mapping?: "span" | "copy";
             /**
-             * Max Brightness
-             * @description The light never gets brighter than this.
+             * Brightness of this light
+             * @description At 0.5, all that it shows is half as bright.
              */
             max_brightness?: number;
             /**
@@ -20922,8 +20922,8 @@ export interface components {
         /** VirtualConfigView */
         VirtualConfigView: {
             /**
-             * Center Offset
-             * @description By how many pixels the effect is shifted along the light.
+             * Shift along the light
+             * @description By how many LEDs the effect moves along the light. Below 0 it moves the other way.
              * @default 0
              */
             center_offset: number;
@@ -20959,8 +20959,8 @@ export interface components {
              */
             mapping: "span" | "copy";
             /**
-             * Max Brightness
-             * @description The light never gets brighter than this.
+             * Brightness of this light
+             * @description At 0.5, all that it shows is half as bright.
              * @default 1
              */
             max_brightness: number;

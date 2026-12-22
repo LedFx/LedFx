@@ -12,9 +12,9 @@ from numpy.typing import NDArray
 from pydantic import Field, TypeAdapter
 from typing_extensions import TypedDict, override
 
-from ledfx.configuration.fields import ADVANCED, X_REQUIRED, Fps, OutputSetting
+from ledfx.configuration.fields import X_REQUIRED, Fps, InForms, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import FRAMES_PER_SECOND, NetworkedDevice
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OpenAttempt, OutputLost, OutputNotReady
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
@@ -253,14 +253,20 @@ class Govee(NetworkedDevice[GoveeOutput]):
     SENDS_CAN_WAIT = False
 
     class Config(NetworkedDevice.Config):
-        pixel_count: int = Field(
+        pixel_count: Annotated[
+            int,
+            InForms(
+                title="Number of segments",
+                help="As many as the Govee app shows for this light.",
+            ),
+        ] = Field(
             1,
             description="Number of segments (seen in app)",
             ge=1,
             le=MAX_SEGMENTS,
             json_schema_extra={X_REQUIRED: True},
         )
-        refresh_rate: Annotated[Fps, ADVANCED] = Field(
+        refresh_rate: Annotated[Fps, FRAMES_PER_SECOND] = Field(
             next(
                 (f for f in AVAILABLE_FPS if f >= 30),
                 list(AVAILABLE_FPS)[-1],
