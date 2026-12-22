@@ -32,13 +32,6 @@ if TYPE_CHECKING:
 router = Router(tag="integrations")
 
 
-def dmx_input_of(ledfx: "LedFxCore", integration_id: str) -> DMXInput:
-    """Raises NotFound for an integration of another type, and Conflict for one
-    that LedFx could not load."""
-    ledfx.integrations.get_or_raise(integration_id)
-    return ledfx.integrations.get_of_type(integration_id, DMXInput)
-
-
 def _check_lights(ledfx: "LedFxCore", body: MappingBody) -> None:
     """Raises Invalid for a venue, a virtual or a pad that is not there."""
     venues = ledfx.venues.list_venues()
@@ -77,7 +70,7 @@ async def list_mappings(
     stored, with the type unusable. An integration of another type has none: a
     404.
     """
-    integration = dmx_input_of(ledfx, integration_id)
+    integration = ledfx.integrations.loaded_of_type(integration_id, DMXInput)
     return [shown_mapping(mapping) for mapping in integration.stored_mappings()]
 
 
@@ -92,7 +85,7 @@ async def create_mapping(
     lights, and must be there.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
-    integration = dmx_input_of(ledfx, integration_id)
+    integration = ledfx.integrations.loaded_of_type(integration_id, DMXInput)
     _check_lights(ledfx, body)
     mapping_id = integration.create_mapping(_without_nulls(_stored(body)))
     return shown_mapping(integration.stored_mapping(mapping_id))
@@ -103,7 +96,7 @@ async def get_mapping(
     integration_id: IntegrationIdParam, mapping_id: MappingIdParam, ledfx: LedFxDep
 ) -> Mapping:
     """Read one mapping of a DMX input."""
-    integration = dmx_input_of(ledfx, integration_id)
+    integration = ledfx.integrations.loaded_of_type(integration_id, DMXInput)
     return shown_mapping(integration.stored_mapping(mapping_id))
 
 
@@ -119,7 +112,7 @@ async def replace_mapping(
     The lights that the old one held go back to their effects.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
-    integration = dmx_input_of(ledfx, integration_id)
+    integration = ledfx.integrations.loaded_of_type(integration_id, DMXInput)
     integration.stored_mapping(mapping_id)  # a 404 before a 422
     _check_lights(ledfx, body)
     integration.update_mapping(mapping_id, _without_nulls(_stored(body)))
@@ -154,7 +147,7 @@ async def update_mapping(
     them again. A mapping that LedFx can't use is a 409: PUT one in its place.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
-    integration = dmx_input_of(ledfx, integration_id)
+    integration = ledfx.integrations.loaded_of_type(integration_id, DMXInput)
     mapping = integration.stored_mapping(mapping_id)
     if mapping.settings is None:
         raise Conflict("LedFx can't use this mapping. Put another in its place.")
@@ -180,7 +173,9 @@ async def delete_mapping(
 ) -> None:
     """Delete a mapping. Its lights go back to their effects."""
     ensure_writable(ledfx)  # safe mode answers before a 404
-    dmx_input_of(ledfx, integration_id).remove_mapping(mapping_id)
+    ledfx.integrations.loaded_of_type(integration_id, DMXInput).remove_mapping(
+        mapping_id
+    )
 
 
 @router.get("/integrations/{integration_id}/dmx")
@@ -190,4 +185,6 @@ async def get_live_dmx(integration_id: IntegrationIdParam, ledfx: LedFxDep) -> L
     It shows the channels of a light while it is set up. It changes many times a
     second: to follow it, send subscribe_dmx over the websocket.
     """
-    return LiveDmx.of(dmx_input_of(ledfx, integration_id).get_live_dmx())
+    return LiveDmx.of(
+        ledfx.integrations.loaded_of_type(integration_id, DMXInput).get_live_dmx()
+    )
