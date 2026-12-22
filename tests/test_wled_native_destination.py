@@ -603,6 +603,7 @@ ONE_LED: dict[str, JsonValue] = {"count": 1, "rgbw": False}
         (None, None),
         ({"w": 16}, None),
         ({"w": 0, "h": 8}, None),
+        ({"w": 16, "h": 0}, None),
         ({"w": True, "h": 8}, None),
         ("16x8", None),
     ],
@@ -617,6 +618,32 @@ async def test_a_wled_has_the_shape_of_the_matrix_it_reports(
         await settle(device)
         assert device.online
         assert device.matrix_shape == shape
+    await device.async_shutdown()
+
+
+async def test_a_matrix_is_not_shown_at_another_address() -> None:
+    # A WLED at 127.0.0.1, and nothing that answers at 127.0.0.2, then the
+    # same matrix there.
+    parts = device_context_parts()
+    device = wled("DDP", context=parts.context)
+    leds: dict[str, JsonValue] = {**ONE_LED, "matrix": {"w": 16, "h": 8}}
+    with patch("ledfx.devices.wled.WLED", side_effect=MatrixWLED(leds)):
+        await device.async_initialize()
+    assert device.matrix_shape == MatrixShape(rows=8, columns=16)
+
+    silent = fake_wled(1)
+    silent.get_config = AsyncMock(side_effect=WLEDNoAnswer("no answer"))
+    with patch("ledfx.devices.wled.WLED", return_value=silent):
+        device.update_config({"ip_address": "127.0.0.2"})
+        assert device.matrix_shape is None
+        await device.async_initialize()
+        assert device.matrix_shape is None
+
+    parts.events.fired.clear()
+    with patch("ledfx.devices.wled.WLED", side_effect=MatrixWLED(leds)):
+        await device.async_initialize()
+    assert device.matrix_shape == MatrixShape(rows=8, columns=16)
+    assert any(isinstance(event, DevicesUpdatedEvent) for event in parts.events.fired)
     await device.async_shutdown()
 
 

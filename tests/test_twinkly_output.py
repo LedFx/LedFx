@@ -283,6 +283,9 @@ async def test_a_layout_changed_while_output_was_off_is_read_when_it_resumes(
     # Its frames are gathered for the new layout.
     device.flush(np.zeros((8, 3), dtype=np.uint8))
     assert device.online and udp_clients.made[-1].sent
+    # At another address it may be another device.
+    device.update_config({"ip_address": "127.0.0.2"})
+    assert device.matrix_shape is None
     await device.async_shutdown()
 
 
