@@ -302,6 +302,8 @@ a name up (`ledfx/name_lookup.py`):
 - **In the executor**, a download calls `look_up_blocking`. As LedFx stops, it
   raises an `OSError` at once (`lookups_given_up` in `LedFxCore.async_stop`),
   so the download fails and the thread ends.
+- **A library that looks names up itself**, as `requests` does for the update
+  check, runs in `on_a_daemon_thread`.
 
 ### Shutdown order
 

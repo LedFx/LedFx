@@ -451,7 +451,7 @@ _URL = "https://example.com/a.gif"
             f"Failed to refresh URL: {_URL}. Image could not be downloaded.",
         ),
         (
-            "ledfx.api.check_for_updates.check_for_update",
+            "ledfx.updates.check_for_update",
             UpdateCheck("check_failed", None),
             CheckLedFxUpdatesEndPoint,
             "GET",

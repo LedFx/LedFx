@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock
 import aiohttp
 import pytest
 
+from ledfx import updates
 from ledfx.core import LedFxCore
 from ledfx.devices.addresses import look_up
 from ledfx.devices.output_supervisor import OutputNotReady
@@ -229,6 +230,20 @@ def test_no_lookup_begins_while_ledfx_stops(dns: SilentDns) -> None:
     dns.answers()
     with pytest.raises(socket.gaierror):
         look_up_blocking("pictures.example", 80)
+
+
+async def test_a_client_that_looks_for_updates_has_its_answer_in_time(
+    dns: SilentDns, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("IS_RELEASE", "true")
+    monkeypatch.setattr(updates, "LONGEST_CHECK_SECONDS", 0.05)
+
+    check = await updates.look_for_update(offline=False, turned_on=True)
+
+    assert check == ("check_failed", None)
+    assert not dns.system_gave_up
+    await dns.asked()
+    assert not is_waited_for_at_the_end(dns.threads[0])
 
 
 def is_waited_for_at_the_end(looking_up: threading.Thread) -> bool:

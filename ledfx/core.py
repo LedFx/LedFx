@@ -48,7 +48,11 @@ from ledfx.frame_times import FrameTimer
 from ledfx.http_manager import HttpServer
 from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
-from ledfx.loop_thread import raise_off_the_loop_in_dev_mode, start_on_loop
+from ledfx.loop_thread import (
+    on_a_daemon_thread,
+    raise_off_the_loop_in_dev_mode,
+    start_on_loop,
+)
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.name_lookup import LedFxLoop, lookups_given_up
 from ledfx.nowplaying import NowPlayingService
@@ -771,7 +775,7 @@ class LedFxCore:
             self.stop(5)
         if not self.offline_mode:
             # The check makes a blocking HTTP request.
-            await asyncio.to_thread(self.check_and_notify_updates)
+            await on_a_daemon_thread(self.check_and_notify_updates, "update check")
 
         await self._start_output(pause_all)
 

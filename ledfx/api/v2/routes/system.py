@@ -28,7 +28,7 @@ from ledfx.devices import serial_ports
 from ledfx.errors import Invalid
 from ledfx.notifications import notify
 from ledfx.power import RESTART_EXIT_CODE, SHUTDOWN_EXIT_CODE, stop_later
-from ledfx.updates import check_for_update
+from ledfx.updates import look_for_update
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -76,10 +76,8 @@ async def get_updates(ledfx: LedFxDep) -> Updates:
     LedFx asks GitHub each time, unless it runs with --offline, the setting
     check_for_updates is off, or it is not a release itself.
     """
-    check = await asyncio.to_thread(
-        check_for_update,
-        offline=ledfx.offline_mode,
-        turned_on=ledfx.settings.stored.check_for_updates,
+    check = await look_for_update(
+        offline=ledfx.offline_mode, turned_on=ledfx.settings.stored.check_for_updates
     )
     return Updates.of(check)
 

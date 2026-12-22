@@ -1,6 +1,8 @@
 """The check for a newer LedFx release."""
 
+import asyncio
 import datetime
+import functools
 import logging
 import os
 from datetime import UTC
@@ -9,8 +11,13 @@ from typing import Literal, NamedTuple
 import requests
 
 from ledfx.consts import PROJECT_VERSION
+from ledfx.loop_thread import on_a_daemon_thread
 
 _LOGGER = logging.getLogger(__name__)
+
+# How long a client waits. The request to GitHub has shorter limits of its own,
+# but nothing can interrupt the lookup of its address before it.
+LONGEST_CHECK_SECONDS = 3.0
 
 _LATEST_RELEASE = "https://api.github.com/repos/LedFx/LedFx/releases/latest"
 
@@ -62,6 +69,18 @@ def check_for_update(*, offline: bool, turned_on: bool) -> UpdateCheck:
         "New version of LedFx available: %s - %s", latest.version, latest.url
     )
     return UpdateCheck("available", latest)
+
+
+async def look_for_update(*, offline: bool, turned_on: bool) -> UpdateCheck:
+    """check_for_update for a client, which has its answer within
+    LONGEST_CHECK_SECONDS, and which LedFx's exit doesn't wait for longer."""
+    check = functools.partial(check_for_update, offline=offline, turned_on=turned_on)
+    try:
+        async with asyncio.timeout(LONGEST_CHECK_SECONDS):
+            return await on_a_daemon_thread(check, "update check")
+    except TimeoutError:
+        _LOGGER.warning("Unable to get update information: no answer in time")
+        return UpdateCheck("check_failed", None)
 
 
 def _latest_release() -> Release:
