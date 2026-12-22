@@ -67,15 +67,17 @@ def bump_frontend(root: Path, old_version: str, new_version: str) -> str:
     if count != 1:
         raise ValueError("Expected exactly one index.html precache revision")
 
+    build_info_path = root / BUILD_INFO
+    build_info = read_build_info(build_info_path) if build_info_path.is_file() else None
+
+    # Everything is read and checked: from here on the files change.
     new_bundle.write_text(text.replace(old_name, new_name))
     license_path.rename(new_license)
     bundle.unlink()
     index_path.write_text(index_text)
     manifest_path.write_text(manifest_text.replace(old_name, new_name))
     worker_path.write_text(worker_text)
-    build_info_path = root / BUILD_INFO
-    if build_info_path.is_file():
-        build_info = read_build_info(build_info_path)
+    if build_info is not None:
         build_info["label"] = new_version
         write_build_info(build_info_path, build_info)
     return new_name

@@ -632,6 +632,25 @@ def test_check_names_a_label_that_the_ui_does_not_show(
     ]
 
 
+def test_check_reads_the_version_of_the_script_that_the_browser_loads(
+    tool: Tool, real_git: None, ledfx: Path, tmp_path: Path
+) -> None:
+    """Not that of another file which the manifest names."""
+    tool.module.vendor(build_dir(tool, tmp_path), ledfx)
+    vendored = ledfx / "ledfx_frontend"
+    other = vendored / "static" / "js" / "main.def456.js"
+    other.write_text('e.exports={rE:"2.2.0"}', encoding="utf-8")
+    (vendored / "asset-manifest.json").write_text(
+        json.dumps({"files": {"main.js": "/static/js/main.def456.js"}}),
+        encoding="utf-8",
+    )
+    loaded = vendored / "static" / "js" / "main.abc123.js"
+    loaded.write_text('e.exports={rE:"2.2.1"}', encoding="utf-8")
+    assert tool.module.check(ledfx) == [
+        "the UI shows 2.2.1, BUILD_INFO.json says 2.2.0"
+    ]
+
+
 def test_check_requires_build_info(tool: Tool, real_git: None, ledfx: Path) -> None:
     assert tool.module.check(ledfx) == [
         (

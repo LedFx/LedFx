@@ -79,6 +79,8 @@ RELEASE_VERSION = re.compile(r"\d+\.\d+\.\d+")
 # How the built UI exports the version it shows (package.json's). Every bundle so
 # far has the short name rE for it.
 SHOWN_VERSION = re.compile(r'rE:"([^"]*)"')
+# The name has no slash, so it stays inside the bundle.
+MAIN_SCRIPT = re.compile(r'src="/static/js/(main\.[^"/\\]+\.js)"')
 BETA_SUFFIX = re.compile(r"(\d+\.\d+\.\d+)-b.*")
 MAX_BYTES = 20 * 1024 * 1024
 
@@ -308,15 +310,17 @@ def missing_assets(bundle: Path) -> list[str]:
     return sorted(path for path in named if not (bundle / path).is_file())
 
 
-def main_script(bundle: Path) -> Path:
-    manifest = json.loads((bundle / "asset-manifest.json").read_text(encoding="utf-8"))
-    return bundle / manifest["files"]["main.js"].lstrip("/")
-
-
 def shown_versions(bundle: Path) -> list[str]:
-    """The version the UI shows. More or less than one means that the bundle is
-    not built as the tools expect."""
-    return SHOWN_VERSION.findall(main_script(bundle).read_text(encoding="utf-8"))
+    """The version the UI shows, from the main script that index.html loads. More
+    or less than one means that the bundle is not built as the tools expect."""
+    index = (bundle / "index.html").read_text(encoding="utf-8")
+    return [
+        version
+        for name in MAIN_SCRIPT.findall(index)
+        for version in SHOWN_VERSION.findall(
+            (bundle / "static" / "js" / name).read_text(encoding="utf-8")
+        )
+    ]
 
 
 def visualiser_matches(bundle: Path, info: BuildInfo) -> bool:
@@ -390,8 +394,8 @@ def check(repo_root: Path) -> list[str]:
     """Where the vendored UI, BUILD_INFO.json and the submodule disagree."""
     vendored = repo_root / VENDORED
     if not (vendored / BUILD_INFO).is_file():
-        missing = f"{VENDORED}/{BUILD_INFO} is missing"
-        return [f"{missing}: vendor the UI with tools/update_frontend.py"]
+        absent = f"{VENDORED}/{BUILD_INFO} is missing"
+        return [f"{absent}: vendor the UI with tools/update_frontend.py"]
     info = read_build_info(vendored / BUILD_INFO)
     problems: list[str] = []
 
@@ -413,8 +417,9 @@ def check(repo_root: Path) -> list[str]:
             f"{BUILD_INFO} says {info['repository']}"
         )
 
-    problems.extend(f"missing {path}" for path in missing_assets(vendored))
-    if main_script(vendored).is_file() and shown_versions(vendored) != [info["label"]]:
+    missing = missing_assets(vendored)
+    problems.extend(f"missing {path}" for path in missing)
+    if not missing and shown_versions(vendored) != [info["label"]]:
         shown = " and ".join(shown_versions(vendored))
         problems.append(
             f"the UI shows {shown or 'no version that the tools find'}, "

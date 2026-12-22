@@ -63,3 +63,18 @@ def test_a_bundle_from_before_build_info_gets_the_new_version(
 
     assert update_frontend.shown_versions(bundle) == ["9.9.9"]
     assert not (bundle / "BUILD_INFO.json").exists()
+
+
+def test_an_unreadable_build_info_changes_nothing(
+    checkout: Path, update_frontend: ModuleType
+) -> None:
+    """So the same command works once the file is mended."""
+    bundle = checkout / "ledfx_frontend"
+    [label] = update_frontend.shown_versions(bundle)
+    (bundle / "BUILD_INFO.json").write_text("{", encoding="utf-8")
+
+    with pytest.raises(subprocess.CalledProcessError):
+        bump(checkout, label, "9.9.9")
+
+    assert update_frontend.shown_versions(bundle) == [label]
+    assert update_frontend.missing_assets(bundle) == []

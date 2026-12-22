@@ -22,9 +22,4 @@ def test_every_asset_the_ui_loads_is_vendored(update_frontend: ModuleType) -> No
 def test_the_bundle_and_the_submodule_name_the_same_commit(
     update_frontend: ModuleType,
 ) -> None:
-    if not (ROOT / "ledfx_frontend" / "BUILD_INFO.json").is_file():
-        pytest.skip(
-            "the bundled UI predates BUILD_INFO.json, so its source commit is "
-            "unknown; the first bundle from frontend-update.yml records it"
-        )
     assert update_frontend.check(ROOT) == []
