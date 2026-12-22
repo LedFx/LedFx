@@ -25,8 +25,13 @@ def forget_finished_apps() -> None:
 
     It is one for the whole process and holds the applications of its last 1024
     entries, and through LedFx's the whole core. aiohttp has no public way to
-    let go of one. An application that still runs fills it again."""
-    web_app._cached_build_middleware.cache_clear()
+    let go of one. An application that still runs fills it again.
+
+    The cache is private: an aiohttp without it has nothing to empty."""
+    cache = getattr(web_app, "_cached_build_middleware", None)
+    clear = getattr(cache, "cache_clear", None)
+    if clear is not None:
+        clear()
 
 
 class HttpServer:

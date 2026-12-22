@@ -6,7 +6,8 @@ import weakref
 from collections.abc import Awaitable, Callable
 from unittest.mock import MagicMock
 
-from aiohttp import ClientSession, web
+import pytest
+from aiohttp import ClientSession, web, web_app
 from aiohttp.test_utils import TestClient, TestServer
 
 from ledfx.configuration.models import LedFxConfig
@@ -61,3 +62,14 @@ async def test_a_stopped_web_server_lets_go_of_its_core() -> None:
     core = await _served_core()
     gc.collect()
     assert core() is None
+
+
+async def test_the_web_server_stops_without_aiohttps_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cache is private: an aiohttp without it must not stop a restart."""
+    core = MagicMock(icon=None, loop=asyncio.get_running_loop(), config=LedFxConfig())
+    server = HttpServer(core, "127.0.0.1", 0, 0)
+    await server.start()
+    monkeypatch.delattr(web_app, "_cached_build_middleware")
+    await server.stop()
