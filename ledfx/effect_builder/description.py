@@ -1,0 +1,319 @@
+"""The description of a built effect: a JSON document of nodes that name their
+inputs.
+
+read_description checks one and finds everything wrong with it at once. The
+document itself is kept as it was sent, so that a browser gets back exactly what
+it wrote.
+"""
+
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Annotated, Literal, TypeVar
+
+from pydantic import BaseModel, Field, ValidationError
+
+from ledfx.effect_builder.node_types import (
+    NODE_TYPES,
+    Inputs,
+    NodeId,
+    NodeType,
+    Params,
+)
+from ledfx.effect_builder.parameters import CLOSED, ByFormula, Follow
+
+VERSION = 1
+MAX_NODES = 64
+MAX_DIALS = 24
+MAX_PROBLEMS = 100
+_MAX_NAME = 64
+
+# Settings that every effect has, so no dial can be called that.
+COMMON_SETTINGS = frozenset(
+    {
+        "advanced",
+        "background_brightness",
+        "background_color",
+        "blur",
+        "brightness",
+        "diag",
+        "flip",
+        "mirror",
+    }
+)
+
+Loc = tuple[str | int, ...]
+Document = Mapping[str, object]
+Model = TypeVar("Model", bound=BaseModel)
+
+
+@dataclass(frozen=True)
+class Problem:
+    """What is wrong, and where in the document."""
+
+    loc: Loc
+    message: str
+    kind: str
+
+
+class DescriptionRefused(ValueError):
+    """A description that can't be used, with everything found wrong with it."""
+
+    def __init__(self, problems: Sequence[Problem]) -> None:
+        self.problems = tuple(problems[:MAX_PROBLEMS])
+        super().__init__(
+            "; ".join(
+                f"{'.'.join(map(str, problem.loc))}: {problem.message}"
+                for problem in self.problems
+            )
+        )
+
+
+@dataclass(frozen=True)
+class Node:
+    id: str
+    type: str
+    params: Params
+    # The ids of the nodes it uses, by the name of the input.
+    inputs: Mapping[str, str]
+
+
+class Dial(BaseModel):
+    """A setting of one node that the saved effect shows as its own setting."""
+
+    model_config = CLOSED
+
+    id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
+    node: NodeId
+    param: Annotated[str, Field(max_length=64)]
+    # Of a setting that follows: which end of it.
+    part: Literal["from", "to"] | None = None
+    label: Annotated[str, Field(max_length=_MAX_NAME)] | None = None
+
+
+@dataclass(frozen=True)
+class Description:
+    """A description that has been checked."""
+
+    # As it was sent.
+    document: Document
+    # What the output needs, each node after its inputs.
+    drawn_nodes: tuple[Node, ...]
+    # The node whose image is the effect. None: the light is dark.
+    output: str | None
+    dials: tuple[Dial, ...]
+
+
+class _Whole(BaseModel):
+    """The document, its nodes and dials not looked into."""
+
+    model_config = CLOSED
+
+    version: Annotated[int, Field(ge=1)]
+    nodes: Annotated[list[object], Field(max_length=MAX_NODES)]
+    output: NodeId | None
+    dials: Annotated[list[object], Field(max_length=MAX_DIALS)] = []
+
+
+class _AnyNode(BaseModel):
+    """A node, its settings and inputs not looked into."""
+
+    model_config = CLOSED
+
+    id: NodeId
+    type: str
+    name: Annotated[str, Field(max_length=_MAX_NAME)] | None = None
+    params: dict[str, object] = {}
+    inputs: dict[str, object] = {}
+
+
+def _problems_of(error: ValidationError, at: Loc) -> Iterator[Problem]:
+    for found in error.errors(
+        include_url=False, include_context=False, include_input=False
+    ):
+        yield Problem((*at, *found["loc"]), found["msg"], found["type"])
+
+
+class _Reader:
+    """Reads one document. Each step notes the problems it finds and goes on
+    with what is left, so that all are found at once."""
+
+    def __init__(self, document: Document, context: Mapping[str, object] | None):
+        self._document = document
+        self._context = context
+        self._problems: list[Problem] = []
+        # Every id in the document, also of a node with problems.
+        self._places: dict[str, int] = {}
+        self._nodes: dict[str, Node] = {}
+        # Each node's inputs, also of one whose settings have problems.
+        self._inputs: dict[str, Mapping[str, str]] = {}
+
+    def read(self) -> Description:
+        version = self._document.get("version")
+        if isinstance(version, int) and version > VERSION:
+            message = "This effect was made with a newer LedFx"
+            raise DescriptionRefused([Problem(("version",), message, "newer_version")])
+        whole = self._checked(_Whole, self._document, ())
+        if whole is None:
+            raise DescriptionRefused(self._problems)
+        for index, node in enumerate(whole.nodes):
+            self._read_node(node, index)
+        self._check_inputs_exist()
+        self._check_circles()
+        if whole.output is not None and whole.output not in self._places:
+            self._no_node(("output",), whole.output)
+        dials = self._read_dials(whole.dials)
+        if self._problems:
+            raise DescriptionRefused(self._problems)
+        drawn = self._in_drawing_order(whole.output)
+        return Description(self._document, drawn, whole.output, dials)
+
+    # ---- the nodes
+
+    def _read_node(self, value: object, index: int) -> None:
+        at: Loc = ("nodes", index)
+        node = self._checked(_AnyNode, value, at)
+        if node is None:
+            self._remember_id_of(value, index)
+            return
+        if node.id in self._places:
+            first = self._places[node.id]
+            message = f"Node {first} has this id too (counted from 0)"
+            self._note((*at, "id"), message, "id_taken")
+        self._places.setdefault(node.id, index)
+        node_type = NODE_TYPES.get(node.type)
+        if node_type is None:
+            message = f"There is no node type {node.type[:32]!r}"
+            self._note((*at, "type"), message, "unknown_node_type")
+            return
+        self._read_parts(node, node_type, at)
+
+    def _remember_id_of(self, value: object, index: int) -> None:
+        """A node that can't be read still has its id, so that naming it is no
+        second problem."""
+        node_id = value.get("id") if isinstance(value, Mapping) else None
+        if isinstance(node_id, str):
+            self._places.setdefault(node_id, index)
+
+    def _read_parts(self, node: _AnyNode, node_type: NodeType, at: Loc) -> None:
+        params = self._checked(node_type.params, node.params, (*at, "params"))
+        inputs = self._checked(node_type.inputs, node.inputs, (*at, "inputs"))
+        if inputs is None:
+            return
+        used = _input_ids(inputs)
+        self._inputs.setdefault(node.id, used)
+        if params is not None:
+            self._nodes.setdefault(node.id, Node(node.id, node.type, params, used))
+
+    # ---- between the nodes
+
+    def _check_inputs_exist(self) -> None:
+        for node_id, inputs in self._inputs.items():
+            for name, used in inputs.items():
+                if used not in self._places:
+                    self._no_node(self._at_input(node_id, name), used)
+
+    def _check_circles(self) -> None:
+        """Note each input that leads back to its own node."""
+        finished: set[str] = set()
+
+        def visit(node_id: str, path: frozenset[str]) -> None:
+            for name, used in self._inputs[node_id].items():
+                if used in path:
+                    message = f"Node {used!r} would need its own image here"
+                    self._note(self._at_input(node_id, name), message, "circle")
+                elif used in self._inputs and used not in finished:
+                    visit(used, path | {used})
+            finished.add(node_id)
+
+        for node_id in self._inputs:
+            if node_id not in finished:
+                visit(node_id, frozenset({node_id}))
+
+    def _in_drawing_order(self, output: str | None) -> tuple[Node, ...]:
+        order: dict[str, Node] = {}
+
+        def add(node_id: str) -> None:
+            if node_id in order:
+                return
+            node = self._nodes[node_id]
+            for used in node.inputs.values():
+                add(used)
+            order[node_id] = node
+
+        if output is not None:
+            add(output)
+        return tuple(order.values())
+
+    # ---- the dials
+
+    def _read_dials(self, values: Sequence[object]) -> tuple[Dial, ...]:
+        dials: dict[str, Dial] = {}
+        for index, value in enumerate(values):
+            at: Loc = ("dials", index)
+            dial = self._checked(Dial, value, at)
+            if dial is None:
+                continue
+            if dial.id in COMMON_SETTINGS:
+                message = f"Every effect has a setting {dial.id!r} already"
+                self._note((*at, "id"), message, "id_taken")
+            elif dial.id in dials:
+                self._note((*at, "id"), "Another dial has this id", "id_taken")
+            dials.setdefault(dial.id, dial)
+            self._check_target(dial, at)
+        return tuple(dials.values())
+
+    def _check_target(self, dial: Dial, at: Loc) -> None:
+        if dial.node not in self._places:
+            self._no_node((*at, "node"), dial.node)
+        node = self._nodes.get(dial.node)
+        if node is None:  # it has problems of its own
+            return
+        if dial.param not in type(node.params).model_fields:
+            message = f"Node {node.id!r} has no setting {dial.param[:32]!r}"
+            self._note((*at, "param"), message, "unknown_param")
+            return
+        value: object = getattr(node.params, dial.param)
+        if isinstance(value, ByFormula):
+            message = "A setting with a formula can't be a dial"
+            self._note((*at, "param"), message, "not_a_dial")
+        elif isinstance(value, Follow) and dial.part is None:
+            message = "This setting follows the sound: choose from or to"
+            self._note((*at, "part"), message, "part_missing")
+        elif not isinstance(value, Follow) and dial.part is not None:
+            message = "Only a setting that follows the sound has from and to"
+            self._note((*at, "part"), message, "part_not_here")
+
+    # ---- problems
+
+    def _checked(self, model: type[Model], value: object, at: Loc) -> Model | None:
+        try:
+            return model.model_validate(value, context=self._context)
+        except ValidationError as error:
+            self._problems += _problems_of(error, at)
+            return None
+
+    def _at_input(self, node_id: str, name: str) -> Loc:
+        return ("nodes", self._places[node_id], "inputs", name)
+
+    def _no_node(self, loc: Loc, node_id: str) -> None:
+        self._note(loc, f"There is no node {node_id!r}", "unknown_node")
+
+    def _note(self, loc: Loc, message: str, kind: str) -> None:
+        self._problems.append(Problem(loc, message, kind))
+
+
+def _input_ids(inputs: Inputs) -> dict[str, str]:
+    ids = {name: getattr(inputs, name) for name in type(inputs).model_fields}
+    return {name: used for name, used in ids.items() if used is not None}
+
+
+def read_description(
+    document: Document, context: Mapping[str, object] | None = None
+) -> Description:
+    """Check a document. Raises DescriptionRefused with every problem found, at
+    most MAX_PROBLEMS.
+
+    context is that of a pydantic validation: with RUNTIME_CONTEXT
+    (ledfx.configuration.fields) the id of a saved colour or gradient must be
+    one that exists."""
+    return _Reader(document, context).read()
