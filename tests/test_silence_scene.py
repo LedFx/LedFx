@@ -1205,7 +1205,8 @@ async def test_no_selected_scene_deactivates_then_restores_virtuals(
         isinstance(event, SilenceSceneEnteredEvent) for event in core.events.fired
     )
 
-    controller.report_source_active("test_active")
+    controller.report_source_unknown("test_playing")
+    controller.report_volume(1.0)
     await asyncio.sleep(0)
     if controller._operation is not None:
         await controller._operation
@@ -2104,10 +2105,9 @@ async def test_unavailable_scene_does_not_create_a_recovery_journal(
     [
         methodcaller("report_volume", 1.0),
         methodcaller("report_source_silence", "paused"),
-        methodcaller("report_source_active", "resumed"),
         methodcaller("report_source_unknown", "started"),
     ],
-    ids=["volume", "silence", "active", "unknown"],
+    ids=["volume", "silence", "unknown"],
 )
 def test_a_report_while_the_loop_closes_is_dropped(
     tmp_path: Path, report: Callable[[SilenceSceneController], None]
