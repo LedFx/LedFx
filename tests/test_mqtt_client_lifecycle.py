@@ -2,6 +2,8 @@
 one set of event listeners however often paho reconnects (#2183)."""
 
 import asyncio
+import logging
+import socket
 import threading
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, cast
@@ -33,6 +35,7 @@ from ledfx.ids import IdKind, new_id
 from ledfx.integrations import IntegrationManager, Status
 from ledfx.integrations.mqtt import MQTT, MqttClient
 from ledfx.integrations.mqtt_hass import MQTT_HASS
+from ledfx.utils import get_primary_ip
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.mqtt_message import mqtt_message
 from tests.test_utilities.virtuals_core import add_virtual, install_virtuals
@@ -1000,6 +1003,7 @@ async def test_a_new_integration_connects_after_the_old_ones_clean_up() -> None:
 async def test_a_new_integration_switched_off_while_it_waits_never_connects() -> None:
     managed = Managed("mqtt_hass", ListenerCount())
     removing, cleanup_client, replacement = await _replaced_during_its_deletion(managed)
+    await asyncio.sleep(0.05)  # it waits
     await managed.manager.set_active(replacement.id, False)
 
     _report_connection(managed.integration, cleanup_client)
@@ -1008,6 +1012,19 @@ async def test_a_new_integration_switched_off_while_it_waits_never_connects() ->
 
     assert len(made_clients) == 2
     assert replacement.status == Status.DISCONNECTED
+
+
+async def test_a_new_integration_that_waits_as_ledfx_stops_never_connects() -> None:
+    managed = Managed("mqtt_hass", ListenerCount())
+    removing, cleanup_client, replacement = await _replaced_during_its_deletion(managed)
+    await asyncio.sleep(0.05)  # it waits
+    replacement.retire()
+
+    _report_connection(managed.integration, cleanup_client)
+    await removing
+    await asyncio.sleep(0.05)
+
+    assert len(made_clients) == 2
 
 
 async def test_a_new_integration_does_not_wait_for_ever(
@@ -1033,3 +1050,23 @@ async def test_another_discovery_prefix_is_not_waited_for() -> None:
 
     _report_connection(managed.integration, cleanup_client)
     await removing
+
+
+async def test_without_a_route_the_link_to_ledfx_is_this_computer(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """As on a network for lights alone, which has no gateway. That is no fault,
+    so nothing warns of it."""
+
+    class NoRoute(socket.socket):
+        @override
+        def connect(self, address: object) -> None:
+            raise OSError("Network is unreachable")
+
+    monkeypatch.setattr(socket, "socket", NoRoute)
+    monkeypatch.setattr(hass_module, "get_primary_ip", get_primary_ip)
+
+    link = _hass(ListenerCount())._hass_device()["configuration_url"]
+
+    assert str(link).startswith("http://127.0.0.1:")
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
