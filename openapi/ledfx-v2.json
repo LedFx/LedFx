@@ -27109,12 +27109,19 @@
             "type": "string"
           },
           "virtual_ids": {
-            "description": "The virtuals to colour; an empty list means every virtual",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtual Ids",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The virtuals to colour; null for every virtual",
+            "title": "Virtual Ids"
           }
         },
         "required": [
@@ -27142,15 +27149,23 @@
             "type": "string"
           },
           "virtual_ids": {
-            "items": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string",
-              "x-ledfx-enum-source": "virtuals"
-            },
-            "maxItems": 1024,
-            "title": "Virtual Ids",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-ledfx-enum-source": "virtuals"
+                },
+                "maxItems": 1024,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Virtual Ids"
           }
         },
         "required": [
@@ -27178,15 +27193,23 @@
             "type": "string"
           },
           "virtual_ids": {
-            "items": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string",
-              "x-ledfx-enum-source": "virtuals"
-            },
-            "maxItems": 1024,
-            "title": "Virtual Ids",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-ledfx-enum-source": "virtuals"
+                },
+                "maxItems": 1024,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Virtual Ids"
           }
         },
         "title": "NowPlayingGradientUpdate",
@@ -44495,7 +44518,7 @@
         ]
       },
       "patch": {
-        "description": "Only the settings sent change, and a list replaces the stored one. All or\nnothing: a 4xx means nothing changed. A virtual or a preset that does not\nexist is a 422; a virtual_ids list may keep the ids it has of virtuals\nthat are gone.",
+        "description": "Only the settings sent change, and a list replaces the stored one. All or\nnothing: a 4xx means nothing changed. A virtual or a preset that does not\nexist is a 422; a virtual_ids list may keep the ids it has of virtuals\nthat are gone.\n\nThe gradient colours every virtual when its virtual_ids is null. An empty\nlist is a 422 there: enabled = false stops the gradient. The track text and\nthe cover show on the virtuals that are listed, so on none by default.",
         "operationId": "update_now_playing",
         "requestBody": {
           "content": {

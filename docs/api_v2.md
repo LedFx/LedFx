@@ -268,8 +268,10 @@ Now playing:
   assets (`now_playing/now_playing.png`), which an effect's `image_source` takes.
   It can stay the same for the next cover; `artwork.hash` changes. The address
   the picture came from is not shown: it can hold a token.
-- An empty `virtual_ids` means every virtual for `gradient`, and none for
-  `track_text` and `album_art`.
+- The gradient colours every virtual when its `virtual_ids` is `null`. A list
+  there names at least one: to colour none, send `"enabled": false`. The track
+  text and the cover show on the virtuals in their list only, so an empty one
+  means none. (v1 has an empty list for the gradient's every virtual.)
 
 Sendspin servers:
 

@@ -24,7 +24,7 @@ NOW_PLAYING = "/api/v2/now-playing"
 PUNCHY = "linear-gradient(90deg, rgb(20, 0, 0) 0%, rgb(0, 0, 20) 100%)"
 SAFE = "linear-gradient(90deg, rgb(10, 0, 0) 0%, rgb(0, 0, 10) 100%)"
 DEFAULTS: dict[str, dict[str, object]] = {
-    "gradient": {"enabled": False, "variant": "led_punchy", "virtual_ids": []},
+    "gradient": {"enabled": False, "variant": "led_punchy", "virtual_ids": None},
     "track_text": {"enabled": False, "duration": 60, "virtual_ids": [], "preset": ""},
     "album_art": {"enabled": False, "duration": 10, "virtual_ids": []},
 }
@@ -158,6 +158,21 @@ async def test_change_only_what_is_sent(v2_client: Client) -> None:
     assert settings_told(v2_client) == 1
 
 
+async def test_null_is_every_virtual_for_the_gradient(v2_client: Client) -> None:
+    """Stored as v1 has it: an empty list."""
+    cases: list[tuple[list[str] | None, list[str]]] = [
+        ([IDS.bird], [IDS.bird]),
+        (None, []),
+    ]
+    for sent, kept in cases:
+        resp = await v2_client.patch(
+            NOW_PLAYING, json={"config": {"gradient": {"virtual_ids": sent}}}
+        )
+        assert (await resp.json())["config"]["gradient"]["virtual_ids"] == sent
+        stored = core_of(v2_client).config.now_playing
+        assert stored.gradient.virtual_ids == kept
+
+
 async def test_a_change_to_the_same_value_tells_nobody(v2_client: Client) -> None:
     same: list[dict[str, dict[str, object]]] = [
         {},
@@ -176,6 +191,11 @@ async def test_a_change_to_the_same_value_tells_nobody(v2_client: Client) -> Non
         ("gradient", {"variant": "loud"}, ["variant"]),
         ("gradient", {"enabled": "yes"}, ["enabled"]),
         ("gradient", {"virtual_ids": [IDS.bird, "ghost"]}, ["virtual_ids", 1]),
+        # Not one virtual: that is enabled = false.
+        ("gradient", {"virtual_ids": []}, ["virtual_ids"]),
+        # LedFx shows neither on every virtual.
+        ("track_text", {"virtual_ids": None}, ["virtual_ids"]),
+        ("album_art", {"virtual_ids": None}, ["virtual_ids"]),
         ("track_text", {"virtual_ids": ["ghost"]}, ["virtual_ids", 0]),
         ("track_text", {"duration": 61}, ["duration"]),
         ("track_text", {"duration": "7"}, ["duration"]),

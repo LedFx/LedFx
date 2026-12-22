@@ -6,6 +6,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.models.ids import ListedVirtualIdParam
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.models import (
+    NowPlayingAlbumArt,
+    NowPlayingConfig,
+    NowPlayingGradient,
+    NowPlayingTrackText,
+)
 from ledfx.nowplaying.models import ArtworkReference, NowPlayingState, TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService
 
@@ -13,6 +19,7 @@ _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
 Seconds = Annotated[int, Field(ge=0, le=60)]
 TargetIds = Annotated[list[ListedVirtualIdParam], Field(max_length=1024)]
+SomeTargetIds = Annotated[TargetIds, Field(min_length=1)]
 PresetName = Annotated[str, Field(max_length=256)]
 
 
@@ -26,8 +33,8 @@ class NowPlayingGradientSettings(BaseModel):
 
     enabled: bool
     variant: Literal["led_safe", "led_punchy", "led_max"]
-    virtual_ids: list[VirtualIdStr] = Field(
-        description="The virtuals to colour; an empty list means every virtual"
+    virtual_ids: list[VirtualIdStr] | None = Field(
+        description="The virtuals to colour; null for every virtual"
     )
 
 
@@ -68,12 +75,39 @@ class NowPlayingSettings(BaseModel):
     track_text: NowPlayingTrackTextSettings
     album_art: NowPlayingAlbumArtSettings
 
+    @classmethod
+    def of(cls, stored: NowPlayingConfig) -> Self:
+        """The stored settings. They have an empty list for every virtual."""
+        gradient, track_text, album_art = (
+            stored.gradient,
+            stored.track_text,
+            stored.album_art,
+        )
+        return cls(
+            gradient=NowPlayingGradientSettings(
+                enabled=gradient.enabled,
+                variant=gradient.variant,
+                virtual_ids=gradient.virtual_ids or None,
+            ),
+            track_text=NowPlayingTrackTextSettings(
+                enabled=track_text.enabled,
+                duration=track_text.duration,
+                virtual_ids=track_text.virtual_ids,
+                preset=track_text.preset,
+            ),
+            album_art=NowPlayingAlbumArtSettings(
+                enabled=album_art.enabled,
+                duration=album_art.duration,
+                virtual_ids=album_art.virtual_ids,
+            ),
+        )
+
 
 # ---- the same, with the bounds of a request ----
 
 
 class NowPlayingGradientUpdate(NowPlayingGradientSettings):
-    virtual_ids: TargetIds
+    virtual_ids: SomeTargetIds | None
 
 
 class NowPlayingTrackTextUpdate(NowPlayingTrackTextSettings):
@@ -97,6 +131,34 @@ class NowPlayingSettingsUpdate(BaseModel):
     album_art: NowPlayingAlbumArtUpdate
 
 
+def to_store(
+    settings: NowPlayingSettings | NowPlayingSettingsUpdate,
+) -> NowPlayingConfig:
+    """The settings as LedFx stores them, and v1 shows them."""
+    return NowPlayingConfig(
+        gradient=NowPlayingGradient(
+            enabled=settings.gradient.enabled,
+            variant=settings.gradient.variant,
+            virtual_ids=settings.gradient.virtual_ids or [],
+        ),
+        track_text=NowPlayingTrackText(
+            enabled=settings.track_text.enabled,
+            duration=settings.track_text.duration,
+            virtual_ids=settings.track_text.virtual_ids,
+            preset=settings.track_text.preset,
+        ),
+        album_art=NowPlayingAlbumArt(
+            enabled=settings.album_art.enabled,
+            duration=settings.album_art.duration,
+            virtual_ids=settings.album_art.virtual_ids,
+        ),
+    )
+
+
+def _settings_of(service: NowPlayingService) -> NowPlayingSettings:
+    return NowPlayingSettings.of(NowPlayingConfig.model_validate(service.config))
+
+
 class NowPlayingUpdateView(BaseModel):
     """NowPlayingUpdate without the bounds: what a PATCH is applied to, and
     checked against for the settings it does not change."""
@@ -107,7 +169,7 @@ class NowPlayingUpdateView(BaseModel):
 
     @classmethod
     def of(cls, service: NowPlayingService) -> Self:
-        return cls(config=NowPlayingSettings.model_validate(service.config))
+        return cls(config=_settings_of(service))
 
 
 class NowPlayingUpdate(BaseModel):
@@ -215,5 +277,5 @@ class NowPlaying(BaseModel):
             artwork=Artwork.of(state.artwork) if state.artwork else None,
             gradient=state.current_gradient,
             updated_at=state.updated_at,
-            config=NowPlayingSettings.model_validate(service.config),
+            config=_settings_of(service),
         )
