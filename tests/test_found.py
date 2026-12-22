@@ -656,6 +656,24 @@ async def test_it_follows_a_light_that_it_does_not_notice_is_gone(
     await until(lambda: address_of(device) != "127.0.0.99")
 
 
+async def test_a_twin_of_a_light_that_ledfx_followed_is_not_offered(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The light answers where LedFx has it now, so it didn't move again."""
+    device = lost()
+    network.mdns.appear(KITCHEN)
+    core.found.start()
+    await until(lambda: address_of(device) == "127.0.0.2")
+    await followed(core)
+    monkeypatch.setattr(device.__class__, "online", True)
+    twin = Seen("aabbccddeeff", "Twin", "127.0.0.7", {"ip_address": "127.0.0.7"})
+    core.found.note("wled", twin)
+    assert core.found.items() == []
+
+
 @pytest.mark.parametrize("type", ["wled", "lifx"])
 @pytest.mark.parametrize("online", [True, False])
 async def test_it_stays_while_the_old_address_answers_too(
