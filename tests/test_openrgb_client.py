@@ -1,6 +1,7 @@
 """Listing the devices of an OpenRGB server, also of one that breaks off its
 answer: it must not hold a thread of LedFx, or LedFx can't exit."""
 
+import contextlib
 import inspect
 import socket
 import struct
@@ -166,7 +167,10 @@ class Server:
                 body = requests.read(size)
                 if kind == self._when_asked and self._break_off:
                     self._break_off(connection)
-                    requests.read()  # until the client leaves
+                    # Until the client leaves, or at once if this end is
+                    # shut down. Windows raises where Linux reads the end.
+                    with contextlib.suppress(OSError):
+                        requests.read()
                     break
                 answer = self._answer(kind, device, body)
                 if answer is not None:
