@@ -1,5 +1,3 @@
-from typing import Literal
-
 import numpy as np
 from pydantic import Field
 
@@ -7,6 +5,7 @@ from ledfx.configuration.fields import CoercedInt
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.utils.few_leds import Align, bars_on, covered, has_few_leds
 
 
 class EQAudioEffect(AudioReactiveEffect, GradientEffect):
@@ -20,9 +19,7 @@ class EQAudioEffect(AudioReactiveEffect, GradientEffect):
     USES_MELBANK_RANGE = True
 
     class Config(GradientEffect.Config):
-        align: Literal["left", "right", "invert", "center"] = Field(
-            "left", description="Alignment of bands"
-        )
+        align: Align = Field("left", description="Alignment of bands")
         gradient_repeat: CoercedInt = Field(
             6, description="Repeat the gradient into segments", ge=1, le=16
         )
@@ -39,6 +36,12 @@ class EQAudioEffect(AudioReactiveEffect, GradientEffect):
 
     def render(self):
         gradient_repeat = min(self.config.gradient_repeat, self.pixel_count)
+        if has_few_leds(self.pixel_count, gradient_repeat):
+            bars = bars_on(self.pixel_count, gradient_repeat)
+            means = np.add.reduceat(self.r, bars.first) / bars.width[bars.first]
+            self.pixels = self.apply_gradient(covered(means, bars, self.config.align))
+            return
+
         r_split = np.array_split(self.r, gradient_repeat)
         for i in range(gradient_repeat):
             band_width = len(r_split[i])

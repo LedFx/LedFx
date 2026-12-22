@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated
 
 import numpy as np
 from pydantic import Field
@@ -7,6 +7,7 @@ from ledfx.configuration.fields import CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.utils.few_leds import Align, bars_on, covered, has_few_leds
 
 
 class BandsAudioEffect(AudioReactiveEffect, GradientEffect):
@@ -28,33 +29,36 @@ class BandsAudioEffect(AudioReactiveEffect, GradientEffect):
                 "from bass to treble.",
             ),
         ] = Field(6, description="Number of bands", ge=1, le=16)
-        align: Literal["left", "right", "invert", "center"] = Field(
-            "left", description="Alignment of bands"
-        )
+        align: Align = Field("left", description="Alignment of bands")
 
     config = TypedConfig(Config)
 
     def on_activate(self, pixel_count):
         self.r = np.zeros(pixel_count)
 
-    def config_updated(self, config):
-        super().config_updated(config)
-        self.bkg_color = np.array((0, 0, 0), dtype=float)
-
     def audio_data_updated(self, data):
+        size = self.pixel_count
+        if has_few_leds(size, self.config.band_count):
+            # So few points would miss most of the sound.
+            size = max(size, self._input_mel_length)
         # Grab the filtered melbank
-        self.r = self.melbank(filtered=True, size=self.pixel_count)
+        self.r = self.melbank(filtered=True, size=size)
 
     def render(self):
         bands_active = min(self.config.band_count, self.pixel_count)
-        out = np.tile(self.r, (3, 1)).T
-        np.clip(out, 0, 1, out=out)
+        heard = np.clip(self.r, 0, 1)
+        levels = np.maximum.reduceat(heard, bars_on(len(heard), bands_active).first)
+        if has_few_leds(self.pixel_count, bands_active):
+            self.pixels = self._partly_lit(levels)
+            self.roll_gradient()
+            return
+
+        out = np.zeros((self.pixel_count, 3))
         out_split = np.array_split(out, bands_active, axis=0)
         for i in range(bands_active):
             band_width = len(out_split[i])
             color = self.get_gradient_color(i / bands_active)
-            vol = int(out_split[i].max() * band_width)  # length (vol) of band
-            out_split[i][:] = self.bkg_color
+            vol = int(levels[i] * band_width)  # length (vol) of band
             if vol:
                 out_split[i][:vol] = color
             if self.config.align == "center":
@@ -68,3 +72,12 @@ class BandsAudioEffect(AudioReactiveEffect, GradientEffect):
 
         self.pixels = np.vstack(out_split)
         self.roll_gradient()
+
+    def _partly_lit(self, levels):
+        """The bands on few LEDs, where a band's end LED is partly lit."""
+        bars = bars_on(self.pixel_count, len(levels))
+        colors = self.get_gradient_color_vectorized1d(
+            np.arange(len(levels)) / len(levels)
+        )
+        shares = covered(levels, bars, self.config.align)
+        return colors[bars.bar] * shares[:, np.newaxis]
