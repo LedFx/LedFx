@@ -7,6 +7,9 @@
 # and open_pr off uploads the bundle without one. A fork build ships only as
 # an exception, with a release note.
 #
+# A build that lacks commits of the page that is bundled now, such as one from
+# upstream's main while a fix waits there, gets a draft that says how many.
+#
 # The PR targets the branch the workflow was dispatched from, so a bundle
 # can be tried on top of a feature branch before it goes to main.
 #
@@ -179,8 +182,19 @@ jobs:
           if [ "$REPOSITORY" != "YeonV/LedFx-Frontend-v2" ]; then
             draft=(--draft)
           fi
+          # Commits that the page bundled now has and this one lacks.
+          compare="https://github.com/$REPOSITORY/compare/$SHA...$PREVIOUS"
+          lost=$(gh api "repos/$REPOSITORY/compare/$SHA...$PREVIOUS" --jq .ahead_by) || lost="unknown"
+          if [ "$lost" != 0 ]; then
+            draft=(--draft)
+          fi
           body_file="$RUNNER_TEMP/body.md"
           {
+            if [ "$lost" != 0 ]; then
+              echo "**A draft, as this page may take changes out again.** Commits that the page"
+              echo "bundled now has and this one lacks: $lost ($compare)."
+              echo
+            fi
             echo "Built by $RUN_URL from https://github.com/$REPOSITORY/commit/$SHA"
             echo "(package.json $PACKAGE_VERSION). The UI shows **$LABEL**."
             echo
@@ -194,6 +208,9 @@ jobs:
             echo "Before merging:"
             echo "- [ ] the UI loads from \`uv run ledfx --open-ui\` and its pages work against this backend"
             echo "- [ ] the label is not below the LedFx release this will ship in"
+            if [ "$lost" != 0 ]; then
+              echo "- [ ] the commits it lacks are in it in another form, or can go"
+            fi
             if [ "$REPOSITORY" != "YeonV/LedFx-Frontend-v2" ]; then
               echo "- [ ] a fork build: merge only as an exception, with a release note"
             fi
@@ -202,6 +219,9 @@ jobs:
           } > "$body_file"
           if [ -n "$(gh pr list --head "$branch" --base "$BASE" --state open --json number --jq '.[0].number // empty')" ]; then
             gh pr edit "$branch" --title "$title" --body-file "$body_file"
+            if [ "${#draft[@]}" != 0 ]; then
+              gh pr ready "$branch" --undo
+            fi
           else
             gh pr create --base "$BASE" --head "$branch" --title "$title" --body-file "$body_file" "${draft[@]}"
           fi
