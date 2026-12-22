@@ -13,12 +13,9 @@
 # 3. Delete the LIFX device
 # 4. Test find_lifx endpoint validation (missing ip_address)
 from tests import conftest
-from tests.test_utilities.test_utils import APITestCase, SystemInfo
+from tests.test_utilities.test_utils import APITestCase, default_refresh_rate
 
-_available_fps = SystemInfo.calc_available_fps()
-_default_lifx_fps = next(
-    (f for f in _available_fps if f >= 30), list(_available_fps)[-1]
-)
+_default_lifx_fps = default_refresh_rate(wanted=30)
 
 lifx_tests = {
     "create_lifx_device": APITestCase(

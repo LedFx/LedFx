@@ -79,12 +79,10 @@ clock_source = "perf_counter"
 
 def calc_available_fps():
     """
-        Calculates the available frames per second (FPS) based on the sleep resolution of the clock source.
+    Calculates the available frames per second (FPS) based on the sleep resolution of the clock source.
 
-    Note: Used in tests/test_utils.py - if you change this method, please update the test function as well.
-
-        Returns:
-                dict: A dictionary where the keys represent the FPS and the values represent the corresponding multiplier.
+    Returns:
+            dict: A dictionary where the keys represent the FPS and the values represent the corresponding multiplier.
     """
     sleep_res = time.get_clock_info(clock_source).resolution
 
