@@ -29,6 +29,8 @@ export interface Guide {
 	gives: Text[];
 	/** What has to be there before it can connect. */
 	needs: Need[];
+	/** LedFx can search the network for what it connects to: a broker. No schema says so yet. */
+	findsBroker?: true;
 	/** Where to look when it doesn't connect, the likeliest first. */
 	checks: Text[];
 	/** What to do with it: this is on its page. */
@@ -42,6 +44,7 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 	// https://github.com/home-assistant/addons/blob/master/mosquitto/DOCS.md
 	mqtt_hass: {
 		icon: HouseIcon,
+		findsBroker: true,
 		gives: [
 			m.integration_guides_hass_gives_lights,
 			m.integration_guides_hass_gives_scenes,
@@ -75,6 +78,7 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 	},
 	mqtt: {
 		icon: MessageSquareIcon,
+		findsBroker: true,
 		gives: [m.integration_guides_mqtt_gives_scenes, m.integration_guides_mqtt_gives_presence],
 		needs: [
 			{

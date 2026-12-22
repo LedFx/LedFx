@@ -8,6 +8,10 @@ export type UpdateReport = components['schemas']['MigrationReport'];
 /** Whether there is a newer LedFx. */
 export type Updates = components['schemas']['Updates'];
 
+/** A report as LedFx would send one, of a fault that didn't happen. */
+export const getCrashReportExample = (): Promise<components['schemas']['CrashReport']> =>
+	answer(v2.GET('/api/v2/system/crash-report-example'));
+
 export const getSystem = (): Promise<System> => answer(v2.GET('/api/v2/system'));
 
 /** Every light stands still, or all go on. */

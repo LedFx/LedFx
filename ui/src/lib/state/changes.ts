@@ -12,6 +12,8 @@ type Changes = { [Name in keyof Calls]?: readonly Topic[] };
 export const CHANGES = {
 	addDevice: ['lights'],
 	addIntegration: ['integrations'],
+	// Its schema, which makes it a type of effect, is read on LedFx's notice.
+	addSavedEffect: ['effects'],
 	addScene: ['scenes'],
 	addSoundServer: ['audio'],
 	addSwatch: ['palette'],
@@ -33,11 +35,14 @@ export const CHANGES = {
 	removePlaylist: ['playlists'],
 	// A light says which preset it matches.
 	removePreset: ['lights'],
+	// The lights forget the settings they kept for it.
+	removeSavedEffect: ['effects', 'lights'],
 	removeScene: ['scenes', 'playlists'],
 	removeSwatch: ['palette'],
 	removeSoundServer: ['audio'],
 	removeVenue: ['venues'],
 	removeVirtual: ['lights'],
+	renameSavedEffect: ['effects'],
 	renameScene: ['scenes'],
 	retakeScene: ['scenes'],
 	saveDmxLink: ['integrations', 'venues', 'lights'],

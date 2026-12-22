@@ -1,6 +1,9 @@
 // API v2's websocket: one connection for everything LedFx tells by itself. Each message that opens
 // something has an id, and what comes for it names that id. It is all opened again after a reconnect.
 //
+// A connection can die without a close, as when a phone slept, and LedFx's pings are not for a page to
+// see. So after a silence LedFx is asked for something, and without an answer the connection is dropped.
+//
 // Who says what comes from LedFx's spec (generated/live-messages.ts): which messages there are, what is
 // in them, and what comes after which. A change of it that this app doesn't follow fails to compile.
 import { Connection, type ConnectionOptions } from './connection';
@@ -12,6 +15,11 @@ import {
 	type ClientMessages,
 	type ServerMessages
 } from './generated/live-messages';
+
+/** So long without a message, and LedFx is asked whether it is there. */
+export const QUIET_MS = 30_000;
+/** So long it has to answer. */
+export const ANSWER_MS = 5000;
 
 type ClientMessage = ClientMessages[keyof ClientMessages];
 export type ServerMessage = ServerMessages[keyof ServerMessages];
@@ -46,14 +54,29 @@ export class LiveSocket {
 	#connection: Connection<ClientMessage>;
 	#open = new Map<number, Open>();
 	#nextId = 1;
+	#heard = 0;
+	#quiet: ReturnType<typeof setTimeout> | undefined;
+	/** Runs while an answer is awaited. */
+	#deadline: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(options: Pick<ConnectionOptions, 'url' | 'open' | 'onLost'>) {
 		this.#connection = new Connection({
 			...options,
+			onLost: () => {
+				this.#rest();
+				options.onLost?.();
+			},
 			onOpen: () => {
+				this.#heard = Date.now();
+				this.#watch();
 				for (const { message } of this.#open.values()) this.#connection.send(message);
 			},
 			onMessage: (data) => {
+				this.#heard = Date.now();
+				if (this.#deadline !== undefined) {
+					this.#rest();
+					this.#watch();
+				}
 				if (typeof data !== 'string') return this.#receivedBinary(data);
 				const message: unknown = JSON.parse(data);
 				if (isServerMessage(message)) this.#received(message);
@@ -61,8 +84,48 @@ export class LiveSocket {
 		});
 	}
 
-	connect = () => this.#connection.connect();
-	close = () => this.#connection.close();
+	connect = (): void => {
+		document.addEventListener('visibilitychange', this.#look);
+		window.addEventListener('online', this.#look);
+		this.#connection.connect();
+	};
+
+	close = (): void => {
+		document.removeEventListener('visibilitychange', this.#look);
+		window.removeEventListener('online', this.#look);
+		this.#rest();
+		this.#connection.close();
+	};
+
+	/** The page shows again, or the network is back: the connection may have died meanwhile. */
+	#look = (): void => {
+		if (document.hidden) this.#rest();
+		else this.#ask();
+	};
+
+	/** No timer runs for a page that is hidden. */
+	#watch(ms = QUIET_MS): void {
+		clearTimeout(this.#quiet);
+		if (document.hidden) return;
+		this.#quiet = setTimeout(() => {
+			const quiet = Date.now() - this.#heard;
+			if (quiet < QUIET_MS) this.#watch(QUIET_MS - quiet);
+			else this.#ask();
+		}, ms);
+	}
+
+	/** Closing what was never opened does nothing, and LedFx answers it. */
+	#ask(): void {
+		if (!this.#connection.isOpen || this.#deadline !== undefined) return;
+		this.#connection.send({ id: this.#nextId++, type: 'close' });
+		this.#deadline = setTimeout(() => this.#connection.drop(), ANSWER_MS);
+	}
+
+	#rest(): void {
+		clearTimeout(this.#quiet);
+		clearTimeout(this.#deadline);
+		this.#deadline = undefined;
+	}
 
 	/** Opens something until the returned function is called. */
 	open<Type extends OpeningType>(opening: Opening<Type>, listeners: Listeners<Type>): () => void {

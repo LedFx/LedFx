@@ -22,6 +22,26 @@ test('shows what is stored until it is edited, and again after discarding', () =
 	expect(letters(draft)).toBe('abc');
 });
 
+test('says when what is stored changed under a change, and not for that change itself', () => {
+	let stored = $state.raw([{ letter: 'a' }, { letter: 'b' }]);
+	const draft = new ListDraft(() => stored);
+	stored = [{ letter: 'a' }, { letter: 'b' }]; // Read again, the same.
+	expect(draft.isStale).toBe(false);
+	stored = [{ letter: 'z' }];
+	expect(draft.isStale).toBe(false); // Nothing of one's own to lose.
+
+	draft.add({ letter: 'c' });
+	stored = [{ letter: 'z' }];
+	expect(draft.isStale).toBe(false);
+	stored = [{ letter: 'y' }];
+	expect(draft.isStale).toBe(true);
+	stored = [{ letter: 'z' }, { letter: 'c' }]; // What saving sends.
+	expect(draft.isStale).toBe(false);
+	stored = [{ letter: 'y' }];
+	draft.discard();
+	expect(draft.isStale).toBe(false);
+});
+
 test('a key stays with its item, and no two have the same', () => {
 	const draft = new ListDraft(() => [{ letter: 'a' }, { letter: 'b' }]);
 	draft.move(0, 1);

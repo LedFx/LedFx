@@ -122,3 +122,63 @@ test('says when a scene of a playlist is gone, and lets it be removed', async ({
 	await request.delete(`/api/v2/playlists/${id}`);
 	await removeScene(request, calm);
 });
+
+test('says at each setting why it can’t be saved', async ({ page, request }) => {
+	const calm = await addScene(request, 'Calm', SHELF, 'rainbow');
+	const data = { name: 'Times', items: [{ scene_id: calm }] };
+	const { id } = await (await request.post('/api/v2/playlists', { data })).json();
+	await page.goto(`/#/playlists/${id}`);
+
+	const scenes = page.getByRole('form', { name: 'Scenes of the playlist' });
+	const time = scenes.getByRole('spinbutton', { name: 'Scene 1: seconds' });
+	await time.fill('0');
+	await time.press('Tab');
+	await expect(scenes.getByRole('alert')).toHaveText('Enter a number from 0.5 to 604800.');
+	await expect(scenes.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+	const settings = page.getByRole('form', { name: 'Playlist settings' });
+	const save = settings.getByRole('button', { name: 'Save' });
+	const seconds = settings.getByRole('spinbutton', { name: 'Seconds per scene' });
+	for (const wrong of ['0.1', '999999999']) {
+		await seconds.fill(wrong);
+		await seconds.press('Tab');
+		await expect(settings.getByRole('alert')).toHaveText('Enter a number from 0.5 to 604800.');
+		await expect(save).toBeDisabled();
+	}
+	await settings.getByRole('button', { name: 'Discard' }).click();
+
+	// What only LedFx can tell, it says at the setting that it names.
+	await settings.getByRole('button', { name: 'Advanced' }).click();
+	const shortest = settings.getByRole('spinbutton', { name: 'Shortest time (%)' });
+	await shortest.fill('200');
+	await shortest.press('Tab');
+	await save.click();
+	await expect(settings.locator('[data-field="shortest"]').getByRole('alert')).toContainText(
+		'factor_min'
+	);
+	await expect(settings.getByText('invalid value')).toHaveCount(0);
+
+	// And what belongs to no setting here, above the button.
+	await page.route(`**/api/v2/playlists/${id}`, (route) =>
+		route.request().method() === 'PATCH'
+			? route.fulfill({
+					status: 422,
+					contentType: 'application/problem+json',
+					json: {
+						type: 'urn:ledfx:problem:validation',
+						title: 'Validation failed',
+						status: 422,
+						detail: '1 invalid value(s)',
+						instance: 'req-1',
+						errors: [{ loc: ['body', 'image'], msg: 'No such picture', type: 'validation' }]
+					}
+				})
+			: route.fallback()
+	);
+	await save.click();
+	await expect(settings.getByRole('alert')).toHaveText('No such picture');
+	await page.unrouteAll({ behavior: 'wait' });
+
+	await request.delete(`/api/v2/playlists/${id}`);
+	await removeScene(request, calm);
+});

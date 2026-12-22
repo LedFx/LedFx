@@ -1,0 +1,69 @@
+// The effects that people build. A saved one is an effect type, with its id for the type.
+import type { components } from '../generated/v2';
+import { answer, v2 } from '../http';
+import type { SceneId, VirtualId } from '../types';
+
+type Schemas = components['schemas'];
+
+/** One that isn't available can't run on a light, and problems says why. */
+export type SavedEffect = Schemas['EffectDefinition'] | Schemas['UnavailableEffectDefinition'];
+export type EffectRecipe = Schemas['EffectRecipe'];
+/** What to save: a saved effect's or a recipe's. */
+export type Definition = SavedEffect['definition'];
+
+const at = (id: string) => ({ params: { path: { effect_id: id } } });
+
+export const getSavedEffects = (): Promise<SavedEffect[]> =>
+	answer(v2.GET('/api/v2/effect-definitions'));
+
+// A definition goes back as LedFx gave it, whose type is that of an answer.
+const body = (name: string, definition: Definition) => ({ name, definition: definition as never });
+
+export async function addSavedEffect(name: string, definition: Definition): Promise<string> {
+	const saved = v2.POST('/api/v2/effect-definitions', { body: body(name, definition) });
+	return (await answer(saved)).id;
+}
+
+/** LedFx takes the whole effect, and leaves a definition that stays as it is unchecked. */
+export async function renameSavedEffect(effect: SavedEffect, name: string): Promise<void> {
+	await answer(
+		v2.PUT('/api/v2/effect-definitions/{effect_id}', {
+			...at(effect.id),
+			body: body(name, effect.definition)
+		})
+	);
+}
+
+/** Its presets go with it. Refused while a light or a scene uses it. */
+export async function removeSavedEffect(id: string): Promise<void> {
+	await answer(v2.DELETE('/api/v2/effect-definitions/{effect_id}', at(id)));
+}
+
+/** What keeps a saved effect from being removed. */
+export async function getSavedEffectUse(id: string) {
+	const { virtual_ids, scene_ids } = await answer(
+		v2.GET('/api/v2/effect-definitions/{effect_id}/usage', at(id))
+	);
+	return { lights: virtual_ids as VirtualId[], scenes: scene_ids as SceneId[] };
+}
+
+export const getEffectRecipes = (): Promise<EffectRecipe[]> =>
+	answer(v2.GET('/api/v2/effect-recipes'));
+
+/** What a definition can be made of. It changes only with the version of LedFx. */
+export async function getEffectNodes() {
+	const { nodes, sources } = await answer(v2.GET('/api/v2/effect-nodes'));
+	const types = nodes.map(({ type, ...node }) => ({ id: type, ...node }));
+	return {
+		/** A layer's picture, or its mask. */
+		types: types.filter(({ inputs }) => inputs.length === 0),
+		/** The one that lays a layer on those below. */
+		mixing: types.find(({ inputs }) => inputs.length > 0)!,
+		/** What a setting can follow in the sound. */
+		signals: sources.map(({ rise_ms: riseMs, fall_ms: fallMs, ...source }) => ({
+			...source,
+			riseMs,
+			fallMs
+		}))
+	};
+}

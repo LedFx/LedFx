@@ -1,5 +1,6 @@
 // Routes live after the "#", because LedFx serves the UI at / only.
 import type { DeviceId, IntegrationId, PlaylistId, VenueId, VirtualId } from '$lib/api/types';
+import { hasUnsaved } from '$lib/state/unsaved';
 
 export type Route =
 	| { name: 'lights' }
@@ -80,20 +81,71 @@ export function href(address: Address): string {
 	return `#/${section}${value ? `/${encodeURIComponent(value)}` : ''}`;
 }
 
-/** Goes to a page. replace: the one before it is no use to come back to. */
+/** Goes to a page. replace: the one before it is no use to come back to, so nothing is asked. */
 export function goTo(address: Address, { replace = false } = {}): void {
-	if (replace) location.replace(href(address));
+	if (replace) router.replace(address);
 	else location.hash = href(address);
 }
 
+/**
+ * Also keeps somebody on a page with unsaved changes. Each entry of the history gets its place in it, so
+ * that a step that is refused can be taken back, which leaves the history as it was.
+ */
 class Router {
 	current = $state.raw<Route>(parseRoute(location.hash));
+	/** A step that waits for an answer: how many entries it went. */
+	leaving = $state<number>();
+	#place: number = history.state?.place ?? 0;
+	#hash = location.hash;
+	#allowed = false;
 
 	constructor() {
-		window.addEventListener('hashchange', () => {
-			this.current = parseRoute(location.hash);
-			window.scrollTo(0, 0);
+		history.replaceState({ place: this.#place }, '');
+		window.addEventListener('popstate', () => this.#arrive());
+		window.addEventListener('beforeunload', (event) => {
+			if (hasUnsaved()) event.preventDefault();
 		});
+	}
+
+	replace(address: Address): void {
+		history.replaceState(history.state, '', href(address));
+		this.#show();
+	}
+
+	stay(): void {
+		this.leaving = undefined;
+	}
+
+	leave(): void {
+		if (this.leaving === undefined) return;
+		this.#allowed = true;
+		history.go(this.leaving);
+		this.leaving = undefined;
+	}
+
+	#arrive(): void {
+		// An entry without a place is new: it comes after the one we were on.
+		const place: number = history.state?.place ?? this.#place + 1;
+		history.replaceState({ place }, '');
+		const step = place - this.#place;
+		if (location.hash === this.#hash) {
+			// The same page, as after a step was taken back.
+			this.#place = place;
+		} else if (!this.#allowed && step && hasUnsaved()) {
+			this.leaving = step;
+			history.go(-step);
+		} else {
+			this.#place = place;
+			this.#show();
+		}
+	}
+
+	#show(): void {
+		this.#allowed = false;
+		this.leaving = undefined;
+		this.#hash = location.hash;
+		this.current = parseRoute(location.hash);
+		window.scrollTo(0, 0);
 	}
 }
 

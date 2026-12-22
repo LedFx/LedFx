@@ -6,7 +6,6 @@
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { toast } from 'svelte-sonner';
-	import { ROOT } from '$lib/api/address';
 	import { Button } from '$lib/components/ui/button';
 	import { docsUrl } from '$lib/docs';
 	import { focusTitle } from '$lib/focus';
@@ -14,6 +13,7 @@
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { preferences } from '$lib/state/preferences.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
+	import CrashReportExample from './crash-report-example.svelte';
 	import ErrorText from './error-text.svelte';
 	import IconButton from './icon-button.svelte';
 	import OutsideLink from './outside-link.svelte';
@@ -45,9 +45,7 @@
 		<p class="mt-1 max-w-prose text-muted-foreground">
 			<ParaglideMessage message={m.crash_report_question_about}>
 				{#snippet example({ children })}
-					<OutsideLink href="{ROOT}/api/v2/system/crash-report-example">
-						{@render children?.()}
-					</OutsideLink>
+					<CrashReportExample>{@render children?.()}</CrashReportExample>
 				{/snippet}
 				{#snippet privacy({ children })}
 					<OutsideLink href={docsUrl(ledfx.system?.is_release ?? false, 'privacy.html')}>

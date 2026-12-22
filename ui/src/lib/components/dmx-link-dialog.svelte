@@ -29,7 +29,6 @@
 			move: m.dmx_link_dialog_wash_move
 		}
 	];
-	const LOOK_EVERY = 150;
 </script>
 
 <script lang="ts">
@@ -125,11 +124,7 @@
 		let rest: DmxValues = {};
 		/** As long as the same fader is up, what somebody types counts. */
 		let last = '';
-		let timer: ReturnType<typeof setTimeout>;
-		let closed = false;
-		async function look() {
-			const values = await ledfx.api.dmxValues(integration).catch(() => ({}));
-			if (closed) return;
+		return ledfx.onDmx(integration, (values) => {
 			isSilent = Object.keys(values).length === 0;
 			const { universe, channel } = moved(rest, values) ?? {};
 			const place = `${universe} ${channel}`;
@@ -139,13 +134,7 @@
 				set({ universe, channels: channelsFrom(channel, now.does) });
 			}
 			rest = atRest(rest, values);
-			timer = setTimeout(look, LOOK_EVERY);
-		}
-		void look();
-		return () => {
-			closed = true;
-			clearTimeout(timer);
-		};
+		});
 	});
 </script>
 

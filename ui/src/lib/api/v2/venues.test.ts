@@ -1,7 +1,8 @@
 import { beforeEach, expect, test, vi } from 'vitest';
+import { ApiError } from '../errors';
 import { v2 } from '../http';
 import type { VenueId, VirtualId } from '../types';
-import { addVenue, setVenueLights } from './venues';
+import { addVenue, setVenueLights, updateVenue } from './venues';
 
 vi.mock('../http');
 
@@ -28,4 +29,13 @@ test('a venue is made with its lights, in one request', async () => {
 		{ body: { name: 'Hall', virtual_ids: ['a'], move: true } }
 	]);
 	expect(v2.PATCH).not.toHaveBeenCalled();
+});
+
+test('a refused size of the grid is named as the form names it', async () => {
+	const errors = [{ loc: ['body', 'color_pads', 'cols'], msg: 'Too many', type: 'validation' }];
+	vi.mocked(v2.PATCH).mockRejectedValueOnce(new ApiError(422, 'Too many', {}, errors));
+	const grid = { rows: 1, columns: 99, pads: [] };
+	await expect(updateVenue('hall' as VenueId, grid)).rejects.toMatchObject({
+		fields: { columns: 'Too many' }
+	});
 });

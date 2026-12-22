@@ -9,8 +9,9 @@ export async function copyText(text: string): Promise<boolean> {
 	}
 	const area = document.createElement('textarea');
 	area.value = text;
-	document.body.append(area);
 	const before = document.activeElement;
+	// A dialog keeps the focus inside it, so from outside nothing could be selected.
+	(before?.closest('[role="dialog"]') ?? document.body).append(area);
 	area.select();
 	const isCopied = document.execCommand('copy');
 	area.remove();

@@ -1,4 +1,4 @@
-// Searches run as jobs of LedFx: start one, then ask until it has ended.
+// Searches run as jobs of LedFx: start one, then read it at each of LedFx's notices until it has ended.
 import { ApiError, messageOf } from '../errors';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
@@ -7,7 +7,15 @@ type Job = components['schemas']['Job'];
 /** What any search finds. */
 export type Found = NonNullable<Job['result']>[number];
 
-const PAUSE_MS = 500;
+/** A job is read this often without a notice, which the connection could be too broken to bring. */
+export const FALLBACK_MS = 5000;
+
+const listeners = new Set<(id: string | null) => void>();
+
+/** LedFx's notice that a job is another now. Null: any could be. */
+export function jobChanged(id: string | null): void {
+	for (const listener of listeners) listener(id);
+}
 
 /**
  * Starts a job and follows it. Resolves when it has ended, or the signal aborts.
@@ -20,6 +28,14 @@ export async function runJob<Item extends Found>(
 	tell: (found: Item[]) => void,
 	signal: AbortSignal
 ): Promise<void> {
+	// Heard from before the start: the first notice can come before the answer does.
+	const changed = new Set<string | null>();
+	let wake = () => {};
+	const hear = (id: string | null) => {
+		changed.add(id);
+		wake();
+	};
+	listeners.add(hear);
 	try {
 		let job = await start(signal);
 		const params = { path: { job_id: job.id } };
@@ -28,12 +44,30 @@ export async function runJob<Item extends Found>(
 			tell(found.filter(is));
 			if (job.problem) throw new ApiError(job.problem.status, job.problem.detail);
 			if (job.status !== 'running') return;
-			await new Promise((done) => setTimeout(done, PAUSE_MS));
+			const isTold = () => changed.has(job.id) || changed.has(null);
+			if (!isTold()) {
+				await new Promise<void>((done) => {
+					const go = () => {
+						clearTimeout(timer);
+						signal.removeEventListener('abort', go);
+						wake = () => {};
+						done();
+					};
+					const timer = setTimeout(go, FALLBACK_MS);
+					signal.addEventListener('abort', go);
+					wake = () => {
+						if (isTold()) go();
+					};
+				});
+			}
 			if (signal.aborted) return;
+			changed.clear();
 			job = await answer(v2.GET('/api/v2/jobs/{job_id}', { params, signal }));
 		}
 	} catch (error) {
 		if (!signal.aborted) throw error;
+	} finally {
+		listeners.delete(hear);
 	}
 }
 

@@ -1,13 +1,18 @@
-import { beforeEach, expect, expectTypeOf, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, expectTypeOf, test, vi } from 'vitest';
 import { FakeSockets } from './fake-sockets';
 import type { ClientMessages } from './generated/live-messages';
-import { LiveSocket, type ServerMessage } from './live-socket';
+import { ANSWER_MS, LiveSocket, QUIET_MS, type ServerMessage } from './live-socket';
 
 let server: FakeSockets;
 let socket: LiveSocket;
 beforeEach(() => {
 	server = new FakeSockets();
 	socket = new LiveSocket(server);
+});
+afterEach(() => {
+	socket.close();
+	vi.useRealTimers();
+	vi.restoreAllMocks();
 });
 const say = (message: ServerMessage) => server.latest.receive(message);
 const onMessage = () => {};
@@ -115,4 +120,67 @@ test('what comes has the type that the spec gives it', () => {
 	const closes = () => socket.open({ type: 'close' }, { onMessage });
 	expectTypeOf(closes).toBeFunction();
 	expectTypeOf<ClientMessages['close']>().toEqualTypeOf<{ id: number; type: 'close' }>();
+});
+
+/** A connection that is open, with fake timers. */
+function opened() {
+	vi.useFakeTimers();
+	socket.connect();
+	server.latest.accept();
+	return server.latest;
+}
+const asked = { id: 1, type: 'close' };
+const hide = (hidden: boolean) => {
+	vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
+	document.dispatchEvent(new Event('visibilitychange'));
+};
+
+test('asks after a silence, and is content with an answer', () => {
+	const first = opened();
+	vi.advanceTimersByTime(QUIET_MS - 1);
+	expect(first.sent).toEqual([]);
+	vi.advanceTimersByTime(1);
+	expect(first.sent).toEqual([asked]);
+	say({ type: 'ok', id: 1, fps: null });
+	vi.advanceTimersByTime(QUIET_MS - 1);
+	expect(server.opened).toHaveLength(1);
+	vi.advanceTimersByTime(1);
+	expect(first.sent).toEqual([asked, { id: 2, type: 'close' }]);
+});
+
+test('asks nothing while messages come', () => {
+	const first = opened();
+	for (let at = 0; at < 3; at++) {
+		vi.advanceTimersByTime(QUIET_MS - 1000);
+		say({ type: 'hello', client_id: 'x', api_version: '2.0.0' });
+	}
+	expect(first.sent).toEqual([]);
+});
+
+test('drops a connection that does not answer, and connects again', () => {
+	const onLost = vi.fn();
+	socket = new LiveSocket({ url: server.url, open: server.open, onLost });
+	const dead = opened();
+	dead.close = () => {}; // a dead one tells of its close long after, if ever
+	vi.advanceTimersByTime(QUIET_MS + ANSWER_MS - 1);
+	expect(onLost).not.toHaveBeenCalled();
+	vi.advanceTimersByTime(1);
+	expect(onLost).toHaveBeenCalledOnce();
+	vi.advanceTimersByTime(1000);
+	expect(server.opened).toHaveLength(2);
+	dead.onclose?.();
+	expect(onLost).toHaveBeenCalledOnce();
+});
+
+test('asks at once when the page shows again, or the browser is online', () => {
+	const first = opened();
+	hide(true);
+	vi.advanceTimersByTime(QUIET_MS * 3);
+	expect(first.sent).toEqual([]);
+	expect(vi.getTimerCount()).toBe(0);
+	hide(false);
+	expect(first.sent).toEqual([asked]);
+	say({ type: 'ok', id: 1, fps: null });
+	window.dispatchEvent(new Event('online'));
+	expect(first.sent).toEqual([asked, { id: 2, type: 'close' }]);
 });

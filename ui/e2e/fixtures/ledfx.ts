@@ -1,4 +1,4 @@
-import { type APIRequestContext, type Page, test as base } from '@playwright/test';
+import { type APIRequestContext, expect, type Page, test as base } from '@playwright/test';
 import { FIXTURE_CONFIG, startLedfx } from '../../scripts/ledfx.ts';
 import type { components } from '../../src/lib/api/generated/v2';
 
@@ -17,7 +17,19 @@ export const test = base.extend<object, { config: string; ledfx: Running }>({
 		},
 		{ scope: 'worker', timeout: 90_000 }
 	],
-	baseURL: async ({ ledfx }, use) => use(ledfx.url)
+	baseURL: async ({ ledfx }, use) => use(ledfx.url),
+	/** The page uses API v2 only, whatever a test does with it. */
+	page: async ({ page }, use) => {
+		const others: string[] = [];
+		const look = (each: { url(): string }) => {
+			const { pathname } = new URL(each.url());
+			if (pathname.includes('/api/') && !pathname.includes('/api/v2/')) others.push(pathname);
+		};
+		page.on('request', look);
+		page.on('websocket', look);
+		await use(page);
+		expect(others, 'asked of another API than v2').toEqual([]);
+	}
 });
 
 /** What LedFx answers to a GET. */

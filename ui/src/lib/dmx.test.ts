@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { atRest, channelsFrom, moved } from './dmx';
+import { atRest, channelsFrom, moved, valuesOf } from './dmx';
 
 test('finds the channel that goes up most, and says where it is', () => {
 	const rest = { 0: [0, 200, 10], 3: [0, 0] };
@@ -27,4 +27,9 @@ test('a button that was down can be found once it was let go', () => {
 test('the channels of a lamp follow each other', () => {
 	expect(channelsFrom(5, 'press')).toEqual([5]);
 	expect(channelsFrom(5, 'wash')).toEqual([5, 6, 7, 8]);
+});
+
+test('files what LedFx sends under the number of each universe', () => {
+	expect(valuesOf([{ universe: 3, values: [1, 2] }])).toEqual({ 3: [1, 2] });
+	expect(valuesOf([])).toEqual({});
 });

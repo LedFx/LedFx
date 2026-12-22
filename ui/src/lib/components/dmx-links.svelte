@@ -1,6 +1,5 @@
 <!-- What a lighting desk does with the lights, and whether anything comes from it. -->
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { messageOf } from '$lib/api/errors';
 	import type { DmxEntry, DmxLink, Integration } from '$lib/api/types';
 	import type { DmxValues } from '$lib/dmx';
@@ -33,16 +32,8 @@
 		void integration;
 		void read();
 	});
-	/** LedFx doesn't tell when a desk comes or goes. */
-	const LOOK_EVERY = 2000;
-	onMount(() => {
-		const look = async () => {
-			values = await ledfx.api.dmxValues(integration.id).catch(() => values);
-		};
-		void look();
-		const timer = setInterval(() => document.hidden || void look(), LOOK_EVERY);
-		return () => clearInterval(timer);
-	});
+	const id = $derived(integration.id);
+	$effect(() => ledfx.onDmx(id, (next) => (values = next)));
 
 	const universes = $derived(Object.keys(values));
 	const heard = $derived(

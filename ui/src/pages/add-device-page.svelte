@@ -5,7 +5,6 @@
 	import PageHeader from '$lib/components/page-header.svelte';
 	import SearchField from '$lib/components/search-field.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
-	import { searchable } from '$lib/device-searches';
 	import { m } from '$lib/paraglide/messages.js';
 	import { goTo, href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -17,10 +16,8 @@
 	const ledfx = useLedFx();
 	const type = $derived(ledfx.deviceTypes.find(({ id }) => id === chosen));
 
-	/** It asks a server, so its page searches too. */
-	const server = $derived(
-		searchable(ledfx.deviceTypes).find((each) => each.server && each.id === chosen)
-	);
+	/** Its search takes something, so its page searches too. */
+	const searches = $derived(type?.discoverable && type.search ? type : undefined);
 
 	let search = $state('');
 	const found = $derived(
@@ -72,9 +69,9 @@
 		summary={m.add_device_opens_light()}
 	/>
 	<div class="grid max-w-xl grid-cols-1 gap-8">
-		{#if server}<FindDevices {server} />{/if}
+		{#if searches}<FindDevices only={searches} />{/if}
 		<div>
-			{#if server}<h2 class="mb-3 font-medium">{m.add_device_or_type()}</h2>{/if}
+			{#if searches}<h2 class="mb-3 font-medium">{m.add_device_or_type()}</h2>{/if}
 			<SettingsForm
 				label={m.shared_device_settings()}
 				action={m.add_device_add()}

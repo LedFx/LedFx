@@ -1,5 +1,6 @@
 // What plays now, and what LedFx does with it.
 import { thumbnailUrl } from '../address';
+import { renaming } from '../errors';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 import type { VirtualId } from '../types';
@@ -54,7 +55,8 @@ export async function updateNowPlaying<Use extends keyof NowPlayingUses>(
 	changes: Partial<NowPlayingUses[Use]>
 ): Promise<void> {
 	const body = { config: { [use]: changes } };
-	await answer(v2.PATCH('/api/v2/now-playing', { body: body as never }));
+	const names = { [`config.${use}.*`]: '*' };
+	await renaming(names, answer(v2.PATCH('/api/v2/now-playing', { body: body as never })));
 }
 
 export async function setPlayersAsked(local_players: boolean): Promise<void> {
