@@ -21,7 +21,8 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
   `type` such as `urn:ledfx:problem:not-found`. A 409 for something that is in
   use, such as a name or an address, says what uses it in `in_use_by`:
   `{"kind": "device", "id": "dev_0c3r8t5hzn"}`. A preset's id is one of the effect type
-  in the path, or for `save-preset` of the type that the virtual runs.
+  in the path, or for `save-preset` of the type that the virtual runs. When a
+  preset uses a colour or a gradient, that entry's `GET …/usage` has its type.
 
 ## Using v2
 

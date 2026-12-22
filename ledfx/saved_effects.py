@@ -28,7 +28,7 @@ from ledfx.effect_builder.saved_type import (
     become,
     new_saved_type,
 )
-from ledfx.errors import Conflict, InUse, NotFound, ensure_writable
+from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.loop_thread import assert_loop_thread
@@ -183,10 +183,8 @@ class SavedEffects:
         name = self.get_or_raise(effect_id).name
         usage = self.usage(effect_id)
         in_the_way = UsedBy(usage.virtuals, usage.scenes)  # its presets go with it
-        if users := in_the_way.in_words():
-            kind = "virtual" if usage.virtuals else "scene"
-            first = next(iter(usage.virtuals or usage.scenes))
-            raise InUse(f'The effect "{name}" is used by {users}', kind, first)
+        if refusal := in_the_way.refusal(f'The effect "{name}"'):
+            raise refusal
         self._ledfx.virtuals.forget_type(effect_id)
         self._ledfx.presets.forget_type(effect_id)
         self._ledfx.effects.remove_type(effect_id)

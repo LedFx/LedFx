@@ -93,13 +93,15 @@ class InUse(Conflict):
         holder_id: str,
         *,
         loc: tuple[str | int, ...] = (),
+        with_ids: str | None = None,
     ) -> None:
-        super().__init__(detail, loc=loc)
+        super().__init__(detail, loc=loc, with_ids=with_ids)
         self.kind = kind
         self.holder_id = holder_id
 
-    def __reduce__(self):
-        return type(self), (self.detail, self.kind, self.holder_id), self.__dict__
+    def __reduce__(self) -> tuple[object, ...]:
+        again = partial(type(self), with_ids=str(self))
+        return again, (self.detail, self.kind, self.holder_id), self.__dict__
 
 
 class Invalid(LedFxError):
