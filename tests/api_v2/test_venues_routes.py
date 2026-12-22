@@ -173,6 +173,17 @@ async def test_what_a_patch_leaves_alone_can_break_a_bound(v2_client: Client) ->
             ["color_pads", "pads", 0, "gradient"],
         ),
         (
+            {
+                "color_pads": {
+                    "pads": [
+                        {"gradient": "linear-gradient(90deg, red -1e309%, blue 100%)"},
+                        RED,
+                    ]
+                }
+            },
+            ["color_pads", "pads", 0, "gradient"],
+        ),
+        (
             {"color_pads": {"pads": [{"gradient": "red"}, RED]}},
             ["color_pads", "pads", 0, "gradient"],
         ),

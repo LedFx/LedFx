@@ -16,8 +16,9 @@ from pydantic import (
 )
 
 from ledfx.api.v2.models.ids import VirtualIdParam
+from ledfx.api.v2.models.palette import drawable_gradient
 from ledfx.api.v2.models.virtuals import MAX_TARGETS, ColorStr
-from ledfx.color import RGB, parse_gradient, validate_color_or_gradient
+from ledfx.color import RGB, parse_gradient
 from ledfx.configuration.models import VENUE_GRID_MAX
 from ledfx.configuration.models import Venue as StoredVenue
 from ledfx.configuration.models import VenueColorPads as StoredColorPads
@@ -32,7 +33,7 @@ def _is_color(color_or_gradient: str) -> bool:
 
 
 def _validate_gradient(value: str) -> str:
-    validate_color_or_gradient(value)
+    drawable_gradient(value)
     if _is_color(value):
         raise ValueError("This is a colour: send it as color")
     return value
