@@ -73,7 +73,7 @@
 		{#if kind.id === 'snapcast' && ledfx.system?.features.snapcast_flac === false}
 			<p class="mb-6 text-sm text-muted-foreground">
 				<ParaglideMessage message={m.add_sound_server_no_flac}>
-					{#snippet code({ children })}<code>{@render children?.()}</code>{/snippet}
+					{#snippet code({ children })}<code translate="no">{@render children?.()}</code>{/snippet}
 				</ParaglideMessage>
 			</p>
 		{/if}

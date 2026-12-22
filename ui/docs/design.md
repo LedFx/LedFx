@@ -224,7 +224,9 @@ bundling PR and a backend PR, in that order.
 
 ## 11. Texts
 
-Every text that this app shows is in `messages/en.json`. Paraglide compiles it into typed functions (`npm run texts`; the dev server and the build do it themselves), so a missing text or a forgotten value fails to compile. A second language is a second file. Names, help and reasons that come from LedFx are LedFx's, and are not in there.
+Every text that this app shows is in `messages/en.json`. Paraglide compiles it into typed functions (`npm run texts`; the dev server and the build do it themselves), so a missing text or a forgotten value fails to compile. Names, help and reasons that come from LedFx are LedFx's, and are not in there.
+
+**Another language** is another file, `messages/de.json`, and its name in `locales` in `project.inlang/settings.json`. With that the settings offer a choice, and until somebody chooses, the browser's language counts. A text that is missing shows in English. `e2e/languages.spec.ts` opens every page in a made-up language and fails when a text of ours shows without it.
 
 - **Whole sentences.** Never put one together from parts, and give no component a piece of one, such as `of="the topic"`: other languages have another order. The caller passes the whole text.
 - **Typographic marks:** ’ for an apostrophe, and “ ” around a name. `messages.test.ts` holds it.
@@ -234,4 +236,5 @@ Every text that this app shows is in `messages/en.json`. Paraglide compiles it i
 - **A button that says less than it does** ("Copy", beside a topic) has the whole in `aria-label`, and starts with what it shows.
 - **Keys** are `<component or page>_<what>`, in the order of the alphabet. What several places say is `action_…` (buttons), `page_…` (names of pages) or `shared_…`. Two places that happen to say the same, but could differ in another language, have a key each.
 - **Not** `m[key]()`: nobody could tell which texts are used. A choice is a map of functions, as in `src/lib/removal.ts`.
+- **What stays as it is** in every language, such as a command, a log line or somebody's name, has `translate="no"`.
 - Lint refuses loose texts in components. It can't see all of them.

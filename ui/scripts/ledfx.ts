@@ -62,9 +62,12 @@ function assertOnlyDummies(configFile: string) {
 interface Options {
 	config?: string;
 	port?: number;
+	/** The folder of the page. As it is, what "npm run build" made here, also when LEDFX_DIR is another checkout. */
+	page?: string;
 }
+const PAGE = resolve(import.meta.dirname, '../../ledfx/web');
 
-export async function startLedfx({ config = FIXTURE_CONFIG, port }: Options = {}) {
+export async function startLedfx({ config = FIXTURE_CONFIG, port, page = PAGE }: Options = {}) {
 	const dir = ledfxDir();
 	assertOnlyDummies(config);
 	port ??= await freePort();
@@ -95,8 +98,7 @@ export async function startLedfx({ config = FIXTURE_CONFIG, port }: Options = {}
 				PULSE_SERVER: 'unix:/nonexistent',
 				ALSA_CONFIG_PATH: '/dev/null',
 				PYTHONPATH: dir,
-				// What "npm run build" made here, also when LEDFX_DIR is another checkout.
-				LEDFX_WEB_PAGE: resolve(import.meta.dirname, '../../ledfx/web')
+				LEDFX_WEB_PAGE: page
 			}
 		}
 	);

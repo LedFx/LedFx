@@ -33,7 +33,8 @@ export default defineConfig(
 		'src/lib/components/ui/',
 		'src/lib/paraglide/',
 		'playwright-report/',
-		'test-results/'
+		'test-results/',
+		'.test-language/'
 	]),
 	js.configs.recommended,
 	ts.configs.recommended,

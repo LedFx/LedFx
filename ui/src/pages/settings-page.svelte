@@ -7,6 +7,7 @@
 	import ClassicLink from '$lib/components/classic-link.svelte';
 	import ConfigBackup from '$lib/components/config-backup.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
+	import LanguageChoice from '$lib/components/language-choice.svelte';
 	import IntegrationList from '$lib/components/integration-list.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import SendToLights from '$lib/components/send-to-lights.svelte';
@@ -70,6 +71,7 @@
 			<h2 id="backup" class="mb-3 font-medium">{m.settings_backup()}</h2>
 			<ConfigBackup />
 		</section>
+		<LanguageChoice />
 	</div>
 </div>
 

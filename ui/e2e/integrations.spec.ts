@@ -79,7 +79,7 @@ test('connect to Home Assistant, with a password that stays with LedFx', async (
 	await expect(field).toHaveValue('');
 	expect(await password()).toBe('open sesame');
 
-	await form.getByRole('button', { name: 'Remove the stored password' }).click();
+	await form.getByRole('button', { name: 'Remove the stored “Password”' }).click();
 	await expect(field).toHaveAttribute('placeholder', 'Goes when you save');
 	await form.getByRole('button', { name: 'Discard' }).click();
 	await expect(field).toHaveAttribute('placeholder', 'Stored');

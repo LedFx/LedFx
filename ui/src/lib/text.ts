@@ -3,9 +3,14 @@ import { m } from './paraglide/messages.js';
 import { getLocale } from './paraglide/runtime.js';
 
 /** "A, B and C", as the language does it. */
-export const inWords = (names: string[]) =>
-	// Our English is British: no comma before "and".
-	new Intl.ListFormat(getLocale() === 'en' ? 'en-GB' : getLocale()).format(names);
+export const inWords = (names: string[]) => new Intl.ListFormat(written()).format(names);
+
+/** Our English is British: no comma before "and". */
+const written = () => (getLocale() === 'en' ? 'en-GB' : getLocale());
+
+/** How dates and times are written: in the page's language, as people do it where the browser is. */
+export const region = () =>
+	navigator.languages.find((each) => each.split('-')[0] === getLocale()) ?? written();
 
 /** "A, B, C": a bare list, in a card or a table. */
 export const listed = (names: string[]) => names.join(', ');
@@ -41,5 +46,7 @@ export const whyNot = (
 	nameOf: (id: VirtualId) => string | undefined
 ) =>
 	missed
-		.map(({ virtual_id: id, reason }) => `${nameOf(id) ?? m.shared_removed_light()}: ${reason}`)
+		.map(({ virtual_id: id, reason }) =>
+			m.shared_reason({ name: nameOf(id) ?? m.shared_removed_light(), reason })
+		)
 		.join(' ');

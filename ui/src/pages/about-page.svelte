@@ -76,6 +76,7 @@
 			href={url}
 			target="_blank"
 			rel="noreferrer"
+			translate="no"
 			class="inline-flex min-h-9 items-center rounded-full border bg-card px-3 text-sm font-medium hover:bg-accent"
 		>
 			{name}
