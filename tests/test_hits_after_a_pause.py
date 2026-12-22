@@ -11,7 +11,8 @@ from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.melt_and_sparkle import MeltSparkle
 from ledfx.effects.real_strobe import Strobe
 from ledfx.effects.waiting import MOST_BLOCKS_WAITING
-from tests.test_effects_at_any_frame_rate import PIXELS, running
+from ledfx.effects.water import Water
+from tests.test_effects_at_any_frame_rate import PIXELS, draw, running
 
 BLOCK = 1 / USUAL_FRAME_RATE  # seconds
 FIVE_SECONDS = 5 * USUAL_FRAME_RATE  # in blocks
@@ -32,7 +33,7 @@ def strobing(
     return effect
 
 
-def hear(effect: StrobingEffect, at: float, *, hit: bool = False) -> None:
+def hear(effect: StrobingEffect | Water, at: float, *, hit: bool = False) -> None:
     """One block of audio."""
     effect.audio_data_updated(
         MagicMock(
@@ -102,3 +103,33 @@ def test_a_pause_keeps_no_more_hits_than_a_frame_can_use(
         hear(effect, effect.now + block * BLOCK, hit=True)
 
     assert len(effect.hits) == MOST_BLOCKS_WAITING
+
+
+def test_water_keeps_no_more_than_a_frame_can_use(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """However long the pause: each block of audio takes more than a kilobyte."""
+    effect = running(Water)
+    monkeypatch.setattr(effect, "melbank_thirds", lambda: [np.ones(3)] * 3)
+    for block in range(FIVE_SECONDS):
+        hear(effect, effect.now + block * BLOCK)
+    assert len(effect.drops_queue) == MOST_BLOCKS_WAITING
+
+    draw(effect, 1, USUAL_FRAME_RATE)
+    assert len(effect.drops_queue) == 0
+
+
+def test_water_turned_off_during_a_frame_still_draws_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    effect = running(Water)
+    effect.drops_queue.append([(20, 1.0)])
+
+    def turn_off(*args: object) -> None:
+        effect.drops_queue.clear()
+
+    monkeypatch.setattr(effect, "_do_ripple", turn_off)
+
+    draw(effect, 1, USUAL_FRAME_RATE)
+
+    assert len(effect.drops_queue) == 0

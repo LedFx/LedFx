@@ -8,7 +8,6 @@ import logging
 import math
 import os
 import pkgutil
-import queue
 import re
 import socket
 import sys
@@ -360,16 +359,6 @@ class WLED:
         """
         res = await self.get_state()
         return res["seg"]
-
-
-QueuedItem = TypeVar("QueuedItem")
-
-
-def empty_queue(pending: queue.Queue[QueuedItem]) -> None:
-    """Drop every item waiting in a thread-safe queue."""
-    for _ in range(pending.qsize()):
-        pending.get_nowait()
-        pending.task_done()
 
 
 def read_ledfx_dotenv():
