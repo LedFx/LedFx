@@ -8,13 +8,16 @@ from pydantic import Field
 
 from ledfx.api.v2.core.problem import Problem
 from ledfx.configuration.fields import JobId
+from ledfx.launchpad_discovery import FoundLaunchpad
 from ledfx.lifx_discovery import FoundLIFX
 from ledfx.mdns_manager import FoundWLED
 
-JobKind = Literal["discover-wled", "discover-lifx"]
+JobKind = Literal["discover-wled", "discover-lifx", "discover-launchpad"]
 JobStatus = Literal["running", "succeeded", "failed", "cancelled"]
 
-FoundDevice = Annotated[FoundWLED | FoundLIFX, Field(discriminator="type")]
+FoundDevice = Annotated[
+    FoundWLED | FoundLIFX | FoundLaunchpad, Field(discriminator="type")
+]
 
 
 # A dataclass, not a model: a running job's result is the list its work appends

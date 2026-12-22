@@ -4,6 +4,7 @@ from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.jobs import JobsDep
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.jobs import Job
+from ledfx.launchpad_discovery import FoundLaunchpad, find_launchpad
 from ledfx.lifx_discovery import FoundLIFX, find_lifx_devices
 from ledfx.mdns_manager import FoundWLED
 
@@ -45,4 +46,22 @@ async def discover_lifx(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     found: list[FoundLIFX] = []
     return jobs.running("discover-lifx") or jobs.start(
         "discover-lifx", find_lifx_devices(ledfx, found), result=found
+    )
+
+
+@router.post("/discovery/launchpad", status=202)
+async def discover_launchpad(ledfx: LedFxDep, jobs: JobsDep) -> Job:
+    """Look for a Launchpad attached to LedFx's machine.
+
+    Answers at once with a job, which usually ends within a second; read it
+    with GET /jobs/{job_id}. Its result has one Launchpad at most, the one that
+    a Launchpad device uses, and none if LedFx can't drive that model. It adds
+    no device: to add it, create a device with its type and config, and with
+    create_segments for a virtual per group of pads. device_id names the
+    Launchpad device that LedFx already had, or is null. While a search runs,
+    another request gets the same job.
+    """
+    found: list[FoundLaunchpad] = []
+    return jobs.running("discover-launchpad") or jobs.start(
+        "discover-launchpad", find_launchpad(ledfx, found), result=found
     )

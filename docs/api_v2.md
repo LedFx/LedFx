@@ -166,6 +166,7 @@ Discovery and jobs:
 |---|---|
 | `POST /discovery/wled` | Start a search for WLEDs; answers 202 with a job |
 | `POST /discovery/lifx` | The same for LIFX devices |
+| `POST /discovery/launchpad` | The same for a Launchpad attached to LedFx's machine |
 | `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far |
 
 LedFx itself:
@@ -684,7 +685,6 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/find_openrgb` | `POST /discovery/openrgb` |
 | `POST /api/find_openrgb` | `POST /discovery/openrgb` |
-| `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `GET /api/websocket` | `GET /websocket`. Not there yet: The spectrum, messages between clients, and sound and visualiser frames from the browser |
 | `GET /api/log` | `GET /websocket`. Not there yet: The log |
@@ -781,6 +781,7 @@ than one call. The options of a call can differ.
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `GET /api/find_lifx` | `POST /discovery/lifx`, `POST /devices` |
 | `POST /api/find_lifx` | `POST /devices` |
+| `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `POST /api/get_nanoleaf_token` | `POST /devices` |
 | `GET /api/info` | `GET /system` |
 | `GET /api/migration_report` | `GET /system/migration-report` |

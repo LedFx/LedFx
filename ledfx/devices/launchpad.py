@@ -58,7 +58,7 @@ launchpads = [
 ]
 
 
-class FoundLaunchpad(TypedDict):
+class LaunchpadDescription(TypedDict):
     """The Launchpad find_launchpad found: its size, name and pad groups."""
 
     pixels: int
@@ -80,11 +80,11 @@ def attached_launchpad() -> LaunchpadModel | None:
     return None
 
 
-def find_launchpad() -> FoundLaunchpad | None:
+def find_launchpad() -> LaunchpadDescription | None:
     model = attached_launchpad()
     if model is None:
         return None
-    return FoundLaunchpad(
+    return LaunchpadDescription(
         pixels=model.pad.layout["pixels"],
         rows=model.pad.layout["rows"],
         name=model.name,

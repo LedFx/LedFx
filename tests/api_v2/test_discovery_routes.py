@@ -1,6 +1,7 @@
 """The discovery routes over the real searches, on networks of fake answers."""
 
 import asyncio
+import threading
 from ipaddress import IPv4Address
 from unittest.mock import MagicMock
 
@@ -8,7 +9,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient
 
-from ledfx import lifx_discovery, mdns_manager
+from ledfx import launchpad_discovery, lifx_discovery, mdns_manager
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.utils import WLED
 from tests.api_v2.virtuals_client import core_of
@@ -16,6 +17,7 @@ from tests.test_api_validation_responses import _devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_lifx_network import FakeLifxNetwork, Light
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
+from tests.test_utilities.fake_midi import midi_ports
 from tests.test_utilities.virtuals_core import enter_safe_mode, install_virtuals
 
 Client = TestClient[web.Request, web.Application]
@@ -42,8 +44,10 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     return core
 
 
-async def start(client: Client, search: str = DISCOVER) -> dict[str, object]:
-    response = await client.post(search)
+async def start(
+    client: Client, search: str = DISCOVER, body: dict[str, object] | None = None
+) -> dict[str, object]:
+    response = await client.post(search, json=body)
     assert response.status == 202, await response.text()
     job: dict[str, object] = await response.json()
     return job
@@ -143,3 +147,50 @@ async def test_it_lists_the_lifx_devices_it_finds_and_adds_none(
         ],
     )
     assert core_of(v2_client).config.devices == []
+
+
+DISCOVER_LAUNCHPAD = "/api/v2/discovery/launchpad"
+
+
+async def test_it_finds_the_attached_launchpad(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    midi_ports(monkeypatch, ["LPX DAW", "LPX MIDI", "Launchpad Mk2"])
+    job = await when_ended(v2_client, await start(v2_client, DISCOVER_LAUNCHPAD))
+    assert (job["kind"], job["status"]) == ("discover-launchpad", "succeeded")
+    assert job["result"] == [
+        {
+            "type": "launchpad",
+            "name": "Launchpad Mk2",
+            "config": {"name": "Launchpad Mk2", "pixel_count": 81, "rows": 9},
+            "device_id": None,
+        }
+    ]
+    assert core_of(v2_client).config.devices == []
+
+
+@pytest.mark.parametrize("ports", [[], ["Launchpad Pro Standalone Port"]])
+async def test_no_launchpad_that_ledfx_can_drive(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch, ports: list[str]
+) -> None:
+    midi_ports(monkeypatch, ports)
+    job = await when_ended(v2_client, await start(v2_client, DISCOVER_LAUNCHPAD))
+    assert (job["status"], job["result"]) == ("succeeded", [])
+
+
+async def test_a_second_request_joins_the_look_for_a_launchpad(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    both_asked = threading.Event()
+
+    def slow_midi() -> None:
+        both_asked.wait(30)
+
+    monkeypatch.setattr(launchpad_discovery, "attached_launchpad", slow_midi)
+    try:
+        first = await start(v2_client, DISCOVER_LAUNCHPAD)
+        second = await start(v2_client, DISCOVER_LAUNCHPAD)
+    finally:
+        both_asked.set()
+    assert second["id"] == first["id"]
+    await when_ended(v2_client, first)
