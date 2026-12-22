@@ -1,6 +1,8 @@
 """A virtual's frames on the drawing thread: a frame never waits for the
-virtual's lock, and many lights are drawn on the same few threads."""
+virtual's lock, a light whose effect fails goes dark and comes back, and many
+lights are drawn on the same few threads."""
 
+import logging
 import threading
 import time
 from collections.abc import Iterator
@@ -14,7 +16,7 @@ from typing_extensions import override
 from ledfx.drawing import Drawing
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.utils import fps_to_sleep_interval
-from ledfx.virtuals import LOCK_RETRY_S, Virtual
+from ledfx.virtuals import FAILED_FRAMES_BEFORE_DARK, LOCK_RETRY_S, Virtual
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     FakeDevice,
@@ -92,6 +94,80 @@ def test_a_frame_does_not_wait_for_the_virtuals_lock(core: MagicMock) -> None:
     holder.join()
     virtual.draw_frame()
     assert len(device.sent) == 1
+
+
+def fail(virtual: Virtual, frames: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Draw this many frames of an effect that raises."""
+
+    def raises() -> None:
+        raise RuntimeError("an effect's bug")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(virtual.active_effect, "_render", raises)
+        for _ in range(frames):
+            virtual.draw_frame()
+
+
+def test_a_light_whose_effect_keeps_failing_goes_dark_and_comes_back(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    virtual, device = red_light(core)
+    virtual.draw_frame()
+    assert device.sent[-1].any()
+
+    with caplog.at_level(logging.WARNING, logger="ledfx.virtuals"):
+        fail(virtual, FAILED_FRAMES_BEFORE_DARK + 2, monkeypatch)
+
+        # Black from the last frame before dark on, and with each one after
+        # it: a WLED goes back to its own effect when no frame comes.
+        assert len(device.sent) == 1 + 3
+        assert not any(frame.any() for frame in device.sent[1:])
+        assert caplog.text.count("the light is dark until a frame works") == 1
+
+        virtual.draw_frame()
+
+    assert device.sent[-1].any()
+    assert caplog.text.count("its effect draws again") == 1
+
+
+def test_a_few_failing_frames_do_not_darken_a_light(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    virtual, device = red_light(core)
+    for _ in range(2):
+        fail(virtual, FAILED_FRAMES_BEFORE_DARK - 1, monkeypatch)
+        virtual.draw_frame()
+
+    assert len(device.sent) == 2
+    assert all(frame.any() for frame in device.sent)
+
+
+def test_a_paused_light_is_sent_no_black(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    virtual, device = red_light(core)
+    virtual._paused = True
+
+    fail(virtual, FAILED_FRAMES_BEFORE_DARK + 1, monkeypatch)
+
+    assert device.sent == []
+
+
+@pytest.mark.parametrize("preview_only", [False, True])
+def test_the_preview_shows_the_black_too(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, preview_only: bool
+) -> None:
+    """A light that is only previewed sends its device nothing."""
+    virtual, device = red_light(core)
+    virtual._config = virtual.config.model_copy(update={"preview_only": preview_only})
+    shown = MagicMock()
+    monkeypatch.setattr(virtual, "_fire_update_event", shown)
+
+    fail(virtual, FAILED_FRAMES_BEFORE_DARK, monkeypatch)
+
+    assert len(device.sent) == (0 if preview_only else 1)
+    shown.assert_called_once()
+    assert not shown.call_args.args[0].any()
 
 
 def test_the_time_a_frame_takes_comes_off_the_pause(

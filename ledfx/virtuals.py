@@ -116,6 +116,10 @@ FRAME_STOP_SECONDS = 1.0
 # virtual's lock the loop holds: it never waits for the lock.
 LOCK_RETRY_S = 0.001
 
+# From this many frames in a row that raised on, a light is black (it would
+# otherwise hold its last frame), until a frame works again.
+FAILED_FRAMES_BEFORE_DARK = 10
+
 # The most one-shots (flashes) a virtual runs at once. Each runs on every
 # frame inside the virtual's lock, so a flood of them slows the render thread
 # and then the API, which takes the same lock to add one (#2040).
@@ -295,6 +299,8 @@ class Virtual:
     _last_render_error = float("-inf")
     # Its frames on the drawing thread, made at the first activate.
     _frames: Drawn | None = None
+    # Frames in a row that raised (_frame_failed).
+    _failed_frames = 0
 
     def _checked_frequency_range(self, config: VirtualConfig) -> VirtualConfig:
         """Set frequency_range from config, repaired (see repaired_frequency);
@@ -1182,12 +1188,11 @@ class Virtual:
                         self.flush()
 
                     self._fire_update_event()
-        except Exception:
-            # One frame's failure must not end the others: logged, at most
-            # every 5 s.
-            if start_time - self._last_render_error >= 5:
-                self._last_render_error = start_time
-                _LOGGER.exception("Virtual %s: frame render failed", self.log_name)
+                self._frame_worked()
+        except Exception:  # noqa: BLE001 - logged by _frame_failed
+            # A failing frame must not freeze the light: logged, and after a
+            # few the light goes dark until a frame works again.
+            self._frame_failed(start_time)
         finally:
             self.lock.release()
 
@@ -1199,6 +1204,43 @@ class Virtual:
         """Whether a frame can be drawn now. The caller holds self.lock."""
         effect = self._active_effect
         return bool(effect and effect.is_active and hasattr(effect, "pixels"))
+
+    def _frame_failed(self, start_time: float) -> None:
+        """A frame raised. Logged at most every 5 s. From
+        FAILED_FRAMES_BEFORE_DARK in a row on, each sends black: some lights
+        go back to a picture of their own when no frame comes. The caller
+        holds self.lock."""
+        if start_time - self._last_render_error >= 5:
+            self._last_render_error = start_time
+            _LOGGER.exception("Virtual %s: frame render failed", self.log_name)
+        self._failed_frames += 1
+        if self._failed_frames < FAILED_FRAMES_BEFORE_DARK:
+            return
+        if self._failed_frames == FAILED_FRAMES_BEFORE_DARK:
+            _LOGGER.warning(
+                "Virtual %s: its effect failed %d frames in a row; the light is "
+                "dark until a frame works again",
+                self.log_name,
+                FAILED_FRAMES_BEFORE_DARK,
+            )
+        if self._paused:
+            return
+        try:
+            black = np.zeros((self.effective_pixel_count, 3))
+            if not self._config.preview_only:
+                self.flush(black)
+            self._fire_update_event(black)
+        except Exception:
+            _LOGGER.debug(
+                "Virtual %s: could not send black", self.log_name, exc_info=True
+            )
+
+    def _frame_worked(self) -> None:
+        """A frame went through: a light that was dark for failing frames
+        says it draws again. The caller holds self.lock."""
+        if self._failed_frames >= FAILED_FRAMES_BEFORE_DARK:
+            _LOGGER.warning("Virtual %s: its effect draws again", self.log_name)
+        self._failed_frames = 0
 
     def _draw_effect(self) -> NDArray[np.floating] | None:
         """The active effect's next pixels, which the frame starts from. The
