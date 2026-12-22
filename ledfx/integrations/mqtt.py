@@ -49,8 +49,8 @@ WRONG_LOGIN = ("Bad user name or password", "Not authorized")
 # often. The library's own text for them is not shown: see Trouble.
 _CERTIFICATE_EXPIRED = 10
 _CERTIFICATE_NOT_YET_VALID = 9
-_CERTIFICATE_SIGNED_BY_ITSELF = (18, 19)
-_CERTIFICATE_NOT_TRUSTED = (2, 20, 21, 24, 27)
+_CERTIFICATE_SIGNED_BY_ITSELF = 18
+_CERTIFICATE_NOT_TRUSTED = (2, 19, 20, 21, 24, 27)
 _CERTIFICATE_FOR_ANOTHER_ADDRESS = (62, 64)
 
 
@@ -74,23 +74,39 @@ def _tls_context(settings: TlsSettings) -> ssl.SSLContext:
     checked, against the certificate authority in the settings or against the
     ones this computer trusts. Raises TlsSettingsError, with a sentence for
     people, when the file cannot be read as a certificate authority."""
+    # create_default_context requires a certificate and checks its host name,
+    # as a TLS client should.
     authority = settings.ca_certificate.strip()
+    if not authority:
+        return ssl.create_default_context()
+    if _is_network_or_device_path(authority):
+        raise TlsSettingsError(
+            "The certificate authority has to be a file on the computer LedFx runs on"
+        )
+    path = os.path.expanduser(authority)
     try:
-        # create_default_context requires a certificate and checks its host
-        # name, as a TLS client should.
-        return ssl.create_default_context(cafile=os.path.expanduser(authority) or None)
-    except FileNotFoundError:
+        # A pipe or a device could keep the reader waiting.
+        context = (
+            ssl.create_default_context(cafile=path) if os.path.isfile(path) else None
+        )
+    except (OSError, ValueError):  # SSLError, for what is no certificate, is an OSError
+        context = None
+    if context is None:
         raise TlsSettingsError(
-            "The certificate authority file in the settings does not exist"
-        ) from None
-    except (ssl.SSLError, ValueError):
-        raise TlsSettingsError(
-            "The certificate authority file in the settings is not a PEM certificate"
-        ) from None
-    except OSError:
-        raise TlsSettingsError(
-            "The certificate authority file in the settings cannot be read"
-        ) from None
+            "LedFx found no PEM certificate at the path of the certificate "
+            "authority in the settings"
+        )
+    # Python 3.13 and newer also refuse certificates that lack some extensions,
+    # as home-made ones often do. The signature, the dates and the host name are
+    # checked all the same.
+    context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    return context
+
+
+def _is_network_or_device_path(path: str) -> bool:
+    """Whether path names a file on another computer (//server/share/file), or
+    is one of Windows' paths of devices. Looks at the text alone."""
+    return path.replace("\\", "/").startswith(("//", "/??/"))
 
 
 def tls_failure_reason(
@@ -103,7 +119,7 @@ def tls_failure_reason(
     if not isinstance(error, ssl.SSLCertVerificationError):
         return f"{broker} did not accept TLS"
     code = getattr(error, "verify_code", None)
-    if code in _CERTIFICATE_SIGNED_BY_ITSELF:
+    if code == _CERTIFICATE_SIGNED_BY_ITSELF:
         return f"{broker} presented a certificate signed by itself"
     if code == _CERTIFICATE_EXPIRED:
         return f"{broker} presented a certificate that has expired"
@@ -151,6 +167,8 @@ class StartedClient:
         self.accepted = asyncio.Event()
         # Whether the broker accepted or refused its present connection.
         self.has_answer = False
+        # Why the latest attempt that failed did, in a sentence for people.
+        self.latest_failure: str | None = None
 
     def is_current(self) -> bool:
         """Whether nothing has been started or stopped since."""
@@ -230,6 +248,8 @@ class MqttClient:
         try:
             await asyncio.wait_for(started.accepted.wait(), PUBLISH_CONNECT_TIMEOUT)
         except TimeoutError:
+            if started.latest_failure is not None:
+                _LOGGER.warning("%s", started.latest_failure)
             if started.is_current():
                 self._stop_in_background()
             return None
@@ -410,6 +430,7 @@ class MqttClient:
     def _tell_failed(
         self, started: StartedClient, code: TroubleCode, reason: str
     ) -> None:
+        started.latest_failure = reason
         if started.hands_over_to_integration:
             self._failed(code, reason)
 

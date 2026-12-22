@@ -5,6 +5,7 @@ import os
 import socket
 import ssl
 import struct
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -217,6 +218,27 @@ async def test_a_certificate_from_an_authority_this_computer_does_not_trust(
 
 
 @both_kinds
+async def test_a_broker_that_sends_its_authority_along(
+    kind: str, tmp_path: Path
+) -> None:
+    """The authority signed itself, as every one does. The broker's certificate
+    did not."""
+    broker = await _tls_broker(
+        tmp_path, certificates.FOR_LOCALHOST + certificates.AUTHORITY
+    )
+    integration = _integration(kind, broker.port)
+    await integration.activate()
+    await _until(lambda: integration.trouble is not None)
+    assert integration.trouble is not None
+    assert integration.trouble.reason == (
+        "The MQTT broker at 127.0.0.1 presented a certificate that is not "
+        "trusted by this computer"
+    )
+    await integration.deactivate_and_wait()
+    broker.stop()
+
+
+@both_kinds
 async def test_a_certificate_for_another_address_is_not_accepted(
     kind: str, tmp_path: Path
 ) -> None:
@@ -238,22 +260,18 @@ async def test_a_certificate_for_another_address_is_not_accepted(
     broker.stop()
 
 
-@both_kinds
-@pytest.mark.parametrize(
-    ("contents", "reason"),
-    [
-        (None, "The certificate authority file in the settings does not exist"),
-        (
-            "not a certificate",
-            "The certificate authority file in the settings is not a PEM certificate",
-        ),
-    ],
+NO_CERTIFICATE_THERE = (
+    "LedFx found no PEM certificate at the path of the certificate authority "
+    "in the settings"
 )
+
+
+@both_kinds
+@pytest.mark.parametrize("contents", [None, "not a certificate"])
 async def test_an_authority_file_that_cannot_be_used_gives_up(
     kind: str,
     tmp_path: Path,
     contents: str | None,
-    reason: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     broker = await _tls_broker(tmp_path)
@@ -273,7 +291,7 @@ async def test_an_authority_file_that_cannot_be_used_gives_up(
     await _until(lambda: integration.trouble is not None)
     trouble = integration.trouble
     assert trouble is not None
-    assert trouble.reason == reason
+    assert trouble.reason == NO_CERTIFICATE_THERE
     assert trouble.code == TroubleCode.SETTINGS
     await asyncio.sleep(0.3)
     assert integration.status == Status.DISCONNECTED
@@ -281,6 +299,63 @@ async def test_an_authority_file_that_cannot_be_used_gives_up(
     assert broker.connections_seen == 0
     await integration.deactivate_and_wait()
     broker.stop()
+
+
+def _refusal(ca_certificate: str) -> str:
+    with pytest.raises(mqtt_module.TlsSettingsError) as refused:
+        mqtt_module._tls_context(mqtt_module.TlsSettings(True, ca_certificate))
+    return str(refused.value)
+
+
+def test_only_a_file_is_read(tmp_path: Path) -> None:
+    assert _refusal(str(tmp_path)) == NO_CERTIFICATE_THERE
+    if sys.platform != "win32":
+        pipe = tmp_path / "pipe.pem"
+        os.mkfifo(pipe)  # reading it would wait for somebody to write
+        assert _refusal(str(pipe)) == NO_CERTIFICATE_THERE
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        r"\\nas\share\authority.pem",
+        "//nas/share/authority.pem",
+        r"\/nas/share/authority.pem",
+        r"  /\nas\share\authority.pem",
+        r"\\?\C:\authority.pem",
+        r"\\.\pipe\authority",
+        r"\??\UNC\nas\share\authority.pem",
+    ],
+)
+def test_the_authority_is_a_file_on_ledfxs_computer(
+    path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    looked_at: list[str] = []
+    monkeypatch.setattr(os.path, "isfile", looked_at.append)
+    assert _refusal(path) == (
+        "The certificate authority has to be a file on the computer LedFx runs on"
+    )
+    assert looked_at == []
+
+
+@both_kinds
+async def test_a_home_made_authority(kind: str, tmp_path: Path) -> None:
+    """Also on Python 3.13 and newer, which ask for more by default."""
+    broker = await _tls_broker(tmp_path, certificates.SIGNED_BY_HOME_MADE)
+    authority = tmp_path / "home.pem"
+    authority.write_text(certificates.HOME_MADE_AUTHORITY, encoding="ascii")
+    integration = _integration(kind, broker.port, ca_certificate=str(authority))
+    await integration.activate()
+    await _until(lambda: integration.status == Status.CONNECTED)
+    assert integration.trouble is None
+    await integration.deactivate_and_wait()
+    broker.stop()
+
+
+def test_with_this_computers_authorities_python_decides_what_to_check() -> None:
+    context = mqtt_module._tls_context(mqtt_module.TlsSettings(True))
+    assert context.verify_flags == ssl.create_default_context().verify_flags
+    assert (context.verify_mode, context.check_hostname) == (ssl.CERT_REQUIRED, True)
 
 
 class _SlowFirstLoad:
@@ -376,6 +451,22 @@ async def test_home_assistant_cleans_up_over_tls(tmp_path: Path) -> None:
     broker.stop()
 
 
+async def test_home_assistant_says_why_it_could_not_clean_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(mqtt_module, "PUBLISH_CONNECT_TIMEOUT", 0.5)
+    broker = await _tls_broker(tmp_path, certificates.SELF_SIGNED)
+    integration = _integration("mqtt_hass", broker.port)
+    assert isinstance(integration, MQTT_HASS)
+    integration._mqtt.has_connected = True
+    await integration.on_delete()
+    assert (
+        "The MQTT broker at 127.0.0.1 presented a certificate signed by itself"
+        in caplog.text
+    )
+    broker.stop()
+
+
 async def test_home_assistant_does_not_wait_to_clean_up_without_its_authority(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -385,6 +476,4 @@ async def test_home_assistant_does_not_wait_to_clean_up_without_its_authority(
     assert isinstance(integration, MQTT_HASS)
     integration._mqtt.has_connected = True
     await integration.on_delete()
-    assert (
-        "The certificate authority file in the settings does not exist" in caplog.text
-    )
+    assert NO_CERTIFICATE_THERE in caplog.text
