@@ -994,6 +994,9 @@ class Device(BaseRegistry, Generic[OutputT]):
             self._finish_frame_sender()
         await self._supervisor.shutdown(self.OUTPUT_CLOSE_TIMEOUT_S)
 
+    def leave_anothers_light(self) -> None:
+        """See AddressLookupDevice: the others have no address to lose."""
+
     # Implemented by each device (see the class docstring).
 
     def _shutdown_begins(self) -> None:
@@ -1540,9 +1543,46 @@ class AddressLookupDevice(Device[OutputT]):
                     # The same host at a new address may be another device.
                     self._prepare_again()
                 self._destination = destination
+        if self._is_anothers_light(destination):
+            raise OutputNotReady(
+                "the light of another device has its address",
+                told="The light of another device answers at this address",
+            )
         if not self._put_off_preparing(attempt):
             await self._prepare_at_once(destination, attempt)
         return await self._connect_to(destination, attempt)
+
+    def _is_anothers_light(self, destination: IPv4Address) -> bool:
+        # One whose own light isn't known can be a second device for that one.
+        return self.hardware_id is not None and self._context.lights.is_anothers(
+            self.type, self.id, self.hardware_id, str(destination)
+        )
+
+    @final
+    @override
+    def leave_anothers_light(self) -> None:
+        """Stop sending to the address of the device's light when the light of
+        another device answers there. Loop only."""
+        with self.device_lock:
+            output, destination = self._supervisor.output, self._destination
+        if (
+            output is not None
+            and destination is not None
+            and self._is_anothers_light(destination)
+        ):
+            self._supervisor.report_lost(
+                output,
+                "the light of another device has its address",
+                told="The light of another device answers at this address",
+            )
+
+    def _has_left(self, address: str) -> bool:
+        """Whether the light at this address isn't the device's own any more. Then
+        an output closes without a word to it: another device may light it. Loop
+        only."""
+        return self._context.lights.has_left(
+            self.type, self.id, self.hardware_id, address
+        )
 
     @override
     async def _prepare_published(self, attempt: OpenAttempt) -> None:

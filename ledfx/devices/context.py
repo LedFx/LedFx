@@ -92,6 +92,21 @@ class KnownLights(Protocol):
         """The hardware_id of each other device behind the same hub. Loop only."""
         ...
 
+    def is_anothers(
+        self, type_id: str, device_id: str, hardware_id: str | None, address: str
+    ) -> bool:
+        """Whether the light that last answered a search at this address is the one of
+        another device. Only of a type that LedFx can't ask who it is
+        (Finder.only_a_search_tells). Loop only."""
+        ...
+
+    def has_left(
+        self, type_id: str, device_id: str, hardware_id: str | None, address: str
+    ) -> bool:
+        """Whether this address isn't the device's own light's any more: that is
+        elsewhere, or another device uses the address. Loop only."""
+        ...
+
 
 class _HasConfig(Protocol):
     @property

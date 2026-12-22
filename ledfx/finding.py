@@ -86,6 +86,12 @@ class Finder:
     # Settings that a device doesn't tell, so that people have to.
     ask_for: tuple[str, ...] = ()
 
+    @property
+    def only_a_search_tells(self) -> bool:
+        """Whether LedFx doesn't notice which light it is connected to, so that only
+        the answers to a search tell."""
+        return self.is_followed and self.announcement is None
+
 
 def can_be_a_device(address: str) -> bool:
     """Whether something else in this network can have this address, whatever an
