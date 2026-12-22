@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { EffectType } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
 	import { byName, isFound } from '$lib/text';
@@ -14,8 +15,10 @@
 		/** The type of an effect that is being started. */
 		starting?: string;
 		onchoose: (type: string) => void;
+		/** Comes after the running one, for the keyboard. */
+		next?: Snippet;
 	}
-	let { effects, current, starting, onchoose }: Props = $props();
+	let { effects, current, starting, onchoose, next }: Props = $props();
 
 	let search = $state('');
 	let only = $state<string>();
@@ -51,14 +54,17 @@
 			<h3 class="mb-2 text-sm text-muted-foreground">{section.category}</h3>
 			<div class="grid grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))] gap-3">
 				{#each section.effects as effect (effect.id)}
-					<PictureTile
-						name={effect.name}
-						current={effect.id === current}
-						starting={effect.id === starting}
-						onclick={() => onchoose(effect.id)}
-					>
-						<EffectPicture type={effect.id} />
-					</PictureTile>
+					<div class="relative grid">
+						<PictureTile
+							name={effect.name}
+							current={effect.id === current}
+							starting={effect.id === starting}
+							onclick={() => onchoose(effect.id)}
+						>
+							<EffectPicture type={effect.id} />
+						</PictureTile>
+						{#if effect.id === current}{@render next?.()}{/if}
+					</div>
 				{/each}
 			</div>
 		</section>

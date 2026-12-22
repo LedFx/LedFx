@@ -4,7 +4,7 @@
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from "svelte/elements";
 
 	export const buttonVariants = tv({
-		base: "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 rounded-lg border border-transparent bg-clip-padding text-sm font-medium focus-visible:ring-3 aria-invalid:ring-3 active:not-aria-[haspopup]:translate-y-px [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-all outline-none select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+		base: "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 rounded-lg border border-transparent bg-clip-padding text-sm font-medium focus-visible:ring-3 aria-invalid:ring-3 active:not-aria-[haspopup]:translate-y-px [&_svg:not([class*='size-'])]:size-4 group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-all outline-none select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 		variants: {
 			variant: {
 				default: "bg-primary text-primary-foreground hover:bg-primary/80",
@@ -50,9 +50,16 @@
 		href = undefined,
 		type = "button",
 		disabled,
+		onclick,
+		onblur,
 		children,
 		...restProps
 	}: ButtonProps = $props();
+
+	// The browser takes the focus from a button that is disabled, and a keyboard starts again at the
+	// top of the page. So one that has the focus only says that it is off, until the focus leaves it.
+	let left = $state(0);
+	const isHeld = $derived(left >= 0 && !!disabled && !!ref && ref === document.activeElement);
 </script>
 
 {#if href}
@@ -64,6 +71,8 @@
 		aria-disabled={disabled}
 		role={disabled ? "link" : undefined}
 		tabindex={disabled ? -1 : undefined}
+		{onclick}
+		{onblur}
 		{...restProps}
 	>
 		{@render children?.()}
@@ -74,7 +83,17 @@
 		data-slot="button"
 		class={cn(buttonVariants({ variant, size }), className)}
 		{type}
-		{disabled}
+		disabled={disabled && !isHeld}
+		aria-disabled={isHeld || undefined}
+		onclick={(event) => {
+			// A click on it, or Enter in a field, would submit its form.
+			if (isHeld) event.preventDefault();
+			else onclick?.(event);
+		}}
+		onblur={(event) => {
+			left++;
+			onblur?.(event);
+		}}
 		{...restProps}
 	>
 		{@render children?.()}
