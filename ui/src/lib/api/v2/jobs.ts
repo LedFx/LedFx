@@ -19,12 +19,13 @@ export function jobChanged(id: string | null): void {
 }
 
 /**
- * Starts a job and follows it. Resolves when it has ended, or the signal aborts, which also cancels
- * it. is: what this kind of job finds. tell: gets all that were found so far, again and again.
- * Throws the job's problem, and when somebody else cancelled it.
+ * Starts a job and follows it. Resolves when it has ended, or the signal aborts. That doesn't cancel
+ * the job: LedFx gives the same one to everybody who searches meanwhile, and it ends by itself.
+ * is: what this kind of job finds. tell: gets all that were found so far, again and again.
+ * Throws the job's problem, and when somebody cancelled it.
  */
 export async function runJob<Item extends Found>(
-	start: () => Promise<Job>,
+	start: (signal: AbortSignal) => Promise<Job>,
 	is: (found: Found) => found is Item,
 	tell: (found: Item[]) => void,
 	signal: AbortSignal
@@ -37,10 +38,8 @@ export async function runJob<Item extends Found>(
 		wake();
 	};
 	listeners.add(hear);
-	let job: Job | undefined;
 	try {
-		// Not stopped by the signal: without the answer there would be no job to cancel.
-		job = await start();
+		let job = await start(signal);
 		const params = { path: { job_id: job.id } };
 		while (!signal.aborted) {
 			const found: Found[] = job.result ?? [];
@@ -48,8 +47,7 @@ export async function runJob<Item extends Found>(
 			if (job.problem) throw new ApiError(job.problem.status, job.problem.detail);
 			if (job.status === 'cancelled') throw new Error(m.jobs_stopped());
 			if (job.status !== 'running') return;
-			const { id } = job;
-			const isTold = () => changed.has(id) || changed.has(null);
+			const isTold = () => changed.has(job.id) || changed.has(null);
 			if (!isTold()) {
 				await new Promise<void>((done) => {
 					const go = () => {
@@ -73,16 +71,7 @@ export async function runJob<Item extends Found>(
 		if (!signal.aborted) throw error;
 	} finally {
 		listeners.delete(hear);
-		if (signal.aborted && job) cancel(job);
 	}
-}
-
-/** So that LedFx doesn't go on searching for nobody. */
-function cancel({ id, status, can_cancel }: Job): void {
-	if (status !== 'running' || !can_cancel) return;
-	const params = { path: { job_id: id } };
-	// Nothing to tell anyone: it ends by itself soon.
-	void answer(v2.POST('/api/v2/jobs/{job_id}/cancel', { params })).catch(() => {});
 }
 
 /** Several searches at once. One that fails stops no other: each says at once why it did. */

@@ -192,21 +192,6 @@ test.describe('the search for devices', () => {
 		await expect(page.getByText('Nothing was found.')).toBeHidden();
 	});
 
-	test('leaving the page stops the searches that still run', async ({ page }) => {
-		await answerSearches(page, { lifx: { done: () => false } });
-		const stopped: string[] = [];
-		await page.route('**/api/v2/jobs/*/cancel', async (route) => {
-			stopped.push(route.request().url().split('/').at(-2)!);
-			await route.fulfill({ json: {} });
-		});
-		await page.goto('/#/add-device');
-		await page.getByRole('button', { name: 'Search' }).click();
-		await expect(page.getByRole('button', { name: 'Searching…' })).toBeDisabled();
-		await page.getByRole('link', { name: 'Devices' }).first().click();
-		// The others may not have been read to their end yet, and are stopped too.
-		await expect.poll(() => stopped).toContain('lifx');
-	});
-
 	test('OpenRGB is asked at the address that is typed', async ({ page }) => {
 		const fan = {
 			type: 'openrgb',

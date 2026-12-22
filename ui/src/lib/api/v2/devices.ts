@@ -122,7 +122,7 @@ export async function findDevices(
 	// paths are only those of this version, so the path is taken for one that takes a body.
 	const path = `/api/v2/discovery/${type}` as '/api/v2/discovery/openrgb';
 	await runJob(
-		() => answer(v2.POST(path, { body: takes as never })),
+		(signal) => answer(v2.POST(path, { body: takes as never, signal })),
 		(each): each is Item => 'type' in each && each.type === type,
 		(found) => tell(found.map(readFound)),
 		signal

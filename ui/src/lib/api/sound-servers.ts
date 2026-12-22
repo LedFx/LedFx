@@ -76,7 +76,7 @@ export async function findSoundServers(
 	signal: AbortSignal
 ): Promise<void> {
 	await runJob(
-		() => answer(v2.POST('/api/v2/discovery/sendspin')),
+		(signal) => answer(v2.POST('/api/v2/discovery/sendspin', { signal })),
 		(each): each is Announced => 'server_url' in each,
 		(found) =>
 			tell(

@@ -20,8 +20,7 @@ type Job = components['schemas']['Job'];
 const job = (
 	status: Job['status'],
 	names: string[],
-	problem: Job['problem'] = null,
-	can_cancel = true
+	problem: Job['problem'] = null
 ) =>
 	({
 		id: 'job',
@@ -29,7 +28,7 @@ const job = (
 		status,
 		result: names.map(server),
 		problem,
-		can_cancel
+		can_cancel: true
 	}) satisfies Job as never;
 
 const start = (first: never) => () => Promise.resolve(first);
@@ -39,9 +38,7 @@ const names = (tell: ReturnType<typeof vi.fn>) =>
 beforeEach(() => {
 	vi.useFakeTimers();
 	vi.mocked(v2.GET).mockReset();
-	vi.mocked(v2.POST)
-		.mockReset()
-		.mockResolvedValue(job('cancelled', []));
+	vi.mocked(v2.POST).mockReset();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -86,6 +83,8 @@ test('asks no more once the page is left', async () => {
 	await run;
 	expect(v2.GET).not.toHaveBeenCalled();
 	expect(tell).toHaveBeenCalledTimes(1);
+	// Others may wait for the same search.
+	expect(v2.POST).not.toHaveBeenCalled();
 });
 
 test('a request that leaving the page stops is no failure', async () => {
@@ -149,39 +148,6 @@ test('a notice that comes before the answer to the start is not lost', async () 
 	await vi.advanceTimersByTimeAsync(0);
 	expect(v2.GET).toHaveBeenCalledTimes(1);
 	await run;
-});
-
-const cancelled = () => vi.mocked(v2.POST).mock.calls.map((call) => call[0]);
-
-test('leaving the page cancels a search that can be', async () => {
-	const page = new AbortController();
-	const run = runJob(start(job('running', [])), isServer, vi.fn(), page.signal);
-	await vi.advanceTimersByTimeAsync(0);
-	expect(cancelled()).toEqual([]);
-	page.abort();
-	await run;
-	expect(cancelled()).toEqual(['/api/v2/jobs/{job_id}/cancel']);
-});
-
-test('also one that LedFx had not answered yet when the page was left', async () => {
-	const page = new AbortController();
-	let answer!: (first: never) => void;
-	const starting = () => new Promise<never>((done) => (answer = done));
-	const run = runJob(starting, isServer, vi.fn(), page.signal);
-	page.abort();
-	answer(job('running', []));
-	await run;
-	expect(cancelled()).toHaveLength(1);
-});
-
-test('asks nothing of a search that has ended or can’t be cancelled', async () => {
-	for (const first of [job('succeeded', []), job('running', [], null, false)]) {
-		const page = new AbortController();
-		const run = runJob(start(first), isServer, vi.fn(), page.signal);
-		page.abort();
-		await run;
-	}
-	expect(cancelled()).toEqual([]);
 });
 
 test('says that somebody else stopped it, after telling what it had found', async () => {
