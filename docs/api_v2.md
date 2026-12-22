@@ -843,6 +843,13 @@ column for each band, and then a little-endian 32-bit float for each. Its data
 starts at byte 12, so JavaScript can read it as a `Float32Array`. It comes only
 while LedFx listens to sound, which it does while an effect needs it.
 
+**The sound's level** (`subscribe_audio_level`) comes ten times a second, the
+first at once: `{"type": "audio_level", "id": 7, "level": 0.42}`. It is on the scale
+of the audio setting `min_volume` and comes below that too, so that people can set
+what counts as silence by eye. `null` means that LedFx hears nothing: no input is
+open, or it sends no sound. It comes once, and the numbers go on with the sound.
+Watching the level doesn't open the input.
+
 **The log** (`subscribe_log`) starts with the latest lines from before. Each
 `log` has one line or more, oldest first. It has what LedFx logs from the level
 `info` up, without the login and query of any URL. `missed` says how many lines
@@ -863,6 +870,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | Client message | Fields | What it does | LedFx sends later |
 |---|---|---|---|
 | `close` | - | End what the message with this id opened. | - |
+| `subscribe_audio_level` | - | Hear ten times a second how loud the sound is. | `audio_level` |
 | `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
 | `subscribe_device_preview` | `max_pixels`, `fps`, `device_id` | Watch what a device is sent. | `PreviewFrame` |
 | `subscribe_dmx` | `integration_id` | Follow the DMX that a DMX input hears. | `dmx` |
@@ -875,6 +883,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 |---|---|---|
 | `PreviewFrame` | binary | What a light shows now. |
 | `SpectrumFrame` | binary | How loud each band of the sound is now. |
+| `audio_level` | `level` | How loud the sound is that LedFx hears now. |
 | `changes` | `changes` | What changed since the last one of these, each thing once. |
 | `dmx` | `universes` | The DMX that a DMX input hears. |
 | `error` | `problem` | A message was refused, and changed nothing. The connection stays open. |

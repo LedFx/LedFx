@@ -99,6 +99,7 @@ def something_is_logged(core: MagicMock) -> None:
 # makes LedFx send everything that its handler names in ``sends``.
 CASES = {
     "close": Case({}),
+    "subscribe_audio_level": Case({}),  # LedFx answers at once
     "subscribe_changes": Case({"resources": ["virtual"]}, a_virtual_changes),
     "subscribe_device_preview": Case(
         {"device_id": IDS.matrix_device}, a_device_is_sent_to

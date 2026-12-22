@@ -6,6 +6,7 @@ type Schemas = components['schemas'];
 /** What a client can send, by its type. */
 export interface ClientMessages {
 	close: Schemas['Close'];
+	subscribe_audio_level: Schemas['SubscribeAudioLevel'];
 	subscribe_changes: Schemas['SubscribeChanges'];
 	subscribe_device_preview: Schemas['SubscribeDevicePreview'];
 	subscribe_dmx: Schemas['SubscribeDmx'];
@@ -17,6 +18,7 @@ export interface ClientMessages {
 
 /** What LedFx sends as text, by its type. */
 export interface ServerMessages {
+	audio_level: Schemas['AudioLevel'];
 	changes: Schemas['Changes'];
 	dmx: Schemas['Dmx'];
 	error: Schemas['Refused'];
@@ -26,7 +28,7 @@ export interface ServerMessages {
 	spectrum_bands: Schemas['SpectrumBands'];
 	virtual_diagnostics: Schemas['VirtualDiagnostics'];
 }
-export const SERVER_MESSAGES = ['changes', 'dmx', 'error', 'hello', 'log', 'ok', 'spectrum_bands', 'virtual_diagnostics'] as const;
+export const SERVER_MESSAGES = ['audio_level', 'changes', 'dmx', 'error', 'hello', 'log', 'ok', 'spectrum_bands', 'virtual_diagnostics'] as const;
 
 /** The first byte of what LedFx sends as bytes, by its name. */
 export const BINARY_KINDS = {
@@ -42,6 +44,7 @@ export const BINARY_LAYOUTS = {
 
 /** What comes, under the same id, after a message that opens something. */
 export const OPENS = {
+	subscribe_audio_level: ['audio_level'],
 	subscribe_changes: ['changes'],
 	subscribe_device_preview: ['PreviewFrame'],
 	subscribe_dmx: ['dmx'],

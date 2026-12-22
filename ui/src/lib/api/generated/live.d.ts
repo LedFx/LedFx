@@ -4,6 +4,25 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AudioLevel
+         * @description How loud the sound is that LedFx hears now.
+         */
+        AudioLevel: {
+            /** Id */
+            id: number;
+            /**
+             * Level
+             * @description 0 to 1, on the scale of the audio setting min_volume: 1 plus a hundredth of the level in dB, so 1 is 0 dB, as loud as an input can be, and 0.2 is -80 dB. The dB are of the average power of the latest block of sound, which is as long as 1 / sample_rate, after LedFx's filter for min_volume, which smooths it hardly at all. null when LedFx hears nothing: no input is open, or it sends no sound. null comes once, and the numbers go on with the sound
+             */
+            level: number | null;
+            /**
+             * Type
+             * @default audio_level
+             * @constant
+             */
+            type: "audio_level";
+        };
+        /**
          * Changes
          * @description What changed since the last one of these, each thing once.
          */
@@ -284,6 +303,27 @@ export interface components {
              * @constant
              */
             type: "spectrum_bands";
+        };
+        /**
+         * SubscribeAudioLevel
+         * @description Hear ten times a second how loud the sound is.
+         *
+         *     The first comes at once. It is what LedFx compares with the audio setting
+         *     min_volume, and it comes below that too, so that a client can show both on one
+         *     scale. It doesn't open the input: LedFx listens to sound while an effect needs
+         *     it.
+         */
+        SubscribeAudioLevel: {
+            /**
+             * Id
+             * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
+             */
+            id: number;
+            /**
+             * Type
+             * @constant
+             */
+            type: "subscribe_audio_level";
         };
         /**
          * SubscribeChanges
