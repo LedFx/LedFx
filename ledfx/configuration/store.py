@@ -552,8 +552,9 @@ class ConfigStore:
         """
         async with self._lock:
             previous = (self.data, self.error, self._blocked_logged, self.replaced)
-            self.data = data
+            # First: a device's thread can ask in between.
             self.replaced = True
+            self.data = data
             self.error = None
             self._blocked_logged = False
             if await self.flush():
