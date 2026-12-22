@@ -149,7 +149,7 @@ v2 websocket ──► notices ──► which part of the store is stale → re
   Only changed keys are sent (`PATCH`), because v2 refuses a whole config with an old out-of-range value in it. When a request is
   refused, the draft key goes back to the server's value and the reason shows beside the setting.
 - **Two ways to change something**, which differ only in when the change goes to LedFx:
-  - **On a button** (`Submission`): a settings form or a dialog. For what must not be half applied, such as an address and its port. A refusal shows beside each setting, or in the dialog, which stays open; a form that worked says *Saved*.
+  - **On a button** (`Submission`): a settings form or a dialog. For what must not be half applied, such as an address and its port. A refusal shows beside each setting, or in the dialog, which stays open; a form that worked says *Saved*. A reason beside a setting goes when somebody changes it, or when it is no longer needed.
   - **At once** (`Draft`): a slider, a field of an effect, a switch. It shows the new value at once, sends one request at a time, merges what changes meanwhile, and goes back to LedFx's value when refused. The reason shows beside the setting; a switch has no such place, so `QuickSwitch` passes it to a toast.
 
 - **What isn't saved** isn't lost quietly. `SaveForm` tells `src/lib/state/unsaved.ts` while it holds changes, and the router asks before a link or Back leaves them, as the browser does before the tab closes. A list that is saved whole (a playlist's scenes, a light's parts and layout) also says when LedFx has got another one meanwhile: saving replaces it.
