@@ -119,14 +119,16 @@ async def test_a_twinkly_whose_frames_cannot_be_sent_shows_offline(
 
 
 @pytest.fixture
-def twinkly(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeTwinkly]:
-    """A fake Twinkly, and requests that wait a short time for it."""
-    monkeypatch.setattr(
-        "ledfx.devices.twinkly_squares.REQUEST_TIMEOUT_S", (0.2, 0.2), raising=False
-    )
+def twinkly() -> Iterator[FakeTwinkly]:
     fake = FakeTwinkly()
     yield fake
     fake.stop()
+
+
+def give_up_soon(monkeypatch: pytest.MonkeyPatch) -> None:
+    """From now on a request waits a short time for its answer. Only for a
+    controller that hangs: on a busy machine a good answer can take longer."""
+    monkeypatch.setattr("ledfx.devices.twinkly_squares.REQUEST_TIMEOUT_S", (0.2, 0.2))
 
 
 def test_a_twinkly_that_answers_is_read_and_started(twinkly: FakeTwinkly) -> None:
@@ -137,8 +139,9 @@ def test_a_twinkly_that_answers_is_read_and_started(twinkly: FakeTwinkly) -> Non
 
 @pytest.mark.parametrize("path", ["login", "verify", "gestalt", "led/layout/full"])
 def test_reading_the_layout_gives_up_on_a_controller_that_hangs(
-    twinkly: FakeTwinkly, path: str
+    monkeypatch: pytest.MonkeyPatch, twinkly: FakeTwinkly, path: str
 ) -> None:
+    give_up_soon(monkeypatch)
     twinkly.hangs_on = {path}
     with pytest.raises(requests.Timeout):
         read_led_coordinates(twinkly.address)
@@ -146,19 +149,23 @@ def test_reading_the_layout_gives_up_on_a_controller_that_hangs(
 
 @pytest.mark.parametrize("path", ["login", "led/out/brightness", "led/mode"])
 def test_starting_real_time_gives_up_on_a_controller_that_hangs(
-    twinkly: FakeTwinkly, path: str
+    monkeypatch: pytest.MonkeyPatch, twinkly: FakeTwinkly, path: str
 ) -> None:
+    give_up_soon(monkeypatch)
     twinkly.hangs_on = {path}
     with pytest.raises(requests.Timeout):
         start_real_time(twinkly.address)
 
 
 def test_closing_gives_up_on_a_controller_that_hangs(
-    twinkly: FakeTwinkly, frame_sockets: FakeUDPClients
+    monkeypatch: pytest.MonkeyPatch,
+    twinkly: FakeTwinkly,
+    frame_sockets: FakeUDPClients,
 ) -> None:
     output = TwinklyOutput(start_real_time(twinkly.address), RGBGather((0, 1, 2, 3)))
     output.send(np.zeros((4, 3), dtype=np.uint8))
     twinkly.hangs_on = {"led/mode"}
+    give_up_soon(monkeypatch)
     with pytest.raises(requests.Timeout):
         output.close()
     [client] = frame_sockets.made
