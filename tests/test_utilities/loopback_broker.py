@@ -1,6 +1,7 @@
 """A stand-in for an MQTT broker, on this machine's loopback only."""
 
 import asyncio
+import ssl
 
 CONNECT = 1
 CONNACK = 0x20
@@ -13,17 +14,24 @@ NOT_AUTHORISED = 5
 class LoopbackBroker:
     """Answers each CONNECT, and reads whatever else a client sends."""
 
-    def __init__(self, answer: int = ACCEPTED) -> None:
+    def __init__(
+        self, answer: int = ACCEPTED, ssl_context: ssl.SSLContext | None = None
+    ) -> None:
         self._answer = answer
+        self._ssl_context = ssl_context
         self._server: asyncio.Server | None = None
         self._connections: list[asyncio.StreamWriter] = []
+        # How many clients have connected, including those since dropped.
+        self.connections_seen = 0
         # Cleared, a CONNECT waits for its answer.
         self.answers = asyncio.Event()
         self.answers.set()
         self.port = 0
 
     async def start(self) -> None:
-        self._server = await asyncio.start_server(self._serve, "127.0.0.1", 0)
+        self._server = await asyncio.start_server(
+            self._serve, "127.0.0.1", 0, ssl=self._ssl_context
+        )
         self.port = self._server.sockets[0].getsockname()[1]
 
     def stop(self) -> None:
@@ -43,6 +51,7 @@ class LoopbackBroker:
     async def _serve(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
+        self.connections_seen += 1
         self._connections.append(writer)
         try:
             while True:

@@ -12560,6 +12560,27 @@
     "title": "Password",
     "type": "string",
     "writeOnly": true
+   },
+   "tls": {
+    "default": false,
+    "description": "Connect to the MQTT broker over TLS",
+    "title": "Tls",
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The connection is encrypted, and the broker's certificate is checked.",
+     "title": "Connect over TLS",
+     "x-ledfx-leads": true
+    }
+   },
+   "ca_certificate": {
+    "default": "",
+    "description": "Path to a PEM file with the certificate authority to trust",
+    "title": "Ca Certificate",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "A PEM file with the authority that signed the broker's certificate. Leave it empty to trust the authorities this computer trusts.",
+     "title": "Certificate authority"
+    }
    }
   },
   "type": "object"
@@ -12621,6 +12642,27 @@
     "title": "Password",
     "type": "string",
     "writeOnly": true
+   },
+   "tls": {
+    "default": false,
+    "description": "Connect to the MQTT broker over TLS",
+    "title": "Tls",
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The connection is encrypted, and the broker's certificate is checked.",
+     "title": "Connect over TLS",
+     "x-ledfx-leads": true
+    }
+   },
+   "ca_certificate": {
+    "default": "",
+    "description": "Path to a PEM file with the certificate authority to trust",
+    "title": "Ca Certificate",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "A PEM file with the authority that signed the broker's certificate. Leave it empty to trust the authorities this computer trusts.",
+     "title": "Certificate authority"
+    }
    },
    "description": {
     "default": "MQTT Integration with auto-discovery",

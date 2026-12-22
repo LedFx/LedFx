@@ -1,0 +1,245 @@
+"""The MQTT integrations over TLS: both settings, both kinds (#2658)."""
+
+import asyncio
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+import paho.mqtt.client as mqtt
+import pytest
+
+import ledfx.integrations.mqtt_hass as hass_module
+from ledfx.integrations import Status
+from ledfx.integrations.mqtt import MQTT
+from ledfx.integrations.mqtt_hass import MQTT_HASS
+from ledfx.trouble import TroubleCode
+from tests.test_utilities import mqtt_certificates as certificates
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.loopback_broker import LoopbackBroker
+
+both_kinds = pytest.mark.parametrize("kind", ["mqtt", "mqtt_hass"])
+
+
+@pytest.fixture(autouse=True)
+def paho_connects_again_soon(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its own wait is a second, also when it is told to stop meanwhile."""
+
+    def wait(client: mqtt.Client) -> None:
+        time.sleep(0.1)
+
+    monkeypatch.setattr(mqtt.Client, "_reconnect_wait", wait)
+
+
+@pytest.fixture(autouse=True)
+def no_lookup_of_this_machines_address(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(hass_module, "extract_ip", lambda: "127.0.0.1")
+
+
+def _integration(
+    kind: str, port: int, *, tls: bool = True, ca_certificate: str = ""
+) -> MQTT | MQTT_HASS:
+    """One that is switched off."""
+    ledfx = fake_ledfx()
+    ledfx.loop = asyncio.get_running_loop()
+    ledfx.thread_executor = None  # the loop's own
+    ledfx.scenes.names.return_value = list[str]()  # published as JSON
+    ledfx.scenes.last_activated.return_value = None
+    settings = {
+        "ip_address": "127.0.0.1",
+        "port": port,
+        "tls": tls,
+        "ca_certificate": ca_certificate,
+    }
+    if kind == "mqtt":
+        return MQTT(ledfx, MQTT.Config(topic="ledfx", **settings), False, {})
+    return MQTT_HASS(ledfx, MQTT_HASS.Config(**settings), False, {})
+
+
+async def _until(condition: Callable[[], bool]) -> None:
+    for _ in range(500):
+        if condition():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("the condition never held")
+
+
+async def _tls_broker(
+    tmp_path: Path, certificate: str = certificates.FOR_LOCALHOST
+) -> LoopbackBroker:
+    key = (
+        certificates.SELF_SIGNED_KEY
+        if certificate == certificates.SELF_SIGNED
+        else certificates.SERVER_KEY
+    )
+    broker = LoopbackBroker(
+        ssl_context=certificates.server_context(tmp_path, certificate, key)
+    )
+    await broker.start()
+    return broker
+
+
+def test_tls_is_off_for_those_that_exist() -> None:
+    mqtt_config = MQTT.Config(topic="ledfx")
+    hass_config = MQTT_HASS.Config()
+    assert (mqtt_config.tls, mqtt_config.ca_certificate) == (False, "")
+    assert (hass_config.tls, hass_config.ca_certificate) == (False, "")
+
+
+@both_kinds
+async def test_tls_off_connects_plainly_whatever_the_authority_file_says(
+    kind: str, tmp_path: Path
+) -> None:
+    broker = LoopbackBroker()
+    await broker.start()
+    integration = _integration(
+        kind,
+        broker.port,
+        tls=False,
+        ca_certificate=str(tmp_path / "missing.pem"),
+    )
+    await integration.activate()
+    await _until(lambda: integration.status == Status.CONNECTED)
+    assert integration.trouble is None
+    await integration.deactivate_and_wait()
+    broker.stop()
+
+
+@both_kinds
+async def test_a_broker_with_its_own_certificate_authority(
+    kind: str, tmp_path: Path
+) -> None:
+    broker = await _tls_broker(tmp_path)
+    integration = _integration(
+        kind,
+        broker.port,
+        ca_certificate=str(certificates.authority_file(tmp_path)),
+    )
+    await integration.activate()
+    await _until(lambda: integration.status == Status.CONNECTED)
+    assert integration.trouble is None
+    await integration.deactivate_and_wait()
+    broker.stop()
+
+
+@both_kinds
+async def test_a_certificate_signed_by_itself_is_not_accepted(
+    kind: str, tmp_path: Path
+) -> None:
+    broker = await _tls_broker(tmp_path, certificates.SELF_SIGNED)
+    integration = _integration(kind, broker.port)
+    await integration.activate()
+    await _until(lambda: integration.trouble is not None)
+    trouble = integration.trouble
+    assert trouble is not None
+    assert trouble.reason == (
+        "The MQTT broker at 127.0.0.1 presented a certificate signed by itself"
+    )
+    assert trouble.code == TroubleCode.SETTINGS
+    assert integration.status == Status.CONNECTING
+    await integration.deactivate_and_wait()
+    broker.stop()
+
+
+@both_kinds
+async def test_a_certificate_from_an_authority_this_computer_does_not_trust(
+    kind: str, tmp_path: Path
+) -> None:
+    broker = await _tls_broker(tmp_path)
+    integration = _integration(kind, broker.port)
+    await integration.activate()
+    await _until(lambda: integration.trouble is not None)
+    trouble = integration.trouble
+    assert trouble is not None
+    assert trouble.reason == (
+        "The MQTT broker at 127.0.0.1 presented a certificate that is not "
+        "trusted by this computer"
+    )
+    assert trouble.code == TroubleCode.SETTINGS
+    await integration.deactivate_and_wait()
+    broker.stop()
+
+
+@both_kinds
+async def test_a_certificate_for_another_address_is_not_accepted(
+    kind: str, tmp_path: Path
+) -> None:
+    broker = await _tls_broker(tmp_path, certificates.FOR_ANOTHER_ADDRESS)
+    integration = _integration(
+        kind,
+        broker.port,
+        ca_certificate=str(certificates.authority_file(tmp_path)),
+    )
+    await integration.activate()
+    await _until(lambda: integration.trouble is not None)
+    trouble = integration.trouble
+    assert trouble is not None
+    assert trouble.reason == (
+        "The MQTT broker at 127.0.0.1 presented a certificate for another address"
+    )
+    assert trouble.code == TroubleCode.SETTINGS
+    await integration.deactivate_and_wait()
+    broker.stop()
+
+
+@both_kinds
+@pytest.mark.parametrize(
+    ("contents", "reason"),
+    [
+        (None, "The certificate authority file in the settings does not exist"),
+        (
+            "not a certificate",
+            "The certificate authority file in the settings is not a PEM certificate",
+        ),
+    ],
+)
+async def test_an_authority_file_that_cannot_be_used_gives_up(
+    kind: str, tmp_path: Path, contents: str | None, reason: str
+) -> None:
+    broker = await _tls_broker(tmp_path)
+    authority = tmp_path / "authority.pem"
+    if contents is not None:
+        authority.write_text(contents, encoding="ascii")
+    integration = _integration(kind, broker.port, ca_certificate=str(authority))
+    await integration.activate()
+    await _until(lambda: integration.trouble is not None)
+    trouble = integration.trouble
+    assert trouble is not None
+    assert trouble.reason == reason
+    assert trouble.code == TroubleCode.SETTINGS
+    assert integration.status == Status.DISCONNECTED
+    await asyncio.sleep(0.05)
+    assert broker.connections_seen == 0
+    await integration.deactivate_and_wait()
+    broker.stop()
+
+
+async def test_home_assistant_cleans_up_over_tls(tmp_path: Path) -> None:
+    broker = await _tls_broker(tmp_path)
+    integration = _integration(
+        "mqtt_hass",
+        broker.port,
+        ca_certificate=str(certificates.authority_file(tmp_path)),
+    )
+    assert isinstance(integration, MQTT_HASS)
+    await integration.activate()
+    await _until(lambda: integration.status == Status.CONNECTED)
+    await integration.deactivate_and_wait()
+    await integration.on_delete()
+    assert broker.connections_seen == 2
+    broker.stop()
+
+
+async def test_home_assistant_does_not_wait_to_clean_up_without_its_authority(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    integration = _integration(
+        "mqtt_hass", 1883, ca_certificate=str(tmp_path / "missing.pem")
+    )
+    assert isinstance(integration, MQTT_HASS)
+    integration._mqtt.has_connected = True
+    await integration.on_delete()
+    assert (
+        "The certificate authority file in the settings does not exist" in caplog.text
+    )

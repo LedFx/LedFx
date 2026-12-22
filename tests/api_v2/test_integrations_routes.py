@@ -132,6 +132,8 @@ async def test_an_integration(v2_client: Client) -> None:
             "ip_address": "127.0.0.1",
             "port": 1883,
             "username": "me",
+            "tls": False,
+            "ca_certificate": "",
         },
         "active": False,
         "status": "off",
@@ -275,6 +277,8 @@ async def test_add_answers_with_the_integration_switched_off(
         "port": 1883,
         "username": "",
         "password": "",
+        "tls": False,
+        "ca_certificate": "",
     }
 
 
