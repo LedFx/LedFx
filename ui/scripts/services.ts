@@ -1,0 +1,163 @@
+// Stand-ins for what integrations connect to, for tests: a broker and a QLC+ that write down what
+// they get. On loopback only.
+import { Aedes } from 'aedes';
+import { createSocket } from 'node:dgram';
+import { createServer as createHttpServer, type IncomingMessage, request } from 'node:http';
+import { createServer, type Server, type Socket } from 'node:net';
+import { WebSocketServer } from 'ws';
+
+export async function listen(server: Server) {
+	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+	const address = server.address();
+	if (!address || typeof address === 'string') throw new Error('The server has no port.');
+	const sockets = new Set<Socket>();
+	server.on('connection', (socket) => {
+		sockets.add(socket);
+		socket.on('error', () => {});
+	});
+	return {
+		port: address.port,
+		stop() {
+			for (const socket of sockets) socket.destroy();
+			server.close();
+		}
+	};
+}
+
+/** An MQTT broker that lets in whoever sends this password. */
+export async function startBroker(password: string) {
+	/** What clients published, in the order it came. */
+	const topics: string[] = [];
+	const broker = await Aedes.createBroker({
+		// Refused without an error of our own, a client is told it is not authorised.
+		authenticate: (_client, _user, sent, done) => done(null, sent?.toString() === password)
+	});
+	// Without a client it is one of the broker's own messages.
+	broker.on('publish', ({ topic }, client) => {
+		if (client) topics.push(topic);
+	});
+	const { port, stop } = await listen(createServer(broker.handle));
+	return {
+		port,
+		topics,
+		stop() {
+			stop();
+			broker.close();
+		}
+	};
+}
+
+/** QLC+'s own numbers for its kinds of widgets. */
+export const WIDGET = { BUTTON: 1, SLIDER: 2, FRAME: 4 } as const;
+
+/** QLC+'s own numbers for what a button does: on until pressed again, or only while it is held. */
+export const ACTION = { TOGGLE: 0, FLASH: 1 } as const;
+
+export const { BUTTON, SLIDER } = WIDGET;
+export const { FLASH } = ACTION;
+
+interface Widget {
+	id: number;
+	typeId: typeof WIDGET.BUTTON | typeof WIDGET.SLIDER;
+	caption: string;
+	/** Of a button. */
+	actionType?: (typeof ACTION)[keyof typeof ACTION];
+}
+
+/** QLC+ 5 with these widgets in its virtual console: this much of what version 5.3.1 answers. */
+export async function startQlc(widgets: Widget[]) {
+	/** "widget|value", in the order they came. */
+	const received: string[] = [];
+	const server = createHttpServer((request, response) => {
+		if (request.url !== '/vc.json') return void response.writeHead(404).end();
+		response.setHeader('content-type', 'application/json');
+		const page = { typeId: WIDGET.FRAME, id: -2, caption: 'Page 1', children: widgets };
+		response.end(JSON.stringify({ pages: [page] }));
+	});
+	// "ws" answers pings by itself, without which LedFx takes the connection for dead.
+	new WebSocketServer({ server }).on('connection', (socket) => {
+		socket.on('error', () => {});
+		socket.on('message', (data) => received.push(data.toString()));
+	});
+	return { ...(await listen(server)), received };
+}
+
+/**
+ * A proxy that shows a server in a folder of its own, as Home Assistant does with its apps.
+ * @param target the server's address
+ * @param folder such as "/ingress/abc"
+ */
+export async function startProxy(target: string, folder: string) {
+	const forward = ({ method, url, headers }: IncomingMessage) =>
+		url?.startsWith(`${folder}/`) &&
+		request(target + url.slice(folder.length), { method, headers }).on('error', () => {});
+	const server = createHttpServer((incoming, response) => {
+		const outgoing = forward(incoming);
+		if (!outgoing) return void response.writeHead(404).end();
+		outgoing.on('response', (answer) => {
+			response.writeHead(answer.statusCode ?? 500, answer.headers);
+			answer.pipe(response);
+		});
+		incoming.pipe(outgoing);
+	});
+	server.on('upgrade', (incoming, socket) => {
+		const outgoing = forward(incoming);
+		if (!outgoing) return void socket.destroy();
+		outgoing.on('upgrade', ({ rawHeaders }, upstream) => {
+			const lines = rawHeaders.map((text, i) => text + (i % 2 ? '\r\n' : ': ')).join('');
+			socket.write(`HTTP/1.1 101 Switching Protocols\r\n${lines}\r\n`);
+			upstream
+				.on('error', () => socket.destroy())
+				.pipe(socket)
+				.pipe(upstream);
+		});
+		outgoing.end();
+	});
+	const { port, stop } = await listen(server);
+	return { url: `http://127.0.0.1:${port}${folder}/`, stop };
+}
+
+const ARTNET_PORT = 6454;
+
+/**
+ * Where an ArtDmx packet has its fields, in bytes from its start. From "ArtDmx packet definition" in
+ * https://art-net.org.uk/downloads/art-net.pdf. The opcode is sent low byte first, the other numbers of
+ * two bytes high byte first, and the universe low byte (SubUni) before high (Net).
+ */
+const ART_DMX = {
+	id: 0,
+	opCode: 8,
+	protocolVersion: 10,
+	sequence: 12, // 0: packets aren't numbered
+	physical: 13,
+	universe: 14,
+	length: 16,
+	data: 18
+} as const;
+const ART_DMX_OPCODE = 0x5000;
+const ART_NET_VERSION = 14;
+
+/**
+ * A lighting desk that sends one universe over Art-Net to this computer, as often as a real one.
+ */
+export function startDesk(universe: number) {
+	const channels = 16;
+	const packet = Buffer.alloc(ART_DMX.data + channels);
+	packet.write('Art-Net\0', ART_DMX.id);
+	packet.writeUInt16LE(ART_DMX_OPCODE, ART_DMX.opCode);
+	packet.writeUInt16BE(ART_NET_VERSION, ART_DMX.protocolVersion);
+	packet.writeUInt16LE(universe, ART_DMX.universe);
+	packet.writeUInt16BE(channels, ART_DMX.length);
+	const socket = createSocket('udp4');
+	const timer = setInterval(() => socket.send(packet, ARTNET_PORT, '127.0.0.1'), 40);
+	return {
+		/** @param channel from 1 */
+		set(channel: number, value: number) {
+			packet[ART_DMX.data + channel - 1] = value;
+		},
+		stop() {
+			clearInterval(timer);
+			socket.close();
+		}
+	};
+}
