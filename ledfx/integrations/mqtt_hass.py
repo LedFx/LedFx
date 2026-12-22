@@ -45,6 +45,7 @@ from ledfx.events import (
 )
 from ledfx.integrations import Integration
 from ledfx.integrations.mqtt import (
+    Message,
     MqttClient,
     TlsSettings,
     TlsSettingsError,
@@ -246,9 +247,18 @@ class MQTT_HASS(Integration):
         self._subscribed.add(topic)
         client.subscribe(topic)
 
-    def _forget_state(self, client: mqtt.Client, topic: str) -> None:
-        """Take away the state that the broker keeps."""
-        client.publish(f"{self.config.topic}/{topic}", "", retain=True)
+    def _forget_state(self, topic: str) -> Message:
+        """Takes away the state that the broker keeps."""
+        return Message(f"{self.config.topic}/{topic}", "", retain=True)
+
+    def _removal_of_light(self, virtual_id: str) -> list[Message]:
+        """What takes a virtual's light out of Home Assistant."""
+        light = f"light/{virtual_id}"
+        return [
+            Message(f"{self.config.topic}/{light}/config", ""),
+            self._forget_state(f"{light}/state"),
+            self._forget_state(f"{light}/meta"),
+        ]
 
     def _publish_virtual_state(
         self, client: mqtt.Client, virtual_id: str, topic: str, state: str
@@ -259,9 +269,8 @@ class MQTT_HASS(Integration):
 
     def _remove_light(self, client: mqtt.Client, virtual_id: str) -> None:
         """Take a virtual's light out of Home Assistant."""
-        client.publish(f"{self.config.topic}/light/{virtual_id}/config", "")
-        self._forget_state(client, f"light/{virtual_id}/state")
-        self._forget_state(client, f"light/{virtual_id}/meta")
+        for message in self._removal_of_light(virtual_id):
+            client.publish(message.topic, message.payload, retain=message.retain)
         if client.is_connected():
             # Else paho dropped it all, and the next connection does it again.
             self._virtuals_with_states.discard(virtual_id)
@@ -1086,7 +1095,8 @@ class MQTT_HASS(Integration):
                 self._shown_address(),
             )
             return
-        for config_topic in (
+        removals: list[Message] = []
+        for entity in (
             "light/ledfxscene",
             "light/ledfxtransition",
             "select/ledfxaudio",
@@ -1096,12 +1106,24 @@ class MQTT_HASS(Integration):
             "sensor/ledfxpixelsensor",
             "switch/ledfxplay",
         ):
-            client.publish(f"{self.config.topic}/{config_topic}/config", json.dumps({}))
-            self._forget_state(client, f"{config_topic}/state")
+            removals.append(Message(f"{self.config.topic}/{entity}/config", "{}"))
+            removals.append(self._forget_state(f"{entity}/state"))
         virtual_ids = {virtual.id for virtual in self._ledfx.virtuals.values()}
         for virtual_id in sorted(virtual_ids | self._virtuals_with_states):
-            self._remove_light(client, virtual_id)
-        # paho sends the queued messages before its disconnect.
+            removals += self._removal_of_light(virtual_id)
+        unconfirmed = await self._mqtt.publish_confirmed(client, removals)
+        if unconfirmed:
+            prefix = f"{self.config.topic}/"
+            entities = {
+                message.topic.removeprefix(prefix).rpartition("/")[0]
+                for message in unconfirmed
+            }
+            _LOGGER.warning(
+                "The MQTT broker at %s did not confirm that these were removed "
+                "from Home Assistant, which may still show them: %s",
+                self._shown_address(),
+                ", ".join(sorted(entities)),
+            )
         await self._mqtt.stop()
 
     def _answer_after_a_wait(self, client: mqtt.Client) -> None:

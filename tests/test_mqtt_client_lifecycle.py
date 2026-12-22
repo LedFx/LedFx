@@ -4,13 +4,14 @@ one set of event listeners however often paho reconnects (#2183)."""
 import asyncio
 import threading
 from collections.abc import Callable, Iterator
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import paho.mqtt.client as mqtt
 import pytest
 from paho.mqtt.client import (
     MQTT_CLEAN_START_FIRST_ONLY,
     CallbackAPIVersion,
+    CallbackOnPublish_v2,
     CleanStartOption,
     ConnectFlags,
     DisconnectFlags,
@@ -139,7 +140,13 @@ class RecordingClient(mqtt.Client):
             kept_by_the_broker[topic] = payload
         elif retain:
             kept_by_the_broker.pop(topic, None)
-        return super().publish(topic, payload, qos, retain, properties)
+        message = super().publish(topic, payload, qos, retain, properties)
+        if qos and self.on_publish is not None:  # the broker confirms it
+            puback = PacketTypes.PUBACK
+            cast(CallbackOnPublish_v2, self.on_publish)(
+                self, None, message.mid, ReasonCode(puback), Properties(puback)
+            )
+        return message
 
     @override
     def loop_stop(self) -> MQTTErrorCode:
@@ -870,6 +877,21 @@ async def test_deleting_does_not_wait_for_a_stuck_client_to_stop(
     assert "loop_stop" not in cleanup_client.calls
     cleanup_client.stop_may_finish.set()
     await _wait_until_stopped(cleanup_client)
+
+
+async def test_a_stop_that_fails_counts_as_stopped(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(client: mqtt.Client) -> None:
+        raise OSError("no thread to stop")
+
+    owner, _ = _owner()
+    await owner.connect("192.0.2.1", 1883, "", "")
+    with monkeypatch.context() as patched:
+        patched.setattr(mqtt_module, "_disconnect_and_stop", broken)
+        assert await owner.stop()
+    assert "did not stop cleanly" in caplog.text
+    _the_only_client().loop_stop()
 
 
 async def test_stopping_closes_a_socket_paho_opened_after_the_disconnect() -> None:

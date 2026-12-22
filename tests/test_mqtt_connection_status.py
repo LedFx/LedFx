@@ -1,12 +1,16 @@
 """The status of an MQTT integration follows its connection to the broker:
-connected once the broker accepts it, connecting while paho tries again.
+connected once the broker accepts it, connecting while paho tries again. And
+what becomes of the clean-up in Home Assistant when that connection fails.
 paho's own client talks to a stand-in broker on loopback."""
 
 import asyncio
+import time
 from collections.abc import AsyncIterator, Callable
 
+import paho.mqtt.client as mqtt
 import pytest
 
+import ledfx.integrations.mqtt as mqtt_module
 import ledfx.integrations.mqtt_hass as hass_module
 from ledfx.integrations import Status
 from ledfx.integrations.mqtt import MQTT
@@ -100,4 +104,60 @@ async def test_refused_is_not_connected(
     await _until(lambda: "refused the connection" in caplog.text)
     assert integration.status == Status.CONNECTING
     await integration.deactivate_and_wait()
+    broker.stop()
+
+
+async def _delete(broker: LoopbackBroker) -> None:
+    """Delete a Home Assistant integration that has been connected."""
+    integration = _integration("mqtt_hass", broker)
+    await integration.activate()
+    await _until_status(integration, Status.CONNECTED)
+    await integration.deactivate_and_wait()
+    broker.published_topics.clear()
+    await integration.on_delete()
+
+
+async def test_a_clean_up_that_the_broker_confirms(
+    broker: LoopbackBroker, caplog: pytest.LogCaptureFixture
+) -> None:
+    await _delete(broker)
+    assert "homeassistant/switch/ledfxplay/config" in broker.published_topics
+    assert "did not confirm" not in caplog.text
+
+
+async def test_a_clean_up_that_the_broker_does_not_confirm_names_what_is_left(
+    broker: LoopbackBroker,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(mqtt_module, "CONFIRM_TIMEOUT", 0.3)
+    broker.confirms = False
+    await _delete(broker)
+    assert (
+        "The MQTT broker at 127.0.0.1 did not confirm that these were removed from "
+        "Home Assistant, which may still show them: light/ledfxscene, "
+        "light/ledfxtransition, number/ledfxtransitiontime, "
+    ) in caplog.text
+
+
+async def test_a_clean_up_is_sent_again_after_a_lost_connection(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The broker accepts it, and is gone before the messages arrive."""
+
+    def wait(client: mqtt.Client) -> None:
+        time.sleep(0.1)  # paho's own wait is a second
+
+    monkeypatch.setattr(mqtt.Client, "_reconnect_wait", wait)
+    broker = LoopbackBroker()
+    await broker.start()
+    integration = _integration("mqtt_hass", broker)
+    assert isinstance(integration, MQTT_HASS)
+    integration._mqtt.has_connected = True
+    broker.drops_at_message = 1
+    await integration.on_delete()
+    assert broker.connections_seen == 2
+    assert "homeassistant/light/ledfxscene/config" in broker.published_topics
+    assert "homeassistant/switch/ledfxplay/state" in broker.published_topics
+    assert "did not confirm" not in caplog.text
     broker.stop()

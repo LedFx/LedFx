@@ -2,9 +2,9 @@ import asyncio
 import logging
 import os
 import ssl
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, NamedTuple
 
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import MQTTErrorCode
@@ -40,6 +40,9 @@ _LOGGER = logging.getLogger(__name__)
 
 # Seconds that connect_to_publish takes at most, until the broker accepts it.
 PUBLISH_CONNECT_TIMEOUT = 5
+
+# Seconds that publish_confirmed waits for the broker to confirm its messages.
+CONFIRM_TIMEOUT = 5
 
 # paho's names for a broker's answer to a wrong user name or password.
 WRONG_LOGIN = ("Bad user name or password", "Not authorized")
@@ -148,6 +151,13 @@ def tls_failure_reason(shown_host: str, error: TlsFailure, own_authority: bool) 
         )
         return f"{broker} presented a certificate that is not trusted by {trusted_by}"
     return f"LedFx did not accept the certificate presented by the MQTT broker at {shown_host}"
+
+
+class Message(NamedTuple):
+    topic: str
+    payload: str
+    # Whether the broker keeps it, for those who subscribe later.
+    retain: bool = False
 
 
 class StartedClient:
@@ -279,6 +289,36 @@ class MqttClient:
         if not started.is_current():
             return None
         return started.client
+
+    async def publish_confirmed(
+        self, client: mqtt.Client, messages: Iterable[Message]
+    ) -> list[Message]:
+        """Loop only: publish messages, and wait until the broker has confirmed
+        them all, for CONFIRM_TIMEOUT seconds at most. Returns those that it has
+        not. paho sends them again when it loses its connection meanwhile and
+        gets another."""
+        confirmed: set[int] = set()
+
+        def on_publish(
+            client: mqtt.Client,
+            userdata: object,
+            message_id: int,
+            reason_code: ReasonCode,
+            properties: Properties,
+        ) -> None:
+            confirmed.add(message_id)  # on paho's thread
+
+        client.on_publish = on_publish
+        sent = {
+            client.publish(
+                message.topic, message.payload, 1, message.retain
+            ).mid: message
+            for message in messages
+        }
+        give_up_at = self._loop.time() + CONFIRM_TIMEOUT
+        while not confirmed.issuperset(sent) and self._loop.time() < give_up_at:
+            await asyncio.sleep(0.02)
+        return [message for mid, message in sent.items() if mid not in confirmed]
 
     async def _start(
         self,

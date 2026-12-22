@@ -5,6 +5,7 @@ import ssl
 
 CONNECT = 1
 PUBLISH = 3
+PUBACK = 0x40
 CONNACK = 0x20
 ACCEPTED = 0
 SERVER_UNAVAILABLE = 3
@@ -26,6 +27,10 @@ class LoopbackBroker:
         self.connections_seen = 0
         # The topics of the PUBLISH packets clients have sent, in order.
         self.published_topics: list[str] = []
+        # Whether it confirms messages sent with QoS 1.
+        self.confirms = True
+        # How many clients it drops at their first message, before it confirms.
+        self.drops_at_message = 0
         # Cleared, a CONNECT waits for its answer.
         self.answers = asyncio.Event()
         self.answers.set()
@@ -58,16 +63,24 @@ class LoopbackBroker:
         self._connections.append(writer)
         try:
             while True:
-                kind, body = await _read_packet(reader)
+                first, body = await _read_packet(reader)
+                kind, qos = first >> 4, (first >> 1) & 3
                 if kind == CONNECT:
                     await self.answers.wait()
                     writer.write(bytes([CONNACK, 2, 0, self._answer]))
                     await writer.drain()
                 elif kind == PUBLISH:
+                    if self.drops_at_message > 0:
+                        self.drops_at_message -= 1
+                        break
                     topic_length = int.from_bytes(body[:2], "big")
                     self.published_topics.append(
                         body[2 : 2 + topic_length].decode("utf-8", "replace")
                     )
+                    if qos and self.confirms:
+                        message_id = body[2 + topic_length : 4 + topic_length]
+                        writer.write(bytes([PUBACK, 2]) + message_id)
+                        await writer.drain()
         except (asyncio.IncompleteReadError, ConnectionError):
             pass  # the client or the test closed the connection
         finally:
@@ -75,7 +88,7 @@ class LoopbackBroker:
 
 
 async def _read_packet(reader: asyncio.StreamReader) -> tuple[int, bytes]:
-    """Read one packet, and return its type and what follows its length."""
+    """Read one packet, and return its first byte and what follows its length."""
     [first] = await reader.readexactly(1)
     length, shift = 0, 0
     while True:
@@ -84,4 +97,4 @@ async def _read_packet(reader: asyncio.StreamReader) -> tuple[int, bytes]:
         shift += 7
         if not part & 0x80:
             break
-    return first >> 4, await reader.readexactly(length)
+    return first, await reader.readexactly(length)
