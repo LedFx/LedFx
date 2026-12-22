@@ -129,6 +129,9 @@ class ConnectionlessOutput(Generic[FrameSenderT]):
         if failing_before_lost is None:
             failing_before_lost = FAILING_BEFORE_LOST_S
         self._failing_before_lost = failing_before_lost
+        # How many frames it was given, whether they arrived or not
+        # (SessionWatch).
+        self.frames_sent = 0
         # Whether the peer was reported unreachable, and not reachable
         # since.
         self.failing = False
@@ -147,6 +150,7 @@ class ConnectionlessOutput(Generic[FrameSenderT]):
         self._last_frame_sent: NDArray[np.generic] | None = None
 
     def send(self, frame: NDArray[np.generic]) -> None:
+        self.frames_sent += 1
         try:
             self.sender.send(frame)
         except OSError as error:
@@ -210,6 +214,9 @@ class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[FrameSenderT]]):
     config that fails it opens nothing (OutputUnsupported) until it
     changes.
     """
+
+    # A UDP send never waits.
+    SENDS_CAN_WAIT = False
 
     def _validate_configuration(self) -> None:
         """Raise ValueError if the config cannot build a sender. Called

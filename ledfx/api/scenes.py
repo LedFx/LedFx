@@ -6,9 +6,9 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
+from ledfx.api.presets import v1_category
 from ledfx.configuration.models import Scene
-from ledfx.configuration.presets import find_matching_preset
-from ledfx.presets import ledfx_presets
+from ledfx.effects import Effect
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -19,24 +19,32 @@ _LOGGER = logging.getLogger(__name__)
 MAX_SCENE_DELAY = 86400
 
 
+def plain_scene(ledfx: "LedFxCore", scene: Scene) -> Scene:
+    """scene as v1 shows it: with the value of each saved colour and gradient."""
+    virtuals = {
+        virtual_id: effect.model_copy(
+            update={"config": ledfx.palette.plain_settings(effect.type, effect.config)}
+        )
+        if effect.type is not None and effect.config
+        else effect
+        for virtual_id, effect in scene.virtuals.items()
+    }
+    return scene.model_copy(update={"virtuals": virtuals})
+
+
 def scene_payload(ledfx: "LedFxCore", scene_id: str, scene: Scene) -> dict[str, object]:
     """A scene as the API shows it: active state and matched presets added."""
-    payload = scene.model_dump()
+    shown = plain_scene(ledfx, scene)
+    payload = shown.model_dump()
     payload["active"] = ledfx.scenes.is_active(scene_id)
     virtuals_with_presets = {}
-    for virtual_id, effect_data in scene.virtuals.items():
+    for virtual_id, effect_data in shown.virtuals.items():
         virtual_payload = effect_data.model_dump()
         if effect_data.type is not None and effect_data.config:
-            preset_id, category = find_matching_preset(
-                ledfx_presets,
-                ledfx.config.user_presets,
-                ledfx.effects,
-                effect_data.type,
-                effect_data.config,
-            )
-            if preset_id:
-                virtual_payload["preset"] = preset_id
-                virtual_payload["preset_category"] = category
+            preset = ledfx.presets.matching(effect_data.type, effect_data.config)
+            if preset is not None:
+                virtual_payload["preset"] = preset.id
+                virtual_payload["preset_category"] = v1_category(preset)
         virtuals_with_presets[virtual_id] = virtual_payload
     payload["virtuals"] = virtuals_with_presets
     return payload
@@ -55,8 +63,10 @@ class ScenesEndpoint(RestEndpoint):
             web.Response: The response containing the scenes.
         """
         scenes_with_state = {
-            scene_id: scene_payload(self._ledfx, scene_id, scene)
-            for scene_id, scene in self._ledfx.config.scenes.items()
+            scene_id: scene_payload(
+                self._ledfx, scene_id, self._ledfx.scenes.get_or_raise(scene_id)
+            )
+            for scene_id in self._ledfx.scenes.ids()
         }
 
         response = {
@@ -280,7 +290,9 @@ class ScenesEndpoint(RestEndpoint):
                     if "type" in virtual_data:
                         virtual_config["type"] = virtual_data["type"]
                     if "config" in virtual_data:
-                        virtual_config["config"] = virtual_data["config"]
+                        virtual_config["config"] = self._with_ids_kept(
+                            scene_id, virtualid, virtual_data
+                        )
 
                     # Copy preset if present (for activate action with preset)
                     # Only save preset if type is also present (preset requires type)
@@ -310,6 +322,28 @@ class ScenesEndpoint(RestEndpoint):
 
         response = {
             "status": "success",
-            "scene": {"id": scene_id, "config": scene},
+            "scene": {"id": scene_id, "config": plain_scene(self._ledfx, scene)},
         }
         return await self.bare_request_success(response)
+
+    def _with_ids_kept(
+        self, scene_id: str | None, virtual_id: str, sent: dict[str, object]
+    ) -> object:
+        """The settings a client sent for a virtual. One that has the value of
+        the saved colour or gradient it had before stays linked to that: before
+        in this scene, or for a new entry in the effect that runs."""
+        config = sent["config"]
+        if not isinstance(config, dict):
+            return config
+        scene = self._ledfx.scenes.get(scene_id) if scene_id else None
+        before = scene.virtuals.get(virtual_id) if scene is not None else None
+        virtual = self._ledfx.virtuals.get(virtual_id)
+        effect_type, stored = None, dict[str, object]()
+        if before is not None:
+            effect_type, stored = before.type, before.config or {}
+        elif virtual is not None and isinstance(virtual.active_effect, Effect):
+            effect_type = virtual.active_effect.type
+            stored = virtual.active_effect.stored_config.as_dict()
+        if effect_type != sent.get("type"):
+            return config
+        return self._ledfx.palette.with_ids_kept(stored, config)

@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
@@ -114,6 +115,7 @@ async def test_second_stop_does_not_shut_down_again() -> None:
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
+    core.asset_work = MagicMock(spec=AssetWork)
     core.exit_code = None
     core.config_store = MagicMock()
     core.log_queue = MagicMock(spec=LogQueue)

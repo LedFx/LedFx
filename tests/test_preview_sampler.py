@@ -1,5 +1,6 @@
 """The preview sampler keeps the newest frame per source and encodes on a tick."""
 
+import asyncio
 import base64
 import threading
 from types import SimpleNamespace
@@ -145,6 +146,29 @@ def test_geometry_and_boost_match_main_math():
     assert received[1].pixels == expected.astype(np.uint8).T.tolist()
 
 
+@pytest.mark.parametrize(
+    ("rows", "count", "maxlen", "shape"),
+    [
+        (200, 100, 81, (64, 1)),  # more rows than pixels, and too large
+        (200, 50, 81, (50, 1)),  # more rows than pixels
+        (9, 10, 5, (6, 1)),  # less than one pixel wide once it is made smaller
+        (2, 60, 5, (1, 8)),  # less than one pixel high
+    ],
+)
+def test_a_light_of_an_odd_shape_is_shown(
+    rows: int, count: int, maxlen: int, shape: tuple[int, int]
+) -> None:
+    sampler, host = make_sampler(visualisation_maxlen=maxlen)
+    received, _ = listen(host)
+
+    sampler.submit(False, "light", np.full((count, 3), 7.0), rows)
+    host.loop.run_ready()
+
+    [event] = received
+    assert event.shape == shape
+    assert decoded(event) == bytes([7]) * (3 * shape[0] * shape[1])
+
+
 def test_interest_removed_releases_pending_at_next_tick():
     sampler, host = make_sampler()
     received, dispose = listen(host)
@@ -201,9 +225,8 @@ def test_failing_source_does_not_starve_others_and_logs_once_a_second(
     received, _ = listen(host)
     caplog.set_level("ERROR", logger="ledfx.preview")
 
-    # More rows than pixels, over visualisation_maxlen: shape_to_fit_len divides by zero.
     for _ in range(120):
-        sampler.submit(False, "bad", np.zeros((100, 3)), 200)
+        sampler.submit(False, "bad", np.zeros((100, 2)), 1)  # no blue
         sampler.submit(False, "good", np.zeros((10, 3)), 1)
         host.loop.advance(1 / 60)
 
@@ -212,3 +235,15 @@ def test_failing_source_does_not_starve_others_and_logs_once_a_second(
     errors = [r for r in caplog.records if r.name == "ledfx.preview"]
     assert 2 <= len(errors) <= 3
     assert all(r.exc_info for r in errors)
+
+
+def test_a_frame_after_the_loop_closed_is_dropped() -> None:
+    """A driver's thread can outlive LedFx's stop."""
+    sampler, host = make_sampler()
+    received, _ = listen(host)
+    host.loop = asyncio.new_event_loop()
+    host.loop.close()
+
+    sampler.submit(False, "strip", np.zeros((10, 3)), 1)
+
+    assert received == []

@@ -98,3 +98,28 @@ def test_an_acquire_racing_the_last_release_gets_an_open_counted_socket() -> Non
             assert second.shared.users == 1 and is_open(second)
             second.release()
             assert not is_open(second)
+
+
+def test_waiting_for_a_reply_never_makes_a_send_wait() -> None:
+    """Frames go through the same socket meanwhile."""
+    lease = SharedUdpSocket.acquire(free_udp_port())
+    try:
+        with pytest.raises(TimeoutError):
+            lease.recvfrom(timeout=0.01)
+        assert lease.shared.socket.gettimeout() == 0
+    finally:
+        lease.release()
+
+
+def test_a_reply_that_comes_in_time_is_received() -> None:
+    port = free_udp_port()
+    lease = SharedUdpSocket.acquire(port)
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as device:
+            device.bind(("127.0.0.1", 0))
+            timer = threading.Timer(0.05, device.sendto, (b"on", ("127.0.0.1", port)))
+            timer.start()
+            assert lease.recvfrom(timeout=5) == (b"on", device.getsockname())
+            timer.join()
+    finally:
+        lease.release()

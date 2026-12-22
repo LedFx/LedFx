@@ -47,7 +47,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}, \"active\": true}}}"
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}, \"active\": false}}}"
   },
   {
     "request": [

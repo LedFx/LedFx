@@ -4,17 +4,20 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
+from ledfx.api.presets import v1_builtin_presets
+from ledfx.api.utils import resolve_audio_config
+from ledfx.configuration.half_emoji import json_dump
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import (
     RESTART_FIELDS,
     AudioConfig,
     LedFxConfig,
-    validate_dict,
 )
+from ledfx.configuration.schema import V2_ONLY_SETTINGS
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION
 from ledfx.errors import Invalid
-from ledfx.presets import ledfx_presets
-from ledfx.settings import RESTART_EXIT_CODE, ConfigNotWritten, MigrationFailed
+from ledfx.power import RESTART_EXIT_CODE
+from ledfx.settings import ConfigNotWritten, MigrationFailed
 
 RUNTIME_KEYS = ("hosts", "ledfx_presets", "configuration_version", "schema_version")
 CONFIG_KEYS = frozenset(LedFxConfig.model_fields) | frozenset(RUNTIME_KEYS)
@@ -29,7 +32,7 @@ class ConfigEndpoint(RestEndpoint):
         if key == "hosts":
             return self._ledfx.hosts
         if key == "ledfx_presets":
-            return ledfx_presets
+            return v1_builtin_presets(self._ledfx)
         if key == "schema_version":
             # An exported config names its schema, so that an older release
             # refuses to import it.
@@ -51,9 +54,13 @@ class ConfigEndpoint(RestEndpoint):
             keys &= CONFIG_KEYS
         if not keys:
             keys = set(CONFIG_KEYS)
-        dumped = self._ledfx.config.model_dump(mode="json")
+        config = self._ledfx.config
+        dumped = json_dump(config)
         # GET has always shown the resolved audio device (the old schema resolved it).
-        dumped["audio"] = validate_dict(AudioConfig, dumped["audio"], runtime=True)
+        audio = resolve_audio_config(AudioConfig, json_dump(config.audio))
+        dumped["audio"] = {
+            name: value for name, value in audio.items() if name not in V2_ONLY_SETTINGS
+        }
         response = {
             key: (self._runtime_value(key) if key in RUNTIME_KEYS else dumped[key])
             for key in keys
@@ -77,7 +84,7 @@ class ConfigEndpoint(RestEndpoint):
         except JSONDecodeError:
             return await self.json_decode_error()
         try:
-            await self._ledfx.settings.import_config(raw)
+            await self._ledfx.settings.import_config(raw, take_access_settings=True)
         except MigrationFailed as e:
             return await self.internal_error(
                 f"Failed to migrate import config to the new standard: {e.__cause__}",

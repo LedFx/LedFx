@@ -12,22 +12,33 @@ All three are independent — you can enable any combination of them.
 
 ## Sources
 
-Now Playing receives track information from **providers**. Two are currently built in:
+Now Playing receives track information from **providers**. Three are currently built in:
 
 | Provider | Platform | Setup required |
 |---|---|---|
 | **Sendspin** | Any | Yes — see [Sendspin](/settings/sendspin.md) |
-| [**SMTC**](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager?utm_source=chatgpt.com) | Windows only | None — starts automatically |
+| [**SMTC**](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessionmanager?utm_source=chatgpt.com) | Windows only | Turn on Now Playing |
+| [**MPRIS**](https://specifications.freedesktop.org/mpris-spec/latest/) | Linux only | Turn on Now Playing |
+
+### The Now Playing switch
+
+SMTC and MPRIS tell LedFx what the media players on this computer play. That is
+off until you turn on **Now Playing** in the settings (`now_playing_enabled`),
+because the artist and title are sent to MusicBrainz to find a cover, and the
+cover is stored in the assets. Turning it off again clears the track and
+deletes the stored cover.
+
+The switch covers these two only. A Sendspin server that you added sets the
+current track and its cover also when the switch is off.
 
 When Sendspin is the active audio source, it will be the active now-playing provider exclusively. Noting that any local audio on the host machine may be completely unrelated to the sendspin source.
 
-Otherwise, SMTC for windows ( and future providers ) will be the active now-playing provider, providing metadata for whatever the platform reports as the currently playing media (Spotify, browsers, media players, etc.) on the host machine.
+Otherwise, SMTC or MPRIS will be the active now-playing provider, providing metadata for whatever the platform reports as the currently playing media (Spotify, browsers, media players, etc.) on the host machine.
 
-Other platform implementations for Linux and Mac will be implemented in due course.
+LedFx requests album covers directly from Sendspin's artwork channel. If a
+cover does not arrive, LedFx can also fetch the artwork URL in the metadata.
 
-Sendspin will provide album art references for the playing track.
-
-Providers such as SMTC can provide poorly matched video thumbnails, therefore for the platform providers, the track metadata is normalised to remove common cruft ( such as HD Official Video ) and submitted to [MusicBrainz](https://musicbrainz.org/) / [Cover Art Archive](https://coverartarchive.org/) to resolve the album artwork.
+On Windows, LedFx shows the cover that the player supplies. A browser can supply the wide thumbnail of a video instead, which LedFx does not show. For that case, for a player without a cover, and on Linux, the track metadata is normalised to remove common cruft ( such as HD Official Video ) and submitted to [MusicBrainz](https://musicbrainz.org/) / [Cover Art Archive](https://coverartarchive.org/) to resolve the album artwork.
 
 Simple scoring algorithms are used to attempt to select the most relevant album art, avoiding "best of" and various music music anthologies. It is a relatively weak implementation that we will improve over time.
 
@@ -60,6 +71,12 @@ When enabled, LedFx extracts a color palette from the current track's album artw
 | **Virtuals** | Which virtuals to update. Leave empty to apply to all virtuals. This is a drop-down multi-picker, all available virtuals will be listed, and the user can toggle each on / off as part of the selected set|
 
 The gradient is re-applied each time album artwork changes. If no artwork is available for a track, the gradient is left unchanged.
+
+Effects with a gradient have a **Gradient Source** setting, saved per effect
+on each virtual. `auto` (the default) follows the global settings above.
+`manual` ignores album artwork. `album` follows the current artwork even
+when global updates are off, and uses the saved manual gradient when no
+artwork is available.
 
 ---
 

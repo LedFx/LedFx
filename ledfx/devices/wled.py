@@ -1,3 +1,4 @@
+import json
 import logging
 import math
 import os
@@ -7,13 +8,13 @@ from ipaddress import IPv4Address
 from typing import Annotated, Literal, assert_never
 
 from ledfx_senders import DDPSender, UDPRealtimeSender
-from pydantic import Field
+from pydantic import Field, JsonValue, StrictInt, TypeAdapter, ValidationError
 from pydantic.json_schema import SkipJsonSchema
-from typing_extensions import override
+from typing_extensions import TypedDict, override
 
 from ledfx.configuration.fields import OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice, Preparation, SubVirtual
+from ledfx.devices import MatrixShape, NetworkedDevice, Preparation, SubVirtual
 from ledfx.devices.addresses import address_text
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.ddp import DDPDevice, check_ddp_config, ddp_sender
@@ -36,10 +37,37 @@ from ledfx.devices.udp import (
     check_udp_realtime_config,
     udp_realtime_sender,
 )
-from ledfx.events import DeviceGeometryChangedEvent
-from ledfx.utils import WLED
+from ledfx.errors import RefusedConfig
+from ledfx.events import DeviceGeometryChangedEvent, DevicesUpdatedEvent
+from ledfx.utils import WLED, WLEDNoAnswer, WLEDRefused
 
 _LOGGER = logging.getLogger(__name__)
+# Statuses at WLED's JSON API that mean another server: WLED has no
+# login there, and every version LedFx can use has /json/info.
+NOT_WLED_STATUSES = {401, 404}
+
+
+class WLEDMatrix(TypedDict):
+    """The matrix in WLED's json/info "leds", from WLED 0.14 on, when its
+    LEDs are set up as one: columns and rows. It spans all of its panels,
+    with the gaps between them."""
+
+    w: Annotated[StrictInt, Field(ge=1)]
+    h: Annotated[StrictInt, Field(ge=1)]
+
+
+WLED_MATRIX = TypeAdapter(WLEDMatrix)
+
+
+def reported_matrix(leds: dict[str, JsonValue]) -> MatrixShape | None:
+    """The matrix that WLED's json/info "leds" names, or None if it names
+    none, or one that can't be."""
+    try:
+        matrix = WLED_MATRIX.validate_python(leds.get("matrix"))
+    except ValidationError:
+        return None
+    return MatrixShape(rows=matrix["h"], columns=matrix["w"])
+
 
 # Seconds between probes of a WLED device while it streams: one that was
 # given a new LED count is refitted, and one whose HTTP API stops
@@ -239,6 +267,8 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     through the UDP realtime, DDP or E1.31 sender for that mode.
     """
 
+    NAME = "WLED"
+
     class Config(NetworkedDevice.Config):
         sync_mode: Annotated[SyncModeName, OutputSetting()] = Field(
             "DDP",
@@ -272,6 +302,8 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
         self.sync_modes = SyncModes()
+        # The matrix it reported at its last probe, if any.
+        self._matrix_shape: MatrixShape | None = None
 
     @property
     def wled(self) -> WLED:
@@ -289,6 +321,12 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     @override
     def pixel_count(self) -> int:
         return self.config.led_count()
+
+    @property
+    @override
+    def matrix_shape(self) -> MatrixShape | None:
+        with self.device_lock:
+            return self._matrix_shape
 
     @override
     def _output_setting_names(self) -> frozenset[str]:
@@ -320,36 +358,61 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     async def _prepare_at(
         self, destination: IPv4Address, preparation: Preparation
     ) -> None:
-        """Read the LED count and colour mode from the device, and store
-        them: a new LED count reopens the output, and refits the virtuals
-        on the device. Raises OutputNotReady if the device does not answer,
-        or the preparation went stale meanwhile: the probe runs again,
-        before the next connect, or behind the output (see
+        """Read the LED count, colour mode and matrix from the device, and
+        store them: a new LED count reopens the output, and refits the
+        virtuals on the device. Raises OutputNotReady if the device does
+        not answer, or the preparation went stale meanwhile: the probe runs
+        again, before the next connect, or behind the output (see
         _can_connect_before_preparing)."""
         wled = WLED(address_text(destination))
         try:
             wled_config = await wled.get_config()
             led_count = wled_config["leds"]["count"]
             rgbw = wled_config["leds"]["rgbw"]
-        except (ValueError, KeyError, TypeError) as error:
-            # WLED._wled_request reports a failed request as ValueError; a
-            # reply without the LED info is a KeyError, and one of the
-            # wrong shape a TypeError. Not ready, not a bug: the probe is
-            # retried with backoff.
+            matrix_shape = reported_matrix(wled_config["leds"])
+        # None of these is a bug: the probe is retried with backoff.
+        except WLEDNoAnswer as error:
             raise OutputNotReady(f"probing it failed: {error}") from error
+        except WLEDRefused as error:
+            if error.status in NOT_WLED_STATUSES:
+                told = "What answers at this address is not a WLED"
+            else:
+                told = "The WLED refused LedFx's request"
+            raise OutputNotReady(f"probing it failed: {error}", told=told) from error
+        except (RefusedConfig, json.JSONDecodeError) as error:
+            # JSON without a brand, or no JSON at all: a router's page, say.
+            raise OutputNotReady(
+                f"probing it failed: {error}",
+                told="What answers at this address is not a WLED",
+            ) from error
+        except (ValueError, KeyError, TypeError) as error:
+            # JSON without the LED info (KeyError), or of the wrong shape
+            # (TypeError).
+            raise OutputNotReady(
+                f"probing it failed: {error}",
+                told="LedFx could not read the WLED's answer",
+            ) from error
         if type(led_count) is not int or led_count < 1:
             # A device still starting up can report no LEDs. Keep the
             # stored count, and probe again with backoff.
-            raise OutputNotReady(f"probing it failed: it reported {led_count!r} LEDs")
+            raise OutputNotReady(
+                f"probing it failed: it reported {led_count!r} LEDs",
+                told="The WLED reports no LEDs",
+            )
         with self.device_lock:
             if not preparation.is_current():
                 raise OutputNotReady("superseded while probing")
             led_count_changed = led_count != self.config.pixel_count
             # Not the firmware name: the stored name is the user's choice.
             self._set_config_values(pixel_count=led_count, rgbw_led=rgbw)
+            # Not given to its own virtual: its rows are the user's choice.
+            matrix_changed = matrix_shape != self._matrix_shape
+            self._matrix_shape = matrix_shape
         if led_count_changed:
             # Outside device_lock: the virtuals take their own locks.
             self._context.events.fire_event(DeviceGeometryChangedEvent(self.id))
+        if matrix_changed:
+            self._context.events.fire_event(DevicesUpdatedEvent(self.id))
 
     @override
     def _probe_period(self) -> float | None:

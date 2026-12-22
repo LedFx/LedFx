@@ -13,12 +13,12 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.models import PatternPart
 from ledfx.devices import Device, DeviceManager
 from ledfx.effects import EffectRegistry
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, LedFxShutdownEvent
-from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
@@ -40,7 +40,6 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     # The order LedFxCore.async_start builds them in.
     ledfx.devices = DeviceManager(ledfx, context_of_core(ledfx))
     ledfx.effects = EffectRegistry(ledfx)
-    ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
     ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     yield ledfx
     stop_virtuals(ledfx)
@@ -139,6 +138,23 @@ async def test_the_last_frame_is_black_while_calibrating(
     assert frames and not frames[-1].any(), "calibration replaced the black frame"
 
 
+async def test_the_last_frame_is_black_during_a_test_pattern(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core.loop = asyncio.get_running_loop()
+    core.thread_executor = None  # the loop's own
+    device, frames = recording_device(core, monkeypatch)
+    red_strip(core)
+    white = PatternPart(0, 9, "#ffffff")
+    await core.devices.show_pattern(DeviceIdStr("strip"), [white], 60)
+
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    assert frames and not frames[-1].any(), "the pattern replaced the black frame"
+    assert not device.is_active()
+
+
 async def test_the_last_frame_is_black_during_a_flash(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -191,4 +207,35 @@ async def test_shutdown_ends_a_temporary_effect_then_sends_black(
     assert virtual.entry is not None and virtual.entry.effect is not None
     assert virtual.entry.effect.type == "singleColor"
     assert frames and not frames[-1].any(), "the last frame sent was not black"
+    assert not virtual.active
+
+
+async def test_a_temporary_effect_that_fails_to_end_does_not_keep_the_lights_on(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core.loop = asyncio.get_running_loop()
+    _, frames = recording_device(core, monkeypatch)
+    virtual = red_strip(core)
+    monkeypatch.setattr(
+        core.virtuals, "fire_all_fallbacks", MagicMock(side_effect=KeyError("strip"))
+    )
+
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    assert frames and not frames[-1].any()
+    assert not virtual.active
+
+
+async def test_a_virtual_cannot_be_activated_once_ledfx_stops(
+    core: MagicMock,
+) -> None:
+    core.loop = asyncio.get_running_loop()
+    virtual = red_strip(core)
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    with pytest.raises(RuntimeError, match="LedFx is stopping"):
+        virtual.activate()
+
     assert not virtual.active

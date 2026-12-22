@@ -23,6 +23,8 @@ _LOGGER = logging.getLogger(__name__)
 class ArtNetDevice(NativePacketDevice[ArtNetSender]):
     """Art-Net output with immutable native layout and nonblocking flush ownership."""
 
+    NAME = "Art-Net"
+
     class Config(NativePacketDevice.Config):
         pixel_count: Annotated[int, OutputSetting()] = Field(
             1,

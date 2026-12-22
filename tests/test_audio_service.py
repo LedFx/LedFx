@@ -215,6 +215,35 @@ def test_select_device_without_a_source_stores_the_device_for_the_next_one(
 
 
 @pytest.mark.usefixtures("input_devices")
+def test_select_device_without_a_source_checks_sendspin_always_on(
+    core: MagicMock,
+) -> None:
+    """With no source yet, Sendspin's always-on decides whether the chosen
+    device's stream opens now, as at start-up."""
+    with patch.object(
+        AudioService, "reconcile_sendspin_always_on", autospec=True
+    ) as reconcile:
+        core.audio_service.select_device(1)
+
+    reconcile.assert_called_once_with(core.audio_service)
+
+
+@pytest.mark.usefixtures("input_devices")
+def test_select_device_with_a_source_leaves_always_on_to_the_source(
+    core: MagicMock,
+) -> None:
+    source = MagicMock(spec=AudioAnalysisSource)
+    give_audio_source(core, source)
+    with patch.object(
+        AudioService, "reconcile_sendspin_always_on", autospec=True
+    ) as reconcile:
+        core.audio_service.select_device(1)
+
+    reconcile.assert_not_called()
+    source.update_config_in_turn.assert_called_once_with(core.config.audio.model_dump())
+
+
+@pytest.mark.usefixtures("input_devices")
 @pytest.mark.parametrize("index", [7, True], ids=["not-an-input", "a-bool"])
 def test_select_device_refuses_an_index_that_is_not_an_input_device(
     core: MagicMock, index: int
@@ -330,34 +359,21 @@ def test_new_melbank_settings_without_a_source_wait_for_it(core: MagicMock) -> N
 # ---- a Sendspin server's change reaches its stream in turn with the idle stop ----
 
 
-def _sendspin_source(core: MagicMock, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
-    """A running source whose stream uses the "kitchen" Sendspin server."""
-    monkeypatch.setattr(AudioInputSource, "_last_device_name", "SENDSPIN: kitchen")
+def test_an_added_changed_or_removed_server_is_left_to_the_source(
+    core: MagicMock,
+) -> None:
+    """It checks in turn which server the stream is on, and which is chosen:
+    an open or a choice may be under way."""
     source = MagicMock(spec=AudioAnalysisSource)
     give_audio_source(core, source)
-    return source
 
+    core.audio_service.open_server_stream("Sendspin", "office")
+    core.audio_service.restart_server_stream("Sendspin", "kitchen")
+    core.audio_service.close_server_stream("Sendspin", "garage")
 
-def test_a_changed_server_reopens_its_stream(
-    core: MagicMock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    source = _sendspin_source(core, monkeypatch)
-
-    core.audio_service.restart_sendspin_stream("kitchen")
-    core.audio_service.restart_sendspin_stream("garage")
-
-    source.reopen_stream.assert_called_once_with()
-
-
-def test_a_removed_server_closes_its_stream(
-    core: MagicMock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    source = _sendspin_source(core, monkeypatch)
-
-    core.audio_service.close_sendspin_stream("garage")
-    core.audio_service.close_sendspin_stream("kitchen")
-
-    source.close_stream.assert_called_once_with()
+    source.open_stream_on.assert_called_once_with("SENDSPIN: office")
+    source.reopen_stream_on.assert_called_once_with("SENDSPIN: kitchen")
+    source.close_stream.assert_called_once_with("SENDSPIN: garage")
 
 
 class ConfigChangeWhileTheSourceStarts:

@@ -1,32 +1,26 @@
 """v2: a virtual's running effect and its effect history."""
 
-from pydantic import BaseModel
-
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.ids import VirtualIdParam
-from ledfx.api.v2.models.plugins import effect_state
+from ledfx.api.v2.models.plugins import (
+    TypeId,
+    checked_change,
+    checked_config,
+    effect_state,
+    registered_variant,
+)
 from ledfx.api.v2.models.virtuals import (
     EffectHistoryItem,
     EffectPatch,
     EffectPut,
-    TypeId,
-    checked_config,
     current_effect,
-    effect_variant,
+    shown_effect,
 )
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.errors import Conflict, ensure_writable
-from ledfx.virtuals import Virtual
+from ledfx.errors import ensure_writable
 
 router = Router(tag="virtuals")
-
-
-def _shown(virtual: Virtual) -> BaseModel:
-    state = current_effect(virtual)
-    if state is None:
-        raise Conflict(f"Virtual {virtual.id} has no active effect")
-    return state
 
 
 @router.get("/virtuals/{virtual_id}/effect")
@@ -50,12 +44,13 @@ async def set_effect(
     config is checked against the type's settings; without it the settings
     this virtual last used for the type apply (409 if they no longer pass
     the type's checks). With fallback_s the current effect comes back after
-    that many seconds (409 if the virtual is being streamed to). Starting an
-    effect makes the virtual active.
+    that many seconds (409 if the virtual is being streamed to), and so do the
+    virtuals that it paused to get their pixels. Starting an effect makes the
+    virtual active.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     ledfx.virtuals.get_or_raise(virtual_id)
-    variant = effect_variant(body.type)
+    variant = registered_variant("effect", body.type)
     config = None
     if body.config is not None:
         config = PluginConfig.model_validate(
@@ -64,7 +59,7 @@ async def set_effect(
     virtual = ledfx.virtuals.set_effect(
         virtual_id, body.type, config, fallback=body.fallback_s
     )
-    return _shown(virtual)
+    return shown_effect(virtual)
 
 
 @router.patch("/virtuals/{virtual_id}/effect")
@@ -73,6 +68,9 @@ async def update_effect(
 ) -> EffectHistoryItem:
     """Change some settings of the running effect.
 
+    With type, it is a 409 and nothing changes when another effect runs, or
+    none: a client that edits the effect it last read can't change one that
+    started meanwhile. While a temporary effect runs, that is the one changed.
     The settings are checked against the running effect's type. A setting
     the change leaves alone is kept even if it lies outside the bounds v2
     accepts in a request. A colour
@@ -80,15 +78,12 @@ async def update_effect(
     A restart keeps the virtual's pause state.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404, a 409 or a 422
-    type_id, config = ledfx.virtuals.running_effect(virtual_id)
-    variant = effect_variant(type_id)
-    stored = {
-        name: value
-        for name, value in config.as_dict(mode="json").items()
-        if name in variant.model_fields
-    }
-    patch = checked_config(variant, {**stored, **body.config}, body.config)
-    return _shown(
+    type_id, config = ledfx.virtuals.running_effect_as_stored(
+        virtual_id, of_type=body.type
+    )
+    variant = registered_variant("effect", type_id)
+    patch = checked_change(variant, config, body.config)
+    return shown_effect(
         ledfx.virtuals.patch_effect(
             virtual_id, PluginConfig.model_validate(patch), type_id=type_id
         )
@@ -106,7 +101,7 @@ async def randomize_effect(
     virtual_id: VirtualIdParam, ledfx: LedFxDep
 ) -> EffectHistoryItem:
     """Give the running effect random settings (brightness stays)."""
-    return _shown(ledfx.virtuals.randomize_effect(virtual_id))
+    return shown_effect(ledfx.virtuals.randomize_effect(virtual_id))
 
 
 @router.post("/virtuals/{virtual_id}/effect/reset")
@@ -117,7 +112,7 @@ async def reset_effect(
 
     The virtual keeps its pause state.
     """
-    return _shown(ledfx.virtuals.reset_effect(virtual_id))
+    return shown_effect(ledfx.virtuals.reset_effect(virtual_id))
 
 
 @router.get("/virtuals/{virtual_id}/effects")
@@ -143,5 +138,9 @@ async def delete_effect_history(
 
 @router.post("/virtuals/{virtual_id}/fallback", status=204)
 async def fire_fallback(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
-    """End a temporary (fallback_s) effect now: the previous one comes back."""
+    """End a temporary (fallback_s) effect now: the previous one comes back.
+
+    So do the virtuals that it paused to get their pixels, unless somebody
+    changed them meanwhile. 204 also when no temporary effect runs.
+    """
     ledfx.virtuals.fire_fallback(virtual_id)

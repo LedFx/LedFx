@@ -1,0 +1,835 @@
+"""/api/v2 assets, images and the image cache."""
+
+import asyncio
+import base64
+import builtins
+import io
+import threading
+import time
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, tzinfo
+from pathlib import Path
+from typing import ParamSpec, TypeVar
+from unittest.mock import MagicMock
+
+import pytest
+from aiohttp import FormData
+from PIL import Image
+from pydantic import TypeAdapter
+from typing_extensions import override
+
+import ledfx.assets
+import ledfx.images
+from ledfx.api.v2.core.problem import PROBLEM_PREFIX
+from ledfx.api.v2.models.images import Asset, CachedPicture, ImageCacheState
+from ledfx.libraries.cache import ImageCache
+from ledfx.utils import get_image_cache, init_image_cache
+from tests.api_v2.conftest import Client
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_web import FakeWeb, fake_web
+from tests.test_utilities.resource_changes import resource_changes
+
+V = "/api/v2"
+WEB = "https://images.example.com/flag.png"
+GONE = "https://images.example.com/gone.png?token=5ec2e7"
+
+
+_ASSETS = TypeAdapter(list[Asset])
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def png(color: str = "red", width: int = 32, height: int = 32) -> bytes:
+    data = io.BytesIO()
+    Image.new("RGB", (width, height), color).save(data, "PNG")
+    return data.getvalue()
+
+
+def gif(*colors: str) -> bytes:
+    data = io.BytesIO()
+    first, *others = (Image.new("RGB", (32, 16), color) for color in colors)
+    first.save(data, "GIF", save_all=True, append_images=others, duration=100)
+    return data.getvalue()
+
+
+@pytest.fixture
+def pictures(tmp_path: Path) -> Path:
+    """The user's asset folder."""
+    folder = tmp_path / "assets"
+    (folder / "icons").mkdir(parents=True)
+    (folder / "icons" / "led.png").write_bytes(png())
+    (folder / "moving.gif").write_bytes(gif("red", "blue", "lime"))
+    return folder
+
+
+@pytest.fixture
+def web(monkeypatch: pytest.MonkeyPatch) -> FakeWeb:
+    return fake_web(monkeypatch, {WEB: png("blue")})
+
+
+@pytest.fixture
+def v2_ledfx(
+    tmp_path: Path, pictures: Path, web: FakeWeb, monkeypatch: pytest.MonkeyPatch
+) -> MagicMock:
+    built_in = tmp_path / "built_in"
+    (built_in / "pixelart").mkdir(parents=True)
+    (built_in / "pixelart" / "bird.gif").write_bytes(gif("red", "blue"))
+    monkeypatch.setattr("ledfx.assets.BUILTIN_ASSETS_DIRECTORY", str(built_in))
+    init_image_cache(str(tmp_path))
+    core = fake_ledfx()
+    core.config_dir = str(tmp_path)
+    core.assets = ledfx.assets.Assets(core)
+    return core
+
+
+def upload(path: str, file: bytes, **fields: str) -> FormData:
+    form = FormData()
+    form.add_field("path", path)
+    form.add_field("file", file, filename="picture")
+    for name, value in fields.items():
+        form.add_field(name, value)
+    return form
+
+
+async def listed(client: Client, **query: str) -> list[Asset]:
+    response = await client.get(f"{V}/assets", params=query)
+    assert response.status == 200, await response.text()
+    return _ASSETS.validate_json(await response.read())
+
+
+async def expect_problem(
+    client: Client, path: str, status: int, type_: str, **query: str
+) -> str:
+    """GET path is refused; returns the detail."""
+    response = await client.get(V + path, params=query)
+    problem = await response.json()
+    assert (response.status, problem["type"]) == (status, PROBLEM_PREFIX + type_)
+    return problem["detail"]
+
+
+async def picture_of(client: Client, path: str, **query: str) -> Image.Image:
+    response = await client.get(V + path, params=query)
+    assert response.status == 200, await response.text()
+    image = Image.open(io.BytesIO(await response.read()))
+    assert response.content_type == image.get_format_mimetype()
+    return image
+
+
+# --- assets --------------------------------------------------------------------
+
+
+async def test_the_list_has_the_users_pictures_and_then_the_built_in_ones(
+    v2_client: Client,
+) -> None:
+    assets = await listed(v2_client)
+    assert [(a.source, a.path, a.src) for a in assets] == [
+        ("user", "icons/led.png", "icons/led.png"),
+        ("user", "moving.gif", "moving.gif"),
+        ("builtin", "pixelart/bird.gif", "builtin://pixelart/bird.gif"),
+    ]
+    assert assets[1] == Asset(
+        src="moving.gif",
+        source="user",
+        path="moving.gif",
+        size_bytes=len(gif("red", "blue", "lime")),
+        modified_at=assets[1].modified_at,
+        width=32,
+        height=16,
+        format="GIF",
+        frame_count=3,
+        animated=True,
+    )
+
+
+@pytest.mark.parametrize("source", ["user", "builtin"])
+async def test_the_list_can_have_one_source(v2_client: Client, source: str) -> None:
+    assets = await listed(v2_client, source=source)
+    assert {a.source for a in assets} == {source}
+
+
+async def test_a_picture_that_cannot_be_read_is_listed_without_a_size(
+    v2_client: Client, pictures: Path
+) -> None:
+    (pictures / "broken.png").write_bytes(b"no picture")
+    broken = (await listed(v2_client, source="user"))[0]
+    assert broken.path == "broken.png"
+    assert (broken.width, broken.height, broken.format) == (None, None, None)
+
+
+async def test_the_list_works_out_no_colours(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    extract = MagicMock()
+    monkeypatch.setattr("ledfx.assets.extract_gradient_metadata", extract)
+    await listed(v2_client)
+    extract.assert_not_called()
+
+
+async def test_an_upload_answers_with_the_listed_picture(
+    v2_client: Client, pictures: Path
+) -> None:
+    file = png("lime", 20, 10)
+    response = await v2_client.post(
+        f"{V}/assets", data=upload("new/./deep\\lime.png", file)
+    )
+    assert response.status == 201, await response.text()
+    stored = Asset.model_validate_json(await response.read())
+    assert stored in await listed(v2_client, source="user")
+    assert (stored.src, stored.width) == ("new/deep/lime.png", 20)
+    assert (pictures / "new" / "deep" / "lime.png").read_bytes() == file
+
+
+async def test_an_upload_answers_also_when_the_picture_is_deleted_at_once(
+    v2_client: Client, pictures: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    publish = ledfx.assets.StagedAsset.publish
+
+    def publish_then_delete(staged: ledfx.assets.StagedAsset) -> None:
+        publish(staged)
+        Path(staged.path).unlink()
+
+    monkeypatch.setattr(ledfx.assets.StagedAsset, "publish", publish_then_delete)
+    response = await v2_client.post(f"{V}/assets", data=upload("new.png", png()))
+    assert response.status == 201, await response.text()
+    assert (await response.json())["path"] == "new.png"
+    assert not (pictures / "new.png").exists()
+
+
+async def test_an_upload_replaces_a_picture_only_when_told(
+    v2_client: Client, pictures: Path
+) -> None:
+    response = await v2_client.post(
+        f"{V}/assets", data=upload("icons/led.png", png("lime"))
+    )
+    assert response.status == 409
+    assert (await response.json())["detail"] == (
+        "File already exists: icons/led.png. Send overwrite=true to replace it"
+    )
+    assert (pictures / "icons" / "led.png").read_bytes() == png()
+
+    response = await v2_client.post(
+        f"{V}/assets", data=upload("icons/led.png", png("lime"), overwrite="true")
+    )
+    assert response.status == 201
+    assert (pictures / "icons" / "led.png").read_bytes() == png("lime")
+
+
+@pytest.mark.parametrize("uploaded_as", ["icons/led.png", "./icons//led.png"])
+async def test_a_replaced_picture_has_a_new_thumbnail_and_new_colours(
+    v2_client: Client, uploaded_as: str
+) -> None:
+    async def shown() -> tuple[object, str]:
+        # Another way to write the path of the same picture
+        thumbnail = await picture_of(
+            v2_client, "/images/thumbnail", src="icons/./led.png"
+        )
+        response = await v2_client.get(
+            f"{V}/images/gradients", params={"src": "icons/led.png"}
+        )
+        return thumbnail.getpixel((0, 0)), (await response.json())["background_color"]
+
+    assert await shown() == ((255, 0, 0), "#ff0000")
+    response = await v2_client.post(
+        f"{V}/assets", data=upload(uploaded_as, png("blue"), overwrite="true")
+    )
+    assert response.status == 201
+    assert await shown() == ((0, 0, 255), "#0000ff")
+
+
+@pytest.mark.parametrize(
+    ("path", "file", "field"),
+    [
+        ("../led.png", png(), "path"),
+        ("icons/../led.png", png(), "path"),
+        ("/etc/led.png", png(), "path"),
+        ("builtin://led.png", png(), "path"),
+        ("led.txt", png(), "path"),
+        ("a\0b.png", png(), "path"),
+        ("ä" * 256 + ".png", png(), "path"),
+        ("a:b.png", png(), "path"),
+        (".asset_led.png", png(), "path"),
+        ("ä" * 256 + "/led.png", png(), "path"),
+        ("icons/led.png/led.png", png(), "path"),
+        ("led.png", b"no picture", "file"),
+        ("led.gif", png(), "file"),
+        ("led.png", b"", "file"),
+    ],
+)
+async def test_a_refused_upload_names_the_part(
+    v2_client: Client, path: str, file: bytes, field: str, tmp_path: Path
+) -> None:
+    before = await listed(v2_client)
+    response = await v2_client.post(f"{V}/assets", data=upload(path, file))
+    assert response.status == 422, await response.text()
+    problem = await response.json()
+    assert [error["loc"] for error in problem["errors"]] == [["body", field]]
+    assert str(tmp_path) not in problem["detail"]
+    assert await listed(v2_client) == before
+
+
+async def test_a_picture_cannot_take_the_place_of_a_folder(
+    v2_client: Client, pictures: Path
+) -> None:
+    (pictures / "folder.png").mkdir()
+    response = await v2_client.post(
+        f"{V}/assets", data=upload("folder.png", png(), overwrite="true")
+    )
+    assert response.status == 422
+
+
+async def test_an_upload_over_10_mb_is_413(v2_client: Client) -> None:
+    response = await v2_client.post(
+        f"{V}/assets", data=upload("large.png", bytes(10 * 1024**2 + 1))
+    )
+    assert response.status == 413
+
+
+async def test_the_other_pages_hear_of_a_change(
+    v2_client: Client, v2_ledfx: MagicMock
+) -> None:
+    """Under the path the list gives the picture, and not of a refused change."""
+
+    async def send(path: str, file: bytes, **fields: str) -> int:
+        form = upload(path, file, **fields)
+        return (await v2_client.post(f"{V}/assets", data=form)).status
+
+    async def delete(path: str) -> int:
+        return (await v2_client.delete(f"{V}/assets", params={"path": path})).status
+
+    assert await send("new/./deep\\lime.png", png("lime")) == 201
+    assert await send("icons/led.png", png("lime")) == 409
+    assert await send("icons/led.png", b"no picture", overwrite="true") == 422
+    assert await send("icons/led.png", png("lime"), overwrite="true") == 201
+    assert await delete("./icons//led.png") == 204
+    assert await delete("icons/led.png") == 404
+    assert resource_changes(v2_ledfx) == [
+        ("asset", "new/deep/lime.png", "changed"),
+        ("asset", "icons/led.png", "changed"),
+        ("asset", "icons/led.png", "removed"),
+    ]
+
+
+async def test_a_picture_is_deleted(v2_client: Client, pictures: Path) -> None:
+    for status in (204, 404):
+        response = await v2_client.delete(
+            f"{V}/assets", params={"path": "icons/led.png"}
+        )
+        assert response.status == status
+    assert not (pictures / "icons").exists()  # it was the last one there
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "../config.json",
+        "icons/../led.png",
+        "builtin://pixelart/bird.gif",
+        "notes.txt",
+        "./notes.txt ",
+        ".asset_metadata_cache.json",
+    ],
+)
+async def test_only_the_users_pictures_can_be_deleted(
+    v2_client: Client, v2_ledfx: MagicMock, pictures: Path, path: str
+) -> None:
+    for name in ("notes.txt", ".asset_metadata_cache.json"):
+        (pictures / name).write_text("{}")
+    response = await v2_client.delete(f"{V}/assets", params={"path": path})
+    assert response.status == 422
+    assert len(await listed(v2_client)) == 3
+    assert (pictures / "notes.txt").exists()
+    assert (pictures / ".asset_metadata_cache.json").exists()
+    assert resource_changes(v2_ledfx) == []
+
+
+async def test_a_picture_with_a_long_path_can_be_deleted(
+    v2_client: Client, pictures: Path
+) -> None:
+    folder = pictures / "/".join(["f" * 90] * 3)
+    folder.mkdir(parents=True)
+    (folder / "led.png").write_bytes(png())
+    [long] = [asset.path for asset in await listed(v2_client) if asset.path[:2] == "ff"]
+    response = await v2_client.delete(f"{V}/assets", params={"path": long})
+    assert response.status == 204, await response.text()
+
+
+# --- images --------------------------------------------------------------------
+
+MADE_OF_A_PICTURE = [
+    "/images/content",
+    "/images/thumbnail",
+    "/images/frames",
+    "/images/gradients",
+]
+
+
+async def test_the_content_is_the_stored_picture(
+    v2_client: Client, pictures: Path
+) -> None:
+    for src, type_, data in (
+        ("icons/led.png", "image/png", png()),
+        ("builtin://pixelart/bird.gif", "image/gif", gif("red", "blue")),
+        (WEB, "image/png", png("blue")),
+    ):
+        response = await v2_client.get(f"{V}/images/content", params={"src": src})
+        assert (response.status, response.content_type) == (200, type_)
+        assert await response.read() == data
+
+
+@pytest.mark.parametrize(
+    ("query", "size", "format_"),
+    [
+        ({}, (128, 64), "WEBP"),
+        ({"size_px": "20"}, (20, 10), "WEBP"),
+        ({"size_px": "20", "dimension": "height"}, (40, 20), "WEBP"),
+        ({"size_px": "20", "animated": "false"}, (20, 10), "PNG"),
+    ],
+)
+async def test_a_thumbnail_has_the_asked_size(
+    v2_client: Client, query: dict[str, str], size: tuple[int, int], format_: str
+) -> None:
+    for _ in range(2):  # made, then from the cache
+        thumbnail = await picture_of(
+            v2_client, "/images/thumbnail", src="moving.gif", **query
+        )
+        assert (thumbnail.size, thumbnail.format) == (size, format_)
+
+
+async def test_frames_are_counted_and_made_smaller(
+    v2_client: Client, pictures: Path
+) -> None:
+    response = await v2_client.get(
+        f"{V}/images/frames",
+        params={"src": "moving.gif", "size_px": "16", "max_frames": "2"},
+    )
+    assert response.status == 200, await response.text()
+    answer = await response.json()
+    assert answer["frame_count"] == 3
+    frames = [
+        Image.open(io.BytesIO(base64.b64decode(frame))) for frame in answer["frames"]
+    ]
+    assert [(frame.format, frame.size) for frame in frames] == [("JPEG", (16, 8))] * 2
+
+
+async def test_frames_are_made_on_the_threads_for_pictures(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    threads: list[str] = []
+    make = ledfx.images.jpeg_frames
+
+    def make_and_note(image: Image.Image, max_size_px: int) -> Iterator[bytes]:
+        threads.append(threading.current_thread().name)
+        return make(image, max_size_px)
+
+    monkeypatch.setattr("ledfx.images.jpeg_frames", make_and_note)
+    await v2_client.get(f"{V}/images/frames", params={"src": "moving.gif"})
+    [thread] = threads
+    assert thread.startswith("pictures")
+
+
+@pytest.mark.parametrize("path", ["/images/thumbnail", "/images/frames"])
+async def test_an_animation_that_is_too_long_is_refused(
+    v2_client: Client, pictures: Path, path: str
+) -> None:
+    """Someone put it in the folder: an upload of it is refused."""
+    (pictures / "long.gif").write_bytes(gif(*["red", "blue"] * 500, "red"))
+    detail = await expect_problem(v2_client, path, 422, "validation", src="long.gif")
+    assert detail == "The picture has too many frames, or too large ones"
+
+
+async def test_small_frames_keep_their_size(v2_client: Client) -> None:
+    response = await v2_client.get(f"{V}/images/frames", params={"src": "moving.gif"})
+    frames = (await response.json())["frames"]
+    assert len(frames) == 3
+    assert Image.open(io.BytesIO(base64.b64decode(frames[0]))).size == (32, 16)
+
+
+@pytest.mark.parametrize("src", ["icons/led.png", "builtin://pixelart/bird.gif", WEB])
+async def test_a_picture_has_gradients(v2_client: Client, src: str) -> None:
+    response = await v2_client.get(f"{V}/images/gradients", params={"src": src})
+    assert response.status == 200, await response.text()
+    colors = await response.json()
+    assert colors.keys() == {"led_safe", "led_punchy", "led_max", "background_color"}
+    assert colors["led_safe"].startswith("linear-gradient(90deg, rgb(")
+
+
+async def test_colours_are_worked_out_once_and_shared_with_v1(
+    v2_client: Client, v2_ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    extract = MagicMock(side_effect=ledfx.assets.extract_gradient_metadata)
+    monkeypatch.setattr("ledfx.assets.extract_gradient_metadata", extract)
+    for _ in range(2):
+        await v2_client.get(f"{V}/images/gradients", params={"src": "icons/led.png"})
+    assert extract.call_count == 1
+
+    v1 = await asyncio.to_thread(ledfx.assets.list_assets, v2_ledfx.config_dir)
+    assert [asset["path"] for asset in v1] == ["icons/led.png", "moving.gif"]
+    assert extract.call_count == 2  # moving.gif
+
+
+async def test_the_colours_of_a_picture_from_the_web_are_kept_with_it(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    extract = MagicMock()
+    monkeypatch.setattr("ledfx.images.extract_gradient_metadata", extract)
+    response = await v2_client.get(f"{V}/images/gradients", params={"src": WEB})
+    assert (await response.json())["background_color"] == "#0000ff"
+    extract.assert_not_called()
+
+
+async def test_colours_do_not_wait_for_a_list_of_v1(v2_client: Client) -> None:
+    """It can hold the metadata cache for longer than a client waits."""
+    with ledfx.assets._metadata_cache_lock:
+        response = await v2_client.get(
+            f"{V}/images/gradients", params={"src": "icons/led.png"}
+        )
+    assert response.status == 200
+
+
+async def test_the_content_type_is_that_of_the_picture(
+    v2_client: Client, web: FakeWeb, pictures: Path
+) -> None:
+    """Not what the server says, or the name of the file."""
+    icon = io.BytesIO()
+    Image.new("RGB", (16, 16)).save(icon, "ICO")
+    pixmap = io.BytesIO()
+    Image.new("RGB", (16, 16)).save(pixmap, "PPM")
+    (pictures / "really_a.jpg").write_bytes(png())
+    (pictures / "broken.gif").write_bytes(b"no picture")
+    for name, type_, data in (
+        ("untyped", "image/png", png()),
+        ("icon", "image/x-icon", icon.getvalue()),
+        ("pixmap", "image/x-portable-anymap", pixmap.getvalue()),
+    ):
+        url = f"https://images.example.com/{name}"
+        web.images[url] = data
+        web.content_types[url] = "text/html"
+        response = await v2_client.get(f"{V}/images/content", params={"src": url})
+        assert (response.status, response.content_type) == (200, type_)
+        [listed_as] = [p for p in (await cached(v2_client)).pictures if p.url == url]
+        assert listed_as.content_type == type_
+    for src, type_ in (("really_a.jpg", "image/png"), ("broken.gif", "image/gif")):
+        response = await v2_client.get(f"{V}/images/content", params={"src": src})
+        assert (response.status, response.content_type) == (200, type_)
+
+
+@pytest.mark.parametrize("path", MADE_OF_A_PICTURE)
+async def test_a_scheme_may_be_in_capitals(
+    v2_client: Client, web: FakeWeb, path: str
+) -> None:
+    for src in (WEB.replace("https", "HTTPS"), WEB, "Builtin://pixelart/bird.gif"):
+        response = await v2_client.get(V + path, params={"src": src})
+        assert response.status == 200, await response.text()
+    assert web.fetched == [WEB]
+
+
+@pytest.mark.parametrize("path", MADE_OF_A_PICTURE)
+async def test_a_src_that_names_no_picture(
+    v2_client: Client, pictures: Path, path: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    (pictures / "notes.txt").write_text("not for clients")
+    for src in ("ghost.png", "builtin://ghost.png"):
+        await expect_problem(v2_client, path, 404, "not-found", src=src)
+    for src in (
+        "../config.json",
+        "icons/../ghost.png",
+        "builtin://gifs/../skull.gif",
+        "/etc/passwd",
+        "file:///etc/passwd",
+        "notes.txt",
+    ):
+        await expect_problem(v2_client, path, 422, "validation", src=src)
+    detail = await expect_problem(v2_client, path, 503, "unavailable", src=GONE)
+    assert detail == "LedFx can't reach https://images.example.com/gone.png"
+    assert "5ec2e7" not in caplog.text
+
+
+@pytest.mark.parametrize("path", MADE_OF_A_PICTURE)
+async def test_a_blocked_address_is_not_opened(
+    v2_client: Client,
+    web: FakeWeb,
+    path: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    refuse = MagicMock(return_value=(False, "10.0.0.1 is private"))
+    monkeypatch.setattr("ledfx.utils.validate_url_safety", refuse)
+    detail = await expect_problem(v2_client, path, 422, "validation", src=WEB)
+    assert "10.0.0.1" not in detail
+    assert web.fetched == []
+
+
+@pytest.mark.parametrize("path", MADE_OF_A_PICTURE[1:])
+@pytest.mark.parametrize("content", [b"no picture", png()[:60]])
+async def test_a_broken_picture_is_refused(
+    v2_client: Client, pictures: Path, path: str, content: bytes
+) -> None:
+    (pictures / "broken.png").write_bytes(content)
+    detail = await expect_problem(v2_client, path, 422, "validation", src="broken.png")
+    assert detail == "LedFx can't read this picture: broken.png"
+
+
+@pytest.mark.parametrize("path", MADE_OF_A_PICTURE)
+async def test_a_picture_deleted_since_it_was_found_is_404(
+    v2_client: Client, path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def find_then_delete(config_dir: str, src: str, *, download_timeout: float) -> str:
+        found = ledfx.assets.find_asset(config_dir, src)
+        Path(found).unlink()
+        return found
+
+    monkeypatch.setattr("ledfx.images.find_picture", find_then_delete)
+    await expect_problem(v2_client, path, 404, "not-found", src="icons/led.png")
+
+
+@pytest.mark.parametrize("path", MADE_OF_A_PICTURE)
+@pytest.mark.parametrize(
+    ("size", "stated"),
+    [(10 * 1024**2 + 1, None), (10 * 1024**2 + 1, 100), (100, 10 * 1024**2 + 1)],
+)
+async def test_a_picture_from_the_web_over_10_mb_is_refused(
+    v2_client: Client, web: FakeWeb, path: str, size: int, stated: int | None
+) -> None:
+    """Also when the server states no length, or a wrong one."""
+    web.images[WEB], web.stated_lengths[WEB] = bytes(size), stated
+    detail = await expect_problem(v2_client, path, 422, "validation", src=WEB)
+    assert detail == f"The picture is larger than 10 MB: {WEB}"
+
+
+async def test_a_download_ends_when_its_client_gives_up(
+    v2_client: Client, web: FakeWeb
+) -> None:
+    """Or the thread would go on for the 30 seconds of the other downloads."""
+    await picture_of(v2_client, "/images/content", src=WEB)
+    await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
+    assert web.time_limits == [ledfx.images.TIME_LIMIT_S] * 2
+
+
+@pytest.mark.parametrize("path", MADE_OF_A_PICTURE)
+async def test_a_slow_server_is_not_waited_for(
+    v2_client: Client, web: FakeWeb, path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    end = threading.Event()
+    fetch = web.urlopen
+
+    def fetch_slowly(*args: object, **kwargs: object) -> object:
+        end.wait(5)
+        return fetch(*args, **kwargs)  # pyrefly: ignore[bad-argument-type]
+
+    monkeypatch.setattr("ledfx.utils.safe_urlopen_within", fetch_slowly)
+    monkeypatch.setattr("ledfx.images.TIME_LIMIT_S", 0.2)
+    detail = await expect_problem(v2_client, path, 503, "unavailable", src=WEB)
+    end.set()
+    assert detail == f"{WEB} took longer than 0.2 seconds"
+
+
+@pytest.mark.parametrize("path", ["/assets", "/image-cache", *MADE_OF_A_PICTURE])
+async def test_files_are_read_off_the_loop(
+    v2_client: Client, path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    threads: set[int] = set()
+    open_file, open_picture = builtins.open, Image.open
+
+    def note(work: Callable[_P, _R]) -> Callable[_P, _R]:
+        def noted(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+            threads.add(threading.get_ident())
+            return work(*args, **kwargs)
+
+        return noted
+
+    query = {} if path in ("/assets", "/image-cache") else {"src": "icons/led.png"}
+    with monkeypatch.context() as patched:
+        patched.setattr(builtins, "open", note(open_file))
+        patched.setattr(Image, "open", note(open_picture))
+        response = await v2_client.get(V + path, params=query)
+    assert response.status == 200
+    assert threading.get_ident() not in threads
+    if query:
+        assert threads
+
+
+# --- the cache -----------------------------------------------------------------
+
+
+async def cached(client: Client) -> ImageCacheState:
+    response = await client.get(f"{V}/image-cache")
+    assert response.status == 200, await response.text()
+    return ImageCacheState.model_validate_json(await response.read())
+
+
+async def test_the_cache_lists_pictures_from_the_web(v2_client: Client) -> None:
+    assert (await cached(v2_client)).pictures == []
+    await picture_of(v2_client, "/images/thumbnail", src=WEB)
+    await picture_of(v2_client, "/images/thumbnail", src="icons/led.png")
+
+    state = await cached(v2_client)
+    [picture] = state.pictures
+    assert picture == CachedPicture(
+        url=WEB,
+        cached_at=picture.cached_at,
+        last_used_at=picture.last_used_at,
+        use_count=picture.use_count,
+        size_bytes=len(png("blue")),
+        content_type="image/png",
+        width=32,
+        height=32,
+        format="PNG",
+        frame_count=1,
+        animated=False,
+    )
+    assert state.count == 3  # with the thumbnails
+
+
+async def test_a_picture_or_everything_can_be_dropped(v2_client: Client) -> None:
+    await picture_of(v2_client, "/images/thumbnail", src=WEB)
+    await picture_of(v2_client, "/images/thumbnail", src="icons/led.png")
+
+    for _ in range(2):  # the second time it isn't there
+        response = await v2_client.delete(f"{V}/image-cache", params={"url": WEB})
+        assert response.status == 204
+    assert (await cached(v2_client)).count == 1
+
+    assert (await v2_client.delete(f"{V}/image-cache")).status == 204
+    assert (await cached(v2_client)).count == 0
+
+
+async def test_a_refresh_shows_the_new_picture_everywhere(
+    v2_client: Client, web: FakeWeb
+) -> None:
+    await picture_of(v2_client, "/images/thumbnail", src=WEB)
+    web.images[WEB] = png("lime", 40, 20)
+
+    response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
+
+    assert response.status == 200, await response.text()
+    refreshed = CachedPicture.model_validate_json(await response.read())
+    assert (refreshed.url, refreshed.width) == (WEB, 40)
+    thumbnail = await picture_of(v2_client, "/images/thumbnail", src=WEB)
+    assert (thumbnail.size, thumbnail.getpixel((0, 0))) == ((128, 64), (0, 255, 0))
+    assert len(web.fetched) == 2
+
+
+async def test_a_refresh_drops_a_thumbnail_that_is_made_meanwhile(
+    v2_client: Client, web: FakeWeb
+) -> None:
+    """One of the old picture, which is stored under this lock."""
+    await picture_of(v2_client, "/images/content", src=WEB)
+    with ledfx.assets.asset_files_lock:
+        refresh = asyncio.create_task(
+            v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
+        )
+        async with asyncio.timeout(5):
+            while len(web.fetched) < 2:
+                await asyncio.sleep(0.01)
+        await asyncio.sleep(0.2)  # time to drop them too early
+        cache = get_image_cache()
+        assert cache is not None
+        cache.put(WEB, png("blue"), "image/png", params={"size": 128})
+    assert (await refresh).status == 200
+    assert (await cached(v2_client)).count == 1
+
+
+async def test_a_failed_refresh_keeps_the_picture(
+    v2_client: Client, web: FakeWeb
+) -> None:
+    await picture_of(v2_client, "/images/thumbnail", src=WEB)
+    before = (await cached(v2_client)).count
+    del web.images[WEB]
+    response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
+    assert response.status == 503
+    assert (await cached(v2_client)).count == before
+
+
+async def test_a_refresh_that_the_cache_cannot_store_keeps_the_picture(
+    v2_client: Client, web: FakeWeb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await picture_of(v2_client, "/images/thumbnail", src=WEB)
+    web.images[WEB] = png("lime")
+
+    def cannot_store(*_args: object, **_kwargs: object) -> bool:
+        """What ImageCache.put does when it can't write: it logs, and says so."""
+        return False
+
+    monkeypatch.setattr(ImageCache, "put", cannot_store)
+    response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
+    assert response.status == 503, await response.text()
+    thumbnail = await picture_of(v2_client, "/images/thumbnail", src=WEB)
+    assert thumbnail.getpixel((0, 0)) == (0, 0, 255)
+
+
+async def test_a_refresh_works_where_the_clock_stands_still(
+    v2_client: Client, web: FakeWeb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On Windows before Python 3.13 the clock moves in steps of 15.6 ms, so
+    the new picture can have the time of the old one."""
+    stopped = datetime(2026, 1, 1, tzinfo=UTC)
+
+    class StoppedClock(datetime):
+        @classmethod
+        @override
+        def now(cls, tz: tzinfo | None = None) -> "StoppedClock":
+            return cls.fromtimestamp(stopped.timestamp(), tz)
+
+    monkeypatch.setattr("ledfx.libraries.cache.datetime", StoppedClock)
+    await picture_of(v2_client, "/images/thumbnail", src=WEB)
+    web.images[WEB] = png("lime")
+
+    response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
+
+    assert response.status == 200, await response.text()
+    thumbnail = await picture_of(v2_client, "/images/thumbnail", src=WEB)
+    assert thumbnail.getpixel((0, 0)) == (0, 255, 0)
+
+
+async def test_the_url_of_a_refresh_may_be_in_capitals(v2_client: Client) -> None:
+    url = WEB.replace("https", "HTTPS")
+    response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": url})
+    assert response.status == 200, await response.text()
+    assert (await response.json())["url"] == WEB
+
+
+async def test_a_refresh_that_breaks_off_keeps_the_picture(
+    v2_client: Client, web: FakeWeb
+) -> None:
+    await picture_of(v2_client, "/images/thumbnail", src=WEB)
+    whole = png("lime")
+    web.images[WEB], web.stated_lengths[WEB] = whole[:-20], len(whole)
+    response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
+    assert response.status == 503, await response.text()
+    thumbnail = await picture_of(v2_client, "/images/thumbnail", src=WEB)
+    assert thumbnail.getpixel((0, 0)) == (0, 0, 255)
+
+
+async def test_a_refresh_takes_only_urls(v2_client: Client) -> None:
+    for url in ("icons/led.png", "builtin://a.gif", "file:///a.png"):
+        response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": url})
+        assert response.status == 422
+
+
+async def test_without_a_cache_the_users_pictures_still_show(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.utils._image_cache", None)
+    assert get_image_cache() is None
+    for path in MADE_OF_A_PICTURE:
+        response = await v2_client.get(V + path, params={"src": "icons/led.png"})
+        assert response.status == 200, path
+        detail = await expect_problem(v2_client, path, 503, "unavailable", src=WEB)
+        assert detail == "The image cache is not available"
+    await expect_problem(v2_client, "/image-cache", 503, "unavailable")
+
+
+async def test_a_delete_does_not_wait_long_for_a_list_of_v1(
+    v2_client: Client,
+    v2_ledfx: MagicMock,
+    pictures: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("ledfx.images.TIME_LIMIT_S", 0.1)
+    async with v2_ledfx.asset_work.metadata:
+        started = time.monotonic()
+        response = await v2_client.delete(
+            f"{V}/assets", params={"path": "icons/led.png"}
+        )
+    assert response.status == 503
+    assert time.monotonic() - started < 5
+    assert (pictures / "icons" / "led.png").exists()

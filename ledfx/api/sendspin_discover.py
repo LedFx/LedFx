@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import unicodedata
 from typing import NotRequired, TypedDict
 
 from aiohttp import web
@@ -23,6 +24,8 @@ _SENDSPIN_SERVICE_TYPE = "_sendspin-server._tcp.local."
 _DEFAULT_TIMEOUT = 3.0
 _MAX_TIMEOUT = 30.0
 _MIN_TIMEOUT = 0.1
+# What v2 accepts as the name of a server to add.
+_MAX_NAME_LENGTH = 128
 
 
 class DiscoveredServer(TypedDict):
@@ -39,6 +42,18 @@ def _sendspin_available():
     from ledfx.sendspin import SENDSPIN_AVAILABLE
 
     return SENDSPIN_AVAILABLE
+
+
+def _name_to_show(sent: str | None, instance: str) -> str:
+    """The name a server gives itself in its TXT record, or its mDNS instance
+    name when it sends none that can be shown. The instance name of newer
+    servers is a key. zeroconf puts "\ufffd" where the bytes sent aren't
+    UTF-8."""
+    name = (sent or "").strip()
+    unusable = "\ufffd" in name or any(unicodedata.category(c) == "Cc" for c in name)
+    if not name or unusable:
+        return instance
+    return name[:_MAX_NAME_LENGTH].strip()
 
 
 class SendspinDiscoverEndpoint(RestEndpoint):
@@ -154,14 +169,14 @@ class SendspinDiscoverEndpoint(RestEndpoint):
                 except ValueError:
                     url_host = host  # hostname string, no bracketing needed
                 server_url = f"ws://{url_host}:{port}{path}"
-                service_name = name.replace(f".{service_type}", "").strip(".")
+                instance = name.replace(f".{service_type}", "").strip(".")
 
                 async with lock:
                     if name not in found_names:
                         found_names.add(name)
                         found.append(
                             {
-                                "name": service_name,
+                                "name": _name_to_show(properties.get("name"), instance),
                                 "server_url": server_url,
                                 "host": host,
                                 "port": port,

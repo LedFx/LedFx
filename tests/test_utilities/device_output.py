@@ -6,10 +6,17 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Protocol
 
+import numpy as np
 import pytest
+from numpy.typing import NDArray
 
-# Seconds a test waits for a supervisor to settle before it fails.
-SETTLE_TIMEOUT_S = 2.0
+from ledfx.devices import Device
+from ledfx.devices.output_supervisor import OutputT
+
+# Seconds a test waits for a supervisor to settle before it fails: more
+# than a machine busy with other test runs has been seen to need. A test
+# whose supervisor settles does not wait it out.
+SETTLE_TIMEOUT_S = 10.0
 # Retry delays short enough for a test to wait out, growing as the real
 # ones do.
 FAST_RETRY_DELAYS = (0.05, 0.1, 0.2)
@@ -43,8 +50,32 @@ class SupervisedDevice(Protocol):
     async def wait_until_output_settles(self, timeout: float) -> bool: ...
 
 
+def wait_for_sends(device: Device[OutputT]) -> None:
+    """Wait until the frames a device was handed have gone out, or were
+    dropped: a device whose sends can wait (SENDS_CAN_WAIT) sends from a
+    thread of its own. Returns at once for one that sends in flush."""
+    sender = device._frame_sender
+    if sender is not None:
+        assert sender.wait_until_sent(SETTLE_TIMEOUT_S), (
+            f"{device.name}: the sender did not send its frames"
+        )
+
+
+def flush_and_wait(device: Device[OutputT], frame: NDArray[np.generic]) -> None:
+    """Send frame, and wait until it has gone out (see wait_for_sends)."""
+    device.flush(frame)
+    wait_for_sends(device)
+
+
 async def settle(device: SupervisedDevice) -> None:
     """Wait until the device's supervisor has opened or closed what
     activate, deactivate or a config change asked for."""
     finished = await device.wait_until_output_settles(SETTLE_TIMEOUT_S)
     assert finished, f"{device.name}: the output supervisor did not settle"
+
+
+def reason_offline(device: Device[OutputT]) -> str:
+    """What the device tells people about why it is offline."""
+    trouble = device.trouble
+    assert trouble is not None and not device.online
+    return trouble.reason

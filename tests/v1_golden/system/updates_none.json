@@ -1,0 +1,16 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/check_for_updates",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"LedFx is up to date\"}}"
+  },
+  {
+    "stops": [],
+    "notified": [],
+    "synced": []
+  }
+]

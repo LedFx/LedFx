@@ -20,10 +20,13 @@ from lifx_emulator.devices import DeviceManager
 from lifx_emulator.factories import create_device
 from lifx_emulator.repositories import DeviceRepository
 
+from ledfx.loop_thread import raise_off_the_loop
 from tests.test_definitions.all_effects import get_ledfx_effects
 from tests.test_definitions.audio_configs import get_ledfx_audio_configs
-from tests.test_utilities import loopback_guard
+from tests.test_utilities import audio_input_guard, loopback_guard
 from tests.test_utilities.consts import BASE_PORT, SERVER_PATH
+from tests.test_utilities.finished_apps import forget_finished_apps
+from tests.test_utilities.refusals import RECORD_VARIABLE, Refusals
 from tests.test_utilities.running_ledfx import LISTENING
 from tests.test_utilities.test_utils import TEST_CONFIG_DIR
 
@@ -31,13 +34,18 @@ from tests.test_utilities.test_utils import TEST_CONFIG_DIR
 # before the LedFx subprocess starts, so the live server checks too.
 os.environ["LEDFX_API_VALIDATE_RESPONSES"] = "1"
 
-# Nothing the tests do may reach another machine. LedFx processes that they
-# start inherit the variable, and guard themselves (guarded_ledfx.py).
-_refusals_fd, _refusals_path = tempfile.mkstemp(prefix="ledfx-refused-traffic-")
+# Nothing the tests do may reach another machine, or this one's audio devices.
+# LedFx processes that they start inherit the variable, and guard themselves
+# (guarded_ledfx.py).
+_refusals_fd, _refusals_path = tempfile.mkstemp(prefix="ledfx-refusals-")
 os.close(_refusals_fd)
-os.environ[loopback_guard.RECORD_VARIABLE] = _refusals_path
-_refused_traffic = loopback_guard.RefusedTraffic(Path(_refusals_path))
+os.environ[RECORD_VARIABLE] = _refusals_path
+_refusals = Refusals(Path(_refusals_path))
 loopback_guard.install()
+audio_input_guard.install()
+
+# A call off the event loop fails the test, where users get a log line.
+raise_off_the_loop()
 
 # The live LedFx child process, and where its stdout and stderr go
 ledfx: subprocess.Popen[bytes] | None = None
@@ -261,21 +269,37 @@ def _start_ledfx() -> None:
 
 
 @pytest.fixture
-def refused_traffic() -> loopback_guard.RefusedTraffic:
-    """For the tests of the guard, which expect a refusal."""
-    return _refused_traffic
+def refusals() -> Refusals:
+    """For the tests of a guard, which expect a refusal."""
+    return _refusals
 
 
-def _describe(refusals: list[str]) -> str:
-    return "\n".join(["Tests may not reach other machines, and one tried:", *refusals])
+def _describe(refused: list[str]) -> str:
+    return "\n".join(["A guard refused what a test tried:", *refused])
 
 
 @pytest.fixture(autouse=True)
 def stays_on_this_machine() -> Iterator[None]:
-    """Fails a test during which something tried to reach another machine."""
+    """Fails a test during which something tried to reach another machine, or an
+    audio device of this one."""
     yield
-    if refusals := _refused_traffic.take():
-        pytest.fail(_describe(refusals), pytrace=False)
+    if refused := _refusals.take():
+        pytest.fail(_describe(refused), pytrace=False)
+
+
+@pytest.fixture(autouse=True)
+def leaves_no_app_behind() -> Iterator[None]:
+    """Runs after the test's own fixtures have closed their clients."""
+    yield
+    forget_finished_apps()
+
+
+@pytest.fixture(autouse=True)
+def nothing_is_frozen(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A started LedFx freezes its whole process for the garbage collector.
+    This one also holds what thousands of tests left behind: collecting that
+    first takes seconds, and frozen it would stay."""
+    monkeypatch.setattr("ledfx.core.freeze_what_stays", lambda: None)
 
 
 @pytest.fixture
@@ -339,10 +363,10 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
         _reap_ledfx(0)
         _stop_lifx_emulator()
         faulthandler.cancel_dump_traceback_later()
-    refusals = _refused_traffic.take()
+    refused = _refusals.take()
     os.unlink(_refusals_path)
-    if refusals:  # after the last test, by the live LedFx, say
-        print("\n" + _describe(refusals), file=sys.stderr)
+    if refused:  # after the last test, by the live LedFx, say
+        print("\n" + _describe(refused), file=sys.stderr)
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
     if problem:
         print("\n" + _ledfx_diagnostics(problem), file=sys.stderr)

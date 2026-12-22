@@ -14,17 +14,23 @@ import threading
 from collections.abc import AsyncIterator, Iterable, Iterator
 from pathlib import Path
 
+from ledfx.configuration.half_emoji import json_dump
 from ledfx.configuration.lenient import lenient_validate
+from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations import (
     CURRENT_SCHEMA_VERSION,
     run_migrations,
     schema_version_on_disk,
+    where_it_failed,
 )
+from ledfx.configuration.migrations.new_ids import recovery_with_new_ids
+from ledfx.configuration.migrations.real_strobe import recovery_with_saved_trigger
+from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
-from ledfx.consts import LEGACY_CONFIGURATION_VERSION
-from ledfx.fsutil import fsync_directory
-from ledfx.loop_thread import assert_loop_thread, on_loop_thread
+from ledfx.consts import LEGACY_CONFIGURATION_VERSION, SILENCE_RECOVERY_FILE_NAME
+from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON, fsync_directory, write_atomically
+from ledfx.loop_thread import assert_loop_thread, call_on_loop, on_loop_thread
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -59,6 +65,39 @@ def _newest_backup_if_same(config_dir: str, reason: str) -> str | None:
         return None
 
 
+def _copy_to_a_new_file(source: str, base: str) -> str:
+    """Copy source to base.json, or to base_1.json and so on if that exists.
+
+    Two backups can be made at the same time in worker threads: mode "x" lets
+    only one of them have a name."""
+    dest = f"{base}.json"
+    suffix = 1
+    with open(source, "rb") as config:
+        while True:
+            try:
+                with open(dest, "xb") as backup:
+                    shutil.copyfileobj(config, backup)
+                return dest
+            except FileExistsError:
+                dest = f"{base}_{suffix}.json"
+                suffix += 1
+
+
+def _move_to_a_free_name(source: str, base: str) -> str:
+    """Move source to base.json, or to base_1.json and so on if that exists.
+    For the start, before any other thread makes backups."""
+    dest = f"{base}.json"
+    suffix = 1
+    while os.path.exists(dest):
+        dest = f"{base}_{suffix}.json"
+        suffix += 1
+    try:
+        os.replace(source, dest)
+    except OSError:
+        shutil.copyfile(source, dest)
+    return dest
+
+
 def backup_config_file(config_dir: str, reason: str, move: bool = False) -> str | None:
     """Copy (or move) config.json to a collision-proof backup; return its path.
 
@@ -78,19 +117,11 @@ def backup_config_file(config_dir: str, reason: str, move: bool = False) -> str 
             return existing
     stamp = datetime.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
     base = os.path.join(config_dir, f"config_backup_{reason}_{stamp}")
-    dest = f"{base}.json"
-    suffix = 1
-    while os.path.exists(dest):
-        dest = f"{base}_{suffix}.json"
-        suffix += 1
     try:
         if move:
-            try:
-                os.replace(source, dest)
-            except OSError:
-                shutil.copyfile(source, dest)
+            dest = _move_to_a_free_name(source, base)
         else:
-            shutil.copyfile(source, dest)
+            dest = _copy_to_a_new_file(source, base)
         # The backup must outlive a crash during the write that follows it.
         # r+b: Windows can only fsync a writable handle.
         with open(dest, "r+b") as file:
@@ -159,6 +190,8 @@ class ConfigStore:
         self.error: str | None = None
         # config.json exists but could not be read at load (OSERROR safe mode).
         self.unreadable = False
+        # data is the default config, as config.json did not load.
+        self.on_defaults = False
         self.quarantined = 0  # records written; load() saves the repaired data
         self.quarantine_failed = False  # a dropped value has no record on disk
         self._blocked_logged = False
@@ -208,16 +241,18 @@ class ConfigStore:
         version = schema_version_on_disk(raw)
         migrated = False
         backup_failed = False
+        backup: str | None = None
+        report = MigrationReport()
         if version > CURRENT_SCHEMA_VERSION:
             backup_failed = store.backup("DOWNGRADE") is None
         elif version < CURRENT_SCHEMA_VERSION:
-            backup_failed = store.backup("VERSION") is None
+            backup = store.backup("VERSION")
+            backup_failed = backup is None
             try:
-                raw = run_migrations(raw, version)
-            except Exception as err:  # nothing may reach disk after a failed migration
-                _LOGGER.exception("Config migration failed.")
+                raw = run_migrations(raw, version, report)
+            except Exception as err:  # noqa: BLE001 - nothing may reach disk after a failed migration
                 store._enter_safe_mode(
-                    None, f"config.json could not be migrated: {err}"
+                    None, f"config.json could not be migrated: {where_it_failed(err)}"
                 )
                 return store
             migrated = True
@@ -234,6 +269,8 @@ class ConfigStore:
             store._enter_safe_mode(None, "config.json is not a LedFx config")
             return store
         store.data = config
+        if migrated and not backup_failed:
+            store._store_beside_config(report, version, backup)
         # No VERSION/DOWNGRADE backup was taken, and the rewrite below drops the
         # invalid entries; keep the original file first. That includes values
         # whose quarantine record could not be written: the file is then their
@@ -257,6 +294,7 @@ class ConfigStore:
         if reason is not None:
             self.backup(reason)
         self.data = LedFxConfig()
+        self.on_defaults = True
         self.error = message
         _LOGGER.error(
             "%s LedFx is running on default settings and will not save until "
@@ -264,12 +302,52 @@ class ConfigStore:
             message,
         )
 
+    def _store_beside_config(
+        self, report: MigrationReport, from_version: int, backup: str | None
+    ) -> None:
+        """Write the report of the migration at load, if it has one, and
+        migrate the silence scene's file too. Without them on disk, config.json
+        must not change either: the next start migrates it again, to the same
+        ids."""
+        try:
+            if not report.is_empty:
+                self.data.migration_report = write_report(
+                    self.config_dir, report, from_version, backup
+                )
+            self._migrate_silence_recovery(report)
+        except (OSError, ValueError) as err:
+            self.error = (
+                f"The files of the config upgrade could not be written ({err}); "
+                "changes will not be saved"
+            )
+            _LOGGER.error(self.error)
+
+    def _migrate_silence_recovery(self, report: MigrationReport) -> None:
+        """A file that can't be read stays, for SilenceSceneController to
+        report."""
+        path = os.path.join(self.config_dir, SILENCE_RECOVERY_FILE_NAME)
+        try:
+            with open(path, encoding="utf-8") as file:
+                snapshot = json.load(file)
+        except (FileNotFoundError, ValueError):
+            return
+        migrated = recovery_with_saved_trigger(
+            recovery_with_new_ids(snapshot, report.ids)
+        )
+        if migrated != snapshot:
+            write_atomically(path, json.dumps(migrated, separators=(",", ":")))
+
     # ---- side files ----------------------------------------------------
     def backup(self, reason: str) -> str | None:
+        """Copy config.json beside itself, and return the copy's path or, when
+        that failed, None. Safe from any thread."""
         return backup_config_file(self.config_dir, reason)
 
     def quarantine(self, path: str, value: object, errors: list[str]) -> None:
-        _LOGGER.warning("Quarantined invalid config at %s: %s", path, "; ".join(errors))
+        assert_loop_thread(self._loop)
+        found = f"{path}: {'; '.join(errors)}"
+        # Both name keys, which can hold a line break; repr escapes it.
+        _LOGGER.warning("Quarantined invalid config at %s", repr(found)[1:-1])
         record = {
             "time": datetime.datetime.now().astimezone().isoformat(),
             "path": path,
@@ -281,6 +359,7 @@ class ConfigStore:
                 os.path.join(self.config_dir, QUARANTINE_FILE_NAME),
                 "a",
                 encoding="utf-8",
+                errors=HALF_AN_EMOJI_AS_JSON,
             ) as file:
                 file.write(json.dumps(record, ensure_ascii=False, default=repr) + "\n")
         except OSError as err:
@@ -319,7 +398,7 @@ class ConfigStore:
 
     # ---- saving --------------------------------------------------------
     def serialise(self) -> str:
-        view = self.data.model_dump(mode="json")
+        view = json_dump(self.data)
         view["schema_version"] = CURRENT_SCHEMA_VERSION
         view["configuration_version"] = LEGACY_CONFIGURATION_VERSION
         return json.dumps(view, ensure_ascii=False, sort_keys=True, indent=4)
@@ -345,7 +424,9 @@ class ConfigStore:
                 dir=self.config_dir, prefix=".config.", suffix=".tmp"
             )
             try:
-                with os.fdopen(fd, "w", encoding="utf-8") as file:
+                with os.fdopen(
+                    fd, "w", encoding="utf-8", errors=HALF_AN_EMOJI_AS_JSON
+                ) as file:
                     file.write(text)
                     file.flush()
                     os.fsync(file.fileno())
@@ -368,6 +449,7 @@ class ConfigStore:
 
     def save_now(self) -> bool:
         """Write synchronously. Returns False if blocked by safe mode or on error."""
+        assert_loop_thread(self._loop)
         if self._blocked():
             return False
         self._cancel_pending()
@@ -406,7 +488,8 @@ class ConfigStore:
             self.save_now()
             return
         if not on_loop_thread(loop):
-            loop.call_soon_threadsafe(self.request_save)
+            if not call_on_loop(loop, self.request_save):
+                self.save_now()  # LedFx stopped just now
             return
         self._cancel_pending()
         self._save_handle = loop.call_later(SAVE_DELAY_SECONDS, self._save_later)
@@ -450,6 +533,7 @@ class ConfigStore:
 
     def flush_sync(self) -> None:
         """Shutdown path: cancel the timer and write synchronously."""
+        assert_loop_thread(self._loop)
         self.save_now()
 
     async def replace(self, data: LedFxConfig) -> bool:
@@ -465,6 +549,7 @@ class ConfigStore:
             self.error = None
             self._blocked_logged = False
             if await self.flush():
+                self.on_defaults = False
                 return True
             self.data, self.error, self._blocked_logged = previous
             return False

@@ -2,10 +2,10 @@
 it (#2198).
 
 Device.update_config fires DeviceGeometryChangedEvent once its config
-changes. VirtualManager.fit_to_device, its listener, gives the device's own
-virtual the whole device and clamps other virtuals' segments to it, as a
-reload would. The event arrives a loop turn later, so these tests deliver
-real events and let the loop turn.
+changes. VirtualManager.fit_to_device, its listener, keeps a device's own
+virtual on the whole device, unless a user laid it out otherwise, and clamps
+virtuals' segments to the device. The event arrives a loop turn later, so these
+tests deliver real events and let the loop turn.
 """
 
 import asyncio
@@ -75,6 +75,11 @@ def segments_of(core: MagicMock, virtual_id: str) -> list[list[object]]:
     return core.virtuals.get_or_raise(VirtualIdStr(virtual_id)).segments
 
 
+def lay_out(core: MagicMock, segments: list[list[object]]) -> None:
+    """Lay lamp's own virtual out, as a user does."""
+    own_virtual(core).update_segments(segments)
+
+
 async def let_listeners_run() -> None:
     await asyncio.sleep(0)
 
@@ -93,6 +98,69 @@ async def test_the_own_virtual_spans_a_resized_device(ledfx: MagicMock) -> None:
     assert segments_of(ledfx, "lamp") == [["lamp", 0, 79, False]]
     stored = ledfx.config_store.virtual_entry("lamp")
     assert stored is not None and stored.segments == [["lamp", 0, 79, False]]
+
+
+async def test_the_own_virtual_stays_reversed_on_a_resized_device(
+    ledfx: MagicMock,
+) -> None:
+    lay_out(ledfx, [["lamp", 0, 49, True]])
+    lamp(ledfx).update_config({"pixel_count": 80})
+    await let_listeners_run()
+    assert segments_of(ledfx, "lamp") == [["lamp", 0, 79, True]]
+
+
+async def test_a_setting_that_keeps_the_size_keeps_the_own_virtuals_layout(
+    ledfx: MagicMock,
+) -> None:
+    """Bug fix: any change to a device's settings laid its own virtual out over
+    the whole device again."""
+    layout: list[list[object]] = [["lamp", 30, 49, True], ["lamp", 0, 9, False]]
+    lay_out(ledfx, layout)
+    start(ledfx, "lamp")
+    ledfx.config_store.request_save.reset_mock()
+    lamp(ledfx).update_config({"refresh_rate": 30})
+    await let_listeners_run()
+    assert segments_of(ledfx, "lamp") == layout
+    assert running(ledfx) == {"lamp"}
+    assert own_virtual(ledfx).refresh_rate == 30
+    ledfx.config_store.request_save.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("layout", "pixel_count", "fitted"),
+    [
+        pytest.param(
+            [["lamp", 30, 49, True], ["lamp", 0, 9, False]],
+            80,
+            [["lamp", 30, 49, True], ["lamp", 0, 9, False]],
+            id="grown",
+        ),
+        pytest.param(
+            [["lamp", 40, 49, False], ["lamp", 20, 39, True], ["lamp", 0, 9, False]],
+            30,
+            [["lamp", 20, 29, True], ["lamp", 0, 9, False]],
+            id="shrunk",
+        ),
+        pytest.param(
+            [["lamp", 40, 49, False], ["gap-1", 0, 4, False], ["lamp", 30, 39, False]],
+            20,
+            [["lamp", 0, 19, False]],
+            id="nothing fits",
+        ),
+    ],
+)
+async def test_the_own_virtual_keeps_what_fits_of_its_layout(
+    ledfx: MagicMock,
+    layout: list[list[object]],
+    pixel_count: int,
+    fitted: list[list[object]],
+) -> None:
+    lay_out(ledfx, layout)
+    lamp(ledfx).update_config({"pixel_count": pixel_count})
+    await let_listeners_run()
+    assert segments_of(ledfx, "lamp") == fitted
+    stored = ledfx.config_store.virtual_entry("lamp")
+    assert stored is not None and stored.segments == fitted
 
 
 async def test_a_shrunk_device_clamps_another_virtuals_segments(
@@ -258,31 +326,20 @@ async def test_virtuals_a_shrink_leaves_apart_keep_running(ledfx: MagicMock) -> 
     assert running(ledfx) == {"front", "half"}
 
 
-async def test_the_own_virtual_refit_onto_running_pixels_pauses_them(
+async def test_an_own_virtual_moved_to_another_device_stays_there(
     ledfx: MagicMock,
 ) -> None:
-    """porch's own virtual, moved to lamp and running there, takes the
-    whole porch back on a config change: "back", running on porch, pauses
-    first, as for any step that gives a running virtual new segments. back
-    comes before the own virtual, so its own refit check finds porch
-    still free."""
     ledfx.devices.create(
         id=DeviceIdStr("porch"),
         type="dummy",
         config={"name": "porch", "pixel_count": 30},
         context=context_of_core(ledfx),
     )
-    add_virtual(ledfx, "back", "back", [["porch", 0, 14, False]])
-    add_virtual(ledfx, "porch-own", "porch", [["lamp", 0, 9, False]], is_device="porch")
-    start(ledfx, "back")
-    start(ledfx, "porch-own")
-    assert running(ledfx) == {"back", "porch-own"}
-    porch = ledfx.devices.get(DeviceIdStr("porch"))
-    porch.update_config({"pixel_count": 40})
+    moved: list[list[object]] = [["lamp", 0, 9, False]]
+    add_virtual(ledfx, "porch-own", "porch", moved, is_device="porch")
+    ledfx.devices.get(DeviceIdStr("porch")).update_config({"pixel_count": 40})
     await let_listeners_run()
-    assert segments_of(ledfx, "porch-own") == [["porch", 0, 39, False]]
-    assert running(ledfx) == {"porch-own"}
-    assert porch.virtuals == ["porch-own"]
+    assert segments_of(ledfx, "porch-own") == moved
 
 
 async def test_a_wled_probe_that_finds_more_leds_refits_its_virtual(

@@ -1,9 +1,11 @@
 """JSON Schema export for config models, plus the legacy /api/schema shape."""
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from functools import cache
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 from pydantic.json_schema import JsonSchemaValue
 
 from ledfx.configuration.fields import (
@@ -16,10 +18,50 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.jsonshape import as_dict as _obj
 from ledfx.configuration.jsonshape import as_list as _items
-from ledfx.utils import generate_title
+from ledfx.configuration.models import (
+    AudioConfig,
+    LedFxConfig,
+    MelbankConfig,
+    MelbanksConfig,
+    VirtualConfig,
+    WledPreferences,
+)
+from ledfx.utils import RegistryObject, generate_title
 
 _LOGGER = logging.getLogger(__name__)
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
+# v1 chooses the audio input by its index, and v2 by its id, which stays the same
+# when the input is plugged in again. Each shows only its own.
+V1_ONLY_SETTINGS = ("audio_device",)
+V2_ONLY_SETTINGS = ("audio_device_id",)
+
+ConfigSection = Literal[
+    "audio",
+    "melbanks",
+    "melbank_collection",
+    "wled_preferences",
+    "virtuals",
+    "core",
+]
+# LedFx's own settings that clients make a form of. For melbank_collection and
+# virtuals it is the form of one entry; core is the whole config.
+CONFIG_SECTIONS: Mapping[ConfigSection, type[BaseModel]] = {
+    "audio": AudioConfig,
+    "melbanks": MelbanksConfig,
+    "melbank_collection": MelbankConfig,
+    "wled_preferences": WledPreferences,
+    "virtuals": VirtualConfig,
+    "core": LedFxConfig,
+}
+
+
+def registered(plugin: type[RegistryObject]) -> dict[str, type[RegistryObject]]:
+    """Every registered type of plugin (Device, Effect or Integration), by id.
+
+    Core startup registers them; anything else calls load_plugin_registries
+    first. Sorted: registry order follows import order, which differs in a
+    running server."""
+    return dict(sorted(plugin.registry().items()))
 
 
 def _source_values(
@@ -32,27 +74,61 @@ def _source_values(
     return source.options(), (source.names() if source.names else None)
 
 
-def strip_backend_keys(node: object) -> object:
-    """node with every BACKEND_ONLY_KEYS key removed, at any depth."""
+def _without_keys(node: object, keys: Sequence[str]) -> object:
+    """node with every key in keys removed, at any depth."""
     if isinstance(node, dict):
-        return {
-            k: strip_backend_keys(v)
-            for k, v in node.items()
-            if k not in BACKEND_ONLY_KEYS
-        }
+        return {k: _without_keys(v, keys) for k, v in node.items() if k not in keys}
     if isinstance(node, list):
-        return [strip_backend_keys(v) for v in node]
+        return [_without_keys(v, keys) for v in node]
     return node
 
 
-def export_schema(model: type[BaseModel]) -> JsonSchemaValue:
-    """model.model_json_schema() as draft 2020-12, minus the legacy-only markers.
+def strip_backend_keys(node: object) -> object:
+    """node with every BACKEND_ONLY_KEYS key removed, at any depth."""
+    return _without_keys(node, BACKEND_ONLY_KEYS)
 
-    Shape only: no runtime lookups, so the dump and the live response match.
+
+@cache
+def _generated_schema(model: type[BaseModel]) -> JsonSchemaValue:
+    """model.model_json_schema(), generated once: pydantic leaves thousands of
+    objects in reference cycles each time, and collecting them stops every
+    light. A choice that changes while LedFx runs is only named in it
+    (X_ENUM_SOURCE, X_LEGACY_SOURCE). Callers must not change the result.
+
+    Through a TypeAdapter, which leaves the model as it is: model_json_schema
+    builds a model that is built on first use (defer_build), and while the
+    loop builds the same model, the two builds can delete each other's. The
+    schema then comes from the base class, with settings missing."""
+    return TypeAdapter(model).json_schema()
+
+
+def generate_schemas(models: Iterable[type[BaseModel]]) -> None:
+    """Generate each model's schema now, so that a request finds it ready. For
+    a thread at the start: on the loop, the first GET /api/schema held LedFx
+    up for about 0.15 s. A model whose schema fails is logged and left to
+    the request, which reports it as before."""
+    for model in models:
+        try:
+            _generated_schema(model)
+        except Exception:  # one broken form must not stop LedFx
+            _LOGGER.exception("Could not generate the schema of %s", model.__qualname__)
+
+
+@cache
+def export_schema(
+    model: type[BaseModel], *, api: Literal["v1", "v2"] = "v1"
+) -> JsonSchemaValue:
+    """model.model_json_schema() as draft 2020-12, minus the legacy-only markers
+    and the settings that only the other api shows.
+
+    Shape only: no runtime lookups, so the dump and the live response match, and
+    each model is exported once. Callers must not change the result.
     Fields holding a live instance carry x-ledfx-enum-source, and the frontend
     reads their options from that instance's endpoint.
     """
-    return {"$schema": DRAFT, **_obj(strip_backend_keys(model.model_json_schema()))}
+    others = V2_ONLY_SETTINGS if api == "v1" else V1_ONLY_SETTINGS
+    hidden = (*BACKEND_ONLY_KEYS, *others)
+    return {"$schema": DRAFT, **_obj(_without_keys(_generated_schema(model), hidden))}
 
 
 # ---- legacy (pre-overhaul convertToJsonSchema) shape --------------------------
@@ -187,7 +263,7 @@ def legacy_schema(
     extra_properties: Mapping[str, dict[str, object]] | None = None,
 ) -> JsonSchemaValue:
     """The pre-overhaul /api/schema shape for model (see convertToJsonSchema)."""
-    schema = model.model_json_schema()
+    schema = _generated_schema(model)
     return _legacy_object(
         schema, schema.get("$defs", {}), order, extra_properties, model
     )

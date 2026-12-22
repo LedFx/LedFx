@@ -133,20 +133,13 @@ There are a collection of system level tests run as a test clamp around the rest
 
 These are run as part of the CI actions when raising a PR and must run clean green before a PR is merged.
 
-To run these local and / or develop more tests
+To run these local and / or develop more tests, launch the suite of tests with uv which will ensure dependencies are installed
 
-1) Ensure you have local loopback installed, or you may hit failures once audio effects are under test
+``` console
+$ uv run pytest -vv
+```
 
-    ``` console
-    $ uv run ledfx-loopback-install
-    ```
-
-2) launch the suite of tests with uv which will ensure dependencies are installed
-
-
-    ``` console
-    $ uv run pytest -vv
-    ```
+The tests stay on your machine and off its audio devices: LedFx hears fake inputs, and a test that tries to reach another machine or a real audio device fails.
 
 ### The v2 OpenAPI spec
 
@@ -181,9 +174,25 @@ oasdiff checks to INFO. Clients must handle plugin types they do not know; every
 response union has an `UnknownPlugin` branch for them.
 
 `info.version` is the contract version, `API_VERSION` in
-`ledfx/api/v2/core/app.py`, not the LedFx release. Bump it by hand when the
+`ledfx/api/v2/core/app.py`, not the LedFx release. It stays 2.0.0 until LedFx
+3.0.0 is released, additions included. After that, bump it by hand when the
 contract changes (minor for additions, major for a break), then regenerate the
 spec. It does not change on a release.
+
+The websocket has a document of its own, `openapi/ledfx-v2-asyncapi.json`
+(AsyncAPI 3.1), built from the message handlers in `ledfx/api/v2/live/`. No
+plugin has a part in it, so it is the same in every environment, and the normal
+tests check it. After you change a message, write it and the tables in
+`docs/api_v2.md` again:
+
+``` console
+$ uv run ledfx --dump-asyncapi openapi/ledfx-v2-asyncapi.json
+$ uv run python -m tests.api_v2.live_message_tables
+```
+
+The rules are the same as for the routes: what a client sends is closed, what
+LedFx sends is open, and changes are additive. Nothing compares the document
+with the base branch's copy, so read its diff.
 
 The API reference at `/api/v2/docs` serves a vendored Scalar bundle from
 `ledfx/api/v2/docs/`. Renovate bumps `SCALAR_VERSION`; the `scalar-vendored`

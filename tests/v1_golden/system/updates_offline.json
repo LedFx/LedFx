@@ -1,0 +1,16 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/check_for_updates",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"info\", \"reason\": \"Unable to check for updates\"}}"
+  },
+  {
+    "stops": [],
+    "notified": [],
+    "synced": []
+  }
+]

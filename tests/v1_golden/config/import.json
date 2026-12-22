@@ -37,7 +37,7 @@
       ]
     ],
     "status": 200,
-    "body": "{\"user_colors\": {\"mine\": \"#ff0000\"}}"
+    "body": "{\"user_colors\": {\"col_s17v1w7157\": {\"name\": \"mine\", \"value\": \"#ff0000\"}}}"
   },
   {
     "request": [

@@ -2,20 +2,32 @@
 
 import ipaddress
 import socket
+import ssl
 import threading
+import time
 import urllib.error
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
 
+from ledfx.errors import NotReady
 from ledfx.utilities import security_utils
 from ledfx.utilities.security_utils import (
     is_blocked_ip,
     safe_urlopen,
+    safe_urlopen_within,
     validate_url_safety,
 )
+from ledfx.utils import image_from_url
+from tests.test_utilities.slow_server import HEADERS, slow_server
 
 BYPASS_VECTORS = [
     "::ffff:127.0.0.1",  # IPv4-mapped loopback
@@ -116,6 +128,127 @@ def treat_ipv6_loopback_as_internal(request: pytest.FixtureRequest) -> Iterator[
 def test_safe_urlopen_fetches_allowed_host(public_port: int) -> None:
     with safe_urlopen(f"http://127.0.0.1:{public_port}/a.png", timeout=5) as resp:
         assert resp.read() == b"ok"
+
+
+def test_safe_urlopen_within_returns_an_answer_in_time(public_port: int) -> None:
+    url = f"http://127.0.0.1:{public_port}/a.png"
+    with safe_urlopen_within(5, url) as resp:
+        assert resp.read() == b"ok"
+
+
+@pytest.mark.parametrize(
+    ("scheme", "first", "drip"),
+    [
+        pytest.param("http", HEADERS + b"x", b"x", id="body byte by byte"),
+        pytest.param("http", HEADERS + b"x", b"", id="body stalls"),
+        pytest.param("http", b"HTTP/1.1 200 OK\r\nX: ", b"x", id="headers"),
+        pytest.param("http", b"", b"", id="no answer"),
+        # The start of a 16 KB TLS handshake record.
+        pytest.param("https", b"\x16\x03\x03\x40\x00", b"\x02", id="handshake"),
+    ],
+)
+@pytest.mark.usefixtures("public_port")
+def test_safe_urlopen_within_limits_the_whole_download(
+    scheme: str, first: bytes, drip: bytes
+) -> None:
+    started = time.monotonic()
+    with (
+        slow_server(first, drip) as port,
+        pytest.raises(TimeoutError, match=r"0\.3 s"),
+        safe_urlopen_within(0.3, f"{scheme}://127.0.0.1:{port}/a.png") as resp,
+    ):
+        resp.read()
+    assert time.monotonic() - started < 3
+
+
+@pytest.mark.parametrize("first", [b"", HEADERS + b"x"], ids=["no answer", "body"])
+@pytest.mark.usefixtures("public_port")
+def test_safe_urlopen_within_says_the_limit_when_the_socket_notices_first(
+    first: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The clock is coarse on Windows: it can show a moment left."""
+    monkeypatch.setattr(security_utils._Deadline, "passed", False)
+    with (
+        slow_server(first, b"") as port,
+        pytest.raises(TimeoutError, match=r"0\.3 s"),
+        safe_urlopen_within(0.3, f"http://127.0.0.1:{port}/a.png") as resp,
+    ):
+        resp.read()
+
+
+@pytest.mark.usefixtures("public_port")
+def test_a_picture_that_comes_byte_by_byte_is_given_up() -> None:
+    started = time.monotonic()
+    with slow_server(HEADERS + b"x", b"x") as port, pytest.raises(NotReady):
+        image_from_url(f"http://127.0.0.1:{port}/a.png", timeout=0.3)
+    assert time.monotonic() - started < 3
+
+
+@pytest.fixture
+def server_tls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ssl.SSLContext:
+    """For a server on 127.0.0.1 whose certificate the client trusts."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "slow server")])
+    address = x509.IPAddress(ipaddress.ip_address("127.0.0.1"))
+    now = datetime.now(UTC)
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(hours=1))
+        .not_valid_after(now + timedelta(hours=1))
+        .add_extension(x509.SubjectAlternativeName([address]), critical=False)
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .sign(key, hashes.SHA256())
+        .public_bytes(serialization.Encoding.PEM)
+    )
+    trusted = tmp_path / "trusted.pem"
+    trusted.write_bytes(certificate)
+    monkeypatch.setenv("SSL_CERT_FILE", str(trusted))
+    both = tmp_path / "server.pem"
+    both.write_bytes(
+        certificate
+        + key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(both)
+    return context
+
+
+@pytest.mark.parametrize(
+    "drip", [pytest.param(b"x", id="byte by byte"), pytest.param(b"", id="stalls")]
+)
+@pytest.mark.usefixtures("public_port")
+def test_safe_urlopen_within_limits_a_body_over_tls(
+    server_tls: ssl.SSLContext, drip: bytes
+) -> None:
+    started = time.monotonic()
+    with (
+        slow_server(HEADERS + b"x", drip, server_tls) as port,
+        pytest.raises(TimeoutError, match=r"1 s"),
+        safe_urlopen_within(1, f"https://127.0.0.1:{port}/a.png") as resp,
+    ):
+        assert resp.read(1) == b"x"  # the certificate was accepted
+        resp.read()
+    assert time.monotonic() - started < 4
+
+
+def test_safe_urlopen_within_keeps_other_errors(
+    public_port: int, internal_port: int
+) -> None:
+    target = f"http://[::1]:{internal_port}/a.png"
+    url = f"http://127.0.0.1:{public_port}/redirect?to={target}"
+    with (
+        pytest.raises(urllib.error.URLError, match="blocked"),
+        safe_urlopen_within(5, url),
+    ):
+        pass
 
 
 def test_redirect_to_internal_host_is_blocked(

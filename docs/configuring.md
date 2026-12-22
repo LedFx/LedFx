@@ -80,6 +80,19 @@ beat effects (Bar, Multicolor Bar, Strobe, Keybeat and others) follow:
   2.5 s) before it comes back. Until a tempo is found, and in silence,
   `beats` takes over.
 
+`beat_advance_ms` (0-200, default 0) shows beats that many milliseconds early,
+to make up for the time LedFx and your LEDs take to light them. It moves the
+beats, the beat phase and the bar position that beat effects follow; the tempo
+stays the same, and onsets, volume beats and the melbanks do not move.
+
+- `0` is off: beats show when the tracker finds them.
+- About 26 ms was measured for LedFx plus a 16x16 WLED matrix, on a test rig
+  without a camera. The time your audio takes to reach LedFx was not measured,
+  and other devices and networks differ.
+- So tune it by eye: raise it while beat effects light late, and lower it when
+  they light before the beat. A change applies at once, without losing the
+  beat.
+
 ## Firmware Specific
 
 Once you have LedFx installed, it's time to add some devices! Make sure

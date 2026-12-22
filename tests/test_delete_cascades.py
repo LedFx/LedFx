@@ -18,6 +18,7 @@ from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.resource_changes import resource_changes
 
 CONFIG: dict[str, object] = {
     "scenes": {
@@ -178,8 +179,9 @@ async def test_a_deleted_scene_leaves_the_playlists(
     scene, and the log says so; one that had none is kept."""
     with caplog.at_level(logging.INFO, logger="ledfx.playlists"):
         await core.scenes.destroy("chill")
-    assert "Playlist evening deleted: its only scene, chill, was deleted" in (
-        caplog.messages
+    assert (
+        "Playlist Evening (evening) deleted: its only scene, Chill (chill), was deleted"
+        in (caplog.messages)
     )
     assert playlist_scenes(core) == {"morning": ["party"], "everything": []}
     assert core.config.startup_playlist_id == ""
@@ -200,6 +202,16 @@ async def test_a_deleted_scene_leaves_the_startup_and_silence_settings(
     [update] = [event for event in fired if isinstance(event, BaseConfigUpdateEvent)]
     assert update.config == {"silence_scene": {"scene_id": None, "enabled": False}}
     saves.assert_called_once_with()
+
+
+async def test_only_a_deleted_startup_scene_changes_the_settings(
+    core: MagicMock,
+) -> None:
+    core.config.startup_scene_id = "spare"
+    await core.scenes.destroy("party")
+    assert ("config", None, "changed") not in resource_changes(core)
+    await core.scenes.destroy("spare")
+    assert ("config", None, "changed") in resource_changes(core)
 
 
 async def test_a_deleted_scene_leaves_the_integrations(
@@ -267,9 +279,17 @@ async def delete_its_only_scene(core: MagicMock) -> None:
     await core.scenes.destroy("chill")
 
 
-@pytest.mark.parametrize("delete", [delete_playlist_evening, delete_its_only_scene])
-async def test_a_playlist_deleted_while_it_waits_to_start_does_not_start(
-    core: MagicMock, delete: Callable[[MagicMock], Awaitable[None]]
+@pytest.mark.parametrize(
+    ("delete", "started"),
+    [
+        # A playlist's delete takes its turn after the start, and stops it.
+        (delete_playlist_evening, True),
+        # A scene's delete drops the playlist at once, before it starts.
+        (delete_its_only_scene, False),
+    ],
+)
+async def test_a_playlist_deleted_while_it_waits_to_start_does_not_play(
+    core: MagicMock, delete: Callable[[MagicMock], Awaitable[None]], started: bool
 ) -> None:
     core.loop = asyncio.get_running_loop()
     assert await core.playlists.start("morning")
@@ -279,20 +299,19 @@ async def test_a_playlist_deleted_while_it_waits_to_start_does_not_start(
 
     await delete(core)
 
-    assert not await starting
+    assert await starting == started
     assert (await core.playlists.get_state())["active_playlist"] is None
 
 
 async def test_a_running_playlist_with_scenes_left_plays_on(core: MagicMock) -> None:
-    """The run keeps the items it started with, as it does when the
-    playlist is edited; the next start plays what is left."""
+    """The deleted scene leaves the run too, and the next one is up."""
     core.loop = asyncio.get_running_loop()
     assert await core.playlists.start("morning", mode="sequence")
     await core.scenes.destroy("chill")
     state = await core.playlists.get_state()
     assert (state["active_playlist"], state["scenes"]) == (
         "morning",
-        ["chill", "party"],
+        ["party"],
     )
     assert await core.playlists.next()
     assert (await core.playlists.get_state())["scene_id"] == "party"

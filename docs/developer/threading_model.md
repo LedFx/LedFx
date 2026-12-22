@@ -11,6 +11,7 @@ it names are in `ledfx/loop_thread.py`.
 | --- | --- | --- |
 | Main loop | `LedFxCore.loop` (`ledfx/core.py`): the API, WebSocket clients, integrations' handlers, timers | The registries (virtuals, devices, effects, scenes, integrations), `ConfigStore.data`, the Virtual and Device lifecycle (create, activate, update, delete), every asyncio object, and the now-playing state. |
 | Render threads | One per active virtual: `Virtual.thread_function` in `ledfx/virtuals.py`, started by `Virtual.activate` as thread `Virtual: <id>` | Produce frames only: assemble the effect, flush it to the devices, submit previews. |
+| Sender threads | One per active device whose sends can wait (`Device.SENDS_CAN_WAIT`): `FrameSender` in `ledfx/devices/frame_sender.py`, thread `Sender: <device name>` | Send the newest frame through the device's output, so that a serial line, a TCP connection or a DTLS stream doesn't hold up the drawing. |
 | Audio producers | The PortAudio callback, `AudioInputSource._audio_sample_callback` in `ledfx/effects/audio.py`; or the Sendspin stream's own thread and loop in `ledfx/sendspin/stream.py` | Analyse audio and notify subscribers (`_invoke_callbacks`). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
 | Foreign library threads | paho (`MqttClient` in `ledfx/integrations/mqtt.py`, used by the MQTT and MQTT_HASS integrations), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
 | Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, DNS, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check): see [Blocking I/O off the loop](#blocking-io-off-the-loop). |
@@ -19,9 +20,9 @@ it names are in `ledfx/loop_thread.py`.
 
 Only these hand work from another thread to the loop:
 
-- `loop.call_soon_threadsafe(fn, *args)`, or `call_on_loop(loop, fn, *args)`
-  from `ledfx/loop_thread.py`, which also drops the call (with a debug
-  log) once the loop has closed.
+- `call_on_loop(loop, fn, *args)` from `ledfx/loop_thread.py`. It drops the
+  call (with a debug log) once the loop has closed, where
+  `loop.call_soon_threadsafe` raises.
 - `start_on_loop(loop, coro)` from `ledfx/loop_thread.py` to start a
   coroutine and forget it: it keeps the task until it finishes and logs
   what it raises.
@@ -47,11 +48,15 @@ can use it:
 
 - `on_loop_thread(loop)`: whether the caller is running inside `loop`.
 - `assert_loop_thread(loop)`: the first line of a method that is loop
-  only. It raises `RuntimeError` when `loop` is running and the caller is
-  on another thread (or inside another loop). While no loop runs (startup,
-  shutdown, tests without a loop) it does nothing, because the thread
-  that owns the object is then the only caller. `ConfigStore.transaction`
-  and `ConfigStore.mutate` use it.
+  only. When `loop` is running and the caller is on another thread (or
+  inside another loop), it raises `RuntimeError` in the tests and in dev
+  mode (`dev_mode` in the config). For users it logs an error with the
+  stack, once for each method and place that calls it, and the call goes on.
+  While no loop runs (startup, shutdown, tests without a loop) it does
+  nothing, because the thread that owns the object is then the only caller.
+  Every method that changes the state of a manager, a virtual or the config
+  store starts with it. `tests/test_loop_only_methods.py` lists the public
+  methods that don't, so a new method needs one or the other.
 - `call_on_loop(loop, fn, *args)`: queues `fn(*args)` on the loop. It
   never runs `fn` inline, even when the caller is already on the loop:
   `fn` always runs after the caller returns to the loop, so a caller
@@ -67,6 +72,12 @@ can use it:
   waits; this keeps it until it finishes, and logs an exception it raises
   (a cancellation is not logged). Use it instead of
   `loop.create_task(coro)` whenever the caller drops the task.
+- `log_failure_of(task)`: logs what a task raises as soon as it ends. For
+  a task its owner keeps to cancel it but never awaits.
+- `wait_despite_cancel(work)`: waits until a call in the executor, or a
+  task that awaits one, has finished, even when the waiter is cancelled
+  meanwhile; the waiter then ends cancelled. For work that must not run
+  on behind what the waiter does next, such as closing a sender.
 - `apply_if_current(work, lock=, is_current=, apply=, failure=,
   on_failure=)`: awaits blocking work handed to the executor, then
   applies its outcome under the owner's lock only if it is still current.
@@ -140,13 +151,14 @@ on the loop. The device never opens or closes it itself.
   that is unwanted or out of date, and opens a missing one, retrying a
   failure with backoff.
 - **The supervisor's lock is a leaf lock.** Whether output is wanted,
-  the published output and whether the device is online sit behind the
-  supervisor's own `threading.Lock`. It is never held while the
+  the published output and why the device is offline, if it is
+  (`ledfx.trouble.Trouble`), sit behind the supervisor's own
+  `threading.Lock`. It is never held while the
   supervisor calls the device, so reading the state never waits for a
   frame being sent or a config change.
 - **Sends are counted, not locked against.** `Device.flush` sends
-  through `supervisor.sending()`, which hands out the published output
-  and counts the sends in flight under that lock. An output taken out of
+  through the output `supervisor.start_send()` hands out, which counts
+  the sends in flight under that lock until `finish_send`. An output taken out of
   service is unpublished at once, so no new send starts on it, and it
   closes only after the sends already using it finish: the last one sets
   an `asyncio.Event` on the loop (through `call_on_loop`) that the
@@ -156,6 +168,16 @@ on the loop. The device never opens or closes it itself.
   is opened from, and `flush` holds it for each send, so a frame never
   goes out under a half-applied config. Hooks the supervisor calls take
   it briefly to read the config; none holds it across an `await`.
+- **A send that can wait has a thread of its own.** A device whose
+  sends can wait (`SENDS_CAN_WAIT`: serial, TCP, DTLS, a strip's driver)
+  has a `FrameSender` while output is wanted. `flush` hands it a copy
+  of the frame and returns at once, without taking `device_lock`; a
+  newer frame replaces one not sent yet. The send counts as in flight
+  from the hand-over, so the output stays open until the last frame,
+  usually the black one, has gone out, also once output is no longer
+  wanted. The sender sends under `device_lock`, and drops a frame drawn
+  for an older config. Every device class says whether its sends can
+  wait: `tests/test_frame_sender.py` checks.
 - **An open is current or it is dropped.** Each open gets an
   `OpenAttempt` for the config generation it started in. It goes stale
   when output stops being wanted, the config changes or shutdown starts.
@@ -188,6 +210,19 @@ on the loop. The device never opens or closes it itself.
   `LEDFX_WLED_PROBE_PERIOD_S` sets another period), and waits up to
   `WLED_INFO_TIMEOUT_S` (3 s) for each reply: an ESP8266 on a busy
   network can take over a second to answer.
+- **Sessions.** Some devices show LedFx's frames only after a request
+  made when the output opens: a Nanoleaf over UDP, a Twinkly and a Govee.
+  One that lost its power forgets that, and nothing fails. The device
+  makes a `SessionWatch` (`ledfx/devices/session_watch.py`) with its
+  output, and stops it first in `_disconnect`. Its task on the loop asks
+  the device every `CHECK_PERIOD_S` (5 s) whether it still streams, only
+  while it gets frames. It reports the output lost when the device
+  restarted, or stopped streaming while it did not answer or LedFx was
+  paused. A device that stops from one answer to the next was turned off,
+  or taken over by another app, and is left alone. A Govee can't tell
+  whether it streams: it is reported when it answers that it is on after
+  three questions without an answer. An answer that can't be read changes
+  nothing.
 - **Connectionless outputs.** A UDP sender has no connection to lose.
   `ConnectionlessOutput` (`ledfx/devices/native_packet.py`) keeps it
   published when a send fails, and reports only the change: offline at
@@ -209,11 +244,29 @@ on the loop. The device never opens or closes it itself.
   loss, of any kind, is published offline, and the device shows online
   once a frame goes through it (a frame the output drops, raising
   `FrameDropped`, does not count): one still out of reach does not go
-  online and offline again at every reopen. A
+  online and offline again at every reopen. An output that connected
+  without asking the device (a WLED with a stored LED count), while the
+  device was offline, stays offline until the background prepare or the
+  probe at once after a loss finds that it answers: a UDP frame goes
+  through to a device that is off. A
   connected output that fails reports itself lost
   (`supervisor.report_lost`), and the supervisor closes and reopens it.
 
 ### Shutdown order
+
+`LedFxCore.async_stop` stops the running playlist and then sends
+`LedFxShutdownEvent`. `VirtualManager._on_shutdown` ends the temporary
+effects, sends every virtual a last black frame and retires it
+(`Virtual.retire`). The loop runs on for seconds after that, so a request, a
+message or a timer can still ask for an effect: a retired virtual refuses it
+with a RuntimeError, and starts no render thread. The process would wait for
+such a thread for ever.
+
+Once `LedFxCore.start` has returned, the entry point (`ledfx/__main__.py`)
+closes the loop. After an in-place restart (exit code 4) it makes a new core
+with a loop of its own. A thread that outlives the stop, such as one a driver
+hangs in, must not raise when it posts to the closed loop: use
+`call_on_loop`.
 
 `LedFxCore.async_stop` shuts the devices down after the HTTP server
 stops and before it cancels the remaining tasks and stops the executor.
@@ -222,8 +275,12 @@ once, each through `shut_down`, which stops waiting for a device after its
 `SHUTDOWN_TIMEOUT_S` and logs a warning, so one stuck device cannot hold
 up exit. It leaves that shutdown running rather than cancelling it: a
 blocking call in `_run_blocking` cannot be cut short, and the core's
-executor still waits for it when it stops. For each device, `Device.async_shutdown` (final) runs two
-steps in this order:
+executor still waits for it when it stops. The core's cancel reaches an
+open or a close still running then. What it holds is still released: an
+open gives `_run_blocking` a `discard`, which closes a result that
+arrives after the cancel (a serial port), and E1.31's `stop_service`
+closes the sender itself once its service call has returned. For each
+device, `Device.async_shutdown` (final) runs two steps in this order:
 
 1. `_stop_output`: stop wanting output and wait, at most
    `OUTPUT_CLOSE_TIMEOUT_S`, for the supervisor to close it.
@@ -246,7 +303,7 @@ Take locks in this order, and never the other way round:
 3. `Device.lock` (`ledfx/devices/__init__.py`)
 4. a device's `device_lock`
 5. leaf locks, which call nothing that takes another lock: a device's
-   `OutputSupervisor` lock, `Events._lock`, `PreviewSampler._lock`,
+   `OutputSupervisor` lock, its `FrameSender`'s condition, `Events._lock`, `PreviewSampler._lock`,
    `ConfigStore._write_lock` and the like.
 
 The render thread holds `Virtual.lock` while it assembles and flushes a
@@ -260,8 +317,14 @@ virtual.
 - **`Effect.lock` is not reentrant** (a plain `threading.Lock`): a method
   that holds it must not call another that takes it.
 - **No blocking I/O on the loop or under the render locks.** Files, DNS,
-  sockets and HTTP go to the executor; a render thread holding
+  sockets and HTTP go to the executor (ruff's ASYNC rules refuse the plain
+  cases inside a coroutine, but not in a function it calls); a render thread holding
   `Virtual.lock` must not wait on the network or the disk.
+- **A thread that another one joins waits on a `threading.Event`**, which
+  the stop sets, not in a long `time.sleep`: whoever stops it, often the
+  loop or a render thread, would wait out the sleep. `TemporalEffect`
+  (`ledfx/effects/temporal.py`) sleeps only the last 20 ms of its pause,
+  to keep its pace on Windows.
 - **Timers that change state use `loop.call_later`**, armed on the loop,
   not `threading.Timer`: the callback then runs on the loop, and
   cancelling it is a plain `TimerHandle.cancel` there.
@@ -270,13 +333,16 @@ virtual.
 - **Swap shared lists as tuples.** A list that another thread iterates is
   replaced by a new tuple rather than changed in place, as
   `Events.add_listener` does with `Events._listeners`.
-- **Every public method says where it may run**: "loop only" (and, when
-  it matters, calls `assert_loop_thread`) or "safe from any thread".
+- **Every public method says where it may run**: "loop only" (and calls
+  `assert_loop_thread` first, if it changes state) or "safe from any thread".
 
 ## Examples to follow
 
 - `Events.fire_event` (`ledfx/events.py`): filters on the calling thread,
-  then each listener runs on the loop through `call_soon_threadsafe`.
+  then each listener runs on the loop through `call_on_loop`.
+- `Virtual.assemble_frame` (`ledfx/virtuals.py`): the render thread takes
+  the effect that has faded out of its slot, and `call_on_loop` hands it to
+  the loop, which stops it and removes it from the effect registry.
 - `PreviewSampler` (`ledfx/preview.py`): render threads submit copies
   under a leaf lock; only the loop's `_tick` creates timers.
 - Hue (`ledfx/devices/hue.py`): `_connect_to` starts the entertainment
@@ -293,6 +359,16 @@ virtual.
   it (and makes Keybeat2d's frames), and the loop hands it to the effect
   under `Effect.lock` while the request is current; a superseded load is
   closed. The effect draws nothing until its first image arrives.
+- The asset, thumbnail and image cache routes (`ledfx/api/assets*.py`,
+  `ledfx/api/cache_images*.py`): each hands its file and picture work to
+  `asyncio.to_thread`, or, to make a thumbnail or a list, to the two
+  threads of `core.asset_work` (`AssetWork`): decoded pictures take much
+  memory. Requests can then overlap, so `ledfx/assets.py` holds a lock
+  while a folder is made or removed, and one while a metadata cache is read
+  and written back. Lists and deletes wait for their turn on the loop
+  (`AssetWork.metadata`), so that they don't fill the executor. A
+  thumbnail made from a picture that an upload replaced meanwhile is not
+  kept in the cache.
 - `MqttClient` (`ledfx/integrations/mqtt.py`): paho's `on_connect` and
   `on_message` hand the client and its data to the loop and do nothing
   else. The loop drops a call from a client that is no longer the current
@@ -304,14 +380,24 @@ virtual.
   unregisters an integration and drops its stored entry before anything
   awaits, then awaits its `deactivate_and_wait` and its `on_delete`:
   nothing can switch it back on while it stops, and one added meanwhile
-  under the freed id keeps its own entry.
+  under the freed id keeps its own entry. As LedFx stops,
+  `LedFxCore.async_stop` has `close_all_connections` switch every integration
+  off at the same time. It waits for that for at most
+  `INTEGRATIONS_CLOSE_SECONDS` after the devices are shut down, then cancels
+  the tasks still running: a connection left open would outlive an in-place
+  restart.
+- `PlaylistManager` (`ledfx/playlists.py`): start, stop, pause, skip and
+  the other commands await the old runner's end halfway, and another
+  command could run there. Each holds the manager's `asyncio.Lock` from
+  start to end, so they take turns. The runner never takes it, as the
+  command holding it may be waiting for the runner.
 - `SilenceSceneController.report_volume` and the other `report_*` methods
   (`ledfx/silence_scene.py`): the audio thread records a classification
   change and hands it to the loop's `_handle_activity`.
 - `AudioInputSource.unsubscribe` (`ledfx/effects/audio.py`): safe from
   any thread; it hands the stream's idle stop to the loop, which arms it
-  with `call_later` (5 s) and hands the blocking stream close to the
-  executor. `LedFxCore.async_stop` closes the stream whoever listens
+  with `call_later` (5 s). The close is a stream change (below).
+  `LedFxCore.async_stop` closes the stream whoever listens
   (`AudioService.close`) before it shuts the executor down, and none is
   opened again: an in-place restart runs the next core in the same process,
   and the stream state is shared by the whole class. The stop waits for that
@@ -324,6 +410,16 @@ virtual.
   for, outside any lock. A thread that asks while another change runs
   returns at once, and the thread making that change makes the new one
   after it: no subscribe or config change waits for a Sendspin close.
+  A change asked for on the loop runs on a daemon thread
+  (`off_the_loop`), not in the executor, whose work the stop waits for.
+  So the stream has not changed yet when the call returns.
   As a config change can run on another thread, its write-back to the
   shared audio config goes through `AudioService.write_back_audio_config`,
   which drops it once the loop has stored a newer config.
+- `AudioInputSource.restart_portaudio` (`ledfx/effects/audio.py`): PortAudio looks at the
+  devices only when it starts, and the process has one PortAudio. This is the
+  only place that restarts it, off the loop, under a lock that an open takes
+  first, and never for a core that is stopping: a restart ends every open
+  stream, which may be the next core's. Each start leaves its device list in
+  `AudioInputSource._portaudio_devices`, and every reader of the devices
+  reads that, on any thread, never PortAudio itself.

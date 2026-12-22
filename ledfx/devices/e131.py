@@ -14,7 +14,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import AddressLookupDevice, Device
-from ledfx.devices.addresses import Host, OptionalHost
+from ledfx.devices.addresses import Host, OptionalHost, address_text
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import (
@@ -22,6 +22,9 @@ from ledfx.devices.output_supervisor import (
     OpenAttempt,
     OutputUnsupported,
 )
+from ledfx.errors import RefusedConfig
+from ledfx.loop_thread import wait_despite_cancel
+from ledfx.utils import check_if_ip_is_broadcast
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,12 +63,20 @@ class E131Output:
     async def stop_service(self) -> None:
         """Stop servicing the sender, and wait for a service call already
         running in the executor: cancelling cannot stop it, and the sender
-        must not close under it (run_blocking waits for it)."""
+        must not close under it (run_blocking waits for it).
+
+        A caller cancelled while it waits (at shutdown, when the call
+        outlasts the wait for the device) never gets to its own close: the
+        sender is closed here, once the call has returned."""
         service_task = self._service_task
         if service_task is None:
             return
         service_task.cancel()
-        await asyncio.wait({service_task})
+        try:
+            await wait_despite_cancel(service_task)
+        except asyncio.CancelledError:
+            self.close()
+            raise
 
     async def _service_every_quarter_second(self) -> None:
         while True:
@@ -98,6 +109,10 @@ class E131Output:
 class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
     """E1.31 (sACN) device support: unicast to an address, or multicast to
     each universe's sACN group."""
+
+    NAME = "E1.31 (sACN)"
+    # A UDP send never waits.
+    SENDS_CAN_WAIT = False
 
     class Config(Device.Config):
         transmission: Annotated[Literal["unicast", "multicast"], OutputSetting()] = (
@@ -173,6 +188,16 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             return names - {"ip_address"}
         return names
 
+    @property
+    @override
+    def address(self) -> str | None:
+        if self.config.transmission == "unicast":
+            return self.config.ip_address
+        universes = channel_layout(self.config).universes
+        if len(universes) == 1:
+            return f"universe {universes[0]}"
+        return f"universes {universes[0]}-{universes[-1]}"
+
     @override
     def _address(self) -> Host | None:
         """The unicast address; multicast needs none."""
@@ -191,7 +216,11 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
         """Unicast: send to destination, one receiver. A multicast group is
         refused, typed in or found by looking up a host name."""
         if destination.is_multicast:
-            raise OutputUnsupported(not_unicast_message(destination))
+            raise OutputUnsupported(
+                not_unicast_message(destination),
+                told="Its address is a multicast group, not one device. Set the "
+                "transmission setting to multicast",
+            )
         return self._sender_output(destination)
 
     @override
@@ -261,25 +290,36 @@ def is_sacn_group(address: Host | IPv4Address) -> bool:
 
 
 def channel_layout(config: E131Device.Config) -> ChannelLayout:
-    """The universes and channels config spans. Raises ValueError for a
+    """The universes and channels config spans. Raises RefusedConfig for a
     layout E1.31 cannot address."""
-    return ChannelLayout(
-        config.pixel_count * 3,
-        config.universe,
-        config.universe_size,
-        config.channel_offset,
-    )
+    try:
+        return ChannelLayout(
+            config.pixel_count * 3,
+            config.universe,
+            config.universe_size,
+            config.channel_offset,
+        )
+    except ValueError as err:
+        raise RefusedConfig(str(err)) from err
 
 
 def e131_sender(
     config: E131Device.Config, destination: IPv4Address | None, source_name: str
 ) -> E131Sender:
-    """A sender to destination, or with None to each universe's sACN
-    multicast group."""
+    """A sender to destination, which can be the broadcast address of one of
+    this host's networks, or with None to each universe's sACN multicast
+    group."""
     layout = channel_layout(config)
     if destination is None:
         return E131Sender.multicast(
             layout, source_name=source_name, priority=config.packet_priority
+        )
+    if check_if_ip_is_broadcast(address_text(destination)):
+        return E131Sender.broadcast(
+            layout,
+            destination,
+            source_name=source_name,
+            priority=config.packet_priority,
         )
     return E131Sender.unicast(
         layout,

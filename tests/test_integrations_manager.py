@@ -4,17 +4,20 @@ and owns the integrations' config."""
 import asyncio
 import copy
 from collections.abc import AsyncIterator
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+import ledfx.integrations as integrations_module
 from ledfx.api import RestEndpoint
 from ledfx.api.integration_qlc import QLCEndpoint
 from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
 from ledfx.api.integrations import IntegrationsEndpoint
 from ledfx.configuration.models import IntegrationEntry
-from ledfx.errors import NotFound, SafeMode
+from ledfx.errors import Conflict, NotFound, SafeMode
+from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.integrations import Integration, IntegrationManager
+from ledfx.integrations.qlc import QLC, WEBSOCKET_CLOSE_TIMEOUT
 from ledfx.integrations.spotify import Spotify
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import enter_safe_mode
@@ -62,8 +65,60 @@ async def test_close_all_connections_stops_only_the_active_ones(
 ) -> None:
     await integrations.close_all_connections()
 
-    running.deactivate.assert_awaited_once()
-    stopped.deactivate.assert_not_awaited()
+    running.deactivate_and_wait.assert_awaited_once()
+    stopped.deactivate_and_wait.assert_not_awaited()
+
+
+async def never_ends() -> None:
+    await asyncio.Event().wait()
+
+
+async def test_a_connection_slow_to_close_holds_up_no_other(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LedFx's stop cancels what is still closing: one that waited its turn
+    would stay connected after a restart."""
+    slow, other = integration(active=True), integration(active=True)
+    slow.deactivate_and_wait.side_effect = never_ends
+    manager = IntegrationManager(fake_ledfx())
+    monkeypatch.setattr(manager, "values", lambda: [slow, other])
+
+    closing = asyncio.create_task(manager.close_all_connections())
+    for _ in range(3):
+        await asyncio.sleep(0)
+    closing.cancel()
+
+    other.deactivate_and_wait.assert_awaited_once()
+
+
+async def test_a_connection_that_never_closes_is_given_up(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(integrations_module, "CLOSE_TIMEOUT", 0.01)
+    slow = integration(active=True)
+    slow.name = "desk"
+    slow.deactivate_and_wait.side_effect = never_ends
+    manager = IntegrationManager(fake_ledfx())
+    monkeypatch.setattr(manager, "values", lambda: [slow])
+
+    await asyncio.wait_for(manager.close_all_connections(), 1)
+
+    assert "desk did not close its connection" in caplog.text
+
+
+async def test_a_failing_close_stops_no_other(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    failing, other = integration(active=True), integration(active=True)
+    failing.name = "desk"
+    failing.deactivate_and_wait.side_effect = OSError("no route")
+    manager = IntegrationManager(fake_ledfx())
+    monkeypatch.setattr(manager, "values", lambda: [failing, other])
+
+    await manager.close_all_connections()
+
+    other.deactivate_and_wait.assert_awaited_once()
+    assert "desk failed to close its connection" in caplog.text
 
 
 # The v1 writes go through the IntegrationManager's commands: each is
@@ -135,6 +190,28 @@ async def test_add_stores_a_new_integration_switched_off(core: MagicMock) -> Non
     core.config_store.request_save.assert_called_once()
 
 
+async def test_a_new_one_never_gets_the_id_of_one_that_did_not_load(
+    core: MagicMock,
+) -> None:
+    """Deleting it would then delete the other one too."""
+    gone = IntegrationEntry(id="desk", type="gone", config={"name": "Old"})
+    core.config.integrations.append(gone)
+    added = core.integrations.add("qlc", {"name": "Desk"})
+    assert added.id == "desk-1"
+    assert core.integrations.not_loaded() == [gone]
+    await core.integrations.remove("desk-1")
+    assert gone in core.config.integrations
+
+
+async def test_the_id_of_a_new_one_has_at_most_128_characters(core: MagicMock) -> None:
+    ids = [
+        core.integrations.add("spotify", {"name": name}).id
+        for name in ("a" * 64 + "-" + "b" * 80, "a" * 64 + "." + "b" * 80)
+    ]
+    assert [len(new_id) for new_id in ids] == [128, 128]
+    assert ids[1].endswith("b-1")
+
+
 async def test_update_keeps_the_stored_data_and_restarts_a_running_one(
     core: MagicMock,
 ) -> None:
@@ -148,6 +225,56 @@ async def test_update_keeps_the_stored_data_and_restarts_a_running_one(
         "party": {"name": "Party", "song1-0": ["song1", "Song One", 0]}
     }
     assert stored(core, "spotify").config == {"name": "Renamed"}
+
+
+@pytest.fixture
+def events(core: MagicMock) -> Events:
+    """The real event bus for core, with its integrations loaded again on it."""
+    core.events = Events(core)
+    core.integrations = IntegrationManager(core)
+    core.integrations.create_from_config(core.config.integrations)
+    return core.events
+
+
+@pytest.mark.parametrize("change", ["switched on", "updated", "added"])
+async def test_nothing_connects_once_ledfx_stops(
+    core: MagicMock, events: Events, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    """LedFx still answers requests early in a stop. What they switch on is
+    stored for the next start; a connection opened now would outlive an in-place
+    restart."""
+    connect = AsyncMock()
+    monkeypatch.setattr(Spotify, "connect", connect)
+    integration_id = "spotify"
+    if change == "updated":
+        await core.integrations.set_active("spotify", True)
+        await asyncio.sleep(0)
+        connect.reset_mock()
+    events.fire_event(LedFxShutdownEvent())
+    if change == "added":
+        integration_id = core.integrations.add("spotify", {"name": "New"}).id
+    if change == "updated":
+        await core.integrations.update("spotify", {"name": "Renamed"})
+    else:
+        await core.integrations.set_active(integration_id, True)
+    for _ in range(3):
+        await asyncio.sleep(0)
+    connect.assert_not_awaited()
+    assert stored(core, integration_id).active
+
+
+async def test_a_replaced_or_deleted_qlc_listens_to_no_event(
+    core: MagicMock, events: Events
+) -> None:
+    await core.integrations.update("qlc", {"name": "QLC+", "port": 9998})
+    assert len(events._listeners[Event.EFFECT_SET]) == 1
+
+    await core.integrations.remove("qlc")
+    assert not events.has_listeners(Event.EFFECT_SET)
+
+
+def test_a_stop_waits_as_long_as_qlc_may_take_to_close() -> None:
+    assert integrations_module.CLOSE_TIMEOUT > WEBSOCKET_CLOSE_TIMEOUT
 
 
 async def test_remove_deletes_the_integration_and_its_entry(core: MagicMock) -> None:
@@ -171,6 +298,84 @@ async def test_store_data_keeps_a_copy_of_the_integrations_data(
     spotify.add_trigger("party", "song2", "Song Two", 5)
     assert stored(core, "spotify").data == {"party": {}}
     core.config_store.request_save.assert_called_once()
+
+
+async def test_get_of_type_finds_only_that_type(core: MagicMock) -> None:
+    assert core.integrations.get_of_type("spotify", Spotify).id == "spotify"
+    with pytest.raises(NotFound, match="QLC integration 'spotify' not found"):
+        core.integrations.get_of_type("spotify", QLC)
+    with pytest.raises(NotFound, match="'ghost'"):
+        core.integrations.get_of_type("ghost", QLC)
+
+
+async def test_each_trigger_command_is_stored(core: MagicMock) -> None:
+    spotify = core.integrations.get_of_type("spotify", Spotify)
+    save = core.config_store.request_save
+
+    spotify.create_trigger("party", "song2", "Song Two", 5)
+    assert stored(core, "spotify").data == {
+        "party": {
+            "song1-0": ["song1", "Song One", 0],
+            "song2-5": ["song2", "Song Two", 5],
+        }
+    }
+    with pytest.raises(Conflict, match="already belongs to scene party"):
+        spotify.create_trigger("chill", "song2", "Song Two", 5)
+    spotify.move_trigger("chill", "song2", "Song 2", 5)
+    spotify.remove_trigger("song1-0")
+    assert stored(core, "spotify").data == {
+        "party": {},
+        "chill": {"song2-5": ["song2", "Song 2", 5]},
+    }
+    assert save.call_count == 3
+
+    with pytest.raises(NotFound, match="Trigger 'song1-0'"):
+        spotify.remove_trigger("song1-0")
+    with pytest.raises(NotFound, match="Trigger 'song9-0'"):
+        spotify.move_trigger("party", "song9", "Song Nine", 0)
+    core.scenes.get.return_value = None
+    with pytest.raises(NotFound, match="Scene 'ghost'"):
+        spotify.create_trigger("ghost", "song9", "Song Nine", 0)
+    assert save.call_count == 3
+
+
+async def test_each_event_command_is_stored(core: MagicMock) -> None:
+    qlc = core.integrations.get_of_type("qlc", QLC)
+    rainbow = {"effect_name": "Rainbow"}
+
+    qlc.save_event("effect_set", rainbow, active=False, payload={"1": 255})
+    qlc.save_event("effect_cleared", {}, active=True, payload={"1": 0})
+    assert stored(core, "qlc").data == [
+        ["effect_set", rainbow, False, {"1": 255}],
+        ["effect_cleared", {}, True, {"1": 0}],
+    ]
+    qlc.remove_event("effect_set", rainbow)
+    assert stored(core, "qlc").data == [["effect_cleared", {}, True, {"1": 0}]]
+    assert qlc.find_event("effect_set", rainbow) is None
+    assert core.config_store.request_save.call_count == 3
+
+
+async def test_safe_mode_refuses_every_trigger_and_event_command(
+    core: MagicMock,
+) -> None:
+    spotify = core.integrations.get_of_type("spotify", Spotify)
+    qlc = core.integrations.get_of_type("qlc", QLC)
+    rainbow = {"effect_name": "Rainbow"}
+    before = copy.deepcopy((spotify.stored_data, qlc.stored_data))
+    enter_safe_mode(core)
+
+    with pytest.raises(SafeMode):
+        spotify.create_trigger("party", "song2", "Song Two", 5)
+    with pytest.raises(SafeMode):
+        spotify.move_trigger("party", "song1", "Renamed", 0)
+    with pytest.raises(SafeMode):
+        spotify.remove_trigger("song1-0")
+    with pytest.raises(SafeMode):
+        qlc.save_event("effect_set", rainbow, active=False, payload={})
+    with pytest.raises(SafeMode):
+        qlc.remove_event("effect_set", rainbow)
+
+    assert (spotify.stored_data, qlc.stored_data) == before
 
 
 async def test_the_commands_raise_not_found_for_a_missing_integration(

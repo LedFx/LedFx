@@ -1,17 +1,27 @@
 """Unit tests for the SMTC (Windows System Media Transport Controls) Now Playing provider."""
 
+import asyncio
+import logging
 import sys
+import threading
+from collections.abc import Callable
+from pathlib import Path
 from types import ModuleType
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from typing_extensions import override
 
+from ledfx.assets import Assets
+from ledfx.core import LedFxCore
 from ledfx.nowplaying.providers.smtc import (
     SOURCE_ID,
     SMTCNowPlayingProvider,
 )
 from ledfx.nowplaying.service import NowPlayingService
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_web import png_bytes
 
 # ------------------------------------------------------------------
 # WinRT stub helpers
@@ -96,18 +106,21 @@ class _DummyEvents:
 
 
 class _DummyLedFx:
-    def __init__(self):
+    def __init__(self, config_dir: Path) -> None:
         fake = fake_ledfx()
+        self.config_dir = str(config_dir)
+        self.loop = fake.loop
         self.config = fake.config
         self.config_store = fake.config_store
         self.audio_service = fake.audio_service
         self.events = _DummyEvents()
+        self.assets = Assets(cast(LedFxCore, self))
         self.now_playing = NowPlayingService(self)
 
 
 @pytest.fixture
-def ledfx(finds_no_album_art: None):
-    return _DummyLedFx()
+def ledfx(finds_no_album_art: None, tmp_path: Path) -> _DummyLedFx:
+    return _DummyLedFx(tmp_path)
 
 
 @pytest.fixture
@@ -414,3 +427,532 @@ class TestStateMethods:
         """clear() does not raise if now_playing is absent."""
         del provider._ledfx.now_playing
         provider.clear()  # should not raise
+
+
+# ------------------------------------------------------------------
+# Events from WinRT's threads
+# ------------------------------------------------------------------
+
+
+class _EventManager(_FakeManager):
+    """A manager whose session change event the test fires."""
+
+    def __init__(self, session: _FakeSession | None = None) -> None:
+        super().__init__(session)
+        self.session_changed: Callable[[_FakeManager, object], None] | None = None
+
+    @override
+    def add_current_session_changed(
+        self, cb: Callable[[_FakeManager, object], None]
+    ) -> _FakeToken:
+        self.session_changed = cb
+        return _FakeToken()
+
+    async def change_session(self, session: _FakeSession) -> None:
+        """Fire the event on a thread of its own, as WinRT does. What it hands
+        to the loop is queued, not run, when this returns."""
+        self._session = session
+        assert self.session_changed is not None
+        await asyncio.to_thread(self.session_changed, self, None)
+
+
+class _WaitingSession(_FakeSession):
+    """A session whose properties arrive when the test lets them."""
+
+    def __init__(self, props: _FakeProps) -> None:
+        super().__init__(props)
+        self.asked = asyncio.Event()
+        self.may_answer = asyncio.Event()
+
+    @override
+    async def try_get_media_properties_async(self) -> _FakeProps | None:
+        self.asked.set()
+        await self.may_answer.wait()
+        return self._props
+
+
+async def _let_tasks_run() -> None:
+    for _ in range(20):
+        await asyncio.sleep(0)
+
+
+async def _started(
+    provider: SMTCNowPlayingProvider,
+    monkeypatch: pytest.MonkeyPatch,
+    session: _FakeSession | None = None,
+) -> _EventManager:
+    manager = _EventManager(session)
+    # It reads the timing in a thread, which _let_tasks_run would not wait for.
+    timing = AsyncMock(return_value=(None, None, None))
+    monkeypatch.setattr(provider, "_read_timing", timing)
+    _inject_winrt_modules(monkeypatch, manager)
+    monkeypatch.setattr(sys, "platform", "win32")
+    provider.start()
+    await _let_tasks_run()
+    return manager
+
+
+class TestEventsFromOtherThreads:
+    async def test_a_session_change_that_fails_is_logged(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        manager = await _started(provider, monkeypatch)
+        broken = MagicMock(side_effect=RuntimeError("no such session"))
+        session = _FakeSession(_FakeProps("Song", "Artist"))
+        monkeypatch.setattr(session, "add_media_properties_changed", broken)
+
+        with caplog.at_level(logging.ERROR):
+            await manager.change_session(session)
+            await _let_tasks_run()
+
+        assert "no such session" in caplog.text
+
+    async def test_a_start_that_fails_is_logged(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        session = _FakeSession(_FakeProps("Song", "Artist"))
+        broken = MagicMock(side_effect=RuntimeError("no such session"))
+        monkeypatch.setattr(session, "add_media_properties_changed", broken)
+
+        with caplog.at_level(logging.ERROR):
+            await _started(provider, monkeypatch, session)
+
+        assert "no such session" in caplog.text
+
+    async def test_a_track_change_that_fails_is_logged(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        ledfx: _DummyLedFx,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        session = _FakeSession(_FakeProps("Song", "Artist"))
+        listen = MagicMock(return_value=_FakeToken())
+        monkeypatch.setattr(session, "add_media_properties_changed", listen)
+        await _started(provider, monkeypatch, session)
+        broken = MagicMock(side_effect=RuntimeError("no such light"))
+        monkeypatch.setattr(ledfx.now_playing, "set_metadata", broken)
+        track_changed = listen.call_args.args[0]
+
+        with caplog.at_level(logging.ERROR):
+            await asyncio.to_thread(track_changed, session, None)
+            await _let_tasks_run()
+
+        assert "no such light" in caplog.text
+
+    async def test_a_session_change_queued_before_stop_attaches_nothing(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        ledfx: _DummyLedFx,
+    ) -> None:
+        manager = await _started(provider, monkeypatch)
+        session = _FakeSession(_FakeProps("Song", "Artist"))
+        subscribe = MagicMock(return_value=_FakeToken())
+        monkeypatch.setattr(session, "add_media_properties_changed", subscribe)
+
+        def change_then_stop() -> None:
+            assert manager.session_changed is not None
+            manager._session = session
+            manager.session_changed(manager, None)
+            provider.stop()
+
+        change_then_stop()
+        await _let_tasks_run()
+
+        subscribe.assert_not_called()
+        assert ledfx.now_playing.get_current().metadata is None
+
+    async def test_properties_that_arrive_after_stop_are_dropped(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        ledfx: _DummyLedFx,
+    ) -> None:
+        manager = await _started(provider, monkeypatch)
+        session = _WaitingSession(_FakeProps("Song", "Artist"))
+        await manager.change_session(session)
+        await asyncio.wait_for(session.asked.wait(), 5)
+
+        provider.stop()
+        session.may_answer.set()
+        await _let_tasks_run()
+
+        assert ledfx.now_playing.get_current().metadata is None
+
+    async def test_properties_of_an_earlier_session_are_dropped(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        ledfx: _DummyLedFx,
+    ) -> None:
+        manager = await _started(provider, monkeypatch)
+        slow = _WaitingSession(_FakeProps("Old", "Artist"))
+        await manager.change_session(slow)
+        await asyncio.wait_for(slow.asked.wait(), 5)
+        await manager.change_session(_FakeSession(_FakeProps("New", "Artist")))
+        await _let_tasks_run()
+
+        slow.may_answer.set()
+        await _let_tasks_run()
+
+        metadata = ledfx.now_playing.get_current().metadata
+        assert metadata is not None and metadata.title == "New"
+
+    async def test_an_event_after_the_loop_closed_does_not_raise(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """WinRT's thread must not get LedFx's shutdown as an error."""
+        manager = await _started(provider, monkeypatch)
+        closed = asyncio.new_event_loop()
+        closed.close()
+        provider._loop = closed
+
+        await manager.change_session(_FakeSession(_FakeProps("Song", "Artist")))
+
+
+# ------------------------------------------------------------------
+# Background artwork and timing tasks
+# ------------------------------------------------------------------
+
+
+class TestBackgroundTasks:
+    async def test_missing_embedded_art_falls_back_to_lookup(
+        self, provider: SMTCNowPlayingProvider, ledfx: _DummyLedFx
+    ):
+        """A player without a cover must not leave the track without one."""
+        provider._session = _FakeSession(props=_FakeProps(title="T", artist="A"))
+        provider._read_thumbnail = AsyncMock(return_value=(None, None))
+        lookup = MagicMock()
+        ledfx.now_playing._art_resolver.on_track_changed = lookup
+
+        await provider._fetch_and_push_metadata()
+        lookup.assert_not_called()  # held back while the embedded read runs
+        task = provider._artwork_task
+        assert task is not None
+        await task
+
+        lookup.assert_called_once()
+        assert lookup.call_args.args[0].title == "T"
+
+    async def test_embedded_art_skips_lookup(
+        self, provider: SMTCNowPlayingProvider, ledfx: _DummyLedFx
+    ):
+        provider._session = _FakeSession(props=_FakeProps(title="T", artist="A"))
+        cover = png_bytes(100, 90)
+        provider._read_thumbnail = AsyncMock(return_value=(cover, "image/png"))
+        lookup = MagicMock()
+        ledfx.now_playing._art_resolver.on_track_changed = lookup
+
+        await provider._fetch_and_push_metadata()
+        task = provider._artwork_task
+        assert task is not None
+        await task
+
+        lookup.assert_not_called()
+        artwork = ledfx.now_playing.get_current().artwork
+        assert artwork is not None and (artwork.width, artwork.height) == (100, 90)
+
+    async def test_the_thumbnail_of_a_video_is_no_cover(
+        self, provider: SMTCNowPlayingProvider, ledfx: _DummyLedFx, tmp_path: Path
+    ) -> None:
+        provider._session = _FakeSession(props=_FakeProps(title="T", artist="A"))
+        wide = png_bytes(160, 90)
+        provider._read_thumbnail = AsyncMock(return_value=(wide, "image/png"))
+        lookup = MagicMock()
+        ledfx.now_playing._art_resolver.on_track_changed = lookup
+
+        await provider._fetch_and_push_metadata()
+        assert provider._artwork_task is not None
+        await provider._artwork_task
+
+        lookup.assert_called_once()
+        assert ledfx.now_playing.get_current().artwork is None
+        assert [f for f in tmp_path.rglob("*") if f.is_file()] == []
+
+    async def test_a_track_whose_timing_arrives_after_stop_is_dropped(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        ledfx: _DummyLedFx,
+    ) -> None:
+        provider._session = _FakeSession(props=_FakeProps(title="T", artist="A"))
+        asked, may_answer = asyncio.Event(), asyncio.Event()
+
+        async def slow_timing(_session: object) -> tuple[None, None, None]:
+            asked.set()
+            await may_answer.wait()
+            return None, None, None
+
+        monkeypatch.setattr(provider, "_read_timing", slow_timing)
+        reading = asyncio.create_task(provider._fetch_and_push_metadata())
+        await asked.wait()
+
+        provider.stop()
+        may_answer.set()
+        await reading
+
+        assert ledfx.now_playing.get_current().metadata is None
+
+    async def test_a_choice_that_ends_after_stop_attaches_nothing(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        manager = await _started(provider, monkeypatch)
+        session = _WaitingSession(_FakeProps("Song", "Artist"))
+        subscribe = MagicMock(return_value=_FakeToken())
+        monkeypatch.setattr(session, "add_media_properties_changed", subscribe)
+        await manager.change_session(session)
+        await asyncio.wait_for(session.asked.wait(), 5)
+
+        provider.stop()
+        session.may_answer.set()
+        await _let_tasks_run()
+
+        subscribe.assert_not_called()
+
+    async def test_stop_cancels_artwork_task(self, provider: SMTCNowPlayingProvider):
+        provider._session = _FakeSession(props=_FakeProps(title="T"))
+        provider._read_thumbnail = AsyncMock(side_effect=asyncio.Event().wait)
+
+        await provider._fetch_and_push_metadata()
+        task = provider._artwork_task
+        assert task is not None and not task.done()
+
+        provider.stop()
+        await asyncio.sleep(0)
+        assert task.cancelled()
+        assert provider._artwork_task is None
+
+    async def test_timing_pushes_coalesce(self, provider: SMTCNowPlayingProvider):
+        """A burst of timeline events runs one read plus one trailing read."""
+        provider._loop = asyncio.get_running_loop()
+        release = asyncio.Event()
+        calls = 0
+
+        async def push():
+            nonlocal calls
+            calls += 1
+            await release.wait()
+
+        provider._push_timing = push
+        provider._schedule_timing_push()
+        for _ in range(3):
+            await asyncio.sleep(0)
+        assert calls == 1  # first read in flight
+
+        for _ in range(5):
+            provider._schedule_timing_push()
+        for _ in range(3):
+            await asyncio.sleep(0)
+        assert calls == 1  # the burst queued behind it, no new reads
+
+        release.set()
+        task = provider._timing_task
+        assert task is not None
+        await task
+        assert calls == 2
+
+
+class TestPositionNow:
+    """The timeline position is as of LastUpdatedTime, not as of now."""
+
+    def test_playing_position_advances_to_now(self):
+        from datetime import UTC, datetime, timedelta
+
+        from ledfx.nowplaying.providers.smtc import _position_now
+
+        sampled_at = datetime.now(UTC) - timedelta(seconds=30)
+        assert _position_now(10.0, sampled_at, 200.0) == pytest.approx(40.0, abs=1)
+
+    def test_unset_future_or_past_the_end_keeps_the_position(self):
+        from datetime import UTC, datetime, timedelta
+
+        from ledfx.nowplaying.providers.smtc import _position_now
+
+        now = datetime.now(UTC)
+        assert _position_now(10.0, datetime(1601, 1, 1, tzinfo=UTC), None) == 10.0
+        assert _position_now(10.0, now + timedelta(seconds=30), 200.0) == 10.0
+        assert _position_now(10.0, now - timedelta(seconds=300), 200.0) == 10.0
+
+    def test_read_timing_advances_only_while_playing(self, provider):
+        from datetime import UTC, datetime, timedelta
+
+        def session(status: str) -> MagicMock:
+            fake = MagicMock()
+            timeline = fake.get_timeline_properties.return_value
+            timeline.position = timedelta(seconds=10)
+            timeline.end_time = timedelta(seconds=200)
+            timeline.last_updated_time = datetime.now(UTC) - timedelta(seconds=30)
+            fake.get_playback_info.return_value.playback_status.name = status
+            return fake
+
+        position, duration, playing = provider._read_timing_blocking(session("PLAYING"))
+        assert playing is True
+        assert duration == 200.0
+        assert position == pytest.approx(40.0, abs=1)
+
+        position, _, playing = provider._read_timing_blocking(session("PAUSED"))
+        assert playing is False
+        assert position == 10.0
+
+
+class TestChoiceOfSession:
+    """Windows calls the app current that last touched the media controls."""
+
+    async def test_a_launcher_is_no_player(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        launcher = _FakeSession(_FakeProps("My Games"))
+        await _started(provider, monkeypatch, launcher)
+        assert provider._session is None
+        assert provider._ledfx.now_playing.get_current().metadata is None
+        provider.stop()
+
+    async def test_a_launcher_does_not_replace_the_player(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        player = _FakeSession(_FakeProps("Song", "Artist"))
+        manager = await _started(provider, monkeypatch, player)
+
+        await manager.change_session(_FakeSession(_FakeProps("My Games")))
+        await _let_tasks_run()
+
+        assert provider._session is player
+        assert provider._ledfx.now_playing.get_current().metadata.title == "Song"
+        provider.stop()
+
+    async def test_a_player_that_registers_late_is_found(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Windows tells nothing when it registers."""
+        monkeypatch.setattr("ledfx.nowplaying.providers.smtc._RESELECT_DELAYS", (0, 0))
+        manager = _EventManager(None)
+        choices = iter((None, None, _FakeSession(_FakeProps("Song", "Artist"))))
+        monkeypatch.setattr(manager, "get_current_session", lambda: next(choices))
+        timing = AsyncMock(return_value=(None, None, None))
+        monkeypatch.setattr(provider, "_read_timing", timing)
+        _inject_winrt_modules(monkeypatch, manager)
+
+        await provider._initialize()
+        assert provider._session is None
+        await _let_tasks_run()
+
+        assert provider._ledfx.now_playing.get_current().metadata.title == "Song"
+        provider.stop()
+
+    async def test_a_late_retry_leaves_the_player_that_came_meanwhile(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("ledfx.nowplaying.providers.smtc._RESELECT_DELAYS", (0,))
+        player = _FakeSession(_FakeProps("Song", "Artist"))
+        other = _FakeSession(_FakeProps("Other", "Artist"))
+        monkeypatch.setattr(
+            provider, "_select_best_session", AsyncMock(return_value=other)
+        )
+        provider._session = player
+
+        await provider._reselect_loop()
+
+        assert provider._session is player
+
+    async def test_stop_removes_what_it_listens_to(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        session = _FakeSession(_FakeProps("Song", "Artist"))
+        manager = await _started(provider, monkeypatch, session)
+        from_session, from_manager = MagicMock(), MagicMock()
+        provider._session_tokens = [(from_session, "track")]
+        monkeypatch.setattr(manager, "remove_current_session_changed", from_manager)
+
+        provider.stop()
+
+        from_session.assert_called_once_with("track")
+        from_manager.assert_called_once()
+
+    async def test_the_cover_of_the_last_track_is_not_waited_for(
+        self, provider: SMTCNowPlayingProvider
+    ) -> None:
+        async def never(props: object) -> tuple[None, None]:
+            await asyncio.Event().wait()
+            return None, None
+
+        provider._session = _FakeSession(_FakeProps("A"))
+        provider._read_thumbnail = never
+        await provider._fetch_and_push_metadata()
+        cover_of_a = provider._artwork_task
+        assert cover_of_a is not None
+        await _let_tasks_run()
+        assert not cover_of_a.done()
+
+        await provider._fetch_and_push_metadata()
+        await _let_tasks_run()
+
+        assert cover_of_a.cancelled()
+        provider.stop()
+
+
+class TestReadsThatHang:
+    """A WinRT call may never return. LedFx's stop waits for the executor's
+    threads, so the reads may not run there."""
+
+    async def test_they_leave_one_daemon_thread_and_no_more(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            "ledfx.nowplaying.providers.smtc._TIMING_READ_TIMEOUT", 0.05
+        )
+        returns = threading.Event()
+        threads: list[threading.Thread] = []
+
+        def hang() -> None:
+            threads.append(threading.current_thread())
+            returns.wait(30)
+
+        session = MagicMock(source_app_user_model_id="player")
+        session.get_timeline_properties.side_effect = hang
+        try:
+            for _ in range(3):  # events keep coming
+                assert await provider._read_timing(session) == (None, None, None)
+            assert [thread.daemon for thread in threads] == [True]
+
+            other = MagicMock(source_app_user_model_id="other player")
+            other.get_timeline_properties.return_value.end_time.total_seconds = lambda: (
+                9
+            )
+            assert (await provider._read_timing(other))[1] == 9
+        finally:
+            returns.set()
+        threads[0].join(5)
+
+        session.get_timeline_properties.side_effect = None
+        await provider._read_timing(session)
+        assert session.get_timeline_properties.call_count == 2
+
+    async def test_a_cover_that_hangs_is_looked_up(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            "ledfx.nowplaying.providers.smtc._ARTWORK_READ_TIMEOUT", 0.05
+        )
+        returns = threading.Event()
+        threads: list[threading.Thread] = []
+
+        def hang(props: object) -> None:
+            threads.append(threading.current_thread())
+            returns.wait(30)
+
+        monkeypatch.setattr(provider, "_read_thumbnail_blocking", hang)
+        provider._session = MagicMock(source_app_user_model_id="player")
+        try:
+            assert await provider._read_thumbnail(MagicMock()) == (None, None)
+            assert [thread.daemon for thread in threads] == [True]
+        finally:
+            returns.set()

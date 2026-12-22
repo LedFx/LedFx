@@ -22,6 +22,8 @@ MOVED_ADDRESS = "127.0.0.2"
 # The UDP port a v1 panel names in its reply to the external control
 # command (Light Panels, NL22).
 V1_STREAM_PORT = 60221
+# The effect a panel names while it takes frames over UDP.
+EXTERNAL_CONTROL = "*ExtControl*"
 
 
 @dataclass(frozen=True)
@@ -41,12 +43,22 @@ class FakeNanoleaf:
     def __init__(self, info: dict[str, object]) -> None:
         self.info = info
         self.led_count = 3
+        # Whether someone has held the panel's button, so it gives a token.
+        self.pairing = True
         self.requests: list[PanelRequest] = []
         # The animData of each custom animation frame, in order.
         self.frames: list[str] = []
         # The extControlVersion of each external control command.
         self.commands: list[str] = []
         self.command_status = 200
+        # The effect the panel runs, and how often it was asked for it.
+        self.selected_effect = "*Solid*"
+        self.effect_reads = 0
+        self.effect_status = 200
+        # How many of the next questions for the effect get no answer.
+        self.effect_reads_to_miss = 0
+        self.is_on = True
+        self.on_status = 200
         self.frame_status = 200
         # None: a v1 reply that names no port.
         self.stream_port: int | None = V1_STREAM_PORT
@@ -93,7 +105,13 @@ class FakeNanoleaf:
 
     async def new_token(self, request: web.Request) -> web.Response:
         self._record(request)
+        if not self.pairing:
+            return web.Response(status=403)
         return web.json_response({"auth_token": TOKEN})
+
+    async def refuse_token(self, request: web.Request) -> web.Response:
+        self._record(request)
+        return web.Response(status=401)
 
     async def get_info(self, request: web.Request) -> web.Response:
         self._record(request)
@@ -104,6 +122,22 @@ class FakeNanoleaf:
     async def get_length(self, request: web.Request) -> web.Response:
         self._record(request)
         return web.json_response({"numLEDs": self.led_count})
+
+    async def get_effect(self, request: web.Request) -> web.Response:
+        self._record(request)
+        self.effect_reads += 1
+        if self.effect_reads_to_miss:
+            self.effect_reads_to_miss -= 1
+            return web.Response(status=503)
+        if self.effect_status != 200:
+            return web.Response(status=self.effect_status)
+        return web.json_response(self.selected_effect)
+
+    async def get_on(self, request: web.Request) -> web.Response:
+        self._record(request)
+        if self.on_status != 200:
+            return web.Response(status=self.on_status)
+        return web.json_response({"value": self.is_on})
 
     async def put_effect(self, request: web.Request) -> web.Response:
         self._record(request)
@@ -123,6 +157,7 @@ class FakeNanoleaf:
         self.history.append("command")
         if self.command_status != 200:
             return web.Response(status=self.command_status)
+        self.selected_effect = EXTERNAL_CONTROL
         if write["extControlVersion"] == "v1" and self.stream_port is None:
             return web.json_response({"streamControlProtocol": "udp"})
         if write["extControlVersion"] == "v1":
@@ -150,6 +185,9 @@ async def running_nanoleaf(
     app.router.add_get(f"/api/v1/{TOKEN}", panel.get_info)
     app.router.add_get(f"/api/v1/{TOKEN}/length", panel.get_length)
     app.router.add_put(f"/api/v1/{TOKEN}/effects", panel.put_effect)
+    app.router.add_get(f"/api/v1/{TOKEN}/effects/select", panel.get_effect)
+    app.router.add_get(f"/api/v1/{TOKEN}/state/on", panel.get_on)
+    app.router.add_get("/api/v1/{other_token}", panel.refuse_token)
     runner = web.AppRunner(app, shutdown_timeout=0.1)
     await runner.setup()
     listening = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

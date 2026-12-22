@@ -150,6 +150,6 @@
       null
     ],
     "status": 200,
-    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {\"party\": {\"song2-1000\": [\"song2\", \"Song 2\", 1000]}, \"chill\": {}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"QLC+\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}]}"
+    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {\"party\": {\"song2-1000\": [\"song2\", \"Song 2\", 1000]}, \"chill\": {}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_type\": \"rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"QLC+\", \"ip_address\": \"127.0.0.1\", \"port\": 9999}}]}"
   }
 ]

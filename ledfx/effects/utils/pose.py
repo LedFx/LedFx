@@ -95,7 +95,7 @@ class Pose:
         self.life = life
         self.alpha = alpha
 
-        self.d_pos = (0, 0)
+        self.d_pos: tuple[float, float] = (0, 0)
         self.d_rotation = 0
         self.d_size = 0
         self.d_alpha = 0

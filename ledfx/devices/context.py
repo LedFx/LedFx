@@ -19,6 +19,7 @@ from ledfx.configuration.models import DeviceEntry, LedFxConfig
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices.addresses import Host, look_up
 from ledfx.events import Events
+from ledfx.loop_thread import wait_despite_cancel
 
 if TYPE_CHECKING:
     from ledfx.virtuals import Virtual
@@ -42,6 +43,11 @@ class DeviceSettings(Protocol):
     @property
     def create_segments(self) -> bool:
         """WLED's default for making a virtual of each of its segments."""
+        ...
+
+    @property
+    def openrgb_create_segments(self) -> bool:
+        """OpenRGB's default for making a virtual of each of its zones."""
         ...
 
 
@@ -86,6 +92,10 @@ class CoreSettings:
     def create_segments(self) -> bool:
         return self._core.config.create_segments
 
+    @property
+    def openrgb_create_segments(self) -> bool:
+        return self._core.config.openrgb_create_segments
+
 
 class DeviceContext:
     """What a device may use of the core. Built once by the core, and
@@ -129,30 +139,51 @@ class DeviceContext:
         """The virtuals, to find those the device feeds."""
         return self._virtuals
 
-    async def run_blocking(self, function: Callable[[*_Args], _T], *args: *_Args) -> _T:
+    async def run_blocking(
+        self,
+        function: Callable[[*_Args], _T],
+        *args: *_Args,
+        discard: Callable[[_T], None] | None = None,
+    ) -> _T:
         """Run function(*args) in the executor, and return its result. A
         waiter cancelled meanwhile still waits for the call to finish, then
         is cancelled: the call may change the device (start a stream, open
         a port), and what runs after the cancel must see that. A cancelled
         waiter ends cancelled however the call ends: an error the call
         raises then is logged at debug, not raised, so the cancel is not
-        lost. Loop only."""
+        lost. Its result is lost: give discard, which also runs in the
+        executor, for a result that must be closed (an open port). Loop
+        only."""
         call = self._loop.run_in_executor(self._executor, function, *args)
-        cancelled = False
-        # asyncio.wait never cancels the call, nor raises its error.
-        while not call.done():
-            try:
-                await asyncio.wait({call})
-            except asyncio.CancelledError:
-                cancelled = True
-        if cancelled:
-            if not call.cancelled() and call.exception() is not None:
-                _LOGGER.debug(
-                    "A blocking call failed after its waiter was cancelled",
-                    exc_info=call.exception(),
-                )
-            raise asyncio.CancelledError
+        try:
+            await wait_despite_cancel(call)
+        except asyncio.CancelledError:
+            await self._drop_outcome(call, discard)
+            raise
         return call.result()
+
+    async def _drop_outcome(
+        self, call: asyncio.Future[_T], discard: Callable[[_T], None] | None
+    ) -> None:
+        """Deal with a finished call whose waiter was cancelled: log its
+        error, or discard its result. Loop only."""
+        if call.cancelled():
+            return
+        error = call.exception()
+        if error is not None:
+            _LOGGER.debug(
+                "A blocking call failed after its waiter was cancelled",
+                exc_info=error,
+            )
+            return
+        if discard is None:
+            return
+        try:
+            await self.run_blocking(discard, call.result())
+        except Exception:
+            _LOGGER.debug(
+                "Discarding a cancelled blocking call's result failed", exc_info=True
+            )
 
     def save_device_config(self, device_id: str, config: PluginConfig) -> None:
         """Write config to the device's stored entry, and ask for a save:

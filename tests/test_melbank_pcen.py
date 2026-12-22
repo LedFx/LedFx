@@ -321,10 +321,110 @@ def test_pcen_output_is_scaled_capped_and_powered(peak_isolation: float):
     assert out.max() == pytest.approx(PCEN_MAX_VALUE, rel=1e-5)
 
 
+@pytest.mark.parametrize("blocks", [1, 3])
+def test_pcen_mode_takes_the_larger_of_pcen_and_gain_per_band(blocks: int):
+    """normalization="pcen": each band reads the larger of LedFx's PCEN stage
+    and what the gain path gives it (#2250), then the usual filters. After
+    skipped blocks, the gain and the filters move on by that many."""
+    melbank = _melbank(normalization="pcen")
+    scripted = _ScriptedPcen(np.zeros(24))
+    melbank._pcen = cast(aubio.pcen, scripted)
+    power = melbank.power_factor
+    gain = ExpFilter(alpha_decay=0.01, alpha_rise=0.99)
+    smoothing = ExpFilter(alpha_decay=0.7, alpha_rise=0.99)
+    common = ExpFilter(alpha_decay=0.99, alpha_rise=0.01)
+    diff = ExpFilter(alpha_decay=0.15, alpha_rise=0.99)
+    rng = np.random.default_rng(3)
+    out, filtered = np.zeros(24), np.zeros(24)
+    expected, expected_filtered = np.zeros(24), np.zeros(24)
+    pcen_wins = gain_wins = 0
+    for _ in range(50):
+        frame = _spectrum(rng.random(FFT_SIZE // 2 + 1))
+        scripted.values = (2 * PCEN_FULL_SCALE * rng.random(24)).astype(np.float32)
+        # The gain path: test_gain_path_is_unchanged's lines.
+        gain_path = np.array(melbank.filterbank(frame), dtype=np.float64) ** power
+        level = gain.update(np.max(fast_blur_array(gain_path, sigma=1.0)), blocks)
+        if level > 0:
+            gain_path /= level
+        # The PCEN stage: test_pcen_output_is_scaled_capped_and_powered's.
+        pcen_stage = (
+            np.minimum(scripted.values / PCEN_FULL_SCALE, PCEN_MAX_VALUE ** (1 / power))
+            ** power
+        )
+        pcen_wins += int(np.sum(pcen_stage > gain_path))
+        gain_wins += int(np.sum(gain_path > pcen_stage))
+        np.maximum(pcen_stage, gain_path, out=expected)
+        expected[:] = smoothing.update(expected, blocks)
+        expected_filtered[:] = diff.update(
+            expected - common.update(expected, blocks), blocks
+        )
+
+        melbank(frame, out, filtered, blocks)
+
+        # LedFx scales PCEN's output in float32.
+        np.testing.assert_allclose(out, expected, rtol=1e-5)
+        np.testing.assert_allclose(filtered, expected_filtered, rtol=1e-5, atol=1e-6)
+    # Both paths decided some bands, so the test saw the maximum taken.
+    assert pcen_wins > 100 and gain_wins > 100
+
+
+def test_pcen_mode_reads_zero_from_silence():
+    """From a silent start the gain path's gain is 0: every band reads 0 (the
+    PCEN of silence), not the NaN a division by that gain would give."""
+    melbank = _melbank(normalization="pcen")
+    out, filtered = np.zeros(24), np.zeros(24)
+
+    for _ in range(20):
+        melbank(_spectrum(np.zeros(FFT_SIZE // 2 + 1)), out, filtered)
+
+    assert melbank.mel_gain.value == 0
+    np.testing.assert_array_equal(out, np.zeros(24))
+    np.testing.assert_array_equal(filtered, np.zeros(24))
+
+
+def _unsmoothed(value: np.ndarray, times: int = 1) -> np.ndarray:
+    return value
+
+
+def test_pcen_mode_is_the_larger_of_gain_mode_and_pcen_alone():
+    """On the drop signal, through the real aubio.pcen: before smoothing, each
+    band reads exactly the larger of what gain mode and PCEN alone give it,
+    and so is never negative or NaN."""
+    pcen_mode = _melbank(normalization="pcen")
+    gain_mode = _melbank()
+    pcen_only = _melbank(normalization="pcen")
+    for melbank in (pcen_mode, gain_mode):
+        # Without smoothing, out is the normalised bands themselves.
+        melbank.mel_smoothing = cast(ExpFilter, SimpleNamespace(update=_unsmoothed))
+    n = 24
+    outs = [np.zeros(n) for _ in range(3)]
+    scratch = np.zeros(n)
+    gain_wins = pcen_wins = 0
+    for frame in _frames(_drop_signal(12.0)[0]):
+        pcen_mode(frame, outs[0], scratch)
+        gain_mode(frame, outs[1], scratch)
+        pcen_only._normalize_pcen(
+            _pcen(pcen_only), pcen_only.filterbank(frame), outs[2]
+        )
+
+        np.testing.assert_array_equal(outs[0], np.maximum(outs[1], outs[2]))
+        assert np.all(outs[0] >= 0) and np.all(np.isfinite(outs[0]))
+        gain_wins += int(np.sum(outs[1] > outs[2]))
+        pcen_wins += int(np.sum(outs[2] > outs[1]))
+    assert gain_wins > 0 and pcen_wins > 0
+
+
 def _traced(stage: Callable[..., None], *args: object) -> tuple[int, int]:
-    """Bytes traced above the start over 1000 calls: (peak, still held)."""
+    """Bytes traced above the start over 1000 calls: (peak, still held). The
+    least of five measurements: now and then one counts an object that Python
+    makes of its own accord, and what every call allocates is in all of them."""
     for _ in range(10):
         stage(*args)
+    peaks, held = zip(*(_traced_once(stage, *args) for _ in range(5)), strict=True)
+    return min(peaks), min(held)
+
+
+def _traced_once(stage: Callable[..., None], *args: object) -> tuple[int, int]:
     tracemalloc.start()
     try:
         stage(*args)

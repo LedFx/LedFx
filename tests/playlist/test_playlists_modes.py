@@ -13,6 +13,7 @@ class DummyCore:
         fake = fake_ledfx({"playlists": {}, "scenes": {}})
         self.config = fake.config
         self.config_store = fake.config_store
+        self.events = fake.events
         self.scenes = type(
             "S",
             (),
@@ -20,6 +21,7 @@ class DummyCore:
                 "scenes": {},
                 "activated": [],
                 "activate": lambda self, s: self.activated.append(s),
+                "log_name": lambda self, scene_id: scene_id,
             },
         )()
 

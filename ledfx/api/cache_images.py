@@ -1,5 +1,6 @@
 """API endpoints for image cache management."""
 
+import asyncio
 import logging
 
 from aiohttp import web
@@ -39,14 +40,14 @@ class CacheImagesEndpoint(RestEndpoint):
                 type="error",
             )
 
-        stats = cache.get_stats()
-        stats["cache_policy"] = {
+        stats = await asyncio.to_thread(cache.get_stats)
+        policy = {
             "expiration": "none",
             "refresh": "explicit only",
             "eviction": "LRU when limits exceeded",
         }
 
-        return await self.bare_request_success(stats)
+        return await self.bare_request_success({**stats, "cache_policy": policy})
 
     async def delete(self, request: web.Request) -> web.Response:
         """
@@ -80,15 +81,15 @@ class CacheImagesEndpoint(RestEndpoint):
         if url:
             if all_variants:
                 # Clear all entries for this URL (all thumbnail variants)
-                cleared_count = cache.delete_all_for_url(url)
+                cleared_count = await asyncio.to_thread(cache.delete_all_for_url, url)
                 return await self.bare_request_success({"cleared_count": cleared_count})
             else:
                 # Clear specific URL (without params)
-                deleted = cache.delete(url)
+                deleted = await asyncio.to_thread(cache.delete, url)
                 return await self.bare_request_success(
                     {"deleted": deleted, "cleared_count": 1 if deleted else 0}
                 )
         else:
             # Clear entire cache
-            result = cache.clear()
+            result = await asyncio.to_thread(cache.clear)
             return await self.bare_request_success(result)

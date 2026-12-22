@@ -1,8 +1,9 @@
+import asyncio
 import logging
 import os
 import ssl
 import sys
-import time
+from pathlib import Path
 
 from aiohttp import web
 
@@ -112,7 +113,7 @@ class HttpServer:
                 ssl_context.load_cert_chain(*ssl_certs)
                 await self.start_tcpsite(runner, ssl_context)
         except OSError as error:
-            self.handle_start_error(error)
+            await self.handle_start_error(error)
 
     async def start_tcpsite(
         self, runner: web.AppRunner, ssl_context: ssl.SSLContext | None = None
@@ -120,6 +121,21 @@ class HttpServer:
         port = self.port_s if ssl_context else self.port
         site = web.TCPSite(runner, self.host, port, ssl_context=ssl_context)
         await site.start()
+        # Report the bound listener after both config and CLI overrides.
+        if not ssl_context and (address_file := os.getenv("LEDFX_HTTP_ADDRESS_FILE")):
+            address = runner.addresses[0]
+            host, port = address[:2]
+            host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host)
+            if ":" in host:
+                if len(address) == 4 and address[3] and "%" not in host:
+                    host = f"{host}%25{address[3]}"
+                host = f"[{host}]"
+            try:
+                await asyncio.to_thread(
+                    Path(address_file).write_text, f"{host}:{port}", encoding="ascii"
+                )
+            except OSError as exc:
+                _LOGGER.warning("Cannot publish HTTP health check address: %s", exc)
         self.base_url = ("http{}://{}:{}").format(
             "s" if ssl_context else "", self.host, port
         )
@@ -129,7 +145,7 @@ class HttpServer:
             )
         _LOGGER.info("Started webinterface at %s", self.base_url)
 
-    def handle_start_error(self, error):
+    async def handle_start_error(self, error: OSError) -> None:
         _LOGGER.error(
             "Shutting down - Failed to create HTTP server at port %d: %s.",
             self.port,
@@ -140,7 +156,7 @@ class HttpServer:
             self._ledfx.icon.notify(
                 f"Failed to start: something is running on port {self.port}\nIs LedFx already running?"
             )
-        time.sleep(2)
+        await asyncio.sleep(2)  # the notification shows until LedFx stops
         self._ledfx.stop(1)
 
     async def stop(self):

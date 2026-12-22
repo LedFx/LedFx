@@ -28,6 +28,7 @@ except ImportError:
 import ledfx.configuration.paths as config_helpers
 from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
+from ledfx.log_formatter import LogFormatter
 from ledfx.utils import (
     check_optional_dependencies,
     currently_frozen,
@@ -53,15 +54,16 @@ def setup_logging(loglevel, config_dir):
         mode="a",  # append
         maxBytes=0.5 * 1000 * 1000,  # 512kB
         encoding="utf8",
+        errors="backslashreplace",  # a traceback can hold half an emoji
         backupCount=5,  # once it hits 2.5MB total, start removing logs.
     )
     file_handler.setLevel(file_loglevel)  # set loglevel
-    file_formatter = logging.Formatter(file_logformat)
+    file_formatter = LogFormatter(file_logformat)
     file_handler.setFormatter(file_formatter)
 
     console_handler = logging.StreamHandler()
     console_handler.setLevel(console_loglevel)  # set loglevel
-    console_formatter = logging.Formatter(console_logformat)  # a simple console format
+    console_formatter = LogFormatter(console_logformat)  # a simple console format
     console_handler.setFormatter(
         console_formatter
     )  # tell the console_handler to use this format
@@ -76,6 +78,9 @@ def setup_logging(loglevel, config_dir):
     logging.getLogger("zeroconf").setLevel(logging.WARNING)
     logging.getLogger("lifx").setLevel(logging.WARNING)
     logging.getLogger("PIL").setLevel(logging.WARNING)
+    # Its debug lines have the URL of every request, and a Hue bridge takes its
+    # key in there.
+    logging.getLogger("urllib3").setLevel(logging.WARNING)
 
     global _LOGGER
     _LOGGER = logging.getLogger(__name__)
@@ -187,6 +192,14 @@ def parse_args():
     )
 
     parser.add_argument(
+        "--dump-asyncapi",
+        dest="dump_asyncapi",
+        metavar="PATH",
+        help="Write the AsyncAPI document of the /api/v2 websocket (as served by /api/v2/asyncapi.json) to PATH and exit",
+        default=None,
+    )
+
+    parser.add_argument(
         "--dump-openapi",
         dest="dump_openapi",
         metavar="PATH",
@@ -218,6 +231,23 @@ def parse_args():
     return parser.parse_args()
 
 
+def _dump_document(document: dict[str, object], path: str) -> None:
+    """Write an API document as it is committed. The file is replaced in one
+    step, so a failure never truncates it. newline="\n": the same bytes on
+    every OS."""
+    import json
+    from pathlib import Path
+
+    out = Path(path)
+    tmp = out.with_name(out.name + ".tmp")
+    try:
+        text = json.dumps(document, indent=2, sort_keys=True)
+        tmp.write_text(text + "\n", encoding="utf-8", newline="\n")
+        tmp.replace(out)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def main():
     """
     Main entry point allowing external calls
@@ -228,26 +258,21 @@ def main():
         import json
 
         from ledfx.api.schemas import build_schemas
+        from ledfx.api.v2.core.registry import load_plugin_registries
 
+        load_plugin_registries()
         with open(args.dump_schemas, "w", encoding="utf-8") as file:
-            json.dump(build_schemas(None), file, indent=2)
+            json.dump(build_schemas(), file, indent=2)
         return 0
     if args.dump_openapi:
-        import json
-        from pathlib import Path
-
         from ledfx.api.v2.core.registry import build_standalone_spec
 
-        # Build first, then replace atomically: a failure never truncates the
-        # committed spec. newline="\n": byte-identical on every OS.
-        out = Path(args.dump_openapi)
-        tmp = out.with_name(out.name + ".tmp")
-        try:
-            text = json.dumps(build_standalone_spec(), indent=2, sort_keys=True)
-            tmp.write_text(text + "\n", encoding="utf-8", newline="\n")
-            tmp.replace(out)
-        finally:
-            tmp.unlink(missing_ok=True)
+        _dump_document(build_standalone_spec(), args.dump_openapi)
+        return 0
+    if args.dump_asyncapi:
+        from ledfx.api.v2.core.registry import build_standalone_asyncapi
+
+        _dump_document(build_standalone_asyncapi(), args.dump_asyncapi)
         return 0
     config_helpers.ensure_config_directory(args.config)
     setup_logging(args.loglevel, config_dir=args.config)
@@ -350,6 +375,10 @@ def entry_point(icon=None):
         )
 
         exit_code = ledfx.start(open_ui=args.open_ui, pause_all=args.pause_all)
+        # Left open, each restart would keep the loop's sockets. A thread that
+        # outlives the stop (a hung driver's) posts with call_on_loop, which
+        # drops the call.
+        ledfx.loop.close()
 
     if icon:
         icon.stop()

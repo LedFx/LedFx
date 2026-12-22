@@ -83,6 +83,10 @@ class _DummyDevice:
         return self._config["name"]
 
     @property
+    def log_name(self) -> str:
+        return self.name
+
+    @property
     def pixel_count(self):
         return self._config["pixel_count"]
 
@@ -93,6 +97,8 @@ class _DummyDevice:
     @property
     def config(self):
         return self._config
+
+    shows_pattern = False
 
     def is_active(self):
         return self._active

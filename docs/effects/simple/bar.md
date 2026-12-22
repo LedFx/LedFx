@@ -1,0 +1,17 @@
+# Bar
+
+## Overview
+
+A bar that moves with the beat. Its animation takes two beats, and **Mode** chooses it:
+
+| Mode   | First beat                         | Second beat                      |
+|--------|------------------------------------|----------------------------------|
+| Wipe   | The strip fills from the start     | It empties from the start        |
+| Bounce | A short bar runs to the end        | It runs back                     |
+| In-out | The strip fills from the start     | It empties from the end          |
+
+## Invert
+
+Swaps the two beats. Start two Bars at the same time, for example with a scene, and invert one: it fills while the other empties.
+
+**Flip** is something else: it turns the strip end for end, so that the bar starts at the far end. In Bounce mode the two move the same way.

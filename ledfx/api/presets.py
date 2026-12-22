@@ -1,13 +1,65 @@
 import logging
+from collections.abc import Iterable
 from json import JSONDecodeError
+from typing import TYPE_CHECKING
 
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
+from ledfx.configuration.presets import RESET_PRESET_ID, PresetCategory
+from ledfx.preset_manager import ListedPreset
 from ledfx.presets import ledfx_presets
-from ledfx.utils import generate_defaults, inject_missing_default_keys
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def v1_category(preset: ListedPreset) -> PresetCategory:
+    """The category v1 shows a preset in."""
+    return "ledfx_presets" if preset.builtin else "user_presets"
+
+
+def v1_presets(
+    ledfx: "LedFxCore", effect_type: str, presets: Iterable[ListedPreset]
+) -> dict[PresetCategory, dict[str, dict[str, object]]]:
+    """Presets of an effect type as v1 shows them: by category, then by id,
+    with the value of each saved colour and gradient."""
+    shown: dict[PresetCategory, dict[str, dict[str, object]]] = {
+        "ledfx_presets": {},
+        "user_presets": {},
+    }
+    for preset in presets:
+        config = ledfx.palette.plain_settings(effect_type, preset.config)
+        # v1-compat: the order of the keys differs between the two.
+        if preset.builtin:
+            entry: dict[str, object] = {"config": config, "name": preset.name}
+        else:
+            entry = {"name": preset.name, "config": config}
+        shown[v1_category(preset)][preset.id] = entry
+    return shown
+
+
+def v1_builtin_presets(ledfx: "LedFxCore") -> dict[str, dict[str, object]]:
+    """Every built-in preset by effect type, as GET /api/config shows them:
+    with every setting, and without "reset". An effect type that isn't
+    registered has no defaults to add, so its presets are shown as stored."""
+    registered = ledfx.effects.types()
+    shown: dict[str, dict[str, object]] = {}
+    for effect_type, stored in ledfx_presets.items():
+        if effect_type not in registered:
+            shown[effect_type] = dict(stored)
+            continue
+        built_in = [
+            preset
+            for preset in ledfx.presets.presets_of(effect_type)
+            if preset.builtin and preset.id != RESET_PRESET_ID
+        ]
+        shown[effect_type] = dict(
+            v1_presets(ledfx, effect_type, built_in)["ledfx_presets"]
+        )
+    return shown
 
 
 class PresetsEndpoint(RestEndpoint):
@@ -15,7 +67,7 @@ class PresetsEndpoint(RestEndpoint):
 
     ENDPOINT_PATH = "/api/effects/{effect_id}/presets"
 
-    async def invalid_effect_id(self, effect_id):
+    async def invalid_effect_id(self, effect_id: str) -> web.Response:
         """
         Helper function to handle the case when an invalid effect ID is provided.
 
@@ -30,7 +82,7 @@ class PresetsEndpoint(RestEndpoint):
         _LOGGER.warning(error_message)
         return await self.invalid_request(error_message)
 
-    async def get(self, effect_id) -> web.Response:
+    async def get(self, effect_id: str) -> web.Response:
         """Get all presets for an effect
 
         Args:
@@ -45,26 +97,16 @@ class PresetsEndpoint(RestEndpoint):
         except KeyError:
             return await self.invalid_effect_id(effect_id)
 
-        default = generate_defaults(ledfx_presets, self._ledfx.effects, effect_id)
-
-        custom = {
-            preset_id: preset.model_dump()
-            for preset_id, preset in self._ledfx.config.user_presets.get(
-                effect_id, {}
-            ).items()
-        }
-
-        custom = inject_missing_default_keys(custom, default)
-
         response = {
             "status": "success",
             "effect": effect_id,
-            "ledfx_presets": default,
-            "user_presets": custom,
+            **v1_presets(
+                self._ledfx, effect_id, self._ledfx.presets.presets_of(effect_id)
+            ),
         }
         return await self.bare_request_success(response)
 
-    async def put(self, effect_id, request) -> web.Response:
+    async def put(self, effect_id: str, request: web.Request) -> web.Response:
         """Rename a preset
 
         Args:
@@ -117,10 +159,10 @@ class PresetsEndpoint(RestEndpoint):
                 f"Preset {preset_id} does not exist for effect {effect_id} in category {category}"
             )
 
-        self._ledfx.presets.rename(effect_id, preset_id, name)
+        self._ledfx.presets.update(effect_id, preset_id, name=name)
         return await self.request_success()
 
-    async def delete(self, effect_id, request) -> web.Response:
+    async def delete(self, effect_id: str, request: web.Request) -> web.Response:
         """Delete a preset.
 
         Args:

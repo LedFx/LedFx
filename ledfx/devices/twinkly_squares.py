@@ -1,18 +1,25 @@
 import io
 import logging
+import socket
+import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from ipaddress import IPv4Address
 
+import aiohttp
 import numpy as np
 import xled
 from ledfx_senders.encoders import RGBGather
 from numpy.typing import NDArray
-from pydantic import Field
-from typing_extensions import override
+from pydantic import Field, TypeAdapter
+from requests import PreparedRequest, Response
+from requests.adapters import HTTPAdapter
+from typing_extensions import TypedDict, override
+from xled.auth import AUTH_HEADER_NAME
 
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice, Preparation
+from ledfx.devices import MatrixShape, NetworkedDevice, Preparation
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import (
@@ -20,11 +27,107 @@ from ledfx.devices.output_supervisor import (
     OutputNotReady,
     OutputUnsupported,
 )
+from ledfx.devices.session_watch import SessionAnswer, SessionWatch
 from ledfx.events import DeviceGeometryChangedEvent
 
 _LOGGER = logging.getLogger(__name__)
 # LEDs in one 8x8 panel.
 PANEL_LEDS = 64
+# Seconds a request to the device may take to connect, and then to wait
+# for its reply.
+REQUEST_TIMEOUT_S = (3.0, 5.0)
+# The device's UDP port for real-time frames.
+FRAME_PORT = 7777
+# Seconds the device has to answer whether it still streams.
+QUESTION_TIMEOUT_S = 2.0
+# How much shorter than LedFx had it open a device's uptime can be without a
+# restart: in seconds, as clocks move in steps (of 16 ms on Windows with
+# Python 3.11), and as a share, as no two run at the same speed.
+UPTIME_SLACK_S = 0.1
+UPTIME_SLACK_SHARE = 0.001
+
+
+class ModeReply(TypedDict):
+    """The part of the reply to led/mode that is read."""
+
+    mode: str
+
+
+class UptimeReply(TypedDict):
+    """The part of the reply to gestalt that is read again."""
+
+    # Milliseconds, in the firmware that takes LedFx's frames (version 3).
+    uptime: float
+
+
+MODE_REPLY = TypeAdapter(ModeReply)
+UPTIME_REPLY = TypeAdapter(UptimeReply)
+
+
+class TimedAdapter(HTTPAdapter):
+    """Sends xled's requests, its login ones included, with
+    REQUEST_TIMEOUT_S: xled gives none a timeout, so a controller that
+    never answers would hang the call for good."""
+
+    @override
+    def send(
+        self,
+        request: PreparedRequest,
+        stream: bool = False,
+        timeout: float | tuple[float, float] | tuple[float, None] | None = None,
+        verify: bool | str = True,
+        cert: bytes | str | tuple[bytes | str, bytes | str] | None = None,
+        proxies: Mapping[str, str] | None = None,
+    ) -> Response:
+        if timeout is None:
+            timeout = REQUEST_TIMEOUT_S
+        return super().send(request, stream, timeout, verify, cert, proxies)
+
+
+class FrameSocket:
+    """The UDP socket one device's frames go through, from a port that the
+    system picks. xled's own (UDPClient) takes port 7777 on this machine as
+    well, so only one device at a time could stream."""
+
+    def __init__(self, destination: str) -> None:
+        self.destination = destination
+        self._socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+    def send(self, message: bytes) -> int:
+        return self._socket.sendto(message, (self.destination, FRAME_PORT))
+
+    def close(self) -> None:
+        self._socket.close()
+
+
+class TwinklyController(xled.HighControlInterface):
+    """A device's HTTP API, which sends its frames through a FrameSocket."""
+
+    def __init__(self, destination: str) -> None:
+        super().__init__(destination)
+        self._frame_socket: FrameSocket | None = None
+
+    @property
+    @override
+    def udpclient(self) -> FrameSocket:
+        if self._frame_socket is None:
+            self._frame_socket = FrameSocket(self.host)
+        return self._frame_socket
+
+
+def controller(destination: str) -> TwinklyController:
+    """The HTTP API of the device at destination. Every request made
+    through it can time out, raising requests.Timeout."""
+    ctrl = TwinklyController(destination)
+    ctrl.session.mount("http://", TimedAdapter())
+    return ctrl
+
+
+def set_mode(ctrl: xled.HighControlInterface, mode: str) -> None:
+    """Set the device's mode. Blocking HTTP. Raises an OSError if the
+    device refuses, which it says in the reply of a request that itself
+    succeeds (HTTP 200)."""
+    ctrl.set_mode(mode).raise_for_status()
 
 
 @dataclass(frozen=True)
@@ -45,8 +148,8 @@ class TwinklyOutput:
     def __init__(self, ctrl: xled.HighControlInterface, gather: RGBGather) -> None:
         self.ctrl = ctrl
         self.gather = gather
-        # Whether a frame was sent: the first binds the controller's UDP
-        # socket (port 7777), which only closing it lets go of.
+        # Whether a frame was sent: the first opens the controller's
+        # FrameSocket.
         self.frames_started = False
 
     def send(self, frame: NDArray[np.generic]) -> None:
@@ -56,11 +159,11 @@ class TwinklyOutput:
         self.ctrl.set_rt_frame_socket(io.BytesIO(encoded), version=3)
 
     def close(self) -> None:
-        """Back to the device's own effects, and let go of the frames'
-        UDP socket even if the device does not answer: a reopen binds the
-        same port. Blocking HTTP: run it in the executor."""
+        """Back to the device's own effects, and close the frames' UDP
+        socket even if the device does not answer. Blocking HTTP: run it in
+        the executor."""
         try:
-            self.ctrl.set_mode("movie")
+            leave_real_time(self.ctrl)
         finally:
             if self.frames_started:
                 self.ctrl.udpclient.close()
@@ -69,7 +172,7 @@ class TwinklyOutput:
 def read_led_coordinates(destination: str) -> NDArray[np.float32]:
     """The device's LED coordinates, in its own order. Blocking HTTP: run
     it in the executor."""
-    ctrl = xled.HighControlInterface(destination)
+    ctrl = controller(destination)
     info = ctrl.get_device_info()
     _LOGGER.debug("Twinkly Squares device info: %s", info.data)
     coordinates = ctrl.get_led_layout()["coordinates"]
@@ -85,18 +188,80 @@ def read_led_coordinates(destination: str) -> NDArray[np.float32]:
 def start_real_time(destination: str) -> xled.HighControlInterface:
     """Switch the device on, to full brightness, in real-time mode.
     Blocking HTTP: run it in the executor."""
-    ctrl = xled.HighControlInterface(destination)
+    ctrl = controller(destination)
+    # Its reply is not checked: it sets the mode "movie", which a device
+    # with no movie may refuse, and real-time mode is what is wanted.
     ctrl.turn_on()
     ctrl.set_brightness(100)
-    ctrl.set_mode("rt")
+    set_mode(ctrl, "rt")
     return ctrl
+
+
+def leave_real_time(ctrl: xled.HighControlInterface) -> None:
+    """Back to the device's own effects. Blocking HTTP: run it in the
+    executor. Raises an OSError if the device refuses."""
+    set_mode(ctrl, "movie")
+
+
+async def ask_for_real_time(
+    ctrl: xled.HighControlInterface, started_at: float
+) -> SessionAnswer:
+    """Ask the device whether it is still in real-time mode, for the token
+    the frames are sent with. started_at is time.monotonic() from before
+    ctrl started that mode.
+
+    The requests are not ctrl's: it would log in again when the token has
+    ended, which ends another app's, and have none for the frames
+    meanwhile."""
+    token = {AUTH_HEADER_NAME: str(ctrl.session.access_token)}
+    timeout = aiohttp.ClientTimeout(total=QUESTION_TIMEOUT_S)
+    # Read before the device reads its uptime: a slow answer would look like
+    # a restart otherwise.
+    open_for_s = time.monotonic() - started_at
+    try:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(
+                f"{ctrl.base_url}led/mode", headers=token, allow_redirects=False
+            ) as reply:
+                status = reply.status
+                if status >= 500:
+                    return SessionAnswer.NO_ANSWER  # busy, or still starting
+                mode = None
+                if status != 401:  # the token has ended
+                    mode = MODE_REPLY.validate_json(await reply.read())["mode"]
+            if mode == "rt":
+                return SessionAnswer.STREAMS
+            # Needs no token.
+            async with session.get(
+                f"{ctrl.base_url}gestalt", allow_redirects=False
+            ) as reply:
+                gestalt = UPTIME_REPLY.validate_json(await reply.read())
+    except (aiohttp.ClientError, TimeoutError):
+        return SessionAnswer.NO_ANSWER
+    except ValueError:
+        return SessionAnswer.UNCLEAR
+    slack_s = UPTIME_SLACK_S + UPTIME_SLACK_SHARE * open_for_s
+    if gestalt["uptime"] / 1000 < open_for_s - slack_s:
+        return SessionAnswer.FORGOT  # it has restarted
+    if status == 401 and ctrl.session.client.token_expired:
+        return SessionAnswer.FORGOT
+    if status == 401 or mode == "off":
+        # Another app logged in, or turned it off.
+        return SessionAnswer.GIVEN_AWAY
+    return SessionAnswer.STOPPED
 
 
 class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
     """Twinkly Squares device support. Its layout is read from the device
-    before the first connect (_prepare_at), and gives the pixel count.
+    before each connect (_prepare_at), and gives the pixel count.
     Frames go over UDP: a send that fails shows the device offline, and
-    the output keeps sending (ConnectionlessOutput)."""
+    the output keeps sending (ConnectionlessOutput). A device that
+    restarted, or left real-time mode for want of frames, is started again
+    (SessionWatch)."""
+
+    NAME = "Twinkly Squares"
+    # A UDP send never waits.
+    SENDS_CAN_WAIT = False
 
     class Config(NetworkedDevice.Config):
         panel_count: int = Field(
@@ -113,9 +278,21 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
         self._device_type = "TwinklySquares"
         # What the device reported, once it has been probed.
         self._layout: TwinklyLayout | None = None
+        # Watches the device of the output, while there is one; loop only.
+        self._watch: SessionWatch | None = None
         self.matrix_width = 0
         self.matrix_height = 0
         self._set_config_values(pixel_count=self._expected_pixel_count())
+
+    @property
+    @override
+    def matrix_shape(self) -> MatrixShape | None:
+        """The grid of squares the device reported, once probed."""
+        with self.device_lock:
+            layout = self._layout
+        if layout is None:
+            return None
+        return MatrixShape(rows=layout.height, columns=layout.width)
 
     def _expected_pixel_count(self) -> int:
         """The LED count the device reported, or 64 a panel until then."""
@@ -143,6 +320,7 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
             if not preparation.is_current():
                 raise OutputNotReady("the config changed while probing")
             old_pixel_count = self.pixel_count
+            old_layout = self._layout
             self._layout = layout
             self.matrix_width = layout.width
             self.matrix_height = layout.height
@@ -151,6 +329,9 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
         # count has the VirtualManager fit the virtuals on this device.
         if self.pixel_count != old_pixel_count:
             self._context.events.fire_event(DeviceGeometryChangedEvent(self.id))
+        if old_layout is not None and old_layout.height == layout.height:
+            # Read again, and the same: rows the user set since are kept.
+            return
         # The VirtualManager gives the grid's rows to the device's own
         # virtual and saves them.
         self._context.events.fire_event(
@@ -168,7 +349,10 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
             perm = self.build_twinkly_perm(coords_xy, width, height, flip_y=True)
         except ValueError as error:
             # Probing again finds the same layout: wait for a config change.
-            raise OutputUnsupported(str(error)) from error
+            raise OutputUnsupported(
+                str(error),
+                told="LedFx can't use the LED layout that the Twinkly reports",
+            ) from error
         gather = RGBGather(tuple(int(index) for index in perm))
         return TwinklyLayout(len(coords_xy), width, height, gather)
 
@@ -178,18 +362,40 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
     ) -> ConnectionlessOutput[TwinklyOutput]:
         with self.device_lock:
             layout = self._layout
+            # Used for this connect only: panels may be added or moved
+            # before the next one, which reads the layout again.
+            self._prepare_again()
         if layout is None:
             raise OutputNotReady("its layout has not been read")
+        started_at = time.monotonic()
         try:
-            ctrl = await self._run_blocking(start_real_time, str(destination))
+            ctrl = await self._run_blocking(
+                start_real_time, str(destination), discard=leave_real_time
+            )
         except (OSError, ValueError) as error:
             raise OutputNotReady(f"could not start real-time mode: {error}") from error
-        return ConnectionlessOutput(
+        output = ConnectionlessOutput(
             TwinklyOutput(ctrl, layout.gather), self._supervisor, self.name
         )
+        self._watch = SessionWatch(
+            self._context.loop,
+            self.name,
+            ask=lambda: ask_for_real_time(ctrl, started_at),
+            frames_sent=lambda: output.frames_sent,
+            report_forgotten=lambda: self._supervisor.report_lost(
+                output,
+                "the Twinkly left real-time mode",
+                told="The Twinkly stopped showing LedFx's colours",
+            ),
+            unanswered_when_away=2,
+        )
+        return output
 
     @override
     async def _disconnect(self, output: ConnectionlessOutput[TwinklyOutput]) -> None:
+        if self._watch is not None:
+            await self._watch.stop()
+            self._watch = None
         try:
             await self._run_blocking(output.close)
         except (OSError, ValueError) as error:

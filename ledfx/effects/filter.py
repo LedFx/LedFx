@@ -25,6 +25,7 @@ class Filter(AudioReactiveEffect, GradientEffect):
         "flip",
         # we can't use gradient_roll as it is not time invariant
         "gradient_roll",
+        "gradient_roll_bass",
     ]
 
     class Config(GradientEffect.Config):

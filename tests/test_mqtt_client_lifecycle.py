@@ -80,6 +80,7 @@ class RecordingClient(mqtt.Client):
         super().__init__(callback_api_version)
         self.calls: list[str] = []
         self.published: list[str] = []
+        self.reported_a_connection = False
         self.stopped_on_thread: int | None = None
         self.stopped_on_a_daemon_thread: bool | None = None
         self.stopped = threading.Event()
@@ -92,6 +93,10 @@ class RecordingClient(mqtt.Client):
     @override
     def socket(self) -> "SocketLike | None":
         return self.socket_opened_meanwhile
+
+    @override
+    def is_connected(self) -> bool:
+        return self.reported_a_connection
 
     @override
     def connect_async(
@@ -294,6 +299,7 @@ def _report_connection(integration: MQTT_HASS | MQTT, client: RecordingClient) -
     """Call the on_connect that connect() gave the client, as paho's network
     thread does."""
     assert client.on_connect == integration._mqtt.on_connect
+    client.reported_a_connection = True
     integration._mqtt.on_connect(client, None, NEW_SESSION, ACCEPTED, None)
 
 
@@ -304,6 +310,7 @@ class Heard:
         self.connected: list[mqtt.Client] = []
         self.messages: list[mqtt.MQTTMessage] = []
         self.shown: list[bool] = []
+        self.failures: list[str] = []
 
     def connection(self, client: mqtt.Client) -> None:
         self.connected.append(client)
@@ -316,7 +323,11 @@ def _owner() -> tuple[MqttClient, Heard]:
     """An MqttClient, and what its integration heard from it."""
     heard = Heard()
     owner = MqttClient(
-        asyncio.get_running_loop(), heard.connection, heard.message, heard.shown.append
+        asyncio.get_running_loop(),
+        heard.connection,
+        heard.message,
+        heard.shown.append,
+        lambda _code, reason: heard.failures.append(reason),
     )
     return owner, heard
 
@@ -626,6 +637,17 @@ async def test_deleting_gives_up_on_a_broker_that_does_not_answer(
     assert "Could not reach the MQTT broker" in caplog.text
 
 
+@pytest.mark.parametrize("kind", ["mqtt_hass", "mqtt"])
+async def test_deleted_before_it_began_to_connect_it_never_does(kind: str) -> None:
+    managed = Managed(kind, ListenerCount())
+    await managed.manager.set_active(managed.id, True)  # only schedules it
+    await managed.remove()
+    for _ in range(10):
+        await asyncio.sleep(0)
+
+    assert made_clients == []
+
+
 async def test_deleting_an_integration_that_never_connected_connects_to_nothing() -> (
     None
 ):
@@ -808,9 +830,10 @@ async def test_a_client_only_published_through_shows_nothing() -> None:
     owner.on_connect(client, None, NEW_SESSION, ACCEPTED, None)
     assert await connecting is client
     owner.on_disconnect(client, None, NOT_FROM_THE_BROKER, LOST, None)
+    owner.on_connect_fail(client, None)
     await asyncio.sleep(0)
 
-    assert heard.shown == []
+    assert (heard.shown, heard.failures) == ([], [])
     await owner.stop()
 
 

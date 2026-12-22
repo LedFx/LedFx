@@ -1,0 +1,223 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/venues",
+      {
+        "name": "Stage",
+        "rows": 1,
+        "cols": 2
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "POST",
+      "/api/venues",
+      {
+        "name": "Bar",
+        "rows": 1,
+        "cols": 1
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Bar'\"}, \"data\": {\"venue\": {\"id\": \"bar\", \"name\": \"Bar\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{\"color\": \"#ff0000\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "action": "add_virtual",
+        "virtual_id": "dj bird"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'dj bird' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "action": "add_virtual",
+        "virtual_id": "dj bird"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'dj bird' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/bar",
+      {
+        "action": "add_virtual",
+        "virtual_id": "dj bird"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Virtual 'dj bird' already belongs to venue 'stage'\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "action": "add_virtual",
+        "virtual_id": "ghost"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Virtual 'ghost' not found\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "action": "add_virtual",
+        "virtual_id": null
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"\\\"virtual_id\\\" required for add_virtual\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/ghost",
+      {
+        "action": "add_virtual",
+        "virtual_id": "dj bird"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"\\\"Venue 'ghost' not found\\\"\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "action": "remove_virtual",
+        "virtual_id": "mirror"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Removed virtual 'mirror' from venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "action": "remove_virtual",
+        "virtual_id": null
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"\\\"virtual_id\\\" required for remove_virtual\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "action": "remove_virtual",
+        "virtual_id": "dj bird"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Removed virtual 'dj bird' from venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/ghost",
+      {
+        "action": "remove_virtual",
+        "virtual_id": "dj bird"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"\\\"Venue 'ghost' not found\\\"\"}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/venues/stage",
+      {
+        "action": "add_virtual",
+        "virtual_id": "dj bird"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'dj bird' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "DELETE",
+      "/api/virtuals/dj%20bird",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "overrides": {}
+  },
+  {
+    "request": [
+      "GET",
+      "/api/venues",
+      null
+    ],
+    "status": 200,
+    "body": "{\"venues\": [{\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}, \"dmx_mapped\": false}, {\"id\": \"bar\", \"name\": \"Bar\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 1, \"pads\": [{\"color\": \"#ff0000\"}]}, \"dmx_mapped\": false}]}"
+  },
+  {
+    "overrides": {}
+  }
+]

@@ -627,7 +627,7 @@ class TestHandleDeviceListChangeIntegration:
             config={"audio_device": 17, "audio_device_name": LOOPBACK_NAME},
             ledfx=make_mock_ledfx(),
         )
-        ais._callbacks = []
+        ais._callbacks = ()
 
         ais.update_config({"audio_device": 22})
 
@@ -651,7 +651,7 @@ class TestHandleDeviceListChangeIntegration:
             },
             ledfx=make_mock_ledfx(),
         )
-        ais._callbacks = []
+        ais._callbacks = ()
 
         ais.update_config({"delay_ms": 200})
 
@@ -815,7 +815,7 @@ class TestHandleDeviceListChangeIntegration:
             },
             ledfx=make_mock_ledfx(),
         )
-        ais._callbacks = []
+        ais._callbacks = ()
 
         ais.update_config({"delay_ms": 100})
 
@@ -1055,7 +1055,7 @@ class TestPartialUpdatePreservesDevice:
             },
             ledfx=make_mock_ledfx(),
         )
-        ais._callbacks = []
+        ais._callbacks = ()
 
         ais.update_config({"delay_ms": 200})
 
@@ -1082,7 +1082,7 @@ class TestSharedAudioConfigIsFrozen:
             config={"audio_device": 17, "audio_device_name": LOOPBACK_NAME},
             ledfx=ledfx,
         )
-        ais._callbacks = []
+        ais._callbacks = ()
         ais.update_config({})
         assert ledfx.config.audio is ais._config
 

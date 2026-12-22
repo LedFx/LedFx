@@ -4,11 +4,14 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
+from ledfx.loop_thread import assert_loop_thread
+from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
 
 
 def test_create_backup_keeps_move_semantics_for_clear_config(tmp_path: Path) -> None:
@@ -34,7 +37,7 @@ def test_mqtt_callbacks_run_their_handlers_on_loop() -> None:
 
     loop = MagicMock()
     on_connected, on_message = MagicMock(), MagicMock()
-    owner = MqttClient(loop, on_connected, on_message, MagicMock())
+    owner = MqttClient(loop, on_connected, on_message, MagicMock(), MagicMock())
     client, msg = MagicMock(), MagicMock()
     owner.on_message(client, None, msg)
     accepted = ReasonCode(PacketTypes.CONNACK, "Success")
@@ -55,7 +58,7 @@ def test_mqtt_callback_after_loop_closed_is_dropped(
 
     loop = MagicMock()
     loop.call_soon_threadsafe.side_effect = RuntimeError("Event loop is closed")
-    owner = MqttClient(loop, MagicMock(), MagicMock(), MagicMock())
+    owner = MqttClient(loop, MagicMock(), MagicMock(), MagicMock(), MagicMock())
     with caplog.at_level("DEBUG", logger="ledfx.loop_thread"):
         owner.on_message(MagicMock(), None, MagicMock())
     assert any("Event loop closed" in r.getMessage() for r in caplog.records)
@@ -74,6 +77,7 @@ async def test_shutdown_flush_survives_stop_failure() -> None:
     core.http = MagicMock(stop=AsyncMock(side_effect=RuntimeError("boom")))
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
+    core.asset_work = MagicMock(spec=AssetWork)
     core.exit_code = None
     core.config_store = MagicMock()
     core.log_queue = MagicMock(spec=LogQueue)
@@ -100,6 +104,7 @@ async def test_shutdown_completes_when_flush_raises() -> None:
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
+    core.asset_work = MagicMock(spec=AssetWork)
     core.exit_code = None
     core.config_store = MagicMock()
     core.log_queue = MagicMock(spec=LogQueue)
@@ -138,3 +143,32 @@ def test_shutdown_before_device_registry_is_created(
         shutdown()
         core.loop.close()
         asyncio.set_event_loop(None)
+
+
+def _call_off_the_loop_under_a_new_core(config_dir: str) -> None:
+    """What the entry point does at each start and restart, in one process."""
+    core = LedFxCore(config_dir, offline_mode=True)
+    try:
+        with loop_running_in_another_thread() as running:
+            assert_loop_thread(running.loop)
+    finally:
+        core.thread_executor.shutdown()
+        core.loop.close()
+        asyncio.set_event_loop(None)
+
+
+def test_a_call_off_the_loop_raises_only_while_dev_mode_is_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.loop_thread._raises", False)
+    monkeypatch.setattr("ledfx.loop_thread._dev_mode", False)
+    monkeypatch.setattr(LogQueue, "install", MagicMock())
+    monkeypatch.setattr("ledfx.core.HttpServer", MagicMock())
+
+    ConfigStore(str(tmp_path), LedFxConfig(dev_mode=True)).save_now()
+    with pytest.raises(RuntimeError, match="event loop thread"):
+        _call_off_the_loop_under_a_new_core(str(tmp_path))
+
+    # The user turns it off and restarts.
+    ConfigStore(str(tmp_path), LedFxConfig(dev_mode=False)).save_now()
+    _call_off_the_loop_under_a_new_core(str(tmp_path))

@@ -22,7 +22,7 @@
       ]
     ],
     "status": 200,
-    "body": "{\"audio\": {\"pitch_method\": \"pyinfft\", \"tempo_method\": \"default\", \"onset_method\": \"hfc\", \"onset_low_latency\": \"auto\", \"pitch_tolerance\": 0.8, \"tempo_range\": \"auto\", \"tempo_bpm\": 120, \"beat_oscillator_source\": \"beats\", \"sample_rate\": 60, \"mic_rate\": 44100, \"fft_size\": 4096, \"min_volume\": 0.4, \"audio_device\": 0, \"audio_device_name\": \"\", \"delay_ms\": 20}}"
+    "body": "{\"audio\": {\"pitch_method\": \"pyinfft\", \"tempo_method\": \"default\", \"onset_method\": \"hfc\", \"onset_low_latency\": \"auto\", \"pitch_tolerance\": 0.8, \"tempo_range\": \"auto\", \"tempo_bpm\": 120, \"beat_oscillator_source\": \"beats\", \"beat_advance_ms\": 0, \"sample_rate\": 60, \"mic_rate\": 44100, \"fft_size\": 4096, \"min_volume\": 0.4, \"audio_device\": 0, \"audio_device_name\": \"\", \"delay_ms\": 20}}"
   },
   {
     "request": [
@@ -46,7 +46,7 @@
       ]
     ],
     "status": 200,
-    "body": "{\"audio\": {\"pitch_method\": \"pyinfft\", \"tempo_method\": \"default\", \"onset_method\": \"hfc\", \"onset_low_latency\": \"auto\", \"pitch_tolerance\": 0.8, \"tempo_range\": \"auto\", \"tempo_bpm\": 120, \"beat_oscillator_source\": \"beats\", \"sample_rate\": 60, \"mic_rate\": 44100, \"fft_size\": 4096, \"min_volume\": 0.4, \"audio_device\": 5, \"audio_device_name\": \"ALSA: monitor\", \"delay_ms\": 20}}"
+    "body": "{\"audio\": {\"pitch_method\": \"pyinfft\", \"tempo_method\": \"default\", \"onset_method\": \"hfc\", \"onset_low_latency\": \"auto\", \"pitch_tolerance\": 0.8, \"tempo_range\": \"auto\", \"tempo_bpm\": 120, \"beat_oscillator_source\": \"beats\", \"beat_advance_ms\": 0, \"sample_rate\": 60, \"mic_rate\": 44100, \"fft_size\": 4096, \"min_volume\": 0.4, \"audio_device\": 5, \"audio_device_name\": \"ALSA: monitor\", \"delay_ms\": 20}}"
   },
   {
     "request": [
@@ -70,7 +70,7 @@
       ]
     ],
     "status": 200,
-    "body": "{\"audio\": {\"pitch_method\": \"pyinfft\", \"tempo_method\": \"default\", \"onset_method\": \"hfc\", \"onset_low_latency\": \"auto\", \"pitch_tolerance\": 0.8, \"tempo_range\": \"auto\", \"tempo_bpm\": 120, \"beat_oscillator_source\": \"beats\", \"sample_rate\": 60, \"mic_rate\": 44100, \"fft_size\": 4096, \"min_volume\": 0.4, \"audio_device\": 0, \"audio_device_name\": \"\", \"delay_ms\": 20}}"
+    "body": "{\"audio\": {\"pitch_method\": \"pyinfft\", \"tempo_method\": \"default\", \"onset_method\": \"hfc\", \"onset_low_latency\": \"auto\", \"pitch_tolerance\": 0.8, \"tempo_range\": \"auto\", \"tempo_bpm\": 120, \"beat_oscillator_source\": \"beats\", \"beat_advance_ms\": 0, \"sample_rate\": 60, \"mic_rate\": 44100, \"fft_size\": 4096, \"min_volume\": 0.4, \"audio_device\": 0, \"audio_device_name\": \"\", \"delay_ms\": 20}}"
   },
   {
     "request": [
@@ -94,7 +94,7 @@
       ]
     ],
     "status": 200,
-    "body": "{\"audio\": {\"pitch_method\": \"pyinfft\", \"tempo_method\": \"default\", \"onset_method\": \"hfc\", \"onset_low_latency\": \"auto\", \"pitch_tolerance\": 0.8, \"tempo_range\": \"auto\", \"tempo_bpm\": 120, \"beat_oscillator_source\": \"beats\", \"sample_rate\": 60, \"mic_rate\": 44100, \"fft_size\": 4096, \"min_volume\": 0.4, \"audio_device\": 0, \"audio_device_name\": \"\", \"delay_ms\": 20}}"
+    "body": "{\"audio\": {\"pitch_method\": \"pyinfft\", \"tempo_method\": \"default\", \"onset_method\": \"hfc\", \"onset_low_latency\": \"auto\", \"pitch_tolerance\": 0.8, \"tempo_range\": \"auto\", \"tempo_bpm\": 120, \"beat_oscillator_source\": \"beats\", \"beat_advance_ms\": 0, \"sample_rate\": 60, \"mic_rate\": 44100, \"fft_size\": 4096, \"min_volume\": 0.4, \"audio_device\": 0, \"audio_device_name\": \"\", \"delay_ms\": 20}}"
   },
   {
     "request": [

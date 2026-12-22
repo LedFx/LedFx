@@ -57,13 +57,25 @@ def test_new_stream_discards_queued_audio(stream: SendspinAudioStream) -> None:
     stream._leftover_ts = 100
     stream._chunk_buffer.append((100, 1, np.ones(800, dtype=np.float32)))
     message = MagicMock()
-    message.payload.player = None
+    message.payload.player = MagicMock()
 
     stream._stream_start_handler(message)
 
     assert not stream._chunk_buffer
     assert stream._leftover.size == 0
     assert stream._leftover_ts == 0
+
+
+def test_artwork_stream_does_not_interrupt_audio(stream: SendspinAudioStream) -> None:
+    stream._expecting_audio = True
+    stream._chunk_buffer.append((100, 1, np.ones(800, dtype=np.float32)))
+    message = MagicMock()
+    message.payload.player = None
+    stream._stream_start_handler(message)
+    stream._stream_clear_handler(["artwork"])
+    stream._stream_end_handler(["artwork"])
+    assert stream._expecting_audio
+    assert len(stream._chunk_buffer) == 1
 
 
 async def test_failed_connection_discards_partial_audio(
@@ -184,7 +196,7 @@ def test_close_without_live_thread_clears_playback_state(
     assert stream._leftover_ts == 0
     assert not stream._chunk_buffer
     assert stream._client is None
-    assert provider.clear.call_count == 2
+    assert provider.stop.call_count == 2
 
 
 async def test_identity_load_failure_falls_back(

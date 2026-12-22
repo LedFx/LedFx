@@ -3,16 +3,20 @@ output on the loop, and a lost serial port reopens with backoff."""
 
 import asyncio
 import logging
+import threading
 from unittest.mock import patch
 
 import numpy as np
 import pytest
 import serial
+from serial.urlhandler import protocol_loop as loop_port
+from typing_extensions import override
 
 from ledfx.devices.adalight import AdalightDevice
 from ledfx.devices.dummy import DummyDevice
+from ledfx.devices.output_supervisor import OpenAttempt
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import flush_and_wait, settle
 
 # Seconds a test waits for the first retry, which comes after 1 s.
 RETRY_WAIT_S = 3
@@ -51,7 +55,7 @@ async def test_dummy_is_online_and_swallows_frames_once_active() -> None:
     device.activate()
     await settle(device)
     assert device.is_active() and device.online
-    device.flush(np.ones((2, 3)))
+    flush_and_wait(device, np.ones((2, 3)))
     device.deactivate()
     await settle(device)
     assert not device.is_active()
@@ -64,11 +68,30 @@ async def test_adalight_opens_its_port_and_sends_frames() -> None:
         device.activate()
         await settle(device)
     port = ports.opened[0]
-    device.flush(np.array([[1, 2, 3]]))
+    flush_and_wait(device, np.array([[1, 2, 3]]))
     frame = b"Ada\0\0\x55\1\2\3"
     assert port.read(len(frame)) == frame
     await device.async_shutdown()
     assert not port.is_open
+
+
+async def test_the_port_closes_off_the_loop() -> None:
+    """Closing a port waits until the bytes written to it are sent: up to
+    30 s on Linux, for a board that stopped reading."""
+    closed_on: list[threading.Thread] = []
+
+    class RecordingPort(loop_port.Serial):
+        @override
+        def close(self) -> None:
+            closed_on.append(threading.current_thread())
+            super().close()
+
+    device = adalight()
+    with patch("serial.Serial", return_value=RecordingPort("loop://")):
+        device.activate()
+        await settle(device)
+        await device.async_shutdown()
+    assert closed_on and threading.current_thread() not in closed_on
 
 
 async def test_the_port_opens_with_a_write_timeout() -> None:
@@ -92,7 +115,7 @@ async def test_a_new_colour_order_applies_without_reopening_the_port() -> None:
         device.update_config({"color_order": "BGR"})
         await settle(device)
     port = ports.opened[0]
-    device.flush(np.array([[1, 2, 3]]))
+    flush_and_wait(device, np.array([[1, 2, 3]]))
     assert len(ports.opened) == 1
     frame_in_bgr = b"Ada\0\0\x55\3\2\1"
     assert port.read(len(frame_in_bgr)) == frame_in_bgr
@@ -125,7 +148,7 @@ async def test_a_lost_serial_port_is_reopened() -> None:
         await settle(device)
         lost = ports.opened[0]
         lost.close()  # unplugged: the next write fails
-        device.flush(np.array([[1, 2, 3]]))
+        flush_and_wait(device, np.array([[1, 2, 3]]))
         assert not device.online
         # Reopened after the first retry delay.
         async with asyncio.timeout(RETRY_WAIT_S):
@@ -134,11 +157,37 @@ async def test_a_lost_serial_port_is_reopened() -> None:
         await settle(device)
         # Online again once a frame goes through the reopened port.
         assert not device.online
-        device.flush(np.array([[1, 2, 3]]))
+        flush_and_wait(device, np.array([[1, 2, 3]]))
         assert device.online
     assert device.is_active() and len(ports.opened) == 2
     assert ports.opened[1].is_open
     await device.async_shutdown()
+
+
+async def test_a_port_whose_open_is_cancelled_is_closed() -> None:
+    """The core cancels every task still running once its wait for the
+    devices is over: a port that opens after that has nothing to own it."""
+    device = adalight()
+    ports = LoopbackPorts()
+    opening, let_it_open = threading.Event(), threading.Event()
+
+    def open_slowly(
+        port: str, baudrate: int, write_timeout: float | None = None
+    ) -> serial.SerialBase:
+        opening.set()
+        assert let_it_open.wait(2), "the test did not let the port open"
+        return ports.open(port, baudrate, write_timeout)
+
+    with patch("serial.Serial", side_effect=open_slowly):
+        opened = asyncio.create_task(
+            device._connect(OpenAttempt(device._supervisor.config_ticket()))
+        )
+        assert await asyncio.to_thread(opening.wait, 2)
+        opened.cancel()
+        let_it_open.set()
+        with pytest.raises(asyncio.CancelledError):
+            await opened
+    assert not ports.opened[0].is_open
 
 
 async def test_a_missing_serial_port_takes_the_device_offline_and_is_retried() -> None:

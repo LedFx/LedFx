@@ -1,0 +1,136 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "id": "mixed",
+        "name": "MIXED",
+        "items": []
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"playlist\": {\"id\": \"mixed\", \"name\": \"MIXED\", \"items\": [], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/playlists/mixed",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"playlist\": {\"id\": \"mixed\", \"name\": \"MIXED\", \"items\": [], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "id": "mixed",
+        "name": "Day",
+        "items": []
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"A playlist called \\\"Day\\\" already exists (day)\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "id": "mixed",
+        "items": []
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"missing\", \"loc\": [\"name\"], \"msg\": \"Field required\", \"input\": {\"id\": \"mixed\", \"items\": []}}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/playlists",
+      {
+        "id": "mixed",
+        "name": "Mixed"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"missing\", \"loc\": [\"items\"], \"msg\": \"Field required\", \"input\": {\"id\": \"mixed\", \"name\": \"Mixed\"}}]}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/playlists/mixed",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"data\": {\"playlist\": {\"id\": \"mixed\", \"name\": \"MIXED\", \"items\": [], \"default_duration_ms\": 500, \"mode\": \"sequence\", \"timing\": {\"jitter\": {\"enabled\": false, \"factor_min\": 1.0, \"factor_max\": 1.0}}, \"tags\": [], \"image\": \"Wallpaper\"}}}"
+  },
+  {
+    "stored": {
+      "day": {
+        "id": "day",
+        "name": "Day",
+        "items": [
+          {
+            "scene_id": "dawn",
+            "duration_ms": 60000
+          },
+          {
+            "scene_id": "noon"
+          },
+          {
+            "scene_id": "dusk",
+            "duration_ms": 180000
+          }
+        ],
+        "default_duration_ms": 120000,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      },
+      "mixed": {
+        "id": "mixed",
+        "name": "MIXED",
+        "items": [],
+        "default_duration_ms": 500,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      },
+      "all": {
+        "id": "all",
+        "name": "All",
+        "items": [],
+        "default_duration_ms": 60000,
+        "mode": "sequence",
+        "timing": {
+          "jitter": {
+            "enabled": false,
+            "factor_min": 1.0,
+            "factor_max": 1.0
+          }
+        },
+        "tags": [],
+        "image": "Wallpaper"
+      }
+    },
+    "startup_playlist_id": "day",
+    "save_requested": true
+  }
+]

@@ -1,6 +1,7 @@
 """Binding: a handler's signature becomes request parsing, once, at app
 build. BoundRoute is the aiohttp handler for one route."""
 
+import hashlib
 import inspect
 import re
 import types
@@ -12,6 +13,7 @@ from typing import (
     Annotated,
     Literal,
     NewType,
+    TypeGuard,
     Union,
     get_args,
     get_origin,
@@ -27,7 +29,13 @@ from pydantic import (
     create_model,
 )
 
-from ledfx.api.v2.core.encode import encode, validate_responses_enabled
+from ledfx.api.v2.core.encode import (
+    check_body,
+    encode,
+    json_with_etag,
+    validate_responses_enabled,
+)
+from ledfx.api.v2.core.form import FORM_MEDIA_TYPE, largest_part, read_form
 from ledfx.api.v2.core.partial import Patch, aliased_field, partial_model
 from ledfx.api.v2.core.problem import (
     ProblemDetailError,
@@ -82,9 +90,15 @@ class BoundRoute:
     query_params: tuple[str, ...] = ()
     list_params: frozenset[str] = frozenset()
     body_type: object = None  # the body annotation; M for Partial[M]
+    body_default: object = None  # what a request without a body stands for
     return_type: object = None  # the return annotation
     patch_model: type[BaseModel] | None = None  # M for a Partial[M] body
+    largest_part: int | None = None  # in bytes, when the body is a form with a file
     location: bool = False  # set by link_locations: 201s answer with Location
+
+    @property
+    def body_media_type(self) -> str:
+        return "application/json" if self.largest_part is None else FORM_MEDIA_TYPE
 
     async def __call__(self, request: web.Request) -> web.StreamResponse:
         self._check_media_type(request)
@@ -102,15 +116,18 @@ class BoundRoute:
         return self._respond(request, result)
 
     def _check_media_type(self, request: web.Request) -> None:
-        # A body on an unsafe method must be JSON. Bodiless command POSTs pass.
-        if request.method not in _UNSAFE_METHODS or not request.body_exists:
+        # A body on an unsafe method must be JSON, or a form where the route
+        # takes a file. Bodiless command POSTs pass.
+        if request.method not in _UNSAFE_METHODS:
             return
-        if request.content_type != "application/json":
+        if self.largest_part is None and not request.body_exists:
+            return
+        if request.content_type != self.body_media_type:
             raise ProblemError(
                 415,
                 "unsupported-media-type",
                 "Unsupported media type",
-                "Send the request body as application/json",
+                f"Send the request body as {self.body_media_type}",
             )
 
     def _bind_params(
@@ -140,7 +157,12 @@ class BoundRoute:
     async def _bind_body(
         self, request: web.Request, name: str, kwargs: dict[str, object]
     ) -> list[ProblemDetailError]:
+        if self.largest_part is not None:
+            return await self._bind_form(request, name, kwargs, self.largest_part)
         raw = await request.read()
+        if not raw and self.body_default is not None:
+            kwargs[name] = self.body_default
+            return []
         if self.patch_model is not None:
             try:
                 kwargs[name] = Patch.parse(self.patch_model, raw)
@@ -155,6 +177,26 @@ class BoundRoute:
         try:
             kwargs[name] = self.body_adapter.validate_json(
                 raw, strict=True, context=RUNTIME_CONTEXT
+            )
+        except ValidationError as err:
+            return validation_errors(err, ("body",))
+        return []
+
+    async def _bind_form(
+        self,
+        request: web.Request,
+        name: str,
+        kwargs: dict[str, object],
+        max_part_bytes: int,
+    ) -> list[ProblemDetailError]:
+        if self.body_adapter is None or not _is_model(self.body_type):
+            raise AssertionError("a form is always one model")
+        fields = frozenset(self.body_type.model_fields)
+        form = await read_form(request, fields, max_part_bytes)
+        try:
+            # Not strict: a form has only text and files, so "true" is a boolean
+            kwargs[name] = self.body_adapter.validate_python(
+                form, strict=False, context=RUNTIME_CONTEXT
             )
         except ValidationError as err:
             return validation_errors(err, ("body",))
@@ -181,12 +223,14 @@ class BoundRoute:
             # Round-trip what we send: this also catches a model instance that
             # was built without validation.
             try:
-                self.return_adapter.validate_json(body, strict=True)
+                check_body(self.return_adapter, body)
             except ValidationError as err:
                 raise AssertionError(
                     f"{self.operation_id} returned a body that is not its "
                     f"declared type: {err}"
                 ) from err
+        if self.spec.etag:
+            return json_with_etag(request, body, hashlib.sha256(body).hexdigest())
         response = web.Response(
             status=self.spec.status, body=body, content_type="application/json"
         )
@@ -241,10 +285,16 @@ def _is_body(annotation: object) -> bool:
     annotation = _unwrap(annotation)
     if _is_union(annotation):
         return all(_is_body(a) for a in get_args(annotation))
+    return _is_model(annotation)
+
+
+def _is_model(annotation: object) -> TypeGuard[type[BaseModel]]:
     return isinstance(annotation, type) and issubclass(annotation, BaseModel)
 
 
-def _depends(annotation: object) -> Depends | None:
+def dependency(annotation: object) -> Depends | None:
+    """What gives the value of a parameter annotated so, if it depends on the
+    request."""
     if get_origin(annotation) is Annotated:
         for meta in get_args(annotation)[1:]:
             if isinstance(meta, Depends):
@@ -292,6 +342,7 @@ def bind(spec: RouteSpec) -> BoundRoute:
     request_param: str | None = None
     body_param: str | None = None
     body_type: object = None
+    body_default: object = None
     body_adapter: TypeAdapter[object] | None = None
     patch_model: type[BaseModel] | None = None
     for param_name, param in signature.parameters.items():
@@ -313,7 +364,7 @@ def bind(spec: RouteSpec) -> BoundRoute:
                 f"{where}: parameter {param_name!r} needs a type annotation "
                 "(string annotations are not supported)"
             )
-        dep = _depends(annotation)
+        dep = dependency(annotation)
         if annotation is web.Request:
             request_param = param_name
         elif dep is not None:
@@ -347,6 +398,10 @@ def bind(spec: RouteSpec) -> BoundRoute:
             else:
                 body_type = annotation
                 body_adapter = _adapter(annotation, where)
+                if param.default is not inspect.Parameter.empty:
+                    if largest_part(annotation) is not None:
+                        raise BuildError(f"{where}: a form can't have a default")
+                    body_default = param.default
         elif _is_scalar(annotation) or _list_item(annotation) is not None:
             item = _list_item(annotation)
             if item is not None:
@@ -398,8 +453,10 @@ def bind(spec: RouteSpec) -> BoundRoute:
         query_params=tuple(query_params),
         list_params=frozenset(list_params),
         body_type=body_type,
+        body_default=body_default,
         return_type=returns,
         patch_model=patch_model,
+        largest_part=largest_part(body_type),
     )
 
 

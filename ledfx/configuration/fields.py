@@ -7,6 +7,7 @@ BeforeValidator, or pydantic emits raw ge/le instead of minimum/maximum.
 import ipaddress
 from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass
+from functools import cache
 from typing import Annotated, NewType
 
 from pydantic import (
@@ -21,13 +22,17 @@ from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import PydanticCustomError, core_schema
 
 from ledfx import utils as _utils
-from ledfx.color import coerce_color, validate_gradient
+from ledfx.color import LEDFX_GRADIENT_IDS, coerce_color, validate_gradient
+from ledfx.fsutil import escape_half_an_emoji
+from ledfx.ids import IdKind, is_id
 
 X_ENUM_SOURCE = "x-ledfx-enum-source"
+X_PICTURE = "x-ledfx-picture"  # the value names a picture
 X_REQUIRED = "x-ledfx-required"  # legacy: key listed as required although defaulted
 X_OMIT_DEFAULT = "x-ledfx-omit-default"  # legacy: optional key without a default
 X_LEGACY = "x-ledfx-legacy"  # legacy: overrides for the legacy property
 X_READONLY = "readOnly"  # JSON Schema 2020-12: shown in the UI, not editable
+X_WRITEONLY = "writeOnly"  # JSON Schema 2020-12: a secret; v2 takes it, never shows it
 X_RESTART = "x-ledfx-restart"  # changing this core field requires a restart
 X_LEGACY_SOURCE = "x-ledfx-legacy-source"  # legacy: list this EnumSource's options
 BACKEND_ONLY_KEYS = (X_REQUIRED, X_OMIT_DEFAULT, X_LEGACY, X_RESTART, X_LEGACY_SOURCE)
@@ -67,7 +72,12 @@ def output_setting_fields(model: type[BaseModel]) -> set[str]:
 class Secret:
     """Annotated metadata: a setting that lets its holder in somewhere (a
     password, a token), as in ``password: Annotated[str, Secret()]``. The v2
-    API never shows it. It adds nothing to the JSON Schema."""
+    API never shows it, and its JSON Schema says writeOnly."""
+
+    def __get_pydantic_json_schema__(
+        self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        return {**handler(schema), X_WRITEONLY: True}
 
 
 def secret_fields(model: type[BaseModel]) -> set[str]:
@@ -208,10 +218,10 @@ class FromSource:
         self, source: object, handler: Callable[[object], core_schema.CoreSchema]
     ) -> core_schema.CoreSchema:
         return core_schema.with_info_after_validator_function(
-            self._validate, handler(source)
+            self.check, handler(source)
         )
 
-    def _validate(self, value: object, info: ValidationInfo) -> object:
+    def check(self, value: object, info: ValidationInfo) -> object:
         source = _ENUM_SOURCES.get(self.name)
         if source is None or source.validate is None:
             return value
@@ -236,6 +246,54 @@ class FromSource:
         return json_schema
 
 
+# Validation context for a client that knows no palette ids (API v1).
+PLAIN_COLORS_ONLY = {"plain_colors_only": True}
+
+
+@dataclass(frozen=True)
+class PaletteSetting:
+    """The validator of a setting that holds a colour or a gradient: a plain
+    value, or the id of a palette entry (ledfx.palette).
+
+    As with FromSource, only an API write must name an entry that exists. A
+    stored id whose entry is gone loads, and the setting's default is drawn."""
+
+    id_kind: IdKind
+    source_name: str
+    checked_value: Callable[[object], str]
+
+    def __call__(self, value: object, info: ValidationInfo) -> object:
+        context = info.context or {}
+        if self.is_reference(value) and not context.get("plain_colors_only"):
+            return FromSource(self.source_name).check(value, info)
+        try:
+            return self.checked_value(value)
+        except (TypeError, ValueError, OverflowError) as err:
+            raise ValueError(str(err)) from err
+
+    def is_reference(self, value: object) -> bool:
+        return isinstance(value, str) and is_id(self.id_kind, value)
+
+
+def gradient_setting(value: object) -> str:
+    """A gradient as a setting stores it: as it is, or the id of the built-in
+    one that value names."""
+    if not isinstance(value, str):
+        raise TypeError(f"Invalid gradient: {value}")
+    return LEDFX_GRADIENT_IDS.get(value) or validate_gradient(value)
+
+
+@cache
+def palette_settings(model: type[BaseModel]) -> dict[str, PaletteSetting]:
+    """The fields of model that hold a colour or a gradient, by name."""
+    return {
+        name: item.func
+        for name, field in model.model_fields.items()
+        for item in field.metadata
+        if isinstance(item, BeforeValidator) and isinstance(item.func, PaletteSetting)
+    }
+
+
 def fps_validator(value: object) -> int:
     """Clamp an integer fps up to the nearest rate the clock can deliver."""
     if not isinstance(value, int):
@@ -251,16 +309,31 @@ def validate_ipv4(value: str) -> str:
     try:
         return str(ipaddress.IPv4Address(value))
     except ipaddress.AddressValueError as err:
-        raise ValueError(f"Invalid IPv4 address: {value}") from err
+        message = escape_half_an_emoji(f"Invalid IPv4 address: {value}")
+        raise ValueError(message) from err
 
 
 register_enum_source("fps", EnumSource(options=lambda: list(_utils.AVAILABLE_FPS)))
 
 CoercedInt = Annotated[int, coerce(int)]
 CoercedFloat = Annotated[float, coerce(float)]
-Color = Annotated[str, coerce(coerce_color), JsonExtra({"format": "color"})]
-Gradient = Annotated[str, coerce(validate_gradient), JsonExtra({"format": "gradient"})]
+# A saved colour or gradient: never a reference to another one.
+ColorValue = Annotated[str, coerce(coerce_color)]
+GradientValue = Annotated[str, coerce(validate_gradient)]
+# A setting that takes one, or the id of a saved or built-in one.
+Color = Annotated[
+    str,
+    BeforeValidator(PaletteSetting(IdKind.COLOR, "colors", coerce_color)),
+    JsonExtra({"format": "color"}),
+]
+Gradient = Annotated[
+    str,
+    BeforeValidator(PaletteSetting(IdKind.GRADIENT, "gradients", gradient_setting)),
+    JsonExtra({"format": "gradient"}),
+]
 IPv4 = Annotated[str, AfterValidator(validate_ipv4), JsonExtra({"format": "ipv4"})]
+# As ledfx.images finds it: in the user's assets, "builtin://…" or a URL
+PictureSrc = Annotated[str, Field(json_schema_extra={X_PICTURE: True})]
 # A platform constant, not an instance: any int is accepted and clamped up, so
 # the rates are examples (slider marks), not an enum.
 Fps = Annotated[
@@ -289,4 +362,7 @@ DeviceId = Annotated[DeviceIdStr, FromSource("devices")]
 register_enum_source("scenes", EnumSource(options=list))
 register_enum_source("playlists", EnumSource(options=list))
 register_enum_source("devices", EnumSource(options=list))
+# No palette until a core starts, which registers its own.
+register_enum_source("colors", EnumSource(options=list))
+register_enum_source("gradients", EnumSource(options=list))
 JobId = NewType("JobId", str)  # a uuid4 string

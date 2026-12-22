@@ -7,11 +7,14 @@ device write fails it). A new GET route whose path has a parameter fails here
 until its id is added to PATH_PARAM_FIXTURES and the resource is seeded.
 """
 
+import inspect
 import re
 import urllib.request
 from collections.abc import Awaitable, Callable
-from unittest.mock import MagicMock
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import quote
+from uuid import UUID
 
 import aiohttp
 import pytest
@@ -22,9 +25,27 @@ from yarl import URL
 
 from ledfx.api.v2.core.app import BOUND_ROUTES_KEY, V2_PREFIX
 from ledfx.api.v2.core.binding import LEDFX_KEY
+from ledfx.api.v2.core.jobs import JOBS_KEY
 from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.api.v2.core.router import RouteSpec, discover_routers
+from ledfx.color import LEDFX_COLOR_IDS, LEDFX_GRADIENT_IDS
+from ledfx.configuration.models import (
+    DeviceEntry,
+    IntegrationEntry,
+    Scene,
+    SendspinServerConfig,
+    SnapcastServerConfig,
+    Venue,
+)
+from ledfx.devices import DeviceManager
+from ledfx.integrations import IntegrationManager
+from ledfx.integrations.qlc import QLC
+from ledfx.nowplaying.service import NowPlayingService
+from ledfx.scenes import SceneManager
+from ledfx.utils import init_image_cache
+from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
+from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.virtuals_core import add_virtual, install_virtuals, no_render
 
 load_plugin_registries()
@@ -32,7 +53,34 @@ load_plugin_registries()
 # Path parameter name -> the id of a resource _seed() creates.
 PATH_PARAM_FIXTURES: dict[str, str] = {
     "virtual_id": "dj bird",
+    "device_id": "dev_str1p00000",
+    "kind": "effect",
+    "type": "rainbow",
+    "job_id": "00000000-0000-4000-8000-000000000001",
+    "effect_type": "rainbow",
+    "preset_id": "reset",
+    "scene_id": "party",
+    "server_id": "kitchen",
+    "venue_id": "stage",
+    "integration_id": "broker",
+    # Built in, so they need no seeding.
+    "color_id": LEDFX_COLOR_IDS["red"],
+    "gradient_id": LEDFX_GRADIENT_IDS["Rainbow"],
+    "mapping_id": "dmx_0123456789",
 }
+# Routes that only one type of integration has, and the id of one.
+_INTEGRATION_WITH: dict[str, str] = {
+    "/integrations/{integration_id}/triggers": "music",
+    "/integrations/{integration_id}/listeners": "desk",
+    "/integrations/{integration_id}/event-types": "desk",
+    "/integrations/{integration_id}/widgets": "desk",
+    "/integrations/{integration_id}/mappings": "lights",
+    "/integrations/{integration_id}/mappings/{mapping_id}": "lights",
+    "/integrations/{integration_id}/dmx": "lights",
+}
+
+# The value of each query parameter that a route can't do without.
+QUERY_PARAM_FIXTURES: dict[str, str] = {"src": "builtin://skull.gif"}
 
 # The only calls a GET may make on the fake core (the last name of each
 # recorded call). Anything else (save, fire_event, destroy, create, flush,
@@ -45,6 +93,7 @@ READ_CALLS = frozenset(
         "keys",
         "virtual_entry",
         "device_entry",
+        "serialise",
         "__iter__",
         "__contains__",
         "__len__",
@@ -67,6 +116,8 @@ def _get_routes() -> list[RouteSpec]:
 
 
 GET_ROUTES = _get_routes()
+# The websocket (101) answers a plain GET with a 400: test_websocket_route.py.
+READ_ROUTES = [spec for spec in GET_ROUTES if spec.status != 101]
 
 
 def _fill_path(path: str) -> str:
@@ -77,10 +128,11 @@ def _fill_path(path: str) -> str:
         f"GET {path}: no fixture id for {missing}; add it to "
         "PATH_PARAM_FIXTURES and seed the resource in _seed()"
     )
+    ids = dict(PATH_PARAM_FIXTURES)
+    if path in _INTEGRATION_WITH:
+        ids["integration_id"] = _INTEGRATION_WITH[path]
     return re.sub(
-        r"\{([^}:]+)(?::[^}]*)?\}",
-        lambda m: quote(PATH_PARAM_FIXTURES[m.group(1)], safe=""),
-        path,
+        r"\{([^}:]+)(?::[^}]*)?\}", lambda m: quote(ids[m.group(1)], safe=""), path
     )
 
 
@@ -92,17 +144,62 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     assert isinstance(core, MagicMock)
     monkeypatch.setattr(Virtual, "thread_function", no_render)
     install_virtuals(core)
+    core.config.devices = [
+        DeviceEntry(
+            id="dev_str1p00000",
+            type="ddp",
+            config={"name": "Strip", "ip_address": "strip.test", "pixel_count": 50},
+        ),
+        DeviceEntry(id="gone", type="gone", config={"name": "Gone"}),
+    ]
+    core.devices = DeviceManager(core, context_of_core(core))
+    core.devices.create_from_config(core.config.devices)
+    core.config.integrations = [
+        IntegrationEntry(id="broker", type="mqtt", config={"name": "Broker"}),
+        IntegrationEntry(id="gone", type="gone", config={"name": "Gone"}),
+        IntegrationEntry(id="music", type="spotify", config={"name": "Music"}),
+        IntegrationEntry(id="desk", type="qlc", config={"name": "Desk"}),
+        IntegrationEntry(
+            id="lights",
+            type="dmx_input",
+            config={"name": "Lights"},
+            data={"mappings": [{"type": "trigger", "id": "dmx_0123456789"}]},
+        ),
+    ]
+    core.integrations = IntegrationManager(core)
+    core.integrations.create_from_config(core.config.integrations)
+    # A connection to QLC+, which has no widgets.
+    desk = core.integrations.get("desk")
+    assert isinstance(desk, QLC)
+    desk._client = MagicMock(read_console=AsyncMock(return_value=[]))
     add_virtual(
         core,
         "dj bird",
         "dj bird",
-        [["strip", 0, 49, False]],
+        [["dev_str1p00000", 0, 49, False]],
         effect={"type": "gone", "config": {"x": 1}},
         effects={
             "rainbow": {"type": "rainbow", "config": {"speed": 2.0}},
             "gone": {"type": "gone", "config": {"x": 1}},
         },
     )
+    core.config.venues = {"stage": Venue(name="Stage")}
+    core.venues = VenueManager(core)
+    rainbow = {"type": "rainbow", "preset": "reset"}
+    party = {"name": "Party", "virtuals": {"dj bird": rainbow}}
+    core.config.scenes = {"party": Scene.model_validate(party)}
+    core.scenes = SceneManager(core)
+    monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
+    core.config.sendspin_servers["kitchen"] = SendspinServerConfig()
+    core.config.snapcast_servers["kitchen"] = SnapcastServerConfig(host="snap.test")
+    core.now_playing = NowPlayingService(core)
+
+    async def nothing() -> None:
+        """Work that is done at once."""
+
+    job_id = UUID(PATH_PARAM_FIXTURES["job_id"])
+    with patch("ledfx.api.v2.core.jobs.uuid4", return_value=job_id):
+        app[JOBS_KEY].start("discover-wled", nothing())
 
 
 def _block_outbound(
@@ -169,6 +266,22 @@ def test_layer_get_routes_are_discovered() -> None:
         "/virtuals/{virtual_id}",
         "/virtuals/{virtual_id}/effect",
         "/virtuals/{virtual_id}/effects",
+        "/devices",
+        "/devices/{device_id}",
+        "/devices/{device_id}/removal",
+        "/jobs/{job_id}",
+        "/scenes",
+        "/scenes/{scene_id}",
+        "/sendspin-servers",
+        "/sendspin-servers/{server_id}",
+        "/snapcast-servers",
+        "/snapcast-servers/{server_id}",
+        "/now-playing",
+        "/venues",
+        "/venues/{venue_id}",
+        "/integrations",
+        "/integrations/{integration_id}",
+        *_INTEGRATION_WITH,
     } <= {spec.path for spec in GET_ROUTES}
 
 
@@ -184,22 +297,30 @@ async def test_every_get_route_is_covered(
 
 
 @pytest.mark.parametrize(
-    "spec", GET_ROUTES, ids=[spec.handler.__name__ for spec in GET_ROUTES]
+    "spec", READ_ROUTES, ids=[spec.handler.__name__ for spec in READ_ROUTES]
 )
 async def test_get_is_safe(
     spec: RouteSpec,
     v2_client: TestClient[web.Request, web.Application],
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     path = _fill_path(spec.path)
+    query = {
+        name: value
+        for name, value in QUERY_PARAM_FIXTURES.items()
+        if name in inspect.signature(spec.handler).parameters
+    }
     _seed(v2_client.app, monkeypatch)
+    v2_client.app[LEDFX_KEY].config_dir = str(tmp_path)
+    init_image_cache(str(tmp_path))
     blocked = _block_outbound(monkeypatch, v2_client)
     core = v2_client.app[LEDFX_KEY]
     assert isinstance(core, MagicMock)  # tests/api_v2/conftest.py: fake_ledfx()
     before = len(core.mock_calls)
     config_before = core.config.model_dump()
 
-    resp = await v2_client.get(V2_PREFIX + path)
+    resp = await v2_client.get(V2_PREFIX + path, params=query)
 
     assert not blocked, f"GET {spec.path} reached the network: {blocked}"
     assert resp.status == 200, await resp.text()

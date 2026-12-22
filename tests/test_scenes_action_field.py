@@ -106,6 +106,9 @@ class _DummyVirtualManager:
     def get(self, virtual_id: str) -> _DummyVirtual | None:
         return self._virtuals.get(virtual_id)
 
+    def log_name(self, virtual_id: str) -> str:
+        return virtual_id
+
     def set_effect(
         self,
         virtual_id: str,
@@ -128,6 +131,7 @@ class _DummyLedFx:
         fake = fake_ledfx({"scenes": scenes or {}})
         self.config = fake.config
         self.config_store = fake.config_store
+        self.loop = fake.loop
         presets_module.ledfx_presets.update(presets or {})
         self.events = _DummyEvents()
         self.effects = _DummyEffectRegistry()

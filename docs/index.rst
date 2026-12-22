@@ -47,9 +47,11 @@
    /howto/example_config
    /howto/keybeat
    /howto/virtuals
+   /howto/mapping
    /howto/complex_segments
    /howto/reorder
    /howto/alpha
+   /howto/soundswitch_dmx
 
 .. toctree::
    :maxdepth: 2
@@ -64,6 +66,7 @@
    /apis/websocket_client
    /apis/scenes
    /apis/sendspin_servers
+   /apis/snapcast_servers
    /apis/now_playing
    /apis/playlists
    /apis/venues

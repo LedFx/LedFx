@@ -6,11 +6,10 @@ request bounds, so a stored value that breaks a v2 bound is shown as it is
 (and still passes response validation) instead of failing the request.
 """
 
-import json
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Annotated, Self
 
-from annotated_types import Ge, Le, MaxLen, MinLen
+from annotated_types import Ge, Le
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -21,23 +20,25 @@ from pydantic import (
 )
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
-from ledfx.api.v2.core.partial import PatchValidationError
-from ledfx.api.v2.core.problem import validation_errors
 from ledfx.api.v2.models.ids import DeviceIdParam, VirtualIdParam
 from ledfx.api.v2.models.plugins import (
+    MAX_PIXEL,
+    MAX_ROWS,
+    NAME_LIMITS,
     EffectConfigBody,
     EffectConfigPatchBody,
     EffectState,
+    TypeId,
     UnknownPlugin,
     effect_state,
     strict_variant,
-    variants,
 )
 from ledfx.color import validate_color
-from ledfx.configuration.fields import RUNTIME_CONTEXT
+from ledfx.configuration.fields import PaletteSetting
 from ledfx.configuration.models import VirtualConfig as StoredVirtualConfig
 from ledfx.effects import DummyEffect
-from ledfx.errors import Invalid
+from ledfx.errors import Conflict
+from ledfx.ids import IdKind
 
 if TYPE_CHECKING:
     from ledfx.virtuals import Virtual as VirtualObject
@@ -47,7 +48,6 @@ _CLOSED = ConfigDict(extra="forbid", frozen=True)
 # plugin registries have loaded (see ledfx.api.v2.models.plugins).
 _LAZY = ConfigDict(extra="forbid", frozen=True, defer_build=True)
 
-MAX_PIXEL = 1_000_000
 MAX_SEGMENTS = 4096
 MAX_TARGETS = 1024
 
@@ -59,10 +59,10 @@ else:
         StoredVirtualConfig,
         "VirtualConfig",
         limits={
-            "name": (MinLen(1), MaxLen(128)),
+            "name": NAME_LIMITS,
             "grouping": (Le(4096),),
             "center_offset": (Ge(-MAX_PIXEL), Le(MAX_PIXEL)),
-            "rows": (Ge(1), Le(4096)),
+            "rows": (Ge(1), Le(MAX_ROWS)),
         },
     )
 
@@ -102,16 +102,27 @@ else:
             return self
 
 
-# What a response holds: strict and closed, without the request bounds, so a
-# config stored by v1 or an old file still validates.
 if not TYPE_CHECKING:
-    VirtualConfigView = strict_variant(StoredVirtualConfig, "VirtualConfigView")
+
+    class VirtualConfigView(strict_variant(StoredVirtualConfig, "VirtualConfigView")):
+        # What a response holds: strict and closed, without the request bounds,
+        # so a config stored by v1 or an old file still validates. A response
+        # has every setting, so the spec says that each is required.
+        model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
 
 ColorStr = Annotated[
     str, Field(min_length=1, max_length=256), AfterValidator(validate_color)
 ]
-TypeId = Annotated[str, Field(min_length=1, max_length=128)]
+# A colour, or the id of a saved or built-in one.
+ColorSetting = Annotated[
+    str,
+    Field(min_length=1, max_length=256),
+    AfterValidator(PaletteSetting(IdKind.COLOR, "colors", validate_color)),
+]
 Seconds = Annotated[float, Field(gt=0, le=86400)]
+# How long a tool runs unless the client asks again: one that is gone doesn't.
+ToolSeconds = Annotated[float, Field(ge=1, le=3600)]
 Millis = Annotated[float, Field(ge=0, le=60000)]
 Fraction = Annotated[float, Field(ge=0, le=1)]
 Pixel = Annotated[int, Field(ge=0, le=MAX_PIXEL)]
@@ -124,8 +135,8 @@ VirtualIds = Annotated[
 EffectHistoryItem = EffectState | UnknownPlugin
 
 
-def _start_after_end(model: str, start: int) -> ValidationError:
-    """The error both ranges report for a reversed range, at ("start",)."""
+def start_after_end(model: str, start: int) -> ValidationError:
+    """The error every range reports when it is reversed, at ("start",)."""
     return ValidationError.from_exception_data(
         model,
         [
@@ -153,8 +164,12 @@ class VirtualSegment(BaseModel):
     @model_validator(mode="after")
     def _ordered(self) -> Self:
         if self.start > self.end:
-            raise _start_after_end("VirtualSegment", self.start)
+            raise start_after_end("VirtualSegment", self.start)
         return self
+
+
+# The segments a request gives a virtual, as its whole list.
+VirtualSegments = Annotated[list[VirtualSegment], Field(max_length=MAX_SEGMENTS)]
 
 
 class VirtualCreate(BaseModel):
@@ -163,6 +178,7 @@ class VirtualCreate(BaseModel):
     model_config = _CLOSED
 
     config: VirtualConfig
+    segments: VirtualSegments = []
 
 
 class DevicePart(BaseModel):
@@ -199,8 +215,9 @@ class VirtualUpdate(BaseModel):
     model_config = _CLOSED
 
     config: VirtualConfig
-    segments: Annotated[list[VirtualSegment], Field(max_length=MAX_SEGMENTS)]
+    segments: VirtualSegments
     active: bool
+    dmx_paused: bool
 
     @classmethod
     def of(cls, virtual: "VirtualObject") -> Self:
@@ -209,6 +226,7 @@ class VirtualUpdate(BaseModel):
             config=VirtualConfig.model_construct(**virtual.config.model_dump()),
             segments=_segments(virtual),
             active=virtual.active,
+            dmx_paused=virtual.is_dmx_paused(),
         )
 
 
@@ -224,13 +242,22 @@ def current_effect(virtual: "VirtualObject") -> BaseModel | None:
     (which cannot run, so only the config shows it); else None."""
     effect = virtual.active_effect
     if effect is not None and not isinstance(effect, DummyEffect):
-        return effect_state(effect.type, effect.config.as_dict(mode="json"))
+        return effect_state(effect.type, effect.stored_config.as_dict(mode="json"))
     entry = virtual.entry
     if entry is not None and entry.effect is not None:
         state = effect_state(entry.effect.type, entry.effect.config)
         if isinstance(state, UnknownPlugin):
             return state
     return None
+
+
+def shown_effect(virtual: "VirtualObject") -> BaseModel:
+    """current_effect for a virtual that just got one: Conflict when it has
+    none."""
+    state = current_effect(virtual)
+    if state is None:
+        raise Conflict(f"Virtual {virtual.id} has no active effect")
+    return state
 
 
 class Virtual(BaseModel):
@@ -249,14 +276,32 @@ class Virtual(BaseModel):
     )
     auto_generated: bool
     segments: list[VirtualSegment]
-    pixel_count: int
+    pixel_count: int = Field(
+        description="How many pixels the effect draws: with the gaps, and with "
+        "the mapping copy only the longest segment"
+    )
+    led_count: int = Field(
+        description="How many device pixels the segments hold, without the "
+        "gaps; a pixel that two segments share counts once"
+    )
     active: bool
     streaming: bool
     last_effect: str | None
     effect: EffectState | UnknownPlugin | None
+    color_override: str | None = Field(
+        description="The colour or gradient of the venue's pad that recolours "
+        "this virtual, or null"
+    )
+    dmx_mapped: bool = Field(
+        description="Whether a DMX input controls this virtual, itself or by its venue"
+    )
+    dmx_paused: bool = Field(
+        description="Whether the DMX input is kept off this virtual. A pause of its "
+        "venue or of the DMX input does not show here."
+    )
 
     @classmethod
-    def of(cls, virtual: "VirtualObject") -> Self:
+    def of(cls, virtual: "VirtualObject", *, dmx_mapped: bool) -> Self:
         entry = virtual.entry
         return cls.model_construct(
             id=virtual.id,
@@ -267,10 +312,14 @@ class Virtual(BaseModel):
             auto_generated=virtual.auto_generated,
             segments=_segments(virtual),
             pixel_count=virtual.pixel_count,
+            led_count=virtual.led_count,
             active=virtual.active,
             streaming=virtual.streaming,
             last_effect=entry.last_effect if entry is not None else None,
             effect=current_effect(virtual),
+            color_override=virtual.color_override,
+            dmx_mapped=dmx_mapped,
+            dmx_paused=virtual.is_dmx_paused(),
         )
 
 
@@ -294,6 +343,11 @@ class EffectPatch(BaseModel):
 
     model_config = _LAZY
 
+    type: TypeId | None = Field(
+        default=None,
+        description="The effect type the change is for: when another one runs, "
+        "or none, it is a 409 and nothing changes",
+    )
     config: EffectConfigPatchBody
 
 
@@ -317,14 +371,16 @@ _GLOBAL_SETTINGS = (
 
 class ApplyConfig(BaseModel):
     """POST /virtuals/apply-config: write these settings into every running
-    effect that has them (default: on all virtuals). flip and mirror are
-    explicit booleans: v2 has no "toggle"."""
+    effect that has them (default: on all virtuals). gradient is a gradient,
+    or the id or name of a saved or built-in one; background_color a colour or
+    the id of one. flip and mirror are explicit booleans: v2 has no
+    "toggle"."""
 
     model_config = _CLOSED
 
     virtual_ids: VirtualIds | None = None
     gradient: Annotated[str, Field(min_length=1, max_length=4096)] | None = None
-    background_color: ColorStr | None = None
+    background_color: ColorSetting | None = None
     background_brightness: Fraction | None = None
     brightness: Fraction | None = None
     flip: bool | None = None
@@ -390,9 +446,13 @@ class ForceColor(BaseModel):
 
 
 class Calibration(BaseModel):
+    """PUT /virtuals/{virtual_id}/calibration: turn calibration mode on, for
+    duration_s seconds, or off."""
+
     model_config = _CLOSED
 
     enabled: bool
+    duration_s: ToolSeconds = 60
 
 
 class Highlight(BaseModel):
@@ -408,7 +468,7 @@ class Highlight(BaseModel):
     @model_validator(mode="after")
     def _ordered(self) -> Self:
         if self.start > self.end:
-            raise _start_after_end("Highlight", self.start)
+            raise start_after_end("Highlight", self.start)
         return self
 
 
@@ -421,69 +481,26 @@ class CopyEffect(BaseModel):
     targets: VirtualIds
 
 
-def effect_variant(type_id: str) -> type[BaseModel]:
-    """The v2 settings model of a registered effect type; Invalid (422 at
-    body.type) for any other."""
-    variant = variants("effect").get(type_id)
-    if variant is None:
-        raise Invalid(f"Unknown effect type: {type_id}", loc=("body", "type"))
-    return variant
+class VirtualNotSet(BaseModel):
+    """A virtual that an action could not set, and why."""
+
+    model_config = _CLOSED
+
+    virtual_id: str
+    reason: str
+
+    @classmethod
+    def each(cls, reasons: Mapping[str, str]) -> list[Self]:
+        """One for each virtual in reasons, which has the reason by id."""
+        return [
+            cls(virtual_id=virtual_id, reason=reason)
+            for virtual_id, reason in reasons.items()
+        ]
 
 
-# Pydantic error types for a value outside a bound, as opposed to the wrong type.
-_BOUNDS = frozenset(
-    {
-        "greater_than",
-        "greater_than_equal",
-        "less_than",
-        "less_than_equal",
-        "multiple_of",
-        "too_short",
-        "too_long",
-        "string_too_short",
-        "string_too_long",
-        "string_pattern_mismatch",
-        "finite_number",
-    }
-)
+class CopyEffectResult(BaseModel):
+    """What copying an effect did not manage; the other targets run it."""
 
+    model_config = _CLOSED
 
-def checked_config(
-    variant: type[BaseModel],
-    config: Mapping[str, object],
-    sent: Mapping[str, object],
-) -> dict[str, object]:
-    """Validate config strictly as variant; return the sent settings, as
-    validated (colours normalised). A failing sent setting is the client's
-    error (422 at body.config.<name>). A stored setting of the wrong type is a
-    409; one outside its bounds is kept as it is (the response shows it)."""
-    # A sent setting that names a virtual (blender's mask) must name one that
-    # exists; a stored one is not checked again.
-    context = {**RUNTIME_CONTEXT, "fields": frozenset(sent)}
-    try:
-        valid = variant.model_validate_json(
-            json.dumps(config), strict=True, context=context
-        )
-    except ValidationError as err:
-        errors = validation_errors(err, prefix=("body", "config"))
-        mine = [e for e in errors if len(e.loc) < 3 or e.loc[2] in sent]
-        if mine:
-            raise PatchValidationError(mine, None) from None
-        wrong = [e for e in errors if e.type not in _BOUNDS]
-        if wrong:
-            stored = ".".join(str(part) for part in wrong[0].loc[1:])
-            raise PatchValidationError([], stored) from None
-        # Only stored settings are out of bounds: check the rest without them.
-        # No effect variant has a rule between settings, so the rest cannot
-        # fail on a sent key (those are in mine above); a failure is stored.
-        beyond = {e.loc[2] for e in errors}
-        rest = {name: value for name, value in config.items() if name not in beyond}
-        try:
-            valid = variant.model_validate_json(
-                json.dumps(rest), strict=True, context=context
-            )
-        except ValidationError:
-            stored = ".".join(str(part) for part in errors[0].loc[1:])
-            raise PatchValidationError([], stored) from None
-    values = valid.model_dump()
-    return {name: values[name] for name in sent}
+    not_set: list[VirtualNotSet]

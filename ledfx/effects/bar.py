@@ -12,7 +12,7 @@ from ledfx.effects.gradient import GradientEffect
 class BarAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Bar"
     CATEGORY = "BPM"
-    HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll"]
+    HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(GradientEffect.Config):
         mode: Literal["bounce", "wipe", "in-out"] = Field(
@@ -34,6 +34,10 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
         skip_every: Literal[1, 2] = Field(
             1, description="If skipping beats, skip every"
         )
+        invert: bool = Field(
+            False,
+            description="Swap the two beats of the animation, to run opposite to a Bar that starts at the same time",
+        )
 
     config = TypedConfig(Config)
 
@@ -45,6 +49,11 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
         self.beat_count = 0
         self.last_beat = 0.0
 
+    @property
+    def shown_phase(self) -> int:
+        """Which of the animation's two beats to draw: 0 or 1."""
+        return 1 - self.phase if self.config.invert else self.phase
+
     def audio_data_updated(self, data):
         # Run linear beat oscillator through easing method
         self.beat_oscillator = data.beat_oscillator()
@@ -54,7 +63,7 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
         # color change and phase
         if self.last_beat > 0.2 and self.beat_oscillator < 0.1:
             self.phase = 1 - self.phase  # flip flop 0->1, 1->0
-            if self.phase == 0:
+            if self.shown_phase == 0:
                 # 8 colors, 4 beats to a bar
                 self.color_idx += self.config.color_step
                 self.color_idx = self.color_idx % 1  # loop back to zero
@@ -71,29 +80,30 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
         elif self.config.ease_method == "linear":
             x = self.beat_oscillator
 
+        phase = self.shown_phase
         # Compute position of bar start and stop
         if self.config.mode == "wipe":
-            if self.phase == 0:
+            if phase == 0:
                 bar_end = x
                 bar_start = 0
-            elif self.phase == 1:
+            elif phase == 1:
                 bar_end = 1
                 bar_start = x
 
         elif self.config.mode == "bounce":
             x = x * (1 - self.bar_len)
-            if self.phase == 0:
+            if phase == 0:
                 bar_end = x + self.bar_len
                 bar_start = x
-            elif self.phase == 1:
+            elif phase == 1:
                 bar_end = 1 - x
                 bar_start = 1 - (x + self.bar_len)
 
         elif self.config.mode == "in-out":
-            if self.phase == 0:
+            if phase == 0:
                 bar_end = x
                 bar_start = 0
-            elif self.phase == 1:
+            elif phase == 1:
                 bar_end = 1 - x
                 bar_start = 0
 

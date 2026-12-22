@@ -95,6 +95,14 @@
      "title": "Beat Oscillator Source",
      "type": "string"
     },
+    "beat_advance_ms": {
+     "default": 0,
+     "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 0: off, beats show when they are found. LedFx and a 16x16 WLED matrix were measured at about 26 ms on a test rig without a camera. The time your audio takes to reach LedFx was not measured, so tune it by eye: raise it while beat effects light late.",
+     "maximum": 200,
+     "minimum": 0,
+     "title": "Beat Advance Ms",
+     "type": "integer"
+    },
     "sample_rate": {
      "default": 60,
      "readOnly": true,
@@ -647,6 +655,14 @@
        "title": "Beat Oscillator Source",
        "type": "string"
       },
+      "beat_advance_ms": {
+       "default": 0,
+       "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 0: off, beats show when they are found. LedFx and a 16x16 WLED matrix were measured at about 26 ms on a test rig without a camera. The time your audio takes to reach LedFx was not measured, so tune it by eye: raise it while beat effects light late.",
+       "maximum": 200,
+       "minimum": 0,
+       "title": "Beat Advance Ms",
+       "type": "integer"
+      },
       "sample_rate": {
        "default": 60,
        "readOnly": true,
@@ -988,11 +1004,46 @@
      "title": "MelbanksConfig",
      "type": "object"
     },
+    "MigrationReportFile": {
+     "additionalProperties": false,
+     "description": "The report of the migration that this config went through\n(ledfx.configuration.migration_report).",
+     "properties": {
+      "file": {
+       "title": "File",
+       "type": "string"
+      },
+      "from_version": {
+       "title": "From Version",
+       "type": "integer"
+      },
+      "to_version": {
+       "title": "To Version",
+       "type": "integer"
+      },
+      "created": {
+       "title": "Created",
+       "type": "string"
+      },
+      "acknowledged": {
+       "default": false,
+       "title": "Acknowledged",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "file",
+      "from_version",
+      "to_version",
+      "created"
+     ],
+     "title": "MigrationReportFile",
+     "type": "object"
+    },
     "NowPlayingAlbumArt": {
      "additionalProperties": false,
      "properties": {
       "enabled": {
-       "default": true,
+       "default": false,
        "title": "Enabled",
        "type": "boolean"
       },
@@ -1031,7 +1082,7 @@
       "track_text": {
        "$ref": "#/$defs/NowPlayingTrackText",
        "default": {
-        "enabled": true,
+        "enabled": false,
         "duration": 60,
         "virtual_ids": [],
         "preset": ""
@@ -1041,7 +1092,7 @@
       "album_art": {
        "$ref": "#/$defs/NowPlayingAlbumArt",
        "default": {
-        "enabled": true,
+        "enabled": false,
         "duration": 10,
         "virtual_ids": []
        },
@@ -1086,7 +1137,7 @@
      "additionalProperties": false,
      "properties": {
       "enabled": {
-       "default": true,
+       "default": false,
        "title": "Enabled",
        "type": "boolean"
       },
@@ -1247,6 +1298,46 @@
       "name"
      ],
      "title": "Preset",
+     "type": "object"
+    },
+    "SavedColor": {
+     "additionalProperties": false,
+     "description": "A colour the user saved, by its id in LedFxConfig.user_colors.",
+     "properties": {
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "value": {
+       "title": "Value",
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "value"
+     ],
+     "title": "SavedColor",
+     "type": "object"
+    },
+    "SavedGradient": {
+     "additionalProperties": false,
+     "description": "A gradient the user saved, by its id in LedFxConfig.user_gradients.",
+     "properties": {
+      "name": {
+       "title": "Name",
+       "type": "string"
+      },
+      "value": {
+       "title": "Value",
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "value"
+     ],
+     "title": "SavedGradient",
      "type": "object"
     },
     "Scene": {
@@ -1435,6 +1526,32 @@
      "title": "SilenceSceneConfig",
      "type": "object"
     },
+    "SnapcastServerConfig": {
+     "additionalProperties": false,
+     "properties": {
+      "host": {
+       "title": "Host",
+       "type": "string"
+      },
+      "port": {
+       "default": 1704,
+       "maximum": 65535,
+       "minimum": 1,
+       "title": "Port",
+       "type": "integer"
+      },
+      "client_name": {
+       "default": "LedFx",
+       "title": "Client Name",
+       "type": "string"
+      }
+     },
+     "required": [
+      "host"
+     ],
+     "title": "SnapcastServerConfig",
+     "type": "object"
+    },
     "Venue": {
      "additionalProperties": false,
      "properties": {
@@ -1450,6 +1567,11 @@
        },
        "title": "Virtual Ids",
        "type": "array"
+      },
+      "paused": {
+       "default": false,
+       "title": "Paused",
+       "type": "boolean"
       },
       "color_pads": {
        "$ref": "#/$defs/VenueColorPads",
@@ -1741,6 +1863,18 @@
        ],
        "default": null,
        "title": "Last Effect"
+      },
+      "dmx_paused": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "title": "Dmx Paused"
       }
      },
      "required": [
@@ -1957,6 +2091,7 @@
       "tempo_range": "auto",
       "tempo_bpm": 120,
       "beat_oscillator_source": "beats",
+      "beat_advance_ms": 0,
       "sample_rate": 60,
       "mic_rate": 44100,
       "fft_size": 4096,
@@ -2067,7 +2202,7 @@
     },
     "user_colors": {
      "additionalProperties": {
-      "type": "string"
+      "$ref": "#/$defs/SavedColor"
      },
      "default": {},
      "title": "User Colors",
@@ -2075,7 +2210,7 @@
     },
     "user_gradients": {
      "additionalProperties": {
-      "type": "string"
+      "$ref": "#/$defs/SavedGradient"
      },
      "default": {},
      "title": "User Gradients",
@@ -2089,6 +2224,11 @@
     "create_segments": {
      "default": false,
      "title": "Create Segments",
+     "type": "boolean"
+    },
+    "openrgb_create_segments": {
+     "default": false,
+     "title": "Openrgb Create Segments",
      "type": "boolean"
     },
     "flush_on_deactivate": {
@@ -2188,6 +2328,25 @@
      "title": "Sendspin Always On",
      "type": "boolean"
     },
+    "snapcast_servers": {
+     "additionalProperties": {
+      "$ref": "#/$defs/SnapcastServerConfig"
+     },
+     "default": {},
+     "title": "Snapcast Servers",
+     "type": "object"
+    },
+    "snapcast_always_on": {
+     "default": true,
+     "title": "Snapcast Always On",
+     "type": "boolean"
+    },
+    "now_playing_enabled": {
+     "default": false,
+     "description": "Show what the media players on this computer play (Windows and Linux). Artist and title go to MusicBrainz to find a cover. A Sendspin server sets the track and its cover also when this is off",
+     "title": "Now Playing Enabled",
+     "type": "boolean"
+    },
     "now_playing": {
      "$ref": "#/$defs/NowPlayingConfig",
      "default": {
@@ -2198,13 +2357,13 @@
       },
       "track_text": {
        "duration": 60,
-       "enabled": true,
+       "enabled": false,
        "preset": "",
        "virtual_ids": []
       },
       "album_art": {
        "duration": 10,
-       "enabled": true,
+       "enabled": false,
        "virtual_ids": []
       }
      },
@@ -2255,6 +2414,18 @@
       "max_items": 500
      },
      "title": "Image Cache"
+    },
+    "migration_report": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/MigrationReportFile"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Migration Report"
     }
    },
    "title": "LedFxConfig",

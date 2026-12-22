@@ -27,6 +27,10 @@ class NoOutput:
 class DummyDevice(Device[NoOutput]):
     """Dummy device for browser render only"""
 
+    NAME = "Dummy"
+    # It sends nothing.
+    SENDS_CAN_WAIT = False
+
     class Config(Device.Config):
         pixel_count: int = Field(
             1,

@@ -5,12 +5,19 @@ updates are never blocked.  Keeps only the last normalized track key to
 avoid duplicate lookups for the same track.
 """
 
-import asyncio
-import hashlib
-import logging
+from __future__ import annotations
 
+import asyncio
+import functools
+import logging
+from typing import TYPE_CHECKING
+
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.nowplaying.album_art.base import AlbumArtProvider
 from ledfx.nowplaying.models import TrackMetadata
+
+if TYPE_CHECKING:
+    from ledfx.nowplaying.service import NowPlayingService, PreparedArtwork
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -34,18 +41,26 @@ def _detect_content_type(data: bytes) -> str:
 
 class AlbumArtResolver:
     """Orchestrator that resolves album art from an ordered list of providers.
+    Loop only.
 
     Args:
         providers: Ordered list of :class:`AlbumArtProvider` instances.
         service: The :class:`~ledfx.nowplaying.service.NowPlayingService`
             instance to deliver resolved artwork to.
+        loop: The core's event loop, which runs the lookups.
     """
 
-    def __init__(self, providers: list[AlbumArtProvider], service):
+    def __init__(
+        self,
+        providers: list[AlbumArtProvider],
+        service: NowPlayingService,
+        loop: asyncio.AbstractEventLoop,
+    ) -> None:
         self._providers = providers
         self._service = service
-        self._last_key: tuple | None = None
-        self._resolve_task: asyncio.Task | None = None
+        self._loop = loop
+        self._last_key: tuple[str, ...] | None = None
+        self._resolve_task: asyncio.Task[None] | None = None
 
     def on_track_changed(self, metadata: TrackMetadata) -> None:
         """Called when a track change is detected.
@@ -56,6 +71,7 @@ class AlbumArtResolver:
         Args:
             metadata: The new track metadata.
         """
+        assert_loop_thread(self._loop)
         key = self._normalize_key(metadata)
         if key == self._last_key:
             return
@@ -76,20 +92,18 @@ class AlbumArtResolver:
             )
             return
 
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
+        if not self._loop.is_running():
             _LOGGER.warning("AlbumArtResolver: no running event loop, skipping lookup")
             return
 
-        self._resolve_task = asyncio.ensure_future(self._resolve(metadata), loop=loop)
+        self._resolve_task = self._loop.create_task(self._resolve(metadata))
 
     # ------------------------------------------------------------------
     # Private helpers
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _normalize_key(metadata: TrackMetadata) -> tuple:
+    def _normalize_key(metadata: TrackMetadata) -> tuple[str, ...]:
         return (
             (metadata.artist or "").strip().lower(),
             (metadata.title or "").strip().lower(),
@@ -100,11 +114,16 @@ class AlbumArtResolver:
         """Cancel any in-flight provider lookup (e.g. source supplied artwork)."""
         if self._resolve_task is not None and not self._resolve_task.done():
             self._resolve_task.cancel()
-            _LOGGER.debug("AlbumArtResolver: pending lookup cancelled (source artwork)")
+            _LOGGER.debug("AlbumArtResolver: pending lookup cancelled")
         self._resolve_task = None
 
+    def forget_track(self) -> None:
+        """Cancel the lookup, and look the same track up again when it returns:
+        its cover is gone."""
+        self.cancel_pending()
+        self._last_key = None
+
     async def _resolve(self, metadata: TrackMetadata) -> None:
-        key = self._normalize_key(metadata)
         try:
             for provider in self._providers:
                 try:
@@ -118,19 +137,8 @@ class AlbumArtResolver:
                     continue
 
                 if data:
-                    # Discard if the track changed while we were fetching.
-                    if self._last_key != key:
-                        _LOGGER.debug(
-                            "AlbumArtResolver: stale result discarded (track "
-                            "changed during fetch)"
-                        )
-                        return
-                    content_type = _detect_content_type(data)
-                    artwork_hash = hashlib.sha256(data).hexdigest()[:16]
                     try:
-                        self._service.set_artwork_resolved(
-                            data, content_type, artwork_hash=artwork_hash
-                        )
+                        await self._deliver(data)
                     except Exception as exc:  # noqa: BLE001
                         _LOGGER.warning(
                             "AlbumArtResolver: failed to deliver artwork: %s",
@@ -144,4 +152,42 @@ class AlbumArtResolver:
                 metadata.title,
             )
         finally:
-            self._resolve_task = None
+            # A cancelled lookup ends after the next one has started.
+            if self._resolve_task is asyncio.current_task():
+                self._resolve_task = None
+
+    async def _deliver(self, data: bytes) -> None:
+        """Prepare the cover off the loop, then show it. A new track cancels
+        this, and nothing shows. The cover belongs to the source active now."""
+        source_id = self._service.get_current().active_source_id
+        if source_id is None:
+            return
+        cover = await prepare_off_the_loop(
+            self._service, source_id, data, _detect_content_type(data)
+        )
+        if cover is None:
+            return
+        self._service.publish_artwork(cover)
+
+
+async def prepare_off_the_loop(
+    service: NowPlayingService, source_id: str, data: bytes, content_type: str
+) -> PreparedArtwork | None:
+    """NowPlayingService.prepare_artwork in a thread. Cancelled, it leaves no
+    file behind. Loop only."""
+    prepare = functools.partial(service.prepare_artwork, source_id, data, content_type)
+    preparing = asyncio.get_running_loop().run_in_executor(None, prepare)
+    try:
+        return await asyncio.shield(preparing)
+    except asyncio.CancelledError:
+        # The thread goes on: what it leaves has nobody else to delete it.
+        preparing.add_done_callback(_discard_prepared)
+        raise
+
+
+def _discard_prepared(preparing: asyncio.Future[PreparedArtwork | None]) -> None:
+    if preparing.cancelled() or preparing.exception() is not None:
+        return
+    cover = preparing.result()
+    if cover is not None:
+        cover.discard()

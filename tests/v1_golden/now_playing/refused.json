@@ -1,0 +1,109 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "gradient": {
+          "variant": "loud"
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"literal_error\", \"loc\": [\"gradient\", \"variant\"], \"msg\": \"Input should be 'led_safe', 'led_punchy' or 'led_max'\", \"input\": \"loud\"}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "gradient": {
+          "enabled": "perhaps"
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"bool_parsing\", \"loc\": [\"gradient\", \"enabled\"], \"msg\": \"Input should be a valid boolean, unable to interpret input\", \"input\": \"perhaps\"}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "track_text": {
+          "duration": 61
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"less_than_equal\", \"loc\": [\"track_text\", \"duration\"], \"msg\": \"Input should be less than or equal to 60\", \"input\": 61}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "album_art": {
+          "duration": -1
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"greater_than_equal\", \"loc\": [\"album_art\", \"duration\"], \"msg\": \"Input should be greater than or equal to 0\", \"input\": -1}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "album_art": {
+          "virtual_ids": "dj bird"
+        }
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"list_type\", \"loc\": [\"album_art\", \"virtual_ids\"], \"msg\": \"Input should be a valid list\", \"input\": \"dj bird\"}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "gradient": 5
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"model_type\", \"loc\": [\"gradient\"], \"msg\": \"Input should be a valid dictionary or instance of NowPlayingGradient\", \"input\": 5}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "gradient": null
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"model_type\", \"loc\": [\"gradient\"], \"msg\": \"Input should be a valid dictionary or instance of NowPlayingGradient\", \"input\": null}]}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/now-playing",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/now-playing",
+      null
+    ],
+    "status": 200,
+    "body": "{\"active_source_id\": null, \"metadata\": null, \"artwork\": null, \"selected_gradient_variant\": \"led_punchy\", \"current_gradient\": null, \"updated_at\": null, \"config\": {\"gradient\": {\"enabled\": false, \"variant\": \"led_punchy\", \"virtual_ids\": []}, \"track_text\": {\"enabled\": false, \"duration\": 60, \"virtual_ids\": [], \"preset\": \"\"}, \"album_art\": {\"enabled\": false, \"duration\": 10, \"virtual_ids\": []}}}"
+  }
+]

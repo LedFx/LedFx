@@ -32,6 +32,10 @@ class IdKind(StrEnum):
     USER_PRESET = "pst"
     PLAYLIST = "pls"
     INTEGRATION = "int"
+    VENUE = "ven"
+    COLOR = "col"
+    GRADIENT = "grd"
+    DMX_MAPPING = "dmx"
 
 
 def id_pattern(kind: IdKind) -> str:

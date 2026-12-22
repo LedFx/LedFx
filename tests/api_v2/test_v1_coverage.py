@@ -4,18 +4,19 @@ missing. The list, and how to change it, is in v1_coverage.py."""
 import re
 from unittest.mock import MagicMock
 
+import pytest
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
 from ledfx.api.v2.core.app import V2_PREFIX
 from ledfx.http_manager import HttpServer
+from tests.api_v2.docs_sections import DOC
 from tests.api_v2.v1_coverage import (
     COVERAGE,
-    DOC,
     MISSING,
-    WEBSOCKET,
     NotCarriedOver,
     ReplacedBy,
+    by,
     missing,
     v2_operations,
     with_tables,
@@ -42,7 +43,7 @@ def operations_served(app: web.Application) -> set[str]:
 
 
 def test_every_v1_operation_is_listed() -> None:
-    server = HttpServer(MagicMock(), "127.0.0.1", 0, 0)
+    server = HttpServer(MagicMock(loop=None), "127.0.0.1", 0, 0)
     served = operations_served(server.app)
     listed = set(COVERAGE)
     assert served - listed == set(), "add these to COVERAGE in v1_coverage.py"
@@ -68,7 +69,7 @@ def test_entries_name_operations_and_reasons() -> None:
             continue
         assert entry.operations, operation
         for replacement in entry.operations:
-            assert replacement == WEBSOCKET or OPERATION.fullmatch(replacement), (
+            assert OPERATION.fullmatch(replacement), (
                 f"{operation}: {replacement!r} is not an operation"
             )
 
@@ -85,13 +86,15 @@ def test_an_unlisted_v1_route_is_noticed() -> None:
     assert not {op for op in operations_served(app) if "/v2/" in op or op == "GET /"}
 
 
-def test_missing_reads_the_v2_routes() -> None:
+def test_missing_reads_the_v2_routes(monkeypatch: pytest.MonkeyPatch) -> None:
     entry = COVERAGE["PUT /api/effects"]
     assert isinstance(entry, ReplacedBy)
     built = v2_operations()
     assert "PUT /api/effects" not in missing(built)
     assert "PUT /api/effects" in missing(built - {entry.operations[0]})
     # Its v2 route is there, but does less.
+    less = by("GET /system", lacks="The version")
+    monkeypatch.setitem(COVERAGE, "GET /api/info", less)
     assert "GET /api/info" in missing(built)
 
 

@@ -1,4 +1,5 @@
-"""API endpoints for asset management."""
+"""API endpoints for asset management. They touch the disk and decode
+pictures, so the work runs off the event loop."""
 
 import logging
 
@@ -30,7 +31,10 @@ class AssetsEndpoint(RestEndpoint):
             or error response if listing fails.
         """
         try:
-            asset_list = assets.list_assets(self._ledfx.config_dir)
+            async with self._ledfx.asset_work.metadata:
+                asset_list = await self._ledfx.asset_work.decode(
+                    assets.list_assets, self._ledfx.config_dir
+                )
             return await self.bare_request_success({"assets": asset_list})
         except Exception as e:  # noqa: BLE001
             _LOGGER.warning("Failed to list assets: %s", e)
@@ -55,8 +59,9 @@ class AssetsEndpoint(RestEndpoint):
             return await self.invalid_request(
                 message="Upload must be multipart/form-data"
             )
-        # Read multipart data
-        reader = await request.multipart()
+        # A picture may be larger than the server lets other requests be.
+        max_size = assets.DEFAULT_MAX_ASSET_SIZE_BYTES
+        reader = await request.clone(client_max_size=max_size).multipart()
         while True:
             part = await reader.next()
             if part is None:
@@ -69,7 +74,12 @@ class AssetsEndpoint(RestEndpoint):
                 )
 
             if part.name == "file":
-                file_data = await part.read(decode=False)
+                try:
+                    file_data = await part.read(decode=False)
+                except web.HTTPRequestEntityTooLarge:
+                    return await self.invalid_request(
+                        message=f"File too large (max {max_size // 1024**2}MB)"
+                    )
             elif part.name == "path":
                 asset_path = (await part.read(decode=True)).decode("utf-8")
 
@@ -80,11 +90,8 @@ class AssetsEndpoint(RestEndpoint):
             )
 
         # Save the asset
-        success, _, error = assets.save_asset(
-            self._ledfx.config_dir,
-            asset_path,
-            file_data,
-            allow_overwrite=True,
+        success, _, error = await self._ledfx.assets.save(
+            asset_path, file_data, allow_overwrite=True
         )
 
         if not success:
@@ -133,7 +140,7 @@ class AssetsEndpoint(RestEndpoint):
             )
 
         try:
-            success, error = assets.delete_asset(self._ledfx.config_dir, asset_path)
+            success, error = await self._ledfx.assets.delete(asset_path)
 
             if not success:
                 return await self.invalid_request(

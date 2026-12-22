@@ -17,6 +17,7 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 
 Client = TestClient[web.Request, web.Application]
 ServeRoutes = Callable[[Router], Awaitable[Client]]
+ServeCore = Callable[[MagicMock], Awaitable[Client]]
 
 
 @web.middleware
@@ -73,9 +74,30 @@ async def v2_client(
     """The real v2 mount (built-in routes + v2_routers) on a bare app, with
     the same body limit and origin middleware as HttpServer."""
     monkeypatch.setattr(router_module, "_EXTENSIONS", list(v2_routers))
-    app = web.Application(
-        client_max_size=5 * 1024 * 1024, middlewares=[origin_middleware(v2_ledfx)]
-    )
-    mount_v2(app, v2_ledfx)
-    async with Client(TestServer(app)) as client:
+    async with Client(TestServer(_v2_app(v2_ledfx))) as client:
         yield client
+
+
+@pytest.fixture
+async def serve_core() -> AsyncIterator[ServeCore]:
+    """Serve the real v2 mount over another core, as v2_client does: LedFx
+    after a restart, say."""
+    clients: list[Client] = []
+
+    async def serve(core: MagicMock) -> Client:
+        client = Client(TestServer(_v2_app(core)))
+        clients.append(client)
+        await client.start_server()
+        return client
+
+    yield serve
+    for client in clients:
+        await client.close()
+
+
+def _v2_app(core: MagicMock) -> web.Application:
+    app = web.Application(
+        client_max_size=5 * 1024 * 1024, middlewares=[origin_middleware(core)]
+    )
+    mount_v2(app, core)
+    return app

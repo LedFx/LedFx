@@ -25,9 +25,9 @@ from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, VirtualRemovedEvent
+from ledfx.names import name_and_id
 from ledfx.preset_manager import PresetManager
 from ledfx.temporary_effects import TemporaryEffects
-from ledfx.utils import build_user_collections
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.fake_ledfx import (
     core_device_frames,
@@ -40,6 +40,7 @@ class FakeDevice:
     """Enough of a Device for virtuals: segments, activation, pixel writes."""
 
     type = "fake"
+    shows_pattern = False
 
     def __init__(self, ledfx: MagicMock, device_id: str, pixel_count: int) -> None:
         self._ledfx = ledfx
@@ -51,6 +52,10 @@ class FakeDevice:
         self._active = False
         self.segments: list[tuple[str, int, int]] = []
         self.frames = 0
+
+    @property
+    def log_name(self) -> str:
+        return name_and_id(self.name, self.id)
 
     def is_active(self) -> bool:
         return self._active
@@ -107,6 +112,9 @@ class FakeDeviceManager:
     def destroy(self, device_id: str) -> None:
         del self._objects[device_id]
 
+    def end_patterns(self) -> None:
+        """A FakeDevice shows no test pattern."""
+
     def ids(self) -> list[str]:
         return list(self._objects)
 
@@ -130,8 +138,9 @@ def install_virtuals(ledfx: MagicMock) -> MagicMock:
         FakeDevice(ledfx, "strip", 50), FakeDevice(ledfx, "matrix", 64)
     )
     ledfx.effects = EffectRegistry(ledfx)
-    give_audio_source(ledfx, MagicMock(spec=AudioAnalysisSource))
-    ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
+    source = MagicMock(spec=AudioAnalysisSource)
+    source.input_problem.return_value = None
+    give_audio_source(ledfx, source)
     ledfx.presets = PresetManager(ledfx)
     ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     return ledfx
@@ -251,16 +260,22 @@ def stop_virtuals(ledfx: MagicMock) -> None:
 def running_core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     """Fixture body: a core with seed_standard() virtuals and no render threads.
 
-    Its virtuals and devices are the "virtuals" and "devices" enum sources,
-    as LedFxCore registers them, so an API write is checked as it is there.
+    Its virtuals, devices, colors and gradients are enum sources, as
+    LedFxCore registers them, so an API write is checked as it is there.
 
     Use as ``yield from running_core(monkeypatch)`` in a module's fixture."""
     monkeypatch.setattr(Virtual, "thread_function", no_render)
     ledfx = install_virtuals(fake_ledfx())
     seed_standard(ledfx)
-    sources_before = {name: get_enum_source(name) for name in ("virtuals", "devices")}
-    register_enum_source("virtuals", ledfx.virtuals.enum_source())
-    register_enum_source("devices", ledfx.devices.enum_source())
+    sources = {
+        "virtuals": ledfx.virtuals.enum_source(),
+        "devices": ledfx.devices.enum_source(),
+        "colors": ledfx.palette.colors.enum_source(),
+        "gradients": ledfx.palette.gradients.enum_source(),
+    }
+    sources_before = {name: get_enum_source(name) for name in sources}
+    for name, source in sources.items():
+        register_enum_source(name, source)
     yield ledfx
     for name, source in sources_before.items():
         assert source is not None

@@ -169,13 +169,6 @@
       "severity": "error"
     },
     {
-      "column": 42,
-      "path": "ledfx/api/assets_download.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `file_path` with type `str` in function `_get_content_type`",
-      "severity": "error"
-    },
-    {
       "column": 16,
       "path": "ledfx/api/assets_download.py",
       "name": "bad-return",
@@ -183,59 +176,10 @@
       "severity": "error"
     },
     {
-      "column": 18,
-      "path": "ledfx/api/assets_download.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[str] | str` in function `aiohttp.web_fileresponse.FileResponse.__init__`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "ledfx/api/assets_thumbnail.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_calculate_thumbnail_dimensions` is missing an annotation for parameter `width`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/api/assets_thumbnail.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_calculate_thumbnail_dimensions` is missing an annotation for parameter `height`",
-      "severity": "error"
-    },
-    {
-      "column": 52,
-      "path": "ledfx/api/assets_thumbnail.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_calculate_thumbnail_dimensions` is missing an annotation for parameter `size`",
-      "severity": "error"
-    },
-    {
-      "column": 58,
-      "path": "ledfx/api/assets_thumbnail.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_calculate_thumbnail_dimensions` is missing an annotation for parameter `dimension`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "ledfx/api/assets_thumbnail.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `fp` with type `IO[bytes] | PathLike[bytes] | PathLike[str] | bytes | str` in function `PIL.Image.open`",
-      "severity": "error"
-    },
-    {
       "column": 14,
       "path": "ledfx/api/audio_devices.py",
       "name": "implicit-any-attribute",
       "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/api/colors_delete.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete` is missing an annotation for parameter `color_id`",
       "severity": "error"
     },
     {
@@ -512,76 +456,6 @@
       "severity": "error"
     },
     {
-      "column": 31,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `queue`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`log_append` is missing an annotation for parameter `msg`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/api/log.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`send` is missing an annotation for parameter `msg`",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "ledfx/api/log.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `send_json`",
-      "severity": "error"
-    },
-    {
-      "column": 23,
-      "path": "ledfx/api/log.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `closed`",
-      "severity": "error"
-    },
-    {
-      "column": 16,
-      "path": "ledfx/api/log.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `closed`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/api/notification.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
       "column": 29,
       "path": "ledfx/api/origin_policy.py",
       "name": "implicit-any-parameter",
@@ -652,80 +526,10 @@
       "severity": "error"
     },
     {
-      "column": 28,
-      "path": "ledfx/api/preset_delete.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete` is missing an annotation for parameter `effect_id`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "ledfx/api/preset_delete.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete` is missing an annotation for parameter `preset_id`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "ledfx/api/presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`invalid_effect_id` is missing an annotation for parameter `effect_id`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/api/presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get` is missing an annotation for parameter `effect_id`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/api/presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`put` is missing an annotation for parameter `effect_id`",
-      "severity": "error"
-    },
-    {
-      "column": 36,
-      "path": "ledfx/api/presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`put` is missing an annotation for parameter `request`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/api/presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete` is missing an annotation for parameter `effect_id`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "ledfx/api/presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete` is missing an annotation for parameter `request`",
-      "severity": "error"
-    },
-    {
       "column": 29,
       "path": "ledfx/api/scenes.py",
       "name": "implicit-any-empty-container",
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/api/scenes_id.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get` is missing an annotation for parameter `scene_id`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/api/scenes_id.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete` is missing an annotation for parameter `scene_id`",
       "severity": "error"
     },
     {
@@ -747,62 +551,6 @@
       "path": "ledfx/api/schema.py",
       "name": "implicit-any-empty-container",
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_add_active_flags` is missing an annotation for parameter `presets_dict`",
-      "severity": "error"
-    },
-    {
-      "column": 47,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_add_active_flags` is missing an annotation for parameter `active_effect_config`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`put` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`put` is missing an annotation for parameter `request`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`post` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 38,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`post` is missing an annotation for parameter `request`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/api/virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete` is missing an annotation for parameter `virtual_id`",
       "severity": "error"
     },
     {
@@ -1072,139 +820,6 @@
       "severity": "error"
     },
     {
-      "column": 48,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `file_path` with type `str` in function `validate_asset_extension`",
-      "severity": "error"
-    },
-    {
-      "column": 47,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[bytes] | PathLike[str] | bytes | int | str` in function `genericpath.exists`",
-      "severity": "error"
-    },
-    {
-      "column": 59,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `file_path` with type `str` in function `validate_asset_content`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "ledfx/assets.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `posixpath.dirname` called with arguments: (str | None)",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `dst` with type `PathLike[bytes] | PathLike[str] | bytes | str` in function `os.rename`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[bytes] | PathLike[str] | bytes | int | str` in function `genericpath.exists`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[bytes] | PathLike[str] | bytes | int | str` in function `genericpath.isfile`",
-      "severity": "error"
-    },
-    {
-      "column": 19,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[bytes] | PathLike[str] | bytes | str` in function `os.remove`",
-      "severity": "error"
-    },
-    {
-      "column": 63,
-      "path": "ledfx/assets.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `posixpath.dirname` called with arguments: (str | None)",
-      "severity": "error"
-    },
-    {
-      "column": 11,
-      "path": "ledfx/assets.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 11,
-      "path": "ledfx/assets.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/assets.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `list.sort` called with arguments: (key=(x: Unknown) -> Unknown)",
-      "severity": "error"
-    },
-    {
-      "column": 32,
-      "path": "ledfx/assets.py",
-      "name": "implicit-any-lambda",
-      "concise_description": "Type of lambda parameter `x` is unknown",
-      "severity": "error"
-    },
-    {
-      "column": 42,
-      "path": "ledfx/assets.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 42,
-      "path": "ledfx/assets.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[bytes] | PathLike[str] | bytes | int | str` in function `genericpath.exists`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[bytes] | PathLike[str] | bytes | int | str` in function `genericpath.isfile`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[bytes] | PathLike[str] | bytes | int | str` in function `genericpath.exists`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/assets.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `path` with type `PathLike[bytes] | PathLike[str] | bytes | int | str` in function `genericpath.isfile`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/color.py",
       "name": "implicit-any-parameter",
@@ -1289,48 +904,6 @@
       "severity": "error"
     },
     {
-      "column": 34,
-      "path": "ledfx/color.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`resolve_gradient` is missing an annotation for parameter `gradients_collection`",
-      "severity": "error"
-    },
-    {
-      "column": 12,
-      "path": "ledfx/color.py",
-      "name": "bad-return",
-      "concise_description": "Returned type `tuple[str | Unknown, Gradient | RGB | Unknown | None]` is not assignable to declared return type `tuple[str, Gradient | None]`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/color.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`build_gradient_config` is missing an annotation for parameter `gradients_collection`",
-      "severity": "error"
-    },
-    {
-      "column": 16,
-      "path": "ledfx/color.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_T` for generic class `set[_T]`",
-      "severity": "error"
-    },
-    {
-      "column": 6,
-      "path": "ledfx/color.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 6,
-      "path": "ledfx/color.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
       "column": 21,
       "path": "ledfx/color.py",
       "name": "implicit-any-type-argument",
@@ -1342,27 +915,6 @@
       "path": "ledfx/color.py",
       "name": "implicit-any-type-argument",
       "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 71,
-      "path": "ledfx/color.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `float | list[str]` is not assignable to parameter `position` with type `float` in function `get_color_at_position`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/color.py",
-      "name": "not-iterable",
-      "concise_description": "Type `float` is not iterable",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/color.py",
-      "name": "not-iterable",
-      "concise_description": "Type `None` is not iterable",
       "severity": "error"
     },
     {
@@ -1513,13 +1065,6 @@
       "severity": "error"
     },
     {
-      "column": 47,
-      "path": "ledfx/core.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `url` with type `str` in function `webbrowser.BaseBrowser.open`",
-      "severity": "error"
-    },
-    {
       "column": 21,
       "path": "ledfx/core.py",
       "name": "implicit-any-parameter",
@@ -1587,13 +1132,6 @@
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`update_pixels` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/devices/__init__.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `numpy._core.numeric.roll` called with arguments: (Unknown | None, Unknown, axis=Literal[0])",
       "severity": "error"
     },
     {
@@ -3284,20 +2822,6 @@
       "severity": "error"
     },
     {
-      "column": 19,
-      "path": "ledfx/effects/__init__.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 22,
-      "path": "ledfx/effects/__init__.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 15,
       "path": "ledfx/effects/__init__.py",
       "name": "implicit-any-attribute",
@@ -3418,13 +2942,6 @@
     },
     {
       "column": 25,
-      "path": "ledfx/effects/audio.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 26,
       "path": "ledfx/effects/audio.py",
       "name": "implicit-any-attribute",
       "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
@@ -3963,20 +3480,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/bar.py",
-      "name": "bad-override",
-      "concise_description": "Class member `BarAudioEffect.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/bar.py",
-      "name": "bad-override",
-      "concise_description": "Class member `BarAudioEffect.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/bar.py",
       "name": "implicit-any-parameter",
@@ -4222,13 +3725,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/bleep.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Bleep.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/bleep.py",
       "name": "implicit-any-parameter",
@@ -4310,13 +3806,6 @@
       "path": "ledfx/effects/blender.py",
       "name": "implicit-any-parameter",
       "concise_description": "`stretch_1d_horizontal` is missing an annotation for parameter `blend_virtual`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/blender.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Blender.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -4551,13 +4040,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/concentric.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Concentric.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 19,
       "path": "ledfx/effects/concentric.py",
       "name": "bad-assignment",
@@ -4789,13 +4271,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/digitalrain2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `DigitalRain2d.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/digitalrain2d.py",
       "name": "implicit-any-parameter",
@@ -4999,13 +4474,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/equalizer2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Equalizer2d.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/equalizer2d.py",
       "name": "implicit-any-parameter",
@@ -5083,20 +4551,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/fade.py",
-      "name": "bad-override",
-      "concise_description": "Class member `FadeEffect.HIDDEN_KEYS` overrides parent class `TemporalEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/fade.py",
-      "name": "bad-override",
-      "concise_description": "Class member `FadeEffect.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/fade.py",
       "name": "missing-override-decorator",
@@ -5129,20 +4583,6 @@
       "path": "ledfx/effects/fade.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `FadeEffect.effect_loop` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/filter.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Filter.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/filter.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Filter.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -5769,13 +5209,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/gifplayer.py",
-      "name": "bad-override",
-      "concise_description": "Class member `GifPlayer.HIDDEN_KEYS` overrides parent class `GifBase` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/gifplayer.py",
       "name": "implicit-any-parameter",
@@ -6063,13 +5496,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/hierarchy.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Hierarchy.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/hierarchy.py",
       "name": "implicit-any-parameter",
@@ -6340,13 +5766,6 @@
       "path": "ledfx/effects/imagespin.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Imagespin.draw` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/keybeat2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Keybeat2d.HIDDEN_KEYS` overrides parent class `GifBase` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -7127,13 +6546,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/metro.py",
-      "name": "bad-override",
-      "concise_description": "Class member `MetroEffect.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/metro.py",
       "name": "implicit-any-parameter",
@@ -7267,20 +6679,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/multiBar.py",
-      "name": "bad-override",
-      "concise_description": "Class member `MultiBarAudioEffect.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/multiBar.py",
-      "name": "bad-override",
-      "concise_description": "Class member `MultiBarAudioEffect.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/multiBar.py",
       "name": "implicit-any-parameter",
@@ -7320,13 +6718,6 @@
       "path": "ledfx/effects/multiBar.py",
       "name": "unsupported-operation",
       "concise_description": "Cannot set item in `None`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/noise2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Noise2d.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -7701,13 +7092,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/pixels.py",
-      "name": "bad-override",
-      "concise_description": "Class member `PixelsEffect.HIDDEN_KEYS` overrides parent class `TemporalEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/pixels.py",
       "name": "implicit-any-parameter",
@@ -7792,13 +7176,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/plasma2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Plasma2d.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/plasma2d.py",
       "name": "implicit-any-parameter",
@@ -7880,13 +7257,6 @@
       "path": "ledfx/effects/plasma2d.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Plasma2d.draw` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/plasmawled.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Plasmawled.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -8170,13 +7540,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/random_flash.py",
-      "name": "bad-override",
-      "concise_description": "Class member `RandomFlashEffect.HIDDEN_KEYS` overrides parent class `TemporalEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/random_flash.py",
       "name": "implicit-any-parameter",
@@ -8230,20 +7593,6 @@
       "path": "ledfx/effects/random_flash.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `RandomFlashEffect.effect_loop` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/real_strobe.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Strobe.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/real_strobe.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Strobe.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -8450,20 +7799,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/scan_and_flare.py",
-      "name": "bad-override",
-      "concise_description": "Class member `ScanAndFlareAudioEffect.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/scan_and_flare.py",
-      "name": "bad-override",
-      "concise_description": "Class member `ScanAndFlareAudioEffect.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/scan_and_flare.py",
       "name": "implicit-any-parameter",
@@ -8545,20 +7880,6 @@
       "path": "ledfx/effects/scan_multi.py",
       "name": "implicit-any-parameter",
       "concise_description": "`set_color_scan_cache` is missing an annotation for parameter `color`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/scan_multi.py",
-      "name": "bad-override",
-      "concise_description": "Class member `ScanMultiAudioEffect.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/scan_multi.py",
-      "name": "bad-override",
-      "concise_description": "Class member `ScanMultiAudioEffect.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -8856,13 +8177,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/smoke2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Smoke2d.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/smoke2d.py",
       "name": "implicit-any-parameter",
@@ -8916,13 +8230,6 @@
       "path": "ledfx/effects/smoke2d.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Smoke2d.draw` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/soap2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Soap2D.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -9143,20 +8450,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/spotlight.py",
-      "name": "bad-override",
-      "concise_description": "Class member `SpotlightAudioEffect.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/spotlight.py",
-      "name": "bad-override",
-      "concise_description": "Class member `SpotlightAudioEffect.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/spotlight.py",
       "name": "implicit-any-parameter",
@@ -9290,20 +8583,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/strobe.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Strobe.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/strobe.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Strobe.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/strobe.py",
       "name": "implicit-any-parameter",
@@ -9350,13 +8629,6 @@
       "path": "ledfx/effects/strobe.py",
       "name": "unsupported-operation",
       "concise_description": "Cannot set item in `None`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/template1d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Template1d.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -9479,13 +8751,6 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/effects/temporal.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/temporal.py",
       "name": "implicit-any-parameter",
@@ -9497,13 +8762,6 @@
       "path": "ledfx/effects/temporal.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `TemporalEffect.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/effects/temporal.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `join`",
       "severity": "error"
     },
     {
@@ -9525,13 +8783,6 @@
       "path": "ledfx/effects/texter2d.py",
       "name": "missing-attribute",
       "concise_description": "No attribute `BICUBIC` in module `PIL.Image`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/texter2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Texter2d.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -9595,13 +8846,6 @@
       "path": "ledfx/effects/texter2d.py",
       "name": "bad-assignment",
       "concise_description": "`float` is not assignable to attribute `d_word_focus` with type `int`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/twod.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Twod.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -10144,13 +9388,6 @@
       "severity": "error"
     },
     {
-      "column": 5,
-      "path": "ledfx/effects/vumeter.py",
-      "name": "bad-override",
-      "concise_description": "Class member `VuMeterAudioEffect.HIDDEN_KEYS` overrides parent class `AudioReactiveEffect` in an inconsistent manner",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/vumeter.py",
       "name": "implicit-any-parameter",
@@ -10267,13 +9504,6 @@
       "path": "ledfx/effects/water.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Water.deactivate` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/effects/water.py",
-      "name": "bad-assignment",
-      "concise_description": "`None` is not assignable to attribute `drops_queue` with type `Queue[Unknown]`",
       "severity": "error"
     },
     {
@@ -10463,13 +9693,6 @@
       "path": "ledfx/effects/water.py",
       "name": "implicit-any-parameter",
       "concise_description": "`_do_ripple` is missing an annotation for parameter `damp_factor`",
-      "severity": "error"
-    },
-    {
-      "column": 5,
-      "path": "ledfx/effects/waterfall2d.py",
-      "name": "bad-override",
-      "concise_description": "Class member `Waterfall.HIDDEN_KEYS` overrides parent class `GradientEffect` in an inconsistent manner",
       "severity": "error"
     },
     {
@@ -10921,13 +10144,6 @@
       "severity": "error"
     },
     {
-      "column": 34,
-      "path": "ledfx/http_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`handle_start_error` is missing an annotation for parameter `error`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/integrations/__init__.py",
       "name": "implicit-any-parameter",
@@ -11058,13 +10274,6 @@
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 22,
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
       "severity": "error"
     },
     {
@@ -11607,20 +10816,6 @@
       "severity": "error"
     },
     {
-      "column": 28,
-      "path": "ledfx/libraries/cache.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/libraries/cache.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
       "column": 51,
       "path": "ledfx/libraries/cache.py",
       "name": "implicit-any-type-argument",
@@ -11698,34 +10893,6 @@
       "severity": "error"
     },
     {
-      "column": 24,
-      "path": "ledfx/mdns_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ledfx`",
-      "severity": "error"
-    },
-    {
-      "column": 27,
-      "path": "ledfx/mdns_manager.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 22,
-      "path": "ledfx/mdns_manager.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/mdns_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`on_shutdown` is missing an annotation for parameter `e`",
-      "severity": "error"
-    },
-    {
       "column": 36,
       "path": "ledfx/nowplaying/album_art/musicbrainz.py",
       "name": "implicit-any-type-argument",
@@ -11807,34 +10974,6 @@
       "path": "ledfx/nowplaying/album_art/musicbrainz.py",
       "name": "implicit-any-type-argument",
       "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 59,
-      "path": "ledfx/nowplaying/album_art/resolver.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `service`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/nowplaying/album_art/resolver.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter for generic class `tuple`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/nowplaying/album_art/resolver.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_T_co` for generic class `Task[_T_co]`",
-      "severity": "error"
-    },
-    {
-      "column": 52,
-      "path": "ledfx/nowplaying/album_art/resolver.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter for generic class `tuple`",
       "severity": "error"
     },
     {
@@ -12174,13 +11313,6 @@
       "severity": "error"
     },
     {
-      "column": 35,
-      "path": "ledfx/nowplaying/providers/smtc.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_on_session_changed` is missing an annotation for parameter `manager`",
-      "severity": "error"
-    },
-    {
       "column": 44,
       "path": "ledfx/nowplaying/providers/smtc.py",
       "name": "implicit-any-parameter",
@@ -12262,27 +11394,6 @@
       "path": "ledfx/nowplaying/service.py",
       "name": "implicit-any-parameter",
       "concise_description": "`_fire_event` is missing an annotation for parameter `event`",
-      "severity": "error"
-    },
-    {
-      "column": 65,
-      "path": "ledfx/nowplaying/service.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter for generic class `tuple`",
-      "severity": "error"
-    },
-    {
-      "column": 51,
-      "path": "ledfx/nowplaying/service.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `image_source` with type `Image | str` in function `ledfx.utilities.gradient_extraction.extract_gradient_metadata`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/nowplaying/service.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter for generic class `tuple`",
       "severity": "error"
     },
     {
@@ -12517,13 +11628,6 @@
       "severity": "error"
     },
     {
-      "column": 33,
-      "path": "ledfx/playlists.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `list[Unknown] | None` is not assignable to parameter `items` with type `list[Unknown]` in function `PlaylistManager._ensure_order`",
-      "severity": "error"
-    },
-    {
       "column": 58,
       "path": "ledfx/playlists.py",
       "name": "implicit-any-type-argument",
@@ -12689,20 +11793,6 @@
       "path": "ledfx/scenes.py",
       "name": "implicit-any-parameter",
       "concise_description": "`activate` is missing an annotation for parameter `scene_id`",
-      "severity": "error"
-    },
-    {
-      "column": 26,
-      "path": "ledfx/scenes.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`deactivate` is missing an annotation for parameter `scene_id`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/scenes.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`is_active` is missing an annotation for parameter `scene_id`",
       "severity": "error"
     },
     {
@@ -13259,20 +12349,6 @@
       "severity": "error"
     },
     {
-      "column": 67,
-      "path": "ledfx/utilities/gradient_extraction.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 67,
-      "path": "ledfx/utilities/gradient_extraction.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
       "column": 6,
       "path": "ledfx/utilities/gradient_extraction.py",
       "name": "implicit-any-type-argument",
@@ -13298,48 +12374,6 @@
       "path": "ledfx/utilities/gradient_extraction.py",
       "name": "implicit-any-parameter",
       "concise_description": "`_gradient_fallback_metadata` is missing an annotation for parameter `pil_image`",
-      "severity": "error"
-    },
-    {
-      "column": 66,
-      "path": "ledfx/utilities/gradient_extraction.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 66,
-      "path": "ledfx/utilities/gradient_extraction.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/utilities/security_utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `args`",
-      "severity": "error"
-    },
-    {
-      "column": 62,
-      "path": "ledfx/utilities/security_utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `kwargs`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/utilities/security_utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `args`",
-      "severity": "error"
-    },
-    {
-      "column": 62,
-      "path": "ledfx/utilities/security_utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `kwargs`",
       "severity": "error"
     },
     {
@@ -13399,13 +12433,6 @@
       "severity": "error"
     },
     {
-      "column": 33,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`async_fire_and_forget` is missing an annotation for parameter `loop`",
-      "severity": "error"
-    },
-    {
       "column": 30,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -13417,13 +12444,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`async_fire_and_return` is missing an annotation for parameter `coro`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`async_fire_and_return` is missing an annotation for parameter `callback`",
       "severity": "error"
     },
     {
@@ -13448,13 +12468,6 @@
       "severity": "error"
     },
     {
-      "column": 37,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`async_callback` is missing an annotation for parameter `args`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -13469,38 +12482,10 @@
       "severity": "error"
     },
     {
-      "column": 37,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_wled_request` is missing an annotation for parameter `ip_address`",
-      "severity": "error"
-    },
-    {
       "column": 49,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`_wled_request` is missing an annotation for parameter `endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 59,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_wled_request` is missing an annotation for parameter `timeout`",
-      "severity": "error"
-    },
-    {
-      "column": 74,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_wled_request` is missing an annotation for parameter `kwargs`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_power_state` is missing an annotation for parameter `state`",
       "severity": "error"
     },
     {
@@ -13515,13 +12500,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`resolve_destination` is missing an annotation for parameter `loop`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`resolve_destination` is missing an annotation for parameter `executor`",
       "severity": "error"
     },
     {
@@ -13616,48 +12594,6 @@
       "severity": "error"
     },
     {
-      "column": 19,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 19,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/utils.py",
-      "name": "not-a-type",
-      "concise_description": "Expected a type form, got instance of `(obj: object, /) -> TypeIs[(...) -> object]`",
-      "severity": "error"
-    },
-    {
-      "column": 38,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-lambda",
-      "concise_description": "Type of lambda parameter `x` is unknown",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/utils.py",
-      "name": "not-a-type",
-      "concise_description": "Expected a type form, got instance of `(obj: object, /) -> TypeIs[(...) -> object]`",
-      "severity": "error"
-    },
-    {
-      "column": 35,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-lambda",
-      "concise_description": "Type of lambda parameter `x` is unknown",
-      "severity": "error"
-    },
-    {
       "column": 23,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -13725,13 +12661,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`schema` is missing an annotation for parameter `extended`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`schema` is missing an annotation for parameter `extra`",
       "severity": "error"
     },
     {
@@ -14127,20 +13056,6 @@
       "severity": "error"
     },
     {
-      "column": 33,
-      "path": "ledfx/utils.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `ImageFile` has no attribute `n_frames`",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/utils.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `ImageFile` has no attribute `n_frames`",
-      "severity": "error"
-    },
-    {
       "column": 48,
       "path": "ledfx/utils.py",
       "name": "bad-argument-type",
@@ -14232,13 +13147,6 @@
       "severity": "error"
     },
     {
-      "column": 33,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`inject_missing_default_keys` is missing an annotation for parameter `presets`",
-      "severity": "error"
-    },
-    {
       "column": 42,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -14257,20 +13165,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`generate_defaults` is missing an annotation for parameter `ledfx_effects`",
-      "severity": "error"
-    },
-    {
-      "column": 53,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`generate_defaults` is missing an annotation for parameter `effect_id`",
-      "severity": "error"
-    },
-    {
-      "column": 19,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
       "severity": "error"
     },
     {
@@ -14306,34 +13200,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`is_snake_case` is missing an annotation for parameter `string`",
-      "severity": "error"
-    },
-    {
-      "column": 23,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
       "severity": "error"
     },
     {
@@ -21236,167 +20102,6 @@
       "path": "tests/test_virtual_device_deletion.py",
       "name": "implicit-any-empty-container",
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `effect_type`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `virtual_id`",
-      "severity": "error"
-    },
-    {
-      "column": 36,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `effect`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `virtuals`",
-      "severity": "error"
-    },
-    {
-      "column": 43,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_matching_preset` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 46,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_no_matching_preset` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 41,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_empty_presets` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 15,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 48,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_exact_match_required` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 49,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_handles_empty_configs` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 23,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 53,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_preserves_all_preset_data` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_case_sensitivity` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 50,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_value_type_sensitivity` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 48,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_ignores_advanced_key` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 51,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_advanced_only_in_preset` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 51,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_advanced_only_in_active` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 63,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_advanced_ignored_but_other_mismatch` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_ignores_diag_key` is missing an annotation for parameter `preset_endpoint`",
-      "severity": "error"
-    },
-    {
-      "column": 58,
-      "path": "tests/test_virtual_presets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_add_active_flags_ignores_both_advanced_and_diag` is missing an annotation for parameter `preset_endpoint`",
       "severity": "error"
     },
     {

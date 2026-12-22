@@ -11,9 +11,11 @@ from lifx import TileInfo
 from pydantic import ValidationError
 
 from ledfx.configuration.models import VirtualConfig
+from ledfx.devices import MatrixShape
 from ledfx.devices.lifx import LifxDevice
 from ledfx.events import DeviceGeometryChangedEvent
 from tests.test_utilities.device_context import device_context_parts
+from tests.test_utilities.device_output import reason_offline, settle
 from tests.test_utilities.fake_lifx import a_matrix_on_the_network, tile
 
 
@@ -44,6 +46,46 @@ async def test_no_tiles_reports_no_rows() -> None:
     assert await detect_matrix([]) == []
 
 
+async def test_a_matrix_with_no_tiles_yet_is_detected_again_later() -> None:
+    """A device that has not found its tiles yet answers with none: it is
+    not driven at the size its config holds."""
+    config = LifxDevice.Config.model_validate(
+        {"name": "ceiling", "ip_address": "192.0.2.1"}
+    )
+    device = LifxDevice(device_context_parts().context, config)
+    with a_matrix_on_the_network([]):
+        await device.async_initialize()
+        assert device.running_type is None
+        device.activate()
+        await settle(device)
+    assert reason_offline(device) == "The LIFX device has not found its tiles yet"
+    device.deactivate()
+    await settle(device)
+    with a_matrix_on_the_network([tile(0.0)]):
+        await device.async_initialize()
+    assert device.running_type == "matrix"
+    assert device.pixel_count == 64
+    await device.async_shutdown()
+
+
 async def test_a_detected_height_is_reported_as_rows() -> None:
     (event,) = await detect_matrix([tile(0.0), tile(8.0)])
     assert event.rows == 16
+
+
+@pytest.mark.parametrize(
+    ("tiles", "shape"),
+    [([], None), ([tile(0.0), tile(8.0)], MatrixShape(rows=16, columns=8))],
+)
+async def test_a_detected_matrix_is_the_devices_shape(
+    tiles: list[TileInfo], shape: MatrixShape | None
+) -> None:
+    config = LifxDevice.Config.model_validate(
+        {"name": "ceiling", "ip_address": "192.0.2.1"}
+    )
+    device = LifxDevice(device_context_parts().context, config)
+    assert device.matrix_shape is None
+    with a_matrix_on_the_network(tiles):
+        await device.async_initialize()
+    assert device.matrix_shape == shape
+    await device.async_shutdown()

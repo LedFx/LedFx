@@ -48,10 +48,11 @@ from ledfx.integrations.spotify import Spotify
 from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
-from ledfx.utils import BaseRegistry, UserDefaultCollection
+from ledfx.utils import BaseRegistry
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
+from tests.test_utilities.palette import saved_colors
 
 
 def _request(method: str, body: object = None, raw: str | None = None) -> MagicMock:
@@ -98,6 +99,7 @@ class _Virtual:
 
     def __init__(self, fail_activate: bool = False) -> None:
         self.id = "v1"
+        self.log_name = "v1"
         self._active = False
         self._fail_activate = fail_activate
         self._active_effect: object = None
@@ -287,16 +289,14 @@ async def test_a_body_that_is_not_an_object_is_rejected(body: object) -> None:
 
 
 async def test_colors_delete_still_takes_a_list() -> None:
-    ledfx = fake_ledfx()
-    user_colors = {"my_red": "#ff0000", "keep": "#00ff00"}
-    ledfx.colors = UserDefaultCollection(ledfx, "Colors", {}, user_colors)
-    ledfx.gradients = UserDefaultCollection(ledfx, "Gradients", {}, {})
+    colors = saved_colors({"my_red": "#ff0000", "keep": "#00ff00"})
+    ledfx = fake_ledfx({"user_colors": colors})
     status, response = await _call(ColorEndpoint(ledfx), "DELETE", ["my_red"])
     assert status == 200 and response["status"] == "success"
-    assert user_colors == {"keep": "#00ff00"}
+    assert ledfx.palette.colors.own == {"keep": "#00ff00"}
     _, response = await _call(ColorEndpoint(ledfx), "DELETE", {"keep": 1})
     assert _reason(response) == "Request body must be a JSON list of color names"
-    assert user_colors == {"keep": "#00ff00"}
+    assert ledfx.palette.colors.own == {"keep": "#00ff00"}
 
 
 async def test_a_get_body_may_still_be_a_list() -> None:
@@ -354,7 +354,7 @@ async def test_http_exceptions_are_not_turned_into_202() -> None:
 
 
 async def test_a_refused_log_websocket_does_not_break_the_next_one() -> None:
-    socket = LogWebsocket(MagicMock(), MagicMock())
+    socket = LogWebsocket(MagicMock())
     for _ in range(2):
         with pytest.raises(web.HTTPBadRequest):
             await socket.handle(make_mocked_request("GET", "/api/log"))
@@ -754,7 +754,7 @@ async def test_segment_errors_are_not_500s() -> None:
 def test_malformed_segments_are_a_value_error(segments: object) -> None:
     virtual = object.__new__(Virtual)
     virtual.lock = threading.Lock()
-    virtual._ledfx = MagicMock()
+    virtual._ledfx = MagicMock(loop=None)
     with pytest.raises(ValueError, match="Invalid segment"):
         virtual.update_segments(segments)
 
@@ -802,10 +802,11 @@ async def test_bad_effect_posts_are_named(body: object, reason: str) -> None:
 async def test_effect_put_without_type_updates_the_active_effect() -> None:
     ledfx, virtual = _with_virtual()
     virtual.active_effect.config = PluginConfig.model_validate({})
+    virtual.active_effect.stored_config = virtual.active_effect.config
     ledfx.effects.get_class.return_value.config_model.return_value = PluginConfig
     # The real conversion, over the mocked effect class.
-    ledfx.effects.validate_config.side_effect = partial(
-        EffectRegistry.validate_config, ledfx.effects
+    ledfx.effects.validate_plain_config.side_effect = partial(
+        EffectRegistry.validate_plain_config, ledfx.effects
     )
     virtual.active_effect.name = "Single Color"
     body = {"config": {"brightness": 0.5}}

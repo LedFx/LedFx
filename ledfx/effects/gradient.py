@@ -1,17 +1,49 @@
 import itertools
 import logging
+import math
+import time
+from typing import TYPE_CHECKING, ClassVar, Literal
 
 import numpy as np
 from pydantic import Field
+from typing_extensions import override
 
-from ledfx.color import RGB, parse_gradient
+from ledfx.color import RGB, parse_color, parse_gradient
+from ledfx.color import Gradient as ParsedGradient
 from ledfx.configuration.fields import CoercedFloat, Gradient
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Effect
 from ledfx.effects.modulate import ModulateEffect
 from ledfx.effects.temporal import TemporalEffect
 
+if TYPE_CHECKING:
+    from ledfx.effects.audio import AudioAnalysisSource
+
 _LOGGER = logging.getLogger(__name__)
+
+
+def stops_from_0_to_1(gradient: ParsedGradient) -> list[tuple[RGB, float]]:
+    """The gradient's colour stops from 0 to 1, where the curve is drawn: one at
+    each end, and those between.
+    CSS allows stops outside 0-100%: they shape the part that shows, so one
+    outside gives way to the colour the gradient has at that end. Of several
+    stops at one end, only the innermost shows."""
+    stops = list(gradient.colors)
+    if not all(math.isfinite(position) for _, position in stops):
+        # Nowhere to place it, and nothing to sample: drawn as before. The
+        # settings of an effect can hold one.
+        return stops
+    at_start = [color for color, position in stops if position == 0.0]
+    at_end = [color for color, position in stops if position == 1.0]
+    start = at_start[-1] if at_start else parse_color(gradient.sample(0.0))
+    end = at_end[0] if at_end else parse_color(gradient.sample(1.0))
+    inside = [(color, position) for color, position in stops if 0.0 < position < 1.0]
+    return [(start, 0.0), *inside, (end, 1.0)]
+
+
+# After this long without a block of audio, the last bass level says nothing
+# about now.
+LOWS_VALID_SECONDS = 1.0
 
 
 @Effect.no_registration
@@ -23,6 +55,10 @@ class GradientEffect(Effect):
     """
 
     class Config(Effect.Config):
+        gradient_source: Literal["auto", "manual", "album"] = Field(
+            "auto",
+            description="Follow global Now Playing settings, use the saved gradient, or follow album art",
+        )
         gradient: Gradient = Field(
             "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
             description="Color gradient to display",
@@ -30,11 +66,22 @@ class GradientEffect(Effect):
         gradient_roll: CoercedFloat = Field(
             0, description="Amount to shift the gradient", ge=0, le=10
         )
+        gradient_roll_bass: CoercedFloat = Field(
+            0,
+            description="How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+            ge=0,
+            le=10,
+        )
 
     config = TypedConfig(Config)
 
     _gradient_curve = None
+    _curve_source: str | None = None
     _gradient_roll_counter: float = 0
+    # How loud the lows last were, 0 to 1, and when that was (time.monotonic).
+    # Read only while gradient_roll_bass uses it.
+    _gradient_roll_lows: float = 0
+    _gradient_roll_lows_at: float = 0
     _gradient_override: str | None = None  # venue colour override
 
     def _comb(self, N, k):
@@ -79,7 +126,7 @@ class GradientEffect(Effect):
             )
             return
 
-        gradient_colors = gradient.colors
+        gradient_colors = stops_from_0_to_1(gradient)
 
         # fill in start and end colors if not explicitly given
         if gradient_colors[0][1] != 0.0:
@@ -120,20 +167,25 @@ class GradientEffect(Effect):
         return max(self.pixel_count, 256)
 
     def _assert_gradient(self):
-        gradient_src = (
-            self._gradient_override
-            if self._gradient_override is not None
-            else self.config.gradient
-        )
+        # Album mode is a live overlay. Never write the cover into the saved
+        # gradient: it doubles as the fallback while artwork is unavailable.
+        source = self.config.gradient
+        # Auto already receives global writes on artwork changes. Overlaying
+        # them again here would hide later picks from older clients.
+        if self.config.gradient_source == "album":
+            service = getattr(self._ledfx, "now_playing", None)
+            if service is not None and service.album_gradient_enabled() is True:
+                source = service.get_current().current_gradient or source
+        if self._gradient_override is not None:  # a venue's pad beats all
+            source = self._gradient_override
         if (
             self._gradient_curve is None  # Uninitialized gradient
+            or self._curve_source != source
             or len(self._gradient_curve[0])
             != self.gradient_pixel_count  # Incorrect size
         ):
-            self._generate_gradient_curve(
-                gradient_src,
-                self.gradient_pixel_count,
-            )
+            self._generate_gradient_curve(source, self.gradient_pixel_count)
+            self._curve_source = source
 
     def set_gradient_override(self, gradient_str: str):
         """Inject a temporary gradient override; the effect continues animating."""
@@ -147,15 +199,29 @@ class GradientEffect(Effect):
             self._gradient_override = None
             self._gradient_curve = None  # force rebuild from config on next frame
 
+    @override
+    def follow_audio(self, audio: "AudioAnalysisSource") -> None:
+        if self.config.gradient_roll_bass > 0 and self.config.gradient_roll > 0:
+            self._gradient_roll_lows = audio.lows_power()
+            self._gradient_roll_lows_at = time.monotonic()
+
+    def _roll_speed(self) -> float:
+        """gradient_roll, sped up by the bass while blocks of audio arrive."""
+        speed = self.config.gradient_roll
+        if (
+            self.config.gradient_roll_bass > 0
+            and time.monotonic() - self._gradient_roll_lows_at <= LOWS_VALID_SECONDS
+        ):
+            speed *= 1 + self.config.gradient_roll_bass * self._gradient_roll_lows
+        return speed
+
     def roll_gradient(self):
         if self.config.gradient_roll == 0:
             return
 
         self._assert_gradient()
 
-        increment = (
-            self.config.gradient_roll / self.pixel_count * self.gradient_pixel_count
-        )
+        increment = self._roll_speed() / self.pixel_count * self.gradient_pixel_count
         self._gradient_roll_counter += increment
 
         if self._gradient_roll_counter >= 1.0:
@@ -238,6 +304,7 @@ class TemporalGradientEffect(TemporalEffect, GradientEffect, ModulateEffect):
 
     NAME = "Gradient"
     CATEGORY = "Non-Reactive"
+    HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll_bass"]
 
     def on_activate(self, pixel_count):
         pass

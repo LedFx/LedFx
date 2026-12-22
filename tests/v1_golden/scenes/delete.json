@@ -97,6 +97,6 @@
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"scenes\": {\"ghost\": {\"name\": \"Ghost\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"ghost\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}}, \"active\": false}, \"presets\": {\"name\": \"Presets\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"preset\": \"black\"}, \"matrix\": {\"type\": \"rainbow\", \"preset\": \"no-such-preset\"}}, \"active\": false}}}"
+    "body": "{\"status\": \"success\", \"scenes\": {\"ghost\": {\"name\": \"Ghost\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"ghost\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}, \"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}}, \"active\": false}, \"presets\": {\"name\": \"Presets\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"preset\": \"black\"}, \"matrix\": {\"type\": \"rainbow\", \"preset\": \"no-such-preset\"}}, \"active\": false}}}"
   }
 ]

@@ -3,9 +3,11 @@ import asyncio
 # import numpy as np
 # import importlib
 # import pkgutil
+import hashlib
+import json
 import logging
-from collections.abc import Callable
-from typing import TYPE_CHECKING, ClassVar, NamedTuple
+from collections.abc import Awaitable, Callable
+from typing import TYPE_CHECKING, ClassVar, Literal, NamedTuple
 
 import aiohttp
 from pydantic import Field, JsonValue
@@ -15,10 +17,14 @@ from ledfx.configuration.fields import X_REQUIRED, CoercedInt
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.devices.addresses import address_text, look_up
 from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.effects import Effect
+from ledfx.errors import Conflict, NotFound, NotReady, ensure_writable
 
 # from ledfx.events import Event
-from ledfx.integrations import Integration, Status, StoredData
+from ledfx.integrations import Integration, StoredData, check_host_name
 from ledfx.loop_thread import start_on_loop
+from ledfx.trouble import TroubleCode
+from ledfx.utilities.security_utils import host_for_people
 
 # import time
 # import os
@@ -28,6 +34,37 @@ if TYPE_CHECKING:
     from ledfx.scenes import SceneManager
 
 _LOGGER = logging.getLogger(__name__)
+
+# Seconds to wait for QLC+ to answer the close of its websocket.
+WEBSOCKET_CLOSE_TIMEOUT = 5
+# Seconds from a failed attempt to connect to the next one.
+RETRY_AFTER = 5
+# Seconds without a word from QLC+ until LedFx asks whether it is still there.
+# QLC+ has half of that again to answer.
+HEARTBEAT = 10
+# Seconds QLC+ has to send its virtual console.
+CONSOLE_TIMEOUT = 10
+# Seconds QLC+ has to accept the websocket.
+WEBSOCKET_OPEN_TIMEOUT = 10
+
+
+class NoConsole(Exception):
+    """What answers does not serve a virtual console at /vc.json, as QLC+ does
+    from 5.2.0 on."""
+
+
+# What a widget can be told to do. QLC+ gets 255 for press and on, and 0 for
+# release and off.
+WidgetAction = Literal["press", "release", "on", "off"]
+
+
+class ConsoleWidget(NamedTuple):
+    """A widget on QLC+'s virtual console that takes a value."""
+
+    id: str
+    type: str
+    caption: str
+    actions: tuple[WidgetAction, ...]
 
 
 def with_id_of_named_scene(
@@ -56,6 +93,47 @@ def with_scene_id(
     return with_id_of_named_scene(event_filter, scenes)
 
 
+def with_effect_type(event_filter: dict[str, object]) -> dict[str, object]:
+    """event_filter, with an effect's name under "effect_name" replaced by its
+    type under "effect_type": that stays when the effect is renamed. v1's
+    clients send the name. A filter without the name of an effect comes back as
+    it is."""
+    if "effect_type" in event_filter:
+        return event_filter
+    for effect_type, effect in Effect.registry().items():
+        if effect.NAME == event_filter.get("effect_name"):
+            return _with_setting_replaced(
+                event_filter, "effect_name", "effect_type", effect_type
+            )
+    return event_filter
+
+
+def with_effect_name(event_filter: dict[str, object]) -> dict[str, object]:
+    """The reverse of with_effect_type, for v1's answers."""
+    effect_type = event_filter.get("effect_type")
+    if "effect_name" in event_filter or not isinstance(effect_type, str):
+        return event_filter
+    effect = Effect.registry().get(effect_type)
+    if effect is None:
+        return event_filter
+    return _with_setting_replaced(
+        event_filter, "effect_type", "effect_name", effect.NAME
+    )
+
+
+def _with_setting_replaced(
+    event_filter: dict[str, object], old_name: str, new_name: str, value: object
+) -> dict[str, object]:
+    """event_filter with another setting in the place of one that it has."""
+    return {
+        **{
+            (new_name if name == old_name else name): stored
+            for name, stored in event_filter.items()
+        },
+        new_name: value,
+    }
+
+
 class StoredEvent(NamedTuple):
     """An event as an integration's data holds it."""
 
@@ -63,6 +141,13 @@ class StoredEvent(NamedTuple):
     event_filter: dict[str, object] | None
     active: object
     payload: dict[str, object]
+
+
+def event_id_of(event_type: str, event_filter: dict[str, object] | None) -> str:
+    """The id of the event with this type and filter: there is one at most.
+    The same after a restart, and safe in a URL."""
+    identity = json.dumps([event_type, event_filter], sort_keys=True)
+    return hashlib.sha256(identity.encode()).hexdigest()[:16]
 
 
 def stored_event(entry: object) -> StoredEvent | None:
@@ -85,40 +170,16 @@ class QLC(Integration):
 
     beta = False
 
-    _widget_types: ClassVar[list[str]] = ["Button", "Slider", "Audio Triggers"]
-    # getWidgetType answers in the QLC+ UI language; these are the VCWidget
-    # translations shipped in QLC+ 4's qlcplus_*.qm files.
-    _widget_type_names: ClassVar[dict[str, str]] = {
-        "Botó": "Button",
-        "Botón": "Button",
-        "Bouton": "Button",
-        "Knop": "Button",
-        "Knopf": "Button",
-        "Przycisk": "Button",
-        "Pulsante": "Button",
-        "Кнопка": "Button",
-        "ボタン": "Button",
-        "Fader": "Slider",
-        "Schieberegler": "Slider",
-        "Suwak": "Slider",
-        "Слайдер": "Slider",
-        "フェダー": "Slider",
-        "Audio-Trigger": "Audio Triggers",
-        "Disparadors d'audio": "Audio Triggers",
-        "Disparos de Audio": "Audio Triggers",
-        "Déclencheur audio": "Audio Triggers",
-        "Trigger audio": "Audio Triggers",
-        "Wzywalacze audio": "Audio Triggers",
-        "Аудио Триггеры": "Audio Triggers",
-        "Аудіо Тригери": "Audio Triggers",
-        "オーディオトリガー": "Audio Triggers",
-    }
     # VCWidget::WidgetType values, as /vc.json reports them in "typeId"
     _widget_type_ids: ClassVar[dict[int, str]] = {
         1: "Button",
         2: "Slider",
         9: "Audio Triggers",
     }
+    # VCButton::ButtonAction's Flash, as /vc.json reports it in "actionType". A
+    # button of any other kind does its work at every number it gets, so letting
+    # go of it would be a second press.
+    _flash_button = 1
     NAME = "QLC+"
     DESCRIPTION = "Web Api Integration for Q Light Controller Plus"
 
@@ -208,37 +269,77 @@ class QLC(Integration):
         self, event_type: str, event_filter: dict[str, object]
     ) -> dict[str, object]:
         """The filter of the event a request means: event_filter itself when
-        an event has it, else the one with the scene's id."""
-        if self.event_exists(event_type, event_filter):
+        an event has it, else the one with the scene's id or the effect's
+        type."""
+        if self.find_event(event_type, event_filter) is not None:
             return event_filter
-        return with_scene_id(event_filter, self._ledfx.scenes)
+        return with_effect_type(with_scene_id(event_filter, self._ledfx.scenes))
+
+    @property
+    @override
+    def data(self) -> list[object]:
+        """The events as v1 shows them: an effect by its name. stored_data has
+        its type."""
+        return [
+            [
+                event_type,
+                with_effect_name(event_filter) if event_filter else event_filter,
+                active,
+                payload,
+            ]
+            for event_type, event_filter, active, payload in self._data
+        ]
 
     def get_events(self):
         """Get all events in data:
         [(event_type, event_filter, active, qlc_payload), ...]
         event_type : type of event, str
-        event_filter : filter for event, dict eg. {"effect_name": "Scroll"}
+        event_filter : filter for event, dict eg. {"effect_type": "scroll"}
         active : whether there is an active listener for this event
         qlc_payload : the payload that is sent when this event is triggered
         """
         return self._data
 
-    def event_exists(self, event_type, event_filter):
-        """
-        Check if an event with the specified event_type and event_filter exists.
-
-        Parameters:
-        event_type (str): The type of the event.
-        event_filter (str): The filter for the event.
-
-        Returns:
-        bool: True if an event with the specified event_type and event_filter exists, False otherwise.
-        """
+    def find_event(
+        self, event_type: str, event_filter: dict[str, object] | None
+    ) -> StoredEvent | None:
+        """The event with this type and filter, or None: there is one at most."""
         for entry in self._data:
-            _event_type, _event_filter, _active, _qlc_payload = entry
-            if (_event_type == event_type) and (_event_filter == event_filter):
-                return True
-        return False
+            event = StoredEvent(*entry)
+            if (event.event_type, event.event_filter) == (event_type, event_filter):
+                return event
+        return None
+
+    def events(self) -> list[StoredEvent]:
+        return [StoredEvent(*entry) for entry in self._data]
+
+    def event_with_id(self, event_id: str) -> StoredEvent:
+        """Raises NotFound when no event has this id (see event_id_of)."""
+        for event in self.events():
+            if event_id_of(event.event_type, event.event_filter) == event_id:
+                return event
+        raise NotFound("Listener", event_id)
+
+    def save_event(
+        self,
+        event_type: str,
+        event_filter: dict[str, object] | None,
+        active: bool,
+        payload: dict[str, object],
+    ) -> None:
+        """Send payload to QLC+ on each event of this type and filter while
+        active, and store that. It replaces the event they had before."""
+        ensure_writable(self._ledfx)
+        self.create_event(event_type, event_filter, active, payload)
+        self._ledfx.integrations.store_data(self.id)
+
+    def remove_event(
+        self, event_type: str, event_filter: dict[str, object] | None
+    ) -> None:
+        """Delete the event with this type and filter, and store that."""
+        ensure_writable(self._ledfx)
+        self.delete_event(event_type, event_filter)
+        self._ledfx.integrations.store_data(self.id)
 
     def create_event(self, event_type, event_filter, active, qlc_payload):
         """Create or update event listener that sends a qlc payload on a specific event"""
@@ -258,14 +359,15 @@ class QLC(Integration):
                 break
         # If it doesn't already exist, add it as a new entry to data
         else:
-            self.data.append([event_type, event_filter, active, qlc_payload])
+            self._data.append([event_type, event_filter, active, qlc_payload])
         # Finally, subscribe to the ledfx event if the listener is now active
         if active:
             self._add_listener(event_type, event_filter, qlc_payload)
         _LOGGER.info(
-            "QLC+ payload linked to event '%s' with filter %s",
+            "QLC+ payload linked to event '%s' with filter %s, switched %s",
             event_type,
             event_filter,
+            "on" if active else "off",
         )
 
     def delete_event(self, event_type, event_filter):
@@ -297,35 +399,6 @@ class QLC(Integration):
             self.delete_event(event_type, event_filter)
         return bool(events_of_scene)
 
-    def toggle_event(self, event_type, event_filter):
-        """Toggle a payload linked to event on or off"""
-        # Update "active" flag in data
-        for idx, entry in enumerate(self._data):
-            _event_type, _event_filter, _active, _qlc_payload = entry
-            if (_event_type == event_type) and (_event_filter == event_filter):
-                # toggle active flag in data
-                self._data[idx] = [
-                    event_type,
-                    event_filter,
-                    not _active,
-                    _qlc_payload,
-                ]
-                # Enable/disable listener
-                if _active:
-                    self._remove_listener(_event_type, event_filter)
-                else:
-                    # no listener exists, so create it
-                    self._add_listener(event_type, event_filter, _qlc_payload)
-                # log action
-                _LOGGER.info(
-                    "QLC+ payload %s for event '%s' with filter %s",
-                    "disabled" if _active else "enabled",
-                    event_type,
-                    event_filter,
-                )
-                return True  # success
-        return False  # failed to find event_type with this event_filter
-
     def _remove_listener(self, event_type, event_filter):
         """Internal function to remove ledfx events listener if it exists"""
         for idx, entry in enumerate(self._listeners):
@@ -355,75 +428,77 @@ class QLC(Integration):
         # store "listener", a function to remove the listener later if needed
         self._listeners.append((event_type, event_filter, listener))
 
+    async def console_widgets(self) -> list[ConsoleWidget]:
+        """Raises Conflict when it is not connected to QLC+, and NotReady when
+        QLC+ does not send its widgets."""
+        client = self._client
+        if client is None or not client.is_connected():
+            raise Conflict(f"Integration {self.id} is not connected to QLC+")
+        return await self._read_widgets(client)
+
+    async def _read_widgets(self, client: "QLCWebsocketClient") -> list[ConsoleWidget]:
+        """Raises as console_widgets does. QLC+ also sends its widgets while the
+        websocket is not open."""
+        try:
+            pages = await client.read_console()
+        except (NoConsole, aiohttp.ClientError, TimeoutError, RuntimeError) as e:
+            # RuntimeError: its session was closed meanwhile.
+            _LOGGER.warning("QLC+ %s did not send its widgets: %r", self.name, e)
+            raise NotReady("QLC+ did not send its widgets") from e
+        if self._client is not client:
+            raise Conflict(f"Integration {self.id} was disconnected from QLC+")
+        return self._widgets_on(pages)
+
     async def get_widgets(self) -> list[tuple[str, str, str]]:
-        """Returns a list of widgets as tuples: [(ID, Type, Name),...]"""
+        """For v1. Returns a list of widgets as tuples: [(ID, Type, Name),...]. It
+        is empty when QLC+ does not send them."""
         client = self._client
         if client is None:
             return []
-        # QLC+ 5 serves /vc.json with language-neutral type ids; the websocket
-        # API only gives type names translated to the QLC+ UI language.
-        vc = await client.get_vc_json()
-        if self._client is not client:  # disconnected meanwhile
+        try:
+            widgets = await self._read_widgets(client)
+        except (Conflict, NotReady):
             return []
-        widgets = self._widgets_from_vc_json(vc)
-        if widgets is not None:
-            return widgets
-        return await self._query_widgets(client)
+        return [(widget.id, widget.type, widget.caption) for widget in widgets]
 
-    def _widgets_from_vc_json(self, vc: JsonValue) -> list[tuple[str, str, str]] | None:
-        """Widgets from a /vc.json tree, or None if it is not one"""
-        pages = vc.get("pages") if isinstance(vc, dict) else None
-        if not isinstance(pages, list):
-            return None
-        widgets: list[tuple[str, str, str]] = []
-        pending: list[JsonValue] = list(pages)
+    def _widgets_on(self, pages: list[JsonValue]) -> list[ConsoleWidget]:
+        """The widgets that take a value, on pages of the virtual console and
+        in the frames on them."""
+        widgets: list[ConsoleWidget] = []
+        pending = list(pages)
         while pending:
-            widget = pending.pop(0)
-            children = widget.get("children", []) if isinstance(widget, dict) else None
-            if not isinstance(widget, dict) or not isinstance(children, list):
-                _LOGGER.warning("QLC+ %s: unexpected /vc.json layout", self.name)
-                return None
-            pending.extend(children)
-            type_id = widget.get("typeId")
-            widget_id = widget.get("id")
-            if isinstance(type_id, int) and type_id in self._widget_type_ids:
-                if widget_id is None:
-                    _LOGGER.warning("QLC+ %s: unexpected /vc.json layout", self.name)
-                    return None
-                widgets.append(
-                    (
-                        str(widget_id),
-                        self._widget_type_ids[type_id],
-                        str(widget.get("caption", "")),
+            match pending.pop(0):
+                case {"typeId": int() as type_id, "id": int() as widget_id, **rest}:
+                    children = rest.get("children")
+                    if isinstance(children, list):
+                        pending.extend(children)
+                    if type_id in self._widget_type_ids:
+                        widget_type = self._widget_type_ids[type_id]
+                        caption = str(rest.get("caption", ""))
+                        actions = self._actions_of(widget_type, rest.get("actionType"))
+                        widgets.append(
+                            ConsoleWidget(str(widget_id), widget_type, caption, actions)
+                        )
+                case unknown:
+                    _LOGGER.warning(
+                        "QLC+ %s: left out a widget it can't read: %s",
+                        self.name,
+                        unknown,
                     )
-                )
         return widgets
 
-    async def _query_widgets(
-        self, client: "QLCWebsocketClient"
-    ) -> list[tuple[str, str, str]]:
-        """Widgets via the websocket API (QLC+ 4)"""
-        # First get list of widgets (ID, Name)
-        widgets: list[tuple[str, str, str]] = []
-        # query() already strips the "QLC+API|" prefix from responses.
-        response = await client.query("QLC+API|getWidgetsList")
-        widgets_list = response.removeprefix("getWidgetsList|").split("|")
-        # Then get the type for each widget (in individual requests bc QLC api be like that)
-        for widget_id, widget_name in zip(widgets_list[::2], widgets_list[1::2]):
-            if self._client is not client:  # disconnected meanwhile
-                widgets.clear()
-                break
-            response = await client.query(f"QLC+API|getWidgetType|{widget_id}")
-            # QLC+ echoes the id: "getWidgetType|<id>|<type>"
-            widget_type = response.removeprefix("getWidgetType|").removeprefix(
-                f"{widget_id}|"
-            )
-            widget_type = self._widget_type_names.get(widget_type, widget_type)
-            if widget_type in self._widget_types:
-                widgets.append((widget_id, widget_type, widget_name))
-        if self._client is not client:  # disconnected during the last query
-            return []
-        return widgets
+    def _actions_of(
+        self, widget_type: str, button_kind: JsonValue
+    ) -> tuple[WidgetAction, ...]:
+        match widget_type:
+            case "Button" if button_kind == self._flash_button:
+                return ("press", "release")
+            case "Button":
+                return ("press",)
+            case "Audio Triggers":
+                return ("on", "off")
+            case _:
+                return ()
 
     async def _send_payload(self, qlc_payload):
         """Sends payload of {id:value, ...} pairs to QLC"""
@@ -445,154 +520,231 @@ class QLC(Integration):
     async def connect(self):
         self._connect_generation += 1
         generation = self._connect_generation
+        # Switched on twice, it would leave its first connection open.
+        await self._close_connection()
+        check_host_name(self.config.ip_address)
         try:
-            resolved_ip = await look_up(
-                self.config.ip_address, self._ledfx.thread_executor
-            )
+            domain = await self._find_domain()
         except OutputNotReady as e:
             # A host that does not resolve is a config error: report it and
             # stop, rather than staying on "connecting".
             # A newer attempt may have connected meanwhile; leave its status.
             if generation == self._connect_generation:
-                _LOGGER.warning("QLC+ %s: %s", self.name, e)
-                self._status = Status.DISCONNECTED
+                address = self._shown_address()
+                _LOGGER.warning(
+                    "QLC+ %s: the address of %s could not be found", self.name, address
+                )
+                self._give_up(
+                    TroubleCode.UNKNOWN_HOST, e.told or f"No answer from {address}"
+                )
             return
         if generation != self._connect_generation:
             return
-        domain = f"{address_text(resolved_ip)}:{self.config.port}"
-        url = f"http://{domain}/qlcplusWS"
-        if self._client is None:
-            self._client = QLCWebsocketClient(url, domain)
-        self._cancel_connect()
-        self._connect_task = asyncio.create_task(self._client.connect())
+        client = QLCWebsocketClient(domain, self._find_domain, self._connect_failed)
+        self._client = client
+        self._connect_task = asyncio.create_task(client.connect())
         if await self._connect_task and generation == self._connect_generation:
             await super().connect(f"Connected to QLC+ websocket at {domain}")
+            self._connect_task = asyncio.create_task(self._stay_connected(client))
+
+    async def _find_domain(self) -> str:
+        """The address and port of QLC+, for a URL. Raises OutputNotReady."""
+        ip = await look_up(self.config.ip_address, self._ledfx.thread_executor)
+        return f"{address_text(ip)}:{self.config.port}"
+
+    async def _stay_connected(self, client: "QLCWebsocketClient") -> None:
+        """Connect again each time the connection is lost, until cancelled."""
+        try:
+            while True:
+                await client.wait_until_closed()
+                _LOGGER.warning(
+                    "QLC+ %s: the connection was lost. Connecting again in %ss",
+                    self.name,
+                    RETRY_AFTER,
+                )
+                self._show_connected(False)
+                await asyncio.sleep(RETRY_AFTER)
+                if not await client.connect():  # cancelled
+                    return
+                _LOGGER.info("QLC+ %s is connected again", self.name)
+                self._show_connected(True)
+        except Exception:
+            _LOGGER.exception("QLC+ %s does not connect again", self.name)
+            self._give_up(
+                TroubleCode.OTHER, f"LedFx could not connect to {self._shown_address()}"
+            )
+
+    def _connect_failed(self, error: Exception) -> None:
+        """An attempt to connect failed; the client tries again."""
+        address = self._shown_address()
+        match error:
+            case NoConsole():
+                code = TroubleCode.TOO_OLD
+                reason = (
+                    "LedFx needs QLC+ 5.2 or newer, "
+                    f"and {address} did not answer as that does"
+                )
+            case aiohttp.ClientResponseError(status=401):
+                code = TroubleCode.WRONG_LOGIN
+                reason = f"QLC+ at {address} asks for a login, and LedFx can't give one"
+            case OutputNotReady():
+                code = TroubleCode.UNKNOWN_HOST
+                reason = error.told or f"No answer from {address}"
+            case aiohttp.ClientConnectorError() | TimeoutError():
+                code = TroubleCode.NO_ANSWER
+                reason = f"No answer from {address}"
+            case _:
+                code = TroubleCode.NOT_THIS_SERVICE
+                reason = f"{address} did not answer as QLC+ does"
+        self._failed(code, reason)
 
     async def disconnect(self):
         self._connect_generation += 1
-        self._cancel_connect()
-        # Swapped out before the await, so in-flight operations see it gone.
-        client, self._client = self._client, None
-        if client is not None:
-            # Bounded by the websocket close timeout; the session is closed
-            # by the time this returns, so delete and update can't leak it.
-            await client.disconnect()
+        if await self._close_connection():
             await super().disconnect("Disconnected from QLC+ websocket")
         else:
             await super().disconnect()
 
+    async def _close_connection(self) -> bool:
+        """Whether there was one, open or on its way."""
+        if self._connect_task is not None:
+            self._connect_task.cancel()
+            self._connect_task = None
+        # Swapped out before the await, so in-flight operations see it gone.
+        client, self._client = self._client, None
+        if client is None:
+            return False
+        # Bounded by the websocket close timeout; the session is closed
+        # by the time this returns, so delete and update can't leak it.
+        await client.disconnect()
+        return True
+
     async def deactivate(self):
         # The base class fires disconnect() and forgets it, but an update
         # destroys this integration straight after deactivating it.
-        _LOGGER.info("Deactivating %s integration", self.name)
-        self._active = False
-        self._status = Status.DISCONNECTING
+        self._begin_deactivating()
         await self.disconnect()
+
+    @property
+    @override
+    def address(self) -> str | None:
+        return host_for_people(self.config.ip_address)
+
+    @override
+    def release(self) -> None:
+        for _event_type, _event_filter, remove_listener in self._listeners:
+            remove_listener()
+        self._listeners = []
 
     async def on_delete(self):
         await self.disconnect()
 
-    def _cancel_connect(self):
-        if self._connect_task is not None:
-            self._connect_task.cancel()
-            self._connect_task = None
-
 
 class QLCWebsocketClient:
-    def __init__(self, url, domain):
+    def __init__(
+        self,
+        domain: str,
+        find_domain: Callable[[], Awaitable[str]],
+        connect_failed: Callable[[Exception], None],
+    ) -> None:
+        """domain is the address and port to try first. Each later attempt asks
+        find_domain, as a computer can come back with another address.
+        connect_failed hears of each attempt that failed."""
         super().__init__()
         self.websocket = None
-        self.url = url
+        self._find_domain = find_domain
+        self._connect_failed = connect_failed
         self.domain = domain
+        self._domain_was_tried = False
         self.session = aiohttp.ClientSession()
 
+    def is_connected(self) -> bool:
+        return self.websocket is not None and not self.websocket.closed
+
     async def connect(self):
-        """Connect to the WebSocket."""
+        """Connect to the WebSocket, once what answers is a QLC+ that LedFx can
+        work with."""
         while True:
             try:
-                self.websocket = await self.session.ws_connect(self.url)
-                # self.websocket = await self.ws_connect(self.url)
+                if self._domain_was_tried:
+                    self.domain = await self._find_domain()
+                self._domain_was_tried = True
+                await self.read_console()
+                async with asyncio.timeout(WEBSOCKET_OPEN_TIMEOUT):
+                    self.websocket = await self.session.ws_connect(
+                        f"http://{self.domain}/qlcplusWS", heartbeat=HEARTBEAT
+                    )
                 return True
-            except aiohttp.ClientError as e:
+            except (
+                OutputNotReady,
+                NoConsole,
+                aiohttp.ClientError,
+                TimeoutError,
+            ) as e:
+                self._connect_failed(e)
                 _LOGGER.info(
-                    "Connection to %s failed (%s). Retrying in 5s...", self.domain, e
+                    "Connection to %s failed (%r). Retrying in %ss...",
+                    self.domain,
+                    e,
+                    RETRY_AFTER,
                 )
-                await asyncio.sleep(5)
+                await asyncio.sleep(RETRY_AFTER)
             except asyncio.CancelledError:
                 return False
+
+    async def wait_until_closed(self) -> None:
+        """Return once the connection is closed or lost. Until then QLC+ sends
+        each change of a widget, which LedFx has no use for."""
+        websocket = self.websocket
+        if websocket is None:
+            return
+        async for _ in websocket:
+            pass
+        self.websocket = None
 
     async def disconnect(self):
         try:
             if self.websocket is not None:
                 # close() can wait on the transport indefinitely; the session
                 # must be closed either way.
-                async with asyncio.timeout(5):
+                async with asyncio.timeout(WEBSOCKET_CLOSE_TIMEOUT):
                     await self.websocket.close()
         except TimeoutError:
             _LOGGER.warning("Timed out closing the QLC+ websocket at %s", self.domain)
         finally:
             await self.session.close()
 
-    async def begin(self, callback):
-        """Connect and indefinitely read from websocket, returning messages to callback func"""
-        await self.connect()
-        await self.read(callback)
+    async def read_console(self) -> list[JsonValue]:
+        """The pages of QLC+'s virtual console, with every widget on them.
 
-    async def query(self, message):
-        """Send a message, and return the response"""
-        await self.send(message)
-        result = await self.receive()
-        if result is None:
-            return ""
-        return result.removeprefix("QLC+API|")
-
-    async def get_vc_json(self) -> JsonValue:
-        """The Virtual Console as served by QLC+ 5, or None (QLC+ 4 has none)"""
-        try:
-            async with self.session.get(
-                f"http://{self.domain}/vc.json",
-                timeout=aiohttp.ClientTimeout(total=3),
-            ) as response:
-                if response.status != 200:
-                    return None
-                return await response.json(content_type=None)
-        except (aiohttp.ClientError, TimeoutError, RuntimeError, ValueError) as e:
-            _LOGGER.debug("No /vc.json from %s: %s", self.domain, e)
-            return None
+        Raises NoConsole when what answers has none."""
+        async with self.session.get(
+            f"http://{self.domain}/vc.json",
+            timeout=aiohttp.ClientTimeout(total=CONSOLE_TIMEOUT),
+        ) as response:
+            if response.status == 404:
+                raise NoConsole
+            response.raise_for_status()
+            try:
+                console = await response.json(content_type=None)
+            except ValueError:
+                raise NoConsole from None
+        match console:
+            case {"pages": list() as pages}:
+                return pages
+            case _:
+                raise NoConsole
 
     async def send(self, message):
         """Send a message to the WebSocket."""
         if self.websocket is None:
-            _LOGGER.error("Websocket not yet established")
+            _LOGGER.warning("%s not sent: QLC+ is not connected", message)
             return
 
-        await self.websocket.send_str(message)
+        try:
+            await self.websocket.send_str(message)
+        except ConnectionError:  # lost, and wait_until_closed is yet to see it
+            _LOGGER.warning("%s not sent: the connection to QLC+ was lost", message)
+            return
         # Every call to the logger is a performance hit
         _LOGGER.debug("Sent message %s to %s", message, self.domain)
-
-    async def receive(self):
-        """Receive one message from the WebSocket."""
-        if self.websocket is None:
-            _LOGGER.error("Websocket not yet established")
-            return
-
-        return (await self.websocket.receive()).data
-
-    async def read(self, callback: Callable[[aiohttp.WSMessage], None]) -> None:
-        """Read messages from the WebSocket."""
-        websocket = self.websocket
-        if websocket is None:
-            _LOGGER.error("Websocket not yet established")
-            return
-
-        while True:
-            message = await websocket.receive()
-            if message.type == aiohttp.WSMsgType.TEXT:
-                callback(message)
-            elif message.type in (
-                aiohttp.WSMsgType.CLOSE,
-                aiohttp.WSMsgType.CLOSING,
-                aiohttp.WSMsgType.CLOSED,
-                aiohttp.WSMsgType.ERROR,
-            ):
-                break

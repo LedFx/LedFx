@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -78,6 +79,7 @@ async def test_put_readonly_key_is_rejected() -> None:
         "image_cache",
         "debug_asyncio",
         "instance_id",
+        "migration_report",
     ],
 )
 async def test_put_non_permitted_core_key_is_rejected(key: str) -> None:
@@ -117,6 +119,14 @@ async def test_get_includes_runtime_keys() -> None:
     assert "ledfx_presets" in body
 
 
+async def test_get_shows_a_key_with_half_an_emoji() -> None:
+    audio = {"later": {"\ud83d": "\ud83d"}}
+    endpoint, _ = _endpoint({"audio": audio})
+    request = make_mocked_request("GET", "/api/config")
+    body = json.loads((await endpoint.get(request)).text or "")
+    assert body["audio"]["later"] == audio["later"]
+
+
 async def test_post_import_is_lenient_and_replaces() -> None:
     endpoint, ledfx = _endpoint()
     ledfx.config_store.replace = AsyncMock()
@@ -134,8 +144,11 @@ async def test_post_import_is_lenient_and_replaces() -> None:
     ledfx.config_store.quarantine.assert_called()
 
 
-async def test_post_import_migrates_an_e131_multicast_device() -> None:
+async def test_post_import_migrates_an_e131_multicast_device(
+    tmp_path: Path,
+) -> None:
     endpoint, ledfx = _endpoint()
+    ledfx.config_store.config_dir = str(tmp_path)
     ledfx.config_store.replace = AsyncMock()
     device = {
         "id": "strip",

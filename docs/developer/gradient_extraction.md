@@ -142,6 +142,8 @@ palette = quantized.getpalette()[: n_colors * 3]  # RGB triplets
 - Convert to HSV for perceptual operations
 - Sort by frequency (most dominant first)
 
+**Large pictures**: colours are counted on the nearest pixels of a copy of at most 1024 x 1024 pixels in all, in the picture's own shape. That can give other colours than counting every pixel, as good on average. The copy isn't blended, because that makes colours the picture doesn't have.
+
 **Two-pass extraction**:
 1. **Full-image pass** (12 colors): Robust background detection
 2. **Accent pass** (9 colors): With optional accent masking if background detected

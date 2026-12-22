@@ -63,6 +63,14 @@ def sample_animated_gif_bytes():
     return img_bytes.getvalue()
 
 
+def png_of_size(megabytes: int) -> bytes:
+    """An uncompressed PNG of at least this many megabytes."""
+    rows = megabytes * 1024 * 1024 // (1000 * 3) + 1
+    data = io.BytesIO()
+    Image.new("RGB", (1000, rows), "red").save(data, "PNG", compress_level=0)
+    return data.getvalue()
+
+
 class TestAssetsAPIList:
     """Test GET /api/assets - listing assets."""
 
@@ -103,6 +111,41 @@ class TestAssetsAPIUpload:
 
         # Cleanup
         requests.delete(ASSETS_API_URL, params={"path": "test_icon.png"}, timeout=5)
+
+    def test_upload_larger_than_other_requests_may_be(self):
+        """7 MB: over the server's limit on a request, under the 10 MB one."""
+        picture = png_of_size(7)
+        files = {"file": ("large.png", io.BytesIO(picture), "image/png")}
+
+        resp = requests.post(
+            ASSETS_API_URL, files=files, data={"path": "large.png"}, timeout=20
+        )
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "success"
+        stored = requests.get(
+            ASSETS_DOWNLOAD_API_URL, params={"path": "large.png"}, timeout=20
+        )
+        assert stored.content == picture
+
+        # Cleanup
+        requests.delete(ASSETS_API_URL, params={"path": "large.png"}, timeout=5)
+
+    def test_upload_over_the_limit_says_why(self):
+        """The answer has LedFx's own shape, so today's frontend shows it.
+
+        This reason comes only from aiohttp stopping the read at the limit
+        (3.14.0 and newer). An older aiohttp reads the whole upload, and
+        saving it then refuses it with a different reason.
+        """
+        files = {"file": ("huge.png", io.BytesIO(png_of_size(11)), "image/png")}
+
+        resp = requests.post(
+            ASSETS_API_URL, files=files, data={"path": "huge.png"}, timeout=20
+        )
+        assert resp.status_code == 200
+        result = resp.json()
+        assert result["status"] == "failed"
+        assert result["payload"]["reason"] == "File too large (max 10MB)"
 
     def test_upload_invalid_extension(self, sample_png_bytes):
         """Test that invalid file extension is rejected."""

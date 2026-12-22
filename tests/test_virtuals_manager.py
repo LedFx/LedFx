@@ -127,6 +127,38 @@ def test_add_stores_saves_and_fires(ledfx: MagicMock) -> None:
     assert event.virtual_id == "k-che-1"
 
 
+def test_add_with_segments_stores_them(ledfx: MagicMock) -> None:
+    segments = [Segment("strip", 0, 9, True), Segment("matrix", 8, 15, False)]
+    virtual = ledfx.virtuals.add(VirtualConfig(name="Shelf"), segments)
+    assert virtual.pixel_count == 18
+    assert virtual.segments == [["strip", 0, 9, True], ["matrix", 8, 15, False]]
+    assert ledfx.config.virtuals[-1].id == virtual.id
+    assert ledfx.config.virtuals[-1].segments == virtual.segments
+    assert virtual.active is False
+    # An effect fits the new pixels at once.
+    ledfx.virtuals.set_effect(virtual.id, "rainbow", None)
+    assert virtual.active_effect.pixel_count == 18
+
+
+def test_a_virtual_whose_segments_fail_is_not_added(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Something the check does not foresee: no half-made virtual stays."""
+
+    def fail(_virtual: Virtual) -> None:
+        raise RuntimeError("no remap")
+
+    monkeypatch.setattr(Virtual, "_compile_device_remap", fail)
+    ledfx.events.fire_event.reset_mock()
+    before = entry_ids(ledfx)
+    with pytest.raises(RuntimeError, match="no remap"):
+        ledfx.virtuals.add(VirtualConfig(name="Shelf"), [Segment("strip", 0, 9, False)])
+    assert entry_ids(ledfx) == before
+    assert ledfx.virtuals.get(VirtualIdStr("shelf")) is None
+    ledfx.config_store.request_save.assert_not_called()
+    ledfx.events.fire_event.assert_not_called()
+
+
 @pytest.mark.parametrize("name", ["oneshot", "Force Color"])
 def test_add_refuses_a_reserved_id(ledfx: MagicMock, name: str) -> None:
     before = entry_ids(ledfx)
@@ -892,12 +924,6 @@ def test_oneshot_brightness_is_a_fraction(brightness: float) -> None:
     assert info.value.loc == ("body", "brightness")
 
 
-def test_the_colours_collection_still_stores_a_list(ledfx: MagicMock) -> None:
-    """The collection is a load/v1 path: it takes [r, g, b]."""
-    ledfx.colors["listed"] = [1, 2, 3]
-    assert ledfx.config.user_colors["listed"] == "#010203"
-
-
 def test_force_color(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     ledfx.virtuals.force_color(BIRD, "red")
@@ -997,11 +1023,9 @@ def test_copy_effect(ledfx: MagicMock) -> None:
         ledfx.virtuals.copy_effect(BIRD, [VirtualIdStr("ghost")] * 2)
     assert twice.value.ids == ("ghost",)
     assert ledfx.virtuals.get_or_raise(MIRROR).active_effect is None
-    ledfx.virtuals.copy_effect(BIRD, [MIRROR])
+    assert ledfx.virtuals.copy_effect(BIRD, [MIRROR]) == {}
     copied = ledfx.virtuals.get_or_raise(MIRROR).active_effect
     assert copied.type == "rainbow" and copied.config.speed == 3.0
-    with pytest.raises(Conflict, match="No target could run the effect"):
-        ledfx.virtuals.copy_effect(BIRD, [VirtualIdStr("empty")])
 
 
 def test_copy_effect_reaches_each_target(ledfx: MagicMock) -> None:
@@ -1009,7 +1033,9 @@ def test_copy_effect_reaches_each_target(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({"speed": 3.0}))
     ledfx.virtuals.set_effect(MIRROR, "singleColor", cfg({}))
     stale = _effect(ledfx, "mirror")
-    ledfx.virtuals.copy_effect(BIRD, [MIRROR, VirtualIdStr("empty")])
+    empty = VirtualIdStr("empty")
+    not_set = ledfx.virtuals.copy_effect(BIRD, [MIRROR, empty, empty])
+    assert list(not_set) == ["empty"] and "segments" in not_set["empty"]
     copied = _effect(ledfx, "mirror")
     assert copied is not stale
     assert (copied.type, copied.config.as_dict()["speed"]) == ("rainbow", 3.0)
@@ -1171,9 +1197,10 @@ def test_bulk_refusals_leave_nothing_in_the_registry(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     before = set(ledfx.effects)
     ledfx.virtuals.set_effect_all("rainbow", cfg({}), ["empty"])  # no segments
-    with pytest.raises(Conflict):
-        ledfx.virtuals.copy_effect(BIRD, [VirtualIdStr("empty")])
+    ledfx.config_store.request_save.reset_mock()
+    assert list(ledfx.virtuals.copy_effect(BIRD, [VirtualIdStr("empty")])) == ["empty"]
     assert set(ledfx.effects) == before
+    ledfx.config_store.request_save.assert_not_called()  # nothing changed
 
 
 def test_set_effect_all_mixed_outcomes_leave_only_the_running_effects(

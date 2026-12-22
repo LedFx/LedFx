@@ -1,21 +1,24 @@
-"""The log records the log websocket shows (#2183)."""
+"""The log records LedFx shows to its clients (#2183)."""
 
 import asyncio
 import copy
 import logging
+from collections import deque
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from typing_extensions import override
 
-from ledfx.loop_thread import call_on_loop, on_loop_thread
+from ledfx.log_formatter import LogFormatter
+from ledfx.loop_thread import assert_loop_thread, call_on_loop, on_loop_thread
 
 # The log websocket's own module: its records would feed the websocket back.
 _LOG_WEBSOCKET_LOGGER = "ledfx.api.log"
 
 
 class LogQueue(logging.Handler):
-    """A root-logger handler that keeps the latest INFO and higher records
-    in ``queue``, for the log websocket, dropping the oldest record when
-    it is full.
+    """A root-logger handler that keeps the latest INFO and higher records,
+    and gives them and each new one to every reader.
 
     Every thread logs, but an asyncio queue belongs to its loop: a record
     logged off the loop is handed to the loop, which queues it. Once the
@@ -27,8 +30,26 @@ class LogQueue(logging.Handler):
 
     def __init__(self, loop: asyncio.AbstractEventLoop, maxsize: int = 100) -> None:
         super().__init__(level=logging.INFO)
-        self.queue: asyncio.Queue[logging.LogRecord] = asyncio.Queue(maxsize=maxsize)
+        self.setFormatter(LogFormatter())
+        self._maxsize = maxsize
+        self._latest: deque[logging.LogRecord] = deque(maxlen=maxsize)
+        self._readers: set[asyncio.Queue[logging.LogRecord]] = set()
         self._loop = loop
+
+    @contextmanager
+    def reader(self) -> Iterator[asyncio.Queue[logging.LogRecord]]:
+        """A queue with the latest records, which gets each new one while the
+        block runs. Each reader has its own: one that falls behind loses its
+        oldest records, and no other reader's. Loop only."""
+        assert_loop_thread(self._loop)
+        records: asyncio.Queue[logging.LogRecord] = asyncio.Queue(self._maxsize)
+        for record in self._latest:
+            records.put_nowait(record)
+        self._readers.add(records)
+        try:
+            yield records
+        finally:
+            self._readers.remove(records)
 
     def install(self) -> None:
         """Start receiving every record logged in this process."""
@@ -46,9 +67,9 @@ class LogQueue(logging.Handler):
             return
         sendable = self._sendable_copy(record)
         if on_loop_thread(self._loop):
-            self._put_dropping_oldest(sendable)
+            self._give_to_readers(sendable)
         else:
-            call_on_loop(self._loop, self._put_dropping_oldest, sendable)
+            call_on_loop(self._loop, self._give_to_readers, sendable)
 
     def _sendable_copy(self, record: logging.LogRecord) -> logging.LogRecord:
         """A copy of ``record`` with its message formatted and no arguments
@@ -65,8 +86,10 @@ class LogQueue(logging.Handler):
         sendable.stack_info = None
         return sendable
 
-    def _put_dropping_oldest(self, record: logging.LogRecord) -> None:
+    def _give_to_readers(self, record: logging.LogRecord) -> None:
         """Loop only."""
-        if self.queue.full():
-            self.queue.get_nowait()
-        self.queue.put_nowait(record)
+        self._latest.append(record)
+        for records in self._readers:
+            if records.full():
+                records.get_nowait()
+            records.put_nowait(record)

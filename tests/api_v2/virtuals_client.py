@@ -1,5 +1,5 @@
-"""Shared by the virtuals route tests: the core behind v2_client, and a
-typed check of Problem responses."""
+"""Shared by the route tests: the core behind v2_client, what it told its
+listeners, and a typed check of Problem responses."""
 
 from typing import NotRequired, TypedDict
 from unittest.mock import MagicMock
@@ -10,6 +10,7 @@ from aiohttp.test_utils import TestClient
 
 from ledfx.api.v2.core.binding import LEDFX_KEY
 from ledfx.api.v2.core.problem import PROBLEM_MEDIA_TYPE, PROBLEM_PREFIX
+from ledfx.events import Event
 
 Client = TestClient[web.Request, web.Application]
 V = "/api/v2/virtuals"
@@ -22,6 +23,11 @@ class ProblemErrorJson(TypedDict):
     type: str
 
 
+class InUseByJson(TypedDict):
+    kind: str
+    id: str
+
+
 class ProblemJson(TypedDict):
     type: str
     title: str
@@ -29,6 +35,7 @@ class ProblemJson(TypedDict):
     detail: str
     instance: str
     errors: NotRequired[list[ProblemErrorJson]]
+    in_use_by: NotRequired[InUseByJson]
 
 
 class EffectJson(TypedDict):
@@ -52,3 +59,13 @@ async def expect_problem(resp: ClientResponse, status: int, suffix: str) -> Prob
     body: ProblemJson = await resp.json()
     assert body["type"] == PROBLEM_PREFIX + suffix
     return body
+
+
+def told(client: Client) -> list[tuple[object, ...]]:
+    """What the manager told the listeners: resource, id and change."""
+    events = [c.args[0] for c in core_of(client).events.fire_event.call_args_list]
+    return [
+        (event.resource, event.id, event.change)
+        for event in events
+        if event.event_type == Event.RESOURCE_CHANGED
+    ]

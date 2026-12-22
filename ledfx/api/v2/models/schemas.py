@@ -1,0 +1,273 @@
+"""Settings schemas: what a client needs to make a form for a plugin or for a
+section of LedFx's own config.
+
+The schemas are v1's (ledfx/configuration/schema.py exports them for both), but
+for the audio input, which v2 chooses by its id. They describe the stored
+settings, which may hold keys no schema names; v2 requests refuse such keys.
+"""
+
+from typing import Annotated, Literal, Required
+
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, with_config
+from typing_extensions import TypeAliasType, TypedDict
+
+from ledfx.api.v2.models.config import CHANGEABLE
+from ledfx.api.v2.models.plugins import PluginKind
+from ledfx.configuration.fields import secret_fields
+from ledfx.configuration.models import RESTART_FIELDS
+from ledfx.configuration.schema import (
+    CONFIG_SECTIONS,
+    ConfigSection,
+    export_schema,
+    registered,
+)
+from ledfx.devices import Device
+from ledfx.effects import Effect
+from ledfx.errors import NotFound
+from ledfx.integrations import Integration
+
+SchemaKind = Literal[PluginKind, "config"]
+
+# An effect stores in "advanced" whether the UI showed its advanced settings.
+_UI_STATE_KEYS = ("advanced",)
+
+_Scalar = bool | int | float | str | None
+# A list holds no list directly: no default needs it, and a type that is a list of
+# itself makes openapi-typescript's output fail to compile (test_spec_lint.py).
+Json = TypeAliasType(
+    "Json", "_Scalar | dict[str, Json] | list[_Scalar | dict[str, Json]]"
+)
+
+# The JSON Schema keywords LedFx's models export. The keys are JSON Schema's own
+# names, so these can't be classes. A keyword that is missing here is refused when
+# it is exported, not left out of the answer; add it.
+SchemaNode = TypedDict(
+    "SchemaNode",
+    {
+        "title": str,
+        "description": str,
+        "type": Literal[
+            "object", "array", "string", "integer", "number", "boolean", "null"
+        ],
+        "format": Annotated[
+            str, Field(description="How to edit a string: color, gradient or ipv4.")
+        ],
+        "default": Json,
+        "const": Json,
+        "enum": list[Json],
+        "examples": list[Json],
+        "minimum": int | float,
+        "maximum": int | float,
+        "minItems": int,
+        "readOnly": bool,
+        "writeOnly": Annotated[
+            bool,
+            Field(
+                description="A secret, such as a password: v2 takes it, and never "
+                "shows it."
+            ),
+        ],
+        "x-ledfx-enum-source": Annotated[
+            str,
+            Field(
+                description="The value is the id of one of these: audio_devices, "
+                "com_ports, devices, playlists, scenes or virtuals."
+            ),
+        ],
+        "x-ledfx-picture": Annotated[
+            bool,
+            Field(
+                description="The value names a picture, as the src of /images does. "
+                "Empty: none."
+            ),
+        ],
+        "$ref": str,
+        "anyOf": "list[SchemaNode]",
+        "items": "SchemaNode",
+        "propertyNames": "SchemaNode",
+        "additionalProperties": "bool | SchemaNode",
+        "properties": "dict[str, SchemaNode]",
+        "required": list[str],
+    },
+    total=False,
+)
+
+ObjectSchema = TypedDict(
+    "ObjectSchema",
+    {
+        "$schema": Required[str],
+        "title": Required[str],
+        "description": str,
+        "type": Required[Literal["object"]],
+        "properties": Required[
+            Annotated[
+                dict[str, SchemaNode],
+                Field(description="The settings, in the order a form shows them."),
+            ]
+        ],
+        "required": list[str],
+        "additionalProperties": bool,
+        "$defs": dict[str, SchemaNode],
+    },
+    total=False,
+)
+for _keywords in (SchemaNode, ObjectSchema):
+    with_config(ConfigDict(extra="forbid"))(_keywords)
+_OBJECT_SCHEMA = TypeAdapter(ObjectSchema)
+
+
+def _schema_of(model: type[BaseModel]) -> ObjectSchema:
+    return _OBJECT_SCHEMA.validate_python(export_schema(model, api="v2"))
+
+
+class _SettingsSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    json_schema: ObjectSchema = Field(
+        alias="schema", description="The settings, as JSON Schema (draft 2020-12)."
+    )
+
+
+_SecretSettings = Annotated[
+    list[str],
+    Field(
+        description="Settings that hold a password or token. Answers leave them "
+        "out, and name in secrets_set those that have a value. One that the schema "
+        "doesn't have is one LedFx gets from the device."
+    ),
+]
+
+
+class EffectSchema(_SettingsSchema):
+    kind: Literal["effect"]
+    type: str
+    name: str
+    category: str
+    uses_melbank_range: bool = Field(
+        description="Whether the virtual's frequency_min and frequency_max matter."
+    )
+    uses_rows: bool = Field(
+        description="Whether the effect draws on the virtual's rows, so is made for "
+        "a matrix."
+    )
+    advanced: list[str] = Field(
+        description="Settings to show only on request. Ignore a name the effect "
+        "doesn't have."
+    )
+    hidden: list[str] = Field(
+        description="Settings not to show, even when advanced names them too. "
+        "Ignore a name the effect doesn't have."
+    )
+
+    @classmethod
+    def of(cls, type_id: str, effect: type[Effect]) -> "EffectSchema":
+        return cls(
+            kind="effect",
+            type=type_id,
+            name=effect.NAME,
+            category=effect.CATEGORY,
+            uses_melbank_range=effect.USES_MELBANK_RANGE,
+            uses_rows=effect.USES_ROWS,
+            advanced=list(effect.ADVANCED_KEYS),
+            hidden=[*(effect.HIDDEN_KEYS or ()), *_UI_STATE_KEYS],
+            schema=_schema_of(effect.config_model()),
+        )
+
+
+class DeviceSchema(_SettingsSchema):
+    kind: Literal["device"]
+    type: str
+    name: str
+    secret: _SecretSettings
+
+    @classmethod
+    def of(cls, type_id: str, device: type[Device]) -> "DeviceSchema":
+        return cls(
+            kind="device",
+            type=type_id,
+            name=device.NAME or type_id,
+            secret=sorted(secret_fields(device.config_model())),
+            schema=_schema_of(device.config_model()),
+        )
+
+
+class IntegrationSchema(_SettingsSchema):
+    kind: Literal["integration"]
+    type: str
+    name: str
+    description: str
+    beta: bool
+    secret: _SecretSettings
+
+    @classmethod
+    def of(cls, type_id: str, integration: type[Integration]) -> "IntegrationSchema":
+        return cls(
+            kind="integration",
+            type=type_id,
+            name=integration.NAME,
+            description=integration.DESCRIPTION,
+            beta=integration.beta,
+            secret=sorted(secret_fields(integration.config_model())),
+            schema=_schema_of(integration.config_model()),
+        )
+
+
+class ConfigSchema(_SettingsSchema):
+    kind: Literal["config"]
+    type: ConfigSection
+    changeable: list[str] = Field(description="Settings that PATCH /config takes.")
+    restart: list[str] = Field(
+        description="Settings that need a restart of LedFx to take effect."
+    )
+
+    @classmethod
+    def of(cls, section: ConfigSection, model: type[BaseModel]) -> "ConfigSchema":
+        restart: list[str] = []
+        if section == "core":
+            restart = sorted(RESTART_FIELDS)
+        elif section in RESTART_FIELDS:  # core has it as one setting
+            restart = list(model.model_fields)
+        return cls(
+            kind="config",
+            type=section,
+            changeable=sorted(CHANGEABLE[section]),
+            restart=restart,
+            schema=_schema_of(model),
+        )
+
+
+SettingsSchema = Annotated[
+    EffectSchema | DeviceSchema | IntegrationSchema | ConfigSchema,
+    Field(discriminator="kind"),
+]
+
+
+def schemas_of(kind: SchemaKind) -> list[SettingsSchema]:
+    """The schemas of one kind, sorted by type (config: in v1's order)."""
+    match kind:
+        case "effect":
+            return [EffectSchema.of(t, e) for t, e in registered(Effect).items()]
+        case "device":
+            return [DeviceSchema.of(t, d) for t, d in registered(Device).items()]
+        case "integration":
+            return [
+                IntegrationSchema.of(t, i) for t, i in registered(Integration).items()
+            ]
+        case "config":
+            return [ConfigSchema.of(s, m) for s, m in CONFIG_SECTIONS.items()]
+
+
+def all_schemas() -> list[SettingsSchema]:
+    return [
+        *schemas_of("effect"),
+        *schemas_of("device"),
+        *schemas_of("integration"),
+        *schemas_of("config"),
+    ]
+
+
+def get_schema_or_raise(kind: SchemaKind, type_id: str) -> SettingsSchema:
+    for schema in schemas_of(kind):
+        if schema.type == type_id:
+            return schema
+    raise NotFound("Schema", f"{kind}/{type_id}")

@@ -1,0 +1,103 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=flag.png&size=32",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x16, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=flag.png&size=32",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x16, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=flag.png&size=32&force_refresh=yes",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x16, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=flag.png&size=32&force_refresh=TRUE",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 24x32, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=flag.png&size=32",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 24x32, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "flag.png",
+        "size": 32
+      }
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 24x32, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "flag.png",
+        "size": 32,
+        "force_refresh": false
+      }
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 24x32, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/thumbnail",
+      {
+        "path": "flag.png",
+        "size": 32,
+        "force_refresh": true
+      }
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 32x16, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=flag.png&size=32",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 24x32, frames: 1"
+  }
+]

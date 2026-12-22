@@ -1,3 +1,4 @@
+import atexit
 import logging
 from typing import Annotated, Literal
 
@@ -58,6 +59,13 @@ def rgbw_colour(colour: NDArray[np.generic]) -> int:
     )
 
 
+def begin_strip(strip: "PixelStrip") -> None:
+    """Begin the strip, and have it freed at exit once it has begun.
+    Blocks: run it off the loop."""
+    strip.begin()
+    atexit.register(strip._cleanup)
+
+
 def free_strip(strip: "PixelStrip") -> None:
     """Free a begun strip's DMA channel and its memory now, rather than
     at exit.
@@ -66,8 +74,8 @@ def free_strip(strip: "PixelStrip") -> None:
     5.0.0 (the locked version), PixelStrip registers its private _cleanup
     to run at exit, and it is called here. Only for a strip that began:
     after a failed ws2811_init, ws2811_fini dereferences NULL on every
-    path. This is the only call to it; check it again when the library
-    is upgraded."""
+    path. Check this call, and _connect's use of _cleanup, again when the
+    library is upgraded."""
     strip._cleanup()
 
 
@@ -94,7 +102,9 @@ class Ws281xOutput:
         except RuntimeError as error:
             # ws2811_render failed: the supervisor frees the strip and
             # begins a new one, with backoff.
-            raise OutputLost(str(error)) from error
+            raise OutputLost(
+                str(error), told="The LED strip stopped taking frames"
+            ) from error
 
     def close(self) -> None:
         """Free the strip's DMA channel, so the next strip can begin."""
@@ -103,6 +113,10 @@ class Ws281xOutput:
 
 class RPI_WS281X(Device[Ws281xOutput]):
     """RPi WS281X/SK6812 device support"""
+
+    NAME = "Raspberry Pi (WS281x)"
+    # show() waits until the strip has its frame.
+    SENDS_CAN_WAIT = True
 
     class Config(Device.Config):
         pixel_count: Annotated[int, OutputSetting()] = Field(
@@ -139,7 +153,8 @@ class RPI_WS281X(Device[Ws281xOutput]):
         the old strip has freed the DMA channel before this begins."""
         if not rpi_supported:
             raise OutputUnsupported(
-                "Unable to load ws281x module - are you on a Raspberry Pi?"
+                "Unable to load ws281x module - are you on a Raspberry Pi?",
+                told="The library for LED strips did not load. It needs a Raspberry Pi",
             )
         white_mode = self.config.white_mode or "None"
         rgbw = white_mode != "None"
@@ -157,15 +172,22 @@ class RPI_WS281X(Device[Ws281xOutput]):
             1 if self.config.gpio_pin == 13 else 0,
             strip_type,
         )
+        # The library has registered it to be freed at exit, which crashes
+        # Python if it never begins: begin_strip registers it again.
+        atexit.unregister(strip._cleanup)
         try:
-            await self._run_blocking(strip.begin)
+            await self._run_blocking(begin_strip, strip)
         except RuntimeError as error:
             # ws2811_init failed: no root, a pin the board cannot drive,
             # the onboard audio holding the PWM, or not a Raspberry Pi it
             # knows. None clears by retrying. The strip is not freed:
             # after a failed begin, freeing dereferences NULL on every
-            # path (free_strip). Some paths leak the device struct and
-            # the mailbox fd, once per config, as nothing can free them.
-            raise OutputUnsupported(str(error)) from error
+            # path (free_strip). Some paths leak the device struct and the
+            # mailbox fd, once per config, as nothing can free them.
+            raise OutputUnsupported(
+                str(error),
+                told="The LED strip could not be started. LedFx needs to run as "
+                "root, on a pin that nothing else uses",
+            ) from error
         output_mode = OutputMode(self.config.color_order, white_mode)
         return Ws281xOutput(strip, output_mode, rgbw)

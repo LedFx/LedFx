@@ -154,6 +154,18 @@ def test_runtime_audio_hook_sees_the_coerced_int(
     assert results == [None, 1, 4, 4, 99, 1, 1, 1]
 
 
+@pytest.mark.parametrize("short", ["#ABC", "#abc", "#AbC"])
+def test_a_short_hex_colour_doubles_each_digit(short: str) -> None:
+    """As in CSS: #abc is #aabbcc."""
+    from ledfx.color import coerce_color, get_color_at_position, validate_color
+
+    assert coerce_color(short) == "#aabbcc"
+    assert validate_color(short) == "#aabbcc"
+    gradient = f"linear-gradient(90deg, {short} 0%, #fff 100%)"
+    assert get_color_at_position(gradient, 0.0) == "#aabbcc"
+    assert get_color_at_position(gradient, 1.0) == "#ffffff"
+
+
 def test_validate_color_takes_only_a_string() -> None:
     from ledfx.color import coerce_color, validate_color
 
@@ -200,12 +212,17 @@ def test_a_stored_out_of_range_list_colour_is_dropped_with_a_record() -> None:
     dropped: list[str] = []
     config = lenient_validate(
         LedFxConfig,
-        {"user_colors": {"ok": "#010203", "wide": [1, 2, 300]}},
+        {
+            "user_colors": {
+                "ok": {"name": "Ok", "value": "#010203"},
+                "wide": {"name": "Wide", "value": [1, 2, 300]},
+            }
+        },
         "",
         lambda path, _value, _errors: dropped.append(path),
     )
     assert config is not None
-    assert config.user_colors == {"ok": "#010203"}
+    assert list(config.user_colors) == ["ok"]
     assert dropped == ["user_colors.wide"]
     with pytest.raises(ValidationError, match="channels must be integers"):
         Sample.model_validate({"color": [1, 2, 300]})

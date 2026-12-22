@@ -17,6 +17,7 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
     ADVANCED_KEYS = AudioReactiveEffect.ADVANCED_KEYS + [
         "count",
         "gradient_roll",
+        "gradient_roll_bass",
         "modulation_speed",
         "modulate",
         "modulation_effect",
@@ -75,33 +76,33 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
             parse_color(self.config.color_scan), dtype=float
         )
         self.color_scan = self.color_scan_cache
-        self.set_values()
+        if self._virtual is not None:  # else on_activate does, with the pixel count
+            self.set_values()
         self.color_intensity = self.config.color_intensity
         self.use_grad = self.config.use_grad
         self.multiplier = self.config.multiplier
 
     def set_values(self):
-        if hasattr(self, "pixels"):  # protect against calling too early
-            self.block = self.pixel_count / self.config.count
-            self.step_per_sec = self.pixel_count / 100.0 * self.config.speed
+        self.block = self.pixel_count / self.config.count
+        self.step_per_sec = self.pixel_count / 100.0 * self.config.speed
 
-            self.scan_width_pixels = int(
-                max(1, int(self.block / 100.0 * self.config.scan_width))
+        self.scan_width_pixels = int(
+            max(1, int(self.block / 100.0 * self.config.scan_width))
+        )
+
+        self.bounce = self.config.bounce
+        self.full_grad = self.config.full_grad
+        self.blocks = []
+
+        for idx in range(self.config.count):
+            # a block is start, mid, end index
+            self.blocks.append(
+                [
+                    int(self.block * idx),
+                    int(self.block * idx + self.scan_width_pixels),
+                    int(self.block * idx + self.block),
+                ]
             )
-
-            self.bounce = self.config.bounce
-            self.full_grad = self.config.full_grad
-            self.blocks = []
-
-            for idx in range(self.config.count):
-                # a block is start, mid, end index
-                self.blocks.append(
-                    [
-                        int(self.block * idx),
-                        int(self.block * idx + self.scan_width_pixels),
-                        int(self.block * idx + self.block),
-                    ]
-                )
 
     def audio_data_updated(self, data):
         self.power = getattr(data, self.power_func)() * 2

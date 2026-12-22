@@ -8,11 +8,13 @@ import pytest
 from pydantic import BaseModel
 
 from ledfx.api.v2.core.partial import PatchValidationError
-from ledfx.api.v2.models.virtuals import checked_config, effect_variant
+from ledfx.api.v2.models.plugins import checked_config, registered_variant
 from ledfx.api.v2.routes import virtual_effect
+from ledfx.color import LEDFX_COLOR_IDS, LEDFX_GRADIENT_IDS
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import EffectEntry, Segment
 from ledfx.configuration.plugin import PluginConfig
+from ledfx.venues import VenueManager
 from tests.api_v2.virtuals_client import (
     BIRD,
     Client,
@@ -28,6 +30,7 @@ from tests.test_utilities.virtuals_core import (
 )
 
 EFFECT = f"{BIRD}/effect"
+DAWN = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
 
 
 @pytest.fixture
@@ -170,6 +173,21 @@ async def test_patch_checks_against_the_running_type(
     core.config_store.request_save.assert_not_called()
 
 
+async def test_a_stored_text_with_half_an_emoji_does_not_block_a_patch(
+    v2_client: Client,
+) -> None:
+    text = "Party \ud83d"
+    core_of(v2_client).virtuals.set_effect(
+        VirtualIdStr("dj bird"),
+        "texter2d",
+        PluginConfig.model_validate({"text": text}),
+    )
+    resp = await v2_client.patch(EFFECT, json={"config": {"brightness": 0.5}})
+    assert resp.status == 200, await resp.text()
+    config = (await resp.json())["config"]
+    assert (config["brightness"], config["text"]) == (0.5, text)
+
+
 async def test_a_stored_setting_beyond_the_bounds_does_not_block_a_patch(
     v2_client: Client,
 ) -> None:
@@ -202,27 +220,100 @@ async def test_patch_on_an_effect_swapped_after_the_check_is_a_conflict(
     the patch, checked against rainbow, must not reach singleColor."""
     await _put(v2_client, {"type": "rainbow"})
     core = core_of(v2_client)
-    check = virtual_effect.checked_config
+    check = virtual_effect.checked_change
 
     def swap_then_check(
         variant: type[BaseModel],
-        config: Mapping[str, object],
+        stored: PluginConfig,
         sent: Mapping[str, object],
     ) -> dict[str, object]:
         core.virtuals.set_effect(VirtualIdStr("dj bird"), "singleColor", None)
-        return check(variant, config, sent)
+        return check(variant, stored, sent)
 
-    monkeypatch.setattr(virtual_effect, "checked_config", swap_then_check)
+    monkeypatch.setattr(virtual_effect, "checked_change", swap_then_check)
     resp = await v2_client.patch(EFFECT, json={"config": {"speed": 3.0}})
     body = await expect_problem(resp, 409, "conflict")
     assert body["detail"] == "Virtual dj bird runs singleColor, not rainbow"
 
 
 def test_a_stored_setting_of_the_wrong_type_is_a_409() -> None:
-    variant = effect_variant("rainbow")
+    variant = registered_variant("effect", "rainbow")
     with pytest.raises(PatchValidationError) as info:
         checked_config(variant, {"speed": "x", "brightness": 0.5}, {"brightness": 0.5})
     assert (info.value.status, info.value.stored_field) == (409, "config.speed")
+
+
+async def test_patch_for_the_running_type_changes_it(v2_client: Client) -> None:
+    await _put(v2_client, {"type": "rainbow"})
+    resp = await v2_client.patch(
+        EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
+    )
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["config"]["speed"] == 3.0
+
+
+async def test_patch_for_another_type_changes_nothing(v2_client: Client) -> None:
+    """A client that edits the effect it last read learns that another one runs
+    now, also when its settings would not fit that one."""
+    await _put(v2_client, {"type": "rainbow"})
+    core = core_of(v2_client)
+    saved = core.config.model_dump()
+    core.config_store.request_save.reset_mock()
+    resp = await v2_client.patch(
+        EFFECT, json={"type": "singleColor", "config": {"color": "#ff0000"}}
+    )
+    body = await expect_problem(resp, 409, "conflict")
+    assert body["detail"] == "Virtual dj bird runs rainbow, not singleColor"
+    assert core.config.model_dump() == saved
+    core.config_store.request_save.assert_not_called()
+
+
+async def test_patch_for_a_type_while_none_runs_is_a_conflict(
+    v2_client: Client,
+) -> None:
+    resp = await v2_client.patch(
+        EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
+    )
+    body = await expect_problem(resp, 409, "conflict")
+    assert body["detail"] == "Virtual dj bird has no active effect"
+
+
+async def test_patch_for_a_type_means_the_temporary_effect_while_it_runs(
+    v2_client: Client,
+) -> None:
+    """The temporary effect is the one a PATCH changes, not the one its end
+    brings back."""
+    await _put(v2_client, {"type": "rainbow"})
+    await _put(v2_client, {"type": "singleColor", "fallback_s": 60})
+    lasting = await v2_client.patch(
+        EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
+    )
+    await expect_problem(lasting, 409, "conflict")
+    temporary = await v2_client.patch(
+        EFFECT, json={"type": "singleColor", "config": {"color": "blue"}}
+    )
+    assert temporary.status == 200, await temporary.text()
+    assert (await temporary.json())["config"]["color"] == "#0000ff"
+
+
+async def test_patch_for_a_type_means_the_effect_under_a_pad(
+    v2_client: Client,
+) -> None:
+    """A pad gives the effect its colour; the effect runs on."""
+    await _put(v2_client, {"type": "rainbow"})
+    core = core_of(v2_client)
+    core.venues = VenueManager(core)
+    core.venues.create("Stage", rows=1, cols=1)
+    core.venues.add_virtual("stage", VirtualIdStr("dj bird"))
+    core.venues.activate_override("stage", 0)
+    resp = await v2_client.patch(
+        EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
+    )
+    assert resp.status == 200, await resp.text()
+    other = await v2_client.patch(
+        EFFECT, json={"type": "singleColor", "config": {"color": "blue"}}
+    )
+    await expect_problem(other, 409, "conflict")
 
 
 async def test_patch_without_an_effect_is_a_conflict(v2_client: Client) -> None:
@@ -310,6 +401,22 @@ async def test_fallback(v2_client: Client) -> None:
     await expect_problem(await v2_client.post(f"{V}/nope/fallback"), 404, "not-found")
 
 
+async def test_fallback_runs_the_virtual_again_that_the_effect_paused(
+    v2_client: Client,
+) -> None:
+    await _put(v2_client, {"type": "rainbow"})
+    resp = await v2_client.put(
+        f"{V}/mirror/effect", json={"type": "singleColor", "fallback_s": 60}
+    )
+    assert resp.status == 200, await resp.text()
+    assert (await (await v2_client.get(BIRD)).json())["active"] is False
+
+    assert (await v2_client.post(f"{V}/mirror/fallback")).status == 204
+
+    assert (await (await v2_client.get(BIRD)).json())["active"] is True
+    assert (await (await v2_client.get(f"{V}/mirror")).json())["active"] is False
+
+
 async def test_safe_mode_refuses_changes_but_serves_reads(v2_client: Client) -> None:
     await _put(v2_client, {"type": "rainbow"})
     core = core_of(v2_client)
@@ -394,6 +501,17 @@ async def test_a_patch_leaves_a_stored_reference_to_nothing_alone(
     assert body["errors"][0]["loc"] == ["body", "config", "mask"]
 
 
+async def test_a_patch_is_checked_with_the_stored_settings(v2_client: Client) -> None:
+    virtuals = core_of(v2_client).virtuals
+    bird = virtuals.set_effect(VirtualIdStr("dj bird"), "rainbow", PluginConfig())
+    effect = bird.active_effect
+    # No config can store a number here, so only this check can meet it.
+    effect._stored_config = effect.config.model_copy(update={"background_color": 5})
+    resp = await v2_client.patch(f"{BIRD}/effect", json={"config": {"brightness": 0.5}})
+    body = await expect_problem(resp, 409, "conflict")
+    assert "background_color" in body["detail"]
+
+
 async def test_put_takes_a_setting_naming_a_live_virtual(v2_client: Client) -> None:
     resp = await v2_client.put(
         f"{V}/matrix/effect", json={"type": "blender", "config": {"mask": "dj bird"}}
@@ -401,3 +519,43 @@ async def test_put_takes_a_setting_naming_a_live_virtual(v2_client: Client) -> N
     assert resp.status == 200, await resp.text()
     body = await resp.json()
     assert body["config"]["mask"] == "dj bird"
+
+
+async def test_a_setting_can_be_the_id_of_a_saved_gradient(v2_client: Client) -> None:
+    """The answer holds the id, so a client knows what the light follows."""
+    core = core_of(v2_client)
+    dawn = core.palette.gradients.create("Dawn", DAWN)
+    body = await _put(v2_client, {"type": "gradient", "config": {"gradient": dawn.id}})
+    assert body["config"]["gradient"] == dawn.id
+    # Another setting is changed, and the id stays.
+    resp = await v2_client.patch(EFFECT, json={"config": {"brightness": 0.5}})
+    assert (await resp.json())["config"]["gradient"] == dawn.id
+    virtual = core.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    assert virtual.active_effect.config.gradient == DAWN
+
+
+async def test_a_built_in_gradients_name_is_answered_as_its_id(
+    v2_client: Client,
+) -> None:
+    config = {"gradient": "Dancefloor"}
+    body = await _put(v2_client, {"type": "gradient", "config": config})
+    assert body["config"]["gradient"] == LEDFX_GRADIENT_IDS["Dancefloor"]
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [
+        ("gradient", "grd_zzzzzzzzzz"),  # no such entry
+        ("gradient", LEDFX_COLOR_IDS["red"]),  # a colour
+        ("background_color", "col_zzzzzzzzzz"),
+        ("background_color", LEDFX_GRADIENT_IDS["Dancefloor"]),
+    ],
+)
+async def test_an_id_that_fits_no_entry_is_refused(
+    v2_client: Client, setting: str, value: str
+) -> None:
+    resp = await v2_client.put(
+        EFFECT, json={"type": "gradient", "config": {setting: value}}
+    )
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "config", setting]

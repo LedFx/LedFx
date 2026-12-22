@@ -1,0 +1,153 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/assets",
+      {
+        "form": {
+          "path": "icons/flag.png",
+          "file": "flag.png"
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: icons/flag.png\"}, \"data\": {\"path\": \"icons/flag.png\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=icons/flag.png",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 60x30, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=builtin://skull.gif",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/gif",
+    "picture": "GIF 128x171, frames: 36 of 100 ms, loop: 0"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=builtin://pixelart/dj_bird.gif",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/gif",
+    "picture": "GIF 320x320, frames: 22 of 250 ms, loop: 0"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=https://images.example.com/flag.png",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 60x30, frames: 1"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/download",
+      {
+        "path": "icons/flag.png"
+      }
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 60x30, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required query parameter \\\"path\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=gone.png",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Asset not found: gone.png\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=icons",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Not a file: icons\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=builtin://gone.gif",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Built-in asset not found: gone.gif\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=../config.json",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Path escapes assets directory (path traversal blocked)\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=https://images.example.com/gone.png",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to download or validate URL: https://images.example.com/gone.png\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/download",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required string attribute \\\"path\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/download",
+      {
+        "path": 5
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Required string attribute \\\"path\\\" was not provided\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/assets/download",
+      {
+        "raw": "{not json"
+      }
+    ],
+    "status": 400,
+    "body": "{\"status\": \"failed\", \"reason\": \"JSON decoding failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Request body is not valid JSON\"}}"
+  }
+]

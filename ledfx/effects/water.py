@@ -78,14 +78,11 @@ class Water(AudioReactiveEffect, HSVEffect):
 
     def deactivate(self):
         empty_queue(self.drops_queue)
-        self.drops_queue = None
         return super().deactivate()
 
     def audio_data_updated(self, data):
         # Just bail out with uselessly-small pixel counts.
         if self.pixel_count < 5:
-            return
-        if self.drops_queue is None:
             return
 
         intensities = np.fromiter((i.max() ** 2 for i in self.melbank_thirds()), float)
@@ -130,7 +127,7 @@ class Water(AudioReactiveEffect, HSVEffect):
             self._cur_buffer = 1 - self._cur_buffer
             self._do_ripple(self._buffer, self._cur_buffer, self._damp_factor)
 
-        # Create new drops if any (drops_queue is never None during active render)
+        # Create new drops if any
         while not self.drops_queue.empty():
             drop_pos, drop_height = self.drops_queue.get()
             self._create_drop(drop_pos, drop_height)

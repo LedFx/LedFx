@@ -1,27 +1,46 @@
 """Unit tests for the Now Playing Service (Phase 1 + Phase 3 events + Phase 5 artwork + Phase 6 gradient application + Phase 7 configuration)."""
 
+import asyncio
+import errno
 import io
+import ipaddress
 import os
 import time
+from pathlib import Path
+from typing import cast
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 import pytest
 from PIL import Image
 from pydantic import ValidationError
 
+from ledfx.assets import Assets
 from ledfx.configuration.fields import VirtualIdStr
-from ledfx.configuration.models import Preset
+from ledfx.configuration.models import GlobalEffectUpdate, Preset
 from ledfx.configuration.plugin import PluginConfig
+from ledfx.core import LedFxCore
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.audio import AudioInputSource
-from ledfx.events import EffectSetEvent, EffectUpdatedEvent, Event, Events
+from ledfx.effects.gradient import GradientEffect
+from ledfx.errors import Invalid
+from ledfx.events import (
+    EffectSetEvent,
+    EffectUpdatedEvent,
+    Event,
+    Events,
+    Resource,
+    ResourceChangedEvent,
+)
 from ledfx.nowplaying.models import (
     ArtworkReference,
     NowPlayingState,
     TrackMetadata,
 )
 from ledfx.nowplaying.service import NowPlayingService
+from ledfx.utilities import security_utils
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.slow_server import HEADERS, slow_server
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 
 
@@ -40,11 +59,13 @@ class _DummyLedFx:
 
     def __init__(self, config_dir=None):
         fake = fake_ledfx()
+        self.loop = fake.loop
         self.config = fake.config
         self.config_store = fake.config_store
         self.audio_service = fake.audio_service
         self.events = _DummyEvents()
         self.config_dir = config_dir
+        self.assets = Assets(cast(LedFxCore, self))
 
 
 def _make_test_png(width=4, height=4):
@@ -313,6 +334,182 @@ class TestNowPlayingServiceSetArtworkUrl:
 
 
 class TestNowPlayingServiceSetArtworkBytes:
+    @pytest.mark.parametrize("deleted", [True, False])
+    @pytest.mark.parametrize("url", ["a", "b"])
+    def test_same_bytes_restore_edited_asset(
+        self, service, ledfx, deleted: bool, url: str
+    ) -> None:
+        service.set_metadata("sendspin", TrackMetadata(source_id="sendspin"))
+        data = _make_test_png()
+        assert service.set_artwork_bytes("sendspin", data, "image/png", url="a")
+        path = Path(service.get_current().artwork.cache_key)
+        if deleted:
+            path.unlink()
+        else:
+            path.write_bytes(b"x" * len(data))
+        ledfx.events.fired.clear()
+        assert service.set_artwork_bytes("sendspin", data, "image/png", url=url) == (
+            url != "a"
+        )
+        assert path.read_bytes() == data
+        assert service.get_current().artwork.url == url
+        if url == "a":  # the same cover: only its image file changed
+            [event] = ledfx.events.fired
+            assert (event.resource, event.id) == (
+                Resource.ASSET,
+                "now_playing/now_playing.png",
+            )
+
+    def test_a_cover_server_that_drips_does_not_hold_the_next_cover(
+        self,
+        service: NowPlayingService,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        # 127.0.0.1 stands in for a server on the network.
+        blocked = [ipaddress.ip_network("192.0.2.0/24")]
+        monkeypatch.setattr(security_utils, "ALWAYS_BLOCKED_IP_NETWORKS", blocked)
+        monkeypatch.setattr("ledfx.nowplaying.service.ARTWORK_DOWNLOAD_SECONDS", 0.3)
+        started = time.monotonic()
+
+        with slow_server(HEADERS + b"x", drip=b"x") as port:
+            image = service._download_image(f"http://127.0.0.1:{port}/a.png")
+
+        assert image == (None, None)
+        assert time.monotonic() - started < 3
+        assert "Not done within 0.3 s" in caplog.text
+
+    @pytest.mark.parametrize(
+        ("active", "early", "published"),
+        [
+            ("sendspin", "mpris", False),
+            ("mpris", "smtc", False),
+            ("mpris", "sendspin", True),
+        ],
+    )
+    def test_an_early_cover_takes_over_only_from_a_lesser_source(
+        self, service: NowPlayingService, active: str, early: str, published: bool
+    ) -> None:
+        service.set_metadata(active, TrackMetadata(source_id=active, title="A"))
+        prepared = service.prepare_artwork(early, _make_test_png(), "image/png")
+        assert prepared is not None
+
+        assert service.publish_artwork(prepared, activate=True) is published
+
+        state = service.get_current()
+        assert state.active_source_id == (early if published else active)
+        assert (state.artwork is not None) == published
+
+    def test_a_start_removes_what_a_killed_ledfx_left(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        service.set_metadata("sendspin", TrackMetadata(source_id="sendspin"))
+        assert service.set_artwork_bytes("sendspin", _make_test_png(), "image/png")
+        artwork = service.get_current().artwork
+        assert artwork is not None and artwork.cache_key
+        cover = Path(artwork.cache_key)
+        prepared = service.prepare_artwork("sendspin", _make_test_jpeg(), "image/jpeg")
+        assert prepared is not None and prepared.staged  # nothing discards it
+        assert Path(prepared.staged.private_path) in cover.parent.iterdir()
+
+        NowPlayingService(ledfx)
+
+        assert list(cover.parent.iterdir()) == [cover]
+
+    @pytest.mark.parametrize("fail_rename", [False, True])
+    def test_assets_on_separate_mount(
+        self, service: NowPlayingService, fail_rename: bool
+    ) -> None:
+        """Publishing is a rename within the assets, wherever they are mounted."""
+        service.set_metadata("sendspin", TrackMetadata(source_id="sendspin"))
+        data = _make_test_png()
+        prepared = service.prepare_artwork("sendspin", data, "image/png")
+        assert prepared is not None and prepared.reference.cache_key
+        destination = Path(prepared.reference.cache_key)
+        destination.write_bytes(b"old")
+        replace = os.replace
+
+        def cross_mount(source: str, target: str) -> None:
+            if Path(source).parent != destination.parent:
+                raise OSError(errno.EXDEV, "cross-device link")
+            assert destination.read_bytes() == b"old"
+            if fail_rename:
+                raise OSError(errno.ENOSPC, "disk full")
+            replace(source, target)
+
+        with patch("os.replace", cross_mount):
+            assert service.publish_artwork(prepared) is not fail_rename
+        assert destination.read_bytes() == (b"old" if fail_rename else data)
+        assert list(destination.parent.iterdir()) == [destination]
+        assert (service.get_current().artwork is None) == fail_rename
+
+    def test_only_published_art_is_visible_and_invalidates_thumbnails(
+        self, service, ledfx
+    ):
+        from ledfx.assets import list_assets
+
+        service.set_metadata("sendspin", TrackMetadata(source_id="sendspin", title="A"))
+        data = _make_test_png()
+        with patch("ledfx.assets.get_image_cache") as cache:
+            prepared = service.prepare_artwork("sendspin", data, "image/png")
+            assert list_assets(ledfx.config_dir) == []
+            cache.return_value.delete_all_for_url.assert_not_called()
+            assert service.publish_artwork(prepared)
+            assert Path(prepared.reference.cache_key).read_bytes() == data
+            cache.return_value.delete_all_for_url.assert_called_once_with(
+                "asset://now_playing/now_playing.png"
+            )
+
+    @pytest.mark.parametrize(
+        "refusal",
+        [Invalid("Not a valid image file"), OSError(errno.ENOSPC, "disk full")],
+    )
+    def test_a_cover_that_cannot_be_stored_is_no_cover(
+        self, service: NowPlayingService, refusal: Exception
+    ) -> None:
+        service.set_metadata("sendspin", TrackMetadata(source_id="sendspin", title="A"))
+        with patch("ledfx.nowplaying.service.stage_asset", side_effect=refusal):
+            assert (
+                service.prepare_artwork("sendspin", _make_test_png(), "image/png")
+                is None
+            )
+
+    def test_a_cover_is_a_changed_image_once_it_is_published(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        def images_told() -> list[str | None]:
+            return [
+                event.id
+                for event in ledfx.events.fired
+                if isinstance(event, ResourceChangedEvent)
+                and event.resource is Resource.ASSET
+            ]
+
+        service.set_metadata("sendspin", TrackMetadata(source_id="sendspin", title="A"))
+        prepared = service.prepare_artwork("sendspin", _make_test_png(), "image/png")
+        assert prepared is not None
+        assert images_told() == []
+        assert service.publish_artwork(prepared)
+        assert images_told() == ["now_playing/now_playing.png"]
+
+    def test_same_bytes_changed_url(self, service, ledfx):
+        service.set_metadata("sendspin", TrackMetadata(source_id="sendspin", title="A"))
+        data = _make_test_png()
+        service.set_artwork_bytes(
+            "sendspin", data, "image/png", url="https://example.com/a.png"
+        )
+        ledfx.events.fired.clear()
+        with patch("ledfx.nowplaying.service.stage_asset") as store:
+            assert service.set_artwork_bytes(
+                "sendspin", data, "image/png", url="https://example.com/b.png"
+            )
+            store.assert_not_called()
+        assert service.get_current().artwork.url == "https://example.com/b.png"
+        assert any(
+            e.event_type == Event.NOW_PLAYING_ARTWORK_CHANGED
+            for e in ledfx.events.fired
+        )
+
     def test_artwork_bytes_stored(self, service):
         meta = TrackMetadata(source_id="sendspin", title="Song")
         service.set_metadata("sendspin", meta)
@@ -610,6 +807,7 @@ def ledfx_with_virtuals(tmp_path, monkeypatch):
         core.events.fired = list[object]()
         core.events.fire_event.side_effect = core.events.fired.append
         core.config_dir = str(tmp_path)
+        core.assets = Assets(core)
         monkeypatch.setattr(AudioInputSource, "_audio_stream_active", True)
         yield core
 
@@ -764,16 +962,42 @@ class TestApplyGradientToVirtuals:
         service_v.apply_gradient_to_virtuals()
         ledfx_with_virtuals.config_store.request_save.assert_not_called()
 
-    def test_safe_mode_changes_and_saves_nothing(self, service_v, ledfx_with_virtuals):
+    @pytest.mark.parametrize("mode", ["auto", "album"])
+    def test_safe_mode_changes_and_saves_nothing(
+        self, service_v, ledfx_with_virtuals, mode
+    ):
         eff = _start(ledfx_with_virtuals, BIRD, "gradient")
+        assert isinstance(eff, GradientEffect)
+        eff.update_config({"gradient_source": mode})
+        ledfx_with_virtuals.now_playing = service_v
+        service_v.gradient_enabled = True
+        gradient = eff.get_gradient()
+        assert gradient is not None
+        pixels = gradient.copy()
         before = eff.config.as_dict()["gradient"]
         enter_safe_mode(ledfx_with_virtuals)
         ledfx_with_virtuals.config_store.request_save.reset_mock()
         service_v._state.current_gradient = GRADIENT
 
         assert service_v.apply_gradient_to_virtuals() == 0
+        assert (pixels == eff.get_gradient()).all()
         assert eff.config.as_dict()["gradient"] == before
         ledfx_with_virtuals.config_store.request_save.assert_not_called()
+
+    async def test_settings_are_written_on_the_loop_only(
+        self, ledfx_with_virtuals: MagicMock
+    ) -> None:
+        core = ledfx_with_virtuals
+        eff = _start(core, BIRD, "gradient")
+        before = eff.config.as_dict()["gradient"]
+        core.loop = asyncio.get_running_loop()
+        update = GlobalEffectUpdate(gradient=GRADIENT)
+
+        with pytest.raises(RuntimeError, match="event loop thread"):
+            await asyncio.to_thread(core.virtuals.apply_global_config, update)
+
+        assert eff.config.as_dict()["gradient"] == before
+        assert core.virtuals.apply_global_config(update).updated == 1
 
     def test_a_bad_gradient_is_logged_not_raised(
         self, service_v, ledfx_with_virtuals, caplog
@@ -801,6 +1025,71 @@ class TestApplyGradientToVirtuals:
 
 class TestGradientAutoApplication:
     """Tests verifying gradient is auto-applied when artwork changes."""
+
+    def test_legacy_pick_visible_until_next_global_write(
+        self, service_v, ledfx_with_virtuals
+    ):
+        ledfx_with_virtuals.now_playing = service_v
+        eff = _start(ledfx_with_virtuals, BIRD, "gradient")
+        assert isinstance(eff, GradientEffect)
+        service_v.gradient_enabled = True
+        _png_with_gradient(service_v)
+        assert service_v.get_current().current_gradient
+        eff.update_config({"gradient": "#123456"})
+        assert eff.config.gradient_source == "auto"
+        manual = eff.get_gradient()
+        assert manual is not None and np.allclose(manual.T, [18, 52, 86])
+        assert service_v.apply_gradient_to_virtuals() == 1
+        updated = eff.get_gradient()
+        assert updated is not None and not np.allclose(updated, manual)
+
+    @pytest.mark.parametrize("change", ["replace", "manual", "album"])
+    def test_pending_gradient_rechecks_effect(
+        self, service_v, ledfx_with_virtuals, change
+    ):
+        core = ledfx_with_virtuals
+        original = _start(core, BIRD, "gradient")
+        apply = core.virtuals.apply_global_config
+        service_v._state.current_gradient = GRADIENT
+        observed = []
+
+        def intervene(*args, **kwargs):
+            if change == "replace":
+                effect = _start(core, BIRD, "gradient")
+            else:
+                effect = original
+                effect.update_config({"gradient_source": change})
+            before = effect.config.as_dict()["gradient"]
+            result = apply(*args, **kwargs)
+            observed.append((effect, before, result))
+            return result
+
+        with patch.object(core.virtuals, "apply_global_config", intervene):
+            assert service_v.apply_gradient_to_virtuals() == 0
+        ((effect, before, result),) = observed
+        assert (effect is not original) == (change == "replace")
+        assert result.updated == 0
+        assert effect.config.as_dict()["gradient"] == before
+
+    def test_picker_preserves_manual_gradient(self, service_v, ledfx_with_virtuals):
+        ledfx_with_virtuals.now_playing = service_v
+        eff = _start(ledfx_with_virtuals, BIRD, "gradient")
+        assert isinstance(eff, GradientEffect)
+        eff.update_config({"gradient_source": "album"})
+        gradient = eff.get_gradient()
+        assert gradient is not None
+        manual = gradient.copy()
+        service_v.gradient_enabled = True
+        _png_with_gradient(service_v)
+        assert not (eff.get_gradient() == manual).all()
+        service_v.clear_artwork("sendspin")
+        assert (eff.get_gradient() == manual).all()
+        service_v.gradient_enabled = False
+        _png_with_gradient(service_v)
+        assert not (eff.get_gradient() == manual).all()
+        eff.update_config({"gradient_source": "manual"})
+        assert service_v.apply_gradient_to_virtuals() == 0
+        assert (eff.get_gradient() == manual).all()
 
     def test_gradient_applied_on_artwork_bytes(self, service_v, ledfx_with_virtuals):
         eff = _start(ledfx_with_virtuals, BIRD, "gradient")
@@ -852,11 +1141,11 @@ class TestNowPlayingConfigSchema:
         assert result["gradient"]["enabled"] is False
         assert result["gradient"]["variant"] == "led_punchy"
         assert result["gradient"]["virtual_ids"] == []
-        assert result["track_text"]["enabled"] is True
+        assert result["track_text"]["enabled"] is False
         assert result["track_text"]["duration"] == 60
         assert result["track_text"]["virtual_ids"] == []
         assert result["track_text"]["preset"] == ""
-        assert result["album_art"]["enabled"] is True
+        assert result["album_art"]["enabled"] is False
         assert result["album_art"]["duration"] == 10
         assert result["album_art"]["virtual_ids"] == []
 
@@ -916,8 +1205,8 @@ class TestServiceConfigFromInit:
         assert cfg["gradient"]["enabled"] is False
         assert cfg["gradient"]["variant"] == "led_punchy"
         assert cfg["gradient"]["virtual_ids"] == []
-        assert cfg["track_text"]["enabled"] is True
-        assert cfg["album_art"]["enabled"] is True
+        assert cfg["track_text"]["enabled"] is False
+        assert cfg["album_art"]["enabled"] is False
 
     def test_persisted_config_loaded(self, tmp_path):
         ldfx = _DummyLedFx(config_dir=str(tmp_path))
@@ -947,7 +1236,7 @@ class TestServiceConfigFromInit:
         assert svc.config["track_text"]["duration"] == 5
         assert svc.config["track_text"]["virtual_ids"] == ["matrix1"]
         # album_art should be defaults since not specified
-        assert svc.config["album_art"]["enabled"] is True
+        assert svc.config["album_art"]["enabled"] is False
 
     def test_variant_applied_to_state(self, tmp_path):
         ldfx = _DummyLedFx(config_dir=str(tmp_path))
@@ -1408,6 +1697,106 @@ class TestAlbumArtAutoApplication:
         assert _running(ledfx_with_virtuals, BIRD) == ""
 
 
+RED, GREEN, BLUE, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
+
+
+def _solid(colour: tuple[int, int, int]) -> str:
+    return f"linear-gradient(90deg, rgb{colour} 0%, rgb{colour} 100%)"
+
+
+def _shown(effect: Effect) -> tuple[int, ...]:
+    """The colour the effect draws with now."""
+    assert isinstance(effect, GradientEffect)
+    return tuple(int(channel) for channel in effect.get_gradient_color(0.5))
+
+
+class TestVenuePadAndAlbumGradient:
+    """A venue's pad, then a manual pick, then the album, then the effect's
+    own gradient."""
+
+    @pytest.fixture
+    def service(
+        self, service_v: NowPlayingService, ledfx_with_virtuals: MagicMock
+    ) -> NowPlayingService:
+        ledfx_with_virtuals.now_playing = service_v
+        service_v.gradient_enabled = True
+        return service_v
+
+    @staticmethod
+    def _effect(core: MagicMock, source: str) -> Effect:
+        effect = _start(core, BIRD, "gradient")
+        effect.update_config({"gradient": _solid(WHITE), "gradient_source": source})
+        return effect
+
+    @staticmethod
+    def _play_album(service: NowPlayingService, colour: tuple[int, int, int]) -> None:
+        cover = io.BytesIO()
+        Image.new("RGB", (8, 8), colour).save(cover, format="PNG")
+        with patch(
+            "ledfx.nowplaying.service.extract_gradient_metadata",
+            return_value={"led_punchy": {"gradient": _solid(colour)}},
+        ):
+            service.set_artwork_bytes("sendspin", cover.getvalue(), "image/png")
+
+    @pytest.mark.parametrize("source", ["auto", "album"])
+    def test_the_album_is_back_after_the_pad(
+        self, service: NowPlayingService, ledfx_with_virtuals: MagicMock, source: str
+    ) -> None:
+        light = ledfx_with_virtuals.virtuals.get_or_raise(BIRD)
+        effect = self._effect(ledfx_with_virtuals, source)
+        self._play_album(service, GREEN)
+        assert _shown(effect) == GREEN
+
+        light.set_color_override(_solid(RED))
+        assert _shown(effect) == RED
+
+        light.clear_color_override()
+        assert _shown(effect) == GREEN
+
+    @pytest.mark.parametrize("source", ["auto", "album"])
+    def test_an_album_that_starts_under_the_pad_shows_after_it(
+        self, service: NowPlayingService, ledfx_with_virtuals: MagicMock, source: str
+    ) -> None:
+        light = ledfx_with_virtuals.virtuals.get_or_raise(BIRD)
+        effect = self._effect(ledfx_with_virtuals, source)
+        light.set_color_override(_solid(RED))
+
+        for colour in (GREEN, BLUE):
+            self._play_album(service, colour)
+            assert _shown(effect) == RED
+
+        light.clear_color_override()
+        assert _shown(effect) == BLUE
+
+    def test_a_cover_cleared_under_the_pad_leaves_the_effects_own(
+        self, service: NowPlayingService, ledfx_with_virtuals: MagicMock
+    ) -> None:
+        light = ledfx_with_virtuals.virtuals.get_or_raise(BIRD)
+        effect = self._effect(ledfx_with_virtuals, "album")
+        self._play_album(service, GREEN)
+        light.set_color_override(_solid(RED))
+
+        service.clear_artwork("sendspin")
+        assert _shown(effect) == RED
+
+        light.clear_color_override()
+        assert _shown(effect) == WHITE
+
+    def test_the_pad_beats_a_manual_pick_which_beats_the_album(
+        self, service: NowPlayingService, ledfx_with_virtuals: MagicMock
+    ) -> None:
+        light = ledfx_with_virtuals.virtuals.get_or_raise(BIRD)
+        effect = self._effect(ledfx_with_virtuals, "manual")
+        self._play_album(service, GREEN)
+        assert _shown(effect) == WHITE
+
+        light.set_color_override(_solid(RED))
+        assert _shown(effect) == RED
+
+        light.clear_color_override()
+        assert _shown(effect) == WHITE
+
+
 class TestAlbumArtDurationSchema:
     """Tests that the duration=0 schema change works correctly."""
 
@@ -1434,3 +1823,112 @@ class TestAlbumArtDurationSchema:
             NowPlayingConfig.model_validate(
                 {"album_art": {"duration": 61}}
             ).model_dump()
+
+
+class TestSongDetectedPlaying:
+    def test_play_pause_without_a_position_is_re_sent(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        """MPRIS sends no position: a pause still reaches clients."""
+
+        def track(playing: bool) -> TrackMetadata:
+            return TrackMetadata(
+                source_id="mpris", title="T", track_id="1", playing=playing
+            )
+
+        service.set_metadata("mpris", track(playing=True))
+        ledfx.events.fired.clear()
+
+        service.set_metadata("mpris", track(playing=True))
+        assert ledfx.events.fired == []
+
+        service.set_metadata("mpris", track(playing=False))
+        (event,) = [e for e in ledfx.events.fired if e.event_type == "song_detected"]
+        assert event.playing is False
+
+
+class TestSongDetectedTimestamp:
+    def test_timestamp_anchored_to_sample(self, service, ledfx):
+        """A late re-emit (artwork) keeps the time the position was read."""
+        service.set_metadata(
+            "smtc", TrackMetadata(source_id="smtc", title="T", position=10.0)
+        )
+        service._state.metadata.updated_at = 1000.0
+        ledfx.events.fired.clear()
+
+        service._emit_song_detected()
+
+        (event,) = ledfx.events.fired
+        assert event.position == 10.0
+        assert event.timestamp == 1000.0
+        assert service._emitted_timestamp == 1000.0
+
+
+class TestSongDetectedThumbnail:
+    """The thumbnail is the cover of the track that the event names."""
+
+    def play(self, service: NowPlayingService, source_id: str, title: str) -> None:
+        service.set_metadata(source_id, TrackMetadata(source_id=source_id, title=title))
+
+    def thumbnails(self, ledfx: _DummyLedFx) -> list[tuple[str, str | None]]:
+        told = [e for e in ledfx.events.fired if e.event_type == "song_detected"]
+        ledfx.events.fired.clear()
+        return [(event.title, event.thumbnail) for event in told]
+
+    @pytest.mark.parametrize("source_id", ["mpris", "smtc"])
+    def test_a_players_next_track_comes_without_the_last_cover(
+        self, service: NowPlayingService, ledfx: _DummyLedFx, source_id: str
+    ) -> None:
+        cover = "now_playing/now_playing.png"
+        self.play(service, source_id, "A")
+        service.set_artwork_bytes(source_id, _make_test_png(), "image/png")
+        assert self.thumbnails(ledfx) == [("A", None), ("A", cover)]
+
+        self.play(service, source_id, "B")
+        assert self.thumbnails(ledfx) == [("B", None)]
+
+        service.set_artwork_bytes(source_id, _make_test_png(5, 5), "image/png")
+        assert self.thumbnails(ledfx) == [("B", cover)]
+
+    def test_the_same_cover_for_the_next_track_is_sent_again(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        """Two tracks of one album."""
+        self.play(service, "smtc", "A")
+        service.set_artwork_bytes("smtc", _make_test_png(), "image/png")
+        self.play(service, "smtc", "B")
+        self.thumbnails(ledfx)
+
+        service.set_artwork_bytes("smtc", _make_test_png(), "image/png")
+        assert self.thumbnails(ledfx) == [("B", "now_playing/now_playing.png")]
+
+    def test_back_to_the_track_of_the_cover(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        self.play(service, "mpris", "A")
+        service.set_artwork_bytes("mpris", _make_test_png(), "image/png")
+        self.play(service, "mpris", "B")
+        self.thumbnails(ledfx)
+
+        self.play(service, "mpris", "A")
+        assert self.thumbnails(ledfx) == [("A", "now_playing/now_playing.png")]
+
+    def test_a_sendspin_server_keeps_its_cover_until_it_says_otherwise(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        self.play(service, "sendspin", "A")
+        service.set_artwork_bytes("sendspin", _make_test_png(), "image/png")
+        self.thumbnails(ledfx)
+
+        self.play(service, "sendspin", "B")
+        assert self.thumbnails(ledfx) == [("B", "now_playing/now_playing.png")]
+
+    def test_a_sendspin_track_does_not_take_a_players_cover(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        self.play(service, "mpris", "A")
+        service.set_artwork_bytes("mpris", _make_test_png(), "image/png")
+        self.thumbnails(ledfx)
+
+        self.play(service, "sendspin", "B")
+        assert self.thumbnails(ledfx) == [("B", None)]

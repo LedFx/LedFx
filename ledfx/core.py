@@ -1,6 +1,6 @@
 import asyncio
+import gc
 import logging
-import os
 import signal
 import uuid
 import warnings
@@ -12,15 +12,21 @@ from typing import ClassVar
 
 from audio_hotplug import create_monitor
 
+from ledfx.api.schema import schema_models
+from ledfx.assets import Assets, AssetWork
 from ledfx.audio_service import AudioService
+from ledfx.client_log import ClientLog
 from ledfx.configuration.fields import register_enum_source
+from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import get_ssl_certs
+from ledfx.configuration.schema import generate_schemas
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
 from ledfx.devices import DeviceManager
 from ledfx.devices.context import CoreSettings, DeviceContext
 from ledfx.effects import EffectRegistry
+from ledfx.effects.audio import SENDSPIN_ONLY, SNAPCAST_SERVERS, AudioInputSource
 from ledfx.errors import SafeMode
 from ledfx.events import (
     AudioDeviceListChangedEvent,
@@ -31,21 +37,24 @@ from ledfx.events import (
 from ledfx.http_manager import HttpServer
 from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
-from ledfx.loop_thread import start_on_loop
+from ledfx.loop_thread import raise_off_the_loop_in_dev_mode, start_on_loop
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
 from ledfx.nowplaying.providers.smtc import SMTCNowPlayingProvider
+from ledfx.palette import Palette
 from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.preview import CoreDeviceFrames, PreviewSampler
 from ledfx.scenes import SceneManager
+from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
+from ledfx.snapcast.stream import FLAC_AVAILABLE
+from ledfx.snapcast_servers import SnapcastServers
+from ledfx.updates import check_for_update
 from ledfx.utils import (
-    UpdateChecker,
-    build_user_collections,
     currently_frozen,
     get_sorted_physical_ips,
     init_image_cache,
@@ -55,8 +64,27 @@ from ledfx.virtuals import VirtualManager
 
 _LOGGER = logging.getLogger(__name__)
 
+# How long a stop waits for the integrations to close their connections, once
+# the devices are shut down. They begin before that. What takes longer is cut off.
+INTEGRATIONS_CLOSE_SECONDS = 1.0
+
 if currently_frozen():
     warnings.filterwarnings("ignore")
+
+
+def freeze_what_stays() -> None:
+    """Take everything there is now out of the garbage collector's sight.
+
+    A full collection looks at every object it knows, and no thread runs
+    meanwhile. The modules, schemas and settings of a started LedFx are
+    hundreds of thousands of objects that stay until it stops: looking at
+    them stopped the lights for up to 180 ms, again and again.
+
+    An in-place restart leaves the LedFx before it, frozen, as garbage. So
+    this first makes everything collectable again, and collects."""
+    gc.unfreeze()
+    gc.collect()
+    gc.freeze()
 
 
 class LedFxCore:
@@ -94,10 +122,15 @@ class LedFxCore:
             backup_config_file(config_dir, "DELETE", move=True)
 
         self.config_store = ConfigStore.load(config_dir)
+        raise_off_the_loop_in_dev_mode(self.config.dev_mode)
         self.venues = VenueManager(self)
+        self.migration_reports = MigrationReports(self)
+        self.asset_work = AssetWork()
         if not self.config.instance_id:
             self.config.instance_id = str(uuid.uuid4())
         self.settings = Settings(self)
+        self.sendspin_servers = SendspinServers(self)
+        self.snapcast_servers = SnapcastServers(self)
         self.hosts = get_sorted_physical_ips()
         if clear_effects:
             _LOGGER.warning("Clearing active effects.")
@@ -131,6 +164,7 @@ class LedFxCore:
 
         self.log_queue = LogQueue(self.loop)
         self.log_queue.install()
+        self.client_log = ClientLog()
         self.events = Events(self)
         self.setup_visualisation_events()
         self.events.add_listener(
@@ -153,7 +187,8 @@ class LedFxCore:
         """
         Handles the update of the base configuration where there are specific things that need to be done.
 
-        Currently hands sendspin_always_on changes to the audio service. The
+        Currently hands sendspin_always_on and snapcast_always_on changes to
+        the audio service, and starts or stops the Now Playing providers. The
         preview sampler reads its settings live.
 
         Args:
@@ -162,6 +197,58 @@ class LedFxCore:
         _LOGGER.debug("Handling base configuration update.")
         if "sendspin_always_on" in event.config:
             self.audio_service.reconcile_sendspin_always_on()
+        if "snapcast_always_on" in event.config:
+            self.audio_service.reconcile_snapcast_always_on()
+        if "now_playing_enabled" in event.config:
+            self.reconcile_now_playing_runtime("config_updated")
+
+    def reconcile_now_playing_runtime(self, trigger: str):
+        """Start or stop the Now Playing providers from current config.
+
+        Opt-in: with ``now_playing_enabled`` false nothing is started, so no OS
+        media session is read and no cover-art lookup leaves the machine.
+        Turning it off again stops the providers and clears what was already
+        gathered, including the cached artwork - switching a privacy feature
+        off should not leave the last thumbnail sitting on disk. A Sendspin
+        server's track and cover are not behind the switch, so they stay.
+
+        Same shape as the sendspin reconcile: callers only signal *when* to
+        re-check, never *what* to do.
+        """
+        enabled = self.config.now_playing_enabled
+        providers = (self._smtc_now_playing, self._mpris_now_playing)
+
+        for provider in providers:
+            if provider is None:
+                continue
+            try:
+                if enabled:
+                    provider.start()
+                else:
+                    provider.stop()
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.warning(
+                    "now_playing reconcile (%s) failed for %s: %s",
+                    trigger,
+                    type(provider).__name__,
+                    exc,
+                )
+
+        if not enabled and getattr(self, "now_playing", None) is not None:
+            try:
+                self.now_playing.purge()
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.warning(
+                    "now_playing reconcile (%s): purge failed: %s",
+                    trigger,
+                    exc,
+                )
+
+        _LOGGER.info(
+            "Now Playing %s (%s)",
+            "enabled" if enabled else "disabled",
+            trigger,
+        )
 
     def dev_enabled(self):
         return self.config.dev_mode
@@ -204,7 +291,7 @@ class LedFxCore:
         if not SENDSPIN_AVAILABLE:
             return
 
-        from ledfx.effects.audio import SENDSPIN_SERVERS, AudioInputSource
+        from ledfx.effects.audio import SENDSPIN_SERVERS
 
         previous_valid = AudioInputSource.valid_device_indexes()
 
@@ -233,6 +320,32 @@ class LedFxCore:
         # Server changes can alter whether the configured Sendspin source is
         # available now.
         self.audio_service.reconcile_sendspin_always_on()
+
+    def load_snapcast_servers(self):
+        """Load Snapcast server configurations from config into the audio system.
+
+        Loop only: startup and the Snapcast server API call it."""
+        previous_valid = AudioInputSource.valid_device_indexes()
+
+        snapcast_config = self.config.snapcast_servers
+        SNAPCAST_SERVERS.clear()
+        for name, config in snapcast_config.items():
+            SNAPCAST_SERVERS[name] = config.model_dump()
+        if snapcast_config:
+            _LOGGER.info("Loaded %d Snapcast server(s)", len(snapcast_config))
+            if not FLAC_AVAILABLE:
+                _LOGGER.warning(
+                    "pyFLAC is not installed, so a Snapcast stream must use the pcm "
+                    "codec. snapserver's default is flac."
+                )
+
+        try:
+            if AudioInputSource.valid_device_indexes() != previous_valid:
+                self.events.fire_event(AudioDeviceListChangedEvent())
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.debug("load_snapcast_servers: could not query devices: %s", exc)
+
+        self.audio_service.reconcile_snapcast_always_on()
 
     def loop_exception_handler(self, loop, context):
         kwargs = {}
@@ -316,36 +429,25 @@ class LedFxCore:
 
         if show_check_notification and self.icon and self.icon.HAS_NOTIFICATION:
             self.icon.notify("Checking for updates...", "LedFx")
-        is_release = os.getenv("IS_RELEASE", "false").lower()
-        if is_release == "false":
-            _LOGGER.info("Not checking for updates - not a release.")
-            return
-        _LOGGER.info("Checking for updates...")
-        if UpdateChecker.get_release_information():
-            if UpdateChecker.update_available():
-                latest_version = UpdateChecker.get_latest_version()
-                release_url = UpdateChecker.get_release_url()
-                _LOGGER.warning(
-                    "New version of LedFx available: %s - %s",
-                    latest_version,
-                    release_url,
-                )
-
-                if self.icon and self.icon.HAS_NOTIFICATION:
-                    self.icon.notify(
-                        f"New version of LedFx available: {latest_version}",
-                        "LedFx",
-                    )
-                    try:
-                        webbrowser.get().open(release_url)
-                    except webbrowser.Error:
-                        pass
-            else:
-                _LOGGER.info("LedFx is up to date.")
-        else:
-            _LOGGER.warning("Unable to get update information.")
+        status, latest = check_for_update()
+        if status == "check_failed":
             if show_check_notification and self.icon and self.icon.HAS_NOTIFICATION:
                 self.icon.notify("Unable to get update information", "LedFx")
+            return
+        if (
+            status == "available"
+            and latest is not None
+            and self.icon
+            and self.icon.HAS_NOTIFICATION
+        ):
+            self.icon.notify(
+                f"New version of LedFx available: {latest.version}",
+                "LedFx",
+            )
+            try:
+                webbrowser.get().open(latest.url)
+            except webbrowser.Error:
+                pass
 
     async def _start_or_stop_on_failure(self, open_ui: bool, pause_all: bool) -> None:
         """Start LedFx, and stop it with exit code 1 if starting fails."""
@@ -512,26 +614,34 @@ class LedFxCore:
         self.presets = PresetManager(self)
         self.scenes = SceneManager(self)
         self.playlists = PlaylistManager(self)
+        self.assets = Assets(self)
         # A setting that names a device, scene or playlist names one of these.
         register_enum_source("devices", self.devices.enum_source())
         register_enum_source("scenes", self.scenes.enum_source())
         register_enum_source("playlists", self.playlists.enum_source())
         self.silence_scene = SilenceSceneController(self)
         self.audio_service.attach_silence_observer(self.silence_scene)
-        self.colors, self.gradients = build_user_collections(self)
+        self.palette = Palette(self)
+        register_enum_source("colors", self.palette.colors.enum_source())
+        register_enum_source("gradients", self.palette.gradients.enum_source())
+        # Generated on the loop, the settings schemas held up the first GET
+        # /api/schema. Pydantic builds a model on first use; a build here and
+        # one on the loop at the same moment is a case it allows for.
+        schemas_generated = self.loop.run_in_executor(
+            self.thread_executor, generate_schemas, schema_models(self)
+        )
 
         # Now Playing drives virtuals through the manager, so it starts once
         # virtuals, effects and gradients exist (Sendspin may push metadata
-        # while virtuals load, below).
+        # while virtuals load, below). The service itself is cheap and stays
+        # up so its REST endpoint can answer - including to turn the feature on.
+        # The *providers* are what read the OS media session, and they only run
+        # when the user has opted in.
         self.now_playing = NowPlayingService(self)
-
-        # Start SMTC Now Playing provider (Windows-only; no-op elsewhere)
-        self._smtc_now_playing = SMTCNowPlayingProvider(self)
-        self._smtc_now_playing.start()
-
-        # Start MPRIS Now Playing provider (Linux-only; no-op elsewhere)
-        self._mpris_now_playing = MPRISNowPlayingProvider(self)
-        self._mpris_now_playing.start()
+        if not SENDSPIN_ONLY:
+            self._smtc_now_playing = SMTCNowPlayingProvider(self)
+            self._mpris_now_playing = MPRISNowPlayingProvider(self)
+        self.reconcile_now_playing_runtime("startup")
 
         # TODO: Deferr
         self.devices.create_from_config(self.config.devices)
@@ -541,6 +651,7 @@ class LedFxCore:
         # virtuals, since virtuals with active effects trigger audio
         # initialization which validates the audio_device index.
         self.load_sendspin_servers()
+        self.load_snapcast_servers()
 
         self.zeroconf = ZeroConfRunner(ledfx=self)
         self.virtuals.create_from_config(self.config.virtuals, pause_all=pause_all)
@@ -552,7 +663,8 @@ class LedFxCore:
         await self.http.start(get_ssl_certs(config_dir=self.config_dir))
 
         # Start audio device monitor for OS-level device change notifications
-        self._start_audio_device_monitor()
+        if not SENDSPIN_ONLY:
+            self._start_audio_device_monitor()
 
         # Only open the UI once devices and virtuals have been initialized
         if open_ui:
@@ -562,6 +674,10 @@ class LedFxCore:
             start_on_loop(self.loop, self.zeroconf.discover_wled_devices())
 
         start_on_loop(self.loop, self.integrations.activate_integrations())
+
+        # The schemas stay too.
+        await schemas_generated
+        freeze_what_stays()
 
         if self.ci_testing:
             # Frozen/Docker jobs must load and exercise the shipped extension.
@@ -624,7 +740,8 @@ class LedFxCore:
             return
         if activated:
             _LOGGER.info(
-                "startup_scene_id; %s activated.", self.config.startup_scene_id
+                "Startup scene %s activated.",
+                self.scenes.log_name(self.config.startup_scene_id),
             )
         else:
             _LOGGER.warning(
@@ -642,17 +759,37 @@ class LedFxCore:
                 return
             if started:
                 _LOGGER.info(
-                    "startup_playlist_id: %s started.",
-                    pid,
+                    "Startup playlist %s started.",
+                    self.playlists.log_name(pid),
                 )
             else:
                 _LOGGER.warning(
-                    "startup_playlist_id: %s could not be started.",
-                    pid,
+                    "Startup playlist %s could not be started.",
+                    self.playlists.log_name(pid),
                 )
 
     def stop(self, exit_code: int) -> None:
         start_on_loop(self.loop, self.async_stop(exit_code))
+
+    async def _stop_playlist(self) -> None:
+        """Stop the running playlist. The stop goes on, whatever happens here."""
+        # async_start creates the manager; a stop can come before that.
+        playlists: PlaylistManager | None = getattr(self, "playlists", None)
+        if playlists is None:
+            return
+        try:
+            # Not the user's stop: that would give up what the silence scene
+            # is to bring back at the next start.
+            with self.events.automated():
+                await playlists.stop()
+        except Exception:
+            _LOGGER.exception("Failed to stop the playlist on shutdown")
+
+    async def _close_integrations(self) -> None:
+        # async_start creates the manager; a stop can come before that.
+        integrations: IntegrationManager | None = getattr(self, "integrations", None)
+        if integrations is not None:
+            await integrations.close_all_connections()
 
     async def _close_audio(self) -> None:
         """Close the audio stream. The stop goes on, whatever happens here."""
@@ -665,9 +802,9 @@ class LedFxCore:
             _LOGGER.exception("Failed to close the audio stream on shutdown")
 
     async def _shut_down_executor(self) -> None:
-        """Wait until the executor's work has finished and its threads have
-        ended, with the loop still running: that work may itself be waiting
-        on the loop.
+        """Wait until the work of the executor and of asset_work has finished
+        and their threads have ended, with the loop still running: that work
+        may itself be waiting on the loop.
 
         The shutdown runs on a thread of its own. It cannot run in the
         executor itself (asyncio.to_thread would put it there, as the
@@ -681,7 +818,7 @@ class LedFxCore:
         )
         try:
             shutdown = asyncio.get_running_loop().run_in_executor(
-                shutdown_thread, self.thread_executor.shutdown
+                shutdown_thread, self._end_worker_threads
             )
             try:
                 await asyncio.shield(shutdown)
@@ -693,6 +830,10 @@ class LedFxCore:
             # second time) finishes it alone: never wait for it here.
             shutdown_thread.shutdown(wait=False)
 
+    def _end_worker_threads(self) -> None:
+        self.thread_executor.shutdown()
+        self.asset_work.shut_down()
+
     async def async_stop(self, exit_code):
         if not self.loop:
             return
@@ -702,12 +843,18 @@ class LedFxCore:
         self._stopping = True
 
         _LOGGER.info("Stopping LedFx.")
+        closing_integrations: asyncio.Task[None] | None = None
         try:
             try:
                 _LOGGER.info(self.EXIT_CODES.get(exit_code, "Unknown exit code."))
                 self.preview_sampler.close()
+                # Before the lights go dark: its next scene would be refused.
+                await self._stop_playlist()
                 # Fire a shutdown event
                 self.events.fire_event(LedFxShutdownEvent())
+                # It begins after the event's listeners: from then on, none
+                # connects again.
+                closing_integrations = asyncio.create_task(self._close_integrations())
 
                 # Stop audio device monitor. On Linux it joins its thread
                 # (up to 2 s), so run it off the loop: the HTTP server is
@@ -741,6 +888,10 @@ class LedFxCore:
                 devices = getattr(self, "devices", None)
                 if devices is not None:
                     await devices.async_shutdown_devices()
+                if closing_integrations is not None:
+                    await asyncio.wait(
+                        {closing_integrations}, timeout=INTEGRATIONS_CLOSE_SECONDS
+                    )
 
             # Cancel all the remaining task and wait
             tasks = [

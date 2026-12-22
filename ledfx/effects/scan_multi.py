@@ -50,7 +50,7 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Scan Multi"
     CATEGORY = "Classic"
     USES_MELBANK_RANGE = True
-    HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll"]
+    HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
     ADVANCED_KEYS = AudioReactiveEffect.ADVANCED_KEYS + [
         "input_source",
         "attack",
@@ -166,7 +166,7 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
 
     def render(self):
         step_per_sec = self.pixel_count / 100.0 * self.config.speed
-        step_size = self.passed * step_per_sec
+        base_step_size = self.passed * step_per_sec
 
         scan_width_pixels = int(
             max(1, int(self.pixel_count / 100.0 * self.config.scan_width))
@@ -177,7 +177,7 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
         )
 
         for scan in self.scans:
-            step_size = step_size * scan.bar
+            step_size = base_step_size * scan.bar
 
             if scan.returning:
                 scan.scan_pos -= step_size

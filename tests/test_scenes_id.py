@@ -4,6 +4,8 @@ import pytest
 
 from ledfx.api.scenes_id import SceneEndpoint
 from ledfx.configuration.models import Scene
+from ledfx.configuration.plugin import PluginConfig
+from ledfx.preset_manager import PresetManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -22,6 +24,10 @@ class _DummyEffectClass:
     @staticmethod
     def get_combined_default_schema():
         return {}
+
+    @staticmethod
+    def config_model() -> type[PluginConfig]:
+        return PluginConfig
 
 
 class _DummyEffectRegistry:
@@ -43,7 +49,9 @@ class _DummyLedFx:
         self.config = fake.config
         self.config_store = fake.config_store
         self.scenes = _DummySceneManager(self.config.scenes)
-        self.effects = _DummyEffectRegistry()
+        self.effects = fake.effects = _DummyEffectRegistry()
+        self.palette = fake.palette
+        self.presets = PresetManager(fake)
 
 
 @pytest.mark.asyncio

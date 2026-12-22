@@ -19,7 +19,9 @@ import numpy as np
 import pytest
 import requests
 from ledfx_senders import DDPSender
+from pydantic import JsonValue
 
+from ledfx.devices import MatrixShape
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.wled import (
     PROBE_PERIOD_VARIABLE,
@@ -27,8 +29,8 @@ from ledfx.devices.wled import (
     WLEDDevice,
     wled_probe_period,
 )
-from ledfx.events import DeviceGeometryChangedEvent, Event
-from ledfx.utils import WLED
+from ledfx.events import DeviceGeometryChangedEvent, DevicesUpdatedEvent, Event
+from ledfx.utils import WLED, WLEDNoAnswer
 from tests.native_sender_helpers import (
     NativeSender,
     RecordingWLED,
@@ -37,11 +39,13 @@ from tests.native_sender_helpers import (
 )
 from tests.test_utilities.device_context import device_context, device_context_parts
 from tests.test_utilities.device_output import (
+    reason_offline,
     settle,
     udp_receiver,
     use_fast_retries,
 )
 from tests.test_utilities.fake_wled import WLEDInfo, fake_wled, wled_info
+from tests.test_utilities.fake_wled_http import Get, http_answered_by
 
 MODES = ["UDP", "DDP", "E131"]
 
@@ -449,7 +453,7 @@ class UnreachableWLED:
 
     async def refuse(self) -> WLEDInfo:
         self.probe_times.append(asyncio.get_running_loop().time())
-        raise ValueError("WLED 127.0.0.1: Failed to connect")
+        raise WLEDNoAnswer("WLED 127.0.0.1: Failed to connect")
 
 
 CallbackArgs = TypeVarTuple("CallbackArgs")
@@ -572,6 +576,129 @@ async def test_a_wled_that_reports_no_leds_is_not_ready(
     assert warning.exc_info is None
     # Still never probed: it streams nothing, rather than to one LED.
     assert not device.online and wled_sender(device) is None
+    await device.async_shutdown()
+
+
+class MatrixWLED:
+    """Stands in for ledfx.utils.WLED at a device whose json/info reply
+    has these leds, one reply after the other: the last one stays."""
+
+    def __init__(self, *leds: dict[str, JsonValue]) -> None:
+        self.leds = list(leds)
+
+    def __call__(self, address: str) -> MagicMock:
+        wled = fake_wled(1)
+        leds = self.leds.pop(0) if len(self.leds) > 1 else self.leds[0]
+        wled.get_config = AsyncMock(return_value={"name": "WLED", "leds": leds})
+        return wled
+
+
+ONE_LED: dict[str, JsonValue] = {"count": 1, "rgbw": False}
+
+
+@pytest.mark.parametrize(
+    ("matrix", "shape"),
+    [
+        ({"w": 16, "h": 8}, MatrixShape(rows=8, columns=16)),
+        (None, None),
+        ({"w": 16}, None),
+        ({"w": 0, "h": 8}, None),
+        ({"w": True, "h": 8}, None),
+        ("16x8", None),
+    ],
+)
+async def test_a_wled_has_the_shape_of_the_matrix_it_reports(
+    matrix: JsonValue, shape: MatrixShape | None
+) -> None:
+    leds = ONE_LED if matrix is None else {**ONE_LED, "matrix": matrix}
+    device = never_probed_wled()
+    with patch("ledfx.devices.wled.WLED", side_effect=MatrixWLED(leds)):
+        device.activate()
+        await settle(device)
+        assert device.online
+        assert device.matrix_shape == shape
+    await device.async_shutdown()
+
+
+async def test_a_wleds_matrix_leaves_its_own_virtuals_rows_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # They are the user's to change. A new matrix is announced, once.
+    monkeypatch.setattr("ledfx.devices.wled.WLED_PROBE_PERIOD_S", 0.05)
+    parts = device_context_parts()
+    device = wled("DDP", context=parts.context)
+    small: dict[str, JsonValue] = {**ONE_LED, "matrix": {"w": 16, "h": 8}}
+    large: dict[str, JsonValue] = {**ONE_LED, "matrix": {"w": 16, "h": 16}}
+    json_api = MatrixWLED(small, small, large)
+
+    def announced() -> int:
+        return sum(
+            isinstance(event, DevicesUpdatedEvent) for event in parts.events.fired
+        )
+
+    with patch("ledfx.devices.wled.WLED", side_effect=json_api):
+        device.activate()
+        await settle(device)
+        assert device.matrix_shape == MatrixShape(rows=8, columns=16)
+        before = announced()
+        async with asyncio.timeout(2):
+            while device.matrix_shape != MatrixShape(rows=16, columns=16):
+                await asyncio.sleep(0.01)
+    # The same matrix again said nothing; the new one, once.
+    assert announced() == before + 1
+    assert not any(
+        isinstance(event, DeviceGeometryChangedEvent) and event.rows is not None
+        for event in parts.events.fired
+    )
+    await device.async_shutdown()
+
+
+def wled_answers(status: int, body: str) -> Get:
+    """A WLED that answers every request so (http_answered_by)."""
+
+    def get(url: str, *, timeout: float) -> requests.Response:
+        reply = requests.Response()
+        reply.status_code = status
+        reply.raw = io.BytesIO(body.encode())
+        return reply
+
+    return get
+
+
+def nothing_answers(url: str, *, timeout: float) -> requests.Response:
+    raise requests.ConnectionError
+
+
+NOT_A_WLED = "What answers at this address is not a WLED"
+UNREADABLE = "LedFx could not read the WLED's answer"
+
+
+@pytest.mark.parametrize(
+    ("get", "reason"),
+    [
+        (nothing_answers, "No answer from 127.0.0.1"),
+        (wled_answers(200, '{"name": "a printer"}'), NOT_A_WLED),
+        (wled_answers(200, "<html>"), NOT_A_WLED),
+        (wled_answers(404, ""), NOT_A_WLED),
+        (wled_answers(401, ""), NOT_A_WLED),
+        (wled_answers(200, '{"brand": "WLED", "leds": [1, 2]}'), UNREADABLE),
+        (wled_answers(200, '{"brand": "WLED"}'), UNREADABLE),
+        (wled_answers(503, ""), "The WLED refused LedFx's request"),
+        (
+            wled_answers(200, '{"brand": "WLED", "leds": {"count": 0, "rgbw": false}}'),
+            "The WLED reports no LEDs",
+        ),
+    ],
+)
+async def test_an_offline_wled_says_what_is_wrong_with_it(
+    get: Get, reason: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.utils.WLED._http", http_answered_by(get))
+    device = never_probed_wled()
+    with patch("ledfx.devices.wled.WLED", WLED):
+        device.activate()
+        await settle(device)
+        assert reason_offline(device) == reason
     await device.async_shutdown()
 
 
@@ -704,7 +831,7 @@ class JSONAPIDown:
     async def probe(self) -> WLEDInfo:
         self.probe_times.append(asyncio.get_running_loop().time())
         if len(self.probe_times) <= self.refusals:
-            raise ValueError("WLED 127.0.0.1: Failed to connect")
+            raise WLEDNoAnswer("WLED 127.0.0.1: Failed to connect")
         return wled_info(self.led_count)
 
 
@@ -861,7 +988,7 @@ class ScriptedJSONAPI:
         answer = self.answers[min(self.probes, len(self.answers) - 1)]
         self.probes += 1
         if answer is None:
-            raise ValueError("WLED 127.0.0.1: Failed to connect")
+            raise WLEDNoAnswer("WLED 127.0.0.1: Failed to connect")
         return wled_info(answer)
 
 
@@ -985,11 +1112,42 @@ class SlowJSONAPI:
         return json_reply(info)
 
 
+async def test_a_wled_given_a_name_cut_off_within_a_character_stays_online(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    probes = 0
+
+    def get(url: str, *, timeout: float) -> requests.Response:
+        nonlocal probes
+        probes += 1
+        reply = requests.Response()
+        reply.status_code = 200
+        info = json.dumps({**wled_info(3), "brand": "WLED", "name": "CUT"}).encode()
+        reply.raw = io.BytesIO(info.replace(b"CUT", b"K\xc3"))
+        return reply
+
+    monkeypatch.setattr("ledfx.utils.WLED._http", http_answered_by(get))
+    monkeypatch.setattr("ledfx.devices.wled.WLED_PROBE_PERIOD_S", 0.02)
+    device = wled("DDP")
+    with (
+        udp_receiver() as receiver,
+        patch("ledfx.devices.wled.WLED", WLED),
+    ):
+        device.sync_modes.ddp.port = receiver.getsockname()[1]
+        device.activate()
+        async with asyncio.timeout(2):
+            while probes < 3:
+                await asyncio.sleep(0.01)
+        assert device.online
+        assert device.pixel_count == 3
+    await device.async_shutdown()
+
+
 async def test_a_wled_that_answers_slowly_is_probed_and_stays_online(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     json_api = SlowJSONAPI(led_count=3)
-    monkeypatch.setattr("ledfx.utils.requests.get", json_api.get)
+    monkeypatch.setattr("ledfx.utils.WLED._http", http_answered_by(json_api.get))
     device = wled("DDP")
     # The real JSON API helper, in place of the module's fake, over the
     # slow requests.get. Patched for the test alone: the fake is put back

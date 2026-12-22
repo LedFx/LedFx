@@ -81,7 +81,7 @@ async def test_a_part_names_its_device(ledfx: MagicMock) -> None:
 
 
 async def test_info_has_no_migration_report(ledfx: MagicMock) -> None:
-    """No update has changed ids yet."""
+    """No update has changed ids."""
     ledfx.http.base_url = "http://127.0.0.1:8888"
     ledfx.silence_scene = None
     _, body = await _call(InfoEndpoint(ledfx), "GET")

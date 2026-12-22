@@ -17,13 +17,13 @@ from ledfx.api.check_for_updates import CheckLedFxUpdatesEndPoint
 from ledfx.api.colors import ColorEndpoint
 from ledfx.api.colors_delete import ColorDeleteEndpoint
 from ledfx.api.device import DeviceEndpoint
+from ledfx.api.find_launchpad import FindLaunchpadDevicesEndpoint
 from ledfx.api.find_lifx import FindLifxEndpoint
 from ledfx.api.find_openrgb import FindOpenRGBDevicesEndpoint
 from ledfx.api.get_gif_frames import GetGifFramesEndpoint
 from ledfx.api.integration_qlc import QLCEndpoint
 from ledfx.api.integration_spotify import QLCEndpoint as SpotifyEndpoint
 from ledfx.api.integrations import IntegrationsEndpoint
-from ledfx.api.power import MAX_POWER_TIMEOUT
 from ledfx.api.power import InfoEndpoint as PowerEndpoint
 from ledfx.api.preset_delete import PresetDeleteEndpoint
 from ledfx.api.presets import PresetsEndpoint
@@ -34,15 +34,19 @@ from ledfx.api.virtuals_tools import VirtualsToolsEndpoint
 from ledfx.color import (
     LEDFX_COLORS,
 )
+from ledfx.configuration.models import SavedColor
+from ledfx.errors import NotReady
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.spotify import Spotify
 from ledfx.playlists import PlaylistManager
+from ledfx.power import MAX_STOP_DELAY_S
 from ledfx.presets import ledfx_presets
 from ledfx.scenes import SceneManager
-from ledfx.utils import build_user_collections
+from ledfx.updates import UpdateCheck
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_api_validation_responses import _call, _reason, _request
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
+from tests.test_utilities.palette import color_id, saved_colors
 
 
 async def test_unknown_device_is_named_in_the_reason() -> None:
@@ -146,9 +150,7 @@ async def test_built_in_presets_are_read_only(
 
 
 def _with_colors() -> MagicMock:
-    ledfx = fake_ledfx({"user_colors": {"mine": "#010203"}})
-    ledfx.colors, ledfx.gradients = build_user_collections(ledfx)
-    return ledfx
+    return fake_ledfx({"user_colors": saved_colors({"mine": "#010203"})})
 
 
 BUILTIN_COLOR = next(iter(LEDFX_COLORS))
@@ -170,13 +172,15 @@ async def test_colors_list_delete_reports_what_it_could_not_delete(
     assert reply["status"] == "failed"
     assert _reason(reply) == reason
     # Nothing is deleted when any name is refused.
-    assert ledfx.config.user_colors == {"mine": "#010203"}
+    assert ledfx.palette.colors.own == {"mine": "#010203"}
 
 
 async def test_colors_list_delete_refuses_a_user_entry_shadowing_a_built_in() -> None:
     # Only an old config can hold this; POST refuses built-in names.
     ledfx = _with_colors()
-    ledfx.config.user_colors[BUILTIN_COLOR] = "#000000"
+    ledfx.config.user_colors[color_id(1)] = SavedColor(
+        name=BUILTIN_COLOR, value="#000000"
+    )
     before = dict(ledfx.config.user_colors)
     status, reply = await _call(ColorEndpoint(ledfx), "DELETE", ["mine", BUILTIN_COLOR])
     assert status == 200
@@ -205,7 +209,13 @@ async def test_colors_post_of_a_built_in_name_fails() -> None:
     )
     assert status == 200
     assert _reason(reply) == f"Cannot overwrite built-in color: {BUILTIN_COLOR}"
-    assert "new" not in ledfx.config.user_colors
+    assert "new" not in ledfx.palette.colors.own
+
+
+async def test_colors_post_takes_a_colour_as_a_list() -> None:
+    ledfx = _with_colors()
+    await _call(ColorEndpoint(ledfx), "POST", {"listed": [1, 2, 3]})
+    assert ledfx.palette.colors.own["listed"] == "#010203"
 
 
 async def test_colors_post_of_an_invalid_value_is_an_invalid_request() -> None:
@@ -213,17 +223,7 @@ async def test_colors_post_of_an_invalid_value_is_an_invalid_request() -> None:
     status, reply = await _call(ColorEndpoint(ledfx), "POST", {"bad": "not-a-color"})
     assert status == 200
     assert _reason(reply) == "bad is not a valid color or gradient"
-    assert "bad" not in ledfx.config.user_gradients
-
-
-def test_user_default_collection_refuses_to_touch_built_ins() -> None:
-    colors = _with_colors().colors
-    with pytest.raises(ValueError, match="built-in color"):
-        colors[BUILTIN_COLOR] = "#000000"
-    with pytest.raises(ValueError, match="built-in color"):
-        del colors[BUILTIN_COLOR]
-    with pytest.raises(KeyError):
-        del colors["ghost"]
+    assert ledfx.config.user_gradients == {}
 
 
 def _tool_virtual() -> tuple[MagicMock, MagicMock]:
@@ -312,7 +312,7 @@ async def test_tools_force_color_with_a_bad_color_is_an_invalid_request(
     virtual.force_frame.assert_not_called()
 
 
-@pytest.mark.parametrize("timeout", ["5", True, -1, 1.5, MAX_POWER_TIMEOUT + 1])
+@pytest.mark.parametrize("timeout", ["5", True, -1, 1.5, MAX_STOP_DELAY_S + 1])
 async def test_power_rejects_a_bad_timeout(timeout: object) -> None:
     ledfx = fake_ledfx()
     status, reply = await _call(
@@ -320,7 +320,7 @@ async def test_power_rejects_a_bad_timeout(timeout: object) -> None:
     )
     assert status == 200
     assert _reason(reply) == (
-        f"Timeout must be a whole number of seconds from 0 to {MAX_POWER_TIMEOUT}"
+        f"Timeout must be a whole number of seconds from 0 to {MAX_STOP_DELAY_S}"
     )
     ledfx.loop.call_later.assert_not_called()
     ledfx.stop.assert_not_called()
@@ -534,6 +534,8 @@ def _record_thread(result: object) -> tuple[MagicMock, list[int]]:
 
     def blocking(*_args, **_kwargs):
         threads.append(threading.get_ident())
+        if isinstance(result, Exception):
+            raise result
         return result
 
     return MagicMock(side_effect=blocking), threads
@@ -554,16 +556,16 @@ _URL = "https://example.com/a.gif"
             f"Failed to open GIF image from: {_URL}",
         ),
         (
-            "ledfx.api.assets_download.open_image",
-            None,
+            "ledfx.images.image_from_url",
+            NotReady("no answer"),
             AssetsDownloadEndpoint,
             "POST",
             {"path": _URL},
             f"Failed to download or validate URL: {_URL}",
         ),
         (
-            "ledfx.utils.open_image",
-            None,
+            "ledfx.images.image_from_url",
+            NotReady("no answer"),
             AssetsThumbnailEndpoint,
             "POST",
             {"path": _URL, "force_refresh": True},
@@ -578,8 +580,8 @@ _URL = "https://example.com/a.gif"
             f"Failed to refresh URL: {_URL}. Image could not be downloaded.",
         ),
         (
-            "ledfx.api.check_for_updates.UpdateChecker.get_release_information",
-            False,
+            "ledfx.api.check_for_updates.check_for_update",
+            UpdateCheck("check_failed", None),
             CheckLedFxUpdatesEndPoint,
             "GET",
             None,
@@ -594,13 +596,12 @@ async def test_blocking_calls_run_off_the_loop(
     method: str,
     body: dict[str, object] | None,
     reason: str,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("IS_RELEASE", "true")
     blocking, threads = _record_thread(result)
     with (
         patch(target, blocking),
         patch("ledfx.api.cache_images_refresh.get_image_cache"),
+        patch("ledfx.images.get_image_cache"),
     ):
         _, reply = await _call(endpoint(fake_ledfx()), method, body)
     assert _reason(reply) == reason
@@ -624,6 +625,15 @@ async def test_openrgb_connects_off_the_loop(method: str) -> None:
             "devices": [{"name": "strip", "type": 1, "id": 0, "leds": 2}],
         },
     )
+    assert threads and threading.get_ident() not in threads
+
+
+async def test_launchpads_are_searched_off_the_loop() -> None:
+    find, threads = _record_thread(None)
+    with patch("ledfx.api.find_launchpad.find_launchpad", find):
+        status, reply = await _call(FindLaunchpadDevicesEndpoint(fake_ledfx()), "GET")
+    assert status == 200
+    assert _reason(reply) == "No launchpad found"
     assert threads and threading.get_ident() not in threads
 
 
@@ -726,7 +736,7 @@ async def test_unknown_integration_is_named_in_the_reason(
     endpoint: type[RestEndpoint], kind: str, method: str
 ) -> None:
     ledfx = fake_ledfx()
-    ledfx.integrations.get.return_value = None
+    ledfx.integrations = IntegrationManager(ledfx)
     status, reply = await _call(endpoint(ledfx), method, {}, integration_id="nope")
     assert (status, _reason(reply)) == (
         200,

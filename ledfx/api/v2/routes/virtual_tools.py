@@ -11,19 +11,20 @@ through v2. Other methods on that id reach the virtual.
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.ids import VirtualIdParam
+from ledfx.api.v2.models.plugins import checked_config, registered_variant
 from ledfx.api.v2.models.virtuals import (
     ApplyConfig,
     ApplyConfigCounts,
     Calibration,
     ClearEffects,
     CopyEffect,
+    CopyEffectResult,
     ForceColor,
     Highlight,
     Oneshot,
     SetEffectAll,
     SetEffectAllCounts,
-    checked_config,
-    effect_variant,
+    VirtualNotSet,
 )
 from ledfx.configuration.models import GlobalEffectUpdate, OneshotParams
 from ledfx.configuration.models import Highlight as HighlightParams
@@ -87,7 +88,7 @@ async def set_effect_on_virtuals(
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     ledfx.virtuals.ensure_known(body.virtual_ids)  # and the ids before the type
-    variant = effect_variant(body.type)
+    variant = registered_variant("effect", body.type)
     config = None
     if body.config is not None:
         config = PluginConfig.model_validate(
@@ -151,8 +152,12 @@ async def force_color(body: ForceColor, ledfx: LedFxDep) -> None:
 async def set_calibration(
     virtual_id: VirtualIdParam, body: Calibration, ledfx: LedFxDep
 ) -> None:
-    """Turn calibration mode, where highlights show, on or off."""
-    ledfx.virtuals.set_calibration(virtual_id, body.enabled)
+    """Turn calibration mode, where highlights show, on or off.
+
+    It ends by itself after duration_s seconds. Send the request again before
+    then to keep it on; a highlight stays.
+    """
+    ledfx.virtuals.set_calibration(virtual_id, body.enabled, duration_s=body.duration_s)
 
 
 @router.put("/virtuals/{virtual_id}/highlight", status=204)
@@ -171,14 +176,15 @@ async def clear_highlight(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
     ledfx.virtuals.set_highlight(virtual_id, None)
 
 
-@router.post("/virtuals/{virtual_id}/copy-effect", status=204, errors=[NotFound])
+@router.post("/virtuals/{virtual_id}/copy-effect", errors=[NotFound])
 async def copy_effect(
     virtual_id: VirtualIdParam, body: CopyEffect, ledfx: LedFxDep
-) -> None:
+) -> CopyEffectResult:
     """Start this virtual's effect, with its settings, on the targets.
 
-    404 if a target does not exist (nothing is copied). Targets that refuse
-    the effect are passed over; 409 if none takes it, or if this virtual runs
-    nothing.
+    Answers the targets that refused it, and why: one without segments, say.
+    The others run it. 404 if a target does not exist, and 409 if this virtual
+    runs nothing; nothing is copied then.
     """
-    ledfx.virtuals.copy_effect(virtual_id, body.targets)
+    not_set = ledfx.virtuals.copy_effect(virtual_id, body.targets)
+    return CopyEffectResult(not_set=VirtualNotSet.each(not_set))

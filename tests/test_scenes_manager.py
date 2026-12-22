@@ -12,7 +12,7 @@ import pytest
 
 import ledfx.scenes as scenes_module
 from ledfx.configuration.fields import VirtualIdStr
-from ledfx.configuration.models import Playlist, Scene, SceneVirtual
+from ledfx.configuration.models import Playlist, Scene, SceneVirtual, replace_model
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.events import (
@@ -22,12 +22,14 @@ from ledfx.events import (
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.virtuals_core import (
+    cfg,
     enter_safe_mode,
     running_core,
 )
 
 RED = {"color": "#ff0000"}
 BIRD = VirtualIdStr("dj bird")
+MIRROR = VirtualIdStr("mirror")
 
 
 @pytest.fixture
@@ -87,6 +89,19 @@ def test_a_refusing_virtual_leaks_nothing_and_the_scene_completes(
     assert len(ledfx.effects.values()) == before + 2
     assert [e.scene_id for e in activated_events(ledfx)] == ["refused"]
     ledfx.config_store.request_save.assert_called()
+
+
+def test_strict_says_whether_every_virtual_was_set(
+    ledfx: MagicMock, scenes: SceneManager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The silence scene restores the lights when its scene can't be applied."""
+    assert scenes.activate("plain", strict=True) is True
+    assert scenes.activate("refused", strict=True) is False
+
+    crash = MagicMock(side_effect=RuntimeError("no such luck"))
+    monkeypatch.setattr(ledfx.virtuals, "set_effect", crash)
+    assert scenes.activate("plain", strict=True) is False
+    assert scenes.activate("plain") is True
 
 
 def test_non_persisting_activation_does_not_change_saved_virtual_effects(
@@ -183,6 +198,23 @@ def test_replace_and_rename_change_only_that_scene(
     assert ledfx.config_store.request_save.call_count == 2
 
 
+def test_rename_keeps_the_fields_only_the_old_ui_uses(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    """scene_midiactivate holds the key of a MIDI controller that starts the
+    scene: LedFx itself is to read it one day."""
+    stored = ledfx.config.scenes["plain"]
+    stored.scene_midiactivate = "LPX MIDI Note: C4 buttonNumber: 60"
+    stored.scene_puturl = "http://example.invalid/hook"
+    stored.scene_payload = "{}"
+    before = stored.model_copy(deep=True)
+
+    scenes.rename("plain", "Renamed")
+
+    before.name = "Renamed"
+    assert ledfx.config.scenes["plain"] == before
+
+
 def test_replace_and_rename_refuse_an_unknown_scene(scenes: SceneManager) -> None:
     with pytest.raises(NotFound):
         scenes.replace("nothere", Scene(name="X"))
@@ -255,30 +287,61 @@ def test_pausing_everything_does_not_make_a_stop_scene_active(
     assert scenes.is_active("plain") is True
 
 
-def test_a_switched_off_virtual_matches_the_scene_that_starts_its_effect_too(
+def test_a_scene_is_not_active_once_its_virtual_is_switched_off(
     ledfx: MagicMock, scenes: SceneManager
 ) -> None:
-    """Only "stop" looks at whether the virtual is on. Two virtuals that share
-    pixels can't both be on, so a scene that starts both would never be active
-    if "activate" looked at it too."""
+    """The virtual keeps the scene's effect then, but does not show it."""
     scenes.activate("plain")
     ledfx.virtuals.set_active(BIRD, False)
 
+    assert running(ledfx, BIRD) == "singleColor"
+    assert scenes.is_active("plain") is False
+
+    ledfx.virtuals.set_active(BIRD, True)
     assert scenes.is_active("plain") is True
-    assert scenes.is_active("stopper") is True
+
+
+@pytest.fixture
+def scene_for_two(ledfx: MagicMock, scenes: SceneManager) -> str:
+    """A started scene for two virtuals that share pixels: they can't both be
+    on, so the second one switched the first one off."""
+    rainbow = SceneVirtual(type="rainbow", config={})
+    ledfx.config.scenes["both"] = Scene(
+        name="Both", virtuals={BIRD: rainbow, MIRROR: rainbow}
+    )
+    scenes.activate("both")
+    assert ledfx.virtuals.get_or_raise(BIRD).active is False
+    assert ledfx.virtuals.get_or_raise(MIRROR).active is True
+    return "both"
 
 
 def test_a_scene_for_two_virtuals_that_share_pixels_is_active(
-    ledfx: MagicMock, scenes: SceneManager
+    scenes: SceneManager, scene_for_two: str
 ) -> None:
-    rainbow = SceneVirtual(type="rainbow", config={})
-    ledfx.config.scenes["both"] = Scene(
-        name="Both", virtuals={BIRD: rainbow, VirtualIdStr("mirror"): rainbow}
-    )
-    scenes.activate("both")
+    assert scenes.is_active(scene_for_two) is True
+
+
+def test_a_scene_for_two_virtuals_is_not_active_with_both_switched_off(
+    ledfx: MagicMock, scenes: SceneManager, scene_for_two: str
+) -> None:
+    ledfx.virtuals.set_active(MIRROR, False)
+
+    assert scenes.is_active(scene_for_two) is False
+
+
+@pytest.mark.parametrize("mirror_entry", [None, SceneVirtual(action="ignore")])
+def test_a_scene_is_not_active_while_a_virtual_it_does_not_start_has_its_pixels(
+    ledfx: MagicMock, scenes: SceneManager, mirror_entry: SceneVirtual | None
+) -> None:
+    if mirror_entry is not None:
+        ledfx.config.scenes["plain"].virtuals[MIRROR] = mirror_entry
+    scenes.activate("plain")
+    assert scenes.is_active("plain") is True
+
+    ledfx.virtuals.set_effect(MIRROR, "rainbow", cfg({}))
 
     assert ledfx.virtuals.get_or_raise(BIRD).active is False
-    assert scenes.is_active("both") is True
+    assert scenes.is_active("plain") is False
 
 
 def test_stop_and_deactivate_clear_the_stored_effect(
@@ -298,6 +361,23 @@ def test_stop_and_deactivate_clear_the_stored_effect(
     assert entry.effect is None
     # The history keeps the type for the next start.
     assert "singleColor" in entry.effects
+
+
+@pytest.mark.parametrize(
+    "ignored", [{"action": "ignore"}, {}, {"action": "not-an-action"}]
+)
+def test_deactivate_leaves_a_light_alone_that_the_scene_does_not_set(
+    ledfx: MagicMock, scenes: SceneManager, ignored: dict[str, str]
+) -> None:
+    ledfx.config.scenes["leaves"] = Scene.model_validate(
+        {"name": "Leaves", "virtuals": {BIRD: ignored}}
+    )
+    scenes.activate("plain")
+    running = ledfx.virtuals.get_or_raise(BIRD).active_effect
+
+    scenes.deactivate("leaves")
+
+    assert ledfx.virtuals.get_or_raise(BIRD).active_effect is running
 
 
 def test_scenes_only_use_the_manager(
@@ -403,6 +483,32 @@ async def test_playlists_skip_quietly_in_safe_mode(
     assert quiet
     assert all(r.levelno == logging.DEBUG for r in quiet)
     assert "safe mode" in quiet[0].getMessage()
+
+
+def test_the_log_names_the_scene_and_the_virtual(
+    ledfx: MagicMock, scenes: SceneManager, caplog: pytest.LogCaptureFixture
+) -> None:
+    bird = ledfx.virtuals.get_or_raise(BIRD)
+    ledfx.virtuals.set_config(BIRD, replace_model(bird.config, name="Dance floor"))
+    ledfx.config.scenes["odd"] = Scene.model_validate(
+        {"name": "Odd one", "virtuals": {"dj bird": {"type": "singleColor"}}}
+    )
+    with caplog.at_level(logging.WARNING, logger="ledfx.scenes"):
+        scenes.activate("odd")
+    assert "Dance floor (dj bird)" in caplog.text
+    ledfx.config.scenes["odd"].virtuals["dj bird"] = SceneVirtual(type="gone")
+    with caplog.at_level(logging.WARNING, logger="ledfx.scenes"):
+        scenes.activate("odd")
+    assert "Scene Odd one (odd): virtual Dance floor (dj bird) refused" in caplog.text
+
+
+def test_the_log_shows_only_the_id_of_what_is_gone(
+    ledfx: MagicMock, scenes: SceneManager, tmp_path: Path
+) -> None:
+    playlists = PlaylistManager(playlist_core(ledfx, scenes, tmp_path))
+    assert ledfx.virtuals.log_name("ghost") == "ghost"
+    assert scenes.log_name("ghost") == "ghost"
+    assert playlists.log_name("ghost") == "ghost"
 
 
 async def test_playlist_start_is_refused_in_safe_mode(

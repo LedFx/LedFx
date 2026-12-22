@@ -59,7 +59,7 @@ class DeviceEndpoint(RestEndpoint):
             )
         if not isinstance(device_config, dict):
             return await self.invalid_request("'config' must be an object")
-        _LOGGER.debug("Updating device %s with config %s", device_id, device_config)
+        _LOGGER.debug("Updating device %s: %s", device.log_name, sorted(device_config))
 
         try:
             self._ledfx.devices.update_device_config(device, device_config)

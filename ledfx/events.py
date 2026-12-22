@@ -10,6 +10,9 @@ from enum import StrEnum
 from typing import Literal
 
 import numpy as np
+from typing_extensions import override
+
+from ledfx.loop_thread import call_on_loop
 
 _LOGGER = logging.getLogger(__name__)
 _EVENT_AUTOMATED: ContextVar[bool] = ContextVar("ledfx_event_automated", default=False)
@@ -371,12 +374,19 @@ class VisualisationUpdateEvent(Event):
         vis_id: str,  # id of device/virtual
         pixels: str | list[list[int]],  # base64 RGB bytes or per-channel lists
         shape: tuple,
+        rgb: bytes,  # the same pixels as raw bytes, for binary frames
     ):
         super().__init__(Event.VISUALISATION_UPDATE)
+        self.rgb = rgb
         self.is_device = is_device
         self.vis_id = vis_id
         self.pixels = pixels
         self.shape = shape
+
+    @override
+    def to_dict(self) -> dict[str, object]:
+        """The JSON message, which has no place for raw bytes."""
+        return {key: value for key, value in super().to_dict().items() if key != "rgb"}
 
 
 class FrontendVisualiserDataEvent(Event):
@@ -700,6 +710,10 @@ class Resource(StrEnum):
     NOW_PLAYING = "now_playing"
     CLIENT = "client"
     ASSET = "asset"
+    SENDSPIN_SERVER = "sendspin_server"
+    SNAPCAST_SERVER = "snapcast_server"
+    VENUE = "venue"
+    MIGRATION_REPORT = "migration_report"
 
 
 ResourceChange = Literal["changed", "removed"]
@@ -799,7 +813,7 @@ class Events:
                 self._report_error(event.event_type, listener, error)
                 continue
             if not filtered:
-                self._ledfx.loop.call_soon_threadsafe(self._invoke, listener, event)
+                call_on_loop(self._ledfx.loop, self._invoke, listener, event)
 
     def _invoke(self, listener: EventListener, event: Event) -> None:
         if not listener.active:

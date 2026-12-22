@@ -4,27 +4,35 @@ when it stops."""
 
 import asyncio
 import logging
+import socket
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import partial
 from unittest.mock import patch
 
+import flux_led
 import numpy as np
 import pytest
 
 from ledfx.devices.zengee import ZenggeDevice
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle, use_fast_retries
+from tests.test_utilities.device_output import flush_and_wait, settle, use_fast_retries
 
 
 class FakeBulb:
     """Stands in for flux_led.WifiLedBulb: records the calls it gets."""
 
-    def __init__(self, address: str) -> None:
+    def __init__(self, address: str, connected_on: list[threading.Thread]) -> None:
         self.address = address
+        self._socket: socket.socket | None = None
+        self.connected = True
+        # Each thread that connected a bulb.
+        self.connected_on = connected_on
         self.calls: list[str] = []
         self.colours: list[tuple[int, int, int]] = []
-        # Raised by setRgb, if set: the connection's retries ran out.
+        # Raised by setRgb, if set: the connection failed.
         self.send_error: OSError | None = None
         # Raised by turnOn, if set.
         self.turn_on_error: OSError | None = None
@@ -33,13 +41,21 @@ class FakeBulb:
         if self.turn_on_error is not None:
             raise self.turn_on_error
         self.calls.append("on")
+        self.connected = False  # flux_led drops it once the bulb answers
 
     def turnOff(self) -> None:
         self.calls.append("off")
+        self.connected = False
 
-    def setRgb(self, red: int, green: int, blue: int) -> None:
+    def connect(self) -> None:
+        self.connected_on.append(threading.current_thread())
+        self.connected = True
+
+    def setRgb(self, red: int, green: int, blue: int, retry: int) -> None:
         if self.send_error is not None:
             raise self.send_error
+        if not self.connected:
+            self.connect()
         self.colours.append((red, green, blue))
 
     def close(self) -> None:
@@ -61,7 +77,7 @@ class FakeBulbs:
         self.connected_on.append(threading.current_thread())
         if self.connect_error is not None:
             raise self.connect_error
-        bulb = FakeBulb(address)
+        bulb = FakeBulb(address, self.connected_on)
         bulb.turn_on_error = self.turn_on_error
         self.bulbs.append(bulb)
         return bulb
@@ -87,13 +103,96 @@ async def test_zengge_connects_when_activated_off_the_loop() -> None:
         assert bulbs.bulbs == []
         device.activate()
         await settle(device)
-        device.flush(np.array([[10.0, 20.0, 30.0]]))
+        flush_and_wait(device, np.array([[10.0, 20.0, 30.0]]))
     assert [bulb.address for bulb in bulbs.bulbs] == ["127.0.0.1"]
     assert bulbs.connected_on != [threading.current_thread()]
     assert bulbs.bulbs[0].calls == ["on"]
     assert bulbs.bulbs[0].colours == [(10, 20, 30)]
     assert device.online
     await device.async_shutdown()
+
+
+async def test_zengge_sends_a_frame_without_connecting() -> None:
+    """A connect to a bulb that has gone takes flux_led 15 s, and a send
+    holds the device's lock, which the event loop takes too."""
+    bulbs = FakeBulbs()
+    with zengge_bulbs(bulbs):
+        device = zengge_device()
+        device.activate()
+        await settle(device)
+        flush_and_wait(device, np.array([[10.0, 20.0, 30.0]]))
+        assert bulbs.bulbs[0].colours == [(10, 20, 30)]
+        assert threading.current_thread() not in bulbs.connected_on
+        await device.async_shutdown()
+
+
+def with_checksum(message: bytes) -> bytes:
+    return message + bytes([sum(message) & 0xFF])
+
+
+class LoopbackBulb:
+    """A bulb for the real flux_led: it answers what it is asked, until it
+    loses its power. It then takes no more bytes, and says nothing."""
+
+    def __init__(self) -> None:
+        self.has_power = asyncio.Event()
+        self.has_power.set()
+
+    async def serve(
+        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        try:
+            await self._answer(reader, writer)
+        except ConnectionError:
+            pass
+        finally:
+            writer.close()
+
+    async def _answer(
+        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        while message := await reader.read(64):
+            if not self.has_power.is_set():
+                await self.has_power.wait()
+                return
+            if message[0] == 0x81:  # what state are you in?
+                state = bytes([0x81, 0x35, 0x23, 0x61, 1, 0x10, 1, 2, 3, 0, 6, 0, 0x0F])
+                writer.write(with_checksum(state))
+            elif message[0] == 0x71:  # turn on, or off
+                writer.write(with_checksum(bytes([0x0F, 0x71, message[1]])))
+
+
+async def test_a_bulb_that_loses_its_power_holds_a_frame_up_only_briefly() -> None:
+    """Its socket's buffer fills, and a frame then waits. The device's lock
+    is held meanwhile, which the event loop takes too."""
+    bulb = LoopbackBulb()
+    # limit: how much it reads ahead of being asked to.
+    server = await asyncio.start_server(bulb.serve, "127.0.0.1", 0, limit=64)
+    port = server.sockets[0].getsockname()[1]
+    connect = partial(flux_led.WifiLedBulb, port=port)
+    with patch("ledfx.devices.zengee.flux_led.WifiLedBulb", connect):
+        device = zengge_device()
+        device.activate()
+        await settle(device)
+        output = device._supervisor.output
+        assert output is not None and output.bulb._socket is not None
+        # Small, so that the test needs few frames to fill it.
+        output.bulb._socket.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 4096)
+        bulb.has_power.clear()
+
+        def longest_frame() -> float:
+            longest = 0.0
+            while device._supervisor.output is output:
+                began = time.monotonic()
+                flush_and_wait(device, np.array([[10.0, 20.0, 30.0]]))
+                longest = max(longest, time.monotonic() - began)
+            return longest
+
+        waited = await asyncio.to_thread(longest_frame)
+        bulb.has_power.set()
+        await device.async_shutdown()
+    server.close()
+    assert waited < 2
 
 
 async def test_zengge_turns_the_bulb_off_when_it_stops() -> None:
@@ -104,7 +203,7 @@ async def test_zengge_turns_the_bulb_off_when_it_stops() -> None:
         await settle(device)
         device.deactivate()
         await settle(device)
-        device.flush(np.array([[10.0, 20.0, 30.0]]))
+        flush_and_wait(device, np.array([[10.0, 20.0, 30.0]]))
     assert bulbs.bulbs[0].calls == ["on", "off", "close"]
     assert bulbs.bulbs[0].colours == []
 
@@ -133,7 +232,7 @@ async def test_a_zengge_bulb_that_stops_answering_is_reconnected(
         device.activate()
         await settle(device)
         bulbs.bulbs[0].send_error = OSError("connection reset")
-        device.flush(np.array([[10.0, 20.0, 30.0]]))
+        flush_and_wait(device, np.array([[10.0, 20.0, 30.0]]))
         async with asyncio.timeout(2):
             while len(bulbs.bulbs) < 2:
                 await asyncio.sleep(0.01)

@@ -17,6 +17,10 @@ from ledfx.devices.output_supervisor import OpenAttempt, OutputLost, OutputNotRe
 
 _LOGGER = logging.getLogger(__name__)
 
+# Seconds a frame may wait for the bulb to take it: a bulb without power takes
+# no more once the socket's buffer is full, and a send holds the device's lock.
+SEND_TIMEOUT_S = 0.5
+
 
 class ZenggeOutput:
     """A connected bulb, turned on: each frame sets it to the colour of
@@ -27,13 +31,13 @@ class ZenggeOutput:
 
     def send(self, frame: NDArray[np.generic]) -> None:
         """Set the bulb to the frame's first pixel. Raises OutputLost if
-        the connection failed (flux_led's own retries ran out): the
-        supervisor reconnects with backoff. A colour the library rejects
+        the connection failed: the supervisor reconnects with backoff. A colour the library rejects
         drops that frame only."""
         first_pixel = frame[0].astype(np.dtype("B"))
         red, green, blue = first_pixel.tolist()
         try:
-            self.bulb.setRgb(red, green, blue)
+            # Not tried again here: the supervisor reconnects.
+            self.bulb.setRgb(red, green, blue, retry=0)
         except OSError as error:
             raise OutputLost(f"the bulb stopped answering: {error}") from error
         except ValueError as error:
@@ -49,7 +53,7 @@ class ZenggeOutput:
 
 
 def connect_to_bulb(destination: str) -> ZenggeOutput:
-    """Connect to the bulb and turn it on. Raises OutputNotReady if it
+    """Turn the bulb on and connect to it. Raises OutputNotReady if it
     cannot be reached, and closes a bulb that does not turn on. Blocking:
     run it in the executor."""
     try:
@@ -58,6 +62,13 @@ def connect_to_bulb(destination: str) -> ZenggeOutput:
         raise OutputNotReady(f"cannot reach the bulb: {error}") from error
     try:
         bulb.turnOn()
+        # turnOn disconnects. Connect again here: otherwise the first frame
+        # would, on the render thread, which holds the device's lock. The
+        # event loop takes that lock too, and a connect to a bulb that has
+        # gone takes 15 s to give up.
+        bulb.connect()
+        if bulb._socket is not None:
+            bulb._socket.settimeout(SEND_TIMEOUT_S)
     except OSError as error:
         bulb.close()
         raise OutputNotReady(f"the bulb did not turn on: {error}") from error
@@ -69,6 +80,10 @@ def connect_to_bulb(destination: str) -> ZenggeOutput:
 
 class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
     """Zengge/MagicHome/FluxLED device support"""
+
+    NAME = "Zengge / MagicHome"
+    # A TCP send waits for the bulb.
+    SENDS_CAN_WAIT = True
 
     class Config(NetworkedDevice.Config):
         ip_address: Annotated[Host, OutputSetting()] = Field(
@@ -94,7 +109,9 @@ class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
     ) -> ZenggeOutput:
         """Connect to the bulb in the executor. Break-before-make: the
         supervisor turns the old connection's bulb off first."""
-        return await self._run_blocking(connect_to_bulb, str(destination))
+        return await self._run_blocking(
+            connect_to_bulb, str(destination), discard=ZenggeOutput.close
+        )
 
     @override
     async def _disconnect(self, output: ZenggeOutput) -> None:

@@ -17,11 +17,13 @@ from pydantic import (
 )
 from pydantic.fields import ComputedFieldInfo, FieldInfo
 from pydantic.json_schema import JsonDict
+from pydantic_core import PydanticCustomError
 from typing_extensions import override
 
 from ledfx.color import validate_color, validate_color_or_gradient
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
+    X_ENUM_SOURCE,
     X_LEGACY,
     X_LEGACY_SOURCE,
     X_OMIT_DEFAULT,
@@ -31,7 +33,9 @@ from ledfx.configuration.fields import (
     AudioDeviceIndex,
     CoercedFloat,
     CoercedInt,
+    ColorValue,
     DeviceId,
+    GradientValue,
     IPv4,
     JsonExtra,
     OneOf,
@@ -42,7 +46,15 @@ from ledfx.configuration.fields import (
     VirtualId,
     coerce,
 )
+from ledfx.configuration.lenient import MALFORMED_ENTRY
 from ledfx.errors import Invalid
+from ledfx.ids import IdKind, is_id
+from ledfx.snapcast.config import (
+    DEFAULT_CLIENT_NAME,
+    DEFAULT_PORT,
+    checked_client_name,
+    checked_host,
+)
 from ledfx.utils import generate_title
 
 _LOGGER = logging.getLogger(__name__)
@@ -132,6 +144,16 @@ class AudioInputConfig(LedFxModel):
     min_volume: CoercedFloat = Field(0.2, ge=0.0, le=1.0)
     audio_device: AudioDeviceIndex = None
     audio_device_name: str = Field("", json_schema_extra=_RO)
+    # Which of the inputs with that name (ledfx/audio_inputs.py). None in a
+    # config from before the ids. v1 doesn't show it (V2_ONLY_SETTINGS).
+    audio_device_id: str | None = Field(
+        None,
+        description="The id of an audio input in GET /audio/devices, or null for the default one",
+        json_schema_extra={
+            X_ENUM_SOURCE: "audio_devices",
+            X_LEGACY: {"omit": True},
+        },
+    )
     delay_ms: CoercedInt = Field(
         0,
         ge=0,
@@ -266,6 +288,19 @@ class AudioAnalysisConfig(LedFxModel):
             "few beats."
         ),
     )
+    beat_advance_ms: CoercedInt = Field(
+        0,
+        ge=0,
+        le=200,
+        description=(
+            "Show beats this many milliseconds early, to make up for the time "
+            "LedFx and your LEDs take to light them. 0: off, beats show when "
+            "they are found. LedFx and a 16x16 WLED matrix were measured at "
+            "about 26 ms on a test rig without a camera. The time your audio "
+            "takes to reach LedFx was not measured, so tune it by eye: raise "
+            "it while beat effects light late."
+        ),
+    )
 
 
 # Frozen: LedFxConfig and the live audio/melbank objects share these instances,
@@ -314,6 +349,13 @@ class MelbankConfig(LedFxModel):
         return value
 
 
+# Three at least: audio.py reads the bass from the first melbank and the highs
+# from the third.
+MIN_MELBANKS = 3
+# Each melbank of MelbanksConfig starts at 20 Hz.
+MelbankEnd = Annotated[int, Field(ge=21, le=15000)]
+
+
 class MelbanksConfig(LedFxModel):
     model_config = ConfigDict(extra="allow", frozen=True)
 
@@ -324,10 +366,8 @@ class MelbanksConfig(LedFxModel):
         "matt_mel", "triangle", "bark", "mel", "htk", "scott", "scott_mel"
     ] = "matt_mel"
     # A tuple, so the frozen, shared model can't be changed in place either.
-    # Three at least: audio.py reads the bass from the first melbank and the
-    # highs from the third. Each starts at 20 Hz (MelbankConfig).
-    max_frequencies: tuple[Annotated[int, Field(ge=21, le=15000), coerce(int)], ...] = (
-        Field((350, 2000, 15000), min_length=3)
+    max_frequencies: tuple[Annotated[MelbankEnd, coerce(int)], ...] = Field(
+        (350, 2000, 15000), min_length=MIN_MELBANKS
     )
     min_frequency: CoercedInt = Field(20, ge=0, le=15000)
     normalization: MelbankNormalization = Field(
@@ -471,10 +511,18 @@ class EffectEntry(LedFxModel):
     config: dict[str, object] = {}
 
 
-class DeviceEntry(LedFxModel):
+class HoldsSecrets(LedFxModel):
+    """Its values can hold a password or token. The text of a validation error
+    can go to the log, so it doesn't quote them; errors() still has them."""
+
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+
+class DeviceEntry(HoldsSecrets):
     id: str
     type: str
-    config: dict[str, object]
+    # Not in the entry's text, which goes to the log.
+    config: dict[str, object] = Field(repr=False)
 
 
 class DevicePart(LedFxModel):
@@ -488,10 +536,33 @@ class DevicePart(LedFxModel):
     part: str | None
 
 
+def segment_format_problem(segment: object) -> str | None:
+    """What to say when segment is not [device_id, start, end, invert], as
+    config.json and v1 hold one; None when it is."""
+    if (
+        isinstance(segment, (list, tuple))
+        and len(segment) == 4
+        and isinstance(segment[0], str)
+        and isinstance(segment[1], int)
+        and isinstance(segment[2], int)
+    ):
+        return None
+    return (
+        f"Invalid segment format: {segment}, should be [device_id, start, end, invert]"
+    )
+
+
+def _well_formed_segment(segment: object) -> object:
+    problem = segment_format_problem(segment)
+    if problem is not None:
+        raise PydanticCustomError(MALFORMED_ENTRY, "{problem}", {"problem": problem})
+    return segment
+
+
 class VirtualEntry(LedFxModel):
     id: str
     config: VirtualConfig
-    segments: list[list[object]] = []
+    segments: list[Annotated[list[object], BeforeValidator(_well_formed_segment)]] = []
     is_device: DeviceId | Literal[False] = False
     auto_generated: bool = False
     # Set on a device part's virtual (VirtualManager.add_sub_virtuals).
@@ -503,6 +574,8 @@ class VirtualEntry(LedFxModel):
     )
     effects: dict[str, EffectEntry] = {}
     last_effect: str | None = Field(None, json_schema_extra=_UNSET)
+    # DMX Input device-level mute; None (never toggled) is not written.
+    dmx_paused: bool | None = Field(None, json_schema_extra=_UNSET)
 
 
 # ---- manager arguments (plain data; ledfx.virtuals.VirtualManager takes them) ----
@@ -538,8 +611,8 @@ class ApplyConfigResult(NamedTuple):
 class GlobalEffectUpdate:
     """Settings VirtualManager.apply_global_config writes into running effects
     (None: leave as is). The fractions are 0..1 and background_color a colour
-    string (Invalid at body.<field> otherwise); a gradient is resolved when
-    it is applied."""
+    string or the id of a palette entry (Invalid at body.<field> otherwise); a
+    gradient is resolved when it is applied."""
 
     gradient: str | None = None
     background_color: str | None = None
@@ -553,9 +626,10 @@ class GlobalEffectUpdate:
             value = getattr(self, field)
             if value is not None and not 0.0 <= value <= 1.0:
                 raise Invalid(f"{field} must be between 0 and 1", loc=("body", field))
-        if self.background_color is not None:
+        color = self.background_color
+        if color is not None and not is_id(IdKind.COLOR, color):
             try:
-                validate_color(self.background_color)
+                validate_color(color)
             except ValueError as err:
                 raise Invalid(str(err), loc=("body", "background_color")) from err
 
@@ -588,13 +662,24 @@ class Highlight:
     flip: bool = False
 
 
-class IntegrationEntry(LedFxModel):
+@dataclass(frozen=True)
+class PatternPart:
+    """A device's pixel range (inclusive) that a test pattern shows in one
+    colour."""
+
+    start: int
+    end: int
+    color: str
+
+
+class IntegrationEntry(HoldsSecrets):
     id: str
     type: str
     active: bool = False
     # qlc/mqtt/mqtt_hass keep a list here; other integrations a dict.
     data: list[object] | dict[str, object] = {}
-    config: dict[str, object] = {}
+    # Not in the entry's text, which goes to the log.
+    config: Annotated[dict[str, object], Field(repr=False)] = {}
 
 
 class SceneVirtual(LedFxModel):
@@ -670,6 +755,15 @@ class SendspinServerConfig(LedFxModel):
     client_name: str = "LedFx"
 
 
+class SnapcastServerConfig(LedFxModel):
+    # Checked here too: a config.json edited by hand skips the API's checks.
+    host: Annotated[str, AfterValidator(checked_host)]
+    port: int = Field(DEFAULT_PORT, ge=1, le=65535)
+    client_name: Annotated[str, AfterValidator(checked_client_name)] = (
+        DEFAULT_CLIENT_NAME
+    )
+
+
 class NowPlayingGradient(LedFxModel):
     enabled: bool = False
     variant: Literal["led_safe", "led_punchy", "led_max"] = "led_punchy"
@@ -677,14 +771,16 @@ class NowPlayingGradient(LedFxModel):
 
 
 class NowPlayingTrackText(LedFxModel):
-    enabled: bool = True
+    # Off by default, like every section: enabling Now Playing
+    # should not immediately start pushing to virtuals.
+    enabled: bool = False
     duration: CoercedInt = Field(60, ge=0, le=60)
     virtual_ids: list[VirtualId] = []
     preset: str = ""
 
 
 class NowPlayingAlbumArt(LedFxModel):
-    enabled: bool = True
+    enabled: bool = False
     duration: CoercedInt = Field(10, ge=0, le=60)
     virtual_ids: list[VirtualId] = []
 
@@ -693,6 +789,20 @@ class NowPlayingConfig(LedFxModel):
     gradient: NowPlayingGradient = NowPlayingGradient()
     track_text: NowPlayingTrackText = NowPlayingTrackText()
     album_art: NowPlayingAlbumArt = NowPlayingAlbumArt()
+
+
+class SavedColor(LedFxModel):
+    """A colour the user saved, by its id in LedFxConfig.user_colors."""
+
+    name: str
+    value: ColorValue
+
+
+class SavedGradient(LedFxModel):
+    """A gradient the user saved, by its id in LedFxConfig.user_gradients."""
+
+    name: str
+    value: GradientValue
 
 
 # A pad is drawn as it is, so one that does not parse, or a gradient with no
@@ -721,6 +831,7 @@ class VenueColorPads(LedFxModel):
 class Venue(LedFxModel):
     name: str
     virtual_ids: list[VirtualId] = []
+    paused: bool = False  # mutes DMX Input takeover for this venue
     color_pads: VenueColorPads = VenueColorPads()
 
 
@@ -731,7 +842,19 @@ class ImageCacheConfig(LedFxModel):
     max_items: int = 500
 
 
-class LedFxConfig(LedFxModel):
+class MigrationReportFile(LedFxModel):
+    """The report of the migration that this config went through
+    (ledfx.configuration.migration_report)."""
+
+    file: str
+    from_version: int
+    to_version: int
+    created: str
+    # The user has seen it. The file stays: each browser needs it once.
+    acknowledged: bool = False
+
+
+class LedFxConfig(HoldsSecrets):
     """The persisted config.json (minus schema_version/configuration_version)."""
 
     host: str = Field("0.0.0.0", json_schema_extra={X_RESTART: True})
@@ -764,10 +887,9 @@ class LedFxConfig(LedFxModel):
     def _none_or_enough_melbanks(
         cls, value: list[MelbankCollectionEntry]
     ) -> list[MelbankCollectionEntry]:
-        # The same three as in MelbanksConfig.max_frequencies.
-        if 0 < len(value) < 3:
+        if 0 < len(value) < MIN_MELBANKS:
             raise ValueError(
-                "melbank_collection needs 3 or more melbanks, for the bass, the mids"
+                f"melbank_collection needs {MIN_MELBANKS} or more melbanks, for the bass, the mids"
                 " and the highs, or none, to build them from melbanks.max_frequencies"
             )
         return value
@@ -788,9 +910,9 @@ class LedFxConfig(LedFxModel):
     integrations: list[IntegrationEntry] = Field(
         list[IntegrationEntry](), json_schema_extra=_legacy_type("array", [])
     )
-    transmission_mode: Literal["compressed", "uncompressed"] = Field(
-        "compressed", json_schema_extra={X_RESTART: True}
-    )
+    # No restart: PreviewSampler._encode (ledfx/preview.py) reads it for every
+    # visualisation frame.
+    transmission_mode: Literal["compressed", "uncompressed"] = "compressed"
     visualisation_fps: int = Field(30, ge=1, le=60)
     visualisation_maxlen: int = Field(81, ge=5, le=65536)
     global_transitions: bool = Field(
@@ -798,14 +920,15 @@ class LedFxConfig(LedFxModel):
         description="Changes to any virtual's transitions apply to all other virtuals",
         json_schema_extra={X_RESTART: True},
     )
-    user_colors: dict[str, str] = Field(
-        dict[str, str](), json_schema_extra=_legacy_type("dict", {})
+    user_colors: dict[str, SavedColor] = Field(
+        dict[str, SavedColor](), json_schema_extra=_legacy_type("dict", {})
     )
-    user_gradients: dict[str, str] = Field(
-        dict[str, str](), json_schema_extra=_legacy_type("dict", {})
+    user_gradients: dict[str, SavedGradient] = Field(
+        dict[str, SavedGradient](), json_schema_extra=_legacy_type("dict", {})
     )
     scan_on_startup: bool = False
     create_segments: bool = False
+    openrgb_create_segments: bool = False
     flush_on_deactivate: bool = False
     wled_preferences: WledPreferences = Field(
         WledPreferences(), json_schema_extra=_legacy_type("dict", {})
@@ -822,6 +945,21 @@ class LedFxConfig(LedFxModel):
         json_schema_extra=_legacy_type("dict", {}),
     )
     sendspin_always_on: bool = True
+    snapcast_servers: dict[str, SnapcastServerConfig] = Field(
+        dict[str, SnapcastServerConfig](),
+        json_schema_extra=_legacy_type("dict", {}),
+    )
+    snapcast_always_on: bool = True
+    # Opt-in, and deliberately default False. Enabling it lets LedFx read
+    # the OS media session: the track title can end up rendered on a
+    # matrix, the artist and title are sent to MusicBrainz to look up
+    # cover art, and that art is cached to disk. None of that should
+    # happen to somebody who never asked for it. A Sendspin server is one
+    # the user added, so it is not behind this switch.
+    now_playing_enabled: bool = Field(
+        False,
+        description="Show what the media players on this computer play (Windows and Linux). Artist and title go to MusicBrainz to find a cover. A Sendspin server sets the track and its cover also when this is off",
+    )
     now_playing: NowPlayingConfig = Field(
         NowPlayingConfig(), json_schema_extra=_legacy_type("dict", {})
     )
@@ -845,6 +983,9 @@ class LedFxConfig(LedFxModel):
     )
     image_cache: ImageCacheConfig = Field(
         ImageCacheConfig(), json_schema_extra={X_LEGACY: {"omit": True}}
+    )
+    migration_report: MigrationReportFile | None = Field(
+        None, json_schema_extra={X_LEGACY: {"omit": True}}
     )
 
 

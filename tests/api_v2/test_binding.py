@@ -193,6 +193,24 @@ async def test_body_validation_uses_the_runtime_context(
     assert (await response.json())["errors"][0]["loc"] == ["body", "colour"]
 
 
+async def test_a_body_with_a_default_can_be_left_out(
+    serve_routes: ServeRoutes,
+) -> None:
+    router = Router(tag="t")
+    spare = Item(name="spare", count=0)
+
+    @router.post("/items")
+    async def post_item(body: Item = spare) -> Item:
+        return body
+
+    client = await serve_routes(router)
+    assert await (await client.post("/items")).json() == {"name": "spare", "count": 0}
+    sent = await client.post("/items", json={"name": "a", "count": 2})
+    assert await sent.json() == {"name": "a", "count": 2}
+    response = await client.post("/items", json={})
+    assert response.status == 422  # it replaces the whole body, no field of it
+
+
 async def test_invalid_json_is_400_malformed(
     serve_routes: ServeRoutes,
 ) -> None:

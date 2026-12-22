@@ -1,0 +1,11 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/now-playing",
+      null
+    ],
+    "status": 200,
+    "body": "{\"active_source_id\": null, \"metadata\": null, \"artwork\": null, \"selected_gradient_variant\": \"led_punchy\", \"current_gradient\": null, \"updated_at\": null, \"config\": {\"gradient\": {\"enabled\": false, \"variant\": \"led_punchy\", \"virtual_ids\": []}, \"track_text\": {\"enabled\": false, \"duration\": 60, \"virtual_ids\": [], \"preset\": \"\"}, \"album_art\": {\"enabled\": false, \"duration\": 10, \"virtual_ids\": []}}}"
+  }
+]

@@ -17,6 +17,7 @@ except ImportError:  # pragma: no cover - exercised on non-linux/no-dbus-fast en
     MessageBus = None
     Message = None
 
+from ledfx.loop_thread import log_failure_of
 from ledfx.nowplaying.models import TrackMetadata
 
 _LOGGER = logging.getLogger(__name__)
@@ -46,6 +47,7 @@ class MPRISNowPlayingProvider:
         self._init_task = None
         self._select_task = None
         self._push_task = None
+        self._push_pending = False
         self._select_lock = asyncio.Lock()
         self._name_owner_handler = None
         self._properties_handler = None
@@ -62,6 +64,7 @@ class MPRISNowPlayingProvider:
 
         self._loop = asyncio.get_running_loop()
         self._init_task = asyncio.ensure_future(self._initialize())
+        log_failure_of(self._init_task)
 
     def stop(self):
         """Stop provider and disconnect from D-Bus if connected."""
@@ -187,6 +190,7 @@ class MPRISNowPlayingProvider:
             return
 
         self._select_task = asyncio.ensure_future(self._select_best_player())
+        log_failure_of(self._select_task)
 
     async def _install_properties_subscription(self):
         """Subscribe to MPRIS PropertiesChanged events."""
@@ -248,10 +252,19 @@ class MPRISNowPlayingProvider:
         if self._loop is None:
             return
 
+        # A change that comes in during a push, often a pause, needs one more:
+        # the player may have answered before it.
+        self._push_pending = True
         if self._push_task is not None and not self._push_task.done():
             return
 
-        self._push_task = asyncio.ensure_future(self._push_metadata())
+        self._push_task = asyncio.ensure_future(self._push_until_current())
+        log_failure_of(self._push_task)
+
+    async def _push_until_current(self) -> None:
+        while self._push_pending:
+            self._push_pending = False
+            await self._push_metadata()
 
     async def _select_best_player(self):
         """Discover MPRIS players and select the highest-priority one."""
@@ -390,6 +403,14 @@ class MPRISNowPlayingProvider:
             now_playing.clear(SOURCE_ID)
             return
 
+        # Free timing: both already arrived in the reply above. Duration comes
+        # as microseconds. Position is deliberately NOT read - it needs its own
+        # Get('Position') call, and nothing here polls.
+        duration = None
+        length_us = self._variant_value(metadata.get("mpris:length"))
+        if isinstance(length_us, (int, float)) and length_us > 0:
+            duration = length_us / 1_000_000
+
         now_playing.set_metadata(
             SOURCE_ID,
             TrackMetadata(
@@ -398,6 +419,8 @@ class MPRISNowPlayingProvider:
                 artist=artist,
                 album=album,
                 track_id=track_id,
+                duration=duration,
+                playing=(status == "Playing") if status is not None else None,
             ),
         )
 

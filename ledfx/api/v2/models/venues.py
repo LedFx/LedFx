@@ -1,0 +1,214 @@
+"""v2 venues models: closed and bounded.
+
+As in models/virtuals.py, a stored value that breaks a v2 bound is shown as
+it is: what a response holds has no request bounds.
+"""
+
+from typing import Annotated, Self
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
+
+from ledfx.api.v2.models.ids import VirtualIdParam
+from ledfx.api.v2.models.palette import drawable_gradient
+from ledfx.api.v2.models.virtuals import MAX_TARGETS, ColorStr
+from ledfx.color import RGB, parse_gradient
+from ledfx.configuration.models import VENUE_GRID_MAX
+from ledfx.configuration.models import Venue as StoredVenue
+from ledfx.configuration.models import VenueColorPads as StoredColorPads
+from ledfx.configuration.models import VenuePad as StoredPad
+from ledfx.venues import pad_shows
+
+_CLOSED = ConfigDict(extra="forbid", frozen=True)
+
+
+def _is_color(color_or_gradient: str) -> bool:
+    return isinstance(parse_gradient(color_or_gradient), RGB)
+
+
+def _validate_gradient(value: str) -> str:
+    drawable_gradient(value)
+    if _is_color(value):
+        raise ValueError("This is a colour: send it as color")
+    return value
+
+
+# Not blank: the id is made from it.
+VenueName = Annotated[
+    str, StringConstraints(min_length=1, max_length=128, pattern=r"\S")
+]
+GridSide = Annotated[int, Field(ge=1, le=VENUE_GRID_MAX)]
+VenueVirtualIds = Annotated[list[VirtualIdParam], Field(max_length=MAX_TARGETS)]
+Move = Annotated[
+    bool,
+    Field(
+        description="Take the virtuals in virtual_ids that are in another venue "
+        "out of it. Without it, such a virtual is a 409"
+    ),
+]
+GradientStr = Annotated[
+    str, Field(min_length=1, max_length=4096), AfterValidator(_validate_gradient)
+]
+
+
+class VenuePad(BaseModel):
+    """What a pad gives the lights: a colour or a gradient."""
+
+    model_config = _CLOSED
+
+    color: str | None = None
+    gradient: str | None = None
+
+    @classmethod
+    def of(cls, pad: StoredPad) -> Self:
+        shown = pad_shows(pad)
+        if _is_color(shown):
+            return cls.model_construct(color=shown, gradient=None)
+        return cls.model_construct(color=None, gradient=shown)
+
+
+class VenuePadPut(BaseModel):
+    """A pad: a colour or a gradient, not both."""
+
+    model_config = _CLOSED
+
+    color: ColorStr | None = None
+    gradient: GradientStr | None = None
+
+    @model_validator(mode="after")
+    def _one_of_them(self) -> Self:
+        if (self.color is None) == (self.gradient is None):
+            raise ValueError("A pad needs a color or a gradient, not both")
+        return self
+
+
+class VenueColorPads(BaseModel):
+    """The grid of pads, row by row."""
+
+    model_config = _CLOSED
+
+    rows: int
+    cols: int
+    pads: list[VenuePad]
+
+    @classmethod
+    def of(cls, color_pads: StoredColorPads) -> Self:
+        return cls.model_construct(
+            rows=color_pads.rows,
+            cols=color_pads.cols,
+            pads=[VenuePad.of(pad) for pad in color_pads.pads],
+        )
+
+
+class VenueColorPadsPut(BaseModel):
+    """The grid of pads, row by row: exactly rows x cols of them."""
+
+    model_config = _CLOSED
+
+    rows: GridSide
+    cols: GridSide
+    pads: Annotated[list[VenuePadPut], Field(max_length=VENUE_GRID_MAX**2)]
+
+
+class VenueCreate(BaseModel):
+    """POST /venues. The id comes from the name (made unique)."""
+
+    model_config = _CLOSED
+
+    name: VenueName
+    rows: GridSide = 4
+    cols: GridSide = 4
+    virtual_ids: VenueVirtualIds = []
+    move: Move = False
+
+
+class VenueUpdate(BaseModel):
+    """PATCH /venues/{venue_id} (as Partial[VenueUpdate]): any of these."""
+
+    model_config = _CLOSED
+
+    name: VenueName
+    virtual_ids: VenueVirtualIds
+    move: Move
+    color_pads: VenueColorPadsPut
+    dmx_paused: bool
+
+
+class VenueUpdateView(BaseModel):
+    """What a PATCH is applied to, and checked against for what it does not
+    change: VenueUpdate without the request bounds. A venue has no move: it
+    is off unless the request turns it on."""
+
+    model_config = _CLOSED
+
+    name: str
+    virtual_ids: list[str]
+    move: bool
+    color_pads: VenueColorPads
+    dmx_paused: bool
+
+    @classmethod
+    def of(cls, venue: StoredVenue) -> Self:
+        return cls.model_construct(
+            name=venue.name,
+            virtual_ids=list(venue.virtual_ids),
+            move=False,
+            color_pads=VenueColorPads.of(venue.color_pads),
+            dmx_paused=venue.paused,
+        )
+
+
+class Venue(BaseModel):
+    """A named group of virtuals, with a grid of pads that recolour them all."""
+
+    model_config = _CLOSED
+
+    id: str
+    name: str
+    virtual_ids: list[str]
+    color_pads: VenueColorPads
+    active_pad: int | None = Field(
+        description="The index of the pad that is on: the one pressed last, "
+        "until the override is cleared. Null when none is."
+    )
+    dmx_mapped: bool = Field(
+        description="Whether a DMX input controls the venue or one of its virtuals"
+    )
+    dmx_paused: bool = Field(
+        description="Whether the DMX input is kept off the venue's virtuals"
+    )
+
+    @classmethod
+    def of(
+        cls,
+        venue_id: str,
+        venue: StoredVenue,
+        *,
+        active_pad: int | None,
+        dmx_mapped: bool,
+    ) -> Self:
+        return cls.model_construct(
+            id=venue_id,
+            name=venue.name,
+            virtual_ids=list(venue.virtual_ids),
+            color_pads=VenueColorPads.of(venue.color_pads),
+            active_pad=active_pad,
+            dmx_mapped=dmx_mapped,
+            dmx_paused=venue.paused,
+        )
+
+
+class VenueOverride(BaseModel):
+    """PUT /venues/{venue_id}/override: press a pad."""
+
+    model_config = _CLOSED
+
+    pad_index: int = Field(
+        ge=0, lt=VENUE_GRID_MAX**2, description="Counted from 0, row by row"
+    )

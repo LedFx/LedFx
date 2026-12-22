@@ -24,6 +24,10 @@ class PortAudioError(Exception):
     pass
 
 
+class default:
+    device = {"input": -1, "output": -1}
+
+
 def query_hostapis():
     return ({"name": "Fake PortAudio"},)
 
@@ -52,6 +56,26 @@ def run_with_stub(tmp_path: Path, code: str) -> str:
     return result.stdout
 
 
+def test_sendspin_only_skips_working_portaudio_and_web_audio(tmp_path: Path) -> None:
+    (tmp_path / "portaudio-up").touch()
+    run_with_stub(
+        tmp_path,
+        """
+        import os
+        import sys
+        os.environ["LEDFX_SENDSPIN_ONLY"] = "1"
+        from ledfx.effects import audio
+
+        audio.WEB_AUDIO_CLIENTS["browser-tab"] = None
+        audio.SENDSPIN_AVAILABLE = True
+        audio.SENDSPIN_SERVERS["test"] = {"server_url": "ws://test/sendspin"}
+        assert audio._load_sounddevice() is None
+        assert "sounddevice" not in sys.modules
+        assert audio.AudioInputSource.input_devices() == {0: "SENDSPIN: test"}
+        """,
+    )
+
+
 def test_imports_and_lists_only_non_portaudio_sources(tmp_path: Path) -> None:
     out = run_with_stub(
         tmp_path,
@@ -62,9 +86,9 @@ def test_imports_and_lists_only_non_portaudio_sources(tmp_path: Path) -> None:
         assert audio.sd is None
         names = [h["name"] for h in AudioInputSource.query_hostapis()]
         assert names[0] == "WEB AUDIO", names
-        assert set(names) <= {"WEB AUDIO", "SENDSPIN"}, names
+        assert set(names) <= {"WEB AUDIO", "SENDSPIN", "SNAPCAST"}, names
         for device in AudioInputSource.query_devices():
-            assert names[device["hostapi"]] in {"WEB AUDIO", "SENDSPIN"}
+            assert names[device["hostapi"]] in {"WEB AUDIO", "SENDSPIN", "SNAPCAST"}
         assert AudioInputSource.default_device_index() is None
         print("ok")
         """,

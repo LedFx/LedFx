@@ -1,3 +1,4 @@
+import gc
 import json
 import pathlib
 from collections.abc import Callable
@@ -268,8 +269,11 @@ def test_fps_is_an_integer_with_examples_and_clamps_any_int() -> None:
 
 def _served() -> str:
     from ledfx.api.schemas import build_schemas
+    from ledfx.api.v2.core.registry import load_plugin_registries
 
-    return json.dumps(build_schemas(None))
+    load_plugin_registries()
+    export_schema.cache_clear()  # each call exports again
+    return json.dumps(build_schemas())
 
 
 def test_export_is_independent_of_runtime_sources(
@@ -299,9 +303,7 @@ def _walk(node: object):
 def test_marker_fields_carry_no_values(
     fake_audio: dict[int, str], fake_ports: list[object]
 ) -> None:
-    from ledfx.api.schemas import build_schemas
-
-    nodes = list(_walk(build_schemas(None)))
+    nodes = list(_walk(json.loads(_served())))
     marked = [n for n in nodes if X_ENUM_SOURCE in n]
     assert {n[X_ENUM_SOURCE] for n in marked} == {
         "audio_devices",
@@ -519,10 +521,12 @@ NOT_READ_ONLY = {
         "user_gradients",
         "wled_preferences",
         "sendspin_servers",
+        "snapcast_servers",
         "now_playing",
         "venues",
         "image_cache",
         "silence_scene",
+        "migration_report",
     )
 }
 
@@ -560,8 +564,39 @@ def test_read_only_follows_permitted_keys() -> None:
     assert "x-ledfx-readonly" not in json.dumps(out)
 
 
+def test_the_settings_that_take_a_picture_are_marked() -> None:
+    effects = json.loads(_served())["effects"]
+    marked = {
+        (effect, name)
+        for effect, entry in effects.items()
+        for name, prop in entry["schema"]["properties"].items()
+        if prop.get("x-ledfx-picture") is True
+    }
+    assert marked == {
+        ("gifplayer", "image_location"),
+        ("imagespin", "image_source"),
+        ("keybeat2d", "image_location"),
+    }
+
+
 def test_read_only_does_not_leak_into_legacy() -> None:
     from tests.configuration.legacy_schema import render_legacy_schema
 
     legacy = render_legacy_schema()
     assert not [n for n in _walk(legacy) if "readOnly" in n or "x-ledfx-readonly" in n]
+
+
+def test_a_second_legacy_schema_leaves_no_reference_cycles() -> None:
+    """Each cycle waits for the garbage collector, which stops every light."""
+
+    class Demo(BaseModel):
+        name: str = "strip"
+
+    first = legacy_schema(Demo)
+    gc.collect()
+    gc.disable()
+    try:
+        assert legacy_schema(Demo) == first
+        assert gc.collect() == 0
+    finally:
+        gc.enable()

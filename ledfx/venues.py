@@ -11,6 +11,7 @@ by venue ID.  Each value has the shape:
     {
         "name": str,
         "virtual_ids": [str, ...],          # virtuals belonging to this venue
+        "paused": bool,                     # mute DMX Input takeover for this venue
         "color_pads": {
             "rows": int,                    # grid height
             "cols": int,                    # grid width
@@ -29,11 +30,21 @@ from __future__ import annotations
 
 import colorsys
 import logging
-from typing import TYPE_CHECKING
+from collections.abc import Collection, Sequence
+from typing import TYPE_CHECKING, NamedTuple
 
 from ledfx.configuration.fields import VirtualIdStr
-from ledfx.configuration.models import Venue, VenueColorPads, VenuePad
-from ledfx.errors import ensure_writable
+from ledfx.configuration.models import (
+    Venue,
+    VenueColorPads,
+    VenuePad,
+    replace_model,
+)
+from ledfx.errors import InUse, Invalid, NotFound, ensure_writable
+from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
+from ledfx.integrations.dmx_input import telling_what_dmx_maps
+from ledfx.loop_thread import assert_loop_thread
+from ledfx.names import name_and_id
 from ledfx.utils import generate_id
 
 if TYPE_CHECKING:
@@ -41,16 +52,38 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+# v2 takes ids of at most 128 characters: this leaves room for "-<number>".
+_MAX_BASE_ID = 120
 
-def _hsl_auto_palette(n: int) -> list[VenuePad]:
-    """Return *n* evenly-spaced hue colors as pads."""
-    pads = []
-    for i in range(n):
-        hue = i / n
-        r, g, b = colorsys.hls_to_rgb(hue, 0.5, 1.0)
+
+# What a pad with neither a colour nor a gradient shows.
+WHITE = "#ffffff"
+
+
+def pad_shows(pad: VenuePad) -> str:
+    """The colour or gradient that the pad gives the lights. A stored pad can
+    have both (the gradient is used) or neither (white)."""
+    return pad.gradient or pad.color or WHITE
+
+
+def rainbow_pads(rows: int, cols: int) -> VenueColorPads:
+    """A grid with evenly spaced hues on its pads. Raises ValidationError for
+    a grid that is too big, before it makes any pad."""
+    grid = VenueColorPads(rows=rows, cols=cols)
+    n_pads = grid.rows * grid.cols
+    for i in range(n_pads):
+        r, g, b = colorsys.hls_to_rgb(i / n_pads, 0.5, 1.0)
         hex_color = f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
-        pads.append(VenuePad(color=hex_color))
-    return pads
+        grid.pads.append(VenuePad(color=hex_color))
+    return grid
+
+
+class ActivePad(NamedTuple):
+    """The pad that is on. It keeps the colour or gradient it had when it was
+    pressed, also when the pad is changed after that."""
+
+    index: int
+    shown: str
 
 
 def venue_payload(venue_id: str, venue: Venue) -> dict[str, object]:
@@ -63,190 +96,272 @@ class VenueManager:
 
     def __init__(self, ledfx: LedFxCore) -> None:
         self._ledfx = ledfx
+        # The pad that is on, by venue id. In memory, as the override itself.
+        self._active_pads: dict[str, ActivePad] = {}
 
     @property
     def _venues(self) -> dict[str, Venue]:
         return self._ledfx.config.venues
 
-    # ------------------------------------------------------------------
-    # Internal helpers
-    # ------------------------------------------------------------------
-
-    def _find_venue_for_virtual(self, virtual_id: str) -> str | None:
-        """Return the venue ID that owns *virtual_id*, or None."""
-        for vid, cfg in self._venues.items():
-            if virtual_id in cfg.virtual_ids:
-                return vid
-        return None
-
-    def _save(self) -> None:
-        self._ledfx.config_store.request_save()
-
-    # ------------------------------------------------------------------
-    # CRUD
-    # ------------------------------------------------------------------
+    def _changed(self, venue_id: str, change: ResourceChange = "changed") -> None:
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.VENUE, venue_id, change)
+        )
 
     def list_venues(self) -> dict[str, Venue]:
         return dict(self._venues)
 
-    def get(self, venue_id: str) -> Venue | None:
-        return self._venues.get(venue_id)
+    def get_or_raise(self, venue_id: str) -> Venue:
+        venue = self._venues.get(venue_id)
+        if venue is None:
+            raise NotFound("Venue", venue_id)
+        return venue
 
-    def create(self, name: str, rows: int = 4, cols: int = 4) -> tuple[str, Venue]:
-        """Create a new venue with an auto-filled color pad grid."""
+    def active_pad(self, venue_id: str) -> int | None:
+        """The index of the pad pressed last, until the override is cleared."""
+        active = self._active_pads.get(venue_id)
+        return None if active is None else active.index
+
+    def shown_on(self, virtual_id: str) -> str | None:
+        """The colour or gradient of the pad that is on in the virtual's venue."""
+        for venue_id, active in self._active_pads.items():
+            if virtual_id in self._venues[venue_id].virtual_ids:
+                return active.shown
+        return None
+
+    def create(
+        self,
+        name: str,
+        rows: int = 4,
+        cols: int = 4,
+        *,
+        virtual_ids: Sequence[VirtualIdStr] = (),
+        move: bool = False,
+    ) -> tuple[str, Venue]:
+        """Create a venue with these virtuals, its pads a rainbow; all or
+        nothing. For virtual_ids, move and what it raises, see update."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
-        venue_id = generate_id(name)
-        # Deduplicate ID
-        base_id = venue_id
+        members = list(dict.fromkeys(virtual_ids))
+        self._check_joining(members, move=move)
+        losing = self._venues_without(members)
+        base_id = generate_id(name)[:_MAX_BASE_ID]
+        venue_id = base_id
         idx = 1
         while venue_id in self._venues:
             venue_id = f"{base_id}-{idx}"
             idx += 1
 
-        # Validate the grid bounds before building rows*cols pads.
-        grid = VenueColorPads(rows=rows, cols=cols)
-        grid.pads = _hsl_auto_palette(grid.rows * grid.cols)
-        venue_cfg = Venue(name=name, color_pads=grid)
-        self._venues[venue_id] = venue_cfg
-        self._save()
-        _LOGGER.info("Created venue '%s' (%s)", name, venue_id)
-        return venue_id, venue_cfg
+        venue = Venue(
+            name=name, virtual_ids=members, color_pads=rainbow_pads(rows, cols)
+        )
+        moved = [v for v in members if self._find_venue_for_virtual(v) is not None]
+        with telling_what_dmx_maps(self._ledfx):
+            self._venues.update(losing)
+            self._venues[venue_id] = venue
+        self._clear_colors(moved)
+        self._ledfx.config_store.request_save()
+        _LOGGER.info("Created venue %s", name_and_id(name, venue_id))
+        for changed_id in (*losing, venue_id):
+            self._changed(changed_id)
+        return venue_id, venue
 
-    def update(self, venue_id: str, data: dict[str, object]) -> Venue:
-        """Update name and/or color_pads config for a venue.
+    def update(
+        self,
+        venue_id: str,
+        *,
+        name: str | None = None,
+        virtual_ids: Sequence[VirtualIdStr] | None = None,
+        color_pads: VenueColorPads | None = None,
+        paused: bool | None = None,
+        move: bool = False,
+    ) -> Venue:
+        """Change what is given; all or nothing.
 
-        Supported keys in *data*: ``name``, ``color_pads``.
-        To resize the grid pass ``color_pads`` with ``rows``/``cols``; the pads
-        list will be re-initialised to an auto-palette unless ``pads`` is also
-        supplied with one pad per cell. A list of another length is not an
-        error: the UI resizes a grid by sending its old pads with the new size.
+        paused keeps the DMX input off the venue's virtuals. Pausing also takes
+        the colour of the pad that is on off them: to an operator, both are
+        "this venue's manual takeover".
+
+        virtual_ids replaces the list. While a pad is on, a virtual that
+        joins gets the colour the others have, and one that leaves loses it.
+        With move, one that is in another venue leaves that one. Raises
+        NotFound for a new one that isn't there, InUse for one in another venue
+        without move, and Invalid (loc body.color_pads.pads) unless there is
+        one pad per cell. Changed pads count from the next press.
         """
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
-        cfg = self._venues.get(venue_id)
-        if cfg is None:
-            raise KeyError(f"Venue '{venue_id}' not found")
-
+        venue = self.get_or_raise(venue_id)
         changes: dict[str, object] = {}
+        joining: list[VirtualIdStr] = []
+        leaving: list[VirtualIdStr] = []
+        if name is not None:
+            changes["name"] = name
+        if virtual_ids is not None:
+            members = list(dict.fromkeys(virtual_ids))
+            joining = [v for v in members if v not in venue.virtual_ids]
+            self._check_joining(joining, move=move)
+            leaving = [v for v in venue.virtual_ids if v not in members]
+            changes["virtual_ids"] = members
+        if color_pads is not None:
+            _check_pad_count(color_pads)
+            changes["color_pads"] = color_pads.model_dump()
+        if paused is not None:
+            changes["paused"] = paused
 
-        if "name" in data:
-            changes["name"] = str(data["name"])
+        updated = replace_model(venue, **changes)
+        if updated == venue:
+            return venue
+        losing = self._venues_without(joining)
+        moved = [v for v in joining if self._find_venue_for_virtual(v) is not None]
+        with telling_what_dmx_maps(self._ledfx):
+            self._venues.update(losing)
+            self._venues[venue_id] = updated
+        self._clear_colors(leaving)
+        if updated.paused and not venue.paused:
+            self._active_pads.pop(venue_id, None)
+            self._clear_colors(updated.virtual_ids)
+        active = self._active_pads.get(venue_id)
+        if active is None:
+            self._clear_colors(moved)
+        else:
+            self._show(joining, active.shown)
+        self._ledfx.config_store.request_save()
+        for changed_id in (*losing, venue_id):
+            self._changed(changed_id)
+        return updated
 
-        if "color_pads" in data:
-            cp = data["color_pads"]
-            if not isinstance(cp, dict):
-                raise ValueError('"color_pads" must be an object')
-            # Validate the grid bounds before building rows*cols pads.
-            grid = VenueColorPads(
-                rows=cp.get("rows", cfg.color_pads.rows),
-                cols=cp.get("cols", cfg.color_pads.cols),
-            )
-            rows, cols = grid.rows, grid.cols
-            n_pads = rows * cols
-            if "pads" in cp and len(cp["pads"]) == n_pads:
-                pads = list(cp["pads"])
-            else:
-                pads = _hsl_auto_palette(n_pads)
-            changes["color_pads"] = {"rows": rows, "cols": cols, "pads": pads}
+    def _check_joining(self, virtual_ids: list[VirtualIdStr], *, move: bool) -> None:
+        """Every virtual exists, and none is in a venue unless move takes it out."""
+        self._ledfx.virtuals.ensure_known(virtual_ids)
+        if move:
+            return
+        for virtual_id in virtual_ids:
+            owner_id = self._find_venue_for_virtual(virtual_id)
+            if owner_id is not None:
+                raise InUse(
+                    f"Virtual '{virtual_id}' is already in the venue "
+                    f"'{self._venues[owner_id].name}'",
+                    "venue",
+                    owner_id,
+                )
 
-        # Validate the whole venue before swapping it in, so a bad PUT
-        # (pydantic.ValidationError) leaves the stored venue untouched.
-        cfg = Venue.model_validate({**cfg.model_dump(), **changes})
-        self._venues[venue_id] = cfg
-        self._save()
-        return cfg
-
-    def delete(self, venue_id: str) -> bool:
-        """Delete a venue and clear any active overrides on its virtuals."""
+    def delete(self, venue_id: str) -> None:
+        """Delete a venue; its virtuals lose its colour."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
-        cfg = self._venues.pop(venue_id, None)
-        if cfg is None:
-            return False
-        # Clear any active color overrides
-        for vid in cfg.virtual_ids:
-            v = self._ledfx.virtuals.get(vid)
-            if v is not None:
-                v.clear_color_override()
-        self._save()
-        _LOGGER.info("Deleted venue '%s'", venue_id)
-        return True
+        venue = self.get_or_raise(venue_id)
+        with telling_what_dmx_maps(self._ledfx):
+            del self._venues[venue_id]
+        self._active_pads.pop(venue_id, None)
+        self._clear_colors(venue.virtual_ids)
+        self._ledfx.config_store.request_save()
+        _LOGGER.info("Deleted venue %s", name_and_id(venue.name, venue_id))
+        self._changed(venue_id, "removed")
 
-    # ------------------------------------------------------------------
-    # Virtual membership
-    # ------------------------------------------------------------------
+    def _venues_without(
+        self, virtual_ids: Collection[VirtualIdStr]
+    ) -> dict[str, Venue]:
+        """The venues that have any of these virtuals, as they are without
+        them, by id."""
+        return {
+            venue_id: replace_model(
+                venue,
+                virtual_ids=[v for v in venue.virtual_ids if v not in virtual_ids],
+            )
+            for venue_id, venue in self._venues.items()
+            if not set(virtual_ids).isdisjoint(venue.virtual_ids)
+        }
+
+    def _find_venue_for_virtual(self, virtual_id: VirtualIdStr) -> str | None:
+        """The id of the venue the virtual is in, or None."""
+        for venue_id, venue in self._venues.items():
+            if virtual_id in venue.virtual_ids:
+                return venue_id
+        return None
 
     def add_virtual(self, venue_id: str, virtual_id: VirtualIdStr) -> Venue:
-        """Add *virtual_id* to *venue_id* (exclusive membership enforced)."""
+        """Add a virtual to the venue; one that is in it already stays."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
-        cfg = self._venues.get(venue_id)
-        if cfg is None:
-            raise KeyError(f"Venue '{venue_id}' not found")
-
-        if self._ledfx.virtuals.get(virtual_id) is None:
-            raise ValueError(f"Virtual '{virtual_id}' not found")
-
-        existing = self._find_venue_for_virtual(virtual_id)
-        if existing and existing != venue_id:
-            raise ValueError(
-                f"Virtual '{virtual_id}' already belongs to venue '{existing}'"
-            )
-
-        if virtual_id not in cfg.virtual_ids:
-            cfg.virtual_ids.append(virtual_id)
-            self._save()
-
-        return cfg
+        venue = self.get_or_raise(venue_id)
+        self._ledfx.virtuals.ensure_known([virtual_id])
+        return self.update(venue_id, virtual_ids=[*venue.virtual_ids, virtual_id])
 
     def remove_virtual(self, venue_id: str, virtual_id: VirtualIdStr) -> Venue:
-        """Remove *virtual_id* from *venue_id* and clear its override."""
+        """Remove a virtual from the venue; it loses the venue's colour."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
-        cfg = self._venues.get(venue_id)
-        if cfg is None:
-            raise KeyError(f"Venue '{venue_id}' not found")
-
-        if virtual_id in cfg.virtual_ids:
-            cfg.virtual_ids.remove(virtual_id)
-            v = self._ledfx.virtuals.get(virtual_id)
-            if v is not None:
-                v.clear_color_override()
-            self._save()
-
-        return cfg
+        venue = self.get_or_raise(venue_id)
+        remaining = [v for v in venue.virtual_ids if v != virtual_id]
+        return self.update(venue_id, virtual_ids=remaining)
 
     def cleanup_virtual(self, virtual_id: VirtualIdStr) -> None:
-        """Remove *virtual_id* from whichever venue owns it (called on virtual delete)."""
-        owner = self._find_venue_for_virtual(virtual_id)
-        if owner:
-            self.remove_virtual(owner, virtual_id)
+        """Remove a virtual that is being deleted from the venue it is in."""
+        assert_loop_thread(self._ledfx.loop)
+        owner_id = self._find_venue_for_virtual(virtual_id)
+        if owner_id is not None:
+            self.remove_virtual(owner_id, virtual_id)
 
-    # ------------------------------------------------------------------
-    # Override helpers
-    # ------------------------------------------------------------------
+    def set_paused(self, venue_id: str, paused: bool) -> Venue:
+        """Keep the DMX input off the venue's virtuals, or let it back (see
+        update)."""
+        assert_loop_thread(self._ledfx.loop)
+        return self.update(venue_id, paused=paused)
 
-    def activate_override(self, venue_id: str, pad_index: int) -> None:
-        """Apply the color/gradient from pad *pad_index* to all venue virtuals."""
-        cfg = self._venues.get(venue_id)
-        if cfg is None:
-            raise KeyError(f"Venue '{venue_id}' not found")
+    def is_paused(self, venue_id: str) -> bool:
+        venue = self._venues.get(venue_id)
+        return venue is not None and venue.paused
 
-        pads = cfg.color_pads.pads
-        if pad_index < 0 or pad_index >= len(pads):
-            raise IndexError(f"Pad index {pad_index} out of range (0-{len(pads) - 1})")
+    # Nothing about an override is saved, so it works in safe mode too.
 
-        pad = pads[pad_index]
-        color_or_gradient = pad.gradient or pad.color or "#ffffff"
-
-        for vid in cfg.virtual_ids:
-            v = self._ledfx.virtuals.get(vid)
-            if v is not None:
-                v.set_color_override(color_or_gradient)
+    def activate_override(
+        self, venue_id: str, pad_index: int, *, without: Collection[str] = ()
+    ) -> None:
+        """Give the venue's virtuals the pad's colour or gradient, but not those
+        in without. Raises Invalid (loc body.pad_index) when there is no such
+        pad."""
+        assert_loop_thread(self._ledfx.loop)
+        venue = self.get_or_raise(venue_id)
+        pads = venue.color_pads.pads
+        if not 0 <= pad_index < len(pads):
+            raise Invalid(
+                f"Pad index {pad_index} out of range (0-{len(pads) - 1})",
+                loc=("body", "pad_index"),
+            )
+        was_on = self.active_pad(venue_id)
+        pressed = ActivePad(pad_index, pad_shows(pads[pad_index]))
+        self._active_pads[venue_id] = pressed
+        self._show([v for v in venue.virtual_ids if v not in without], pressed.shown)
+        if was_on != pad_index:
+            self._changed(venue_id)
 
     def clear_override(self, venue_id: str) -> None:
-        """Clear the color override from all virtuals in *venue_id*."""
-        cfg = self._venues.get(venue_id)
-        if cfg is None:
-            raise KeyError(f"Venue '{venue_id}' not found")
+        """Take the pad's colour off the venue's virtuals."""
+        assert_loop_thread(self._ledfx.loop)
+        venue = self.get_or_raise(venue_id)
+        self._clear_colors(venue.virtual_ids)
+        if self._active_pads.pop(venue_id, None) is not None:
+            self._changed(venue_id)
 
-        for vid in cfg.virtual_ids:
-            v = self._ledfx.virtuals.get(vid)
-            if v is not None:
-                v.clear_color_override()
+    def _show(self, virtual_ids: Sequence[VirtualIdStr], shown: str) -> None:
+        for virtual_id in virtual_ids:
+            virtual = self._ledfx.virtuals.get(virtual_id)
+            if virtual is not None:
+                virtual.set_color_override(shown)
+
+    def _clear_colors(self, virtual_ids: Sequence[VirtualIdStr]) -> None:
+        for virtual_id in virtual_ids:
+            virtual = self._ledfx.virtuals.get(virtual_id)
+            if virtual is not None:
+                virtual.clear_color_override()
+
+
+def _check_pad_count(color_pads: VenueColorPads) -> None:
+    n_cells = color_pads.rows * color_pads.cols
+    if len(color_pads.pads) != n_cells:
+        raise Invalid(
+            f"{color_pads.rows} x {color_pads.cols} cells need {n_cells} pads, "
+            f"not {len(color_pads.pads)}",
+            loc=("body", "color_pads", "pads"),
+        )

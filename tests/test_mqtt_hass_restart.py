@@ -2,15 +2,19 @@
 "online" on its status topic, and LedFx announces its entities again."""
 
 import asyncio
+import copy
 import json
 from collections.abc import Callable, Iterator
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 import ledfx.integrations.mqtt_hass as hass_module
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.models import Segment, VirtualConfig, replace_model
 from ledfx.configuration.plugin import PluginConfig
+from ledfx.devices import SubVirtual
 from ledfx.effects.audio import AudioInputSource
 from ledfx.integrations.mqtt_hass import MQTT_HASS, answer_delay
 from ledfx.virtuals import Virtual
@@ -36,9 +40,12 @@ def no_audio_devices(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         yield
 
 
-def connected(prefix: str) -> tuple[MagicMock, MQTT_HASS, MagicMock]:
+def connected(
+    prefix: str, data: dict[str, object] | None = None
+) -> tuple[MagicMock, MQTT_HASS, MagicMock]:
     """A core with one virtual, "First", and an integration with this
-    discovery prefix, connected through the client returned last."""
+    discovery prefix and stored data, connected through the client returned
+    last."""
     core = fake_ledfx()
     deliver_events(core)
     install_virtuals(core)
@@ -47,7 +54,8 @@ def connected(prefix: str) -> tuple[MagicMock, MQTT_HASS, MagicMock]:
     add_virtual(core, "first", "First", [["strip", 0, 9, False]])
     config = MQTT_HASS.config_model().model_validate({"name": "HA", "topic": prefix})
     assert isinstance(config, PluginConfig)
-    integration = MQTT_HASS(core, config, False, None)
+    integration = MQTT_HASS(core, config, False, data)
+    integration._id = "int_0000000001"
     client = MagicMock()
     integration._handle_connect(client)
     return core, integration, client
@@ -219,6 +227,238 @@ async def test_a_deleted_virtual_takes_its_light_along() -> None:
         ("homeassistant/light/first/state", "", True),
         ("homeassistant/light/first/meta", "", True),
     ]
+
+
+def published(client: MagicMock, topic: str) -> list[str]:
+    return [
+        call.args[1] for call in client.publish.call_args_list if call.args[0] == topic
+    ]
+
+
+def light_names(client: MagicMock, virtual_id: str) -> list[str]:
+    """The name in each announcement of the virtual's light."""
+    announcements = published(client, f"homeassistant/light/{virtual_id}/config")
+    return [json.loads(announcement)["name"] for announcement in announcements]
+
+
+async def test_an_added_virtual_gets_its_light_at_once() -> None:
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    virtual = core.virtuals.add(VirtualConfig(name="Second"))
+    await asyncio.sleep(0)
+    assert light_names(client, virtual.id) == ["⮑ Second"]
+    light = f"homeassistant/light/{virtual.id}"
+    assert topics_subscribed(client) == [f"{light}/set"]
+    assert published(client, f"{light}/state") == ['{"state": "OFF"}']
+    assert published(client, f"{light}/meta") != []
+
+
+async def test_an_added_device_gets_a_light_for_each_of_its_virtuals() -> None:
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    part = SubVirtual(
+        part="0", name="Left", icon_name=None, pixel_ranges=[(0, 9)], rows=1
+    )
+    strip = core.devices.get("strip")
+    strip.config = SimpleNamespace(icon_name="mdi:led-strip", rows=1)
+    core.virtuals.add_for_device(strip, [part])
+    await asyncio.sleep(0)
+    added = [virtual for virtual in core.virtuals.values() if virtual.id != "first"]
+    assert len(added) == 2
+    for virtual in added:
+        assert light_names(client, virtual.id) == [f"⮑ {virtual.name}"]
+        assert published(client, f"homeassistant/light/{virtual.id}/state") != []
+        assert published(client, f"homeassistant/light/{virtual.id}/meta") != []
+
+
+async def test_a_renamed_virtual_renames_its_light() -> None:
+    """The unique id stays, so Home Assistant keeps the entity."""
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    core.virtuals.rename(VirtualIdStr("first"), "Shelf")
+    await asyncio.sleep(0)
+    [announcement] = published(client, "homeassistant/light/first/config")
+    light = json.loads(announcement)
+    assert (light["name"], light["unique_id"]) == ("⮑ Shelf", "first")
+    assert topics_subscribed(client) == []
+
+
+async def test_a_new_icon_goes_to_the_light() -> None:
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    config = replace_model(core.virtuals.get("first").config, icon_name="mdi:lamp")
+    core.virtuals.set_config(VirtualIdStr("first"), config)
+    await asyncio.sleep(0)
+    [announcement] = published(client, "homeassistant/light/first/config")
+    assert json.loads(announcement)["icon"] == "mdi:lamp"
+
+
+async def test_other_settings_announce_no_light_again() -> None:
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    config = replace_model(core.virtuals.get("first").config, max_brightness=0.5)
+    core.virtuals.set_config(VirtualIdStr("first"), config)
+    core.virtuals.set_segments(VirtualIdStr("first"), [Segment("strip", 0, 4, False)])
+    await asyncio.sleep(0)
+    assert published(client, "homeassistant/light/first/meta") != []
+    assert light_names(client, "first") == []
+
+
+async def test_a_renamed_light_keeps_the_presets_it_offers() -> None:
+    core, integration, client = connected("homeassistant")
+    integration._handle_message(
+        client, mqtt_message("homeassistant/light/first/set", b'{"effect": "rainbow"}')
+    )
+    offered = json.loads(published(client, "homeassistant/light/first/config")[-1])
+    assert offered["effect_list"][0] == "back"
+    client.reset_mock()
+    core.virtuals.rename(VirtualIdStr("first"), "Shelf")
+    await asyncio.sleep(0)
+    stop_virtuals(core)
+    [announcement] = published(client, "homeassistant/light/first/config")
+    assert json.loads(announcement)["effect_list"] == offered["effect_list"]
+
+
+async def test_a_name_that_has_no_light_takes_it_away_until_the_next_name() -> None:
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    core.virtuals.rename(VirtualIdStr("first"), "First-mask")
+    await asyncio.sleep(0)
+    assert published(client, "homeassistant/light/first/config") == [""]
+    client.reset_mock()
+    core.virtuals.rename(VirtualIdStr("first"), "First")
+    await asyncio.sleep(0)
+    assert light_names(client, "first") == ["⮑ First"]
+
+
+async def test_a_virtual_deleted_right_after_it_was_added_gets_no_light() -> None:
+    core, _integration, client = connected("homeassistant")
+    client.reset_mock()
+    virtual = core.virtuals.add(VirtualConfig(name="Second"))
+    core.virtuals.remove(virtual.id)
+    await asyncio.sleep(0)
+    assert set(published(client, f"homeassistant/light/{virtual.id}/config")) == {""}
+
+
+@pytest.mark.parametrize("reconnects", [True, False])
+async def test_a_virtual_deleted_while_the_broker_is_away_takes_its_light_along(
+    reconnects: bool,
+) -> None:
+    """At the next connection, or when Home Assistant starts after it."""
+    core, integration, client = connected("homeassistant")
+    client.is_connected.return_value = False
+    core.virtuals.remove(VirtualIdStr("first"))
+    await asyncio.sleep(0)
+
+    client.reset_mock()
+    client.is_connected.return_value = True
+    if reconnects:
+        integration._handle_connect(client)
+    else:
+        await answer_online(integration, client)
+    light = "homeassistant/light/first"
+    for topic in ("config", "state", "meta"):
+        assert published(client, f"{light}/{topic}") == [""]
+
+    client.reset_mock()
+    await answer_online(integration, client)
+    assert published(client, f"{light}/config") == []
+
+
+async def test_a_name_without_a_light_while_the_broker_is_away() -> None:
+    core, integration, client = connected("homeassistant")
+    client.is_connected.return_value = False
+    core.virtuals.rename(VirtualIdStr("first"), "First-mask")
+    await asyncio.sleep(0)
+
+    client.reset_mock()
+    client.is_connected.return_value = True
+    integration._handle_connect(client)
+    assert published(client, "homeassistant/light/first/config") == [""]
+
+
+OLD_LIGHTS: dict[str, object] = {"pending_retractions": ["desk", "dj bird"]}
+REMOVED_OLD_LIGHTS = [
+    ("homeassistant/light/desk/config", "", False),
+    ("homeassistant/light/desk/state", "", True),
+    ("homeassistant/light/desk/meta", "", True),
+    ("homeassistant/light/dj bird/config", "", False),
+    ("homeassistant/light/dj bird/state", "", True),
+    ("homeassistant/light/dj bird/meta", "", True),
+]
+
+
+def without_announcements(client: MagicMock) -> list[tuple[str, str, bool]]:
+    """What was published empty: the things that are removed."""
+    return [
+        (call.args[0], call.args[1], call.kwargs.get("retain", False))
+        for call in client.publish.call_args_list
+        if call.args[1] == ""
+    ]
+
+
+async def test_lights_of_old_ids_go_before_the_new_ones_come() -> None:
+    """So that Home Assistant can give the new light the old entity id. It
+    removes only what it has seen announced, so each is announced first."""
+    _core, _integration, client = connected("homeassistant", copy.deepcopy(OLD_LIGHTS))
+    assert without_announcements(client) == REMOVED_OLD_LIGHTS
+    topics = topics_published(client)
+    announced = json.loads(client.publish.call_args_list[0].args[1])
+    assert topics[:2] == ["homeassistant/light/desk/config"] * 2
+    assert announced["unique_id"] == "desk"
+    last_removal = topics.index("homeassistant/light/dj bird/meta")
+    assert topics.index("homeassistant/light/first/config") > last_removal
+
+
+async def test_old_ids_are_kept_until_home_assistant_has_started() -> None:
+    """It may have been off when LedFx connected: then nobody removed them."""
+    core, integration, client = connected("homeassistant", copy.deepcopy(OLD_LIGHTS))
+    assert integration.stored_data == OLD_LIGHTS
+    core.integrations.store_data.assert_not_called()
+
+    client.reset_mock()
+    await answer_online(integration, client)
+    assert without_announcements(client) == REMOVED_OLD_LIGHTS
+    assert integration.stored_data == {}
+    core.integrations.store_data.assert_called_once_with("int_0000000001")
+
+    client.reset_mock()
+    await answer_online(integration, client)
+    assert without_announcements(client) == []
+    core.integrations.store_data.assert_called_once()
+
+
+async def test_without_old_ids_nothing_is_stored() -> None:
+    core, integration, client = connected("homeassistant")
+    await answer_online(integration, client)
+    core.integrations.store_data.assert_not_called()
+
+
+async def test_old_ids_are_kept_when_ledfx_stops_during_the_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The next start of LedFx removes the lights."""
+    core, integration, client = connected("homeassistant", copy.deepcopy(OLD_LIGHTS))
+    monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.001)
+    client.reset_mock()
+    integration._handle_message(client, mqtt_message("homeassistant/status", b"online"))
+    await integration.disconnect()
+    await asyncio.sleep(0.01)
+    assert topics_published(client) == []
+    assert integration.stored_data == OLD_LIGHTS
+    core.integrations.store_data.assert_not_called()
+
+
+async def test_old_ids_are_kept_when_the_broker_goes_during_the_wait() -> None:
+    """paho drops what is published without a connection. The next one
+    announces everything, and removes the lights."""
+    core, integration, client = connected("homeassistant", copy.deepcopy(OLD_LIGHTS))
+    client.is_connected.return_value = False
+    client.reset_mock()
+    await answer_online(integration, client)
+    assert topics_published(client) == []
+    assert integration.stored_data == OLD_LIGHTS
+    core.integrations.store_data.assert_not_called()
 
 
 @pytest.mark.parametrize("payload", [b"offline", b"", b"\xff"])

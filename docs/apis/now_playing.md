@@ -57,6 +57,7 @@ The GET response combines the current playback state with the service configurat
   "album": "Hurry Up, We're Dreaming",
   "duration": 244.0,
   "position": 42.5,
+  "playing": true,
   "track_id": "spotify:track:6GyFP1nfCDB8lbD2bG0Hq9",
   "artwork_url": "https://i.scdn.co/image/ab67616d0000b273...",
   "artwork_hash": "a1b2c3d4e5f6g7h8",
@@ -70,8 +71,9 @@ The GET response combines the current playback state with the service configurat
 | `title` | string \| null | Track title. |
 | `artist` | string \| null | Track artist. |
 | `album` | string \| null | Album name. |
-| `duration` | float \| null | Track duration in seconds. |
-| `position` | float \| null | Current playback position in seconds. |
+| `duration` | float \| null | Track duration in seconds. Null when the provider does not say it, as with Sendspin. |
+| `position` | float \| null | Playback position in seconds at `updated_at`. Only SMTC supplies it. |
+| `playing` | bool \| null | Whether the track plays or is paused. Null when the provider does not say it. |
 | `track_id` | string \| null | Provider-specific track identifier. |
 | `artwork_url` | string \| null | Original artwork URL from the provider. |
 | `artwork_hash` | string \| null | Hash for artwork change detection. |
@@ -413,7 +415,15 @@ When `gradient.enabled` is `true` and a new artwork gradient is extracted, the s
 - Updates each active effect's gradient and color keys
 - Persists the updated effect configurations
 
-If `gradient.virtual_ids` is empty, all virtuals with active effects are updated. If specific IDs are provided, only those virtuals are targeted.
+If `gradient.virtual_ids` is empty, all virtuals with active effects are targeted. If specific IDs are provided, only those virtuals are targeted.
+
+Gradient effects save a `gradient_source` per effect and virtual:
+
+- `auto` (the default, including for older configurations) follows the global settings above. A manual gradient edit remains visible until the next automatic update.
+- `manual` keeps the saved gradient and ignores global updates.
+- `album` displays the current artwork gradient regardless of global targeting, falling back to the saved gradient when artwork is unavailable.
+
+The default `auto` is included in serialized effect configs so clients can detect support. Global gradient application is off by default.
 
 ### Partial Updates
 
@@ -442,20 +452,32 @@ The Now Playing Service fires the following LedFx events that frontends and othe
 | `now_playing_artwork_changed` | New artwork is downloaded and stored. |
 | `now_playing_gradient_changed` | The resolved gradient string changes (new artwork or variant switch). |
 | `now_playing_cleared` | The active provider is cleared (e.g. disconnected). |
+| `song_detected` | The track changes, its cover arrives, or playback pauses, resumes or jumps. |
+
+`song_detected` carries `title`, `artist`, `album`, `playing`, `duration`,
+`position` with its `timestamp`, and `thumbnail`, the path of the cover for
+`/api/assets/download`. LedFx does not send the position while a track plays
+on: a client counts on from `position` and `timestamp`.
 
 ---
 
 ## Provider Integration
 
-The Now Playing Service currently supports **Sendspin** as a metadata provider. When connected to a Sendspin server, track metadata and artwork URLs are automatically forwarded to the Now Playing Service.
+The Now Playing Service supports **Sendspin**, and the media players on this computer through **SMTC** (Windows) and **MPRIS** (Linux). LedFx reads those two only while the `now_playing_enabled` setting (`PUT /api/config`) is on; it is off by default. Sendspin is not behind that setting. When connected to a Sendspin server, track metadata and artwork URLs are automatically forwarded to the Now Playing Service.
 
 Sendspin provides:
 - Track title, artist, album
-- Artwork URL
-- Track duration and playback progress
-- Track ID
+- Native album covers (`artwork@v1`) and an optional fallback artwork URL
 
 Provider integration is automatic — no additional configuration is required beyond connecting to a Sendspin server via the [Sendspin Servers API](sendspin_servers.md).
+
+Sendspin artwork frames do not identify their track. LedFx treats the first
+cover after track metadata as belonging to that track, even without a URL.
+A cover before the first track, a replacement for an existing cover, or the
+first frame after an explicit clear on a coverless track can precede the
+next track's metadata. Its title and URL may arrive separately.
+An unchanged URL can share a cover across tracks. A new URL without a
+corresponding cover, or an explicit channel clear, enables HTTP fallback.
 
 ---
 

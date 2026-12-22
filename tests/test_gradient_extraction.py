@@ -1,8 +1,14 @@
 """Unit tests for gradient extraction utilities."""
 
+import io
+import re
+from typing import Literal
+
+import pytest
 from PIL import Image
 
 from ledfx.utilities.gradient_extraction import (
+    SAMPLED_PIXELS,
     apply_led_correction,
     build_gradient_stops,
     build_gradient_string,
@@ -10,6 +16,10 @@ from ledfx.utilities.gradient_extraction import (
     extract_dominant_colors,
     extract_gradient_metadata,
 )
+
+
+def css_colors(gradient: str) -> set[str]:
+    return set(re.findall(r"rgb\(([\d,]+)\)", gradient))
 
 
 class TestExtractDominantColors:
@@ -277,6 +287,29 @@ class TestExtractGradientMetadata:
         assert "led_max" in metadata
         assert "metadata" in metadata
 
+    def test_a_broken_picture_is_not_taken_for_a_black_one(self) -> None:
+        data = io.BytesIO()
+        Image.new("RGB", (100, 100), color=(255, 0, 0)).save(data, "PNG")
+
+        found = extract_gradient_metadata(io.BytesIO(data.getvalue()[:60]))
+
+        assert found["metadata"]["pattern"] == "fallback"
+
+    @pytest.mark.parametrize(
+        ("variant", "red"), [("led_safe", 255), ("led_punchy", 242), ("led_max", 255)]
+    )
+    def test_a_plain_cover_gives_its_own_colour(
+        self, variant: Literal["led_safe", "led_punchy", "led_max"], red: int
+    ) -> None:
+        """led_punchy caps the brightness at 95%."""
+        img = Image.new("RGB", (100, 100), color=(255, 0, 0))
+
+        gradient = extract_gradient_metadata(img)[variant]["gradient"]
+
+        assert gradient == (
+            f"linear-gradient(90deg, rgb({red},0,0) 0%, rgb({red},0,0) 100%)"
+        )
+
     def test_led_safe_variant_structure(self):
         """LED-safe variant has correct structure."""
         img = Image.new("RGB", (100, 100), color=(255, 0, 0))
@@ -364,6 +397,34 @@ class TestExtractGradientMetadata:
         # Should still return valid structure
         assert "led_safe" in metadata
         assert "metadata" in metadata
+
+    def test_a_large_picture_is_read_from_a_small_copy(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Bands of colour come out as they are, without counting every pixel."""
+        large = Image.new("RGB", (3000, 2000))
+        for i, color in enumerate(("red", "lime", "blue")):
+            large.paste(color, (i * 1000, 0, (i + 1) * 1000, 2000))
+        counted: list[int] = []
+        quantize = Image.Image.quantize
+
+        def count_pixels(
+            image: Image.Image, colors: int, method: Image.Quantize
+        ) -> Image.Image:
+            counted.append(image.width * image.height)
+            return quantize(image, colors=colors, method=method)
+
+        monkeypatch.setattr(Image.Image, "quantize", count_pixels)
+
+        metadata = extract_gradient_metadata(large)
+
+        assert max(counted) <= SAMPLED_PIXELS
+        assert metadata["metadata"]["image_size"] == [3000, 2000]
+        assert css_colors(metadata["led_safe"]["gradient"]) == {
+            "255,0,0",
+            "0,255,0",
+            "0,0,255",
+        }
 
     def test_gradient_deterministic(self):
         """Same image should produce same gradient."""

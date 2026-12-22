@@ -6,14 +6,51 @@ Produces multiple gradient variants optimized for RGB LED hardware (WS2812, HUB7
 """
 
 import colorsys
+import io
 import logging
+import math
 import time
 from datetime import UTC, datetime
+from typing import TypedDict
 
 import numpy as np
 from PIL import Image
 
 _LOGGER = logging.getLogger(__name__)
+
+
+class GradientVariant(TypedDict):
+    gradient: str  # a CSS linear-gradient
+
+
+class GradientFacts(TypedDict):
+    """How a picture's gradients were made."""
+
+    image_size: list[int]
+    processing_time_ms: int
+    extracted_color_count: int
+    has_dominant_background: bool
+    gradient_stop_count: int
+    pattern: str  # "fallback" when the picture can't be read
+    background_color: str | None
+    background_frequency: float | None
+    extraction_version: str
+    extracted_at: str
+
+
+class PictureGradients(TypedDict):
+    """The gradients of a picture, as they are cached."""
+
+    led_safe: GradientVariant
+    led_punchy: GradientVariant
+    led_max: GradientVariant
+    metadata: GradientFacts
+
+
+# Colours are counted on at most this many pixels: all those of a large picture
+# take seconds. A picture over the limit can get other colours than from all its
+# pixels, as good on average. Usual album covers are under it.
+SAMPLED_PIXELS = 1024 * 1024
 
 # LED correction parameters
 LED_PUNCHY_CONFIG = {
@@ -504,14 +541,15 @@ def build_gradient_stops(
     - Island: Uses all colors from extraction (no additional limits)
 
     Args:
-        colors: List of color dicts with 'rgb', 'hsv', 'frequency' keys
+        colors: List of color dicts with 'rgb', 'hsv', 'frequency' keys. Empty
+            for a plain image, whose one color is its background
         background_color: Optional background color dict for interleaved pattern
 
     Returns:
         List of gradient stop dicts with 'color' (hex), 'position' (0-1),
         'type' ('color'/'accent'/'background'), and 'weight' (frequency)
     """
-    if not colors:
+    if not colors and background_color is None:
         return []
 
     stops = []
@@ -755,7 +793,9 @@ def build_gradient_string(stops: list[dict]) -> str:
     return gradient_str
 
 
-def extract_gradient_metadata(image_source: str | Image.Image) -> dict:
+def extract_gradient_metadata(
+    image_source: str | io.BytesIO | Image.Image,
+) -> PictureGradients:
     """
     Extract all gradient variants and metadata from an image.
 
@@ -763,16 +803,16 @@ def extract_gradient_metadata(image_source: str | Image.Image) -> dict:
     metadata dict suitable for storage in ImageCache or asset metadata.
 
     Args:
-        image_source: Either a file path (str) or PIL Image object.
+        image_source: A file path (str), a file read into memory (BytesIO)
+            or a PIL Image object.
 
     Returns:
         dict: Complete gradient metadata with all variants
     """
     start_time = time.time()
 
-    # Handle both path and PIL Image inputs
-    if isinstance(image_source, str):
-        # Path provided - open and manage the image
+    if isinstance(image_source, (str, io.BytesIO)):
+        # A file provided - open and manage the image
         try:
             with Image.open(image_source) as pil_image:
                 return _extract_gradient_metadata_from_image(pil_image, start_time)
@@ -783,14 +823,25 @@ def extract_gradient_metadata(image_source: str | Image.Image) -> dict:
         # PIL Image provided - use directly
         return _extract_gradient_metadata_from_image(image_source, start_time)
     else:
-        error_msg = f"Invalid image_source type: {type(image_source)}. Expected str (path) or PIL Image."
+        error_msg = f"Invalid image_source type: {type(image_source)}. Expected str (path), BytesIO or PIL Image."
         _LOGGER.warning(error_msg)
         return _gradient_fallback_metadata(None, start_time)
 
 
+def _small_copy(pil_image: Image.Image) -> Image.Image:
+    """The picture itself, or its nearest pixels at SAMPLED_PIXELS in all.
+    Blending pixels would make colours that the picture doesn't have."""
+    width, height = pil_image.size
+    if width * height <= SAMPLED_PIXELS:
+        return pil_image
+    scale = math.sqrt(SAMPLED_PIXELS / (width * height))
+    size = (max(1, round(width * scale)), max(1, round(height * scale)))
+    return pil_image.resize(size, Image.Resampling.NEAREST)
+
+
 def _extract_gradient_metadata_from_image(
     pil_image: Image.Image, start_time: float
-) -> dict:
+) -> PictureGradients:
     """
     Internal function to extract gradient metadata from an already-opened PIL Image.
 
@@ -808,9 +859,12 @@ def _extract_gradient_metadata_from_image(
         Complete gradient metadata dict with all variants and metadata
     """
     try:
+        pil_image.load()  # a broken picture fails here, and is not taken for black
+        sample = _small_copy(pil_image)
+
         # First pass: full-image palette for robust background-cluster detection
         full_colors = extract_dominant_colors(
-            pil_image, n_colors=12, use_accent_mask=False
+            sample, n_colors=12, use_accent_mask=False
         )
 
         # Detect dominant background *cluster*
@@ -820,7 +874,7 @@ def _extract_gradient_metadata_from_image(
 
         # Second pass: extract accents with masking iff background cluster exists
         colors = extract_dominant_colors(
-            pil_image, n_colors=9, use_accent_mask=(background is not None)
+            sample, n_colors=9, use_accent_mask=(background is not None)
         )
 
         # Fail-open: if accent masking collapses the palette, reuse the full-image palette.
@@ -964,7 +1018,7 @@ def _safe_image_size(pil_image) -> list[int]:
         return [0, 0]
 
 
-def _gradient_fallback_metadata(pil_image, start_time: float) -> dict:
+def _gradient_fallback_metadata(pil_image, start_time: float) -> PictureGradients:
     """
     Generate fallback gradient metadata when extraction fails.
 

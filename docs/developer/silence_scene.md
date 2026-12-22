@@ -62,14 +62,19 @@ without reactivating the current playlist scene.
 The controller writes `silence_scene_recovery.json` in the configuration
 directory before changing runtime effects. Version 1 contains:
 
-- `version`, `phase` (`pending`, `active`, or `restoring`), and `silence_scene_id`.
+- `version`, `phase` (`active`, or `cancelled` once a user operation superseded
+  the override), and `silence_scene_id`.
 - `virtuals`: virtual ID to `active`, `effect_type`, and `effect_config` values.
 - `playlist`: an `active` flag and, when active, the playlist checkpoint fields
   listed above.
 
 Writes use a same-directory temporary file, file `fsync`, atomic replacement,
-and directory `fsync` where supported. A missing/unwritable journal prevents
-the silence override. The journal remains through shutdown and is removed only after
+and directory `fsync` where supported. A thread of its own does this, so a busy
+disk doesn't hold up LedFx. Nothing changes before the write is done: until then
+the sound, a user operation or a stop still calls the silence scene off, as
+during its timeout. After the silence, everything is back before the journal is
+deleted. A missing/unwritable journal prevents the silence override. The journal
+remains through shutdown and is removed only after
 all available virtual and playlist state has been restored. Deleted virtuals
 require no further restoration; a failed playlist restoration keeps recovery
 incomplete. Startup distinguishes no journal, successful recovery, incomplete
@@ -86,8 +91,11 @@ still silent, while the restored journal-free state is eligible for a new
 silence timeout.
 
 A deliberate scene/effect/playlist operation supersedes the temporary override
-and invalidates its journal. Disabling the feature or changing/deleting the
-selected silence scene restores the prior state first. Runtime status is not
+and invalidates its journal. After a skip to the next or previous playlist item,
+the playlist goes on from there, unless it was paused before the silence, and
+the virtuals that the new item's scene leaves alone are restored. A skip during
+the timeout doesn't stop the timeout. Disabling the feature or changing/deleting
+the selected silence scene restores the prior state first. Runtime status is not
 written to `config.json`.
 
 ## Frontend Follow-up

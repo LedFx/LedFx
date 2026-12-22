@@ -67,6 +67,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -80,6 +91,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "band_count": {
@@ -167,6 +186,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -180,6 +210,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "band_count": {
@@ -279,6 +317,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -292,6 +341,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "mode": {
@@ -353,6 +410,12 @@
     ],
     "title": "Skip Every",
     "type": "integer"
+   },
+   "invert": {
+    "default": false,
+    "description": "Swap the two beats of the animation, to run opposite to a Bar that starts at the same time",
+    "title": "Invert",
+    "type": "boolean"
    }
   },
   "type": "object"
@@ -404,6 +467,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -417,6 +491,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "fix_hues": {
@@ -546,6 +628,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -559,6 +652,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "flip_horizontal": {
@@ -869,6 +970,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -882,6 +994,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "fix_hues": {
@@ -977,6 +1097,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -990,6 +1121,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "block_count": {
@@ -1324,6 +1463,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -1337,6 +1487,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "flip_horizontal": {
@@ -1510,6 +1668,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -1523,6 +1692,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "fix_hues": {
@@ -1642,12 +1819,31 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient_roll": {
     "default": 0,
     "description": "Amount to shift the gradient",
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "flip_horizontal": {
@@ -1949,6 +2145,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -1962,6 +2169,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "fix_hues": {
@@ -2057,6 +2272,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -2070,6 +2296,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "align": {
@@ -2163,6 +2397,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -2176,6 +2421,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "flip_horizontal": {
@@ -2398,6 +2651,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -2411,6 +2675,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "speed": {
@@ -2492,6 +2764,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -2505,6 +2788,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "color": {
@@ -2620,6 +2911,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -2633,6 +2935,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "fix_hues": {
@@ -3241,7 +3551,8 @@
     "default": "",
     "description": "Load GIF from URL/local file",
     "title": "Image Location",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-picture": true
    },
    "bounce": {
     "default": false,
@@ -3328,6 +3639,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -3341,6 +3663,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "fix_hues": {
@@ -3468,6 +3798,17 @@
     "title": "Modulation Speed",
     "type": "number"
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -3481,6 +3822,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "speed": {
@@ -3784,7 +4133,8 @@
     "default": "",
     "description": "Load image from",
     "title": "Image Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-picture": true
    },
    "album_art": {
     "default": false,
@@ -3952,7 +4302,8 @@
     "default": "",
     "description": "Load gif from url or path",
     "title": "Image Location",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-picture": true
    },
    "beat_frames": {
     "default": "",
@@ -4087,6 +4438,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -4100,6 +4462,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "fix_hues": {
@@ -4203,6 +4573,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -4216,6 +4597,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "frequency_range": {
@@ -4302,6 +4691,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -4315,6 +4715,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "fix_hues": {
@@ -4410,6 +4818,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -4423,6 +4842,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "fix_hues": {
@@ -4518,6 +4945,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -4531,6 +4969,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "fix_hues": {
@@ -4714,7 +5160,7 @@
     "type": "string"
    },
    "capture": {
-    "default": true,
+    "default": false,
     "description": "graph capture, on to start, off to dump",
     "title": "Capture",
     "type": "boolean"
@@ -4798,6 +5244,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -4811,6 +5268,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "mode": {
@@ -4914,6 +5379,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -4927,6 +5403,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "flip_horizontal": {
@@ -5089,6 +5573,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -5102,6 +5597,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "flip_horizontal": {
@@ -5269,6 +5772,16 @@
     "title": "Speed Option 1",
     "type": "number"
    },
+   "scroll_direction": {
+    "default": "Right to Left",
+    "description": "Which way Side Scroll moves the text",
+    "enum": [
+     "Right to Left",
+     "Left to Right"
+    ],
+    "title": "Scroll Direction",
+    "type": "string"
+   },
    "value_source": {
     "default": "BPM",
     "description": "Source of the value to display",
@@ -5360,6 +5873,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -5373,6 +5897,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "blur": {
@@ -5590,6 +6122,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -5603,6 +6146,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "flip_horizontal": {
@@ -5770,6 +6321,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -5783,6 +6345,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "flip_horizontal": {
@@ -5936,6 +6506,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -5949,6 +6530,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "mirror": {
@@ -6481,7 +7070,7 @@
     "x-ledfx-omit-default": true
    },
    "speed": {
-    "default": 1.0,
+    "default": 5.0,
     "description": "Speed of the effect",
     "maximum": 10,
     "minimum": 0.1,
@@ -6590,6 +7179,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient_roll": {
     "default": 0,
     "description": "Amount to shift the gradient",
@@ -6598,12 +7198,23 @@
     "title": "Gradient Roll",
     "type": "number"
    },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
+    "type": "number"
+   },
    "gradient": {
-    "default": "Dancefloor",
+    "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 0, 178) 50%, rgb(0, 0, 255) 100%)",
     "description": "Color scheme for bass strobe to cycle through",
     "format": "gradient",
     "title": "Gradient",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-legacy": {
+     "default": "Dancefloor"
+    }
    },
    "color_step": {
     "default": 0.0625,
@@ -6651,6 +7262,36 @@
     "minimum": 0,
     "title": "Color Shift Delay",
     "type": "number"
+   },
+   "bass_strobe_trigger": {
+    "default": "tempo beat",
+    "description": "What fires the bass strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)",
+    "enum": [
+     "volume beat",
+     "tempo beat",
+     "onset",
+     "kick",
+     "kick (filtered)",
+     "snare",
+     "hi-hat"
+    ],
+    "title": "Bass Strobe Trigger",
+    "type": "string"
+   },
+   "strobe_trigger": {
+    "default": "onset",
+    "description": "What fires the percussive strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)",
+    "enum": [
+     "volume beat",
+     "tempo beat",
+     "onset",
+     "kick",
+     "kick (filtered)",
+     "snare",
+     "hi-hat"
+    ],
+    "title": "Strobe Trigger",
+    "type": "string"
    }
   },
   "type": "object"
@@ -6733,6 +7374,17 @@
     "title": "Modulation Speed",
     "type": "number"
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -6746,6 +7398,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "blur": {
@@ -6895,6 +7555,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -6908,6 +7579,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "blur": {
@@ -7075,6 +7754,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -7088,6 +7778,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "blur": {
@@ -7612,6 +8310,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -7625,6 +8334,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "flip_horizontal": {
@@ -7779,6 +8496,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -7792,6 +8520,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "flip_horizontal": {
@@ -8022,6 +8758,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -8035,6 +8782,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "spot_width": {
@@ -8168,6 +8923,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -8181,6 +8947,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "strobe_frequency": {
@@ -8297,6 +9071,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -8310,6 +9095,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "flip_horizontal": {
@@ -8475,6 +9268,180 @@
     "maximum": 3,
     "minimum": 0.0,
     "title": "Speed Option 1",
+    "type": "number"
+   },
+   "scroll_direction": {
+    "default": "Right to Left",
+    "description": "Which way Side Scroll moves the text",
+    "enum": [
+     "Right to Left",
+     "Left to Right"
+    ],
+    "title": "Scroll Direction",
+    "type": "string"
+   }
+  },
+  "type": "object"
+ },
+ "ledfx.effects.twinklefox:twinklefox": {
+  "additionalProperties": true,
+  "properties": {
+   "blur": {
+    "default": 0.0,
+    "description": "Amount to blur the effect",
+    "maximum": 10,
+    "minimum": 0.0,
+    "title": "Blur",
+    "type": "number"
+   },
+   "flip": {
+    "default": false,
+    "description": "Flip the effect",
+    "title": "Flip",
+    "type": "boolean"
+   },
+   "mirror": {
+    "default": false,
+    "description": "Mirror the effect",
+    "title": "Mirror",
+    "type": "boolean"
+   },
+   "brightness": {
+    "default": 1.0,
+    "description": "Brightness of strip",
+    "maximum": 1.0,
+    "minimum": 0.0,
+    "title": "Brightness",
+    "type": "number"
+   },
+   "background_color": {
+    "default": "#000000",
+    "description": "Apply a background color",
+    "format": "color",
+    "title": "Background Color",
+    "type": "string"
+   },
+   "background_brightness": {
+    "default": 1.0,
+    "description": "Brightness of the background color",
+    "maximum": 1.0,
+    "minimum": 0.0,
+    "title": "Background Brightness",
+    "type": "number"
+   },
+   "diag": {
+    "default": false,
+    "description": "Enable diagnostic logging",
+    "title": "Diag",
+    "type": "boolean"
+   },
+   "advanced": {
+    "anyOf": [
+     {
+      "type": "boolean"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Advanced",
+    "x-ledfx-legacy": {
+     "description": false
+    },
+    "x-ledfx-omit-default": true
+   },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
+   "gradient": {
+    "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
+    "description": "Color gradient to display",
+    "format": "gradient",
+    "title": "Gradient",
+    "type": "string"
+   },
+   "gradient_roll": {
+    "default": 0,
+    "description": "Amount to shift the gradient",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
+    "type": "number"
+   },
+   "fix_hues": {
+    "default": true,
+    "description": "Use perceptually even hue distribution",
+    "title": "Fix Hues",
+    "type": "boolean"
+   },
+   "speed": {
+    "default": 0.25,
+    "description": "How fast each pixel lights up and fades",
+    "maximum": 1.0,
+    "minimum": 0.0,
+    "title": "Speed",
+    "type": "number"
+   },
+   "phase_peak": {
+    "default": 0.33,
+    "description": "When in a twinkle the pixel is brightest: 0 flashes on and fades out, 1 fades in and goes out at once",
+    "maximum": 1.0,
+    "minimum": 0.0,
+    "title": "Phase Peak",
+    "type": "number"
+   },
+   "density": {
+    "default": 0.3,
+    "description": "Share of the pixels that is lit when there is no sound",
+    "maximum": 1.0,
+    "minimum": 1e-05,
+    "title": "Density",
+    "type": "number"
+   },
+   "frequency_range": {
+    "default": "Lows (beat+bass)",
+    "description": "Frequency range the twinkles react to",
+    "enum": [
+     "Beat",
+     "Bass",
+     "Lows (beat+bass)",
+     "Mids",
+     "High"
+    ],
+    "title": "Frequency Range",
+    "type": "string"
+   },
+   "speed_reactivity": {
+    "default": 0.25,
+    "description": "How much sound speeds the twinkles up",
+    "maximum": 1.0,
+    "minimum": 0.0,
+    "title": "Speed Reactivity",
+    "type": "number"
+   },
+   "density_reactivity": {
+    "default": 0.8,
+    "description": "How much sound adds to the number of lit pixels",
+    "maximum": 1.0,
+    "minimum": 0.0,
+    "title": "Density Reactivity",
     "type": "number"
    }
   },
@@ -8671,6 +9638,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -8684,6 +9662,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "fix_hues": {
@@ -8811,6 +9797,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -8824,6 +9821,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "flip_horizontal": {
@@ -8966,6 +9971,17 @@
     },
     "x-ledfx-omit-default": true
    },
+   "gradient_source": {
+    "default": "auto",
+    "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+    "enum": [
+     "auto",
+     "manual",
+     "album"
+    ],
+    "title": "Gradient Source",
+    "type": "string"
+   },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
     "description": "Color gradient to display",
@@ -8979,6 +9995,14 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
+    "type": "number"
+   },
+   "gradient_roll_bass": {
+    "default": 0,
+    "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+    "maximum": 10,
+    "minimum": 0,
+    "title": "Gradient Roll Bass",
     "type": "number"
    },
    "blur": {
@@ -9432,6 +10456,7 @@
    "pixel_count": {
     "default": 1,
     "description": "Number of segments (seen in app)",
+    "maximum": 255,
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
@@ -9796,6 +10821,7 @@
     "default": null,
     "description": "Auth token",
     "title": "Auth Token",
+    "writeOnly": true,
     "x-ledfx-omit-default": true
    },
    "sync_mode": {
@@ -9933,6 +10959,12 @@
     "title": "Port",
     "type": "integer",
     "x-ledfx-required": true
+   },
+   "create_segments": {
+    "default": false,
+    "description": "Create a virtual for each OpenRGB zone when the device is added",
+    "title": "Create Segments",
+    "type": "boolean"
    }
   },
   "required": [
@@ -10096,6 +11128,86 @@
    "white_mode": {
     "default": "None",
     "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
+    "enum": [
+     "None",
+     "Zero",
+     "Brighter",
+     "Accurate"
+    ],
+    "title": "White Mode",
+    "type": "string"
+   }
+  },
+  "required": [
+   "name"
+  ],
+  "type": "object"
+ },
+ "ledfx.devices.spi_ws281x:spi_ws281x": {
+  "additionalProperties": true,
+  "properties": {
+   "name": {
+    "description": "Friendly name for the device",
+    "title": "Name",
+    "type": "string",
+    "x-ledfx-required": true
+   },
+   "icon_name": {
+    "default": "mdi:led-strip",
+    "description": "https://material-ui.com/components/material-icons/",
+    "title": "Icon Name",
+    "type": "string"
+   },
+   "center_offset": {
+    "default": 0,
+    "description": "Number of pixels from the perceived center of the device",
+    "title": "Center Offset",
+    "type": "integer"
+   },
+   "refresh_rate": {
+    "default": "<fps>",
+    "description": "Target rate that pixels are sent to the device",
+    "examples": "<fps>",
+    "title": "Refresh Rate",
+    "type": "integer",
+    "x-ledfx-legacy-source": "fps"
+   },
+   "pixel_count": {
+    "default": 1,
+    "description": "Number of individual pixels",
+    "minimum": 1,
+    "title": "Pixel Count",
+    "type": "integer",
+    "x-ledfx-required": true
+   },
+   "spi_bus": {
+    "default": 0,
+    "description": "SPI bus the LEDs are connected to: bus 0 is GPIO 10 (pin 19), bus 1 is GPIO 20 (pin 38) and needs extra setup",
+    "enum": [
+     0,
+     1
+    ],
+    "title": "Spi Bus",
+    "type": "integer",
+    "x-ledfx-required": true
+   },
+   "color_order": {
+    "default": "GRB",
+    "description": "Order the strip takes its colors in, GRB for most strips. White always comes last",
+    "enum": [
+     "RGB",
+     "RBG",
+     "GRB",
+     "GBR",
+     "BRG",
+     "BGR"
+    ],
+    "title": "Color Order",
+    "type": "string"
+   },
+   "white_mode": {
+    "default": "None",
+    "description": "None for an RGB strip (WS2812B). For an RGBW strip (SK6812), how its white LED is used: Zero leaves it off, Brighter adds it to the colors, Accurate replaces the white in them",
     "enum": [
      "None",
      "Zero",
@@ -10366,6 +11478,64 @@
   ],
   "type": "object"
  },
+ "ledfx.integrations.dmx_input:dmx_input": {
+  "additionalProperties": true,
+  "properties": {
+   "name": {
+    "default": "DMX Input",
+    "description": "Name of this integration instance",
+    "title": "Name",
+    "type": "string",
+    "x-ledfx-required": true
+   },
+   "description": {
+    "default": "Art-Net DMX input bridge",
+    "description": "Description of this integration",
+    "title": "Description",
+    "type": "string",
+    "x-ledfx-required": true
+   },
+   "bind_address": {
+    "default": "0.0.0.0",
+    "description": "Local address to listen on. Use 0.0.0.0 to accept Art-Net from any machine on the network (e.g. SoundSwitch on a separate PC). Use 127.0.0.1 to accept only from the same machine.",
+    "title": "Bind Address",
+    "type": "string",
+    "x-ledfx-required": true
+   },
+   "port": {
+    "default": 6454,
+    "description": "Art-Net UDP port",
+    "maximum": 65535,
+    "minimum": 1,
+    "title": "Port",
+    "type": "integer",
+    "x-ledfx-required": true
+   },
+   "update_fps": {
+    "default": 60,
+    "description": "How often incoming DMX is applied to LedFx",
+    "maximum": 120,
+    "minimum": 1,
+    "title": "Update Fps",
+    "type": "integer"
+   },
+   "stale_timeout": {
+    "default": 5.0,
+    "description": "Seconds without DMX before owned overrides are released (0 disables)",
+    "maximum": 60.0,
+    "minimum": 0.0,
+    "title": "Stale Timeout",
+    "type": "number"
+   },
+   "hold_last_look": {
+    "default": false,
+    "description": "Keep the last look when the DMX stream stops instead of releasing it",
+    "title": "Hold Last Look",
+    "type": "boolean"
+   }
+  },
+  "type": "object"
+ },
  "ledfx.integrations.mqtt:mqtt": {
   "additionalProperties": true,
   "properties": {
@@ -10378,7 +11548,7 @@
    },
    "topic": {
     "default": "",
-    "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
+    "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
     "title": "Topic",
     "type": "string",
     "x-ledfx-required": true
@@ -10409,7 +11579,8 @@
     "default": "",
     "description": "MQTT password",
     "title": "Password",
-    "type": "string"
+    "type": "string",
+    "writeOnly": true
    }
   },
   "type": "object"
@@ -10457,7 +11628,8 @@
     "default": "",
     "description": "MQTT password",
     "title": "Password",
-    "type": "string"
+    "type": "string",
+    "writeOnly": true
    },
    "description": {
     "default": "MQTT Integration with auto-discovery",

@@ -1,0 +1,89 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/sendspin/servers",
+      {
+        "id": "Bath Room!",
+        "server_url": "ws://192.0.2.7:8927/sendspin"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Sendspin server 'bath-room' added.\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/sendspin/servers",
+      {
+        "id": "office",
+        "server_url": "  ws://192.0.2.7:8927/sendspin  ",
+        "client_name": "Desk"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Sendspin server 'office' added.\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/sendspin/servers",
+      {
+        "id": "",
+        "server_url": "ws://192.0.2.7:8927/sendspin"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Sendspin server 'default' added.\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/sendspin/servers",
+      {
+        "id": "???",
+        "server_url": "ws://192.0.2.7:8927/sendspin"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Server 'default' already exists. Use PUT to update.\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/sendspin/servers",
+      {
+        "id": "extra",
+        "server_url": "ws://192.0.2.7:8927/sendspin",
+        "unknown_key": 1
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Sendspin server 'extra' added.\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/sendspin/servers",
+      null
+    ],
+    "status": 200,
+    "body": "{\"servers\": {\"kitchen\": {\"server_url\": \"ws://192.0.2.1:8927/sendspin\", \"client_name\": \"LedFx\"}, \"living-room\": {\"server_url\": \"wss://music.example:443/sendspin\", \"client_name\": \"Lights\"}, \"bath-room\": {\"server_url\": \"ws://192.0.2.7:8927/sendspin\", \"client_name\": \"LedFx\"}, \"office\": {\"server_url\": \"ws://192.0.2.7:8927/sendspin\", \"client_name\": \"Desk\"}, \"default\": {\"server_url\": \"ws://192.0.2.7:8927/sendspin\", \"client_name\": \"LedFx\"}, \"extra\": {\"server_url\": \"ws://192.0.2.7:8927/sendspin\", \"client_name\": \"LedFx\"}}}"
+  },
+  {
+    "ledfx": [
+      "request_save()",
+      "load_sendspin_servers()",
+      "audio_service.open_server_stream('Sendspin', 'bath-room')",
+      "request_save()",
+      "load_sendspin_servers()",
+      "audio_service.open_server_stream('Sendspin', 'office')",
+      "request_save()",
+      "load_sendspin_servers()",
+      "audio_service.open_server_stream('Sendspin', 'default')",
+      "request_save()",
+      "load_sendspin_servers()",
+      "audio_service.open_server_stream('Sendspin', 'extra')"
+    ]
+  }
+]

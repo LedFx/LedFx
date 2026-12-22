@@ -55,7 +55,7 @@ class MetroEffect(AudioReactiveEffect):
         background_color: Color = Field("#000000", description="Background color")
         flash_color: Color = Field("#FFFFFF", description="Flash color")
         capture: bool = Field(
-            True, description="graph capture, on to start, off to dump"
+            False, description="graph capture, on to start, off to dump"
         )
         cpu_secs: CoercedFloat = Field(
             1.0, description="Window over which to measure CPU usage", ge=0.1, le=1.0

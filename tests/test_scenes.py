@@ -43,6 +43,9 @@ class _DummyEffect:
 class _DummyEffectRegistry:
     """Dummy effects registry for testing."""
 
+    def types(self) -> list[str]:
+        return []
+
 
 class _DummyLedFx:
     def __init__(self, scenes=None, virtuals=None, presets=None, user_presets=None):
@@ -59,6 +62,8 @@ class _DummyLedFx:
         self.virtuals = virtuals or {}
         self.events = _DummyEvents()
         self.effects = _DummyEffectRegistry()
+        fake.effects = self.effects
+        self.palette = fake.palette
 
 
 def _build_scenes_manager(scene_config, virtuals, presets=None, user_presets=None):
@@ -125,6 +130,30 @@ def test_scene_is_not_active_when_virtual_missing():
     manager = _build_scenes_manager(scenes, virtuals={})
 
     assert manager.is_active(scene_id) is False
+
+
+def test_a_missing_virtual_does_not_count_for_active():
+    """The scene matches as far as its other virtuals do."""
+    ghost = {"type": "sparkle", "config": {"color": "red"}}
+    kitchen = {"type": "bars", "config": {"speed": 2}}
+    scenes = {"evening": {"name": "E", "virtuals": {"ghost": ghost, "v1": kitchen}}}
+
+    running = {"v1": _DummyVirtual("v1", _DummyEffect("bars", {"speed": 2}))}
+    assert _build_scenes_manager(scenes, running).is_active("evening") is True
+    other = {"v1": _DummyVirtual("v1", _DummyEffect("bars", {"speed": 3}))}
+    assert _build_scenes_manager(scenes, other).is_active("evening") is False
+
+
+@pytest.mark.parametrize("action", ["stop", "ignore"])
+def test_a_scene_with_no_virtual_left_is_not_active(action: str):
+    scenes = {"gone": {"name": "Gone", "virtuals": {"ghost": {"action": action}}}}
+    assert _build_scenes_manager(scenes, virtuals={}).is_active("gone") is False
+
+
+def test_a_scene_of_no_virtuals_is_not_active():
+    no_virtuals: dict[str, object] = {}
+    scenes = {"none": {"name": "None", "virtuals": no_virtuals}}
+    assert _build_scenes_manager(scenes, virtuals={}).is_active("none") is False
 
 
 # Tests for action field support in is_active

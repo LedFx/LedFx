@@ -7,11 +7,14 @@ import pytest
 
 from ledfx.configuration.migrations import (
     CURRENT_SCHEMA_VERSION,
+    MIGRATIONS,
     run_migrations,
     schema_version_of,
 )
 from ledfx.configuration.migrations.legacy import LEGACY_EFFECT_IDS, legacy_to_v1
-from ledfx.configuration.migrations.v2 import SCENE_FIELDS
+from ledfx.configuration.migrations.real_strobe import keep_real_strobe_trigger
+from ledfx.configuration.migrations.report import MigrationReport
+from ledfx.configuration.migrations.v2 import SCENE_FIELDS, v1_to_v2
 from ledfx.configuration.migrations.v3 import v2_to_v3
 from ledfx.configuration.migrations.v5 import v4_to_v5
 from ledfx.configuration.models import Scene
@@ -23,6 +26,23 @@ CURRENT_FIXTURES = os.path.join(os.path.dirname(__file__), "..", "configs")
 def _load(path: str) -> dict[str, object]:
     with open(path, encoding="utf-8") as file:
         return json.load(file)
+
+
+def migrate_to(version: int, raw: dict[str, object]) -> dict[str, object]:
+    """raw after the steps up to this version. The step to new ids changes
+    every id, so a test of an earlier one stops before it."""
+    data = copy.deepcopy(raw)
+    for step in MIGRATIONS:
+        if schema_version_of(raw) < step.to <= version:
+            data = step.run(data, MigrationReport())
+    return data
+
+
+def test_the_steps_are_numbered_without_a_gap() -> None:
+    """A step gets the next number when it goes live. With a gap, a step that
+    fills it later would never run on a config that is past it."""
+    numbers = [step.to for step in MIGRATIONS]
+    assert numbers == list(range(1, len(MIGRATIONS) + 1))
 
 
 def _strip_versions(data: dict[str, object]) -> dict[str, object]:
@@ -202,13 +222,14 @@ def test_v2_moves_spotify_triggers_replacing_the_stale_copy() -> None:
     stale: dict[str, object] = {
         "s1": {"name": "S1", "virtuals": {"v": 1}, "abc-1000": ["abc", "Song", 1]}
     }
-    out = run_migrations(
+    out = migrate_to(
+        2,
         _spotify_v1(
             [
                 {"id": "spotify", "type": "spotify", "data": stale},
                 {"id": "qlc", "type": "qlc", "data": [1]},
             ]
-        )
+        ),
     )
     # "x" is not a trigger: it stays for the loader to quarantine.
     assert out["scenes"] == {
@@ -233,23 +254,23 @@ def test_v2_keeps_the_triggers_spotify_already_has() -> None:
         "s2": {"two-7": ["two", "Two", 7]},
         "deleted": {"gone-9": ["gone", "Gone", 9]},
     }
-    out = run_migrations(
-        _spotify_v1([{"id": "spotify", "type": "spotify", "data": stored}])
+    out = migrate_to(
+        2, _spotify_v1([{"id": "spotify", "type": "spotify", "data": stored}])
     )
     data = {
         "s1": {"abc-1000": ["abc", "Song", 1000], "old-5": ["old", "Old", 5]},
         "s2": {"two-7": ["two", "Two", 7]},
     }
     assert out["integrations"] == [{"id": "spotify", "type": "spotify", "data": data}]
-    # Running the steps again changes nothing.
-    assert run_migrations(out, from_version=1) == out
+    # Running the step again changes nothing.
+    assert v1_to_v2(out) == out
 
 
 def test_v2_strips_and_logs_triggers_without_a_spotify_entry(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level("INFO")
-    out = run_migrations(_spotify_v1([]))
+    out = migrate_to(2, _spotify_v1([]))
     assert out["scenes"] == {
         "s1": {"name": "S1", "virtuals": {}, "x": [1]},
         "s2": {"name": "S2", "virtuals": {}},
@@ -360,13 +381,13 @@ def test_v3_makes_a_unicast_device_with_a_multicast_address_multicast(
 
 def test_new_format_entries_without_a_schema_version_keep_their_transmission() -> None:
     # An import file written by hand, or by a client that drops the
-    # version: it counts as the oldest schema and runs every step.
+    # version: it counts as the oldest schema and runs every step up to v3.
     entry = {
         "id": "strip",
         "type": "e131",
         "config": {"name": "Strip", "transmission": "multicast"},
     }
-    out = run_migrations({"devices": [entry]})
+    out = migrate_to(3, {"devices": [entry]})
     assert out["devices"] == [entry]
 
 
@@ -385,8 +406,7 @@ def test_v3_does_not_mutate_its_input() -> None:
 
 
 def test_a_v2_config_migrates_to_v3() -> None:
-    out = run_migrations({"schema_version": 2, "devices": [_e131("multicast")]})
-    assert out["schema_version"] == CURRENT_SCHEMA_VERSION
+    out = migrate_to(3, {"schema_version": 2, "devices": [_e131("multicast")]})
     assert out["devices"] == [
         {
             "id": "strip",
@@ -404,8 +424,7 @@ def test_v4_keeps_every_stored_wled_led_count() -> None:
         "type": "wled",
         "config": {"name": "Kitchen", "ip_address": "127.0.0.1", "pixel_count": 1},
     }
-    out = run_migrations({"schema_version": 3, "devices": [wled]})
-    assert out["schema_version"] == CURRENT_SCHEMA_VERSION
+    out = migrate_to(4, {"schema_version": 3, "devices": [wled]})
     assert out["devices"] == [wled]
 
 
@@ -573,6 +592,155 @@ def test_a_v4_config_migrates_to_v5() -> None:
         "devices": V5_DEVICES,
         "virtuals": [_part_virtual("mirror-back", "Mirror-Back", ["mirror"])],
     }
-    out = run_migrations(raw)
-    assert out["schema_version"] == CURRENT_SCHEMA_VERSION == 5
+    out = migrate_to(5, raw)
     assert _parts(out) == {"mirror-back": {"device_id": "mirror", "part": "back"}}
+
+
+# ---- step 6: Real Strobe effects saved before the trigger selector ----
+
+
+def _strobe_config(**config: object) -> dict[str, object]:
+    return {"strobe_width": 48, **config}
+
+
+def _saved_before_triggers() -> dict[str, object]:
+    old = _strobe_config()
+    return {
+        "schema_version": 5,
+        "virtuals": [
+            {
+                "id": "v",
+                "effect": {"type": "real_strobe", "config": old},
+                "effects": {
+                    "real_strobe": {"type": "real_strobe", "config": old},
+                    "singleColor": {"type": "singleColor", "config": {}},
+                },
+            },
+            {"id": "w", "effect": {}},
+        ],
+        "scenes": {
+            "s": {
+                "name": "S",
+                "virtuals": {
+                    "v": {"type": "real_strobe", "config": old},
+                    "w": {"type": "real_strobe", "config": {}},
+                    "x": {"action": "stop"},
+                },
+            }
+        },
+        "user_presets": {
+            "real_strobe": {"mine": {"name": "Mine", "config": old}},
+            "singleColor": {"red": {"name": "Red", "config": {"color": "red"}}},
+        },
+    }
+
+
+def _at(data: object, *path: str | int) -> object:
+    """The value at path in nested JSON-shaped dicts and lists."""
+    for key in path:
+        if isinstance(key, int):
+            assert isinstance(data, list)
+            data = data[key]
+        else:
+            assert isinstance(data, dict)
+            data = data[key]
+    return data
+
+
+def test_real_strobe_trigger_step_keeps_the_volume_beat_wherever_real_strobe_is_saved() -> (
+    None
+):
+    out = migrate_to(6, _saved_before_triggers())
+    saved = _strobe_config(bass_strobe_trigger="volume beat")
+    assert _at(out, "virtuals", 0, "effect", "config") == saved
+    assert _at(out, "virtuals", 0, "effects", "real_strobe", "config") == saved
+    assert _at(out, "scenes", "s", "virtuals", "v", "config") == saved
+    assert _at(out, "scenes", "s", "virtuals", "w", "config") == {
+        "bass_strobe_trigger": "volume beat"
+    }
+    assert _at(out, "user_presets", "real_strobe", "mine") == {
+        "name": "Mine",
+        "config": saved,
+    }
+
+
+def test_real_strobe_trigger_step_leaves_other_effects_and_entries_alone() -> None:
+    raw = _saved_before_triggers()
+    out = migrate_to(6, raw)
+    assert _at(out, "virtuals", 0, "effects", "singleColor") == {
+        "type": "singleColor",
+        "config": {},
+    }
+    assert _at(out, "virtuals", 1) == {"id": "w", "effect": {}}
+    assert _at(out, "scenes", "s", "virtuals", "x") == {"action": "stop"}
+    assert _at(out, "user_presets", "singleColor") == _at(
+        raw, "user_presets", "singleColor"
+    )
+    assert raw == _saved_before_triggers()  # not mutated
+
+
+@pytest.mark.parametrize("stored", ["tempo beat", "kick", "volume beat"])
+def test_real_strobe_trigger_step_keeps_a_stored_trigger(stored: str) -> None:
+    raw: dict[str, object] = {
+        "schema_version": 5,
+        "virtuals": [
+            {
+                "id": "v",
+                "effect": {
+                    "type": "real_strobe",
+                    "config": _strobe_config(bass_strobe_trigger=stored),
+                },
+            }
+        ],
+        "user_presets": {
+            "real_strobe": {
+                "p": {"name": "P", "config": {"bass_strobe_trigger": stored}}
+            }
+        },
+    }
+    out = migrate_to(6, raw)
+    assert _at(out, "virtuals", 0, "effect", "config", "bass_strobe_trigger") == stored
+    assert _at(out, "user_presets", "real_strobe", "p", "config") == {
+        "bass_strobe_trigger": stored
+    }
+
+
+def test_real_strobe_trigger_step_without_a_config() -> None:
+    """A virtual or a preset without one runs on the defaults, so it gets the
+    old trigger. A scene skips such an entry, and must go on skipping it."""
+    bare: dict[str, object] = {"type": "real_strobe"}
+    out = migrate_to(
+        6,
+        {
+            "schema_version": 5,
+            "virtuals": [{"id": "v", "effect": bare, "effects": {"real_strobe": bare}}],
+            "scenes": {"s": {"name": "S", "virtuals": {"v": bare}}},
+            "user_presets": {"real_strobe": {"p": {"name": "P"}}},
+        },
+    )
+    saved = {"bass_strobe_trigger": "volume beat"}
+    assert _at(out, "virtuals", 0, "effect", "config") == saved
+    assert _at(out, "virtuals", 0, "effects", "real_strobe", "config") == saved
+    assert _at(out, "user_presets", "real_strobe", "p", "config") == saved
+    assert _at(out, "scenes", "s", "virtuals", "v") == bare
+
+
+def test_real_strobe_trigger_step_is_idempotent() -> None:
+    once = keep_real_strobe_trigger(_saved_before_triggers())
+    assert keep_real_strobe_trigger(once) == once
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"virtuals": "junk", "scenes": [], "user_presets": None},
+        {"virtuals": ["junk", {"effect": None, "effects": []}]},
+        {"scenes": {"s": "junk", "t": {"virtuals": []}}},
+        {"user_presets": {"real_strobe": ["junk"]}},
+        {"user_presets": {"real_strobe": {"p": "junk", "q": {"config": None}}}},
+    ],
+)
+def test_real_strobe_trigger_step_passes_malformed_entries_through(
+    raw: dict[str, object],
+) -> None:
+    assert keep_real_strobe_trigger(raw) == raw

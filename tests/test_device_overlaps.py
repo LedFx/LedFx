@@ -16,11 +16,13 @@ import numpy as np
 import pytest
 
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
-from ledfx.configuration.models import Segment
+from ledfx.configuration.models import Segment, VirtualEntry
 from ledfx.devices.dummy import DummyDevice
+from ledfx.effects.rainbow import RainbowEffect
 from ledfx.errors import Conflict, Invalid
+from ledfx.events import VirtualPauseEvent
 from ledfx.preview import PreviewSampler
-from ledfx.virtuals import Virtual
+from ledfx.virtuals import EffectRejected, Virtual
 from tests.test_api_validation_responses import _devices
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -78,6 +80,18 @@ def start(core: MagicMock, virtual_id: str) -> None:
 
 def running(core: MagicMock) -> set[str]:
     return {virtual.id for virtual in core.virtuals.values() if virtual.active}
+
+
+def pauses_from_now(core: MagicMock) -> list[str]:
+    """From now on, collect the id of each virtual that pauses or runs again."""
+    pauses: list[str] = []
+
+    def event_fired(event: object) -> None:
+        if isinstance(event, VirtualPauseEvent):
+            pauses.append(event.virtual_id)
+
+    core.events.fire_event.side_effect = event_fired
+    return pauses
 
 
 def test_overlapping_virtuals_reports_and_changes_nothing(ledfx: MagicMock) -> None:
@@ -260,6 +274,161 @@ def test_resuming_a_virtual_pauses_the_ones_in_its_way_first(
     ledfx.virtuals.set_active(VirtualIdStr("left"), True)
     assert recorded.others_running == [set()]
     assert running(ledfx) == {"left"}
+
+
+@pytest.mark.parametrize("ran_before", [True, False])
+def test_the_end_of_a_temporary_effect_takes_no_pixels_back(
+    ledfx: MagicMock, ran_before: bool
+) -> None:
+    """Bug fix: "kitchen-1", started by hand during left's temporary effect, was
+    paused when that ended: left took its pixels to get its effect back."""
+    start(ledfx, "left")
+    if not ran_before:
+        ledfx.virtuals.set_active(VirtualIdStr("left"), False)
+    ledfx.virtuals.set_effect(
+        VirtualIdStr("left"), "singleColor", cfg({}), fallback=30.0
+    )
+    start(ledfx, "kitchen-1")
+    pauses = pauses_from_now(ledfx)
+
+    ledfx.virtuals.fire_fallback(VirtualIdStr("left"))
+
+    left = ledfx.virtuals.get_or_raise(VirtualIdStr("left"))
+    assert running(ledfx) == {"kitchen-1"}
+    assert left.active_effect.type == "rainbow"
+    assert left.entry is not None and left.entry.active is ran_before
+    assert pauses == []
+
+
+def test_the_end_of_a_temporary_effect_runs_a_virtual_whose_pixels_are_free(
+    ledfx: MagicMock,
+) -> None:
+    start(ledfx, "left")
+    ledfx.virtuals.set_effect(
+        VirtualIdStr("left"), "singleColor", cfg({}), fallback=30.0
+    )
+    start(ledfx, "kitchen-1")
+    ledfx.virtuals.set_active(VirtualIdStr("kitchen-1"), False)
+
+    ledfx.virtuals.fire_fallback(VirtualIdStr("left"))
+
+    assert running(ledfx) == {"left"}
+
+
+def test_a_device_turns_off_when_a_paused_virtual_refuses_its_effect_back(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """left ran only for its temporary effect, so nothing uses kitchen after."""
+    start(ledfx, "left")
+    ledfx.virtuals.set_active(VirtualIdStr("left"), False)
+    ledfx.virtuals.set_effect(
+        VirtualIdStr("left"), "singleColor", cfg({}), fallback=30.0
+    )
+    assert kitchen(ledfx).is_active()
+
+    def refuse(effect: RainbowEffect, virtual: Virtual) -> None:
+        raise RuntimeError("no rainbow today")
+
+    monkeypatch.setattr(RainbowEffect, "activate", refuse)
+    ledfx.virtuals.fire_fallback(VirtualIdStr("left"))
+
+    assert running(ledfx) == set()
+    assert not kitchen(ledfx).is_active()
+
+
+def test_a_device_turns_off_when_the_silence_scene_gives_a_refused_effect_back(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """left was paused and ran in the silence scene only."""
+    start(ledfx, "left")
+    before = ledfx.virtuals.lasting_effect(VirtualIdStr("left"))
+    ledfx.virtuals.set_effect(VirtualIdStr("left"), "singleColor", cfg({}))
+    assert kitchen(ledfx).is_active()
+
+    def refuse(effect: RainbowEffect, virtual: Virtual) -> None:
+        raise RuntimeError("no rainbow today")
+
+    monkeypatch.setattr(RainbowEffect, "activate", refuse)
+    with pytest.raises(EffectRejected):
+        ledfx.virtuals.bring_back_effect(VirtualIdStr("left"), before, run=False)
+
+    assert running(ledfx) == set()
+    assert not kitchen(ledfx).is_active()
+
+
+@pytest.mark.parametrize("ran_before", [True, False])
+def test_a_device_stays_on_while_a_temporary_effect_gives_it_back(
+    ledfx: MagicMock, ran_before: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Off and on again would open a new connection (a Hue's takes seconds)."""
+    if ran_before:
+        start(ledfx, "left")
+    start(ledfx, "kitchen-1")
+    ledfx.virtuals.set_effect(
+        VirtualIdStr("left"), "singleColor", cfg({}), fallback=30.0
+    )
+    turned_off = MagicMock()
+    monkeypatch.setattr(kitchen(ledfx)._supervisor, "unwant", turned_off)
+
+    ledfx.virtuals.fire_fallback(VirtualIdStr("left"))
+
+    assert running(ledfx) == {"kitchen-1"}
+    turned_off.assert_not_called()
+
+
+def test_the_end_of_a_temporary_effect_stores_no_pause(ledfx: MagicMock) -> None:
+    """Bug fix: left, stored as running, is paused only because kitchen-1 runs
+    on its pixels. A temporary effect on it stored that pause at its end."""
+    start(ledfx, "left")
+    start(ledfx, "kitchen-1")
+    ledfx.virtuals.set_effect(
+        VirtualIdStr("left"), "singleColor", cfg({}), fallback=30.0
+    )
+
+    ledfx.virtuals.fire_fallback(VirtualIdStr("left"))
+
+    left = ledfx.virtuals.get_or_raise(VirtualIdStr("left"))
+    assert left.active is False
+    assert left.entry is not None and left.entry.active is True
+
+
+def test_a_new_colour_for_a_paused_virtual_takes_no_pixels(ledfx: MagicMock) -> None:
+    """Bug fix: a colour restarts the effect, which ran left for a moment and
+    paused "kitchen-1" for good."""
+    ledfx.virtuals.set_effect(VirtualIdStr("left"), "singleColor", cfg({}))
+    start(ledfx, "kitchen-1")
+    pauses = pauses_from_now(ledfx)
+
+    ledfx.virtuals.patch_effect(VirtualIdStr("left"), cfg({"color": "#00ff00"}))
+
+    left = ledfx.virtuals.get_or_raise(VirtualIdStr("left"))
+    assert running(ledfx) == {"kitchen-1"}
+    assert left.active_effect.config.color == "#00ff00"
+    assert pauses == []
+
+
+def test_a_paused_virtual_takes_no_pixels_when_ledfx_starts(ledfx: MagicMock) -> None:
+    """Bug fix: "late", stored as paused, paused left while its effect was put
+    back, and left stayed dark."""
+    start(ledfx, "left")
+    pauses = pauses_from_now(ledfx)
+    late = VirtualEntry.model_validate(
+        {
+            "id": "late",
+            "config": {"name": "late"},
+            "segments": [["kitchen", 0, 9, False]],
+            "effect": {"type": "rainbow", "config": {}},
+            "active": False,
+        }
+    )
+    ledfx.config.virtuals.append(late)
+
+    ledfx.virtuals.create_from_config([late])
+
+    assert running(ledfx) == {"left"}
+    effect = ledfx.virtuals.get_or_raise(VirtualIdStr("late")).active_effect
+    assert effect is not None and effect.type == "rainbow"
+    assert pauses == []
 
 
 def test_a_virtual_that_cannot_start_leaves_the_others_running(

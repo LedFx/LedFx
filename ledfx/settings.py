@@ -1,34 +1,50 @@
 """LedFx's own settings, and the one place that changes them."""
 
+import asyncio
+import ipaddress
+import json
 import logging
 import os
-import traceback
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Literal, NamedTuple, get_args
 
+from ledfx.audio_inputs import AudioInput
 from ledfx.configuration.lenient import lenient_validate
+from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations import (
     CURRENT_SCHEMA_VERSION,
     run_migrations,
     schema_version_of,
+    where_it_failed,
 )
+from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import (
+    RESTART_FIELDS,
+    AudioConfig,
     LedFxConfig,
+    MigrationReportFile,
     WledPreferences,
     replace_model,
 )
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.errors import Invalid, LedFxError
 from ledfx.events import BaseConfigUpdateEvent
+from ledfx.left_out_secrets import (
+    SecretsToEnter,
+    leave_out_secrets,
+    put_back_secrets,
+)
+from ledfx.loop_thread import assert_loop_thread
+from ledfx.power import RESTART_EXIT_CODE
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
 
-RESTART_EXIT_CODE = 4
 NOT_A_CONFIG = "Imported config is not a LedFx config."
+WRITE_FAILED = "Could not write config.json; nothing was changed."
 
 
 class ConfigNotWritten(LedFxError):
@@ -39,9 +55,32 @@ class ConfigNotWritten(LedFxError):
     title: ClassVar[str] = "Config not written"
 
 
+class ConfigNotLoaded(LedFxError):
+    """LedFx could not load config.json, and runs on the default settings."""
+
+    status: ClassVar[int] = 409
+    problem: ClassVar[str] = "config-not-loaded"
+    title: ClassVar[str] = "Config not loaded"
+
+
 class MigrationFailed(Invalid):
     """An imported config could not be brought to this version's format. The
     detail does not quote the cause, which can hold a value of the file."""
+
+
+# The settings that decide who may reach LedFx: the address it listens on (a
+# name there is also one it answers to), and the websites and host names it
+# accepts.
+AccessSetting = Literal["host", "allowed_origins", "allowed_hosts", "allow_null_origin"]
+ACCESS_SETTINGS: tuple[AccessSetting, ...] = get_args(AccessSetting)
+
+
+class Imported(NamedTuple):
+    """What an import did not take from the file, or could not find in it."""
+
+    secrets_to_enter: list[SecretsToEnter]
+    # The access settings in which the file differs from what LedFx kept.
+    settings_kept: list[AccessSetting]
 
 
 def _section(patch: Mapping[str, object], name: str) -> dict[str, object]:
@@ -68,11 +107,39 @@ class Settings:
 
     def __init__(self, ledfx: "LedFxCore") -> None:
         self._ledfx = ledfx
+        # The settings changed since LedFx started that need a restart, each
+        # with the value it still runs with.
+        self._runs_with: dict[str, object] = {}
 
-    def update(self, patch: Mapping[str, object]) -> set[str]:
+    @property
+    def stored(self) -> LedFxConfig:
+        """The config as it is now, to read. Changes go through update."""
+        return self._ledfx.config
+
+    @property
+    def safe_mode_reason(self) -> str | None:
+        """Why LedFx runs in safe mode, or None when it doesn't."""
+        return self._ledfx.config_store.error
+
+    @property
+    def restart_required(self) -> bool:
+        """Whether a setting differs from what LedFx runs with until it is
+        restarted."""
+        config = self._ledfx.config
+        return any(
+            getattr(config, name) != value for name, value in self._runs_with.items()
+        )
+
+    def update(
+        self, patch: Mapping[str, object], *, audio_input: AudioInput | None = None
+    ) -> set[str]:
         """Change the settings in patch, all or none, and save. A section
         ("audio": {...}) keeps the settings patch does not name. Returns the
         names of the top-level settings that changed. Loop only.
+
+        audio_input is the input that patch's audio_device is the index of,
+        as the caller found it: its name and id are stored, not looked up
+        again by the index, which can name another input by then.
 
         A setting in RESTART_FIELDS takes effect at the next start of LedFx;
         this never restarts it. In safe mode the change is made, and not
@@ -80,6 +147,7 @@ class Settings:
 
         Raises Invalid for a setting that can't be changed, and
         ValidationError for a bad value."""
+        assert_loop_thread(self._ledfx.loop)
         audio = _section(patch, "audio")
         silence_scene = _section(patch, "silence_scene")
         wled_preferences = _section(patch, "wled_preferences")
@@ -100,8 +168,22 @@ class Settings:
             setattr(candidate, key, value)
         if audio:
             if "audio_device" in audio:
-                audio["audio_device_name"] = self._device_name(audio["audio_device"])
+                audio["audio_device_name"] = (
+                    audio_input.full_name
+                    if audio_input is not None
+                    else self._device_name(audio["audio_device"])
+                )
             candidate.audio = replace_model(config.audio, **audio)
+            if "audio_device" in audio:
+                # Not in audio, which v1's event of the change shows.
+                candidate.audio = replace_model(
+                    candidate.audio,
+                    audio_device_id=(
+                        audio_input.id
+                        if audio_input is not None
+                        else self._device_id(candidate.audio)
+                    ),
+                )
         if silence_scene:
             candidate.silence_scene = replace_model(
                 config.silence_scene, **silence_scene
@@ -136,7 +218,17 @@ class Settings:
             # The update fails, so none of it may stay (audio writes too).
             for name, value in previous.items():
                 setattr(config, name, value)
+            # The source took the refused settings, or has them queued.
+            if audio:
+                self._ledfx.audio_service.apply_audio_config(config.audio)
+            if melbanks:
+                self._ledfx.audio_service.apply_melbanks_config(config.melbanks)
             raise
+        for name in changed & RESTART_FIELDS:
+            self._runs_with.setdefault(name, previous[name])
+        if melbanks:
+            # The melbanks were built again, from the stored melbank_collection.
+            self._runs_with.pop("melbank_collection", None)
         # After the event: a listener that fails undoes the update.
         self._ledfx.config_store.request_save()
         return changed
@@ -147,10 +239,25 @@ class Settings:
             return ""
         return self._ledfx.audio_service.device_name(device)
 
-    async def import_config(self, raw: object) -> None:
+    def _device_id(self, audio: AudioConfig) -> str | None:
+        """The id stored with an audio device's index."""
+        if audio.audio_device is None:
+            return None
+        return self._ledfx.audio_service.device_id(audio.audio_device)
+
+    async def import_config(
+        self, raw: object, *, take_access_settings: bool
+    ) -> Imported:
         """Replace the whole config with raw, a config LedFx exported, and
         restart LedFx. A config of an older version is migrated; a value that
-        is not valid takes its default. Leaves safe mode.
+        is not valid takes its default. What the migration changed is in a
+        report of its own. Leaves safe mode.
+
+        LedFx keeps its own ACCESS_SETTINGS, and gets the secrets back that the
+        export left out and it still has. When its own config did not load, it
+        takes a host that is a loopback address. With take_access_settings it
+        takes the file's settings, and no secret comes back: a website that the
+        file lets in could read it.
 
         Raises Invalid for what is not a config, or one of a newer version;
         MigrationFailed; ConfigNotWritten."""
@@ -162,51 +269,121 @@ class Settings:
                 "This config is from a newer version of LedFx;"
                 " update LedFx to import it."
             )
-        migrated = _migrated(raw)
+        from_version = schema_version_of(raw)
+        report = MigrationReport()
+        # It names a report of the LedFx that the file comes from.
+        raw.pop("migration_report", None)
+        migrated = _migrated(raw, from_version, report)
         strip_envelope(migrated)
+        backup = await asyncio.to_thread(self._back_up, "IMPORT")
+        report_file: MigrationReportFile | None = None
+        if not report.is_empty:
+            try:
+                report_file = await asyncio.to_thread(
+                    write_report,
+                    self._ledfx.config_store.config_dir,
+                    report,
+                    from_version,
+                    backup,
+                )
+            except (OSError, ValueError) as err:
+                _LOGGER.exception("Could not write the migration report")
+                raise ConfigNotWritten(WRITE_FAILED) from err
+        # LedFx's own settings are read after the waits above: a request can
+        # change them meanwhile.
+        own = self._ledfx.config
+        to_enter = put_back_secrets(
+            migrated, LedFxConfig() if take_access_settings else own
+        )
         config = lenient_validate(
             LedFxConfig, migrated, "import", self._ledfx.config_store.quarantine
         )
         if config is None:
             raise Invalid(NOT_A_CONFIG)
-        await self._replace(config, "IMPORT")
+        config.migration_report = report_file
+        kept: list[AccessSetting] = []
+        if not take_access_settings:
+            # When config.json did not load, LedFx's own host is the default,
+            # which listens on every address: a loopback one only narrows that.
+            take_host = self._ledfx.config_store.on_defaults and _is_loopback(
+                config.host
+            )
+            for name in ACCESS_SETTINGS:
+                if name == "host" and take_host:
+                    continue
+                if name in migrated and getattr(config, name) != getattr(own, name):
+                    kept.append(name)
+                setattr(config, name, getattr(own, name))
+        await self._replace(config)
+        return Imported(to_enter, kept)
+
+    def export(self, *, include_secrets: bool) -> dict[str, object]:
+        """The whole config, as import_config takes it. Without its secrets,
+        each device and integration says which were left out.
+
+        Raises ConfigNotLoaded when LedFx runs on the default settings because
+        config.json did not load: a file of those would pass for a backup."""
+        if self._ledfx.config_store.on_defaults:
+            raise ConfigNotLoaded(
+                "LedFx could not load config.json, so it runs on the default"
+                " settings and can't export yours. Copy config.json itself."
+            )
+        config: dict[str, object] = json.loads(self._ledfx.config_store.serialise())
+        if not include_secrets:
+            leave_out_secrets(config)
+        return config
 
     async def reset(self) -> None:
         """Bring every setting back to its default, without any device,
         virtual or scene, and restart LedFx. Leaves safe mode. Raises
         ConfigNotWritten."""
-        await self._replace(LedFxConfig(), "DELETE")
+        await asyncio.to_thread(self._back_up, "DELETE")
+        await self._replace(LedFxConfig())
 
-    async def _replace(self, config: LedFxConfig, backup_reason: str) -> None:
-        """Back up config.json, write config in its place and restart LedFx,
-        which runs on the old config until then."""
+    def _back_up(self, reason: str) -> str | None:
+        """Copy config.json, and return the path of the copy, or None when
+        there is nothing to copy. It waits for the disk."""
         store = self._ledfx.config_store
+        if not os.path.exists(store.path):
+            return None
+        backup = store.backup(reason)
         # An unreadable config.json can't be copied (load already tried); an
         # import or a reset is how safe mode recovers from it, so go ahead.
-        if (
-            os.path.exists(store.path)
-            and store.backup(backup_reason) is None
-            and not store.unreadable
-        ):
+        if backup is None and not store.unreadable:
             raise ConfigNotWritten(
                 "Could not back up config.json; nothing was changed."
             )
-        if not await store.replace(config):
-            raise ConfigNotWritten("Could not write config.json; nothing was changed.")
+        return backup
+
+    async def _replace(self, config: LedFxConfig) -> None:
+        """Write config to config.json and restart LedFx, which runs on the
+        old config until then."""
+        if not await self._ledfx.config_store.replace(config):
+            raise ConfigNotWritten(WRITE_FAILED)
         self._ledfx.loop.call_soon_threadsafe(self._ledfx.stop, RESTART_EXIT_CODE)
 
 
-def _migrated(raw: dict[str, object]) -> dict[str, object]:
+def _is_loopback(host: str) -> bool:
+    """Whether host is an address of this computer only, which LedFx can listen
+    on. It can't on every way to write one in IPv6, such as ::ffff:127.0.0.1."""
+    if host.lower() == "localhost":
+        return True
     try:
-        return run_migrations(raw)
+        address = ipaddress.ip_address(host)
+    except ValueError:  # another name
+        return False
+    if isinstance(address, ipaddress.IPv6Address):
+        return address == ipaddress.IPv6Address("::1")
+    return address.is_loopback
+
+
+def _migrated(
+    raw: dict[str, object], from_version: int, report: MigrationReport
+) -> dict[str, object]:
+    try:
+        return run_migrations(raw, from_version, report)
     except Exception as err:
-        failed_at = traceback.extract_tb(err.__traceback__)[-1]
-        _LOGGER.error(
-            "Could not migrate an imported config: %s in %s, line %s",
-            type(err).__name__,
-            failed_at.filename,
-            failed_at.lineno,
-        )
+        _LOGGER.error("Could not migrate an imported config: %s", where_it_failed(err))
         raise MigrationFailed(
             "The config could not be migrated to this version of LedFx."
         ) from err

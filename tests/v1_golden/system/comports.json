@@ -1,0 +1,16 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/comports",
+      null
+    ],
+    "status": 200,
+    "body": "[\"/dev/ttyUSB0\"]"
+  },
+  {
+    "stops": [],
+    "notified": [],
+    "synced": []
+  }
+]

@@ -1,0 +1,141 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=text.png",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "no picture, bytes: 13"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=text.png",
+      null
+    ],
+    "status": 500,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to generate thumbnail: cannot identify image file 'text.png'\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/get_gif_frames",
+      {
+        "path_url": "text.png"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to open GIF image from: text.png\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=flag.svg",
+      null
+    ],
+    "status": 200,
+    "content_type": "application/octet-stream",
+    "picture": "no picture, bytes: 6"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=flag.ico",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/x-icon",
+    "picture": "ICO 24x12, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=flag.ico&size=16",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 16x8, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/download?path=flag",
+      null
+    ],
+    "status": 200,
+    "content_type": "application/octet-stream",
+    "picture": "PNG 60x30, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=flag&size=16",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 16x8, frames: 1"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=two.gif&size=16",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/webp",
+    "picture": "WEBP 16x8, frames: 2 of 100 ms, loop: 0"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=timed.gif&size=16",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/webp",
+    "picture": "WEBP 16x8, frames: 3 of 100 ms, 200 ms, 300 ms, loop: 0"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=untimed.gif&size=16",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/webp",
+    "picture": "WEBP 16x8, frames: 3 of 100 ms, 0 ms, 0 ms, loop: 0"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=longest.gif&size=16",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/webp",
+    "picture": "WEBP 16x8, frames: 1000 of 20 ms, loop: 0"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=too_long.gif&size=16",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Animation exceeds frame or size limits\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/assets/thumbnail?path=too_long.gif&size=16&animated=false",
+      null
+    ],
+    "status": 200,
+    "content_type": "image/png",
+    "picture": "PNG 16x8, frames: 1"
+  }
+]

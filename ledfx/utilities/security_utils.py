@@ -12,14 +12,230 @@ import ipaddress
 import logging
 import mimetypes
 import os
+import re
 import socket
+import ssl
+import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import partial
+from time import monotonic
 
 from PIL import Image
+from typing_extensions import Buffer, override
 
 _LOGGER = logging.getLogger(__name__)
+
+
+# The drive of a Windows path, which looks like the scheme of a URL.
+_DRIVE = re.compile(r"[A-Za-z]:[\\/]")
+
+
+def url_for_log(location: str) -> str:
+    """A URL without its login, parameters, query and fragment, which can hold
+    an access token. A path is returned as it is, but for what would be a login
+    or query if it were a URL without its scheme.
+
+    An @ after the host can end a login too, as people mistype addresses, so
+    what stands before it goes as well. What is percent-encoded, up to twice, is
+    cut the same way."""
+    shown = text = _without_login_and_query(location)
+    for _ in range(2):
+        decoded = urllib.parse.unquote(text)
+        text = _without_login_and_query(decoded)
+        if text != decoded:
+            shown = text
+    return shown
+
+
+def _without_login_and_query(location: str) -> str:
+    text = location.strip()
+    try:
+        parsed = urllib.parse.urlsplit(text)
+        _ = parsed.port  # raises for a port that isn't one
+    except ValueError:
+        return "<url>"
+    before_at = text.rpartition("@")[0]
+    login_without_scheme = ":" in before_at and not _DRIVE.match(text)
+    if not parsed.netloc and len(parsed.scheme) < 2 and not login_without_scheme:
+        return _path_for_log(location)
+    path, _, parameters = parsed.path.partition(";")
+    if "@" in parameters + parsed.query + parsed.fragment:
+        return "<url>"  # the end of a login, or a part of a token
+    if "@" in path:
+        start = f"{parsed.scheme}://" if parsed.netloc else ""
+        return f"{start}<...>{path.rpartition('@')[2]}"
+    host = parsed.netloc.rpartition("@")[2].partition(";")[0]
+    return urllib.parse.urlunsplit((parsed.scheme, host, path, "", ""))
+
+
+# Letters of any language, as in "küche.local".
+_HOST_NAME = re.compile(r"[\w.-]+")
+# An IPv6 address in a URL, with or without a port.
+_IN_BRACKETS = re.compile(r"\[([^\]]+)\](?::[0-9]+)?")
+
+
+def _ip_address(text: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """text as an IP address, or None. Python takes any text as the scope of an
+    IPv6 address, as in "fe80::1%eth0?token=x": it must be the name of a network
+    interface."""
+    try:
+        address = ipaddress.ip_address(text)
+    except ValueError:
+        return None
+    scope = getattr(address, "scope_id", None)
+    if scope is not None and not _HOST_NAME.fullmatch(scope):
+        return None
+    return address
+
+
+def is_host(address: str) -> bool:
+    """Whether address is a host name or an IP address, and nothing else."""
+    if _ip_address(address) is not None:
+        return True
+    try:
+        address.encode("idna")  # raises for a part that is empty or too long
+    except UnicodeError:
+        return False
+    return _HOST_NAME.fullmatch(address) is not None
+
+
+def host_for_people(address: str) -> str | None:
+    """The host in an address that someone typed for a service, which may be a
+    whole URL with a login. None when what looks like the host may be a part of
+    the login, as in "me:secret"."""
+    text = address.strip()
+    if (ip_address := _ip_address(text)) is not None:
+        return str(ip_address)
+    try:
+        parsed = urllib.parse.urlsplit(text if "://" in text else f"//{text}")
+    except ValueError:
+        return None
+    if "@" in parsed.path + parsed.query + parsed.fragment:
+        return None  # a login with a raw / ? or # in it
+    after_login = parsed.netloc.rpartition("@")[2]
+    in_brackets = _IN_BRACKETS.fullmatch(after_login)
+    if in_brackets:
+        ip_address = _ip_address(in_brackets[1])
+        return None if ip_address is None else str(ip_address)
+    host, _, port = after_login.partition(":")
+    if port and not re.fullmatch("[0-9]+", port):
+        return None
+    return host if _HOST_NAME.fullmatch(host) else None
+
+
+def address_without_login(address: str) -> str:
+    """address as it is when no login or token can be in it: a host, with a
+    port or the scheme of a service maybe. Else the host in it: "" when host_for_people can't
+    tell it from a login."""
+    if is_host(address.strip()):
+        return address
+    host = host_for_people(address)
+    if host is None:
+        return ""
+    text = address.strip()
+    parsed = urllib.parse.urlsplit(text if "://" in text else f"//{text}")
+    has_more = "@" in text or parsed.path not in ("", "/") or parsed.query
+    # A token can be written as a scheme too.
+    odd_scheme = "://" in text and parsed.scheme.lower() not in _SCHEMES
+    return host if has_more or parsed.fragment or odd_scheme else address
+
+
+# The schemes of the services that LedFx connects to by an address.
+_SCHEMES = frozenset({"mqtt", "mqtts", "ws", "wss", "tcp"})
+
+
+def ws_url_without_login(url: str) -> str:
+    """A WebSocket URL (ws or wss) without its login, query and fragment,
+    which can hold a token. A token in the path or in its ;parameters stays:
+    LedFx needs the path to connect. "" when it is no such URL with a host,
+    or when the scope of an IPv6 address in it is no interface name."""
+    text = url.strip()
+    try:
+        parsed = urllib.parse.urlsplit(text)
+        _ = parsed.port  # raises for a port that isn't one
+    except ValueError:
+        return ""
+    if parsed.scheme not in ("ws", "wss") or not parsed.netloc:
+        return ""
+    if "@" in parsed.path + parsed.query + parsed.fragment:
+        return ""  # a login with a raw / ? or # in it
+    host = parsed.netloc.rpartition("@")[2]
+    if host.startswith("["):
+        in_brackets = _IN_BRACKETS.fullmatch(host)
+        if in_brackets is None or _ip_address(in_brackets[1]) is None:
+            return ""
+    return urllib.parse.urlunsplit((parsed.scheme, host, parsed.path, "", ""))
+
+
+def ws_url_has_login_or_token(url: str) -> bool:
+    """Whether ws_url_without_login takes a login, a query or a fragment out
+    of url, or all of it. A scheme in capitals or an empty ? is no secret."""
+    if not ws_url_without_login(url):
+        return bool(url.strip())
+    parsed = urllib.parse.urlsplit(url.strip())
+    return "@" in parsed.netloc or bool(parsed.query) or bool(parsed.fragment)
+
+
+def _path_for_log(path: str) -> str:
+    before_query, _, query = path.partition("?")
+    if "=" in query:
+        path = before_query
+    first, slash, rest = path.partition("/")
+    if slash and "@" in first:
+        return f"<...>{first.rpartition('@')[2]}/{rest}"
+    return path
+
+
+# From the // of a URL to the next one in its path, or to a space.
+_FROM_THE_SLASHES = re.compile(r"//+(?:(?!//)[^\s?#;])*(?:[?#;]\S*)?")
+_CLOSING = "\"'`<>()[]{},.:;!"
+
+
+def without_url_secrets(text: str) -> str:
+    """text without the login, parameters, query and fragment of each URL in it.
+    For a finished text of whatever origin: libraries log URLs, and quote them in
+    their errors.
+
+    It is a second net, and not complete. It misses a URL that is escaped or
+    percent-encoded, and a login or query with a raw space in it. A key
+    in the path stays too, as in the URLs of a Hue bridge and a Nanoleaf. So LedFx
+    never logs those, passes its own through url_for_log, and keeps urllib3, which
+    logs each path at DEBUG, at WARNING (setup_logging)."""
+    return _FROM_THE_SLASHES.sub(_without_secrets, text) if "//" in text else text
+
+
+def _without_secrets(url: re.Match[str]) -> str:
+    text = url[0]
+    shown = re.split("[?#;]", text, maxsplit=1)[0]
+    hidden = text[len(shown) :]
+    after_slashes = shown.lstrip("/")
+    slashes = shown[: len(shown) - len(after_slashes)]
+    authority, slash, path = after_slashes.partition("/")
+    host = authority.rpartition("@")[2]
+    if not slash and "@" in hidden.partition("/")[0]:
+        host = "<...>"  # the end of a login, or a part of a token
+    if ":" in authority and "@" not in authority and "@" in path:
+        # What looks like the port may be the start of a password with a / in it.
+        host, slash, path = "<...>", "", path.rpartition("@")[2]
+    # A quote or bracket can be a part of the query, so all of it goes up to the
+    # space, but for the ones that close it.
+    closing = hidden[len(hidden.rstrip(_CLOSING)) :]
+    return f"{slashes}{host}{slash}{path}{closing}"
+
+
+def error_for_log(error: Exception) -> str:
+    """An error's text, without the file it is about: that can be a mistyped URL,
+    and url_for_log names it. Only its type when the text quotes a part of a URL
+    that can't be told from other text."""
+    if isinstance(error, http.client.InvalidURL):
+        return type(error).__name__
+    if isinstance(error, OSError) and error.filename and error.strerror:
+        return error.strerror
+    return str(error)
+
 
 # =============================================================================
 # Image File Type Constants
@@ -45,6 +261,7 @@ ALLOWED_MIME_TYPES = {
     "image/bmp",
     "image/tiff",
     "image/x-icon",
+    "image/vnd.microsoft.icon",  # what Python calls it
 }
 
 ALLOWED_PIL_FORMATS = {
@@ -209,13 +426,17 @@ def resolve_safe_path_in_directory(
                     return (
                         False,
                         None,
-                        f"Failed to create parent directories: {e}",
+                        f"Failed to create parent directories: {e.strerror}",
                     )
 
         return True, resolved_path, None
 
     except (ValueError, OSError) as e:
-        _LOGGER.warning("Path resolution failed for '%s': %s", relative_path, e)
+        _LOGGER.warning(
+            "Path resolution failed for '%s': %s",
+            url_for_log(relative_path),
+            error_for_log(e),
+        )
         return False, None, f"Invalid path: {e}"
 
 
@@ -255,12 +476,14 @@ def validate_local_path(
 
         _LOGGER.warning(
             "Path traversal attempt blocked: %s is outside allowed directories",
-            file_path,
+            url_for_log(file_path),
         )
         return False, None
 
     except (ValueError, OSError) as e:
-        _LOGGER.warning("Invalid path rejected: %s : %s", file_path, e)
+        _LOGGER.warning(
+            "Invalid path rejected: %s : %s", url_for_log(file_path), error_for_log(e)
+        )
         return False, None
 
 
@@ -382,7 +605,53 @@ def validate_url_safety(url: str, allow_private: bool = False) -> tuple[bool, st
         return True, ""
 
     except Exception as e:  # noqa: BLE001
-        return False, f"URL validation error: {e}"
+        # Its text quotes a port that isn't one, which can be a password's start.
+        return False, f"URL validation error: {type(e).__name__}"
+
+
+class _Deadline:
+    """When a whole download must be done. A socket's own timeout does not
+    limit the whole: it starts again with every byte."""
+
+    def __init__(self, seconds: float) -> None:
+        self._end = monotonic() + seconds
+
+    @property
+    def passed(self) -> bool:
+        return monotonic() >= self._end
+
+    def time_left(self) -> float:
+        """Seconds left, for a socket's timeout. TimeoutError if there are none."""
+        left = self._end - monotonic()
+        if left <= 0:
+            raise TimeoutError("The download's time is up")
+        return left
+
+
+# Each read gets the time that is left, so it ends by itself. A shutdown() from
+# another thread would not do: on Windows it does not wake a read.
+
+
+class _DeadlineSocket(socket.socket):
+    deadline: _Deadline | None = None
+
+    @override
+    def recv_into(self, buffer: Buffer, nbytes: int = 0, flags: int = 0) -> int:
+        if self.deadline is not None:
+            self.settimeout(self.deadline.time_left())
+        return super().recv_into(buffer, nbytes, flags)
+
+
+class _DeadlineTLSSocket(ssl.SSLSocket):
+    deadline: _Deadline | None = None
+
+    @override
+    def recv_into(
+        self, buffer: Buffer, nbytes: int | None = None, flags: int = 0
+    ) -> int:
+        if self.deadline is not None:
+            self.settimeout(self.deadline.time_left())
+        return super().recv_into(buffer, nbytes, flags)
 
 
 def _create_validated_connection(
@@ -391,6 +660,7 @@ def _create_validated_connection(
     source_address: tuple[str, int] | None = None,
     *,
     allow_private: bool = False,
+    deadline: _Deadline | None = None,
 ) -> socket.socket:
     """socket.create_connection that connects only to addresses it validated.
 
@@ -411,13 +681,18 @@ def _create_validated_connection(
 
     error: OSError | None = None
     for family, socktype, proto, _, sockaddr in addr_info:
-        sock = socket.socket(family, socktype, proto)
+        sock = _DeadlineSocket(family, socktype, proto)
+        sock.deadline = deadline
         try:
+            if deadline is not None:
+                timeout = deadline.time_left()
             if timeout is not None:
                 sock.settimeout(timeout)
             if source_address:
                 sock.bind(source_address)
             sock.connect(sockaddr)
+            if deadline is not None:  # for a TLS handshake
+                sock.settimeout(deadline.time_left())
             return sock
         except OSError as exc:
             error = exc
@@ -426,41 +701,90 @@ def _create_validated_connection(
 
 
 class _ValidatedHTTPConnection(http.client.HTTPConnection):
-    def __init__(self, *args, allow_private: bool = False, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
+    def __init__(
+        self,
+        host: str,
+        port: int | None = None,
+        timeout: float | None = None,
+        source_address: tuple[str, int] | None = None,
+        blocksize: int = 8192,
+        *,
+        allow_private: bool = False,
+        deadline: _Deadline | None = None,
+    ) -> None:
+        super().__init__(host, port, timeout, source_address, blocksize)
         self._create_connection = partial(
-            _create_validated_connection, allow_private=allow_private
+            _create_validated_connection, allow_private=allow_private, deadline=deadline
         )
 
 
 class _ValidatedHTTPSConnection(http.client.HTTPSConnection):
     # TLS SNI and certificate checks still use the hostname (self.host).
-    def __init__(self, *args, allow_private: bool = False, **kwargs) -> None:
-        super().__init__(*args, **kwargs)
-        self._create_connection = partial(
-            _create_validated_connection, allow_private=allow_private
+    def __init__(
+        self,
+        host: str,
+        port: int | None = None,
+        timeout: float | None = None,
+        source_address: tuple[str, int] | None = None,
+        blocksize: int = 8192,
+        *,
+        context: ssl.SSLContext | None = None,
+        allow_private: bool = False,
+        deadline: _Deadline | None = None,
+    ) -> None:
+        if deadline is not None:
+            context = context or ssl.create_default_context()
+            context.sslsocket_class = _DeadlineTLSSocket
+        super().__init__(
+            host,
+            port,
+            timeout=timeout,
+            source_address=source_address,
+            context=context,
+            blocksize=blocksize,
         )
+        self._create_connection = partial(
+            _create_validated_connection, allow_private=allow_private, deadline=deadline
+        )
+        self._deadline = deadline
+
+    @override
+    def connect(self) -> None:
+        super().connect()
+        if isinstance(self.sock, _DeadlineTLSSocket):
+            self.sock.deadline = self._deadline
 
 
 class _ValidatedHTTPHandler(urllib.request.HTTPHandler):
-    def __init__(self, allow_private: bool) -> None:
+    def __init__(self, allow_private: bool, deadline: _Deadline | None) -> None:
         super().__init__()
         self._allow_private = allow_private
+        self._deadline = deadline
 
     def http_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
         return self.do_open(
-            partial(_ValidatedHTTPConnection, allow_private=self._allow_private), req
+            partial(
+                _ValidatedHTTPConnection,
+                allow_private=self._allow_private,
+                deadline=self._deadline,
+            ),
+            req,
         )
 
 
 class _ValidatedHTTPSHandler(urllib.request.HTTPSHandler):
-    def __init__(self, allow_private: bool) -> None:
+    def __init__(self, allow_private: bool, deadline: _Deadline | None) -> None:
         super().__init__()
         self._allow_private = allow_private
+        self._deadline = deadline
 
     def https_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
         return self.do_open(
-            partial(_ValidatedHTTPSConnection, allow_private=self._allow_private),
+            partial(
+                _ValidatedHTTPSConnection,
+                allow_private=self._allow_private,
+                deadline=self._deadline,
+            ),
             req,
             context=self._context,
         )
@@ -470,6 +794,7 @@ def safe_urlopen(
     request: urllib.request.Request | str,
     timeout: float,
     allow_private: bool = False,
+    deadline: _Deadline | None = None,
 ) -> http.client.HTTPResponse:
     """urlopen that re-validates every connection, including redirects.
 
@@ -482,14 +807,35 @@ def safe_urlopen(
     for handler in (
         urllib.request.ProxyHandler({}),
         urllib.request.UnknownHandler(),
-        _ValidatedHTTPHandler(allow_private),
-        _ValidatedHTTPSHandler(allow_private),
+        _ValidatedHTTPHandler(allow_private, deadline),
+        _ValidatedHTTPSHandler(allow_private, deadline),
         urllib.request.HTTPDefaultErrorHandler(),
         urllib.request.HTTPRedirectHandler(),
         urllib.request.HTTPErrorProcessor(),
     ):
         opener.add_handler(handler)
     return opener.open(request, timeout=timeout)
+
+
+@contextmanager
+def safe_urlopen_within(
+    seconds: float,
+    request: urllib.request.Request | str,
+    allow_private: bool = False,
+) -> Iterator[http.client.HTTPResponse]:
+    """safe_urlopen for a response that must be read within seconds in all,
+    however slowly the server sends. TimeoutError when it is not."""
+    # Each read waits for the time that is left, so the socket's own timeout means
+    # the same, even if the clock, which is coarse on Windows, shows time left.
+    deadline = _Deadline(seconds)
+    try:
+        with safe_urlopen(request, seconds, allow_private, deadline) as response:
+            yield response
+    except Exception as exc:
+        cause = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+        if deadline.passed or isinstance(cause, TimeoutError):
+            raise TimeoutError(f"Not done within {seconds} s") from exc
+        raise
 
 
 # =============================================================================

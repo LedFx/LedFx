@@ -14,6 +14,7 @@ from numpy.typing import NDArray
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import Transmission
 from ledfx.events import DeviceUpdateEvent, Event, Events, VisualisationUpdateEvent
+from ledfx.loop_thread import call_on_loop
 from ledfx.utils import pixels_boost, resize_pixels, shape_to_fit_len
 
 if TYPE_CHECKING:
@@ -86,7 +87,7 @@ class PreviewSampler:
             wake = not self._scheduled
             self._scheduled = True
         if wake:
-            self._ledfx.loop.call_soon_threadsafe(self._tick)
+            call_on_loop(self._ledfx.loop, self._tick)
 
     def submit_device(self, device_id: str, pixels: NDArray[np.generic]) -> None:
         """Keep a frame the device sent (a private copy the caller gives up),
@@ -159,8 +160,8 @@ class PreviewSampler:
         self, is_device: bool, source_id: str, pixels: NDArray[np.generic], rows: int
     ) -> VisualisationUpdateEvent:
         config = self._ledfx.config
-        rows = max(1, rows)
         pixels_len = len(pixels)
+        rows = max(1, min(rows, pixels_len))
         shape = (rows, int(pixels_len / rows))
 
         if pixels_len > config.visualisation_maxlen:
@@ -173,14 +174,15 @@ class PreviewSampler:
         if config.ui_brightness_boost != 0:
             pixels = pixels_boost(pixels, config.ui_brightness_boost, 100)
 
+        colours = pixels.astype(np.uint8, copy=False)
+        rgb = colours.tobytes()
         encoded: str | list[list[int]]
         if config.transmission_mode == Transmission.BASE64_COMPRESSED:
-            b_arr = pixels.astype(np.uint8, copy=False).tobytes()
-            encoded = pybase64.b64encode(b_arr).decode("ASCII")
+            encoded = pybase64.b64encode(rgb).decode("ASCII")
         else:
-            encoded = pixels.astype(np.uint8).T.tolist()
+            encoded = colours.T.tolist()
 
-        return VisualisationUpdateEvent(is_device, source_id, encoded, shape)
+        return VisualisationUpdateEvent(is_device, source_id, encoded, shape, rgb)
 
 
 class DeviceFrames(Protocol):

@@ -22,7 +22,10 @@ Returns basic information about the LedFx instance as JSON, including a `feature
   "config_error": null,
   "migration_report": null,
   "features": {
-    "sendspin": true
+    "sendspin": true,
+    "snapcast": true,
+    "now_playing": true,
+    "now_playing_enabled": false
   }
 }
 ```
@@ -37,6 +40,9 @@ The `features` object provides boolean flags for optional backend capabilities t
 | Feature | Description | Requirement |
 |---------|-------------|-------------|
 | `sendspin` | Sendspin synchronized multi-room audio integration | Python 3.12+ and `aiosendspin` package |
+| `snapcast` | Snapcast client audio source | Always available (FLAC streams need pyFLAC) |
+| `now_playing` | LedFx can read this computer's media players, so the `now_playing_enabled` setting has an effect | Windows or Linux, and not `LEDFX_SENDSPIN_ONLY=1` |
+| `now_playing_enabled` | The user turned that on | The `now_playing_enabled` setting |
 
 When a feature is `false`, the corresponding API endpoints will return error responses and the frontend should hide the related UI.
 
@@ -289,6 +295,10 @@ must check those as well as properties:
 For these string fields `""` means none: no COM port, no blender layer, no
 startup scene or playlist.
 
+A field with `x-ledfx-picture: true` takes a picture: a path in the user's assets
+(`icons/led.png`), a built-in one (`builtin://skull.gif`) or an http(s) URL. `""`
+means none.
+
 Frame rates (`refresh_rate`) are an integer with `examples` listing the rates
 this machine can deliver. Any integer is accepted: below the fastest rate it
 is rounded up to the next available rate, and above it it is clamped down to
@@ -302,6 +312,9 @@ through /api/config. Of the non-scalar core fields, only `melbank_collection`,
 written through /api/config; the other collections (devices, virtuals, scenes,
 playlists, integrations, …) have their own endpoints. Effects keep `permitted_keys`, `hidden_keys` and
 `advanced_keys` as metadata on their entry.
+
+A field with `writeOnly: true` is a secret, such as a password or a token: show
+it as one. v1 does return its value; v2 never does.
 
 ## /api/schemas/\<kind\>
 
@@ -586,6 +599,11 @@ Creates or updates user-defined colors or gradients
 }
 ```
 
+A light can follow a saved gradient: one that was given it by its name (see
+[apply_global](global.md)), or that had a gradient equal to it when LedFx was
+updated to 3.0.0. Give the entry another value, and the light changes too. The
+settings of an effect always show the value.
+
 Built-in colors and gradients cannot be overwritten. Every entry is checked
 before anything is saved; if one is refused, nothing is saved and the reply
 names it (HTTP 200, `status: failed`):
@@ -603,7 +621,9 @@ Deletes user-defined colors or gradients (legacy endpoint, requires JSON body)
 
 If any name is a built-in (`"Cannot delete built-in color or gradient:
 red"`) or does not exist (`"Color or gradient ghost not found"`), the reply
-fails with that reason and nothing is deleted.
+fails with that reason and nothing is deleted. The same goes for one that a
+light, a scene or a preset follows (`"The gradient "my_gradient" is used by
+virtual "Desk""`).
 
 ## /api/colors/\<color_id\>
 
@@ -614,7 +634,8 @@ Delete a specific color or gradient by ID
 Deletes a user-defined color or gradient with the matching *color_id*
 
 Returns success if the color/gradient was deleted, or an error if it is not
-found or is a built-in (built-ins cannot be deleted)
+found, is a built-in (built-ins cannot be deleted), or is followed by a light, a
+scene or a preset
 
 ## /api/virtuals
 
@@ -752,6 +773,11 @@ scroll or the timer expiring
 
 This is intended for use cases such as temporarily displaying a track
 name before returning to the prior effect configuration.
+
+A virtual that the temporary effect paused, because both are on the same
+pixels, runs again when it ends. One that somebody started, paused, cleared
+or deleted meanwhile is left alone. Nothing comes back when another effect
+replaces the temporary one, or when it is cleared.
 
 Additionally a running temporary effect can be cancelled by triggering
 the fallback via a call to /api/virtuals/{virtual_id}/fallback
@@ -1364,7 +1390,8 @@ NOTE: This does not turn off the integration, it deletes it entirely!
 
 ## /api/integrations/qlc/\<integration_id\>
 
-Endpoint for querying and managing a QLC integration.
+Endpoint for querying and managing a QLC integration. LedFx needs QLC+ 5.2
+or newer, with its web access switched on and without a login.
 
 **GET**
 
@@ -1380,7 +1407,9 @@ the scenes' names
 *qlc_widgets*: retrieves a list of all the widgets that can be modified,
 formatted as \[(ID, Type, Name),\...\] for \"type\":
 
--   \"Buttons\" can be set to either off (0) or on (255)
+-   \"Buttons\" are pressed (255) or let go (0). A button that QLC+ shows
+    only while it is held (\"flash\") needs both. Every other button acts on
+    either value, so 0 switches a toggle button once more
 -   \"Audio Triggers\" are either off (0) or on (255)
 -   \"Sliders\" can be anywhere between 0 and 255
 
@@ -1395,7 +1424,9 @@ listening to, and their associated widget value payloads
 
 In the requests below, `scene_id` in an `event_filter` takes the scene's id
 or its name. LedFx stores the id, so the listener stays with the scene when
-it is renamed.
+it is renamed. `effect_name` takes the effect's name, as `event_types` lists it.
+LedFx stores the effect's type, so the listener still works after an update that
+renames the effect.
 
 **PUT**
 
@@ -1446,6 +1477,73 @@ Delete a QLC event listener, and associated payload data.
 
 NOTE: This does not turn off the integration, it deletes it entirely!
 (though it will first turn off..)
+
+## /api/integrations/dmx_input/\<integration_id\>
+
+The channel mappings of a DMX Input integration. See
+[Control LedFx from SoundSwitch](../howto/soundswitch_dmx.md) for what they do.
+
+**GET**
+
+Returns the mappings, the latest DMX of each universe, and the venues and
+virtuals to choose from
+
+``` json
+{
+  "mappings": [
+    {
+      "name": "Red button",
+      "type": "trigger",
+      "universe": 0,
+      "channels": [1],
+      "venue_id": "stage",
+      "pad_index": 0,
+      "on_threshold": 128,
+      "off_threshold": 96
+    },
+    {
+      "type": "color",
+      "channels": [2, 3, 4],
+      "virtual_id": "left-wall"
+    },
+    {
+      "type": "fixture",
+      "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4},
+      "virtual_id": "right-wall",
+      "strobe_probability": 1.0
+    }
+  ],
+  "live_dmx": {"0": [255, 0, 0]},
+  "venues": {},
+  "virtuals": {"left-wall": "Left wall", "right-wall": "Right wall"}
+}
+```
+
+Channels count from 1; 0 is no channel. Universes count from 0. A `color` or
+`fixture` mapping has a `virtual_id` or a `venue_id`. `"active": false`
+switches a mapping off. Other keys are kept as they are. LedFx gives each
+mapping an `id`, by which API v2 names it; it stays when the mapping is
+replaced, and an `id` that you send is not taken.
+
+**POST**
+
+Adds a mapping: `{"mapping": {...}}`. With an `index` (from 0), it replaces
+the mapping at that place: `{"mapping": {...}, "index": 2}`
+
+**DELETE**
+
+Deletes the mapping at `{"index": 2}`
+
+## /api/integrations/dmx_input/\<integration_id\>/pause
+
+**PUT**
+
+`{"paused": true}` mutes every mapping: the lights go back to their effects at
+once, and LedFx keeps listening. `false` ends it. To mute the DMX input for one
+venue or one virtual, use `PUT /api/venues/<venue_id>/pause` or
+`PUT /api/virtuals/<virtual_id>/dmx_pause` with the same body. All three are
+kept when LedFx restarts. `GET /api/virtuals` says `dmx_mapped` and
+`dmx_paused` for each virtual.
 
 ## /api/integrations/spotify/\<integration_id\>
 

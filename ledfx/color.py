@@ -1,10 +1,14 @@
 import itertools
 import logging
 from collections import namedtuple
+from collections.abc import Collection, Mapping
+from typing import TypedDict
 
 import numpy as np
 from numpy.typing import NDArray
 from PIL import ImageColor
+
+from ledfx.fsutil import escape_half_an_emoji
 
 _LOGGER = logging.getLogger(__name__)
 RGBA = namedtuple("RGBA", ("red", "green", "blue", "alpha"), defaults=(255,))
@@ -283,16 +287,17 @@ def parse_color(color: str | list[int] | tuple[int, ...]) -> RGB:
         # Try to find the color in the pre-defined dict
         if color in LEDFX_COLORS:
             color = LEDFX_COLORS[color]
-        # Try to parse it as a HEX (with or without alpha)
+        # Try to parse it as a HEX. The short form has one digit per channel,
+        # which counts twice, as in CSS: #abc is #aabbcc.
         if color.startswith("#"):
             color = color.strip("#")
-            # return RGB(*int(color, 16).to_bytes(len(color) // 2, "big"))
-            return RGB(*int(color, 16).to_bytes(3, "big"))
+            digits = "".join(d + d for d in color) if len(color) == 3 else color
+            return RGB(*int(digits, 16).to_bytes(3, "big"))
         # Failing that, try to parse it using ImageColor
         return RGB(*ImageColor.getrgb(color))
     # OverflowError: a hex value too long for three bytes (#1000000).
     except (ValueError, AssertionError, OverflowError):
-        msg = f"Invalid color: {color}"
+        msg = escape_half_an_emoji(f"Invalid color: {color}")
         # _LOGGER.error(msg)
         raise ValueError(msg)
 
@@ -320,7 +325,7 @@ def parse_gradient(gradient: str):
             return func(gradient)
         except Exception:  # noqa: BLE001, S112
             continue
-    msg = f"Invalid gradient: {gradient}"
+    msg = escape_half_an_emoji(f"Invalid gradient: {gradient}")
     _LOGGER.warning(msg)
     raise ValueError(msg)
 
@@ -406,54 +411,37 @@ def validate_color_or_gradient(value: str) -> str:
     """
     parsed = parse_gradient(value)
     if isinstance(parsed, Gradient) and not parsed.colors:
-        raise ValueError(f"Gradient has no colours: {value}")
+        raise ValueError(escape_half_an_emoji(f"Gradient has no colours: {value}"))
     return value
 
 
-def resolve_gradient(value: str, gradients_collection) -> tuple[str, Gradient | None]:
-    """Resolve a gradient input into a config string and an optional parsed Gradient.
+def resolve_gradient(
+    value: str, gradients: Mapping[str, str]
+) -> tuple[str, Gradient | RGB]:
+    """The text to store for a gradient a user asked for, and the gradient.
 
     Args:
-        value: user input (preset name or inline gradient string)
-        gradients_collection: collection object exposing get_all() and __getitem__()
-
-    Returns:
-        (config_string, parsed_gradient_or_None)
+        value: the name of a gradient, or its CSS. A single colour works too.
+        gradients: the CSS of each saved and built-in gradient, by name.
 
     Raises:
-        ValueError: if the inline gradient is invalid.
+        ValueError: if value is not a name, and does not parse.
     """
-    trimmed = value.strip()
+    asked_for = value.strip()
+    text = gradients.get(asked_for, asked_for)
+    return text, parse_gradient(text)
 
-    # prefer user gradients over builtins for the stored config string
-    defaults, user_vals = gradients_collection.get_all()
-    raw_gradient = user_vals.get(trimmed) or defaults.get(trimmed)
 
-    if raw_gradient:
-        config_string = raw_gradient
-    else:
-        # validate inline gradient string, will raise if invalid
-        validate_gradient(trimmed)
-        config_string = trimmed
+class ColorGroup(TypedDict):
+    """Colour settings that get the same colour of a gradient."""
 
-    # Resolve parsed gradient for sampling: prefer collection lookup
-    parsed = None
-    try:
-        parsed = gradients_collection[trimmed]
-    except Exception:  # noqa: BLE001
-        try:
-            parsed = parse_gradient(trimmed)
-        except Exception as e:  # noqa: BLE001
-            _LOGGER.warning("Failed to parse gradient %s: %s", trimmed, e)
-            parsed = None
-
-    return config_string, parsed
+    # The position on the gradient (0.0-1.0), or None to leave them alone.
+    value: float | None
+    keys: list[str]
 
 
 # Color group definitions for applying global color settings to effects.
-# ``value`` is the normalised position on the gradient (0.0–1.0) used for
-# sampling, or ``None`` when sampling is not applicable.
-COLOR_GROUPS = [
+COLOR_GROUPS: list[ColorGroup] = [
     {
         "value": 0.0,
         "keys": [
@@ -503,45 +491,38 @@ COLOR_GROUPS = [
 
 def build_gradient_config(
     gradient_input: str,
-    gradients_collection,
-    skip_keys: set | None = None,
-) -> dict:
-    """Resolve a gradient and sample color groups into a config update dict.
+    gradients: Mapping[str, str],
+    skip_keys: Collection[str] = (),
+) -> dict[str, str]:
+    """The settings that give an effect a gradient, and the colours sampled
+    from it.
 
     Args:
-        gradient_input: gradient preset name or inline gradient string.
-        gradients_collection: collection exposing get_all() and __getitem__().
-        skip_keys: optional set of config keys to leave untouched
-            (e.g. keys the caller explicitly provided).
-
-    Returns:
-        A dict with ``"gradient"`` and any sampled color-group keys.
+        gradient_input: the name of a gradient, or its CSS.
+        gradients: the CSS of each saved and built-in gradient, by name.
+        skip_keys: settings to leave out (e.g. those the caller gives itself).
 
     Raises:
         ValueError: if the gradient cannot be resolved.
     """
-    config_val, parsed_gradient = resolve_gradient(gradient_input, gradients_collection)
-    config_updates: dict = {"gradient": config_val}
-
-    if parsed_gradient is not None:
-        for group in COLOR_GROUPS:
-            if group["value"] is None:
-                continue
-            try:
-                color_at_pos = get_color_at_position(parsed_gradient, group["value"])
-            except Exception as exc:  # noqa: BLE001
-                _LOGGER.warning(
-                    "Failed to sample gradient at %s: %s",
-                    group["value"],
-                    exc,
-                )
-                continue
-            for color_key in group["keys"]:
-                if skip_keys and color_key in skip_keys:
-                    continue
-                config_updates[color_key] = color_at_pos
-
-    return config_updates
+    text, gradient = resolve_gradient(gradient_input, gradients)
+    changes = {"gradient": text}
+    for group in COLOR_GROUPS:
+        if group["value"] is None:
+            continue
+        try:
+            color_at_pos = get_color_at_position(gradient, group["value"])
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.warning(
+                "Failed to sample gradient at %s: %s",
+                group["value"],
+                exc,
+            )
+            continue
+        for color_key in group["keys"]:
+            if color_key not in skip_keys:
+                changes[color_key] = color_at_pos
+    return changes
 
 
 LEDFX_COLORS = {
@@ -598,4 +579,62 @@ LEDFX_GRADIENTS = {
     "Borealis": "linear-gradient(90deg, rgb(255, 40, 0) 0%, rgb(128, 0, 128) 33%, rgb(0, 199, 140) 66%, rgb(0, 255, 0) 99%)",
     "Rust": "linear-gradient(90deg, rgb(255, 40, 0) 0%, rgb(255, 0, 0) 100%)",
     "Winamp": "linear-gradient(90deg, rgb(0, 255, 0) 0%, rgb(255, 200, 0) 25%, rgb(255, 120, 0) 50%, rgb(255, 40, 0) 75%, rgb(255, 0, 0) 100%)",
+}
+
+# The ids of the built-in colours and gradients (ledfx.ids). Stored settings
+# refer to them, so an id never changes, and never goes to another one.
+LEDFX_COLOR_IDS = {
+    "red": "col_0000000001",
+    "orange-deep": "col_0000000002",
+    "orange": "col_0000000003",
+    "yellow": "col_0000000004",
+    "yellow-acid": "col_0000000005",
+    "green": "col_0000000006",
+    "green-forest": "col_0000000007",
+    "green-spring": "col_0000000008",
+    "green-teal": "col_0000000009",
+    "green-turquoise": "col_0000000010",
+    "green-coral": "col_0000000011",
+    "cyan": "col_0000000012",
+    "blue": "col_0000000013",
+    "blue-light": "col_0000000014",
+    "blue-navy": "col_0000000015",
+    "blue-aqua": "col_0000000016",
+    "purple": "col_0000000017",
+    "pink": "col_0000000018",
+    "magenta": "col_0000000019",
+    "black": "col_0000000020",
+    "white": "col_0000000021",
+    "gold": "col_0000000022",
+    "hotpink": "col_0000000023",
+    "lightblue": "col_0000000024",
+    "lightgreen": "col_0000000025",
+    "lightpink": "col_0000000026",
+    "lightyellow": "col_0000000027",
+    "maroon": "col_0000000028",
+    "mint": "col_0000000029",
+    "olive": "col_0000000030",
+    "peach": "col_0000000031",
+    "plum": "col_0000000032",
+    "sepia": "col_0000000033",
+    "skyblue": "col_0000000034",
+    "steelblue": "col_0000000035",
+    "tan": "col_0000000036",
+    "violetred": "col_0000000037",
+}
+
+LEDFX_GRADIENT_IDS = {
+    "Rainbow": "grd_0000000001",
+    "Dancefloor": "grd_0000000002",
+    "Plasma": "grd_0000000003",
+    "Ocean": "grd_0000000004",
+    "Viridis": "grd_0000000005",
+    "Jungle": "grd_0000000006",
+    "Spring": "grd_0000000007",
+    "Winter": "grd_0000000008",
+    "Frost": "grd_0000000009",
+    "Sunset": "grd_0000000010",
+    "Borealis": "grd_0000000011",
+    "Rust": "grd_0000000012",
+    "Winamp": "grd_0000000013",
 }

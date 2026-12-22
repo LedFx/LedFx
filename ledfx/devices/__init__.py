@@ -1,6 +1,8 @@
 import asyncio
+import json
 import logging
 import threading
+import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -15,6 +17,7 @@ from typing import (
     final,
 )
 
+import aiohttp
 import numpy as np
 import serial
 import serial.tools.list_ports
@@ -22,12 +25,13 @@ from icmplib import Host as PingResult
 from icmplib import async_ping
 from ledfx_senders.e131_packet import DEFAULT_PORT
 from numpy.typing import NDArray
-from pydantic import Field, TypeAdapter
+from pydantic import Field, TypeAdapter, ValidationError
 from typing_extensions import override
 
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_REQUIRED,
+    DeviceIdStr,
     EnumSource,
     Fps,
     FromSource,
@@ -37,11 +41,14 @@ from ledfx.configuration.fields import (
     output_setting_fields,
     register_enum_source,
 )
-from ledfx.configuration.models import DeviceEntry
+from ledfx.configuration.models import DeviceEntry, PatternPart
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.device_patterns import DevicePatterns
 from ledfx.devices.addresses import Host, address_text, normalise_host
 from ledfx.devices.context import DeviceContext
+from ledfx.devices.frame_sender import FrameSender, WaitingFrame
 from ledfx.devices.output_supervisor import (
+    FrameDropped,
     OpenAttempt,
     OutputHooks,
     OutputLost,
@@ -50,7 +57,16 @@ from ledfx.devices.output_supervisor import (
     OutputT,
     OutputUnsupported,
 )
-from ledfx.errors import Conflict, ensure_writable
+from ledfx.errors import (
+    AddressInUse,
+    Conflict,
+    LedFxError,
+    NeedsPairing,
+    NotFound,
+    NotReady,
+    RefusedConfig,
+    ensure_writable,
+)
 from ledfx.events import (
     DeviceCreatedEvent,
     DeviceGeometryChangedEvent,
@@ -60,6 +76,7 @@ from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
     apply_if_current,
+    assert_loop_thread,
     start_on_loop,
 )
 from ledfx.names import (
@@ -67,7 +84,10 @@ from ledfx.names import (
     first_free_name,
     is_blank,
     is_same_name,
+    name_and_id,
+    stored_name_and_id,
 )
+from ledfx.trouble import Trouble
 from ledfx.utils import (
     AVAILABLE_FPS,
     GAP,
@@ -122,6 +142,14 @@ class Preparation:
 
     def is_current(self) -> bool:
         return self.attempt.is_current() and self.probe.is_current()
+
+
+@dataclass(frozen=True)
+class MatrixShape:
+    """The grid that a device's LEDs form, as the device reports it."""
+
+    rows: int
+    columns: int
 
 
 # One segment's pixels, as a virtual hands them to Device.update_pixels:
@@ -200,6 +228,8 @@ class Device(BaseRegistry, Generic[OutputT]):
     devices do not override them.
     """
 
+    NAME: ClassVar[str] = ""  # its type, for people; every registered device sets it
+
     class Config(PluginConfig):
         name: str = Field(
             description="Friendly name for the device",
@@ -236,12 +266,22 @@ class Device(BaseRegistry, Generic[OutputT]):
     # Seconds the whole of async_shutdown may take (closing the output,
     # then draining) before the device manager gives up on the device.
     SHUTDOWN_TIMEOUT_S: ClassVar[float] = 5.0
+    # Whether a send can wait: on a serial line, a TCP connection, a DTLS
+    # stream or a strip's driver. Such a device sends from a thread of its
+    # own (FrameSender), while output is wanted, and the light is drawn
+    # without waiting for it. A UDP send never waits. Every device class
+    # says which it is (tests/test_frame_sender.py checks).
+    SENDS_CAN_WAIT: ClassVar[bool] = False
+    # Seconds between two log lines about sends that fail with a bug.
+    SEND_ERROR_LOG_INTERVAL_S: ClassVar[float] = 5.0
 
     def __init__(self, context: DeviceContext, config: PluginConfig) -> None:
         self._context = context
         self._config = config
         self._segments = []
         self._pixels = None
+        # Sent in place of _pixels while a test pattern shows (DevicePatterns).
+        self._pattern: NDArray[np.float64] | None = None
         self._silence_start = None
         self._device_type = ""
         # How many times clear_virtual_segments blacked out lit pixels, and
@@ -257,6 +297,11 @@ class Device(BaseRegistry, Generic[OutputT]):
         # the supervisor's, behind its own lock: reading it never waits for
         # a send.
         self.device_lock = threading.RLock()
+        # Sends the frames while output is wanted, for a device whose sends
+        # can wait (SENDS_CAN_WAIT). Changed under device_lock.
+        self._frame_sender: FrameSender[OutputT] | None = None
+        # When the sender last logged a send that failed with a bug.
+        self._send_error_logged_at = float("-inf")
         # Whether _prepare succeeded, so _connect may run.
         # Advanced by _prepare_again: what _prepare found out is out of
         # date (a new address).
@@ -269,6 +314,7 @@ class Device(BaseRegistry, Generic[OutputT]):
             context.loop,
             OutputHooks(
                 device_name=self._name_for_log,
+                address=self._address_for_people,
                 open_output=self._open_output,
                 close_output=self._disconnect,
                 online_changed=self._announce_online_state,
@@ -405,6 +451,26 @@ class Device(BaseRegistry, Generic[OutputT]):
     def pixel_count(self) -> int:
         return int(getattr(self.config, "pixel_count"))  # noqa: B009 - declared by subclasses
 
+    @property
+    def known_pixel_count(self) -> int | None:
+        """pixel_count, or None while LedFx has yet to read it from the device
+        (a WLED's LEDs, a Hue zone's lights)."""
+        return getattr(self.config, "pixel_count", None)
+
+    @property
+    def matrix_shape(self) -> MatrixShape | None:
+        """The grid the device's LEDs form, as the device itself reports it
+        (a WLED set up as a matrix, a LIFX tile, Twinkly Squares). None when
+        it reports none, or LedFx has yet to read it. Its own virtual's rows
+        are the user's to change, and may differ."""
+        return None
+
+    @property
+    def address(self) -> str | None:
+        """Where the device is, for people to read: a host, a serial port or
+        the universes it listens to. None when there is nothing to tell."""
+        return None
+
     @final
     def is_active(self) -> bool:
         """Whether output is wanted (activate), whether or not it has
@@ -475,20 +541,61 @@ class Device(BaseRegistry, Generic[OutputT]):
                 self._blackouts_sent = blackouts_in_frame
                 return sent_frame
         else:
-            _LOGGER.warning("Flush skipped as %s has no priority_virtual", self.id)
+            _LOGGER.warning(
+                "Flush skipped as %s has no priority_virtual", self.log_name
+            )
         return None
 
     def assemble_frame(self):
         """
         Assembles the frame to be flushed. Currently this will just return
         the active channels pixels, but will eventually handle things like
-        merging multiple segments segments and alpha blending channels
+        merging multiple segments segments and alpha blending channels.
+        A test pattern shows in place of them, unless the number of pixels
+        has just changed (DevicePatterns makes a new one then).
         """
         frame = self._pixels
+        if frame is None:  # no output is wanted
+            return None
+        pattern = self._pattern
+        if pattern is not None and len(pattern) == len(frame):
+            frame = pattern
 
         if self.config.center_offset:
             frame = np.roll(frame, self.config.center_offset, axis=0)
         return frame
+
+    @property
+    def shows_pattern(self) -> bool:
+        """Whether a test pattern shows: the device is in use then, also when
+        no virtual runs on it."""
+        return self._pattern is not None
+
+    def show_pattern(self, frame: NDArray[np.float64]) -> None:
+        """Send frame in place of what the virtuals draw, from the next frame
+        on, until end_pattern."""
+        self._pattern = frame
+
+    async def send_pattern(self) -> None:
+        """Send the test pattern now, if one shows. Loop only."""
+        await self._run_blocking(self._send_shown_pattern)
+
+    def _send_shown_pattern(self) -> None:
+        # Under device_lock, so that none goes out after end_pattern.
+        with self.device_lock:
+            if self.shows_pattern:
+                self._send_assembled_frame()
+
+    def end_pattern(self) -> None:
+        """Send what the virtuals drew last: they may not draw now."""
+        with self.device_lock:
+            self._pattern = None
+            self._send_assembled_frame()
+
+    def _send_assembled_frame(self) -> None:
+        frame = self.assemble_frame()
+        if frame is not None:
+            self.flush(frame)
 
     @final
     def activate(self) -> None:
@@ -505,6 +612,13 @@ class Device(BaseRegistry, Generic[OutputT]):
                 # before, or behind, its next output.
                 self._prepare_again()
             self._supervisor.want()
+            # want does nothing once the device is shutting down: a sender
+            # made then would never be told to end.
+            wanted = self._supervisor.wanted
+            if wanted and self.SENDS_CAN_WAIT and self._frame_sender is None:
+                self._frame_sender = FrameSender(
+                    self._name_for_log(), self._send_waiting, self._drop_waiting
+                )
 
     @final
     def deactivate(self) -> None:
@@ -512,23 +626,85 @@ class Device(BaseRegistry, Generic[OutputT]):
         with self.device_lock:
             self._supervisor.unwant()
             self._pixels = None
+            self._finish_frame_sender()
+
+    def _finish_frame_sender(self) -> None:
+        """Let the sender send the frame that waits, the black one when the
+        lights go out, and end. The caller holds device_lock."""
+        if self._frame_sender is not None:
+            self._frame_sender.finish()
+            self._frame_sender = None
 
     @final
     def flush(self, data: NDArray[np.generic]) -> None:
         """Send a frame through the published output. The frame is dropped
         while none is open for the current config. Holding device_lock
         while sending keeps the config from changing under the frame; the
-        supervisor does not close the output until the send has finished."""
+        supervisor does not close the output until the send has finished.
+
+        A device whose sends can wait (SENDS_CAN_WAIT) hands a copy to its
+        sender instead, and returns at once: the caller never waits for its
+        output, nor for device_lock while the sender holds it."""
+        if self.SENDS_CAN_WAIT:
+            self._hand_over(data)
+            return
         with self._locked_for_sending() as locked:
             if not locked:
                 return
-            with self._supervisor.sending() as output:
-                if output is None:
-                    return
-                try:
-                    output.send(data)
-                except OutputLost as error:
-                    self._supervisor.report_lost(output, str(error))
+            opened = self._supervisor.start_send()
+            if opened is None:
+                return
+            sent = False
+            try:
+                sent = self._send_through(opened.output, data)
+            finally:
+                self._supervisor.finish_send(opened.output, sent)
+
+    def _hand_over(self, data: NDArray[np.generic]) -> None:
+        """Give the sender a copy of the frame: the drawing goes on in the
+        buffer it came from, and some outputs convert a frame in place."""
+        sender = self._frame_sender
+        if sender is None:  # output is not wanted
+            return
+        opened = self._supervisor.start_send()
+        if opened is None:
+            return
+        sender.hand_over(WaitingFrame(np.array(data, copy=True), opened))
+
+    def _send_waiting(self, waiting: WaitingFrame[OutputT]) -> None:
+        """Send a frame handed over, on the sender's thread: unless the
+        config has changed since (the frame was drawn for the old one), and
+        also once output is no longer wanted, so that the black frame goes
+        out before the output closes. Never raises."""
+        output = waiting.opened.output
+        sent = False
+        try:
+            with self._locked_for_sending() as locked:
+                if locked and waiting.opened.ticket.is_current():
+                    sent = self._send_through(output, waiting.frame)
+        except Exception:
+            now = time.monotonic()
+            if now - self._send_error_logged_at >= self.SEND_ERROR_LOG_INTERVAL_S:
+                self._send_error_logged_at = now
+                _LOGGER.exception("Device %s: sending a frame failed", self.name)
+        finally:
+            self._supervisor.finish_send(output, sent)
+
+    def _drop_waiting(self, waiting: WaitingFrame[OutputT]) -> None:
+        """A frame handed over is not sent: a newer one took its place."""
+        self._supervisor.finish_send(waiting.opened.output, False)
+
+    def _send_through(self, output: OutputT, data: NDArray[np.generic]) -> bool:
+        """Send data through output, with device_lock held. Returns whether
+        the frame went through. An output that stopped working is reported
+        lost: the supervisor reopens it."""
+        try:
+            output.send(data)
+        except FrameDropped:
+            return False
+        except OutputLost as error:
+            self._supervisor.report_lost(output, str(error), told=error.told)
+        return True
 
     async def wait_until_output_settles(self, timeout: float) -> bool:
         """Wait, at most timeout seconds, until the output has done what
@@ -554,18 +730,25 @@ class Device(BaseRegistry, Generic[OutputT]):
         """Stop the device's output, then drain its background work, before
         the core stops its executor. Loop only.
 
-        Subclasses override the two steps, not this method, so the order
+        Subclasses override the steps, not this method, so the order
         holds for every device and no override has to chain to super()."""
+        self._shutdown_begins()
         await self._stop_output()
         await self._drain()
 
     @final
     async def _stop_output(self) -> None:
         """Stop wanting output, and wait for the supervisor to close it.
-        Called first by async_shutdown. Loop only."""
+        Called by async_shutdown after _shutdown_begins. Loop only."""
+        with self.device_lock:
+            self._finish_frame_sender()
         await self._supervisor.shutdown(self.OUTPUT_CLOSE_TIMEOUT_S)
 
     # Implemented by each device (see the class docstring).
+
+    def _shutdown_begins(self) -> None:
+        """Called by async_shutdown before anything else, for a device that
+        limits how long its shutdown takes. Loop only."""
 
     async def _prepare(self, preparation: Preparation) -> None:
         """Probe the device before its first connect, and again after
@@ -590,11 +773,15 @@ class Device(BaseRegistry, Generic[OutputT]):
         Loop only."""
 
     async def _run_blocking(
-        self, function: Callable[[*_Args], _T], *args: *_Args
+        self,
+        function: Callable[[*_Args], _T],
+        *args: *_Args,
+        discard: Callable[[_T], None] | None = None,
     ) -> _T:
         """Run function(*args) in the executor, and return its result, as
-        DeviceContext.run_blocking. Loop only."""
-        return await self._context.run_blocking(function, *args)
+        DeviceContext.run_blocking. discard closes the result of a call
+        whose waiter was cancelled. Loop only."""
+        return await self._context.run_blocking(function, *args, discard=discard)
 
     # Called by the supervisor (OutputHooks).
 
@@ -690,6 +877,9 @@ class Device(BaseRegistry, Generic[OutputT]):
     def _name_for_log(self) -> str:
         return self.name
 
+    def _address_for_people(self) -> str | None:
+        return self.address
+
     def _announce_online_state(self) -> None:
         """Tell the frontend the device's online state may have changed."""
         self._context.events.fire_event(DevicesUpdatedEvent(self.id))
@@ -706,6 +896,12 @@ class Device(BaseRegistry, Generic[OutputT]):
         return self.config.name
 
     @property
+    def log_name(self) -> str:
+        """The device as the log shows it, where its name alone may not say
+        which one it is."""
+        return name_and_id(self.name, self.id)
+
+    @property
     def max_refresh_rate(self):
         return self.config.refresh_rate
 
@@ -715,7 +911,7 @@ class Device(BaseRegistry, Generic[OutputT]):
             return self.priority_virtual.refresh_rate
         else:
             _LOGGER.warning(
-                "refresh_rate() set 30 as %s has no priority_virtual", self.id
+                "refresh_rate() set 30 as %s has no priority_virtual", self.log_name
             )
             return 30
 
@@ -764,6 +960,14 @@ class Device(BaseRegistry, Generic[OutputT]):
         resolved, since it last failed. Never waits for a frame being
         sent."""
         return self._supervisor.online
+
+    @property
+    @final
+    def trouble(self) -> Trouble | None:
+        """Why the device is offline, in a sentence for people, and since
+        when; None exactly while it is online. Never waits for a frame
+        being sent."""
+        return self._supervisor.trouble
 
     @cached_property
     def virtuals(self):
@@ -969,7 +1173,9 @@ class AddressLookupDevice(Device[OutputT]):
             attempt = OpenAttempt(self._supervisor.config_ticket())
             destination = self.destination
         if destination is None:
-            raise OutputNotReady("its address did not resolve")
+            raise OutputNotReady(
+                "its address did not resolve", told="Its address could not be found"
+            )
         try:
             await self._prepare_at_once(destination, attempt)
         except OutputNotReady:
@@ -1001,7 +1207,7 @@ class AddressLookupDevice(Device[OutputT]):
         """A refresh did not find the address. The caller holds
         device_lock."""
         _LOGGER.warning("Device %s: %s", self.name, error)
-        self._supervisor.report_lookup(found=False)
+        self._supervisor.report_lookup(found=False, told=error.told)
 
     @final
     @override
@@ -1084,7 +1290,7 @@ class AddressLookupDevice(Device[OutputT]):
         """Open the output when _address is None: no lookup is needed (E1.31
         multicast). By default there is no output without an address.
         Loop only."""
-        raise OutputUnsupported("no address is configured")
+        raise OutputUnsupported("no address is configured", told="No address is set")
 
 
 @BaseRegistry.no_registration
@@ -1099,6 +1305,11 @@ class NetworkedDevice(AddressLookupDevice[OutputT]):
 
     config = TypedConfig(Config)
 
+    @property
+    @override
+    def address(self) -> str:
+        return self.config.ip_address
+
     @override
     def _address(self) -> Host:
         return self.config.ip_address
@@ -1106,6 +1317,34 @@ class NetworkedDevice(AddressLookupDevice[OutputT]):
     @override
     def _address_settings(self) -> frozenset[str]:
         return frozenset({"ip_address"})
+
+
+def _no_answer(error: BaseException) -> str:
+    """What to tell a user about a library's error. Not its text: that can hold
+    the URL of the request, and a Nanoleaf's holds its token."""
+    return f"The device did not answer as expected ({type(error).__name__})"
+
+
+class OddReply(ValueError):
+    """The device answered something else than it should. The ValidationError
+    of the answer, which is not one of the user's settings, is its cause or,
+    when the answer can hold a token, its bad_answer: a traceback quotes the
+    cause. An answer that is not even JSON has neither."""
+
+    def __init__(
+        self, reason: str, *, bad_answer: ValidationError | None = None
+    ) -> None:
+        super().__init__(reason)
+        self.bad_answer = bad_answer
+
+
+class NotPaired(Exception):
+    """The device lets LedFx in only once someone has pressed its button. Its
+    text is what v1 answers; what_to_do is for that person."""
+
+    def __init__(self, reason: str, *, what_to_do: str) -> None:
+        super().__init__(reason)
+        self.what_to_do = what_to_do
 
 
 # Shutdowns that outlived their device's SHUTDOWN_TIMEOUT_S, by the name
@@ -1160,9 +1399,14 @@ def looked_up_destination(device: Device) -> IPv4Address | None:
     return None
 
 
+def serial_ports() -> list[str]:
+    """The serial ports present now. Asks the system: slow on some."""
+    return [port.device for port in serial.tools.list_ports.comports() if port.device]
+
+
 def available_com_ports() -> list[str]:
     """No port ("") plus the serial ports present now."""
-    return ["", *(p.device for p in serial.tools.list_ports.comports())]
+    return ["", *serial_ports()]
 
 
 def _available_com_port(value: object) -> object:
@@ -1182,6 +1426,9 @@ class SerialDevice(Device[OutputT]):
     """A device on a serial port. Its output is opened from the port: a
     subclass builds it (_make_output)."""
 
+    # A serial write waits for the port.
+    SENDS_CAN_WAIT = True
+
     class Config(Device.Config):
         com_port: Annotated[
             str, FromSource("com_ports", legacy=True), OutputSetting()
@@ -1199,19 +1446,29 @@ class SerialDevice(Device[OutputT]):
 
     config = TypedConfig(Config)
 
+    @property
+    @override
+    def address(self) -> str | None:
+        return self.config.com_port or None
+
     @override
     async def _connect(self, attempt: OpenAttempt) -> OutputT:
         with self.device_lock:
             com_port = self.config.com_port
             baudrate = self.config.baudrate
         if not com_port:
-            raise OutputUnsupported("no serial port is selected")
+            raise OutputUnsupported(
+                "no serial port is selected", told="No serial port is chosen"
+            )
         try:
-            port = await self._run_blocking(open_serial_port, com_port, baudrate)
+            port = await self._run_blocking(
+                open_serial_port, com_port, baudrate, discard=close_serial_port
+            )
         except serial.SerialException as error:
             raise OutputNotReady(
                 f"Serial error on {com_port}: {error}. Please ensure your device "
-                "is connected, functioning and the correct COM port is selected."
+                "is connected, functioning and the correct COM port is selected.",
+                told="The serial port could not be opened. Is the device plugged in?",
             ) from error
         return self._make_output(port)
 
@@ -1219,12 +1476,23 @@ class SerialDevice(Device[OutputT]):
         """Build the output that sends through the open port."""
         raise NotImplementedError
 
+    @override
+    async def _disconnect(self, output: OutputT) -> None:
+        """Close the port, off the loop: the system first waits until the
+        bytes written to it are sent, up to 30 s on Linux."""
+        await self._run_blocking(output.close)
+
 
 def open_serial_port(com_port: str, baudrate: int) -> serial.Serial:
     """Open com_port. A write that blocks for SERIAL_WRITE_TIMEOUT_S
     raises (serial.SerialTimeoutException) instead of hanging: a stuck port
     then reports its output lost rather than holding the send lock."""
     return serial.Serial(com_port, baudrate, write_timeout=SERIAL_WRITE_TIMEOUT_S)
+
+
+def close_serial_port(port: serial.Serial) -> None:
+    """Close a port open_serial_port opened, for which no output was made."""
+    port.close()
 
 
 def store_host_as_loaded(entry: DeviceEntry, device: Device) -> None:
@@ -1266,10 +1534,12 @@ class DeviceManager(RegistryLoader[Device]):
         # The devices being added, by id: each holds its id, its name and its
         # address, but is not registered until it is ready (add_new_device).
         self._being_added: dict[str, _DeviceBeingAdded] = {}
+        self._patterns = DevicePatterns(ledfx)
         # The VirtualManager deactivates the devices on shutdown, after the
         # virtuals' black frame: a listener here would run first and drop it.
 
     def create_from_config(self, config: list[DeviceEntry]) -> None:
+        assert_loop_thread(self._ledfx.loop)
         for device in config:
             _LOGGER.info("Loading device from config: %s", device)
             try:
@@ -1283,7 +1553,11 @@ class DeviceManager(RegistryLoader[Device]):
                 )
             except Exception as e:  # noqa: BLE001
                 # be very prolific on ignoring devices if they are bad
-                _LOGGER.warning("Failed to load device %s: %s", device.id, e)
+                _LOGGER.warning(
+                    "Failed to load device %s: %s",
+                    stored_name_and_id(device.config, device.id),
+                    e,
+                )
                 continue
             # None for a type that is not registered, or a config held back.
             if isinstance(created, Device):
@@ -1295,13 +1569,34 @@ class DeviceManager(RegistryLoader[Device]):
         """Remove the device, and shut it down: once it leaves the
         registry nothing else would stop its output or its background
         work (a probe retrying with backoff)."""
+        assert_loop_thread(self._ledfx.loop)
         device = self.get(id)
+        self._patterns.end(DeviceIdStr(id))
         self._ledfx.preview_sampler.forget(True, id)
         super().destroy(id)
         if isinstance(device, Device):
             start_on_loop(self._ledfx.loop, shut_down(device))
 
+    async def show_pattern(
+        self, device_id: DeviceIdStr, parts: Sequence[PatternPart], duration_s: float
+    ) -> None:
+        """Show a test pattern on a device for duration_s seconds, in place of
+        what runs there. Raises NotFound, NotReady when the device is offline,
+        and Invalid for a part past its last pixel."""
+        await self._patterns.show(device_id, parts, duration_s)
+
+    def end_pattern(self, device_id: DeviceIdStr) -> None:
+        """End a device's test pattern, if it shows one. Raises NotFound."""
+        assert_loop_thread(self._ledfx.loop)
+        self.get_or_raise(device_id)
+        self._patterns.end(device_id)
+
+    def end_patterns(self) -> None:
+        assert_loop_thread(self._ledfx.loop)
+        self._patterns.end_all()
+
     def deactivate_devices(self):
+        assert_loop_thread(self._ledfx.loop)
         for device in self.values():
             device.deactivate()
 
@@ -1311,23 +1606,75 @@ class DeviceManager(RegistryLoader[Device]):
                 return device
         return None
 
+    def get_or_raise(self, device_id: DeviceIdStr) -> Device:
+        """The device; NotFound when there is none, and Conflict when it is
+        stored but could not be loaded (not_loaded)."""
+        device = self.get(device_id)
+        if device is not None:
+            return device
+        if self._ledfx.config_store.device_entry(device_id) is not None:
+            raise Conflict(f"Device {device_id} could not be loaded")
+        raise NotFound("Device", device_id)
+
+    def not_loaded(self) -> list[DeviceEntry]:
+        """The stored devices that LedFx could not load: their type is not
+        there any more, or their settings are unusable."""
+        return [
+            entry for entry in self._ledfx.config.devices if self.get(entry.id) is None
+        ]
+
     async def async_shutdown_devices(self) -> None:
         """Shut every device down at once, those being added too. Each gets
         up to its own SHUTDOWN_TIMEOUT_S: together, not one after another."""
         await asyncio.gather(*(shut_down(device) for device in self._known_devices()))
 
     async def async_initialize_devices(self):
-        tasks = [
-            device.async_initialize()
-            for device in self.values()
-            if hasattr(device, "async_initialize")
+        """Set up the loaded devices, all at once. One that fails is kept,
+        and warned about."""
+        devices = [
+            device for device in self.values() if hasattr(device, "async_initialize")
         ]
+        results = await asyncio.gather(
+            *(device.async_initialize() for device in devices), return_exceptions=True
+        )
+        for device, result in zip(devices, results, strict=True):
+            if isinstance(result, ValidationError):
+                # Its text quotes what the device answered: maybe a token.
+                _LOGGER.warning(
+                    "Device %s: setting it up failed: an unexpected %s",
+                    device.name,
+                    result.title,
+                )
+            elif isinstance(result, BaseException):
+                _LOGGER.warning(
+                    "Device %s: setting it up failed: %s", device.name, result
+                )
 
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-
-        for result in results:
-            if type(result) is ValueError:
-                _LOGGER.warning(result)
+    async def add(self, device_type: str, config: dict[str, object]) -> Device:
+        """add_new_device, with the reason for a refusal: a pydantic
+        ValidationError or RefusedConfig for a bad config, AddressInUse, a
+        Conflict or Invalid for its name, SafeMode, NeedsPairing, or NotReady
+        when the device could not be set up now."""
+        ensure_writable(self._ledfx)
+        try:
+            return await self.add_new_device(device_type, config)
+        except (LedFxError, ValidationError):
+            raise
+        except (OSError, aiohttp.ClientError) as err:
+            raise NotReady(_no_answer(err)) from err
+        except NotPaired as err:
+            raise NeedsPairing(err.what_to_do) from err
+        except json.JSONDecodeError as err:
+            raise NotReady(_no_answer(err)) from err
+        except (KeyError, TypeError) as err:
+            # A WLED's info without what an add reads from it. The traceback
+            # tells it from a mistake in LedFx.
+            _LOGGER.warning("Could not add the %s device", device_type, exc_info=err)
+            raise NotReady(_no_answer(err)) from err
+        except ValueError as err:
+            if err.__cause__ is not None:
+                raise NotReady(_no_answer(err.__cause__)) from err
+            raise NotReady(str(err)) from err
 
     async def add_new_device(self, device_type, device_config):
         """
@@ -1389,19 +1736,23 @@ class DeviceManager(RegistryLoader[Device]):
                 _LOGGER.warning(
                     "Discarding device %s as it could not be resolved.", device_ip
                 )
-                raise ValueError(f"Could not resolve {device_ip}") from None
-            self._check_shared_address(device_type, checked, resolved_dest)
+                raise RefusedConfig(
+                    f"Could not resolve {device_ip}", setting="ip_address"
+                ) from None
+            self.check_shared_address(device_type, checked, resolved_dest)
 
         # If WLED device, get all the necessary config from the device itself
         wled_matrix_rows: int | None = None
         if device_type == "wled":
             if resolved_dest is None:
-                raise ValueError("WLED devices require an ip_address")
+                raise RefusedConfig(
+                    "WLED devices require an ip_address", setting="ip_address"
+                )
             wled = WLED(address_text(resolved_dest))
             wled_config = await wled.get_config()
             # Another add of this address may have registered its device
             # while this one waited for the reply.
-            self._check_shared_address(device_type, device_config, resolved_dest)
+            self.check_shared_address(device_type, device_config, resolved_dest)
 
             led_info = wled_config["leds"]
             if "matrix" in led_info and "h" in led_info["matrix"]:
@@ -1476,7 +1827,7 @@ class DeviceManager(RegistryLoader[Device]):
         _LOGGER.info(
             "Adding device of type %s with config %s",
             device_type,
-            device_config,
+            config,
         )
         device: Device = device_class(context=self._context, config=config)
         device.identify(self._first_free_id(device_id), device_type)
@@ -1573,7 +1924,7 @@ class DeviceManager(RegistryLoader[Device]):
 
         Yields:
             bool: True if the devices can explicity coexist, False if there is no rejection
-            ValueError: if the devices cannot coexist due to a hard failure
+            AddressInUse: if the devices cannot coexist due to a hard failure
         """
         for test in [
             self.is_wled_duplicate,
@@ -1586,7 +1937,7 @@ class DeviceManager(RegistryLoader[Device]):
         ]:
             yield test(new_type, new_config, pre_device)
 
-    def _check_shared_address(
+    def check_shared_address(
         self,
         new_type: str,
         new_config: dict[str, object],
@@ -1595,19 +1946,37 @@ class DeviceManager(RegistryLoader[Device]):
         """Raise ValueError if the new device may not share its address
         with a device already there, or being added there
         (run_device_ip_tests)."""
-        device_ip = new_config["ip_address"]
-        # A device configured by the address the new one resolves to.
-        resolved_text = None if resolved_dest is None else address_text(resolved_dest)
-        for existing_device in self._known_devices():
-            if existing_device.config.multicast_universes():
+        for existing_device in self.devices_at(new_config["ip_address"], resolved_dest):
+            self.run_device_ip_tests(new_type, new_config, existing_device)
+
+    def devices_at(self, host: object, address: IPv4Address | None) -> list[Device]:
+        """The devices, and those being added, that send to host or to
+        address, which is what host resolves to (None when not known)."""
+        # A device configured by the address that host resolves to.
+        address_as_host = None if address is None else address_text(address)
+        found: list[Device] = []
+        for device in self._known_devices():
+            if device.config.multicast_universes():
                 continue  # sends to its universes' groups, not its address
-            existing_ip = getattr(existing_device.config, "ip_address", None)
-            if existing_ip is not None and (
-                existing_ip == device_ip
-                or existing_ip == resolved_text
-                or resolved_dest in self._destinations_of(existing_device)
+            device_host = getattr(device.config, "ip_address", None)
+            if device_host is not None and (
+                device_host == host
+                or device_host == address_as_host
+                or address in self._destinations_of(device)
             ):
-                self.run_device_ip_tests(new_type, new_config, existing_device)
+                found.append(device)
+        return found
+
+    def registered_device_at(
+        self, host: object, *addresses: IPv4Address
+    ) -> Device | None:
+        """The first registered device that sends to host or to one of its
+        addresses. Not one still being added: that can fail."""
+        for address in addresses or (None,):
+            for device in self.devices_at(host, address):
+                if self.get(device.id) is device:
+                    return device
+        return None
 
     def update_device_config(
         self, device: Device, changes: Mapping[str, object]
@@ -1623,15 +1992,21 @@ class DeviceManager(RegistryLoader[Device]):
         own one, has it (check_name), and with SafeMode in safe mode, where
         the own virtual can't be renamed. A name sent unchanged, as the UI
         sends the whole config back, renames nothing."""
+        assert_loop_thread(self._ledfx.loop)
         new_name = self._new_name(device, changes)
         if new_name is not None:
             ensure_writable(self._ledfx)
             self.check_name(new_name, renamed=device)
-        device.update_config(
-            changes,
-            runtime=True,
-            before_applying=self._refuse_added_multicast_universes,
-        )
+        try:
+            device.update_config(
+                changes,
+                runtime=True,
+                before_applying=self._refuse_added_multicast_universes,
+            )
+        except (LedFxError, ValidationError):
+            raise
+        except ValueError as err:
+            raise RefusedConfig(str(err)) from err
         if new_name is not None:
             self._rename_own_virtual(device)
         self._context.save_device_config(device.id, device.config)
@@ -1642,19 +2017,30 @@ class DeviceManager(RegistryLoader[Device]):
         if device.type == "wled" and isinstance(device, NetworkedDevice):
             await device.resolve_address()
 
-    async def ping_device(self, device: Device) -> PingResult:
-        """Ping device's address ten times, a second apart. Raises Conflict
-        when it has no address, and OutputNotReady when its host does not
-        resolve. Loop only."""
+    async def ping_device(
+        self,
+        device: Device,
+        *,
+        count: int = 10,
+        interval: float = 1.0,
+        timeout: float = 0.5,
+    ) -> PingResult:
+        """Ping device's address count times, interval seconds apart, and wait
+        up to timeout seconds for each answer. Raises Conflict when it has no
+        address, and NotReady when its host does not resolve. Loop only."""
         host = getattr(device.config, "ip_address", None)
         if not host:
             raise Conflict(f"Device {device.id} has no IP address")
-        address = await self._context.look_up(host)
+        try:
+            address = await self._context.look_up(host)
+        except OutputNotReady as err:
+            raise NotReady(str(err)) from err
         return await async_ping(
             address=address_text(address),
-            count=10,
+            count=count,
+            interval=interval,
             privileged=False,
-            timeout=0.500,
+            timeout=timeout,
         )
 
     @staticmethod
@@ -1731,7 +2117,7 @@ class DeviceManager(RegistryLoader[Device]):
     def _refuse_universes_in_use(
         self, universes: frozenset[int], device_id: str | None
     ) -> None:
-        """Raise ValueError if another device, or one being added, sends to
+        """Raise AddressInUse if another device, or one being added, sends to
         one of universes' multicast groups: both would send to the same sACN
         groups. device_id is the device being updated, or None for a new
         one; it is not compared with itself."""
@@ -1747,7 +2133,7 @@ class DeviceManager(RegistryLoader[Device]):
                     f"existing device {existing_device.name}"
                 )
                 _LOGGER.info(msg)
-                raise ValueError(msg)
+                raise AddressInUse(msg, "device", existing_device.id)
 
     def _log_shared_multicast_universes(self) -> None:
         """Warn about multicast devices that send to the same universes. Only
@@ -1775,7 +2161,7 @@ class DeviceManager(RegistryLoader[Device]):
         Individual tests with will
             return False for a soft fail = coexistance was not covered by the test for success or hard fail
             return True for success = coexistance is viable and device should be created
-            raise ValueError with suitable message for hard fail = coexistance is not viable and device should not be created
+            raise AddressInUse with suitable message for hard fail = coexistance is not viable and device should not be created
 
         Args:
             new_type (_type_): new_config does not carry device type so must be explicit
@@ -1790,7 +2176,7 @@ class DeviceManager(RegistryLoader[Device]):
         # No test explicitly approved coexistence - reject by default
         msg = f"Ignoring {new_config.get('ip_address', 'unknown')}: Shares IP with existing device {pre_device.name} and no coexistence rule matched"
         _LOGGER.info(msg)
-        raise ValueError(msg)
+        raise AddressInUse(msg, "device", pre_device.id)
 
     def is_wled_duplicate(self, new_type, new_config, pre_device):
         """
@@ -1800,7 +2186,7 @@ class DeviceManager(RegistryLoader[Device]):
         if new_type == "wled" and pre_device.type == "wled":
             msg = f"Ignoring {new_config['ip_address']}: WLED device already exists as {pre_device.name}"
             _LOGGER.info(msg)
-            raise ValueError(msg)
+            raise AddressInUse(msg, "device", pre_device.id)
         return False
 
     def is_universe_separated(self, new_type, new_config, pre_device):
@@ -1815,7 +2201,7 @@ class DeviceManager(RegistryLoader[Device]):
                 target = new_config.get("ip_address") or "multicast"
                 msg = f"Ignoring {target}: Shares IP and port {new_config.get('port', DEFAULT_PORT)} and starting universe with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise ValueError(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -1827,7 +2213,7 @@ class DeviceManager(RegistryLoader[Device]):
             if new_config["openrgb_id"] == pre_device.config.openrgb_id:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and OpenRGB ID with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise ValueError(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -1843,7 +2229,7 @@ class DeviceManager(RegistryLoader[Device]):
             ):
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP, Port, Path and starting address with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise ValueError(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -1859,7 +2245,7 @@ class DeviceManager(RegistryLoader[Device]):
             ):
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP, port {new_config['port']} and destination_id with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise ValueError(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -1871,7 +2257,7 @@ class DeviceManager(RegistryLoader[Device]):
             if new_config["group_name"] == pre_device.config.group_name:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and group_name with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise ValueError(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False
 
@@ -1895,6 +2281,6 @@ class DeviceManager(RegistryLoader[Device]):
             if new_port == pre_port:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and port with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise ValueError(msg)
+                raise AddressInUse(msg, "device", pre_device.id)
             return True
         return False

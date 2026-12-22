@@ -2,12 +2,15 @@
 
 import io
 import json
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from PIL import Image
 
 from ledfx.api.now_playing import NowPlayingEndpoint
+from ledfx.assets import Assets
+from ledfx.core import LedFxCore
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -37,10 +40,13 @@ class _DummyLedFx:
 
     def __init__(self, config_dir):
         fake = fake_ledfx()
+        self.loop = fake.loop
         self.config = fake.config
         self.config_store = fake.config_store
         self.audio_service = fake.audio_service
+        self.events = fake.events
         self.config_dir = config_dir
+        self.assets = Assets(cast(LedFxCore, self))
         self.now_playing = NowPlayingService(self)
 
 

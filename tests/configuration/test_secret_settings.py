@@ -2,6 +2,7 @@
 
 from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.configuration.fields import secret_fields
+from ledfx.configuration.schema import export_schema
 from ledfx.devices import Device
 from ledfx.effects import Effect
 from ledfx.integrations import Integration
@@ -37,3 +38,20 @@ def test_a_setting_named_like_a_secret_is_marked() -> None:
         and name not in secret_fields(plugin.config_model())
     ]
     assert unmarked == []
+
+
+def test_the_settings_schemas_say_which_are_secret() -> None:
+    """The Hue secrets come from its setup, and are in no schema."""
+    load_plugin_registries()
+    write_only = {
+        (type_id, name)
+        for registry in (Device.registry(), Integration.registry(), Effect.registry())
+        for type_id, plugin in registry.items()
+        for name, setting in export_schema(plugin.config_model())["properties"].items()
+        if setting.get("writeOnly")
+    }
+    assert write_only == {
+        ("nanoleaf", "auth_token"),
+        ("mqtt", "password"),
+        ("mqtt_hass", "password"),
+    }

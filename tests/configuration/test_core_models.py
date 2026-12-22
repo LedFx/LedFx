@@ -3,7 +3,11 @@ import logging
 import pytest
 from pydantic import ValidationError
 
-from ledfx.configuration.lenient import Quarantine, lenient_validate
+from ledfx.configuration.lenient import (
+    MAX_REPAIRS,
+    Quarantine,
+    lenient_validate,
+)
 from ledfx.configuration.models import (
     RESTART_FIELDS,
     AudioConfig,
@@ -75,7 +79,6 @@ def test_restart_fields_match_legacy_list() -> None:
         "port",
         "port_s",
         "dev_mode",
-        "transmission_mode",
         "global_transitions",
         "melbank_collection",
     }
@@ -180,6 +183,38 @@ def test_sendspin_defaults_track_the_sendspin_module() -> None:
     )
 
 
+def test_snapcast_defaults_track_the_snapcast_module() -> None:
+    from ledfx.configuration.models import SnapcastServerConfig
+    from ledfx.snapcast.config import DEFAULT_CLIENT_NAME, DEFAULT_PORT
+
+    cfg = SnapcastServerConfig(host="h")
+    assert (cfg.port, cfg.client_name) == (DEFAULT_PORT, DEFAULT_CLIENT_NAME)
+
+
+def test_a_stored_snapcast_server_is_checked_as_the_api_does() -> None:
+    """A config.json can be edited by hand: a server LedFx could never reach is
+    quarantined, and a blank name gets the default."""
+    records, q = _collect()
+    cfg = lenient_validate(
+        LedFxConfig,
+        {
+            "snapcast_servers": {
+                "kitchen": {"host": "192.0.2.10:1704"},
+                "lounge": {"host": " [fe80::1] ", "client_name": " "},
+            }
+        },
+        "",
+        q,
+    )
+    assert cfg is not None
+    lounge = cfg.snapcast_servers.pop("lounge")
+    assert (lounge.host, lounge.client_name) == ("fe80::1", "LedFx")
+    assert cfg.snapcast_servers == {}
+    assert ("snapcast_servers.kitchen", {"host": "192.0.2.10:1704"}) in [
+        (path, value) for path, value, _ in records
+    ]
+
+
 def test_lenient_drops_only_a_non_dict_entry_of_a_model_list() -> None:
     # legacy_to_v1 passes junk entries through; the other devices must survive
     records, q = _collect()
@@ -231,16 +266,66 @@ def test_lenient_never_shifts_a_scalar_list_holding_a_dict() -> None:
     assert [r[0] for r in records] == ["melbanks.max_frequencies"]
 
 
-def test_lenient_resets_a_list_of_lists_whole() -> None:
-    records, q = _collect()
+def test_lenient_drops_only_the_malformed_segments() -> None:
+    malformed: list[object] = [
+        "bad",
+        ["d", 0],
+        [5, 0, 1, False],
+        ["d", "0", 1, False],
+        ["d", 0, None, False],
+    ]
+    good: list[object] = [["d", 0, 1, False], ["d", 2, 3, True]]
     virtual: dict[str, object] = {
         "id": "v",
         "config": {"name": "V"},
-        "segments": [["d", 0, 1, False], "bad"],
+        "segments": [good[0], *malformed, good[1]],
     }
+    records, q = _collect()
     cfg = lenient_validate(LedFxConfig, {"virtuals": [virtual]}, "", q)
-    assert cfg is not None and cfg.virtuals[0].segments == []
-    assert [r[0] for r in records] == ["virtuals.0.segments"]
+    assert cfg is not None and cfg.virtuals[0].segments == good
+    assert {path: value for path, value, _errors in records} == {
+        f"virtuals.0.segments.{index}": value
+        for index, value in enumerate(malformed, start=1)
+    }
+    assert "[device_id, start, end, invert]" in records[0][2][0]
+
+
+def test_lenient_quarantines_a_virtual_whole_with_its_malformed_segments() -> None:
+    virtual: dict[str, object] = {
+        "id": "v",
+        "config": {},
+        "segments": ["bad", ["d", 0, 1, False], "worse"],
+    }
+    records, q = _collect()
+    cfg = lenient_validate(LedFxConfig, {"virtuals": [virtual]}, "", q)
+    assert cfg is not None and cfg.virtuals == []
+    assert [(path, value) for path, value, _errors in records] == [
+        ("virtuals.0", virtual)
+    ]
+
+
+def test_lenient_keeps_a_malformed_segment_apart_from_the_virtuals_around_it() -> None:
+    a, c, e = (
+        {"id": id, "config": {"rows": 1}, "segments": [["d", 0, 1, False]]}
+        for id in "ace"
+    )
+    b = {"id": "b", "config": {"name": "B"}, "segments": ["bad b"]}
+    d = {"id": "d", "config": {"name": "D"}, "segments": ["bad d"]}
+    records, q = _collect()
+    cfg = lenient_validate(LedFxConfig, {"virtuals": [a, b, c, d, e]}, "", q)
+    assert cfg is not None and [v.id for v in cfg.virtuals] == ["b", "d"]
+    assert [value for _path, value, _errors in records] == [a, "bad b", c, "bad d", e]
+
+
+def test_lenient_survives_a_matrix_of_malformed_segments() -> None:
+    """More of them than MAX_REPAIRS: the rest of the config is kept."""
+    cells = [["d", float(cell), float(cell), False] for cell in range(MAX_REPAIRS + 1)]
+    virtual = {"id": "v", "config": {"name": "V"}, "segments": cells}
+    records, q = _collect()
+    cfg = lenient_validate(LedFxConfig, {"port": 1, "virtuals": [virtual]}, "", q)
+    assert cfg is not None and cfg.port == 1
+    assert cfg.virtuals[0].segments == []
+    assert len(records) == len(cells)
 
 
 # Values these accept reach divisions and int() at runtime: inf overflows a

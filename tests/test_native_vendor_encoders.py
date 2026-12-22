@@ -15,7 +15,7 @@ from ledfx.devices.adalight import AdalightOutput
 from ledfx.devices.addresses import Host
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.govee import GoveeOutput
-from ledfx.devices.hue import HueOutput, HueSettings, HueZoneLease
+from ledfx.devices.hue import HueOutput, HueSettings, HueZoneLease, SharedZone
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.twinkly_squares import TwinklySquaresDevice
 from ledfx.devices.zengee import ZenggeOutput
@@ -51,7 +51,7 @@ def hue_output(sender: HueSender) -> HueOutput:
         entertainment_id="00000000-0000-0000-0000-000000000000",
         channel_ids=(7,),
     )
-    return HueOutput(sender, HueZoneLease(settings))
+    return HueOutput(sender, HueZoneLease(settings, SharedZone()))
 
 
 def rgb_order() -> str:
@@ -110,7 +110,7 @@ def test_zengge_converts_only_first_pixel() -> None:
     bulb = MagicMock()
     ZenggeOutput(bulb).send(frame)
     frame.__getitem__.assert_called_once_with(0)
-    bulb.setRgb.assert_called_once_with(1, 255, 17)
+    bulb.setRgb.assert_called_once_with(1, 255, 17, retry=0)
 
 
 class FakeDns:
@@ -244,8 +244,9 @@ def test_govee_real_flush_keeps_shared_socket_owner() -> None:
     output = govee_output(sink)
     output.send(np.array([[17, 34, 51]], dtype=np.uint8))
     sink.sendto.assert_called_once_with(
-        b'{"msg": {"cmd": "razer", "data": {"pt": "uwD6sAABESIz8A=="}}}',
+        b'{"msg": {"cmd": "razer", "data": {"pt": "uwAFsAABESIzDw=="}}}',
         ("127.0.0.1", 4003),
+        timeout=0,  # a frame never waits
     )
     sink.release.assert_not_called()
 
@@ -307,9 +308,7 @@ async def test_twinkly_streams_in_its_reported_led_order() -> None:
     parts = device_context_parts()
     device = twinkly_device(parts.context)
     ctrl = twinkly_control(GRID_2X2)
-    with patch(
-        "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
-    ):
+    with patch("ledfx.devices.twinkly_squares.TwinklyController", return_value=ctrl):
         device.activate()
         await settle(device)
     # The 2x2 grid's rows go to the VirtualManager, which saves them, after
@@ -342,7 +341,7 @@ async def test_twinkly_reports_a_detected_pixel_count_as_new_geometry() -> None:
     device = twinkly_device(parts.context)
     assert device.pixel_count == 64
     with patch(
-        "ledfx.devices.twinkly_squares.xled.HighControlInterface",
+        "ledfx.devices.twinkly_squares.TwinklyController",
         return_value=twinkly_control(GRID_2X2),
     ):
         device.activate()
@@ -357,9 +356,7 @@ async def test_twinkly_reports_a_detected_pixel_count_as_new_geometry() -> None:
 async def test_twinkly_with_a_layout_collision_stays_offline() -> None:
     device = twinkly_device()
     ctrl = twinkly_control([{"x": 1, "y": 1}, {"x": 1, "y": 1}, {"x": -1, "y": -1}])
-    with patch(
-        "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
-    ):
+    with patch("ledfx.devices.twinkly_squares.TwinklyController", return_value=ctrl):
         device.activate()
         await settle(device)
     assert not device.online
@@ -403,9 +400,7 @@ async def test_twinkly_saves_a_detected_pixel_count_in_the_stored_entry() -> Non
     }
     core.config_store.request_save.reset_mock()
     with (
-        patch(
-            "ledfx.devices.twinkly_squares.xled.HighControlInterface", return_value=ctrl
-        ),
+        patch("ledfx.devices.twinkly_squares.TwinklyController", return_value=ctrl),
     ):
         device.activate()
         await settle(device)
