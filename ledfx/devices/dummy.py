@@ -28,6 +28,7 @@ class DummyDevice(Device[NoOutput]):
     """Dummy device for browser render only"""
 
     NAME = "Dummy"
+    SUMMARY = "No real lights: you see the effects on the screen only."
     # It sends nothing.
     SENDS_CAN_WAIT = False
 

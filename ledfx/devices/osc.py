@@ -18,6 +18,7 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
     """OSC Server 'device' support"""
 
     NAME = "OSC"
+    SUMMARY = "Programs and stage gear that take colours as OSC messages."
 
     class Config(NetworkedDevice.Config):
         port: Annotated[int, OutputSetting()] = Field(

@@ -34,6 +34,7 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
     """Generic UDP Realtime device support"""
 
     NAME = "UDP Realtime"
+    SUMMARY = "LED controllers that take WLED's realtime UDP packets, or HyperHDR's."
 
     class Config(NetworkedDevice.Config):
         pixel_count: Annotated[int, OutputSetting()] = Field(

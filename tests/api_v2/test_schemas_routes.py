@@ -865,6 +865,7 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "kind": "device",
         "type": "e131",
         "name": "E1.31 (sACN)",
+        "summary": "Stage lights and LED controllers that take sACN.",
         "advanced": ["center_offset", "refresh_rate"],
         "hidden": [],
         "secret": [],
@@ -1118,12 +1119,26 @@ def test_every_device_type_has_a_name_of_its_own() -> None:
     assert len(set(names)) == len(names)
 
 
+def test_every_device_type_says_what_it_is_for() -> None:
+    summaries = {t: device.SUMMARY for t, device in registered(Device).items()}
+    assert len(set(summaries.values())) == len(summaries)
+    for type_id, summary in summaries.items():
+        assert summary is not None, type_id
+        assert summary.endswith("."), type_id
+        assert summary.count(".") == 1, type_id
+        assert len(summary) < 80, type_id
+        assert "virtual" not in summary.lower(), type_id
+
+
 def test_a_device_type_without_a_name_goes_by_its_type() -> None:
+    """Such as one of an extension, which doesn't say what it is for either."""
+
     @Device.no_registration
     class Nameless(Device):
         pass
 
-    assert DeviceSchema.of("nameless", Nameless).name == "nameless"
+    schema = DeviceSchema.of("nameless", Nameless)
+    assert (schema.name, schema.summary) == ("nameless", None)
 
 
 async def test_unknown_types_and_kinds(v2_client: Client) -> None:

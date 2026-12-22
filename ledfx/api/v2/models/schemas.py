@@ -361,6 +361,10 @@ class DeviceSchema(_SettingsSchema):
     kind: Literal["device"]
     type: str
     name: str
+    summary: str | None = Field(
+        description="What it is for, in one sentence. Null for a type of an extension "
+        "that doesn't say."
+    )
     advanced: _AdvancedSettings
     hidden: _HiddenSettings
     secret: _SecretSettings
@@ -386,6 +390,7 @@ class DeviceSchema(_SettingsSchema):
             kind="device",
             type=type_id,
             name=device.NAME or type_id,
+            summary=device.SUMMARY,
             advanced=_advanced(model),
             hidden=_hidden(model),
             secret=sorted(secret_fields(model)),

@@ -7469,6 +7469,18 @@
             "title": "Secret",
             "type": "array"
           },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is for, in one sentence. Null for a type of an extension that doesn't say.",
+            "title": "Summary"
+          },
           "type": {
             "title": "Type",
             "type": "string"
@@ -7479,6 +7491,7 @@
           "kind",
           "type",
           "name",
+          "summary",
           "advanced",
           "hidden",
           "secret",

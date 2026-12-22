@@ -356,6 +356,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
     """
 
     NAME = "Nanoleaf"
+    SUMMARY = "Nanoleaf light panels."
     # UDP never waits; in TCP mode the loop sends.
     SENDS_CAN_WAIT = False
 

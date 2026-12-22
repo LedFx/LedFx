@@ -398,6 +398,8 @@ Settings schemas, for making forms:
   get from it. `can_add` is false for a type that does nothing until a client does
   its part, so a client that doesn't should not offer it. The `summary` gives the
   reason.
+- A device type's `summary` says in one sentence what it is for. It is null for a
+  type of an extension that doesn't say.
 - A device type's `discoverable` is true when a search built into LedFx finds such
   devices, with `POST /discovery/{type}`. An extension can bring a search of its
   own, which doesn't count here. `search_schema` is what that search takes, for

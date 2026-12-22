@@ -18,6 +18,7 @@ class OpenPixelControl(NativePacketDevice[OPCSender]):
     """OpenPixelControl device support"""
 
     NAME = "Open Pixel Control"
+    SUMMARY = "LED controllers that take Open Pixel Control over UDP."
 
     class Config(NetworkedDevice.Config):
         pixel_count: Annotated[int, OutputSetting()] = Field(

@@ -281,6 +281,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     """
 
     NAME = "WLED"
+    SUMMARY = "LED strips and matrices on a controller with WLED."
     ONLY_COUNT_WHEN_ADDED = ("create_segments",)
 
     class Config(NetworkedDevice.Config):

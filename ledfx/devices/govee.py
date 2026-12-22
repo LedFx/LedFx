@@ -249,6 +249,7 @@ class Govee(NetworkedDevice[GoveeOutput]):
     """
 
     NAME = "Govee"
+    SUMMARY = "Govee lights that have LAN control turned on in the Govee app."
     # A UDP send never waits.
     SENDS_CAN_WAIT = False
 
