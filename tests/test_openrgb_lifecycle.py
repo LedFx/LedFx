@@ -14,6 +14,7 @@ from ledfx_senders.encoders import encode_openrgb
 from ledfx.devices.openrgb import OpenRGB
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import flush_and_wait, settle
+from tests.test_utilities.fake_openrgb import About
 
 # How long a send to a stalled server blocks when it has no timeout. Far longer
 # than its timeout, so that a slow machine is not taken for a missing timeout.
@@ -36,6 +37,12 @@ class FakeSocket:
         # A server that stopped reading: a send waits out its timeout.
         self.stalled = False
         self.send_started = threading.Event()
+
+        # The server has sent something that nobody asked for.
+        self.has_news = False
+
+    def has_something_to_say(self) -> bool:
+        return self.has_news
 
     def settimeout(self, timeout: float | None) -> None:
         self.timeout = timeout
@@ -81,6 +88,7 @@ class FakeRGBDevice:
     ) -> None:
         self.id = device_id
         self.name = "Fake keyboard"
+        self.metadata = About()
         self.modes = [FakeMode(mode) for mode in modes]
         self.comms = FakeComms(sock)
         self.leds: list[FakeLED] = []
@@ -97,6 +105,7 @@ class FakeClient:
 
     def __init__(self, devices: list[FakeRGBDevice]) -> None:
         self.devices = devices
+        self.comms = devices[0].comms
         self.disconnected = False
 
     def disconnect(self) -> None:

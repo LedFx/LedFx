@@ -5,6 +5,7 @@ import asyncio
 import contextlib
 import inspect
 import logging
+import select
 import socket
 import struct
 import threading
@@ -12,6 +13,7 @@ import time
 import tracemalloc
 from collections.abc import Callable, Iterator
 
+import numpy as np
 import pytest
 from openrgb import OpenRGBClient
 from openrgb.orgb import Device
@@ -29,9 +31,10 @@ from openrgb.utils import (
 
 from ledfx import openrgb_client, openrgb_discovery
 from ledfx.api.find_openrgb import _describe_devices
-from ledfx.devices.openrgb import connect_to_server
-from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.devices.openrgb import WRITE_TIMEOUT_S, connect_to_server
+from ledfx.devices.output_supervisor import OutputLost, OutputNotReady
 from ledfx.openrgb_discovery import devices_of_server, find_openrgb_devices
+from ledfx.openrgb_identity import Wanted
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 # What the server does once it is asked for its first device.
@@ -158,13 +161,19 @@ class Server:
         self._answers_about = answers_about
         self._listener = socket.create_server(("127.0.0.1", 0))
         self.port: int = self._listener.getsockname()[1]
-        threading.Thread(target=self._serve, daemon=True).start()
+        threading.Thread(target=self._run, daemon=True).start()
 
     def stop(self) -> None:
         self._listener.close()
 
+    def _run(self) -> None:
+        # So a client ends that leaves without reading all it got.
+        with contextlib.suppress(ConnectionResetError):
+            self._serve()
+
     def _serve(self) -> None:
         connection, _ = self._listener.accept()
+        self.connection = connection
         with connection, connection.makefile("rb") as requests:
             while header := requests.read(16):
                 device, kind, size = struct.unpack("4xIII", header)
@@ -275,13 +284,32 @@ def test_a_server_that_answers_lists_its_devices(server: Server) -> None:
 def test_an_openrgb_device_connects_under_its_name_and_without_delay(
     server: Server,
 ) -> None:
-    output = connect_to_server("127.0.0.1", server.port, "pad", 0)
+    output = connect_to_server("127.0.0.1", server.port, "pad", Wanted(0, None, "", 0))
     sock = output.client.comms.sock
     assert sock is not None
     no_delay = sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY)
     output.close()
     assert no_delay
     assert server.client_names == [b"pad\0"]
+
+
+@pytest.mark.parametrize("server", [3], indirect=True)
+def test_a_changed_list_ends_the_output(server: Server) -> None:
+    """Before a frame goes to a number that another device can have now."""
+    output = connect_to_server("127.0.0.1", server.port, "pad", Wanted(0, None, "", 0))
+    frame = np.zeros((3, 3))
+    try:
+        for _ in range(3):
+            output.send(frame)
+        server.connection.sendall(packet(PacketType.DEVICE_LIST_UPDATED, b""))
+        sock = output.client.comms.sock
+        assert isinstance(sock, socket.socket)
+        assert select.select([sock], [], [], 5)[0]
+        with pytest.raises(OutputLost, match="listed its devices anew"):
+            output.send(frame)
+        assert sock.gettimeout() == WRITE_TIMEOUT_S
+    finally:
+        output.close()
 
 
 @pytest.fixture
@@ -348,7 +376,11 @@ def test_find_openrgb_gives_up(server_that: int) -> None:
 @pytest.mark.usefixtures("short_wait")
 @pytest.mark.parametrize("server_that", BREAK_OFFS, indirect=True)
 def test_an_openrgb_device_gives_up_and_is_retried(server_that: int) -> None:
-    error = error_of(lambda: connect_to_server("127.0.0.1", server_that, "pad", 0))
+    error = error_of(
+        lambda: connect_to_server(
+            "127.0.0.1", server_that, "pad", Wanted(0, None, "", 0)
+        )
+    )
     assert isinstance(error, OutputNotReady)
 
 
@@ -442,7 +474,11 @@ def test_the_connection_to_a_server_that_answers_wrongly_is_closed(
     break_off: BreakOff | None, answers_about: int | None
 ) -> None:
     server = Server(break_off=break_off, answers_about=answers_about)
-    error = error_of(lambda: connect_to_server("127.0.0.1", server.port, "pad", 0))
+    error = error_of(
+        lambda: connect_to_server(
+            "127.0.0.1", server.port, "pad", Wanted(0, None, "", 0)
+        )
+    )
     # The error keeps the client from being garbage-collected here.
     left = server.client_left.wait(10)
     server.stop()
@@ -474,5 +510,5 @@ def test_a_device_that_cannot_be_read_is_retried(
 ) -> None:
     server = server_with_a_name_that_is_not_utf8
     with pytest.raises(OutputNotReady, match="device 1"):
-        connect_to_server("127.0.0.1", server.port, "pad", 1)
+        connect_to_server("127.0.0.1", server.port, "pad", Wanted(1, None, "", 0))
     assert server.client_left.wait(10)

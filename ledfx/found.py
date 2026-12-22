@@ -617,6 +617,20 @@ class FoundList:
             and not self._ledfx.config_store.read_only
         )
 
+    def ids_beside(self, device_id: str) -> frozenset[str]:
+        """See KnownLights."""
+        assert_loop_thread(self._ledfx.loop)
+        own = self._ledfx.config_store.device_entry(device_id)
+        if own is None or own.hub_id is None:
+            return frozenset()
+        return frozenset(
+            entry.hardware_id
+            for entry in self._ledfx.config.devices
+            if entry.hub_id == own.hub_id
+            and entry.id != device_id
+            and entry.hardware_id is not None
+        )
+
     async def is_another_light(
         self, type_id: str, device_id: str, hardware_id: str, answers: str
     ) -> bool:

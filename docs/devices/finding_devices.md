@@ -73,6 +73,20 @@ A name such as `wled-kitchen.local` works as an address only if your computer kn
 such names. LedFx never looks one up by itself: a computer that doesn't know them asks
 its name server, which may be your internet provider's.
 
+## When OpenRGB numbers its devices anew
+
+OpenRGB numbers its devices in the order in which it finds them. When you plug one in or
+out, or start OpenRGB again, a device can have another number. LedFx knows a device by
+its name, its serial number and its place in the computer, and stays with it. While
+OpenRGB doesn't find the device, it is offline in LedFx. When you change the number by
+hand, LedFx takes the device that has this number then.
+
+A device that you added with an older LedFx is known from its next connection on, if its
+name and its number of LEDs fit one device in OpenRGB, or of several the one at its
+number. Else LedFx goes by its number, as before: change the number by hand, or remove the
+device and add it again. Two devices that OpenRGB describes in the same words, at the same
+place, can't be told apart: they go by their order.
+
 ## Turning it off
 
 The setting `find_devices` turns off the listening and the searches. So does the

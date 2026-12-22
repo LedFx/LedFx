@@ -107,6 +107,10 @@ class _LightsOf:
         found: FoundList = self._core.found
         return await found.is_another_light(type_id, device_id, hardware_id, answers)
 
+    def ids_beside(self, device_id: str) -> frozenset[str]:
+        found: FoundList = self._core.found
+        return found.ids_beside(device_id)
+
 
 class NoOtherLights:
     """KnownLights that knows none: what answers is the device's light."""
@@ -115,6 +119,9 @@ class NoOtherLights:
         self, type_id: str, device_id: str, hardware_id: str, answers: str
     ) -> bool:
         return False
+
+    def ids_beside(self, device_id: str) -> frozenset[str]:
+        return frozenset()
 
 
 def context_of_core(core: MagicMock) -> DeviceContext:

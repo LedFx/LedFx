@@ -2125,7 +2125,8 @@ class DeviceManager(RegistryLoader[Device]):
                 raise RefusedConfig(
                     f"Could not resolve {device_ip}", setting="ip_address"
                 ) from None
-            self.check_shared_address(device_type, checked, resolved_dest)
+            gone = await self._not_listed_by(hub)
+            self.check_shared_address(device_type, checked, resolved_dest, gone)
 
         # If WLED device, get all the necessary config from the device itself
         wled_matrix: MatrixShape | None = None
@@ -2240,6 +2241,17 @@ class DeviceManager(RegistryLoader[Device]):
         self._ledfx.events.fire_event(DeviceGeometryChangedEvent(device.id))
         return device
 
+    async def _not_listed_by(self, hub: HubEntry | None) -> frozenset[str]:
+        """The ids of the devices behind an OpenRGB server that it doesn't list now:
+        another device can have their numbers. The others get the numbers that they
+        have there now. None for any other hub, or without one."""
+        if hub is None or hub.type != "openrgb":
+            return frozenset()
+        # Here: that module needs this one.
+        from ledfx.behind_hubs import note_new_numbers
+
+        return await note_new_numbers(self._ledfx, hub)
+
     def _store_new_device(
         self,
         device: Device,
@@ -2342,11 +2354,14 @@ class DeviceManager(RegistryLoader[Device]):
         new_type: str,
         new_config: dict[str, object],
         resolved_dest: IPv4Address | None,
+        gone: frozenset[str] = frozenset(),
     ) -> None:
         """Raise ValueError if the new device may not share its address
         with a device already there, or being added there
-        (run_device_ip_tests)."""
+        (run_device_ip_tests). gone are the ids of those that don't count."""
         for existing_device in self.devices_at(new_config["ip_address"], resolved_dest):
+            if existing_device.id in gone:
+                continue
             self.run_device_ip_tests(new_type, new_config, existing_device)
 
     def devices_at(self, host: object, address: IPv4Address | None) -> list[Device]:

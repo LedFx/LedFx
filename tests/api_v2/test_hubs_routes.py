@@ -5,6 +5,7 @@ import asyncio
 import json
 import socket
 from collections.abc import AsyncIterator, Iterator
+from dataclasses import replace
 from datetime import UTC, datetime
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock
@@ -242,6 +243,91 @@ async def test_the_devices_of_a_server(
     keys = [d["key"] for d in await behind(v2_client, SERVER)]
     assert [keys[0], keys[2]] == [d["key"] for d in listed[1:]]
     assert len(set(keys)) == 3
+
+
+async def test_a_device_that_the_server_numbered_anew_is_still_the_same(
+    v2_client: Client, server_port: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fan = ServerDevice(0, "Fan", DeviceType.COOLER, 4, metadata=About("F1", "usb"))
+    lamp = ServerDevice(1, "Lamp", DeviceType.LIGHT, 1)
+    server = FakeOpenRGB("127.0.0.1", server_port, fan, lamp)
+    server.install(monkeypatch, openrgb_discovery)
+    listed = await behind(v2_client, SERVER)
+    board = core_of(v2_client).devices.get(BOARD)
+    assert board is not None
+    board.hardware_id = listed[0]["key"]
+    server.devices = [replace(lamp, id=0), replace(fan, id=1)]
+    listed = await behind(v2_client, SERVER)
+    assert [(d["name"], d["device_id"]) for d in listed] == [
+        ("Lamp", None),
+        ("Fan", BOARD),
+    ]
+
+
+async def test_what_got_the_old_number_of_another_can_be_added(
+    v2_client: Client, server: FakeOpenRGB
+) -> None:
+    """LedFx's own device follows first, though nothing uses it."""
+    listed = await behind(v2_client, SERVER)
+    board = core_of(v2_client).devices.get(BOARD)
+    assert board is not None
+    board.hardware_id = listed[0]["key"]
+    fan, lamp = server.devices
+    lamp = replace(lamp, id=0, name="Lamp")
+    server.devices = [lamp, replace(fan, id=1)]
+    listed = await behind(v2_client, SERVER)
+    assert [d["device_id"] for d in listed] == [None, BOARD]
+    assert board.config.openrgb_id == 0  # a GET changes nothing
+    device = await added(v2_client, as_json(listed[0]["add"]))
+    assert as_json(device["config"])["openrgb_id"] == 0
+    assert board.config.openrgb_id == 1
+
+
+async def test_what_got_the_number_of_one_that_is_gone_can_be_added(
+    v2_client: Client, server: FakeOpenRGB
+) -> None:
+    listed = await behind(v2_client, SERVER)
+    board = core_of(v2_client).devices.get(BOARD)
+    assert board is not None
+    board.hardware_id = listed[0]["key"]
+    server.devices = [replace(server.devices[1], id=0, name="Lamp")]
+    (lamp,) = await behind(v2_client, SERVER)
+    device = await added(v2_client, as_json(lamp["add"]))
+    numbers = [as_json(device["config"])["openrgb_id"], board.config.openrgb_id]
+    assert numbers == [0, 0]
+    # The number of one that is there stays taken.
+    board.hardware_id = None
+    response = await v2_client.post(
+        DEVICES, json=as_json(lamp["add"]) | {"config": {"name": "Twin"}}
+    )
+    problem = await expect_problem(response, 409, "conflict")
+    assert "Shares IP and OpenRGB ID" in problem["detail"]
+
+
+async def test_the_numbers_of_a_server_that_was_changed_meanwhile_are_not_taken(
+    v2_client: Client, server: FakeOpenRGB, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core = core_of(v2_client)
+    lamp = as_json((await behind(v2_client, SERVER))[1]["add"])
+    board = core.devices.get(BOARD)
+    assert board is not None
+    fan, other = server.devices
+    server.devices = [other, replace(fan, id=1, name=board.name)]
+    core.devices.get(BOARD).update_config({"pixel_count": fan.led_count})
+    before = (board.config.openrgb_id, board.hardware_id)
+    ask = behind_hubs.ask_for_devices
+
+    async def ask_while_it_changes(address: str, port: int) -> list[object]:
+        devices = await ask(address, port)
+        hubs = core.config.hubs
+        at = next(i for i, hub in enumerate(hubs) if hub.id == "hub_server0000")
+        hubs[at] = hubs[at].model_copy(update={"address": "127.0.0.9"})
+        return list(devices)
+
+    monkeypatch.setattr(behind_hubs, "ask_for_devices", ask_while_it_changes)
+    response = await v2_client.post(DEVICES, json=lamp)
+    await expect_problem(response, 409, "conflict")
+    assert (board.config.openrgb_id, board.hardware_id) == before
 
 
 async def test_a_device_behind_another_hub_is_none_of_this_one(

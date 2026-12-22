@@ -14,6 +14,7 @@ import pytest
 from ledfx.configuration.models import DevicePart
 from ledfx.configuration.store import ConfigStore
 from ledfx.devices.openrgb import OpenRGB, read_layout
+from ledfx.openrgb_identity import Wanted
 from tests.test_openrgb_lifecycle import FakeOpenRGBServer, openrgb_server
 from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.device_output import settle
@@ -80,7 +81,7 @@ def test_a_zone_without_leds_is_left_out() -> None:
     """A header that nothing is set up on. The next zone keeps its number."""
     server = openrgb_with([("D_LED1", 8), ("Not set up", 0), ("LED_C1", 1)])
     with openrgb_server(server):
-        layout = read_layout("127.0.0.1", 6742, "board", 0)
+        layout = read_layout("127.0.0.1", 6742, "board", Wanted(0, None, "", 0))
     assert layout.led_count == 9
     assert [(z.id, z.name, z.first_led, z.led_count) for z in layout.zones] == [
         (0, "D_LED1", 0, 8),
