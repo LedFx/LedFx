@@ -410,7 +410,7 @@
           },
           {
             "drop_pulse": {
-              "schema": "87d56f454ebf2dff2b1e8188a7d23b89049a86c7e259a57d4f071c9191505949",
+              "schema": "bf5305777616e1fdd3d2dd5eaae1443e066247caa1f8600090c561a6f1c55400",
               "id": "drop_pulse",
               "name": "Drop Pulse",
               "category": "Classic",

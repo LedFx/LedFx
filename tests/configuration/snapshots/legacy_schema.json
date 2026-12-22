@@ -3858,19 +3858,6 @@
       "title": "Drop Hit S",
       "description": "How long the drop's white shockwave lasts, in seconds",
       "default": 0.3
-     },
-     "build_style": {
-      "type": "string",
-      "enum": "<build_style>",
-      "title": "Build Style",
-      "description": "What plays before a drop. fill: dark, then light filling in from both ends",
-      "default": "<build_style>"
-     },
-     "fast_flashes": {
-      "type": "boolean",
-      "title": "Fast Flashes",
-      "description": "WARNING: turns off the limit that aims for at most three large flashes a second. Fast flashing can trigger seizures in people with photosensitive epilepsy. The limit lowers that risk, but is no guarantee",
-      "default": false
      }
     }
    },

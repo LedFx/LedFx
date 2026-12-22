@@ -10607,16 +10607,6 @@
             "title": "Brightness",
             "type": "number"
           },
-          "build_style": {
-            "default": "fill",
-            "description": "What plays before a drop. fill: dark, then light filling in from both ends",
-            "examples": [
-              "fill"
-            ],
-            "maxLength": 8192,
-            "title": "Build Style",
-            "type": "string"
-          },
           "diag": {
             "default": false,
             "description": "Enable diagnostic logging",
@@ -10631,30 +10621,11 @@
             "title": "Drop Hit S",
             "type": "number"
           },
-          "fast_flashes": {
-            "default": false,
-            "description": "WARNING: turns off the limit that aims for at most three large flashes a second. Fast flashing can trigger seizures in people with photosensitive epilepsy. The limit lowers that risk, but is no guarantee",
-            "title": "Fast Flashes",
-            "type": "boolean"
-          },
           "flip": {
             "default": false,
             "description": "Flip the effect",
             "title": "Flip",
             "type": "boolean"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "mirror": {
             "default": false,
