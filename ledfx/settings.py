@@ -33,7 +33,7 @@ from ledfx.errors import Invalid, LedFxError
 from ledfx.events import BaseConfigUpdateEvent, Resource, ResourceChangedEvent
 from ledfx.left_out_secrets import (
     SecretsToEnter,
-    keep_followed_bridges,
+    keep_known_bridges,
     leave_out_secrets,
     put_back_secrets,
 )
@@ -316,7 +316,7 @@ class Settings:
         to_enter = put_back_secrets(
             migrated, LedFxConfig() if take_access_settings else own
         )
-        keep_followed_bridges(migrated, own)
+        keep_known_bridges(migrated, own)
         config = lenient_validate(
             LedFxConfig, migrated, "import", self._ledfx.config_store.quarantine
         )

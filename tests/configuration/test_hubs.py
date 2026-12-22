@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from ledfx.configuration.hubs import all_settings
-from ledfx.configuration.models import DeviceEntry, LedFxConfig
+from ledfx.configuration.models import DeviceEntry, HubEntry, LedFxConfig
 from ledfx.configuration.store import ConfigStore
 
 HUE = {
@@ -109,10 +109,20 @@ def test_a_hub_with_its_only_device_at_another_address_forgets_its_bridge(
     """Another bridge can be there."""
     add(store, "a", "hue", **HUE)
     hub = store.data.hubs[0]
-    hub.bridge_id, hub.certificate, hub.found_at = "0" * 16, "a" * 64, hub.address
+    hub.bridge_id, hub.certificate = "0" * 16, "a" * 64
     store.store_device_settings("a", {**HUE, "ip_address": "10.0.0.9"})
     (hub,) = store.data.hubs
-    assert (hub.bridge_id, hub.certificate, hub.found_at) == (None, None, None)
+    assert (hub.bridge_id, hub.certificate) == (None, None)
+
+
+def test_a_hub_with_a_new_login_can_be_another_bridge(store: ConfigStore) -> None:
+    """Somebody has entered it: LedFx learns whose it is."""
+    add(store, "a", "hue", **HUE)
+    hub = store.data.hubs[0]
+    hub.bridge_id, hub.certificate = "0" * 16, "a" * 64
+    store.store_device_settings("a", {**HUE, "username": "n3w"})
+    (hub,) = store.data.hubs
+    assert (hub.bridge_id, hub.certificate) == (None, None)
 
 
 def test_a_hub_goes_only_without_a_device(store: ConfigStore) -> None:
@@ -160,6 +170,14 @@ def test_a_hub_is_none_for_a_device_of_another_type(store: ConfigStore) -> None:
     bridge, server = store.data.devices
     server.hub_id = bridge.hub_id
     assert settings_of(store, "b") is None
+
+
+def test_a_hub_of_a_development_version_is_read() -> None:
+    hub = {"id": "hub_1", "type": "hue", "name": "Bridge", "port": 443}
+    stored = {**hub, "address": "192.0.2.4", "found_at": "192.0.2.4"}
+    entry = HubEntry.model_validate(stored)
+    assert entry.address == "192.0.2.4"
+    assert "found_at" not in entry.model_dump()
 
 
 def test_no_login_is_in_the_text_of_an_entry(store: ConfigStore) -> None:

@@ -29,7 +29,7 @@ from ledfx.names import first_free_name
 HUE_BRIDGE_PORT = 443
 
 # What a hub has of the bridge at its address, whatever the login is.
-KNOWN_BRIDGE = {"bridge_id", "certificate", "found_at"}
+KNOWN_BRIDGE = {"bridge_id", "certificate"}
 
 HUB_NAMES: Mapping[HubType, str] = {
     "hue": "Philips Hue bridge",
@@ -101,6 +101,21 @@ def drop_if_unused(config: LedFxConfig, hub_id: str | None) -> None:
     config.hubs = [hub for hub in config.hubs if hub.id != hub_id]
 
 
+def hub_with_same(
+    config: LedFxConfig, hub_type: str, settings: Mapping[str, object]
+) -> HubEntry | None:
+    """The hub that has the address and login of these settings of a device."""
+    from_hub = {
+        name: value
+        for name, value in settings.items()
+        if name in HUB_SETTINGS.get(hub_type, ()) and value is not None
+    }
+    for hub in config.hubs:
+        if hub.type == hub_type and _settings_from(hub) == from_hub:
+            return hub
+    return None
+
+
 def _hub_with(
     config: LedFxConfig,
     hub_type: HubType,
@@ -111,29 +126,24 @@ def _hub_with(
 ) -> HubEntry:
     """The hub with these settings, made when there is none. before is the one that
     the device had. When it is alone there, that one changes, and keeps its id and
-    the name that people gave it."""
+    the name that people gave it. Which bridge accepts another login, LedFx has to
+    learn first."""
     from_hub = {
         name: value
         for name, value in settings.items()
         if name in HUB_SETTINGS[hub_type] and value is not None
     }
-    for hub in config.hubs:
-        if hub.type == hub_type and _settings_from(hub) == from_hub:
-            return hub
+    same = hub_with_same(config, hub_type, settings)
+    if same is not None:
+        return same
     login = {
         name: value for name, value in from_hub.items() if name in HubLogin.model_fields
     }
     address, port = from_hub["ip_address"], from_hub.get("port", HUE_BRIDGE_PORT)
-    # At an address that LedFx found itself, only the known bridge can have given a
-    # new login. Anywhere else it can be another bridge by now.
-    known: dict[str, object] = {}
-    if before is not None and before.was_followed and before.address == address:
-        known = before.model_dump(include=KNOWN_BRIDGE)
     keeps_hub = before is not None and is_alone
     names = {hub.id: hub.name for hub in config.hubs}
     hub = HubEntry.model_validate(
         {
-            **known,
             "id": before.id if keeps_hub else new_id(IdKind.HUB, taken=names),
             "type": hub_type,
             "name": before.name

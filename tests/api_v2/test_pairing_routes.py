@@ -13,7 +13,7 @@ from ledfx import pairing as pairing_module
 from ledfx.configuration.models import HubLogin
 from ledfx.derived_changes import DerivedChanges
 from ledfx.devices.hue import HueDevice, HueZoneLease
-from ledfx.hue_bridge import BridgeIdentity, HubTrouble
+from ledfx.hue_bridge import ANOTHER_BRIDGE, BridgeIdentity, HubTrouble
 from ledfx.trouble import TroubleCode
 from tests.api_v2.test_hubs_routes import Json, device, own_virtual
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
@@ -165,7 +165,7 @@ async def test_a_new_bridge_becomes_a_hub_once_its_button_is_pressed(
     assert done["result"] == {"hub_id": hub.id, "device_id": None}
     assert (hub.name, hub.address, hub.login) == ("Upstairs (2)", NEW, NEW_LOGIN)
     core.config_store.request_save.assert_called()
-    assert (hub.bridge_id, hub.was_followed) == ("001788fffe000000", True)
+    assert (hub.bridge_id, hub.certificate) == ("001788fffe000000", "b" * 64)
     assert logins(core) == {(OLD, "me", "00", "0ld")}
     shown = await (await v2_client.get(f"/api/v2/hubs/{hub.id}")).json()
     assert (shown["online"], shown["device_ids"]) == (True, [])
@@ -296,6 +296,28 @@ async def test_another_bridge_can_take_the_place_of_a_hubs(
     hub = core.config.hubs[0]
     assert (hub.bridge_id, hub.certificate) == ("001788fffe000000", "b" * 64)
     assert hue_device(core, LOUNGE)._failed_leases == []
+    assert hue_device(core, LOUNGE)._certificate() == "b" * 64
+    assert network.got_login == []
+
+
+async def test_a_bridge_that_was_reset_is_paired_again_with_its_devices(
+    v2_client: Client, network: Buttons
+) -> None:
+    """It has a new certificate. Nobody has to delete anything."""
+    core = core_of(v2_client)
+    before = await (await v2_client.get(f"/api/v2/hubs/{HUB}")).json()
+    network.bridges[OLD].certificate = "b" * 64
+    await core.hubs.check_all()
+    shown = await (await v2_client.get(f"/api/v2/hubs/{HUB}")).json()
+    assert (shown["needs_pairing"], shown["trouble"]["reason"]) == (
+        True,
+        ANOTHER_BRIDGE,
+    )
+    network.pressed.add(OLD)
+    await ended(v2_client, await started(v2_client, AGAIN))
+    after = await (await v2_client.get(f"/api/v2/hubs/{HUB}")).json()
+    assert after == {**before, "online": True}
+    assert len(after["device_ids"]) == 2
     assert hue_device(core, LOUNGE)._certificate() == "b" * 64
     assert network.got_login == []
 

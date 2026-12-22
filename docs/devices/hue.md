@@ -57,7 +57,11 @@ again. After you add, remove or move lights in the Hue app, restart LedFx.
 
 ## Pairing again
 
-If the bridge forgets LedFx, for example after a bridge reset or after
-removing LedFx from the Hue app, LedFx pairs again the next time it
-starts. Press the link button on the bridge, then restart LedFx within
-30 seconds.
+If the bridge forgets LedFx, for example after removing LedFx from the Hue
+app, LedFx pairs again the next time it starts. Press the link button on the
+bridge, then restart LedFx within 30 seconds.
+
+LedFx uses its login only with the bridge that made it. After the bridge was
+replaced, or when it has a new certificate, delete the device and add it again,
+or give it a new login of that bridge; a client of API v2 can pair again and keep
+the device.

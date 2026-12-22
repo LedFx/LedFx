@@ -92,7 +92,6 @@ def test_a_file_does_not_say_which_bridge_the_stored_login_follows() -> None:
     own = {
         "bridge_id": "001788fffeaabbcc",
         "certificate": "a" * 64,
-        "found_at": HUB["address"],
     }
     file = exported(a_config())
     the_hub_of(file).update(bridge_id="001788fffe000000", certificate="b" * 64)

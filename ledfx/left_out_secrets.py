@@ -158,13 +158,14 @@ def put_back_secrets(
     return to_enter
 
 
-def keep_followed_bridges(config: dict[str, object], stored: LedFxConfig) -> None:
-    """At an address that LedFx found itself, a hub of an imported config, in place,
-    is the same bridge as before: v1's export doesn't say which one that is."""
+def keep_known_bridges(config: dict[str, object], stored: LedFxConfig) -> None:
+    """A hub of an imported config, in place, that has the address and login of one of
+    LedFx's is behind the same bridge: v1's export doesn't say which one that is. A
+    hub with another login, or with a bridge of its own in the file, is left alone."""
     for own in stored.hubs:
-        if own.was_followed:
+        if own.certificate is not None:
             for hub in _hubs(config):
-                if (hub["type"], hub.get("address")) == (own.type, own.address):
+                if hub.get("certificate") is None and _is_same_login(hub, own):
                     hub.update(own.model_dump(include=KNOWN_BRIDGE))
 
 
@@ -191,10 +192,9 @@ def _put_back_logins(
             hub["login"] = None
             if own is not None and own.login is not None:
                 hub["login"] = own.login.model_dump()
-                # The bridge that the login may follow to another address.
+                # The bridge that the login is for.
                 hub["bridge_id"] = own.bridge_id
                 hub["certificate"] = own.certificate
-                hub["found_at"] = own.found_at
         has = _login_settings(hub)
         missing = tuple(name for name in left_out if name not in has)
         if missing:
@@ -240,6 +240,17 @@ def _hubs(config: Mapping[str, object]) -> list[RawEntry]:
         and isinstance(hub.get("id"), str)
         and isinstance(hub.get("type"), str)
     ]
+
+
+def _is_same_login(hub: RawEntry, own: HubEntry) -> bool:
+    """Whether hub has the address and login of own."""
+    login = hub.get("login")
+    if not isinstance(login, dict) or own.login is None:
+        return False
+    is_same_place = (hub["type"], hub.get("address")) == (own.type, own.address)
+    return is_same_place and all(
+        login.get(name) == value for name, value in own.login.model_dump().items()
+    )
 
 
 def _login_settings(hub: RawEntry) -> list[str]:

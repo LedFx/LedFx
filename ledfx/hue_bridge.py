@@ -25,6 +25,11 @@ from ledfx.trouble import TroubleCode
 
 # Seconds for one question, with its connection.
 TIMEOUT_S = 5.0
+# On a hub, and on the devices behind it.
+ANOTHER_BRIDGE = (
+    "This is another bridge than before, or it was reset: "
+    "press its button to pair again"
+)
 _BRIDGE_ID = re.compile(r"[0-9a-f]{16}")
 # The answer that is read has some hundred bytes.
 _MOST_BYTES = 64 * 1024

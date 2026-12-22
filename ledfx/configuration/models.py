@@ -756,21 +756,20 @@ class HubEntry(HoldsSecrets):
     port: int = Field(ge=1, le=65535, frozen=True)
     # Not in the entry's text, which goes to the log.
     login: HubLogin | None = Field(None, repr=False, frozen=True)
-    # Of the Hue bridge that has accepted the login: its id, and the SHA-256 of
-    # its certificate. At another address, only the bridge with both gets the login.
+    # Of the Hue bridge that has made or accepted the login: its id, and the SHA-256
+    # of its certificate. Only the bridge with both gets requests from now on.
     bridge_id: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
     certificate: str | None = Field(
         None, pattern="^[0-9a-f]{64}$", json_schema_extra={X_OMIT_DEFAULT: True}
     )
-    # The address where LedFx found the bridge itself, by an announcement that
-    # anybody can make, or where it paired with it or looked for it when a client
-    # asked. While it is the hub's, every request there is only for the one with the
-    # certificate.
-    found_at: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
 
-    @property
-    def was_followed(self) -> bool:
-        return self.found_at == self.address
+    @model_validator(mode="before")
+    @classmethod
+    def _without_found_at(cls, data: object) -> object:
+        """Development versions of 3.0.0 stored where LedFx had found a bridge."""
+        if isinstance(data, dict):
+            return {name: value for name, value in data.items() if name != "found_at"}
+        return data
 
 
 class DeviceEntry(HoldsSecrets):
