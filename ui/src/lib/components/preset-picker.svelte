@@ -9,6 +9,7 @@
 	import { colorsOf } from '$lib/schema/look';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { tellSwitchedOff } from '$lib/switched-off';
 	import { isSameName } from '$lib/text';
 	import IconButton from './icon-button.svelte';
 	import LookPicture from './look-picture.svelte';
@@ -60,7 +61,7 @@
 	async function apply(preset: Preset) {
 		starting = preset;
 		await attempt(m.shared_not_started({ name: preset.name }), async () => {
-			await ledfx.api.applyPreset(light, type, preset.id);
+			tellSwitchedOff(ledfx, await ledfx.api.applyPreset(light, type, preset.id));
 			remember(preset);
 			onapplied();
 		});

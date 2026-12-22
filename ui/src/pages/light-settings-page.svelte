@@ -30,7 +30,7 @@
 	);
 	const isCopied = $derived(light?.config.mapping === 'copy');
 
-	const save = (config: Settings) => ledfx.api.updateVirtual(id, { config });
+	const save = async (config: Settings) => void (await ledfx.api.updateVirtual(id, { config }));
 </script>
 
 {#if light}

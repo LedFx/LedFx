@@ -1,7 +1,7 @@
 import { m } from '$lib/paraglide/messages.js';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
-import type { Effect, PresetId, VirtualId } from '../types';
+import type { Effect, PresetId, SwitchedOff, VirtualId } from '../types';
 
 /** The settings of an effect under a name. Built in: LedFx's own, which can't be changed. */
 export type Preset = Omit<components['schemas']['Preset'], 'id' | 'effect'> & {
@@ -29,14 +29,19 @@ export async function getPresets(type: string): Promise<Preset[]> {
 	];
 }
 
-/** Starts an effect with the settings of a preset. */
-export async function applyPreset(light: VirtualId, type: string, id: PresetId): Promise<void> {
-	await answer(
+/** Starts an effect with the settings of a preset. Gives the lights that went off by it. */
+export async function applyPreset(
+	light: VirtualId,
+	type: string,
+	id: PresetId
+): Promise<SwitchedOff[]> {
+	const { switched_off } = await answer(
 		v2.POST('/api/v2/virtuals/{virtual_id}/apply-preset', {
 			...on(light),
 			body: { type, preset_id: id }
 		})
 	);
+	return switched_off as SwitchedOff[];
 }
 
 /**

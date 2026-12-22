@@ -120,7 +120,9 @@ test('says which lights a scene missed, and what goes when it is removed', async
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 
 	const not_set = [{ virtual_id: DESK, reason: 'Its effect is gone.' }];
-	await page.route('**/activate', (route) => route.fulfill({ json: { not_set } }));
+	await page.route('**/activate', (route) =>
+		route.fulfill({ json: { not_set, switched_off: [] } })
+	);
 	await late.click();
 	await expect(page.getByText('Late started, but not everywhere')).toBeVisible();
 	await expect(page.getByText('Desk: Its effect is gone.')).toBeVisible();

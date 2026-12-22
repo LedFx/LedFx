@@ -3,6 +3,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { tookOver } from '$lib/switched-off';
 	import LightPreview from './light-preview.svelte';
 	import LightSwitch from './light-switch.svelte';
 
@@ -12,6 +13,7 @@
 	const effectName = $derived(
 		light.effect ? ledfx.effectName(light.effect.type) : m.light_card_no_effect()
 	);
+	const other = $derived(tookOver(light, ledfx.virtuals));
 	const offline = $derived(ledfx.devicesOf(light).filter((device) => !device.online));
 </script>
 
@@ -35,6 +37,8 @@
 					<span class="text-destructive">
 						{m.light_card_offline({ count: offline.length })}
 					</span>
+				{:else if other}
+					{m.light_card_taken_over({ name: other.name })}
 				{:else}
 					{effectName}
 				{/if}

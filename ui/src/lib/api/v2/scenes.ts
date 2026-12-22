@@ -1,6 +1,6 @@
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
-import type { Effect, SceneId, VirtualId } from '../types';
+import type { Effect, SceneId, SwitchedOff, VirtualId } from '../types';
 
 /** What a scene does with a light. */
 export type SceneEntry = { virtual_id: VirtualId } & (
@@ -18,6 +18,14 @@ export type Scene = Omit<components['schemas']['Scene'], 'id' | 'virtuals'> & {
 export type NotSet = Omit<components['schemas']['VirtualNotSet'], 'virtual_id'> & {
 	virtual_id: VirtualId;
 };
+
+/** What came of starting something on several lights. */
+export interface Started {
+	/** Didn't get theirs. The others did. */
+	missed: NotSet[];
+	/** Went off for those that did. */
+	switchedOff: SwitchedOff[];
+}
 
 const at = (id: SceneId) => ({ params: { path: { scene_id: id } } });
 
@@ -41,10 +49,11 @@ export async function retakeScene(id: SceneId, name: string, lights: VirtualId[]
 	await answer(v2.POST('/api/v2/scenes/{scene_id}/snapshot', { ...at(id), body }));
 }
 
-/** Gives the lights that didn't get theirs. The others did. */
-export async function startScene(id: SceneId): Promise<NotSet[]> {
-	const { not_set } = await answer(v2.POST('/api/v2/scenes/{scene_id}/activate', at(id)));
-	return not_set as NotSet[];
+export async function startScene(id: SceneId): Promise<Started> {
+	const { not_set, switched_off } = await answer(
+		v2.POST('/api/v2/scenes/{scene_id}/activate', at(id))
+	);
+	return { missed: not_set as NotSet[], switchedOff: switched_off as SwitchedOff[] };
 }
 
 export async function renameScene(id: SceneId, name: string): Promise<void> {

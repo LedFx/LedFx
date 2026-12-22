@@ -3,6 +3,7 @@
 	import type { Virtual } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { tellSwitchedOff } from '$lib/switched-off';
 	import QuickSwitch from './quick-switch.svelte';
 
 	let { light, class: className }: { light: Virtual; class?: string } = $props();
@@ -17,7 +18,7 @@
 <QuickSwitch
 	name={light.name}
 	isOn={light.active}
-	turn={(on) => ledfx.api.turn(light.id, on)}
+	turn={async (on) => tellSwitchedOff(ledfx, await ledfx.api.turn(light.id, on))}
 	disabled={!canTurnOn}
 	title={canTurnOn ? undefined : m.light_switch_no_effect()}
 	class={className}
