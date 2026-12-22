@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from zeroconf.asyncio import AsyncServiceInfo
 
-from ledfx.mdns_manager import address_of_service, name_of_service, search_network
+from ledfx.mdns import Mdns, address_of_service, name_of_service
 
 BROKER_SERVICE = "_mqtt._tcp.local."
 HOME_ASSISTANT_SERVICE = "_home-assistant._tcp.local."
@@ -45,7 +45,7 @@ class FoundHomeAssistant:
 
 
 async def find_mqtt(
-    found: list[FoundBroker | FoundHomeAssistant], seconds: float
+    mdns: Mdns, found: list[FoundBroker | FoundHomeAssistant], seconds: float
 ) -> None:
     """Search for this many seconds, and append each broker and each Home
     Assistant to found as soon as it has answered. Raises Unavailable when the
@@ -74,8 +74,8 @@ async def find_mqtt(
     # return_exceptions: both have ended, and closed their sockets, when this
     # does, also when one of them fails or this is cancelled.
     for error in await asyncio.gather(
-        search_network(BROKER_SERVICE, seconds, report_broker),
-        search_network(HOME_ASSISTANT_SERVICE, seconds, report_home_assistant),
+        mdns.search(BROKER_SERVICE, seconds, report_broker),
+        mdns.search(HOME_ASSISTANT_SERVICE, seconds, report_home_assistant),
         return_exceptions=True,
     ):
         if error is not None:

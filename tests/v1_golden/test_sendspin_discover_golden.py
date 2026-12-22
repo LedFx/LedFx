@@ -8,7 +8,6 @@ from ipaddress import IPv4Address, IPv6Address
 
 import pytest
 
-from ledfx import mdns_manager
 from ledfx.api import sendspin_discover
 from ledfx.api.sendspin_discover import SendspinDiscoverEndpoint
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -75,13 +74,13 @@ async def test_v1_sendspin_discover_is_unchanged(
 ) -> None:
     services, steps = SCENARIOS[name]
     mdns = FakeMdns(*services)
-    mdns.install(monkeypatch, mdns_manager)
+    mdns.install(monkeypatch)
     if name == "no_network":
 
         def no_network() -> None:
             raise OSError(101, "Network is unreachable")
 
-        monkeypatch.setattr(mdns_manager, "AsyncZeroconf", no_network)
+        monkeypatch.setattr("ledfx.mdns.AsyncZeroconf", no_network)
     monkeypatch.setattr(
         sendspin_discover, "_sendspin_available", lambda: name != "unavailable"
     )

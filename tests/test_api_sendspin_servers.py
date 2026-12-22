@@ -11,6 +11,7 @@ from ledfx.api.sendspin_discover import SendspinDiscoverEndpoint
 from ledfx.api.sendspin_server import SendspinServerEndpoint
 from ledfx.api.sendspin_servers import SendspinServersEndpoint
 from ledfx.configuration.models import SendspinServerConfig
+from ledfx.mdns import Mdns
 from ledfx.sendspin.discovery import FoundSendspinServer
 from ledfx.sendspin_servers import SendspinServers
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -26,6 +27,7 @@ class MockLedFx:
         self.config_dir = "/tmp/test_sendspin"
         self.audio_service = fake.audio_service
         self.sendspin_servers = fake.sendspin_servers
+        self.mdns = Mdns([])
 
 
 # ---------------------------------------------------------------------------
@@ -476,7 +478,7 @@ class TestGetSendspinDiscover:
     async def test_it_searches_for_as_long_as_asked(self, search: AsyncMock, _):
         await self.client.get("/api/sendspin/discover?timeout=5.5")
         await self.client.get("/api/sendspin/discover")
-        assert [call.args[2] for call in search.await_args_list] == [5.5, 3.0]
+        assert [call.args[3] for call in search.await_args_list] == [5.5, 3.0]
 
     @patch("ledfx.api.sendspin_discover._sendspin_available", return_value=True)
     async def test_a_server_added_during_the_search_is_configured(
@@ -485,7 +487,10 @@ class TestGetSendspinDiscover:
         url = "ws://192.0.2.7:8927/sendspin"
 
         async def find_then_add(
-            servers: SendspinServers, found: list[FoundSendspinServer], seconds: float
+            mdns: Mdns,
+            servers: SendspinServers,
+            found: list[FoundSendspinServer],
+            seconds: float,
         ) -> None:
             found.append(FoundSendspinServer("Kitchen", "192.0.2.7", 8927, url, None))
             servers.add("Kitchen", url)
@@ -508,7 +513,10 @@ class TestGetSendspinDiscover:
         )
 
         async def find(
-            servers: SendspinServers, found: list[FoundSendspinServer], seconds: float
+            mdns: Mdns,
+            servers: SendspinServers,
+            found: list[FoundSendspinServer],
+            seconds: float,
         ) -> None:
             found.append(
                 FoundSendspinServer("Kitchen", "192.0.2.7", 8927, url, "kitchen")

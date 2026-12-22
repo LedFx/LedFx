@@ -8,8 +8,8 @@ from ipaddress import IPv4Address
 import pytest
 from zeroconf.asyncio import AsyncServiceInfo
 
-from ledfx import mdns_manager, mqtt_discovery
 from ledfx.errors import Unavailable
+from ledfx.mdns import Mdns
 from ledfx.mqtt_discovery import (
     BROKER_SERVICE,
     HOME_ASSISTANT_SERVICE,
@@ -19,6 +19,7 @@ from ledfx.mqtt_discovery import (
 )
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns
 
+MDNS = Mdns([BROKER_SERVICE, HOME_ASSISTANT_SERVICE])
 BROKER = Advertised(
     f"Mosquitto on nas.{BROKER_SERVICE}",
     "nas.local.",
@@ -46,9 +47,9 @@ async def search(
     monkeypatch: pytest.MonkeyPatch, *services: Advertised
 ) -> list[FoundBroker | FoundHomeAssistant]:
     mdns = FakeMdns(*services)
-    mdns.install(monkeypatch, mdns_manager)
+    mdns.install(monkeypatch)
     found: list[FoundBroker | FoundHomeAssistant] = []
-    await find_mqtt(found, seconds=0.05)
+    await find_mqtt(MDNS, found, seconds=0.05)
     assert (mdns.open_browsers, mdns.open_zeroconfs) == (0, 0)
     return sorted(found, key=lambda one: one.address)
 
@@ -100,9 +101,9 @@ async def test_it_says_when_the_network_can_not_be_searched(
     def no_network() -> None:
         raise OSError(101, "Network is unreachable")
 
-    monkeypatch.setattr(mdns_manager, "AsyncZeroconf", no_network)
+    monkeypatch.setattr("ledfx.mdns.AsyncZeroconf", no_network)
     with pytest.raises(Unavailable, match="Network is unreachable"):
-        await find_mqtt([], seconds=0.05)
+        await find_mqtt(MDNS, [], seconds=0.05)
 
 
 async def test_it_ends_once_both_searches_have(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -119,9 +120,9 @@ async def test_it_ends_once_both_searches_have(monkeypatch: pytest.MonkeyPatch) 
         await asyncio.sleep(0.01)
         ended.append(service_type)
 
-    monkeypatch.setattr(mqtt_discovery, "search_network", search_one)
+    monkeypatch.setattr(MDNS, "search", search_one)
     with pytest.raises(Unavailable, match="no network"):
-        await find_mqtt([], seconds=0.05)
+        await find_mqtt(MDNS, [], seconds=0.05)
     assert ended == [HOME_ASSISTANT_SERVICE]
 
 
@@ -144,8 +145,8 @@ async def test_a_cancelled_search_ends_once_both_have_closed(
             await asyncio.sleep(0.01 if service_type == HOME_ASSISTANT_SERVICE else 0)
             closed.append(service_type)
 
-    monkeypatch.setattr(mqtt_discovery, "search_network", search_one)
-    search = asyncio.create_task(find_mqtt([], seconds=5))
+    monkeypatch.setattr(MDNS, "search", search_one)
+    search = asyncio.create_task(find_mqtt(MDNS, [], seconds=5))
     await started.wait()
     await asyncio.sleep(0)
     search.cancel()

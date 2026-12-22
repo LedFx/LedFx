@@ -1,6 +1,5 @@
 """Regressions for device lifecycle and render-loop fixes."""
 
-import asyncio
 import json
 import logging
 import socket
@@ -11,7 +10,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import numpy as np
 import pytest
 
-from ledfx import mdns_manager
 from ledfx.api.device import DeviceEndpoint
 from ledfx.devices import Device, DeviceManager
 from ledfx.devices.artnet import ArtNetDevice
@@ -21,8 +19,8 @@ from ledfx.devices.osc import OSCServerDevice
 from ledfx.devices.rpi_ws281x import RPI_WS281X
 from ledfx.devices.wled import WLEDDevice
 from ledfx.effects.fire import Fire
-from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.virtuals import Virtual
+from ledfx.wled_discovery import WLEDDiscovery
 from tests.native_sender_helpers import RecordingWLED, sender_that_receives
 from tests.test_utilities.device_context import context_of_core, device_context
 from tests.test_utilities.device_output import settle
@@ -302,25 +300,23 @@ async def test_rejected_update_keeps_the_resolved_address() -> None:
 async def test_mdns_skips_unresolved_services(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    core = MagicMock()
+    core = fake_ledfx()
     core.devices.add_new_device = AsyncMock()
     shy = Advertised("shy._wled._tcp.local.", server=None)
-    FakeMdns(shy).install(monkeypatch, mdns_manager)
-    async with mdns_manager.AsyncZeroconf() as zeroconf:
-        await ZeroConfRunner(core).add_wled_device(zeroconf, shy.name)
+    FakeMdns(shy).install(monkeypatch)
+    await WLEDDiscovery(core).add_wled_device(shy.name)
     core.devices.add_new_device.assert_not_called()
 
 
 async def test_mdns_keeps_a_service_known_only_by_hostname(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    core = MagicMock()
+    core = fake_ledfx()
     core.devices.add_new_device = AsyncMock()
     # SRV answered, address records timed out: the hostname still resolves.
     kitchen = Advertised("kitchen._wled._tcp.local.", server="wled-kitchen.local.")
-    FakeMdns(kitchen).install(monkeypatch, mdns_manager)
-    async with mdns_manager.AsyncZeroconf() as zeroconf:
-        await ZeroConfRunner(core).add_wled_device(zeroconf, kitchen.name)
+    FakeMdns(kitchen).install(monkeypatch)
+    await WLEDDiscovery(core).add_wled_device(kitchen.name)
     core.devices.add_new_device.assert_awaited_once_with(
         "wled", {"ip_address": "wled-kitchen.local"}
     )
@@ -330,14 +326,13 @@ async def test_mdns_adds_a_wled_with_a_space_in_its_host_name_by_its_address(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """WLED lets a user save one (wled/WLED#5999)."""
-    core = MagicMock()
+    core = fake_ledfx()
     core.devices.add_new_device = AsyncMock()
     lamp = Advertised(
         "lamp._wled._tcp.local.", "lamp .local.", IPv4Address("127.0.0.4")
     )
-    FakeMdns(lamp).install(monkeypatch, mdns_manager)
-    async with mdns_manager.AsyncZeroconf() as zeroconf:
-        await ZeroConfRunner(core).add_wled_device(zeroconf, lamp.name)
+    FakeMdns(lamp).install(monkeypatch)
+    await WLEDDiscovery(core).add_wled_device(lamp.name)
     core.devices.add_new_device.assert_awaited_once_with(
         "wled", {"ip_address": "127.0.0.4"}
     )
@@ -347,75 +342,18 @@ async def test_mdns_adds_a_wled_with_a_space_in_its_host_name_by_its_address(
 async def test_mdns_does_not_report_a_device_it_already_has(
     caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    core = MagicMock()
+    core = fake_ledfx()
     core.devices.add_new_device = AsyncMock(
         side_effect=ValueError("A device already uses wled-kitchen.local")
     )
     kitchen = Advertised("kitchen._wled._tcp.local.", server="wled-kitchen.local.")
-    FakeMdns(kitchen).install(monkeypatch, mdns_manager)
-    with caplog.at_level(logging.DEBUG, logger="ledfx.mdns_manager"):
-        async with mdns_manager.AsyncZeroconf() as zeroconf:
-            await ZeroConfRunner(core).add_wled_device(zeroconf, kitchen.name)
+    FakeMdns(kitchen).install(monkeypatch)
+    with caplog.at_level(logging.DEBUG, logger="ledfx.wled_discovery"):
+        await WLEDDiscovery(core).add_wled_device(kitchen.name)
     assert [record.levelno for record in caplog.records] == [
         logging.INFO,  # found
         logging.DEBUG,  # and not added
     ]
-
-
-async def test_mdns_rescan_closes_the_previous_zeroconf() -> None:
-    runner = ZeroConfRunner(MagicMock())
-    with (
-        patch("ledfx.mdns_manager.AsyncZeroconf") as zeroconf,
-        patch("ledfx.mdns_manager.AsyncServiceBrowser") as browser,
-    ):
-        first_zc, second_zc = MagicMock(), MagicMock()
-        first_browser, second_browser = MagicMock(), MagicMock()
-        for mock in (first_zc, second_zc):
-            mock.async_close = AsyncMock()
-        for mock in (first_browser, second_browser):
-            mock.async_cancel = AsyncMock()
-        zeroconf.side_effect = [first_zc, second_zc]
-        browser.side_effect = [first_browser, second_browser]
-        await runner.discover_wled_devices()
-        await runner.discover_wled_devices()
-    first_browser.async_cancel.assert_awaited_once()
-    first_zc.async_close.assert_awaited_once()
-    second_zc.async_close.assert_not_awaited()
-    assert runner.aiozc is second_zc
-
-
-async def test_mdns_rescan_close_survives_cancellation() -> None:
-    runner = ZeroConfRunner(MagicMock())
-    old_zc = MagicMock(async_close=AsyncMock())
-    cancelling = asyncio.Event()
-    release = asyncio.Event()
-
-    async def slow_cancel() -> None:
-        cancelling.set()
-        await release.wait()
-
-    runner.aiozc = old_zc
-    runner.aiobrowser = MagicMock(async_cancel=slow_cancel)
-    with (
-        patch("ledfx.mdns_manager.AsyncZeroconf"),
-        patch("ledfx.mdns_manager.AsyncServiceBrowser"),
-    ):
-        scan = asyncio.create_task(runner.discover_wled_devices())
-        await cancelling.wait()
-        scan.cancel()  # e.g. the client went away mid-scan
-        with pytest.raises(asyncio.CancelledError):
-            await scan
-        release.set()
-        await asyncio.gather(*runner._closing)
-    old_zc.async_close.assert_awaited_once()
-
-
-async def test_mdns_close_still_closes_zeroconf_if_cancel_fails() -> None:
-    zc = MagicMock(async_close=AsyncMock())
-    browser = MagicMock(async_cancel=AsyncMock(side_effect=RuntimeError("boom")))
-    with pytest.raises(RuntimeError):
-        await ZeroConfRunner._close(browser, zc)
-    zc.async_close.assert_awaited_once()
 
 
 async def test_e131_sender_does_not_need_the_sacn_port() -> None:

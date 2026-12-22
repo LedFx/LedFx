@@ -94,7 +94,7 @@ def make_core(
         "HttpServer",
         "SMTCNowPlayingProvider",
         "MPRISNowPlayingProvider",
-        "ZeroConfRunner",
+        "WLEDDiscovery",
         # The sources are shared by every test.
         "register_enum_source",
     ):

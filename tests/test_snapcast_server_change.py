@@ -149,7 +149,7 @@ def test_a_started_core_has_its_saved_servers(
     ):
         monkeypatch.setattr(f"ledfx.core.{name}", MagicMock())
     monkeypatch.setattr(
-        "ledfx.core.ZeroConfRunner", MagicMock(side_effect=ServersAreLoaded)
+        "ledfx.core.WLEDDiscovery", MagicMock(side_effect=ServersAreLoaded)
     )
     core = LedFxCore(str(tmp_path), offline_mode=True)
     core.config.snapcast_servers["kitchen"] = SnapcastServerConfig(host="192.0.2.30")

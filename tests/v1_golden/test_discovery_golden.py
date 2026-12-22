@@ -18,12 +18,11 @@ from unittest.mock import MagicMock
 import pytest
 
 import ledfx.utils
-from ledfx import mdns_manager
 from ledfx.api.find_devices import FindDevicesEndpoint
 from ledfx.configuration.models import DeviceEntry
 from ledfx.ids import IdKind, is_id
-from ledfx.mdns_manager import WLEDHost, ZeroConfRunner
 from ledfx.utils import WLED
+from ledfx.wled_discovery import WLEDDiscovery, WLEDHost
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.device_core import core_with_devices
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
@@ -84,15 +83,15 @@ async def fake_get_config(self: WLED) -> dict[str, object]:
 async def core(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     """A fake core on the running loop with the real device and virtual
     managers and the real WLED search, on a network with two WLEDs."""
-    FakeMdns(KITCHEN, PORCH, SHY, PRINTER).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN, PORCH, SHY, PRINTER).install(monkeypatch)
     monkeypatch.setattr("ledfx.devices.addresses.socket.getaddrinfo", fake_getaddrinfo)
     monkeypatch.setattr(WLED, "get_config", fake_get_config)
     # Setting the icons replaces this for every later test.
     monkeypatch.setattr(ledfx.utils, "name_to_icon", {})
     async with core_with_devices(monkeypatch) as fake:
-        fake.zeroconf = ZeroConfRunner(fake)
+        fake.wled_discovery = WLEDDiscovery(fake)
         yield fake
-        await fake.zeroconf.async_close()
+        fake.wled_discovery.stop_adding()
 
 
 def device_name(entry: DeviceEntry) -> str:
@@ -153,7 +152,7 @@ async def test_v1_adds_a_wled_once_whether_or_not_its_name_resolves(
 ) -> None:
     """First under one, then found under the other: LedFx has it already."""
     address_of = {"kitchen.test": "127.0.0.2"}
-    FakeMdns(KITCHEN).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN).install(monkeypatch)
     resolve_only(monkeypatch, address_of if resolves_first else {})
     await replay_find(core, [("GET", FIND, None)])
     added_first = await devices_stored(core, 1)
@@ -171,18 +170,17 @@ async def test_v1_adds_a_wled_by_its_address_when_adding_it_by_name_fails(
 ) -> None:
     """The name resolves for the search, and a moment later no more."""
     address_of = {"kitchen.test": "127.0.0.2"}
-    choose_config = ZeroConfRunner._config_to_add
+    choose_config = WLEDDiscovery._config_to_add
 
-    async def choose_then_forget(runner: ZeroConfRunner, host: WLEDHost) -> object:
+    async def choose_then_forget(runner: WLEDDiscovery, host: WLEDHost) -> object:
         config = await choose_config(runner, host)
         address_of.clear()
         return config
 
-    monkeypatch.setattr(ZeroConfRunner, "_config_to_add", choose_then_forget)
+    monkeypatch.setattr(WLEDDiscovery, "_config_to_add", choose_then_forget)
     resolve_only(monkeypatch, address_of)
     # Seen once: a second time, the search would use its address at once.
-    async with mdns_manager.AsyncZeroconf() as zeroconf:
-        await core.zeroconf.add_wled_device(zeroconf, KITCHEN.name)
+    await core.wled_discovery.add_wled_device(KITCHEN.name)
     [entry] = core.config.devices
     assert entry.config["ip_address"] == "127.0.0.2"
 
@@ -191,7 +189,7 @@ async def test_v1_adds_a_wled_whose_name_leads_to_another_wled(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A router may still give the name an address that another WLED has now."""
-    FakeMdns(KITCHEN).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN).install(monkeypatch)
     resolve_only(monkeypatch, {"kitchen.test": "127.0.0.3"})
     core.devices.create(
         id="porch",
@@ -211,7 +209,7 @@ async def test_v1_adds_no_wled_that_it_has_at_another_of_its_addresses(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     kitchen = replace(KITCHEN, second_address=IPv4Address("127.0.0.9"))
-    FakeMdns(kitchen).install(monkeypatch, mdns_manager)
+    FakeMdns(kitchen).install(monkeypatch)
     resolve_only(monkeypatch, {})
     core.devices.create(
         id="old-lamp",

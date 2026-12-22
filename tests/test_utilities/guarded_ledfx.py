@@ -7,7 +7,6 @@ import sys
 import lifx.network
 import zeroconf.asyncio
 from lifx.network.address import SocketAddress
-from lifx.network.discovery.mdns import transport as lifx_mdns
 from typing_extensions import override
 
 from tests.test_utilities import audio_input_guard, loopback_guard
@@ -16,6 +15,11 @@ from tests.test_utilities import audio_input_guard, loopback_guard
 class LoopbackZeroconf(zeroconf.asyncio.AsyncZeroconf):
     def __init__(self) -> None:
         super().__init__(interfaces=["127.0.0.1"])
+
+    @override
+    async def async_update_interfaces(self, *_: object, **__: object) -> None:
+        """Whichever LedFx asks for: it wants all."""
+        await super().async_update_interfaces(["127.0.0.1"])
 
 
 class LoopbackUdpTransport(lifx.network.UdpTransport):
@@ -32,7 +36,6 @@ if __name__ == "__main__":
     # Before LedFx's modules import the names.
     zeroconf.asyncio.AsyncZeroconf = LoopbackZeroconf
     lifx.network.UdpTransport = LoopbackUdpTransport
-    lifx_mdns._select_mdns_ipv4_address = lambda: "127.0.0.1"
     from ledfx.__main__ import main
     from ledfx.loop_thread import raise_off_the_loop
 

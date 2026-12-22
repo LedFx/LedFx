@@ -6,7 +6,6 @@ from ipaddress import IPv4Address
 
 import pytest
 
-from ledfx import mdns_manager
 from ledfx.sendspin.discovery import (
     SENDSPIN_SERVICE,
     FoundSendspinServer,
@@ -28,10 +27,10 @@ URL = "ws://192.0.2.7:8927/sendspin"
 async def search(
     monkeypatch: pytest.MonkeyPatch, *services: Advertised, stored: str = "ws://x/"
 ) -> list[FoundSendspinServer]:
-    FakeMdns(*services).install(monkeypatch, mdns_manager)
+    FakeMdns(*services).install(monkeypatch)
     ledfx = fake_ledfx({"sendspin_servers": {"oven": {"server_url": stored}}})
     found: list[FoundSendspinServer] = []
-    await find_sendspin_servers(ledfx.sendspin_servers, found, seconds=0.05)
+    await find_sendspin_servers(ledfx.mdns, ledfx.sendspin_servers, found, seconds=0.05)
     return found
 
 

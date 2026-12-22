@@ -9,7 +9,6 @@ from ledfx.api.v2.models.jobs import Job
 from ledfx.errors import Unavailable
 from ledfx.launchpad_discovery import FoundLaunchpad, find_launchpad
 from ledfx.lifx_discovery import FoundLIFX, find_lifx_devices
-from ledfx.mdns_manager import FoundWLED
 from ledfx.mqtt_discovery import (
     MQTT_SEARCH_S,
     FoundBroker,
@@ -23,6 +22,7 @@ from ledfx.sendspin.discovery import (
     FoundSendspinServer,
     find_sendspin_servers,
 )
+from ledfx.wled_discovery import FoundWLED
 
 router = Router(tag="discovery")
 
@@ -43,7 +43,7 @@ async def discover_wleds(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     found = GrowingList[FoundWLED]()
     return jobs.running("discover-wled") or jobs.start(
         "discover-wled",
-        ledfx.zeroconf.find_wleds(found),
+        ledfx.wled_discovery.find_wleds(found),
         result=found,
         can_cancel=True,
     )
@@ -133,14 +133,16 @@ async def discover_sendspin_servers(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     found = GrowingList[FoundSendspinServer]()
     return jobs.running("discover-sendspin") or jobs.start(
         "discover-sendspin",
-        find_sendspin_servers(ledfx.sendspin_servers, found, SENDSPIN_SEARCH_S),
+        find_sendspin_servers(
+            ledfx.mdns, ledfx.sendspin_servers, found, SENDSPIN_SEARCH_S
+        ),
         result=found,
         can_cancel=True,
     )
 
 
 @router.post("/discovery/mqtt", status=202)
-async def discover_mqtt(jobs: JobsDep) -> Job:
+async def discover_mqtt(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     """Search the network for MQTT brokers and Home Assistant.
 
     Answers at once with a job, which runs for about 3 seconds, and for 6 at
@@ -157,7 +159,7 @@ async def discover_mqtt(jobs: JobsDep) -> Job:
     found = GrowingList[FoundBroker | FoundHomeAssistant]()
     return jobs.running("discover-mqtt") or jobs.start(
         "discover-mqtt",
-        find_mqtt(found, MQTT_SEARCH_S),
+        find_mqtt(ledfx.mdns, found, MQTT_SEARCH_S),
         result=found,
         can_cancel=True,
     )

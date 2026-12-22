@@ -31,7 +31,7 @@ def test_a_core_in_only_mode_leaves_desktop_media_and_devices_alone(
     for name in (
         "init_image_cache",
         "IntegrationManager",
-        "ZeroConfRunner",
+        "WLEDDiscovery",
         # The sources are shared by every test.
         "register_enum_source",
     ):

@@ -236,7 +236,7 @@ def test_a_running_ledfx_tells_no_secret(
         "init_image_cache",
         "SMTCNowPlayingProvider",
         "MPRISNowPlayingProvider",
-        "ZeroConfRunner",
+        "WLEDDiscovery",
         # The sources are shared by every test.
         "register_enum_source",
     ):

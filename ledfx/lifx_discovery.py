@@ -5,21 +5,22 @@ import asyncio
 import logging
 import random
 from collections.abc import Awaitable, Callable
-from contextlib import aclosing
 from dataclasses import dataclass, field
-from ipaddress import IPv4Address
+from ipaddress import IPv4Address, ip_address
 from typing import TYPE_CHECKING, Generic, Literal, TypeVar
 
 from lifx import Device as LifxApiDevice
-from lifx import LifxError, discover_mdns, find_by_ip
+from lifx import LifxError, find_by_ip
 from lifx.devices.base import DeviceState
 from lifx.network import UdpTransport, create_message, parse_message
 from lifx.protocol import packets
 from typing_extensions import TypedDict
+from zeroconf.asyncio import AsyncServiceInfo
 
 from ledfx.configuration.fields import DeviceIdStr
 from ledfx.devices.addresses import Host
 from ledfx.errors import Unavailable
+from ledfx.mdns import Mdns, address_of_service
 from ledfx.names import is_blank, reported_name
 
 if TYPE_CHECKING:
@@ -33,6 +34,10 @@ UDP_BROADCAST_COUNT = 3
 # Delay between broadcast packets (seconds)
 UDP_BROADCAST_DELAY = 0.3
 LIFX_UDP_PORT = 56700
+LIFX_SERVICE = "_lifx._udp.local."
+# How long a search listens for mDNS at most: devices answer within a second or
+# so, and those that are slower still answer the broadcast.
+LIFX_MDNS_SEARCH_S = 5.0
 # Extra seconds a scan may run past its timeout (questions to the devices, and
 # what on_seen does, after the last reply) before it is cancelled.
 SCAN_GRACE = 5
@@ -69,13 +74,16 @@ class LifxSearch(Generic[FoundT]):
 
     def __init__(
         self,
+        mdns: Mdns,
         on_seen: Callable[[SeenLifx], Awaitable[FoundT]],
         ipv4_only: bool = False,
     ) -> None:
+        self._mdns = mdns
         self._on_seen = on_seen
         self._ipv4_only = ipv4_only
         self._seen_serials: set[str] = set()
         # They answered the broadcast, and then not the question who they are.
+        # mDNS still asks them.
         self._silent_serials: set[str] = set()
 
     async def run(
@@ -107,7 +115,7 @@ class LifxSearch(Generic[FoundT]):
                 scan.error = TimeoutError(f"{scan.method} took too long")
                 continue
             error = task.exception()
-            if isinstance(error, (LifxError, OSError)):
+            if isinstance(error, (LifxError, OSError, Unavailable)):
                 _LOGGER.warning("LIFX %s discovery error: %s", scan.method, error)
                 scan.error = error
             elif isinstance(error, Exception):
@@ -151,30 +159,43 @@ class LifxSearch(Generic[FoundT]):
                     data, address = await transport.receive(timeout=min(remaining, 1.0))
                     header, _ = parse_message(data)
                     # The target is 8 bytes, and a serial its first 6.
-                    await self._ask_who(header.target[:6].hex(), address[0], found)
+                    serial = header.target[:6].hex()
+                    if serial not in self._silent_serials and not await self._ask_who(
+                        serial, address[0], LIFX_UDP_PORT, "udp", found
+                    ):
+                        self._silent_serials.add(serial)
                 except LifxError:
                     pass  # no reply within the second, or not a LIFX one
 
-    async def _ask_who(self, serial: str, ip: str, found: list[FoundT]) -> None:
-        """Get the device that answered from ip, and report it."""
-        if serial in self._seen_serials or serial in self._silent_serials:
-            return
-        _LOGGER.debug("LIFX UDP response from %s (serial=%s)", ip, serial)
-        try:
-            device = await find_by_ip(ip=ip)
-            if device is not None:
-                await self._report(device, "udp", found)
-        except (LifxError, OSError) as error:
-            self._silent_serials.add(serial)
-            _LOGGER.debug("LIFX UDP: couldn't get device info for %s: %s", ip, error)
-
     async def _scan_mdns(self, found: list[FoundT], timeout: float) -> None:
+        async def ask(info: AsyncServiceInfo) -> None:
+            serial = (info.decoded_properties.get("id") or "").lower()
+            ip = address_of_service(info)
+            if not _can_be_asked(ip):
+                _LOGGER.info("LIFX %s has no address LedFx can use", info.name)
+                return
+            await self._ask_who(serial, ip, info.port or LIFX_UDP_PORT, "mdns", found)
+
+        await self._mdns.search(LIFX_SERVICE, min(timeout, LIFX_MDNS_SEARCH_S), ask)
+
+    async def _ask_who(
+        self, serial: str, ip: str, port: int, method: Method, found: list[FoundT]
+    ) -> bool:
+        """Get the device that answered from ip, and report it, unless that was
+        done. False when it doesn't say who it is."""
+        if serial in self._seen_serials:
+            return True
+        _LOGGER.debug("LIFX %s response from %s (serial=%s)", method, ip, serial)
         try:
-            async with aclosing(discover_mdns(timeout=timeout)) as devices:
-                async for device in devices:
-                    await self._report(device, "mdns", found)
-        except TimeoutError:
-            pass  # the time is up
+            device = await find_by_ip(ip=ip, port=port)
+            if device is not None:
+                await self._report(device, method, found)
+        except (LifxError, OSError) as error:
+            _LOGGER.debug(
+                "LIFX %s: couldn't get device info for %s: %s", method, ip, error
+            )
+            return False
+        return True
 
     async def _report(
         self, device: LifxApiDevice[DeviceState], method: Method, found: list[FoundT]
@@ -206,6 +227,16 @@ class LifxSearch(Generic[FoundT]):
             found.append(await self._on_seen(seen))
         finally:
             await device.close()
+
+
+def _can_be_asked(address: str) -> bool:
+    """Whether it is an IP address, and not an IPv6 one that needs the name of
+    the network link too, which mDNS doesn't tell."""
+    try:
+        ip = ip_address(address)
+    except ValueError:
+        return False
+    return ip.version == 4 or not ip.is_link_local
 
 
 def _is_ipv4(address: str) -> bool:
@@ -278,7 +309,7 @@ async def find_lifx_devices(ledfx: "LedFxCore", found: list[FoundLIFX]) -> None:
             )
         )
 
-    scans = await LifxSearch(report, ipv4_only=True).run(
+    scans = await LifxSearch(ledfx.mdns, report, ipv4_only=True).run(
         ("mdns", "udp"),
         ledfx.config.lifx_discovery_timeout,
         ledfx.config.lifx_broadcast_address,
@@ -287,7 +318,10 @@ async def find_lifx_devices(ledfx: "LedFxCore", found: list[FoundLIFX]) -> None:
     if found or len(errors) < len(scans):
         return
     for error in errors:
-        if not isinstance(error, (LifxError, OSError)):
+        if not isinstance(error, (LifxError, OSError, Unavailable)):
             raise error  # LedFx's own fault, not the network's
-    reasons = "; ".join(str(error) for error in errors)
+    reasons = "; ".join(
+        str(error.reason if isinstance(error, Unavailable) else error)
+        for error in errors
+    )
     raise Unavailable("Searching the network", reasons) from errors[0]

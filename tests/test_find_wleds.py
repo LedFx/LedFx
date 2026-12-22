@@ -1,4 +1,4 @@
-"""ZeroConfRunner.find_wleds: which WLEDs are on the network, adding none."""
+"""WLEDDiscovery.find_wleds: which WLEDs are on the network, adding none."""
 
 import asyncio
 import logging
@@ -11,19 +11,20 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx import mdns_manager
+from ledfx import wled_discovery
 from ledfx.api.v2.core.jobs import Jobs
 from ledfx.devices import DeviceManager
 from ledfx.devices.ddp import DDPDevice
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Unavailable
-from ledfx.mdns_manager import FoundWLED, ZeroConfRunner
+from ledfx.events import LedFxShutdownEvent
 from ledfx.utils import WLED
+from ledfx.wled_discovery import FoundWLED, WLEDDiscovery
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
-from tests.test_utilities.virtuals_core import install_virtuals
+from tests.test_utilities.virtuals_core import deliver_events, install_virtuals
 from tests.test_wled_requests import a_body_a_little_at_a_time, wled_that
 
 # Every address is loopback: no test here may reach a device.
@@ -56,7 +57,7 @@ def replies(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
 async def core(
     monkeypatch: pytest.MonkeyPatch, replies: dict[str, object]
 ) -> AsyncIterator[MagicMock]:
-    monkeypatch.setattr(mdns_manager, "WLED_SEARCH_S", 0.05)
+    monkeypatch.setattr(wled_discovery, "WLED_SEARCH_S", 0.05)
     resolve_only(monkeypatch, {"wled-kitchen.local": "127.0.0.2"})
     fake = install_virtuals(fake_ledfx())
     fake.thread_executor = None  # the loop's own
@@ -66,7 +67,7 @@ async def core(
 
 async def search(core: MagicMock) -> list[FoundWLED]:
     found: list[FoundWLED] = []
-    await ZeroConfRunner(core).find_wleds(found)
+    await WLEDDiscovery(core).find_wleds(found)
     return found
 
 
@@ -74,7 +75,7 @@ async def test_it_reports_each_wled_and_adds_none(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     mdns = FakeMdns(KITCHEN, PORCH, SHY, ODD)
-    mdns.install(monkeypatch, mdns_manager)
+    mdns.install(monkeypatch)
     found = await search(core)
     assert sorted(found, key=lambda wled: wled.address) == [
         FoundWLED(
@@ -109,7 +110,7 @@ async def test_a_wled_with_an_odd_name_goes_by_its_first_address(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     odd = replace(ODD, second_address=IPv4Address("127.0.0.5"))
-    FakeMdns(odd).install(monkeypatch, mdns_manager)
+    FakeMdns(odd).install(monkeypatch)
     (wled,) = await search(core)
     assert wled.address == "127.0.0.4"
     assert wled.config == {"ip_address": "127.0.0.4"}
@@ -120,7 +121,7 @@ async def test_a_wled_ledfx_cant_send_to_is_named_in_the_log(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    FakeMdns(ODD_WITHOUT_ADDRESS).install(monkeypatch, mdns_manager)
+    FakeMdns(ODD_WITHOUT_ADDRESS).install(monkeypatch)
     assert await search(core) == []
     (record,) = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert "odd._wled._tcp.local." in record.getMessage()
@@ -138,7 +139,7 @@ async def test_a_service_name_that_dns_does_not_allow_costs_only_that_wled(
     service_name: str,
 ) -> None:
     bad = Advertised(service_name, "wled-bad.local.", IPv4Address("127.0.0.3"))
-    FakeMdns(bad, KITCHEN).install(monkeypatch, mdns_manager)
+    FakeMdns(bad, KITCHEN).install(monkeypatch)
     assert [wled.name for wled in await search(core)] == ["Kitchen"]
 
 
@@ -159,7 +160,7 @@ async def test_a_strange_name_can_be_shown_and_sent(
     shown: str,
 ) -> None:
     replies["127.0.0.2"] = {"name": name}
-    FakeMdns(KITCHEN).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN).install(monkeypatch)
     assert [wled.name for wled in await search(core)] == [shown]
 
 
@@ -167,7 +168,7 @@ async def test_a_wled_seen_under_two_service_names_is_listed_once(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     again = replace(KITCHEN, name="kitchen-2._wled._tcp.local.")
-    FakeMdns(KITCHEN, again).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN, again).install(monkeypatch)
     assert [wled.name for wled in await search(core)] == ["Kitchen"]
 
 
@@ -182,9 +183,9 @@ async def test_a_wled_whose_name_resolves_only_once_is_listed_once(
             raise OutputNotReady(f"{host} did not resolve")
         return IPv4Address(address)
 
-    monkeypatch.setattr(mdns_manager, "look_up", look_up)
+    monkeypatch.setattr(wled_discovery, "look_up", look_up)
     again = replace(KITCHEN, name="kitchen-2._wled._tcp.local.")
-    FakeMdns(KITCHEN, again).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN, again).install(monkeypatch)
     assert [wled.name for wled in await search(core)] == ["Kitchen"]
     assert next(lookups, None) is None  # it was looked up both times
 
@@ -194,7 +195,7 @@ async def test_a_wled_whose_address_was_lost_once_is_listed_once(
 ) -> None:
     resolve_only(monkeypatch, {})
     again = replace(KITCHEN, name="kitchen-2._wled._tcp.local.", address=None)
-    FakeMdns(KITCHEN, again).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN, again).install(monkeypatch)
     assert len(await search(core)) == 1
 
 
@@ -207,7 +208,7 @@ async def test_two_wleds_that_give_the_same_address_are_both_listed(
         {"wled-kitchen.local": "127.0.0.3", "wled-porch.local": "127.0.0.4"},
     )
     porch = replace(PORCH, address=KITCHEN.address)
-    FakeMdns(KITCHEN, porch).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN, porch).install(monkeypatch)
     found = sorted(wled.config["ip_address"] for wled in await search(core))
     assert found == ["wled-kitchen.local", "wled-porch.local"]
 
@@ -219,24 +220,9 @@ async def test_a_wled_is_listed_by_its_ipv4_address(
     both = replace(
         KITCHEN, address=IPv6Address("2001:db8::7"), second_address=KITCHEN.address
     )
-    FakeMdns(both).install(monkeypatch, mdns_manager)
+    FakeMdns(both).install(monkeypatch)
     (found,) = await search(core)
     assert found.address == str(KITCHEN.address)
-
-
-async def test_only_a_wled_that_appears_is_reported(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Not when it changes or goes: the fake reports those too."""
-    FakeMdns(KITCHEN).install(monkeypatch, mdns_manager)
-    seen: list[str] = []
-    zeroconf = mdns_manager.AsyncZeroconf()
-    async with (
-        zeroconf,
-        mdns_manager.browse(zeroconf, mdns_manager.WLED_SERVICE, seen.append),
-    ):
-        await asyncio.sleep(0.01)
-    assert seen == [KITCHEN.name] * 2  # it came back
 
 
 @pytest.mark.parametrize(
@@ -251,7 +237,7 @@ async def test_a_wled_without_a_usable_name_goes_by_its_host_name(
     reply: object,
 ) -> None:
     replies["127.0.0.2"] = reply
-    FakeMdns(KITCHEN).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN).install(monkeypatch)
     assert [wled.name for wled in await search(core)] == ["wled-kitchen.local"]
 
 
@@ -268,7 +254,7 @@ async def test_it_names_the_device_ledfx_has_at_that_address(
         context=context_of_core(core),
     )
     kitchen = replace(KITCHEN, second_address=IPv4Address("127.0.0.9"))
-    FakeMdns(kitchen, PORCH).install(monkeypatch, mdns_manager)
+    FakeMdns(kitchen, PORCH).install(monkeypatch)
     found = {wled.address: wled.device_id for wled in await search(core)}
     assert found == {"127.0.0.2": "old-lamp", "wled-porch.local": None}
 
@@ -278,7 +264,7 @@ async def test_a_wled_whose_host_name_does_not_resolve_is_added_by_its_address(
 ) -> None:
     """As in a container, where names ending in .local mean nothing."""
     resolve_only(monkeypatch, {})
-    FakeMdns(KITCHEN, PORCH).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN, PORCH).install(monkeypatch)
     found = {wled.name: wled.config["ip_address"] for wled in await search(core)}
     # The porch's WLED gave no address, so its host name is all there is.
     assert found == {"Kitchen": "127.0.0.2", "wled-porch.local": "wled-porch.local"}
@@ -298,7 +284,7 @@ async def test_a_device_still_being_added_is_not_one_ledfx_has(
     core.loop = asyncio.get_running_loop()
     config = {"name": "New lamp", "ip_address": "127.0.0.2", "pixel_count": 1}
     adding = asyncio.create_task(core.devices.add_new_device("ddp", config))
-    FakeMdns(KITCHEN).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN).install(monkeypatch)
     async with asyncio.timeout(5):
         await initializing.wait()
         [while_adding] = await search(core)
@@ -311,11 +297,11 @@ async def test_a_device_still_being_added_is_not_one_ledfx_has(
 async def test_it_reports_a_wled_before_the_search_ends(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(mdns_manager, "WLED_SEARCH_S", 60.0)
+    monkeypatch.setattr(wled_discovery, "WLED_SEARCH_S", 60.0)
     mdns = FakeMdns(KITCHEN)
-    mdns.install(monkeypatch, mdns_manager)
+    mdns.install(monkeypatch)
     found: list[FoundWLED] = []
-    searching = asyncio.create_task(ZeroConfRunner(core).find_wleds(found))
+    searching = asyncio.create_task(WLEDDiscovery(core).find_wleds(found))
     async with asyncio.timeout(5):
         while not found:
             await asyncio.sleep(0.01)
@@ -334,7 +320,7 @@ async def test_it_waits_for_a_wled_that_is_slow_to_answer(
         return {"name": "Kitchen"}
 
     monkeypatch.setattr(WLED, "get_config", slow_reply)
-    FakeMdns(KITCHEN).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN).install(monkeypatch)
     assert [wled.name for wled in await search(core)] == ["Kitchen"]
 
 
@@ -344,7 +330,7 @@ async def test_without_a_network_it_says_why(
     def no_network() -> None:
         raise OSError(101, "Network is unreachable")
 
-    monkeypatch.setattr(mdns_manager, "AsyncZeroconf", no_network)
+    monkeypatch.setattr("ledfx.mdns.AsyncZeroconf", no_network)
     with pytest.raises(Unavailable, match="Network is unreachable"):
         await search(core)
 
@@ -361,11 +347,11 @@ async def endless_kitchen(
         asked.set()
         await a_body_a_little_at_a_time(writer)
 
-    FakeMdns(KITCHEN).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN).install(monkeypatch)
     resolve_only(monkeypatch, {"wled-kitchen.local": "127.0.0.2"})
-    monkeypatch.setattr(mdns_manager, "WLED_SEARCH_S", 0.05)
+    monkeypatch.setattr(wled_discovery, "WLED_SEARCH_S", 0.05)
     async with wled_that(answer) as wled:
-        monkeypatch.setattr(mdns_manager, "WLED", MagicMock(return_value=wled))
+        monkeypatch.setattr(wled_discovery, "WLED", MagicMock(return_value=wled))
         yield asked
 
 
@@ -393,7 +379,7 @@ async def test_ledfx_can_stop_while_a_wled_never_finishes_its_answer(
     core = fake_ledfx()
     core.thread_executor = executor
     jobs = Jobs()
-    jobs.start("discover-wled", ZeroConfRunner(core).find_wleds([]))
+    jobs.start("discover-wled", WLEDDiscovery(core).find_wleds([]))
     async with asyncio.timeout(5):
         await endless_kitchen.wait()
     async with asyncio.timeout(10):
@@ -402,3 +388,93 @@ async def test_ledfx_can_stop_while_a_wled_never_finishes_its_answer(
         stopping.start()
         while stopping.is_alive():
             await asyncio.sleep(0.01)
+
+
+async def names_added(core: MagicMock, count: int) -> list[str]:
+    """The addresses of the devices LedFx has, once there are count of them."""
+    async with asyncio.timeout(5):
+        while len(core.config.devices) < count:
+            await asyncio.sleep(0.01)
+    return [entry.config["ip_address"] for entry in core.config.devices]
+
+
+@pytest.fixture
+async def adding(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[tuple[WLEDDiscovery, FakeMdns]]:
+    """A search that adds what it finds, on a network without WLEDs."""
+
+    async def get_config(wled: WLED) -> dict[str, object]:
+        leds = {"count": 30, "rgbw": False}
+        return {
+            "name": wled.ip_address,
+            "mac": f"aabbcc0000{wled.ip_address[-1:]}0",
+            "vid": 1,
+            "leds": leds,
+        }
+
+    monkeypatch.setattr(WLED, "get_config", get_config)
+    resolve_only(monkeypatch, {})
+    fake = FakeMdns()
+    fake.install(monkeypatch)
+    deliver_events(core)
+    discovery = WLEDDiscovery(core)
+    discovery.add_wleds()
+    yield discovery, fake
+    discovery.stop_adding()
+    await fake.until_closed()
+
+
+async def test_a_wled_that_starts_after_the_search_is_added_too(
+    core: MagicMock, adding: tuple[WLEDDiscovery, FakeMdns]
+) -> None:
+    _, fake = adding
+    await asyncio.sleep(0.1)  # WLED_SEARCH_S is over
+    fake.appear(KITCHEN)
+    assert await names_added(core, 1) == ["127.0.0.2"]
+
+
+async def test_a_wled_that_was_deleted_comes_back_with_the_next_search_only(
+    core: MagicMock, adding: tuple[WLEDDiscovery, FakeMdns]
+) -> None:
+    discovery, fake = adding
+    fake.appear(KITCHEN)
+    await names_added(core, 1)
+    # The search heard it twice, with a goodbye between. Until both adds
+    # (start_on_loop) have ended, the second could still add it.
+    while any("_run_then_let_go" in repr(task) for task in asyncio.all_tasks()):
+        await asyncio.sleep(0.001)
+    [device] = core.devices.values()
+    core.devices.destroy(device.id)
+    core.config.devices.clear()
+    fake.appear(KITCHEN)  # it says so again, now and then
+    await asyncio.sleep(0.05)
+    assert core.config.devices == []
+    discovery.add_wleds()
+    assert await names_added(core, 1) == ["127.0.0.2"]
+    assert fake.opened == 1
+
+
+async def test_ledfxs_stop_ends_the_search_that_adds(
+    core: MagicMock, adding: tuple[WLEDDiscovery, FakeMdns]
+) -> None:
+    _, fake = adding
+    async with asyncio.timeout(5):
+        while not fake.open_browsers:
+            await asyncio.sleep(0.001)
+    core.events.fire_event(LedFxShutdownEvent())
+    await fake.until_closed()
+
+
+async def test_without_a_network_the_log_says_why_no_wled_is_added(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    no_network = MagicMock(side_effect=OSError(101, "Network is unreachable"))
+    monkeypatch.setattr("ledfx.mdns.AsyncZeroconf", no_network)
+    WLEDDiscovery(core).add_wleds()
+    async with asyncio.timeout(5):
+        while not caplog.records:
+            await asyncio.sleep(0.001)
+    await asyncio.sleep(0.01)
+    [record] = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert "Network is unreachable" in record.getMessage()
