@@ -123,6 +123,21 @@ def test_a_climbing_build_tightens_and_warms_the_bars_and_lights_the_rest(
     assert top[middle, 0] > top[middle, 2]  # hot: red over blue
 
 
+@pytest.mark.parametrize("n", [1, 2, 3, 4])
+def test_the_top_of_a_build_lights_a_light_of_few_leds(
+    monkeypatch: pytest.MonkeyPatch, n: int
+) -> None:
+    """Its middle LEDs show the bars as a long strip's middle does: the bars reach
+    any LED they touch, not only those whose centre they pass."""
+    strip = _effect(monkeypatch)
+    few = _effect(monkeypatch, n)
+    long_top = run(strip, make_data(RISING), 900)
+    top = run(few, make_data(RISING), 900)
+    assert few.build_up.build == pytest.approx(1.0)
+    middle = top[(n - 1) // 2 : n // 2 + 1].max(-1)
+    assert middle.min() > 0.8 * long_top[len(long_top) // 2].max()
+
+
 def test_a_breakdown_without_a_riser_does_not_reach_the_top(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
