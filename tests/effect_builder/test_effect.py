@@ -710,6 +710,26 @@ def test_at_half_the_rate_the_time_goes_on_as_fast(
     assert effect._memory.seconds - began == pytest.approx(0.4)
 
 
+def test_what_other_threads_do_does_not_make_an_effect_too_slow(
+    core: MagicMock,
+    strip: Virtual,
+    clock: _Clock,
+    slow_shapes: list[float],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    effect = _run(core, strip, _version(core, _node("a", "shape")))
+    slow_shapes[0] = 9 * budget_of(strip)
+    monkeypatch.setattr(time, "thread_time", _Clock())
+    for _ in range(180):
+        _frame(strip, clock)
+    assert effect.pace is Pace.HALF_RATE
+    assert not effect.too_slow
+    monkeypatch.setattr(time, "thread_time", clock)
+    for _ in range(60):
+        _frame(strip, clock)
+    assert effect.too_slow
+
+
 # ---- trying one out --------------------------------------------------------
 
 
