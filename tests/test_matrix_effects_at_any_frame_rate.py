@@ -1,6 +1,7 @@
 """A matrix effect moves as fast on a light with a low frame rate as on one with a
 high one. Each test lets an effect run on its own from a known state."""
 
+import timeit
 from collections.abc import Iterator
 from unittest.mock import MagicMock
 
@@ -13,7 +14,7 @@ from ledfx.effects import USUAL_FRAME_RATE, Effect
 from ledfx.effects.equalizer2d import Equalizer2d
 from ledfx.effects.imagespin import Imagespin
 from ledfx.effects.plasmawled import Plasmawled
-from ledfx.effects.soap2d import MOST_STEPS_PER_FRAME, Soap2D
+from ledfx.effects.soap2d import MOST_SMEAR_SECONDS, Soap2D
 from ledfx.effects.texter2d import Texter2d
 from tests.test_utilities.virtuals_core import cfg, running_core
 
@@ -105,36 +106,58 @@ def test_the_spokes_of_texter_spin_as_fast(ledfx: MagicMock) -> None:
     assert [spun(SLOW), spun(USUAL), spun(FAST)] == pytest.approx([0.62] * 3)
 
 
-def _smears(effect: Soap2D, frame_rate: int, monkeypatch: pytest.MonkeyPatch) -> int:
-    """How often a frame rate smears the picture along its rows in a second."""
+def _smears_in_a_second(
+    effect: Soap2D,
+    frame_rate: int,
+    monkeypatch: pytest.MonkeyPatch,
+    seconds_each: float = 0.001,
+) -> int:
+    """How often Soap smears its picture along the rows, on a clock that only the
+    smears move."""
+    now = 1000.0
     smear = effect._smear_axis_signed_oob
     along_rows = 0
 
     def counted(*args: np.ndarray, axis: int) -> np.ndarray:
-        nonlocal along_rows
-        along_rows += axis == 1
+        nonlocal along_rows, now
+        if axis == 1:
+            along_rows += 1
+            now += seconds_each
         return smear(*args, axis=axis)
 
+    monkeypatch.setattr(timeit, "default_timer", lambda: now)
     monkeypatch.setattr(effect, "_smear_axis_signed_oob", counted)
     _draw_a_second(effect, frame_rate)
     return along_rows
 
 
-@pytest.mark.parametrize("frame_rate", [SLOW, USUAL, FAST])
+@pytest.mark.parametrize("frame_rate", [10, SLOW, USUAL, FAST])
 def test_soap_smears_as_often(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, frame_rate: int
 ) -> None:
     effect = _effect(ledfx, "soap2d")
     assert isinstance(effect, Soap2D)
-    assert _smears(effect, frame_rate, monkeypatch) == pytest.approx(62, abs=1)
+    assert _smears_in_a_second(effect, frame_rate, monkeypatch) == pytest.approx(
+        62, abs=1
+    )
 
 
-def test_a_slow_soap_asks_for_no_more_than_a_few_smears_a_frame(
-    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("seconds_each", "a_frame"),
+    [(MOST_SMEAR_SECONDS / 3.5, 3), (MOST_SMEAR_SECONDS / 1.5, 1), (0.1, 1)],
+)
+def test_soap_catches_up_only_as_far_as_it_has_time(
+    ledfx: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    seconds_each: float,
+    a_frame: int,
 ) -> None:
+    """On a busy machine, more smears made each frame later still."""
     effect = _effect(ledfx, "soap2d")
     assert isinstance(effect, Soap2D)
-    assert _smears(effect, 5, monkeypatch) == 5 * MOST_STEPS_PER_FRAME
+    effect._smear_seconds = seconds_each
+    smears = _smears_in_a_second(effect, 5, monkeypatch, seconds_each)
+    assert smears == 5 * a_frame
 
 
 def test_the_noise_of_soap_follows_as_fast(

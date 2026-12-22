@@ -1,4 +1,5 @@
 import logging
+import timeit
 from typing import Annotated
 
 import numpy as np
@@ -8,15 +9,16 @@ from pyfastnoiselite import pyfastnoiselite as fnl
 
 from ledfx.configuration.fields import CoercedFloat, OneOf
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.twod import Twod
 
 _LOGGER = logging.getLogger(__name__)
 
-# The smear is most of the work: a light that is slow because the machine is busy
-# must not ask for more and more of it.
-MOST_STEPS_PER_FRAME = 3
+# How long a frame may smear to catch up. The smear is most of the work: a light
+# that is late because the machine is busy must not ask for more and more of it.
+MOST_SMEAR_SECONDS = 1 / USUAL_FRAME_RATE
 
 
 class Soap2D(Twod, GradientEffect):
@@ -70,6 +72,8 @@ class Soap2D(Twod, GradientEffect):
 
         self._need_seed = True
         self.impulse = 0.0
+        # How long one smear took in the last frame that had one.
+        self._smear_seconds = 0.0
 
         # cached ramps (per resolution)
         self._x_ramp = None  # (W,) float32 0..W-1
@@ -332,7 +336,9 @@ class Soap2D(Twod, GradientEffect):
 
         # noise + EMA smoothing
         new_field = self._gen_noise_field01(self._freq)
-        steps = min(self.whole_steps(), MOST_STEPS_PER_FRAME)
+        steps = self.whole_steps()
+        if steps * self._smear_seconds > MOST_SMEAR_SECONDS:
+            steps = max(1, int(MOST_SMEAR_SECONDS / self._smear_seconds))
         smooth = self.smooth**steps
         self._noise = self._noise * smooth + new_field * (1.0 - smooth)
 
@@ -356,6 +362,7 @@ class Soap2D(Twod, GradientEffect):
 
         # smear rows then columns, using previous pixels as in-bounds taps,
         # and current palette as OOB taps (matches WLED soapPixels)
+        started = timeit.default_timer()
         for _ in range(steps):
             after_rows = self._smear_axis_signed_oob(
                 pixels, palette_rgb, amt_rows, axis=1
@@ -364,6 +371,9 @@ class Soap2D(Twod, GradientEffect):
             pixels[...] = self._smear_axis_signed_oob(
                 after_rows, palette_rgb, amt_cols, axis=0
             )
+
+        if steps:
+            self._smear_seconds = (timeit.default_timer() - started) / steps
 
         # hand back an image
         self.matrix = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8), "RGB")
