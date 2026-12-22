@@ -2,7 +2,6 @@ import asyncio
 import json
 import logging
 import random
-import socket
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import (
@@ -56,6 +55,7 @@ from ledfx.old_effect_types import current_effect_type
 from ledfx.presets import ledfx_presets
 from ledfx.trouble import TroubleCode
 from ledfx.utilities.security_utils import host_for_people
+from ledfx.utils import get_primary_ip
 
 if TYPE_CHECKING:
     from ledfx.virtuals import Virtual
@@ -111,18 +111,6 @@ class _AnnouncedLight(NamedTuple):
 class _LightState(TypedDict):
     state: Literal["ON", "OFF"]
     color: NotRequired[list[int]]
-
-
-def extract_ip():
-    st = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        st.connect(("10.255.255.255", 1))
-        IP = st.getsockname()[0]
-    except Exception:  # noqa: BLE001
-        IP = "127.0.0.1"
-    finally:
-        st.close()
-    return IP
 
 
 class MQTT_HASS(Integration):
@@ -571,9 +559,10 @@ class MQTT_HASS(Integration):
 
     def _hass_device(self) -> _HassDevice:
         """The Home Assistant device that every entity of LedFx belongs to."""
+        address = get_primary_ip() or "127.0.0.1"
         return {
             "identifiers": ["yzlights"],
-            "configuration_url": f"http://{extract_ip()}:{self._ledfx.port}/#/settings",
+            "configuration_url": f"http://{address}:{self._ledfx.port}/#/settings",
             "name": "LedFx",
             "model": "BladeMOD",
             "manufacturer": "Yeon",

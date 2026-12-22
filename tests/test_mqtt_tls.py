@@ -41,7 +41,7 @@ def paho_connects_again_soon(monkeypatch: pytest.MonkeyPatch) -> None:
 def no_lookup_of_this_machines_address(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(hass_module, "extract_ip", lambda: "127.0.0.1")
+    monkeypatch.setattr(hass_module, "get_primary_ip", lambda: "127.0.0.1")
 
 
 def _integration(

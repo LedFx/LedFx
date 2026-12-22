@@ -176,7 +176,7 @@ class ListenerCount:
 @pytest.fixture(autouse=True)
 def recording_clients(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(mqtt, "Client", RecordingClient)
-    monkeypatch.setattr(hass_module, "extract_ip", lambda: "127.0.0.1")
+    monkeypatch.setattr(hass_module, "get_primary_ip", lambda: "127.0.0.1")
     # Answer Home Assistant's "online" without a wait.
     monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.0)
     made_clients.clear()

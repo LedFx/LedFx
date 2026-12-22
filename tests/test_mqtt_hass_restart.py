@@ -33,7 +33,7 @@ from tests.test_utilities.virtuals_core import (
 
 @pytest.fixture(autouse=True)
 def no_audio_devices(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    monkeypatch.setattr(hass_module, "extract_ip", lambda: "127.0.0.1")
+    monkeypatch.setattr(hass_module, "get_primary_ip", lambda: "127.0.0.1")
     monkeypatch.setattr(Virtual, "draw_frame", no_render)
     # Answer Home Assistant's "online" without a wait.
     monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.0)
