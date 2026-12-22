@@ -106,12 +106,12 @@
         "summary": "Watch what a device is sent."
       },
       "SubscribeVirtualDiagnostics": {
-        "description": "Only while it runs an effect whose setting diag is on: without it nothing\nis measured, and nothing is sent.",
+        "description": "It is measured while someone listens, for every effect, whatever its setting\ndiag says. Nothing is sent while the virtual is not drawn: it is off, or has\nno effect.",
         "name": "subscribe_virtual_diagnostics",
         "payload": {
           "$ref": "#/components/schemas/SubscribeVirtualDiagnostics"
         },
-        "summary": "Hear once a second how fast a virtual renders."
+        "summary": "Hear about once a second how fast a virtual is drawn."
       },
       "SubscribeVirtualPreview": {
         "description": "The colours are those its lights get. The first frame comes at once: what\nthe virtual shows now, unless it has shown nothing since LedFx started. A\nlight that is not being drawn, as while LedFx is paused, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.",
@@ -126,7 +126,7 @@
         "payload": {
           "$ref": "#/components/schemas/VirtualDiagnostics"
         },
-        "summary": "How fast a virtual rendered in the last second."
+        "summary": "How fast a virtual was drawn in the last second."
       }
     },
     "schemas": {
@@ -185,55 +185,13 @@
         "title": "Close",
         "type": "object"
       },
-      "Hello": {
-        "description": "Always the first message.",
+      "DeviceDiagnostics": {
+        "description": "A WLED that a virtual sends to. All but its device_id and sent_fps is what\nit says of itself, and null while it has not answered or no longer does:\nnever the last known value.",
         "properties": {
-          "api_version": {
-            "title": "Api Version",
+          "device_id": {
+            "title": "Device Id",
             "type": "string"
           },
-          "client_id": {
-            "title": "Client Id",
-            "type": "string"
-          },
-          "type": {
-            "const": "hello",
-            "default": "hello",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "client_id",
-          "api_version"
-        ],
-        "title": "Hello",
-        "type": "object"
-      },
-      "InUseBy": {
-        "description": "What has the thing that only one can have.",
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "description": "What it is, such as \"device\" or \"virtual\"",
-            "title": "Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "id"
-        ],
-        "title": "InUseBy",
-        "type": "object"
-      },
-      "LightDiagnostics": {
-        "description": "What a light says of itself. Null for what it does not say.",
-        "properties": {
           "firmware_version": {
             "anyOf": [
               {
@@ -291,6 +249,18 @@
             "description": "Strength of its Wi-Fi signal",
             "title": "Rssi Dbm"
           },
+          "sent_fps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Frames a second that LedFx sent to it, from all virtuals. Lower than fps of the virtual for a still picture: the sync mode UDP leaves out a frame that repeats the one before, but for a few that keep the light listening, which don't count here. Null until it is counted for a second, and while the device is offline.",
+            "title": "Sent Fps"
+          },
           "signal_percent": {
             "anyOf": [
               {
@@ -305,6 +275,8 @@
           }
         },
         "required": [
+          "device_id",
+          "sent_fps",
           "fps",
           "firmware_version",
           "pixel_count",
@@ -312,7 +284,53 @@
           "rssi_dbm",
           "signal_percent"
         ],
-        "title": "LightDiagnostics",
+        "title": "DeviceDiagnostics",
+        "type": "object"
+      },
+      "Hello": {
+        "description": "Always the first message.",
+        "properties": {
+          "api_version": {
+            "title": "Api Version",
+            "type": "string"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "hello",
+            "default": "hello",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "client_id",
+          "api_version"
+        ],
+        "title": "Hello",
+        "type": "object"
+      },
+      "InUseBy": {
+        "description": "What has the thing that only one can have.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What it is, such as \"device\" or \"virtual\"",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "InUseBy",
         "type": "object"
       },
       "Ok": {
@@ -648,7 +666,7 @@
       },
       "SubscribeVirtualDiagnostics": {
         "additionalProperties": false,
-        "description": "Hear once a second how fast a virtual renders.\n\nOnly while it runs an effect whose setting diag is on: without it nothing\nis measured, and nothing is sent.",
+        "description": "Hear about once a second how fast a virtual is drawn.\n\nIt is measured while someone listens, for every effect, whatever its setting\ndiag says. Nothing is sent while the virtual is not drawn: it is off, or has\nno effect.",
         "properties": {
           "id": {
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
@@ -732,16 +750,20 @@
         "type": "object"
       },
       "VirtualDiagnostics": {
-        "description": "How fast a virtual rendered in the last second.",
+        "description": "How fast a virtual was drawn in the last second.",
         "properties": {
-          "cycle_ms": {
-            "description": "The last frame, with the wait before it",
-            "title": "Cycle Ms",
-            "type": "number"
+          "devices": {
+            "description": "Each WLED that it has a segment on. Other devices say nothing of themselves and are not in the list.",
+            "items": {
+              "$ref": "#/components/schemas/DeviceDiagnostics"
+            },
+            "title": "Devices",
+            "type": "array"
           },
           "fps": {
+            "description": "Frames a second that were drawn",
             "title": "Fps",
-            "type": "integer"
+            "type": "number"
           },
           "id": {
             "maximum": 4294967295,
@@ -749,18 +771,13 @@
             "title": "Id",
             "type": "integer"
           },
-          "light": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LightDiagnostics"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null when the light says nothing of itself. Only WLED does, for a virtual that is a device's own."
+          "longest_gap_ms": {
+            "description": "The longest time from the start of a frame to the start of the next",
+            "title": "Longest Gap Ms",
+            "type": "number"
           },
           "render_ms_average": {
+            "description": "What its effect took for a frame, with its blur and mirror",
             "title": "Render Ms Average",
             "type": "number"
           },
@@ -772,10 +789,15 @@
             "title": "Render Ms Min",
             "type": "number"
           },
-          "sleep_ms": {
-            "description": "The wait before the last frame",
-            "title": "Sleep Ms",
-            "type": "number"
+          "sends_frames": {
+            "description": "False while it is drawn for its preview only: LedFx is paused, or preview_only is on",
+            "title": "Sends Frames",
+            "type": "boolean"
+          },
+          "target_fps": {
+            "description": "Frames a second that it aims for: the lowest refresh rate of its devices",
+            "title": "Target Fps",
+            "type": "integer"
           },
           "type": {
             "const": "virtual_diagnostics",
@@ -788,12 +810,13 @@
           "type",
           "id",
           "fps",
+          "target_fps",
+          "sends_frames",
           "render_ms_average",
           "render_ms_min",
           "render_ms_max",
-          "cycle_ms",
-          "sleep_ms",
-          "light"
+          "longest_gap_ms",
+          "devices"
         ],
         "title": "VirtualDiagnostics",
         "type": "object"
@@ -966,7 +989,7 @@
           }
         ]
       },
-      "summary": "Hear once a second how fast a virtual renders.",
+      "summary": "Hear about once a second how fast a virtual is drawn.",
       "tags": [
         {
           "name": "diagnostics"

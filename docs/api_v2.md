@@ -693,8 +693,15 @@ second for the network and the browser. A slow client gets only the newest frame
 The first frame comes at once: what the light shows now. A light that is not
 being drawn, as while LedFx is paused, sends no more.
 
-**Diagnostics** (`subscribe_virtual_diagnostics`) come once a second, in
-milliseconds, while the virtual runs an effect whose setting `diag` is on.
+**Diagnostics** (`subscribe_virtual_diagnostics`) come about once a second while
+the virtual is drawn, for every effect. LedFx measures only while someone
+listens, whatever the effect's setting `diag` says; that is for v1. A light is
+slow when `fps` stays below `target_fps`. `sends_frames` is false while the
+virtual is drawn for its preview only. `devices` has each WLED that the virtual
+has a segment on, with what it says of itself. That is null while the WLED has not
+answered or no longer does. `sent_fps` is what LedFx really sent to it: over UDP,
+a frame that repeats the one before is left out, so a picture that is still, or
+moves in steps, has a low `sent_fps` and is no slow light.
 
 The messages and their fields are in an AsyncAPI 3.1 document, at
 `/api/v2/asyncapi.json` and in the repository at
@@ -708,7 +715,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `close` | - | End what the message with this id opened. | - |
 | `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
 | `subscribe_device_preview` | `max_pixels`, `fps`, `device_id` | Watch what a device is sent. | `PreviewFrame` |
-| `subscribe_virtual_diagnostics` | `virtual_id` | Hear once a second how fast a virtual renders. | `virtual_diagnostics` |
+| `subscribe_virtual_diagnostics` | `virtual_id` | Hear about once a second how fast a virtual is drawn. | `virtual_diagnostics` |
 | `subscribe_virtual_preview` | `max_pixels`, `fps`, `virtual_id` | Watch what a virtual shows. | `PreviewFrame` |
 
 | LedFx message | Fields | What it says |
@@ -718,7 +725,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `error` | `problem` | A message was refused, and changed nothing. The connection stays open. |
 | `hello` | `client_id`, `api_version` | Always the first message. |
 | `ok` | `fps` | The message with this id was accepted. |
-| `virtual_diagnostics` | `fps`, `render_ms_average`, `render_ms_min`, `render_ms_max`, `cycle_ms`, `sleep_ms`, `light` | How fast a virtual rendered in the last second. |
+| `virtual_diagnostics` | `fps`, `target_fps`, `sends_frames`, `render_ms_average`, `render_ms_min`, `render_ms_max`, `longest_gap_ms`, `devices` | How fast a virtual was drawn in the last second. |
 
 <!-- websocket messages: end -->
 

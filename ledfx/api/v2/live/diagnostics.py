@@ -1,6 +1,6 @@
-"""How fast a virtual renders, and what its light says of itself."""
+"""How fast a virtual is drawn, and what its WLEDs say of themselves."""
 
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.live import LiveRouter
@@ -8,20 +8,26 @@ from ledfx.api.v2.core.live_connection import Connection
 from ledfx.api.v2.models.ids import VirtualIdParam
 from ledfx.api.v2.models.live import (
     ClientMessage,
-    LightDiagnostics,
+    DeviceDiagnostics,
     Ok,
     VirtualDiagnostics,
 )
-from ledfx.events import Event, PhysicalLight, VirtualDiagEvent
+from ledfx.devices.wled import WLEDDevice
+from ledfx.devices.wled_reports import WledInfo, WledReport
+from ledfx.frame_times import FrameTimes
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
 
 live = LiveRouter(tag="diagnostics")
 
 
 class SubscribeVirtualDiagnostics(ClientMessage):
-    """Hear once a second how fast a virtual renders.
+    """Hear about once a second how fast a virtual is drawn.
 
-    Only while it runs an effect whose setting diag is on: without it nothing
-    is measured, and nothing is sent.
+    It is measured while someone listens, for every effect, whatever its setting
+    diag says. Nothing is sent while the virtual is not drawn: it is off, or has
+    no effect.
     """
 
     type: Literal["subscribe_virtual_diagnostics"]
@@ -34,35 +40,48 @@ def subscribe_virtual_diagnostics(
 ) -> Ok:
     ledfx.virtuals.get_or_raise(message.virtual_id)
 
-    def send(event: VirtualDiagEvent) -> None:
+    def send(times: FrameTimes) -> None:
         diagnostics = VirtualDiagnostics(
             id=message.id,
-            fps=event.fps,
-            render_ms_average=event.r_avg * 1000,
-            render_ms_min=event.r_min * 1000,
-            render_ms_max=event.r_max * 1000,
-            cycle_ms=event.cycle * 1000,
-            sleep_ms=event.sleep * 1000,
-            light=_light(event.phy),
+            fps=round(times.fps, 1),
+            target_fps=times.target_fps,
+            sends_frames=times.sends_frames,
+            render_ms_average=times.draw_s_average * 1000,
+            render_ms_min=times.draw_s_min * 1000,
+            render_ms_max=times.draw_s_max * 1000,
+            longest_gap_ms=times.longest_gap_s * 1000,
+            devices=_devices(ledfx, message.virtual_id),
         )
         connection.send_newest(message.id, diagnostics.as_json())
 
-    connection.on_close(
-        ledfx.events.add_listener(
-            send, Event.VIRTUAL_DIAG, {"virtual_id": message.virtual_id}
-        )
-    )
+    connection.on_close(ledfx.frame_timer.watch(message.virtual_id, send))
+    _devices(ledfx, message.virtual_id)  # asks them, for the first message
     return Ok(id=message.id)
 
 
-def _light(phy: PhysicalLight) -> LightDiagnostics | None:
-    if all(value is None for value in phy.values()):
-        return None
-    return LightDiagnostics(
-        fps=phy["fps"],
-        firmware_version=phy["ver"],
-        pixel_count=phy["n"],
-        name=phy["name"],
-        rssi_dbm=phy["rssi"],
-        signal_percent=phy["qual"],
+def _devices(ledfx: "LedFxCore", virtual_id: str) -> list[DeviceDiagnostics]:
+    """What each WLED of the virtual says, in the order of its segments."""
+    virtual = ledfx.virtuals.get(virtual_id)
+    if virtual is None:
+        return []
+    device_ids = dict.fromkeys(segment[0] for segment in virtual.segments)
+    devices = (ledfx.devices.get(device_id) for device_id in device_ids)
+    return [
+        _shown(device.id, ledfx.wled_reports.latest(device))
+        for device in devices
+        if isinstance(device, WLEDDevice)
+    ]
+
+
+def _shown(device_id: str, report: WledReport) -> DeviceDiagnostics:
+    info = report.info or WledInfo()
+    return DeviceDiagnostics(
+        device_id=device_id,
+        sent_fps=None if report.sent_fps is None else round(report.sent_fps, 1),
+        fps=info.leds.fps,
+        firmware_version=info.ver,
+        pixel_count=info.leds.count,
+        name=info.name,
+        rssi_dbm=info.wifi.rssi,
+        signal_percent=info.wifi.signal,
     )

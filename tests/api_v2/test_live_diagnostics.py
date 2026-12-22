@@ -1,23 +1,36 @@
 """subscribe_virtual_diagnostics over the websocket."""
 
 from collections.abc import AsyncIterator
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ledfx.effects.utils.logsec_helper import Phy
-from ledfx.events import LedFxShutdownEvent, VirtualDiagEvent
-from tests.api_v2.live_client import LiveClient, greeted, until
+from ledfx.devices.wled import WLEDDevice
+from ledfx.devices.wled_reports import WledReports
+from ledfx.events import LedFxShutdownEvent
+from ledfx.frame_times import FrameTimer
+from ledfx.utils import WLED, WLEDNoAnswer
+from tests.api_v2.live_client import Json, LiveClient, greeted, until
 from tests.api_v2.virtuals_client import IDS, NO_VIRTUAL, Client
-from tests.test_utilities.virtuals_core import deliver_events, running_core
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.virtuals_core import (
+    add_virtual,
+    deliver_events,
+    running_core,
+)
 
 PATH = "/api/v2/websocket"
+ROOM = "vrt_r00m000000"
+WALL = "dev_wa11000000"
+SHELF = "dev_she1f00000"
 
 
 @pytest.fixture
 async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     for core in running_core(monkeypatch, IDS):
         deliver_events(core)
+        core.frame_timer = FrameTimer(core.loop)
+        core.wled_reports = WledReports(core.loop)
         yield core
 
 
@@ -28,55 +41,106 @@ async def live(v2_client: Client, v2_ledfx: MagicMock) -> AsyncIterator[LiveClie
     v2_ledfx.events.fire_event(LedFxShutdownEvent())
 
 
-def measured(virtual_id: str, phy: Phy) -> VirtualDiagEvent:
-    """What an effect with diag on says once a second. Times are in seconds."""
-    return VirtualDiagEvent(
-        virtual_id, 58, 0.004, 0.0025, 0.0125, 0.017, 0.013, phy.snapshot()
-    )
+def draw_a_second(core: MagicMock, virtual_id: str, *, sends_frames: bool) -> None:
+    """Eight frames that took 4 ms each, and the first of the next second."""
+    # Not the clock itself: the drawing thread reads that too.
+    with patch("ledfx.frame_times.time") as time:
+        for frame in range(9):
+            began = 100 + frame / 8
+            time.perf_counter.return_value = began + 0.004
+            core.frame_timer.drew(
+                virtual_id, began, target_fps=60, sends_frames=sends_frames
+            )
 
 
-async def test_times_come_in_milliseconds_with_what_the_light_says(
+async def test_any_effect_is_measured_while_someone_listens(
     live: LiveClient, v2_ledfx: MagicMock
 ) -> None:
     answer = await live.ask("subscribe_virtual_diagnostics", 3, virtual_id=IDS.bird)
     assert answer["type"] == "ok"
 
-    v2_ledfx.events.fire_event(
-        measured(IDS.bird, Phy(55, "0.15.3", 1024, "wall", -61, 78))
-    )
+    draw_a_second(v2_ledfx, IDS.bird, sends_frames=False)
     # Another virtual's, after it: the newest would take its place.
-    v2_ledfx.events.fire_event(measured(IDS.matrix, Phy()))
+    draw_a_second(v2_ledfx, IDS.matrix, sends_frames=True)
 
-    message = await live.receive()
-    light = message.pop("light")
-    assert message == {
+    assert await live.receive() == {
         "type": "virtual_diagnostics",
         "id": 3,
-        "fps": 58,
+        "fps": 8,
+        "target_fps": 60,
+        "sends_frames": False,
         "render_ms_average": pytest.approx(4),
-        "render_ms_min": pytest.approx(2.5),
-        "render_ms_max": pytest.approx(12.5),
-        "cycle_ms": pytest.approx(17),
-        "sleep_ms": pytest.approx(13),
-    }
-    assert light == {
-        "fps": 55,
-        "firmware_version": "0.15.3",
-        "pixel_count": 1024,
-        "name": "wall",
-        "rssi_dbm": -61,
-        "signal_percent": 78,
+        "render_ms_min": pytest.approx(4),
+        "render_ms_max": pytest.approx(4),
+        "longest_gap_ms": 125,
+        "devices": [],
     }
     await live.expect_nothing_more()
 
 
-async def test_a_light_that_says_nothing_of_itself_is_null(
-    live: LiveClient, v2_ledfx: MagicMock
+async def test_each_wled_of_a_virtual_says_what_it_shows(
+    live: LiveClient, v2_ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await live.ask("subscribe_virtual_diagnostics", 1, virtual_id=IDS.bird)
-    v2_ledfx.events.fire_event(measured(IDS.bird, Phy()))
-    message = await live.receive()
-    assert message["light"] is None
+    """Also for a virtual that is not the device's own. The answer of one that
+    is silent is null."""
+
+    async def get_info(wled: WLED) -> object:
+        if wled.ip_address != "192.0.2.1":
+            raise WLEDNoAnswer("silent")
+        return {
+            "ver": "0.15.3",
+            "name": "Wall",
+            "leds": {"fps": 55, "count": 30},
+            "wifi": {"rssi": -61, "signal": 78},
+        }
+
+    monkeypatch.setattr(WLED, "get_info", get_info)
+    for number, device_id in enumerate((WALL, SHELF), start=1):
+        wled = WLEDDevice(
+            device_context(),
+            WLEDDevice.Config.model_validate(
+                {
+                    "name": f"WLED {number}",
+                    "ip_address": f"192.0.2.{number}",
+                    "pixel_count": 30,
+                }
+            ),
+        )
+        wled._id = device_id
+        v2_ledfx.devices._objects[device_id] = wled
+    segments: list[list[object]] = [
+        [SHELF, 0, 9, False],
+        [IDS.strip, 0, 9, False],
+        [WALL, 0, 9, False],
+        [SHELF, 10, 19, False],
+    ]
+    add_virtual(v2_ledfx, ROOM, "Room", segments)
+
+    await live.ask("subscribe_virtual_diagnostics", 1, virtual_id=ROOM)
+    draw_a_second(v2_ledfx, ROOM, sends_frames=True)
+
+    silent: Json = {
+        "sent_fps": None,
+        "fps": None,
+        "firmware_version": None,
+        "pixel_count": None,
+        "name": None,
+        "rssi_dbm": None,
+        "signal_percent": None,
+    }
+    assert (await live.receive())["devices"] == [
+        {"device_id": SHELF, **silent},
+        {
+            "device_id": WALL,
+            "sent_fps": None,
+            "fps": 55,
+            "firmware_version": "0.15.3",
+            "pixel_count": 30,
+            "name": "Wall",
+            "rssi_dbm": -61,
+            "signal_percent": 78,
+        },
+    ]
 
 
 async def test_an_unknown_virtual_is_a_404(live: LiveClient) -> None:
@@ -91,9 +155,7 @@ async def test_ended_diagnostics_are_no_longer_made(
     live: LiveClient, v2_ledfx: MagicMock, ends: str
 ) -> None:
     def wanted() -> bool:
-        return v2_ledfx.events.may_have_listeners(
-            "virtual_diag", {"virtual_id": IDS.bird}
-        )
+        return bool(v2_ledfx.frame_timer.is_watched(IDS.bird))
 
     await live.ask("subscribe_virtual_diagnostics", 1, virtual_id=IDS.bird)
     assert wanted()
