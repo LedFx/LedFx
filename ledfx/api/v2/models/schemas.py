@@ -2,7 +2,8 @@
 section of LedFx's own config.
 
 The schemas are v1's (ledfx/configuration/schema.py exports them for both), but
-for the audio input, which v2 chooses by its id. They describe the stored
+for the audio input, which v2 chooses by its id, and for a setting that v2 needs
+and v1 leaves empty (MQTT's topic). They describe the stored
 settings, which may hold keys no schema names; v2 requests refuse such keys.
 """
 
@@ -23,9 +24,10 @@ from pydantic import (
 from typing_extensions import TypeAliasType, TypedDict
 
 from ledfx.api.v2.models.config import CHANGEABLE
-from ledfx.api.v2.models.plugins import PluginKind
+from ledfx.api.v2.models.plugins import PluginKind, plugin_variant
 from ledfx.configuration.fields import secret_fields
 from ledfx.configuration.models import RESTART_FIELDS
+from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.schema import (
     CONFIG_SECTIONS,
     ConfigSection,
@@ -143,6 +145,24 @@ def _schema_of(model: type[BaseModel]) -> ObjectSchema:
     return _OBJECT_SCHEMA.validate_python(export_schema(model, api="v2"))
 
 
+def _schema_of_settings(
+    kind: PluginKind, type_id: str, model: type[PluginConfig]
+) -> ObjectSchema:
+    """The schema of a plugin's settings. One whose default v2 refuses in a request
+    is required, and has no default."""
+    schema = _schema_of(model)
+    required = [
+        name
+        for name, setting in plugin_variant(kind, type_id, model).model_fields.items()
+        if setting.is_required()
+    ]
+    for name in required:
+        schema["properties"][name].pop("default", None)
+    if required:
+        schema["required"] = required
+    return schema
+
+
 class _SettingsSchema(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -193,7 +213,7 @@ class EffectSchema(_SettingsSchema):
             uses_rows=effect.USES_ROWS,
             advanced=list(effect.ADVANCED_KEYS),
             hidden=[*(effect.HIDDEN_KEYS or ()), *_UI_STATE_KEYS],
-            schema=_schema_of(effect.config_model()),
+            schema=_schema_of_settings("effect", type_id, effect.config_model()),
         )
 
 
@@ -210,15 +230,21 @@ class DeviceSchema(_SettingsSchema):
             type=type_id,
             name=device.NAME or type_id,
             secret=sorted(secret_fields(device.config_model())),
-            schema=_schema_of(device.config_model()),
+            schema=_schema_of_settings("device", type_id, device.config_model()),
         )
 
 
 class IntegrationSchema(_SettingsSchema):
     kind: Literal["integration"]
     type: str
-    name: str
-    description: str
+    name: str = Field(description="What people call it")
+    summary: str = Field(description="What people get from it, in one sentence")
+    can_add: bool = Field(
+        description="Whether to offer people to add one, also when there is one "
+        "already. LedFx adds one of any type, but one of a type with false does "
+        "nothing until a client does its part: for Spotify, a client that follows "
+        "the player and starts the scenes. The summary then gives the reason."
+    )
     beta: bool
     secret: _SecretSettings
 
@@ -227,11 +253,14 @@ class IntegrationSchema(_SettingsSchema):
         return cls(
             kind="integration",
             type=type_id,
-            name=integration.NAME,
-            description=integration.DESCRIPTION,
+            name=integration.TITLE,
+            summary=integration.SUMMARY,
+            can_add=integration.WORKS_BY_ITSELF,
             beta=integration.beta,
             secret=sorted(secret_fields(integration.config_model())),
-            schema=_schema_of(integration.config_model()),
+            schema=_schema_of_settings(
+                "integration", type_id, integration.config_model()
+            ),
         )
 
 

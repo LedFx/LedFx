@@ -45,6 +45,13 @@ async def _get(client: Client, path: str) -> list[dict[str, object]]:
     return body
 
 
+async def _get_one(client: Client, path: str) -> dict[str, object]:
+    response = await client.get(f"{SCHEMAS}/{path}")
+    assert response.status == 200, await response.text()
+    body: dict[str, object] = await response.json()
+    return body
+
+
 async def test_nobody_changes_the_shared_schemas(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -116,7 +123,8 @@ def _sorted_text(schema: object) -> str:
 
 
 async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
-    """A keyword that SchemaNode doesn't have is a 500 here: add it."""
+    """But for MQTT's topic (test_mqtt_needs_a_topic). A keyword that SchemaNode
+    doesn't have is a 500 here: add it."""
     v1 = build_schemas()
     listed = await _get(v2_client, SCHEMAS)
     expected = {
@@ -128,6 +136,11 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
         for section, model in CONFIG_SECTIONS.items()
     }
     assert [(item["kind"], item["type"]) for item in listed] == list(expected)
+    mqtt = as_dict(json.loads(json.dumps(expected["integration", "mqtt"])))
+    [listed_mqtt] = [item["schema"] for item in listed if item["type"] == "mqtt"]
+    topic = as_dict(as_dict(listed_mqtt)["properties"])["topic"]
+    as_dict(mqtt["properties"])["topic"] = topic
+    expected["integration", "mqtt"] = {**mqtt, "required": ["topic"]}
     for item, (key, schema) in zip(listed, expected.items(), strict=True):
         sent = as_dict(item["schema"])
         if key in DESCRIBED_ANEW:
@@ -310,6 +323,57 @@ def test_uses_rows_is_true_of_the_effects_that_read_them() -> None:
     assert flagged.isdisjoint({"bands", "bands_matrix", "blocks", "equalizer"})
 
 
+async def test_mqtt_needs_a_topic(v2_client: Client) -> None:
+    """v1's default is an empty one, which a request of v2 can't send."""
+    schema = (await _get_one(v2_client, "integration/mqtt"))["schema"]
+    topic = as_dict(as_dict(as_dict(schema)["properties"])["topic"])
+    assert as_dict(schema)["required"] == ["topic"]
+    assert "default" not in topic
+    assert topic["examples"] == ["ledfx"]
+    assert "Left empty" not in str(topic["description"])
+
+    v1_schema = as_dict(as_dict(build_schemas()["integrations"])["mqtt"])["schema"]
+    v1_topic = as_dict(as_dict(as_dict(v1_schema)["properties"])["topic"])
+    assert v1_topic.keys() == {"default", "description", "title", "type"}
+    assert v1_topic["default"] == ""
+
+    components = as_dict(as_dict(build_standalone_spec()["components"])["schemas"])
+    body = as_dict(as_dict(components["IntegrationConfig_mqtt"])["properties"])
+    assert as_dict(body["topic"])["examples"] == ["ledfx"]
+
+
+class Unnamed(Device.Config):
+    name: str = ""
+
+
+async def test_a_device_needs_what_its_default_leaves_empty(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As an integration does: a request can't send an empty name."""
+
+    @Device.no_registration
+    class Homemade(Device):
+        Config = Unnamed
+
+    monkeypatch.setitem(Device.registry(), "homemade", Homemade)
+    schema = as_dict((await _get_one(v2_client, "device/homemade"))["schema"])
+    assert as_list(schema["required"]) == ["name"]
+    assert "default" not in as_dict(as_dict(schema["properties"])["name"])
+
+
+def test_every_integration_says_what_people_get_from_it() -> None:
+    integrations = registered(Integration)
+    titles = [integration.TITLE for integration in integrations.values()]
+    assert all(titles)
+    assert len(set(titles)) == len(titles)
+    for type_id, integration in integrations.items():
+        assert integration.SUMMARY.endswith("."), type_id
+        assert integration.SUMMARY.count(".") == 1, type_id
+    works_by_itself = {t for t, i in integrations.items() if i.WORKS_BY_ITSELF}
+    assert set(integrations) - works_by_itself == {"spotify"}
+    assert "LedFx can't do that itself" in integrations["spotify"].SUMMARY
+
+
 async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
     def named(item: dict[str, object]) -> dict[str, object]:
         return {key: value for key, value in item.items() if key != "schema"}
@@ -327,10 +391,15 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "kind": "integration",
         "type": "mqtt",
         "name": "MQTT",
-        "description": "MQTT Integration",
+        "summary": "Buttons, sensors and other programs start your scenes with a "
+        "message.",
+        "can_add": True,
         "beta": True,
         "secret": ["password"],
     }
+    others = {item["type"]: (item["name"], item["can_add"]) for item in integrations}
+    assert others["mqtt_hass"] == ("Home Assistant", True)
+    assert others["spotify"] == ("Spotify", False)
     restart = {
         item["type"]: item["restart"]
         for item in await _get(v2_client, f"{SCHEMAS}/config")

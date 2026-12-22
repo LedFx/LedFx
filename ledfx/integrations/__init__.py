@@ -67,9 +67,14 @@ def check_host_name(host: str) -> None:
 
 @BaseRegistry.no_registration
 class Integration(BaseRegistry):
-    # Every registered integration sets both.
+    # Every registered integration sets these four. v1 shows the first two, which
+    # stay as they are, and v2 the others.
     NAME: ClassVar[str]
     DESCRIPTION: ClassVar[str]
+    TITLE: ClassVar[str]  # what people call it
+    SUMMARY: ClassVar[str]  # what they get from it, in one sentence
+    # Whether it does its work without a client's help. If not, SUMMARY says why.
+    WORKS_BY_ITSELF: ClassVar[bool] = True
     beta = True  # Over ride in child classes to publish
     config = TypedConfig(PluginConfig)
 

@@ -22341,7 +22341,10 @@
           },
           "topic": {
             "default": "",
-            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
+            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Each LedFx on a broker needs one of its own.",
+            "examples": [
+              "ledfx"
+            ],
             "title": "Topic",
             "type": "string"
           },
@@ -22539,7 +22542,10 @@
             "type": "integer"
           },
           "topic": {
-            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
+            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Each LedFx on a broker needs one of its own.",
+            "examples": [
+              "ledfx"
+            ],
             "maxLength": 8192,
             "minLength": 1,
             "title": "Topic",
@@ -22596,7 +22602,10 @@
             "type": "integer"
           },
           "topic": {
-            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they start with a slash: /SCENE",
+            "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Each LedFx on a broker needs one of its own.",
+            "examples": [
+              "ledfx"
+            ],
             "maxLength": 8192,
             "minLength": 1,
             "title": "Topic",
@@ -22804,9 +22813,10 @@
             "title": "Beta",
             "type": "boolean"
           },
-          "description": {
-            "title": "Description",
-            "type": "string"
+          "can_add": {
+            "description": "Whether to offer people to add one, also when there is one already. LedFx adds one of any type, but one of a type with false does nothing until a client does its part: for Spotify, a client that follows the player and starts the scenes. The summary then gives the reason.",
+            "title": "Can Add",
+            "type": "boolean"
           },
           "kind": {
             "const": "integration",
@@ -22814,6 +22824,7 @@
             "type": "string"
           },
           "name": {
+            "description": "What people call it",
             "title": "Name",
             "type": "string"
           },
@@ -22829,6 +22840,11 @@
             "title": "Secret",
             "type": "array"
           },
+          "summary": {
+            "description": "What people get from it, in one sentence",
+            "title": "Summary",
+            "type": "string"
+          },
           "type": {
             "title": "Type",
             "type": "string"
@@ -22839,7 +22855,8 @@
           "kind",
           "type",
           "name",
-          "description",
+          "summary",
+          "can_add",
           "beta",
           "secret"
         ],
