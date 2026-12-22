@@ -483,6 +483,8 @@ jobs:
           binaries=dist/LedFx/_internal/_sounddevice_data/portaudio-binaries
           test -f "$binaries/libportaudio64bit.dll"
           cp portaudio/build/Release/portaudio.dll "$binaries/libportaudio64bit.dll"
+      - name: Build uninstaller
+        run: cd installer && makensis //DUNINSTALLER ledfx.nsi
       - name: Build installer # ledfx.nsi packs dist\LedFx, so package after this
         run: cd installer && makensis ledfx.nsi
       - name: Package release archives
