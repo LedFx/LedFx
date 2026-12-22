@@ -11222,6 +11222,86 @@
         "title": "EffectConfig_digitalrain2d",
         "type": "object"
       },
+      "EffectConfig_drop_pulse": {
+        "properties": {
+          "advanced": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advanced"
+          },
+          "background_brightness": {
+            "description": "Brightness of the background color",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Background Brightness",
+            "type": "number"
+          },
+          "background_color": {
+            "description": "Apply a background color",
+            "format": "color",
+            "title": "Background Color",
+            "type": "string"
+          },
+          "blur": {
+            "description": "Amount to blur the effect",
+            "maximum": 10,
+            "minimum": 0.0,
+            "title": "Blur",
+            "type": "number"
+          },
+          "brightness": {
+            "description": "Brightness of strip",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Brightness",
+            "type": "number"
+          },
+          "diag": {
+            "description": "Enable diagnostic logging",
+            "title": "Diag",
+            "type": "boolean"
+          },
+          "drop_hit_s": {
+            "description": "How long the drop's white shockwave lasts, in seconds",
+            "maximum": 1.5,
+            "minimum": 0.1,
+            "title": "Drop Hit S",
+            "type": "number"
+          },
+          "flip": {
+            "description": "Flip the effect",
+            "title": "Flip",
+            "type": "boolean"
+          },
+          "mirror": {
+            "description": "Mirror the effect",
+            "title": "Mirror",
+            "type": "boolean"
+          },
+          "riser_floor": {
+            "description": "Riser level from which the build shows",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Riser Floor",
+            "type": "number"
+          },
+          "surge": {
+            "description": "How far the bass has to jump over its level of the last second or two to start a drop",
+            "maximum": 20.0,
+            "minimum": 1.2,
+            "title": "Surge",
+            "type": "number"
+          }
+        },
+        "title": "EffectConfig_drop_pulse",
+        "type": "object"
+      },
       "EffectConfig_energy": {
         "properties": {
           "advanced": {
@@ -18160,6 +18240,10 @@
                 "unevaluatedProperties": false
               },
               {
+                "$ref": "#/components/schemas/EffectConfig_drop_pulse",
+                "unevaluatedProperties": false
+              },
+              {
                 "$ref": "#/components/schemas/EffectConfig_energy",
                 "unevaluatedProperties": false
               },
@@ -18443,6 +18527,10 @@
               },
               {
                 "$ref": "#/components/schemas/EffectConfig_digitalrain2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_drop_pulse",
                 "unevaluatedProperties": false
               },
               {
@@ -18806,6 +18894,10 @@
               },
               {
                 "$ref": "#/components/schemas/EffectConfig_digitalrain2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_drop_pulse",
                 "unevaluatedProperties": false
               },
               {
@@ -19539,6 +19631,41 @@
           "config"
         ],
         "title": "EffectState_digitalrain2d",
+        "type": "object"
+      },
+      "EffectState_drop_pulse": {
+        "properties": {
+          "config": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EffectConfig_drop_pulse"
+              }
+            ],
+            "required": [
+              "blur",
+              "flip",
+              "mirror",
+              "brightness",
+              "background_color",
+              "background_brightness",
+              "diag",
+              "riser_floor",
+              "surge",
+              "drop_hit_s"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "const": "drop_pulse",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "config"
+        ],
+        "title": "EffectState_drop_pulse",
         "type": "object"
       },
       "EffectState_energy": {
@@ -25028,6 +25155,7 @@
                 "concentric": "#/components/schemas/EffectState_concentric",
                 "crawler": "#/components/schemas/EffectState_crawler",
                 "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
                 "energy": "#/components/schemas/EffectState_energy",
                 "energy2": "#/components/schemas/EffectState_energy2",
                 "equalizer": "#/components/schemas/EffectState_equalizer",
@@ -25119,6 +25247,9 @@
               },
               {
                 "$ref": "#/components/schemas/EffectState_digitalrain2d"
+              },
+              {
+                "$ref": "#/components/schemas/EffectState_drop_pulse"
               },
               {
                 "$ref": "#/components/schemas/EffectState_energy"
@@ -25349,6 +25480,10 @@
               },
               {
                 "$ref": "#/components/schemas/EffectConfig_digitalrain2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_drop_pulse",
                 "unevaluatedProperties": false
               },
               {
@@ -25963,6 +26098,27 @@
                   "tail_segments",
                   "impulse_decay",
                   "multiplier"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_drop_pulse",
+                    "unevaluatedProperties": false
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "riser_floor",
+                  "surge",
+                  "drop_hit_s"
                 ],
                 "type": "object"
               },
@@ -27526,6 +27682,10 @@
                 "unevaluatedProperties": false
               },
               {
+                "$ref": "#/components/schemas/EffectConfig_drop_pulse",
+                "unevaluatedProperties": false
+              },
+              {
                 "$ref": "#/components/schemas/EffectConfig_energy",
                 "unevaluatedProperties": false
               },
@@ -28268,6 +28428,7 @@
                     "concentric": "#/components/schemas/EffectState_concentric",
                     "crawler": "#/components/schemas/EffectState_crawler",
                     "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                    "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
                     "energy": "#/components/schemas/EffectState_energy",
                     "energy2": "#/components/schemas/EffectState_energy2",
                     "equalizer": "#/components/schemas/EffectState_equalizer",
@@ -28359,6 +28520,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_digitalrain2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_drop_pulse"
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_energy"
@@ -29159,6 +29323,10 @@
               },
               {
                 "$ref": "#/components/schemas/EffectConfig_digitalrain2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_drop_pulse",
                 "unevaluatedProperties": false
               },
               {
@@ -30979,6 +31147,7 @@
                     "concentric": "#/components/schemas/EffectState_concentric",
                     "crawler": "#/components/schemas/EffectState_crawler",
                     "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                    "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
                     "energy": "#/components/schemas/EffectState_energy",
                     "energy2": "#/components/schemas/EffectState_energy2",
                     "equalizer": "#/components/schemas/EffectState_equalizer",
@@ -31070,6 +31239,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_digitalrain2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_drop_pulse"
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_energy"
@@ -31761,6 +31933,7 @@
                 "concentric": "#/components/schemas/EffectState_concentric",
                 "crawler": "#/components/schemas/EffectState_crawler",
                 "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
                 "energy": "#/components/schemas/EffectState_energy",
                 "energy2": "#/components/schemas/EffectState_energy2",
                 "equalizer": "#/components/schemas/EffectState_equalizer",
@@ -31852,6 +32025,9 @@
               },
               {
                 "$ref": "#/components/schemas/EffectState_digitalrain2d"
+              },
+              {
+                "$ref": "#/components/schemas/EffectState_drop_pulse"
               },
               {
                 "$ref": "#/components/schemas/EffectState_energy"
@@ -43684,6 +43860,7 @@
                           "concentric": "#/components/schemas/EffectState_concentric",
                           "crawler": "#/components/schemas/EffectState_crawler",
                           "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                          "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
                           "energy": "#/components/schemas/EffectState_energy",
                           "energy2": "#/components/schemas/EffectState_energy2",
                           "equalizer": "#/components/schemas/EffectState_equalizer",
@@ -43775,6 +43952,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_digitalrain2d"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_drop_pulse"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_energy"
@@ -44396,6 +44576,7 @@
                           "concentric": "#/components/schemas/EffectState_concentric",
                           "crawler": "#/components/schemas/EffectState_crawler",
                           "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                          "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
                           "energy": "#/components/schemas/EffectState_energy",
                           "energy2": "#/components/schemas/EffectState_energy2",
                           "equalizer": "#/components/schemas/EffectState_equalizer",
@@ -44487,6 +44668,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_digitalrain2d"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_drop_pulse"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_energy"
@@ -44751,6 +44935,7 @@
                           "concentric": "#/components/schemas/EffectState_concentric",
                           "crawler": "#/components/schemas/EffectState_crawler",
                           "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                          "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
                           "energy": "#/components/schemas/EffectState_energy",
                           "energy2": "#/components/schemas/EffectState_energy2",
                           "equalizer": "#/components/schemas/EffectState_equalizer",
@@ -44842,6 +45027,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_digitalrain2d"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_drop_pulse"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_energy"
@@ -45143,6 +45331,7 @@
                           "concentric": "#/components/schemas/EffectState_concentric",
                           "crawler": "#/components/schemas/EffectState_crawler",
                           "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                          "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
                           "energy": "#/components/schemas/EffectState_energy",
                           "energy2": "#/components/schemas/EffectState_energy2",
                           "equalizer": "#/components/schemas/EffectState_equalizer",
@@ -45234,6 +45423,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_digitalrain2d"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_drop_pulse"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_energy"
@@ -45526,6 +45718,7 @@
                           "concentric": "#/components/schemas/EffectState_concentric",
                           "crawler": "#/components/schemas/EffectState_crawler",
                           "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                          "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
                           "energy": "#/components/schemas/EffectState_energy",
                           "energy2": "#/components/schemas/EffectState_energy2",
                           "equalizer": "#/components/schemas/EffectState_equalizer",
@@ -45617,6 +45810,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_digitalrain2d"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_drop_pulse"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_energy"
@@ -45890,6 +46086,7 @@
                           "concentric": "#/components/schemas/EffectState_concentric",
                           "crawler": "#/components/schemas/EffectState_crawler",
                           "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                          "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
                           "energy": "#/components/schemas/EffectState_energy",
                           "energy2": "#/components/schemas/EffectState_energy2",
                           "equalizer": "#/components/schemas/EffectState_equalizer",
@@ -45981,6 +46178,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_digitalrain2d"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_drop_pulse"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_energy"
@@ -46254,6 +46454,7 @@
                             "concentric": "#/components/schemas/EffectState_concentric",
                             "crawler": "#/components/schemas/EffectState_crawler",
                             "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                            "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
                             "energy": "#/components/schemas/EffectState_energy",
                             "energy2": "#/components/schemas/EffectState_energy2",
                             "equalizer": "#/components/schemas/EffectState_equalizer",
@@ -46345,6 +46546,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/EffectState_digitalrain2d"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_drop_pulse"
                           },
                           {
                             "$ref": "#/components/schemas/EffectState_energy"

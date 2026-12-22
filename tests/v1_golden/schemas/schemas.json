@@ -409,6 +409,18 @@
             }
           },
           {
+            "drop_pulse": {
+              "schema": "bf5305777616e1fdd3d2dd5eaae1443e066247caa1f8600090c561a6f1c55400",
+              "id": "drop_pulse",
+              "name": "Drop Pulse",
+              "category": "Classic",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
             "energy": {
               "schema": "cb17c9a31bf581f28281e7d02ffd868a33062bdb69be1d6f6557996d8d43aed3",
               "id": "energy",
