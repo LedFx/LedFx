@@ -1092,6 +1092,94 @@ async def test_a_zone_is_stopped_where_its_bridge_is_now(
     ]
 
 
+async def test_a_zone_that_did_not_stop_never_sends_its_login_to_another_bridge(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 2
+    device.update_config({"ip_address": "127.0.0.2", "username": "new-user"})
+    await settle(device)
+    await device.async_shutdown()
+
+    stops_of_the_first = [
+        (action.bridge, action.application_key)
+        for action in bridge.zone_actions
+        if action.action == "stop" and action.application_key == "user"
+    ]
+    # Tried again until it stopped, and always where it was started.
+    assert len(stops_of_the_first) == 3
+    assert set(stops_of_the_first) == {("127.0.0.1", "user")}
+
+
+async def test_a_zone_is_stopped_where_it_was_while_its_bridge_is_not_found(
+    bridge: FakeBridge, senders: FakeSenders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    device = await hue_with_a_zone_to_stop(bridge, monkeypatch, {})
+    # Another bridge and back, with nothing found since: LedFx has no address.
+    device.update_config({"ip_address": "other.local"})
+    device.update_config({"ip_address": "bridge.local"})
+    assert device.destination is None
+
+    await device.async_shutdown()
+
+    assert bridge.zone_actions[-1].action == "stop"
+    assert bridge.zone_actions[-1].bridge == "127.0.0.2"
+
+
+async def test_a_shutdown_stops_a_zone_where_its_bridge_is_now(
+    bridge: FakeBridge, senders: FakeSenders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    moved = {"bridge.local": IPv4Address("127.0.0.3")}
+    device = await hue_with_a_zone_to_stop(bridge, monkeypatch, moved)
+    await device.resolve_address()
+
+    await device.async_shutdown()
+
+    assert bridge.zone_actions[-1].action == "stop"
+    assert bridge.zone_actions[-1].bridge == "127.0.0.3"
+
+
+async def hue_with_a_zone_to_stop(
+    bridge: FakeBridge,
+    monkeypatch: pytest.MonkeyPatch,
+    found_from_now_on: Mapping[str, IPv4Address],
+) -> HueDevice:
+    """A Hue at bridge.local, 127.0.0.2, that is not in use any more and whose
+    zone did not stop. From now on a lookup finds only what it is told."""
+    found: dict[str, IPv4Address] = {"bridge.local": IPv4Address("127.0.0.2")}
+
+    async def look_up(host: str) -> IPv4Address:
+        if host not in found:
+            raise OutputNotReady(f"{host} did not resolve")
+        return found[host]
+
+    monkeypatch.setattr("ledfx.devices.context.look_up", look_up)
+    device = HueDevice(device_context(), config(ip_address="bridge.local"))
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 1
+    device.deactivate()
+    await settle(device)
+    found.clear()
+    found.update(found_from_now_on)
+    return device
+
+
+async def test_no_bridge_is_asked_while_its_address_is_unknown(
+    bridge: FakeBridge, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def not_found(host: str) -> IPv4Address:
+        raise OutputNotReady(f"{host} did not resolve")
+
+    monkeypatch.setattr("ledfx.devices.context.look_up", not_found)
+    device = HueDevice(device_context(), unpaired_config())
+    with pytest.raises(ValueError, match="discover"):
+        await device.async_initialize()
+    await device.async_shutdown()
+    assert bridge.requests == []
+
+
 async def test_every_bridge_request_is_bounded_https(
     bridge: FakeBridge, senders: FakeSenders
 ) -> None:
