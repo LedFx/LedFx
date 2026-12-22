@@ -13930,6 +13930,97 @@
   ],
   "type": "object"
  },
+ "ledfx.devices.twinkly:twinkly": {
+  "additionalProperties": true,
+  "properties": {
+   "name": {
+    "description": "Friendly name for the device",
+    "title": "Name",
+    "type": "string",
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
+   },
+   "icon_name": {
+    "default": "mdi:led-strip",
+    "description": "https://material-ui.com/components/material-icons/",
+    "title": "Icon Name",
+    "type": "string"
+   },
+   "center_offset": {
+    "default": 0,
+    "description": "Number of pixels from the perceived center of the device",
+    "title": "Center Offset",
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
+   },
+   "refresh_rate": {
+    "default": "<fps>",
+    "description": "Target rate that pixels are sent to the device",
+    "examples": "<fps>",
+    "title": "Refresh Rate",
+    "type": "integer",
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
+   },
+   "ip_address": {
+    "description": "Hostname or IP address of the device",
+    "title": "Ip Address",
+    "type": "string",
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "minLength": 1
+    }
+   },
+   "layout": {
+    "default": "Automatic",
+    "description": "Automatic: a matrix if the light's LEDs form a grid, otherwise a strip. Strip: always a strip, in the order of the cable",
+    "enum": [
+     "Automatic",
+     "Strip"
+    ],
+    "title": "Layout",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "How LedFx takes the light's LEDs.",
+     "x-ledfx-choice-help": {
+      "Automatic": "A matrix if they form a grid, as in a curtain.",
+      "Strip": "Always one, in the order of the cable."
+     },
+     "x-ledfx-labels": {
+      "Automatic": "Automatic",
+      "Strip": "Strip"
+     }
+    }
+   },
+   "white_mode": {
+    "default": "Accurate",
+    "description": "How the white LEDs of an RGB+W light are used. Other lights have none",
+    "enum": [
+     "Zero",
+     "Brighter",
+     "Accurate"
+    ],
+    "title": "White Mode",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "What the white LEDs of an RGB+W light do. Other lights have none."
+    }
+   }
+  },
+  "required": [
+   "name",
+   "ip_address"
+  ],
+  "type": "object"
+ },
  "ledfx.devices.twinkly_squares:twinkly_squares": {
   "additionalProperties": true,
   "properties": {

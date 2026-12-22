@@ -104,7 +104,7 @@ class DeviceBase(BaseModel):
     )
     rows: int | None = Field(
         description="The rows of the grid the device's LEDs form, as the device "
-        "reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. "
+        "reports it: a WLED set up as a matrix, a LIFX tile, a Twinkly curtain. "
         "Null when it reports none, or LedFx has yet to read it. The rows of "
         "its own virtual are the user's choice, and can differ."
     )

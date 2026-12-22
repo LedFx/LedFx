@@ -78,7 +78,7 @@ async def describe(session: aiohttp.ClientSession, address: str) -> bytes | None
 
 
 def read_description(data: bytes, address: str) -> Seen | None:
-    """None for a light that is no Squares: LedFx can't drive it."""
+    """None for a light that is no Squares: LedFx doesn't list those yet."""
     try:
         light = DESCRIPTION.validate_json(data)
     except ValueError:

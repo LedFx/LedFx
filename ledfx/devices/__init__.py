@@ -539,7 +539,7 @@ class Device(BaseRegistry, Generic[OutputT]):
     @property
     def matrix_shape(self) -> MatrixShape | None:
         """The grid the device's LEDs form, as the device itself reports it
-        (a WLED set up as a matrix, a LIFX tile, Twinkly Squares). None when
+        (a WLED set up as a matrix, a LIFX tile, a Twinkly curtain). None when
         it reports none, or LedFx has yet to read it. Its own virtual's rows
         are the user's to change, and may differ."""
         return None

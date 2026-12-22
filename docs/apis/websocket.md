@@ -803,7 +803,7 @@ scenes can refetch them.
 
 ### device_geometry_changed
 The `device_geometry_changed` event is emitted after a device is added or its
-config changes, and when a matrix device (LIFX, Twinkly Squares) measures its
+config changes, and when a matrix device (LIFX, Twinkly) measures its
 rows.
 The virtuals on the device are then fitted to it. The device's own virtual
 takes the measured rows, and still spans the whole device if it did before. If

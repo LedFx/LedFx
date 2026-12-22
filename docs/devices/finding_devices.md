@@ -22,7 +22,7 @@ minute. It adds nothing by itself: it only lists what it found.
 | WLED | It announces itself |  | Add it |
 | Zengge / MagicHome | LedFx asks for it |  | Add it |
 
-LedFx can't find these by itself, so add them by hand: Adalight, DDP, Dummy, E1.31 (sACN), Open Pixel Control, OSC, Raspberry Pi (WS281x), Raspberry Pi SPI (WS281x), UDP Realtime.
+LedFx can't find these by itself, so add them by hand: Adalight, DDP, Dummy, E1.31 (sACN), Open Pixel Control, OSC, Raspberry Pi (WS281x), Raspberry Pi SPI (WS281x), Twinkly, UDP Realtime.
 
 <!-- found: end -->
 
@@ -44,8 +44,8 @@ Govee app, and enter it when you add the light. While another program on the sam
 computer uses UDP port 4002, such as Home Assistant with its Govee integration, LedFx
 can't look for Govee lights.
 
-Of the Twinkly lights, LedFx lists only [Squares](twinkly_squares.md). It can't drive
-the others, such as Strings, Curtain, Icicle, Cluster and Dots, so it leaves them out.
+Of the Twinkly lights, LedFx lists only [Squares](twinkly_squares.md). Add the others,
+such as Strings, Curtain, Icicle, Cluster and Dots, by hand as a [Twinkly](twinkly.md).
 
 Some smart plugs have the same Wi-Fi module as MagicHome lights and give the same
 answer, so LedFx may list one as a light. Don't add it: LedFx would switch it on and
