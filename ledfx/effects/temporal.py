@@ -7,7 +7,7 @@ from pydantic import Field
 from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.drawing import Drawn
-from ledfx.effects import Effect
+from ledfx.effects import LONGEST_STEP_SECONDS, Effect
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,12 +43,17 @@ class TemporalEffect(Effect):
         self._step_error_logged_at = float("-inf")
         # Whether a step still ran when deactivate gave up on it.
         self._step_outlived_stop = False
+        # When the last step began and the pause it asked for, in seconds. None
+        # before the first step.
+        self._last_step: tuple[float, float] | None = None
+        self._steps_passed = 1.0
 
     def step(self) -> float:
         """Run effect_loop once: Drawn.draw, on the drawing thread. Returns
         the seconds until the next step is due. A step that raises is logged
         (at most every 5 s), and the effect goes on."""
         started = time.perf_counter()
+        self._begin_step(started)
         try:
             # Treat the return value of the effect loop as a speed modifier
             # such that effects that are naturally faster or slower can have
@@ -68,8 +73,18 @@ class TemporalEffect(Effect):
         if steps is None:
             steps = 1.0
         pause = steps * DEFAULT_RATE / self.config.speed
+        self._last_step = (started, pause)
         # Accounting for a heavy step.
         return max(pause - (time.perf_counter() - started), 0.001)
+
+    def _begin_step(self, now: float) -> None:
+        """Work out steps_passed for the step that begins now."""
+        if self._last_step is None:
+            self._steps_passed = 1.0
+            return
+        last_started, pause = self._last_step
+        most = pause + LONGEST_STEP_SECONDS
+        self._steps_passed = min(now - last_started, most) / pause
 
     def effect_loop(self) -> float | None:
         """
@@ -80,13 +95,15 @@ class TemporalEffect(Effect):
 
     @property
     def steps_passed(self) -> float:
-        """One for each effect_loop: how often that runs is up to the speed, not
-        to the frame rate of the light."""
-        return 1.0
+        """How many of its own steps the effect moves on by in this effect_loop:
+        1 when it runs on time, and more when it is late. How often it runs is up
+        to the speed, not to the frame rate of the light."""
+        return self._steps_passed
 
     def on_activate(self, pixel_count):
         # Effect.activate calls this twice for an effect without an
         # on_activate of its own.
+        self._last_step = None
         self._ledfx.drawing.add(self._steps)
 
     def deactivate(self):

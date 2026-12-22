@@ -29,4 +29,4 @@ class RainbowEffect(TemporalEffect):
         hue_delta = self.config.frequency / self.pixel_count
         self.pixels = fill_rainbow(self.pixels, self._hue, hue_delta)
 
-        self._hue = self._hue + 0.01
+        self._hue = self._hue + 0.01 * self.steps_passed
