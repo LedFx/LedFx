@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ledfx.api.v2.models.ids import PresetIdParam
 from ledfx.api.v2.models.plugins import (
     EffectConfigBody,
+    EffectConfigPatchBody,
     EffectState,
     TypeId,
     effect_state,
@@ -66,11 +67,14 @@ class PresetCreate(BaseModel):
 
 
 class PresetUpdate(BaseModel):
-    """PATCH /effects/{effect_type}/presets/{preset_id}: a new name."""
+    """PATCH /effects/{effect_type}/presets/{preset_id} (as
+    Partial[PresetUpdate]): any of these. config merges into the preset's
+    settings."""
 
-    model_config = _CLOSED
+    model_config = _LAZY
 
     name: PresetName
+    config: EffectConfigPatchBody
 
 
 class PresetRef(BaseModel):

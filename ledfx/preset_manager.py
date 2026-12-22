@@ -52,7 +52,7 @@ def _with_defaults(
 
 
 class PresetManager:
-    """Owns the user presets (config.user_presets): stores, renames and
+    """Owns the user presets (config.user_presets): stores, changes and
     deletes them, and lists, compares and applies any preset, built-in or the
     user's. The built-in presets (ledfx.presets) are read-only. Every change
     is refused in safe mode, and saved when made."""
@@ -268,29 +268,41 @@ class PresetManager:
         if self.resolve(effect_type, preset_id, "ledfx_presets") is not None:
             raise Conflict(f"Preset '{preset_id}' is built-in and can't be changed")
 
-    def rename(self, effect_type: str, preset_id: str, name: str) -> None:
-        """Give a user preset a new name, and save. Its id stays the same.
+    def update(
+        self,
+        effect_type: str,
+        preset_id: str,
+        *,
+        name: str | None = None,
+        changes: Mapping[str, object] | None = None,
+    ) -> None:
+        """Give a user preset a new name, new values for some settings, or
+        both, and save. Its id and its place among the user's presets stay the
+        same. changes holds only the settings to change, already checked.
 
         Raises NotFound when there is no such preset, Invalid when the name
         is blank, Conflict for a built-in preset or when another user preset
         of effect_type has the name (ignoring case and surrounding spaces),
-        and ValidationError for a name the Preset model refuses (the name is
-        then unchanged)."""
+        and ValidationError for a name the Preset model refuses. Nothing
+        changes then."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         preset = self._user_preset_or_raise(effect_type, preset_id)
-        ensure_unique_name(
-            "preset",
-            name,
-            self._names(effect_type),
-            exclude_id=preset_id,
-            loc=NAME_IN_BODY,
-        )
-        old_name = preset.name
-        preset.name = name
+        if name is not None:
+            ensure_unique_name(
+                "preset",
+                name,
+                self._names(effect_type),
+                exclude_id=preset_id,
+                loc=NAME_IN_BODY,
+            )
+        config = preset.config if changes is None else {**preset.config, **changes}
+        changed = Preset(name=preset.name if name is None else name, config=config)
+        if changed == preset:
+            return
+        self._user_presets[effect_type][preset_id] = changed
         self._save()
-        if preset.name != old_name:
-            self._tell_presets_changed(effect_type)
+        self._tell_presets_changed(effect_type)
 
     def delete(self, effect_type: str, preset_id: str) -> None:
         """Delete a user preset, and save once. The now-playing track text

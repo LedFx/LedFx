@@ -75,7 +75,7 @@ def test_a_preset_needs_a_name(ledfx: MagicMock, presets: PresetManager) -> None
     with pytest.raises(Invalid, match="A preset needs a name"):
         presets.create_or_replace("rainbow", " ", {"speed": 9.0})
     with pytest.raises(Invalid, match="A preset needs a name"):
-        presets.rename("rainbow", "slow", "")
+        presets.update("rainbow", "slow", name="")
     assert rainbow_presets(ledfx) == before
     ledfx.config_store.request_save.assert_not_called()
 
@@ -93,9 +93,9 @@ def test_a_rename_may_not_take_another_presets_name(
     ledfx: MagicMock, presets: PresetManager
 ) -> None:
     with pytest.raises(Conflict, match='"Calm" already exists'):
-        presets.rename("rainbow", "slow", "CALM")
+        presets.update("rainbow", "slow", name="CALM")
     assert rainbow_presets(ledfx)["slow"].name == "Slow"
-    presets.rename("rainbow", "slow", "slow")
+    presets.update("rainbow", "slow", name="slow")
     assert rainbow_presets(ledfx)["slow"].name == "slow"
 
 
@@ -109,8 +109,8 @@ def test_stored_duplicate_names_stay_editable(
     ledfx: MagicMock, presets: PresetManager
 ) -> None:
     ledfx.config.user_presets["rainbow"]["slow-1"] = Preset(name="slow ", config={})
-    presets.rename("rainbow", "slow-1", "slow ")
+    presets.update("rainbow", "slow-1", name="slow ")
     assert presets.create_or_replace("rainbow", "Slow", {"speed": 0.2}) == "slow"
     assert rainbow_presets(ledfx)["slow-1"].name == "slow "
-    presets.rename("rainbow", "slow-1", "SLOW")
+    presets.update("rainbow", "slow-1", name="SLOW")
     assert rainbow_presets(ledfx)["slow-1"].name == "SLOW"

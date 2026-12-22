@@ -73,7 +73,7 @@ Presets:
 |---|---|
 | `GET /effects/{effect_type}/presets`, `GET …/presets/{preset_id}` | List the presets of an effect type, or read one: the built-in ones (`"builtin": true`), then the user's |
 | `POST /effects/{effect_type}/presets` | Create a preset (`{"name": "Slow", "config": {"speed": 0.5}}`) |
-| `PATCH …/presets/{preset_id}` | Rename a preset of the user's (`{"name": "Calm"}`) |
+| `PATCH …/presets/{preset_id}` | Change only what you send of a preset of the user's: `name` (`{"name": "Calm"}`), `config` settings. Its id and its place in the list stay |
 | `DELETE …/presets/{preset_id}` | Delete a preset of the user's |
 | `GET /virtuals/{virtual_id}/presets` | List the presets of the effect a virtual runs, each with `active` |
 | `POST /virtuals/{virtual_id}/apply-preset` | Start an effect with a preset's settings (`{"type": "rainbow", "preset_id": "cascade"}`) |
@@ -397,8 +397,13 @@ Behaviour worth knowing:
   plain booleans.
 - A preset shows every setting of its effect, those it does not store with their
   defaults. Every effect type has a built-in preset `reset`, its defaults, so
-  `apply-preset` takes the type too. A built-in preset cannot be renamed or
+  `apply-preset` takes the type too. A built-in preset cannot be changed or
   deleted: that is a 409.
+- `save-preset` under the name a preset had before a rename is a 409, as it
+  would make a second preset at its id. `PATCH` the preset by its id instead.
+- `PATCH` on a preset merges `config` into its settings: one you leave out keeps
+  its value. To replace them all, send every setting, for example the whole
+  `config` of the effect a virtual runs.
 - A preset is `active` when the running effect has all its settings, so several
   can be, or none. `diag` and `advanced` do not count: only the UI uses them.
 - Applying a preset with a stored setting that its effect type no longer takes

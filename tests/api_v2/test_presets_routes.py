@@ -203,6 +203,78 @@ async def test_rename_refuses_the_name_of_another(v2_client: Client) -> None:
     assert _stored(v2_client)[SLOW].name == "Slow"
 
 
+async def test_patch_changes_the_settings_sent(v2_client: Client) -> None:
+    """The id, the name and the place in the list stay; the settings that are
+    not sent keep their values."""
+    resp = await v2_client.patch(f"{P}/{SLOW}", json={"config": {"brightness": 0.5}})
+
+    assert resp.status == 200, await resp.text()
+    changed: PresetJson = await resp.json()
+    assert (changed["id"], changed["name"]) == (SLOW, "Slow")
+    config = changed["effect"]["config"]
+    assert (config["speed"], config["brightness"]) == (0.5, 0.5)
+    assert _stored(v2_client)[SLOW] == Preset(
+        name="Slow", config={"speed": 0.5, "brightness": 0.5}
+    )
+    assert [p["id"] for p in await _list(v2_client) if not p["builtin"]] == [
+        SLOW,
+        FAST,
+    ]
+
+
+async def test_the_settings_change_beside_a_name_too_long_for_v2(
+    v2_client: Client,
+) -> None:
+    """v1 takes a longer name than v2 does. It counts only when it is sent."""
+    long_name = "a" * 200
+    core_of(v2_client).presets.update("rainbow", SLOW, name=long_name)
+
+    resp = await v2_client.patch(f"{P}/{SLOW}", json={"config": {"speed": 2.0}})
+    assert resp.status == 200, await resp.text()
+    assert _stored(v2_client)[SLOW] == Preset(name=long_name, config={"speed": 2.0})
+
+    resp = await v2_client.patch(f"{P}/{SLOW}", json={"name": long_name})
+    await expect_problem(resp, 422, "validation")
+
+
+async def test_a_renamed_preset_takes_what_a_virtual_runs(v2_client: Client) -> None:
+    """Saving under the old name would make a second preset at the id, so it
+    is a 409; the settings go to the preset by its id."""
+    await v2_client.patch(f"{P}/{SLOW}", json={"name": "Calm"})
+    await _apply(v2_client, "rainbow", FAST)
+    running = (await (await v2_client.get(f"{BIRD}/effect")).json())["config"]
+    saved = await v2_client.post(f"{BIRD}/save-preset", json={"name": "Slow"})
+    await expect_problem(saved, 409, "conflict")
+
+    resp = await v2_client.patch(f"{P}/{SLOW}", json={"config": running})
+
+    assert resp.status == 200, await resp.text()
+    changed: PresetJson = await resp.json()
+    assert (changed["name"], changed["effect"]["config"]) == ("Calm", running)
+    assert (await _of_virtual(v2_client))[SLOW]["active"] is True
+
+
+@pytest.mark.parametrize(
+    ("body", "status"),
+    [
+        ({"name": "Fast", "config": {"speed": 2.0}}, 409),
+        ({"name": "Calm", "config": {"speed": "fast"}}, 422),
+        ({"name": "Calm", "config": {"not_a_setting": 1}}, 422),
+    ],
+)
+async def test_a_refused_patch_changes_nothing(
+    v2_client: Client, body: dict[str, object], status: int
+) -> None:
+    core = core_of(v2_client)
+    core.events.fire_event.reset_mock()
+
+    resp = await v2_client.patch(f"{P}/{SLOW}", json=body)
+
+    await expect_problem(resp, status, "conflict" if status == 409 else "validation")
+    assert _stored(v2_client)[SLOW] == Preset(name="Slow", config={"speed": 0.5})
+    core.events.fire_event.assert_not_called()
+
+
 async def test_delete_removes_the_preset(v2_client: Client) -> None:
     resp = await v2_client.delete(f"{P}/{SLOW}")
     assert resp.status == 204
@@ -216,9 +288,10 @@ async def test_a_built_in_preset_cannot_change(
     v2_client: Client, preset_id: str
 ) -> None:
     renamed = await v2_client.patch(f"{P}/{preset_id}", json={"name": "Mine"})
+    changed = await v2_client.patch(f"{P}/{preset_id}", json={"config": {"speed": 2.0}})
     deleted = await v2_client.delete(f"{P}/{preset_id}")
 
-    for resp in (renamed, deleted):
+    for resp in (renamed, changed, deleted):
         problem = await expect_problem(resp, 409, "conflict")
         assert "built-in" in problem["detail"]
     assert preset_id in {p["id"] for p in await _list(v2_client)}
@@ -233,9 +306,10 @@ async def test_a_users_preset_with_the_id_of_a_built_in_one_is_safe(
     _stored(v2_client)["cascade"] = users.model_copy()
 
     renamed = await v2_client.patch(f"{P}/cascade", json={"name": "Mine"})
+    changed = await v2_client.patch(f"{P}/cascade", json={"config": {"speed": 2.0}})
     deleted = await v2_client.delete(f"{P}/cascade")
 
-    for resp in (renamed, deleted):
+    for resp in (renamed, changed, deleted):
         await expect_problem(resp, 409, "conflict")
     assert _stored(v2_client)["cascade"] == users
 
@@ -387,6 +461,7 @@ async def test_safe_mode_refuses_every_change(v2_client: Client) -> None:
             P.replace("rainbow", "nosuchtype"), json={"name": "Quick", "config": {}}
         ),
         await v2_client.patch(f"{P}/{NO_PRESET}", json={"name": "Calm"}),
+        await v2_client.patch(f"{P}/{SLOW}", json={"config": {"speed": 2.0}}),
         await v2_client.delete(f"{P}/{NO_PRESET}"),
         await v2_client.post(
             f"{BIRD}/apply-preset", json={"type": "nosuchtype", "preset_id": "x"}
