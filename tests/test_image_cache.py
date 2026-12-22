@@ -313,31 +313,6 @@ class TestCacheStatistics:
         assert stats["entries"][0]["access_count"] > stats["entries"][1]["access_count"]
 
 
-class TestCacheHeaders:
-    """Test cache header storage and retrieval."""
-
-    def test_store_etag_and_last_modified(self, cache, sample_image_data):
-        """Test storing ETag and Last-Modified headers."""
-        url = "https://example.com/test.png"
-        cache.put(
-            url,
-            sample_image_data,
-            "image/png",
-            etag='"abc123"',
-            last_modified="Mon, 01 Jan 2024 00:00:00 GMT",
-        )
-
-        headers = cache.get_cache_headers(url)
-        assert headers is not None
-        assert headers["etag"] == '"abc123"'
-        assert headers["last_modified"] == "Mon, 01 Jan 2024 00:00:00 GMT"
-
-    def test_get_headers_for_uncached_url(self, cache):
-        """Test getting headers for uncached URL returns None."""
-        headers = cache.get_cache_headers("https://example.com/notcached.png")
-        assert headers is None
-
-
 class TestContentTypeExtensionMapping:
     """Test content type to extension mapping."""
 
@@ -400,11 +375,6 @@ STATISTICS:
 1. get_stats() returns correct totals
 2. Entries sorted by access_count descending
 3. All entry fields included in stats
-
-HEADERS:
-1. ETag and Last-Modified stored
-2. Headers retrievable for cached URLs
-3. Headers None for uncached URLs
 
 EXTENSION MAPPING:
 1. Correct extension from content type

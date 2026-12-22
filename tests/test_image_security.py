@@ -78,8 +78,6 @@ class TestIntegrationOpenImage:
         # Fix headers.get to accept default parameter
         headers_dict = {
             "Content-Length": str(len(img_data)),
-            "ETag": "abc123",
-            "Last-Modified": "Mon, 01 Jan 2024 00:00:00 GMT",
             "Content-Type": "image/png",
         }
         mock_response.headers.get = lambda key, default=None: headers_dict.get(
@@ -121,8 +119,6 @@ class TestIntegrationOpenImage:
         mock_response = MagicMock()
         headers_dict = {
             "Content-Length": str(len(img_data)),
-            "ETag": "xyz789",
-            "Last-Modified": "Tue, 02 Jan 2024 00:00:00 GMT",
             "Content-Type": "image/png",
         }
         mock_response.headers.get = lambda key, default=None: headers_dict.get(
@@ -192,8 +188,6 @@ class TestIntegrationOpenGif:
         mock_response = MagicMock()
         headers_dict = {
             "Content-Length": str(len(img_data)),
-            "ETag": "gif123",
-            "Last-Modified": "Wed, 03 Jan 2024 00:00:00 GMT",
             "Content-Type": "image/gif",
         }
         mock_response.headers.get = lambda key, default=None: headers_dict.get(

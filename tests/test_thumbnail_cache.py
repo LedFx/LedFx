@@ -248,31 +248,6 @@ class TestThumbnailCaching:
         assert small_cache.get(url, params3) is not None
         assert small_cache.get(url, params4) is not None
 
-    def test_get_cache_headers_with_params(self, cache, sample_thumbnail_data):
-        """Test get_cache_headers works with parameters."""
-        url = "asset://test.png"
-        params = {"size": 128, "dimension": "max", "animated": True}
-        etag = "test-etag"
-        last_modified = "Wed, 21 Oct 2015 07:28:00 GMT"
-
-        cache.put(
-            url,
-            sample_thumbnail_data,
-            "image/png",
-            etag=etag,
-            last_modified=last_modified,
-            params=params,
-        )
-
-        headers = cache.get_cache_headers(url, params)
-        assert headers is not None
-        assert headers["etag"] == etag
-        assert headers["last_modified"] == last_modified
-
-        # Different params should return None
-        different_params = {"size": 256, "dimension": "max", "animated": True}
-        assert cache.get_cache_headers(url, different_params) is None
-
     def test_path_traversal_protection(self, cache, sample_thumbnail_data):
         """Test that malicious path traversal URLs cannot escape the cache dir and produce only safe keys."""
         params = {"size": 128, "dimension": "max", "animated": True}

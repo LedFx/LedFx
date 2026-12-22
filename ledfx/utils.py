@@ -1177,8 +1177,6 @@ class DownloadedPicture(NamedTuple):
     image: ImageFile.ImageFile
     data: bytes  # as they were sent
     content_type: str
-    etag: str | None
-    last_modified: str | None
 
 
 def download_picture(
@@ -1245,13 +1243,7 @@ def download_picture(
         raise Invalid(f"LedFx doesn't take this picture's format or size: {shown}")
 
     content_type = headers.get("Content-Type", "image/jpeg")
-    return DownloadedPicture(
-        image,
-        data,
-        content_type.split(";")[0].strip().lower(),
-        headers.get("ETag"),
-        headers.get("Last-Modified"),
-    )
+    return DownloadedPicture(image, data, content_type.split(";")[0].strip().lower())
 
 
 def _download(url: str, timeout: float) -> tuple[ImageFile.ImageFile, bool]:
@@ -1259,7 +1251,7 @@ def _download(url: str, timeout: float) -> tuple[ImageFile.ImageFile, bool]:
     cache stored it."""
     picture = download_picture(url, timeout=timeout)
     stored = _image_cache is not None and _image_cache.put(
-        url, picture.data, picture.content_type, picture.etag, picture.last_modified
+        url, picture.data, picture.content_type
     )
     return _with_frame_count(picture.image), stored
 

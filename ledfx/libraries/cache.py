@@ -174,8 +174,6 @@ class ImageCache:
         url: str,
         data: bytes,
         content_type: str,
-        etag: str | None = None,
-        last_modified: str | None = None,
         params: dict | None = None,
     ) -> bool:
         """
@@ -188,8 +186,6 @@ class ImageCache:
             url: The URL or asset path of the image
             data: Image data bytes
             content_type: MIME type of the image
-            etag: Optional ETag header from server
-            last_modified: Optional Last-Modified header from server
             params: Optional dict of parameters (for thumbnails)
 
         Returns:
@@ -249,8 +245,6 @@ class ImageCache:
             "last_accessed": now,
             "access_count": 1,
             "file_size": len(data),
-            "etag": etag,
-            "last_modified": last_modified,
             "content_type": content_type,
             "extension": extension,
             "params": params,  # Store params for reference
@@ -476,25 +470,3 @@ class ImageCache:
             "max_count": self.max_items,
             "entries": entries,
         }
-
-    @_locked
-    def get_cache_headers(self, url: str, params: dict | None = None) -> dict | None:
-        """
-        Get stored ETag and Last-Modified headers for conditional requests.
-
-        Args:
-            url: The URL to get headers for
-            params: Optional dict of parameters (for thumbnails)
-
-        Returns:
-            Dict with etag and last_modified or None if not cached
-        """
-        cache_key = self._generate_cache_key(url, params)
-        entry = self.metadata["cache_entries"].get(cache_key)
-
-        if entry:
-            return {
-                "etag": entry.get("etag"),
-                "last_modified": entry.get("last_modified"),
-            }
-        return None
