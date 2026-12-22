@@ -1,6 +1,7 @@
 """How an HSV effect moves with time and with the bass, and what its hues become."""
 
 import math
+from itertools import pairwise
 from typing import TypeVar
 from unittest.mock import MagicMock
 
@@ -10,11 +11,12 @@ import pytest
 from ledfx.effects.crawler import Crawler
 from ledfx.effects.energy2 import Energy2
 from ledfx.effects.glitch import Glitch
-from ledfx.effects.hsv_effect import LOOP_SECONDS, HSVEffect
+from ledfx.effects.hsv_effect import CATCH_UP_SECONDS, LOOP_SECONDS, HSVEffect
 from ledfx.effects.lava_lamp import Lavalamp
 from ledfx.effects.lows_clock import LONGEST_BLOCK_SECONDS, LowsClock
 from ledfx.effects.marching import Marching
 from ledfx.effects.melt import Melt
+from ledfx.effects.melt_and_sparkle import MeltSparkle
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 EffectT = TypeVar("EffectT", bound=HSVEffect)
@@ -44,12 +46,21 @@ def draw(effect: HSVEffect, seconds: float = FRAME) -> None:
 
 def steps_of_next_frame(effect: HSVEffect) -> dict[str, float]:
     """How far a frame moves each sawtooth, the short way around."""
-    before = dict(effect._phases)
+    before = positions(effect)
     draw(effect)
     return {
-        name: abs((effect._phases[name] - before[name] + 0.5) % 1.0 - 0.5)
-        for name in before
+        name: abs(apart(position, before[name]))
+        for name, position in positions(effect).items()
     }
+
+
+def positions(effect: HSVEffect) -> dict[str, float]:
+    return {name: saw.position for name, saw in effect._sawtooths.items()}
+
+
+def apart(one: float, other: float) -> float:
+    """In loops, the short way around."""
+    return (one - other + 0.5) % 1.0 - 0.5
 
 
 def loud_clock(now: float) -> LowsClock:
@@ -118,9 +129,57 @@ def test_lights_with_the_same_settings_show_the_same(
 
     first, *others = [light for light, _ in lights]
     for other in others:
-        for name, phase in first._phases.items():
-            apart = (other._phases[name] - phase + 0.5) % 1.0 - 0.5
-            assert apart == pytest.approx(0.0, abs=1e-6), name
+        for name, position in positions(first).items():
+            gap = apart(positions(other)[name], position)
+            assert gap == pytest.approx(0.0, abs=1e-6), name
+
+
+@pytest.mark.parametrize("effect_type", [*FOLLOW_THE_BASS, Marching])
+def test_lights_are_back_in_step_after_a_change_of_speed(
+    effect_type: type[HSVEffect],
+) -> None:
+    """Each goes on from where it was, and they used to stay apart for good."""
+    lights = [started(effect_type, now=A_DAY, speed=speed) for speed in (0.2, 0.6)]
+    lows = loud_clock(now=A_DAY)
+    for light in lights:
+        light.lows_clock = lows
+        draw(light)
+
+    lights[0].update_config({"speed": 0.4})
+    for light in lights:
+        draw(light, seconds=1.0)
+    lights[1].update_config({"speed": 0.4})
+    for _ in range(round(CATCH_UP_SECONDS / FRAME) + 2):
+        for light in lights:
+            draw(light)
+
+    one, other = map(positions, lights)
+    for name, position in one.items():
+        assert apart(position, other[name]) == pytest.approx(0.0, abs=1e-6), name
+
+
+def test_a_light_glides_back_in_step() -> None:
+    effect = started(Marching, now=A_DAY, speed=0.2)
+    draw(effect)
+    effect.update_config({"speed": 0.4})
+    own_step = FRAME * 0.4 * 20 / LOOP_SECONDS
+    for _ in range(round(CATCH_UP_SECONDS / FRAME) + 2):
+        # At most half a loop in the time to catch up, half as fast again midway.
+        extra = abs(steps_of_next_frame(effect)["t1"] - own_step)
+        assert extra <= 1.5 * 0.5 * FRAME / CATCH_UP_SECONDS + 1e-6
+
+
+def test_lava_that_turns_around_goes_on_from_where_it_is() -> None:
+    effect = started(MeltSparkle, now=A_DAY)
+    drawn: list[float] = []
+    for direction in (1.0, 1.0, -1.0, -1.0, 1.0, 1.0):
+        effect._direction = direction
+        draw(effect)
+        position = positions(effect)["t1"]
+        drawn.append((direction * position + effect._turned_at) % 1.0)
+    step = FRAME * effect.config.speed * 20 / LOOP_SECONDS
+    moved = [apart(later, earlier) for earlier, later in pairwise(drawn)]
+    assert moved == pytest.approx([step, step, -step, -step, step])
 
 
 def test_the_lows_clock_runs_as_fast_as_the_bass_is_loud() -> None:

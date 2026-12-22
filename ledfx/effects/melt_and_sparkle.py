@@ -60,6 +60,9 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self.onsets_queue = queue.Queue()
+        # The way the lava moved in the last frame, and where it turned around.
+        self._last_direction = self._direction
+        self._turned_at = 0.0
 
     def on_activate(self, pixel_count):
         # This initial wave depends only on pixel count. Cache its exact
@@ -122,7 +125,12 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
 
         # t1 is used to animate the lava in time. If the direction is reversed
         # we'll go backwards.
-        t1 = self.sawtooth("t1", self.config.speed * 20 * self._direction, push)
+        position = self.sawtooth("t1", self.config.speed * 20, push)
+        if self._direction != self._last_direction:
+            # The other way from where it is.
+            self._turned_at += 2 * self._last_direction * position
+            self._last_direction = self._direction
+        t1 = (self._direction * position + self._turned_at) % 1.0
         bass_factor = self._lows_power * self.config.reactivity * 0.5
 
         # Initialization: Hue is a ramp of the gradient from beginning to end,
