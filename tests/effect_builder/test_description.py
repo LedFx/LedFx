@@ -346,6 +346,7 @@ def test_a_palette_id_must_exist_only_in_a_request() -> None:
         ({"id": "A", "node": "wave", "param": "speed"}, "id"),
         ({"id": "brightness", "node": "wave", "param": "speed"}, "id"),
         ({"id": "taken", "node": "wave", "param": "speed"}, "id"),
+        ({"id": "a", "node": "wave", "param": "gradient"}, "param"),
     ],
 )
 def test_a_dial_that_is_wrong(dial: Json, place: str) -> None:
@@ -361,17 +362,28 @@ def test_a_dial_that_is_wrong(dial: Json, place: str) -> None:
     assert _places(document) == [("dials", 1, place)]
 
 
+def test_both_ends_of_a_setting_can_be_dials() -> None:
+    width = {"follow": "bass", "from": 1, "to": 0.2}
+    dials = [
+        {"id": part, "node": "wave", "param": "width", "part": part}
+        for part in ("from", "to")
+    ]
+    wave = _node("wave", "waves", params={"width": width})
+    read = read_description(_document(wave, output="wave", dials=dials)).dials
+    assert [dial.part for dial in read] == ["from", "to"]
+
+
 def test_there_are_limits() -> None:
     nodes = [_node(f"n{index}") for index in range(MAX_NODES + 1)]
     read_description(_document(*nodes[:-1]))
     assert _places(_document(*nodes)) == [("nodes",)]
 
     dials = [
-        {"id": f"d{index}", "node": "n0", "param": "color"}
+        {"id": f"d{index}", "node": f"n{index}", "param": "color"}
         for index in range(MAX_DIALS + 1)
     ]
-    read_description(_document(nodes[0], dials=dials[:-1]))
-    assert _places(_document(nodes[0], dials=dials)) == [("dials",)]
+    read_description(_document(*nodes[:-1], dials=dials[:-1]))
+    assert _places(_document(*nodes[:-1], dials=dials)) == [("dials",)]
 
 
 def test_only_the_first_problems_are_told() -> None:

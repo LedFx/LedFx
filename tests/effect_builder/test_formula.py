@@ -168,6 +168,25 @@ def test_a_power_that_is_not_whole(exponent: float) -> None:
     assert _result("(-2) ** t", t=np.float32(exponent)) == 0
 
 
+def test_anything_to_the_power_of_0_is_1() -> None:
+    bases = _numbers(0, 2, -2)
+    for exponent in (np.float32(0), _numbers(0, 0, 0)):
+        np.testing.assert_array_equal(_result("x ** y", x=bases, y=exponent), 1)
+
+
+def test_no_power_is_left_to_numpy(monkeypatch: pytest.MonkeyPatch) -> None:
+    """np.power takes 30 times as long when its results leave the range of
+    float32."""
+
+    def fail(*_arguments: object) -> None:
+        pytest.fail("np.power was used")
+
+    monkeypatch.setattr(np, "power", fail)
+    assert np.all(_result("x ** y", x=_numbers(3, 2), y=_numbers(2, 0.5)) > 1)
+    assert _result("x ** 2", x=np.float32(3)) == 9
+    assert _result("2 ** 0.5") > 1
+
+
 def test_a_power_that_differs_per_pixel() -> None:
     result = _result("x ** y", x=_numbers(2, 3, 4), y=_numbers(1, 2, 0.5))
     np.testing.assert_allclose(result, [2, 9, 2], rtol=1e-5)
