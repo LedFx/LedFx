@@ -186,8 +186,8 @@ async def test_a_secret_is_kept_until_it_is_sent(
 
 
 ELSEWHERE = [
-    ({"ip_address": "192.0.2.9"}, "the address has changed"),
-    ({"port": 1884}, "the address has changed"),
+    ({"ip_address": "192.0.2.9"}, "the address or port has changed"),
+    ({"port": 1884}, "the address or port has changed"),
     ({"tls": False}, "TLS is off now"),
 ]
 
