@@ -326,7 +326,8 @@ def test_a_connection_checks_the_address_it_goes_to(scheme: str) -> None:
     inside = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.1", 443))]
     with (
         patch.object(security_utils.socket, "getaddrinfo", return_value=inside),
-        patch.object(security_utils.socket, "socket") as sock,
+        patch.object(security_utils.socket, "socket"),  # never a real connection
+        patch.object(security_utils, "_DeadlineSocket") as sock,
         pytest.raises(urllib.error.URLError, match="blocked IP"),
     ):
         safe_urlopen(f"{scheme}://inside.test/a.png", timeout=2)
@@ -342,7 +343,7 @@ def test_dns_rebinding_cannot_swap_the_validated_address() -> None:
         assert validate_url_safety("http://rebind.test/a.png")[0]
         # The fetch resolves again and must refuse, not connect to 127.0.0.1.
         with (
-            patch.object(security_utils.socket, "socket") as sock,
+            patch.object(security_utils, "_DeadlineSocket") as sock,
             pytest.raises(urllib.error.URLError, match="blocked"),
         ):
             safe_urlopen("http://rebind.test/a.png", timeout=5)
