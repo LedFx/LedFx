@@ -154,7 +154,7 @@ class PlaylistCreate(BaseModel):
     timing: PlaylistTimingPut = PlaylistTimingPut()
 
     def settings(self, scene_ids: Collection[str]) -> dict[str, object]:
-        """What PlaylistManager.create_or_replace stores. scene_ids: the scenes
+        """What PlaylistManager.create stores. scene_ids: the scenes
         there are."""
         items = _items(self.every_scene, self.items, [], scene_ids)
         return {

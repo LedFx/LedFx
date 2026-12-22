@@ -448,6 +448,48 @@ async def test_what_has_no_scene_to_play_does_not_start(v2_client: Client) -> No
     assert problem["detail"] == "This playlist plays every scene, and there are none"
 
 
+async def waits_for_its_turn(core: MagicMock, waiting: int) -> None:
+    """Return once this many commands wait for the playlists' lock."""
+    async with asyncio.timeout(5):
+        while len(core.playlists._lock._waiters or ()) < waiting:
+            await asyncio.sleep(0)
+
+
+async def test_a_new_playlist_gets_no_scene_that_was_deleted_as_it_waited(
+    v2_client: Client,
+) -> None:
+    core = core_of(v2_client)
+    new = {"name": "New", "items": [{"scene_id": "bright"}]}
+    async with core.playlists._lock:
+        creating = asyncio.create_task(v2_client.post(A, json=new))
+        await waits_for_its_turn(core, 1)
+        deleting = asyncio.create_task(core.scenes.destroy("bright"))
+        await asyncio.sleep(0)
+        assert "bright" not in core.scenes.ids()
+
+    await expect_problem(await creating, 422, "validation")
+    await deleting
+    assert "new" not in core.config.playlists
+
+
+async def test_a_playlist_that_lost_its_last_scene_as_it_waited_does_not_start(
+    v2_client: Client,
+) -> None:
+    core = core_of(v2_client)
+    del core.config.scenes["calm"]
+    await send(v2_client, "POST", f"{ALL}/start")
+    async with core.playlists._lock:
+        only_the_gone_one = {"items": [{"scene_id": "calm"}]}
+        changing = asyncio.create_task(v2_client.patch(EVENING, json=only_the_gone_one))
+        await waits_for_its_turn(core, 1)
+        starting = asyncio.create_task(v2_client.post(START))
+        await waits_for_its_turn(core, 2)
+
+    assert (await changing).status == 200
+    await expect_problem(await starting, 409, "conflict")
+    assert (await get(v2_client, PLAYER))["playlist_id"] == "all"  # it plays on
+
+
 async def test_a_change_counts_at_once(
     v2_client: Client, clock: SimpleNamespace
 ) -> None:

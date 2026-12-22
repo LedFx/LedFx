@@ -42,9 +42,11 @@ async def create_playlist(body: PlaylistCreate, ledfx: LedFxDep) -> Playlist:
     and so is an item whose scene does not exist. A name another playlist has,
     ignoring case and surrounding spaces, is a 409.
     """
-    ensure_writable(ledfx)
-    created = await ledfx.playlists.create_or_replace(body.settings(ledfx.scenes.ids()))
-    return _shown(ledfx, created["id"])
+
+    def settings() -> dict[str, object]:
+        return body.settings(ledfx.scenes.ids())
+
+    return _shown(ledfx, await ledfx.playlists.create(settings))
 
 
 @router.get("/playlists/{playlist_id}")
