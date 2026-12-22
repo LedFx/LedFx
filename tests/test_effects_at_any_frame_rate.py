@@ -88,6 +88,21 @@ def test_blade_power_plus_fades_as_fast() -> None:
     assert_alike(levels, within=0.001)
 
 
+def test_blade_power_plus_shows_a_short_peak_between_two_frames() -> None:
+    """A light that draws less often than audio comes missed it."""
+    effect = running(BladePowerPlus, multiplier=0.5, frequency_range="Beat")
+
+    def lit_after(*powers: float) -> int:
+        for power in powers:
+            effect.audio_data_updated(MagicMock(beat_power=lambda power=power: power))
+        effect.hsv_array = np.zeros((PIXELS, 3))
+        draw(effect, 1, USUAL_FRAME_RATE)
+        return int((brightness_of(effect) == 1).sum())
+
+    assert lit_after(0.2, 0.9, 0.4) == 90
+    assert lit_after(0.3) == 30
+
+
 def test_energy_follows_the_music_as_fast() -> None:
     def start() -> EnergyAudioEffect:
         effect = running(EnergyAudioEffect, sensitivity=0.3)

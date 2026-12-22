@@ -40,13 +40,19 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
 
     def on_activate(self, pixel_count):
         self.bar = 0
+        # Whether a frame has shown the bar.
+        self._bar_shown = True
 
     def config_updated(self, config):
         self.power_func = self.POWER_FUNCS_MAPPING[self.config.frequency_range]
 
     def audio_data_updated(self, data):
         # Get filtered bar power
-        self.bar = getattr(data, self.power_func)() * self.config.multiplier * 2
+        bar = getattr(data, self.power_func)() * self.config.multiplier * 2
+        # The highest since the last frame: a light that draws less often than
+        # audio comes shows a short peak too.
+        self.bar = bar if self._bar_shown else max(self.bar, bar)
+        self._bar_shown = False
 
     def render_hsv(self):
         self.hsv_array[:, 0] = np.linspace(0, 1, self.pixel_count)
@@ -55,3 +61,4 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
         bar_idx = int(self.bar * self.pixel_count)
         self.hsv_array[:, 2] *= self.still_there(self.config.decay / 2 + 0.45)
         self.hsv_array[:bar_idx, 2] = 1
+        self._bar_shown = True
