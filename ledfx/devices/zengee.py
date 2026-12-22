@@ -34,8 +34,10 @@ class ZenggeOutput:
         first_pixel = frame[0].astype(np.dtype("B"))
         red, green, blue = first_pixel.tolist()
         try:
-            # Not tried again here: the supervisor reconnects.
-            self.bulb.setRgb(red, green, blue, retry=0)
+            # persist: whether the bulb stores the colour, to show it again
+            # after a power cut. Not for one of many frames a second.
+            # retry: not tried again here, the supervisor reconnects.
+            self.bulb.setRgb(red, green, blue, persist=False, retry=0)
         except OSError as error:
             raise OutputLost(f"the bulb stopped answering: {error}") from error
         except ValueError as error:
