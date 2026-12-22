@@ -36,8 +36,13 @@ def _qlc(ledfx: "LedFxCore", integration_id: str) -> QLC:
 
 
 def _event_types(ledfx: "LedFxCore") -> list[ListenerEventType]:
-    effect_names = sorted(effect.NAME for effect in Effect.registry().values())
-    effects = [FilterChoice(value=name, label=name) for name in effect_names]
+    effects = sorted(
+        (
+            FilterChoice(value=effect_type, label=effect.NAME)
+            for effect_type, effect in Effect.registry().items()
+        ),
+        key=lambda choice: choice.label.casefold(),
+    )
     scenes = [
         FilterChoice(value=scene_id, label=name)
         for scene_id, name in ledfx.scenes.names_by_id().items()
@@ -45,13 +50,15 @@ def _event_types(ledfx: "LedFxCore") -> list[ListenerEventType]:
     return [
         ListenerEventType(
             type="effect_set",
-            name="Effect set",
-            filters=[ListenerFilterChoices(name="effect_name", choices=effects)],
+            name="Effect starts",
+            filters=[ListenerFilterChoices(name="effect_type", choices=effects)],
         ),
-        ListenerEventType(type="effect_cleared", name="Effect cleared", filters=[]),
+        ListenerEventType(
+            type="effect_cleared", name="Light loses its effect", filters=[]
+        ),
         ListenerEventType(
             type="scene_activated",
-            name="Scene activated",
+            name="Scene starts",
             filters=[ListenerFilterChoices(name="scene_id", choices=scenes)],
         ),
     ]
