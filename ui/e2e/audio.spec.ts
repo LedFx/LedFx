@@ -16,7 +16,7 @@ test('choose an input, see that LedFx hears it, set what counts as silence', asy
 	await page.goto('/#/');
 	await page.getByRole('link', { name: 'Audio' }).click();
 	const status = page.getByRole('region', { name: 'What LedFx hears' }).getByRole('status');
-	await expect(page.getByText("LedFx can't hear anything.")).toBeVisible();
+	await expect(page.getByText('LedFx can’t hear anything.')).toBeVisible();
 	await page.getByRole('radio', { name: 'Kitchen radio' }).check();
 	await expect(page.getByRole('radio', { name: 'Kitchen radio' })).toBeChecked();
 	await request.put(`/api/v2/virtuals/${DESK}/effect`, { data: { type: 'energy' } });
@@ -128,7 +128,7 @@ test('an input that LedFx refuses isn’t chosen', async ({ page, ledfx }) => {
 			: route.continue()
 	);
 	await kitchen.click();
-	await expect(page.getByText("LedFx can't listen to Kitchen radio")).toBeVisible();
+	await expect(page.getByText('LedFx can’t listen to Kitchen radio')).toBeVisible();
 	await expect(kitchen).not.toBeChecked();
 	await expect(bedroom).toBeChecked();
 	for (const beat of beats) beat.stop();

@@ -264,7 +264,7 @@ test('one that LedFx can’t load can only be removed', async ({ page }) => {
 	await expect(row).toContainText('Not usable');
 	await expect(row.getByRole('switch')).toBeHidden();
 	await row.getByRole('link', { name: 'Old one' }).click();
-	await expect(page.getByText("doesn't have the integration type “gone”")).toBeVisible();
+	await expect(page.getByText('doesn’t have the integration type “gone”')).toBeVisible();
 	await removeAndConfirm(page);
 	await expect(page.getByText('None yet.')).toBeVisible();
 });

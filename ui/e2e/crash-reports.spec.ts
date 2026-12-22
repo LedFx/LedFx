@@ -35,7 +35,7 @@ test('asks once whether LedFx may send crash reports, and takes no answer as non
 
 test('keeps the answer, which the settings can change', async ({ page, request }) => {
 	await online(page, request);
-	const no = page.getByRole('button', { name: "Don't send any" });
+	const no = page.getByRole('button', { name: 'Don’t send any' });
 	await page.goto('/#/');
 	await no.click();
 	await expect(no).toBeHidden();

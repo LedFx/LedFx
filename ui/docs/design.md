@@ -220,6 +220,7 @@ bundling PR and a backend PR, in that order. Until this is the UI that LedFx ser
 Every text that this app shows is in `messages/en.json`. Paraglide compiles it into typed functions (`npm run texts`; the dev server and the build do it themselves), so a missing text or a forgotten value fails to compile. A second language is a second file. Names, help and reasons that come from LedFx are LedFx's, and are not in there.
 
 - **Whole sentences.** Never put one together from parts, and give no component a piece of one, such as `of="the topic"`: other languages have another order. The caller passes the whole text.
+- **Typographic marks:** ’ for an apostrophe, and “ ” around a name. `messages.test.ts` holds it.
 - **Numbers** choose between texts with `plural`, never with `=== 1` or an added "s". See `removal_scenes`.
 - **A link or emphasis inside a sentence** is markup in the message, shown with `<ParaglideMessage>`. See `about_everyone`.
 - **Names in a sentence** are joined with `inWords()`; a bare list in a card with `listed()`, both in `src/lib/text.ts`.
