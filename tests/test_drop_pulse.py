@@ -4,6 +4,7 @@ These check LedFx's wiring to aubio-ledfx's section tracker, with a stand-in
 tracker: when it is built, that it is only fed while read, and what the effect
 draws for what the tracker reports. Not aubio's results."""
 
+from collections.abc import Callable
 from types import SimpleNamespace
 from typing import ClassVar
 
@@ -263,6 +264,53 @@ def test_later_kicks_all_show_where_the_bass_comes_after_the_kick(
     later = [k / 60 for k in kicks if 240 <= k < 700]
     peaks = [level[(at >= k) & (at < k + 0.1)].max() for k in later]
     assert min(peaks) > 0.7 * max(peaks)
+
+
+def _build_then_drop(
+    effect: SimpleNamespace, kicks: range
+) -> Callable[[int], SimpleNamespace]:
+    """Ten seconds of a build with a beat, then a drop at block 600 with kicks."""
+
+    def heard(i: int) -> SimpleNamespace:
+        if i < 600:
+            effect.melbank = flat_melbank(0.6 if i % 24 < 4 else 0.15)
+            return make_data(RISING, beat=i % 24 == 0, kick=False)
+        on = i < 605 or any(0 <= i - k < 5 for k in kicks)
+        effect.melbank = flat_melbank(0.9 if on else 0.1)
+        section = SongSection(SECTION_DROP, 0.9, 0.0, True) if i == 600 else DROP
+        return make_data(section, beat=i in kicks, kick=i in kicks, snare=i % 12 == 6)
+
+    return heard
+
+
+def test_the_same_music_looks_alike_at_30_60_and_120_frames_a_second(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It moves by the time between frames, not by the frame: at the same times,
+    the strip is as bright, and the kicks come at the same moments as bright."""
+    kicks = range(630, 900, 24)
+    drawn = {}
+    for fps in (30, 60, 120):
+        effect = make_effect(monkeypatch, 144)
+        frames = np.array(play(effect, 900, _build_then_drop(effect, kicks), fps))
+        drawn[fps] = frames[:: fps // 30][:450]  # every 1/30 s
+    at = np.arange(450) / 30
+    build, drop = at < 10, at >= 10
+    level = {fps: x.max(-1).mean(1) for fps, x in drawn.items()}
+    for fps in (60, 120):
+        # the drop is drawn from the time alone: the same
+        np.testing.assert_array_equal(drawn[fps][drop], drawn[30][drop])
+        # the bars follow each audio block's level, which other frame rates catch
+        # at other moments: for a frame or two at a beat, up to a tenth. Smoothed
+        # by the frame, not by the time, they were 1.3 and 1.8 apart on average
+        apart = np.abs(level[fps] - level[30])[build]
+        assert apart.max() < 0.1 * 255 and apart.mean() < 1.0
+    for k in kicks:
+        after = (at >= k / 60) & (at < k / 60 + 0.1)
+        peaks = [
+            (at[after][np.argmax(x[after])], x[after].max()) for x in level.values()
+        ]
+        assert len(set(peaks)) == 1  # the same moment, as bright
 
 
 def test_snares_sparkle_white_in_the_drop(monkeypatch: pytest.MonkeyPatch) -> None:
