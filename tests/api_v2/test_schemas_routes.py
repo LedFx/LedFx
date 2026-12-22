@@ -1195,10 +1195,10 @@ async def test_the_form_of_silence_scene_has_what_a_patch_takes(
     shown = as_dict(definitions[str(setting["$ref"]).rsplit("/", 1)[-1]])
     action = as_dict(as_dict(shown["properties"])["action"])
 
-    assert set(as_dict(shown["properties"])) == {"enabled", "timeout_seconds", "action"}
+    assert set(as_dict(shown["properties"])) == {"enabled", "timeout_s", "action"}
     assert setting["default"] == {
         "enabled": False,
-        "timeout_seconds": 5.0,
+        "timeout_s": 5.0,
         "action": {"type": "dark"},
     }
     refs = [f"#/$defs/{name}" for name in SILENCE_ACTIONS]

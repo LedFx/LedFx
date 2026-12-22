@@ -60,6 +60,8 @@ _CORE = tuple(k for k in PERMITTED_KEYS["core"] if k not in V1_ONLY_SETTINGS)
 _SILENCE_SCENE = [
     k for k in PERMITTED_KEYS["silence_scene"] if k not in ("scene_id", "let_go")
 ]
+# What v2 calls its other settings, where that differs from the stored name.
+_SILENCE_SCENE_IN_V2 = {"timeout_seconds": "timeout_s"}
 # Those that it can read and not change.
 _READ_ONLY_AUDIO = ("audio_device_name", "sample_rate", "mic_rate", "fft_size")
 
@@ -70,12 +72,13 @@ def _with_only(
     names: Collection[str],
     *,
     instead: Mapping[str, object] | None = None,
+    renamed: Mapping[str, str] | None = None,
 ) -> type[BaseModel]:
     """A strict, closed model called name, with only the fields of model that are
     in names. instead gives a field another type, and makes it required; it
-    keeps its description."""
+    keeps its description. renamed gives a field another name."""
     fields: dict[str, tuple[object, object]] = {
-        field: (info.annotation, info)
+        (renamed or {}).get(field, field): (info.annotation, info)
         for field, info in model.model_fields.items()
         if field in names
     }
@@ -95,10 +98,11 @@ def _update(
     *,
     limits: Mapping[str, Sequence[object]] | None = None,
     instead: Mapping[str, object] | None = None,
+    renamed: Mapping[str, str] | None = None,
 ) -> type[BaseModel]:
     """_with_only for a request: it converts no value, and bounds each one."""
     strict = strict_variant(model, name, limits=limits)
-    return _with_only(strict, name, names, instead=instead)
+    return _with_only(strict, name, names, instead=instead, renamed=renamed)
 
 
 _AudioDeviceId = Annotated[
@@ -222,6 +226,7 @@ else:
         _SILENCE_SCENE,
         limits={"timeout_seconds": (Le(MAX_SECONDS),)},
         instead={"action": _ActionBody},
+        renamed=_SILENCE_SCENE_IN_V2,
     )
     _PORT = (Ge(1), Le(65535))
     _ConfigFields = _update(
@@ -259,6 +264,7 @@ else:
         "SilenceSceneSettings",
         _SILENCE_SCENE,
         instead={"action": _Action},
+        renamed=_SILENCE_SCENE_IN_V2,
     )
     _SECTION_VIEWS = {
         "audio": AudioSettings,
@@ -342,21 +348,33 @@ def _shown(config: LedFxConfig, include: IncEx) -> dict[str, object]:
 
 
 def silence_scene_view(stored: SilenceSceneConfig) -> dict[str, object]:
-    """The stored settings, with scene_id and let_go as one action."""
+    """The stored settings by their v2 names, with scene_id and let_go as one
+    action."""
     action: dict[str, object] = {"type": stored.action}
     if stored.action == "scene":
         action["scene_id"] = stored.scene_id
     shown = stored.model_dump(mode="json", include=set(_SILENCE_SCENE))
-    return {**shown, "action": action}
+    return {
+        **{
+            _SILENCE_SCENE_IN_V2.get(name, name): value for name, value in shown.items()
+        },
+        "action": action,
+    }
 
 
 def stored_silence_scene(sent: Mapping[str, object]) -> dict[str, object]:
     """What a PATCH sends of silence_scene, as Settings.update takes it."""
+    stored_names = {shown: stored for stored, shown in _SILENCE_SCENE_IN_V2.items()}
+    settings = {
+        stored_names.get(name, name): value
+        for name, value in sent.items()
+        if name != "action"
+    }
     if "action" not in sent:
-        return {**sent}
+        return settings
     action = as_dict(sent["action"])
     return {
-        **{name: value for name, value in sent.items() if name != "action"},
+        **settings,
         "scene_id": action.get("scene_id"),
         "let_go": action["type"] == "let_go",
     }

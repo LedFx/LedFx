@@ -33830,7 +33830,7 @@
             "type": "boolean",
             "x-ledfx-leads": true
           },
-          "timeout_seconds": {
+          "timeout_s": {
             "default": 5.0,
             "description": "How long LedFx waits before it changes the lights.",
             "minimum": 0.0,
@@ -33887,7 +33887,7 @@
             "type": "boolean",
             "x-ledfx-leads": true
           },
-          "timeout_seconds": {
+          "timeout_s": {
             "default": 5.0,
             "description": "How long LedFx waits before it changes the lights.",
             "maximum": 86400,
@@ -33944,7 +33944,7 @@
             "type": "boolean",
             "x-ledfx-leads": true
           },
-          "timeout_seconds": {
+          "timeout_s": {
             "description": "How long LedFx waits before it changes the lights.",
             "maximum": 86400,
             "minimum": 0.0,

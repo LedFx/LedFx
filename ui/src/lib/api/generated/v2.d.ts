@@ -19452,7 +19452,7 @@ export interface components {
              * @description How long LedFx waits before it changes the lights.
              * @default 5
              */
-            timeout_seconds?: number;
+            timeout_s?: number;
         };
         /** SilenceSceneSettingsUpdate */
         SilenceSceneSettingsUpdate: {
@@ -19472,7 +19472,7 @@ export interface components {
              * @description How long LedFx waits before it changes the lights.
              * @default 5
              */
-            timeout_seconds?: number;
+            timeout_s?: number;
         };
         /** SilenceSceneSettingsUpdate */
         SilenceSceneSettingsUpdatePartial: {
@@ -19490,7 +19490,7 @@ export interface components {
              * Seconds of silence
              * @description How long LedFx waits before it changes the lights.
              */
-            timeout_seconds?: number;
+            timeout_s?: number;
         };
         /**
          * SilenceSceneStatus

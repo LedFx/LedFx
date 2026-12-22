@@ -59,13 +59,14 @@ without reactivating the current playlist scene.
 
 ## Settings in v2
 
-v2's `GET` and `PATCH /config` have one `action` in the place of `scene_id`:
+v2's `GET` and `PATCH /config` have one `action` in the place of `scene_id`, and
+`timeout_s` in the place of `timeout_seconds`:
 
 ```json
 {
   "silence_scene": {
     "enabled": true,
-    "timeout_seconds": 5.0,
+    "timeout_s": 5.0,
     "action": {"type": "scene", "scene_id": "scn_5h2k9w7qxc"}
   }
 }
