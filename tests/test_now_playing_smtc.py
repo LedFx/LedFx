@@ -906,21 +906,24 @@ class TestReadsThatHang:
     async def test_they_leave_one_daemon_thread_and_no_more(
         self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr(
-            "ledfx.nowplaying.providers.smtc._TIMING_READ_TIMEOUT", 0.05
-        )
-        returns = threading.Event()
+        hangs, returns = threading.Event(), threading.Event()
         threads: list[threading.Thread] = []
 
         def hang() -> None:
             threads.append(threading.current_thread())
+            hangs.set()
             returns.wait(30)
 
         session = MagicMock(source_app_user_model_id="player")
         session.get_timeline_properties.side_effect = hang
         try:
-            for _ in range(3):  # events keep coming
-                assert await provider._read_timing(session) == (None, None, None)
+            with monkeypatch.context() as patched:  # not for the reads that end
+                patched.setattr(
+                    "ledfx.nowplaying.providers.smtc._TIMING_READ_TIMEOUT", 0.05
+                )
+                for _ in range(3):  # events keep coming
+                    assert await provider._read_timing(session) == (None, None, None)
+            assert await asyncio.to_thread(hangs.wait, 5)
             assert [thread.daemon for thread in threads] == [True]
 
             other = MagicMock(source_app_user_model_id="other player")
@@ -942,17 +945,19 @@ class TestReadsThatHang:
         monkeypatch.setattr(
             "ledfx.nowplaying.providers.smtc._ARTWORK_READ_TIMEOUT", 0.05
         )
-        returns = threading.Event()
+        hangs, returns = threading.Event(), threading.Event()
         threads: list[threading.Thread] = []
 
         def hang(props: object) -> None:
             threads.append(threading.current_thread())
+            hangs.set()
             returns.wait(30)
 
         monkeypatch.setattr(provider, "_read_thumbnail_blocking", hang)
         provider._session = MagicMock(source_app_user_model_id="player")
         try:
             assert await provider._read_thumbnail(MagicMock()) == (None, None)
+            assert await asyncio.to_thread(hangs.wait, 5)
             assert [thread.daemon for thread in threads] == [True]
         finally:
             returns.set()
