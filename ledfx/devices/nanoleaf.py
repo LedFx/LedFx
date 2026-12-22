@@ -356,6 +356,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
     """
 
     NAME = "Nanoleaf"
+    # UDP never waits; in TCP mode the loop sends.
+    SENDS_CAN_WAIT = False
 
     class Config(NetworkedDevice.Config):
         ip_address: Annotated[Host, OutputSetting()] = Field(

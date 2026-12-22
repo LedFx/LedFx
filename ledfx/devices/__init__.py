@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import threading
+import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -45,7 +46,9 @@ from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.device_patterns import DevicePatterns
 from ledfx.devices.addresses import Host, address_text, normalise_host
 from ledfx.devices.context import DeviceContext
+from ledfx.devices.frame_sender import FrameSender, WaitingFrame
 from ledfx.devices.output_supervisor import (
+    FrameDropped,
     OpenAttempt,
     OutputHooks,
     OutputLost,
@@ -263,6 +266,14 @@ class Device(BaseRegistry, Generic[OutputT]):
     # Seconds the whole of async_shutdown may take (closing the output,
     # then draining) before the device manager gives up on the device.
     SHUTDOWN_TIMEOUT_S: ClassVar[float] = 5.0
+    # Whether a send can wait: on a serial line, a TCP connection, a DTLS
+    # stream or a strip's driver. Such a device sends from a thread of its
+    # own (FrameSender), while output is wanted, and the light is drawn
+    # without waiting for it. A UDP send never waits. Every device class
+    # says which it is (tests/test_frame_sender.py checks).
+    SENDS_CAN_WAIT: ClassVar[bool] = False
+    # Seconds between two log lines about sends that fail with a bug.
+    SEND_ERROR_LOG_INTERVAL_S: ClassVar[float] = 5.0
 
     def __init__(self, context: DeviceContext, config: PluginConfig) -> None:
         self._context = context
@@ -286,6 +297,11 @@ class Device(BaseRegistry, Generic[OutputT]):
         # the supervisor's, behind its own lock: reading it never waits for
         # a send.
         self.device_lock = threading.RLock()
+        # Sends the frames while output is wanted, for a device whose sends
+        # can wait (SENDS_CAN_WAIT). Changed under device_lock.
+        self._frame_sender: FrameSender[OutputT] | None = None
+        # When the sender last logged a send that failed with a bug.
+        self._send_error_logged_at = float("-inf")
         # Whether _prepare succeeded, so _connect may run.
         # Advanced by _prepare_again: what _prepare found out is out of
         # date (a new address).
@@ -596,6 +612,13 @@ class Device(BaseRegistry, Generic[OutputT]):
                 # before, or behind, its next output.
                 self._prepare_again()
             self._supervisor.want()
+            # want does nothing once the device is shutting down: a sender
+            # made then would never be told to end.
+            wanted = self._supervisor.wanted
+            if wanted and self.SENDS_CAN_WAIT and self._frame_sender is None:
+                self._frame_sender = FrameSender(
+                    self._name_for_log(), self._send_waiting, self._drop_waiting
+                )
 
     @final
     def deactivate(self) -> None:
@@ -603,23 +626,85 @@ class Device(BaseRegistry, Generic[OutputT]):
         with self.device_lock:
             self._supervisor.unwant()
             self._pixels = None
+            self._finish_frame_sender()
+
+    def _finish_frame_sender(self) -> None:
+        """Let the sender send the frame that waits, the black one when the
+        lights go out, and end. The caller holds device_lock."""
+        if self._frame_sender is not None:
+            self._frame_sender.finish()
+            self._frame_sender = None
 
     @final
     def flush(self, data: NDArray[np.generic]) -> None:
         """Send a frame through the published output. The frame is dropped
         while none is open for the current config. Holding device_lock
         while sending keeps the config from changing under the frame; the
-        supervisor does not close the output until the send has finished."""
+        supervisor does not close the output until the send has finished.
+
+        A device whose sends can wait (SENDS_CAN_WAIT) hands a copy to its
+        sender instead, and returns at once: the caller never waits for its
+        output, nor for device_lock while the sender holds it."""
+        if self.SENDS_CAN_WAIT:
+            self._hand_over(data)
+            return
         with self._locked_for_sending() as locked:
             if not locked:
                 return
-            with self._supervisor.sending() as output:
-                if output is None:
-                    return
-                try:
-                    output.send(data)
-                except OutputLost as error:
-                    self._supervisor.report_lost(output, str(error), told=error.told)
+            opened = self._supervisor.start_send()
+            if opened is None:
+                return
+            sent = False
+            try:
+                sent = self._send_through(opened.output, data)
+            finally:
+                self._supervisor.finish_send(opened.output, sent)
+
+    def _hand_over(self, data: NDArray[np.generic]) -> None:
+        """Give the sender a copy of the frame: the drawing goes on in the
+        buffer it came from, and some outputs convert a frame in place."""
+        sender = self._frame_sender
+        if sender is None:  # output is not wanted
+            return
+        opened = self._supervisor.start_send()
+        if opened is None:
+            return
+        sender.hand_over(WaitingFrame(np.array(data, copy=True), opened))
+
+    def _send_waiting(self, waiting: WaitingFrame[OutputT]) -> None:
+        """Send a frame handed over, on the sender's thread: unless the
+        config has changed since (the frame was drawn for the old one), and
+        also once output is no longer wanted, so that the black frame goes
+        out before the output closes. Never raises."""
+        output = waiting.opened.output
+        sent = False
+        try:
+            with self._locked_for_sending() as locked:
+                if locked and waiting.opened.ticket.is_current():
+                    sent = self._send_through(output, waiting.frame)
+        except Exception:
+            now = time.monotonic()
+            if now - self._send_error_logged_at >= self.SEND_ERROR_LOG_INTERVAL_S:
+                self._send_error_logged_at = now
+                _LOGGER.exception("Device %s: sending a frame failed", self.name)
+        finally:
+            self._supervisor.finish_send(output, sent)
+
+    def _drop_waiting(self, waiting: WaitingFrame[OutputT]) -> None:
+        """A frame handed over is not sent: a newer one took its place."""
+        self._supervisor.finish_send(waiting.opened.output, False)
+
+    def _send_through(self, output: OutputT, data: NDArray[np.generic]) -> bool:
+        """Send data through output, with device_lock held. Returns whether
+        the frame went through. An output that stopped working is reported
+        lost: the supervisor reopens it."""
+        try:
+            output.send(data)
+        except FrameDropped:
+            return False
+        except OutputLost as error:
+            self._supervisor.report_lost(output, str(error), told=error.told)
+        return True
 
     async def wait_until_output_settles(self, timeout: float) -> bool:
         """Wait, at most timeout seconds, until the output has done what
@@ -655,6 +740,8 @@ class Device(BaseRegistry, Generic[OutputT]):
     async def _stop_output(self) -> None:
         """Stop wanting output, and wait for the supervisor to close it.
         Called by async_shutdown after _shutdown_begins. Loop only."""
+        with self.device_lock:
+            self._finish_frame_sender()
         await self._supervisor.shutdown(self.OUTPUT_CLOSE_TIMEOUT_S)
 
     # Implemented by each device (see the class docstring).
@@ -1338,6 +1425,9 @@ register_enum_source(
 class SerialDevice(Device[OutputT]):
     """A device on a serial port. Its output is opened from the port: a
     subclass builds it (_make_output)."""
+
+    # A serial write waits for the port.
+    SENDS_CAN_WAIT = True
 
     class Config(Device.Config):
         com_port: Annotated[

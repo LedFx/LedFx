@@ -174,6 +174,8 @@ class SPI_WS281X(Device[SpiStripOutput]):
     """WS2812B and SK6812 RGBW strips over SPI, for any Raspberry Pi"""
 
     NAME = "Raspberry Pi SPI (WS281x)"
+    # An SPI write waits until the strip has its frame.
+    SENDS_CAN_WAIT = True
 
     class Config(Device.Config):
         pixel_count: Annotated[int, OutputSetting()] = Field(

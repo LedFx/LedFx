@@ -171,6 +171,8 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
     """Launchpad device support"""
 
     NAME = "Launchpad"
+    # A MIDI message waits for the USB port.
+    SENDS_CAN_WAIT = True
 
     class Config(Device.Config):
         # The output blanks the pads it was opened for when it closes: a

@@ -13,7 +13,7 @@ from ledfx_senders.encoders import encode_openrgb
 
 from ledfx.devices.openrgb import OpenRGB
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import flush_and_wait, settle
 
 # How long a send to a stalled server blocks when it has no timeout. Far longer
 # than its timeout, so that a slow machine is not taken for a missing timeout.
@@ -148,7 +148,7 @@ async def test_openrgb_connects_off_the_loop_and_streams_in_direct_mode() -> Non
     with openrgb_server(server):
         device.activate()
         await settle(device)
-        device.flush(frame)
+        flush_and_wait(device, frame)
     assert server.connections == [("127.0.0.1", 6742)]
     assert server.connected_on != [threading.current_thread()]
     assert device.online
@@ -164,7 +164,7 @@ async def test_openrgb_disconnects_when_it_stops() -> None:
         await settle(device)
         device.deactivate()
         await settle(device)
-        device.flush(np.ones((2, 3)))
+        flush_and_wait(device, np.ones((2, 3)))
     assert [client.disconnected for client in server.clients] == [True]
     assert server.sock.received == b""
 
@@ -175,7 +175,7 @@ async def test_openrgb_without_direct_mode_stays_offline_and_disconnects() -> No
     with openrgb_server(server):
         device.activate()
         await settle(device)
-        device.flush(np.ones((2, 3)))
+        flush_and_wait(device, np.ones((2, 3)))
     assert not device.online
     assert device.is_active()
     assert [client.disconnected for client in server.clients] == [True]
@@ -202,7 +202,7 @@ async def test_openrgb_a_broken_connection_takes_it_offline() -> None:
         device.activate()
         await settle(device)
         server.sock.failure = BrokenPipeError("server closed")
-        device.flush(np.ones((2, 3)))
+        flush_and_wait(device, np.ones((2, 3)))
         await settle(device)
     assert not device.online
     assert device.is_active()

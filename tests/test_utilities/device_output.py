@@ -6,7 +6,9 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Protocol
 
+import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from ledfx.devices import Device
 from ledfx.devices.output_supervisor import OutputT
@@ -46,6 +48,23 @@ class SupervisedDevice(Protocol):
     def name(self) -> str: ...
 
     async def wait_until_output_settles(self, timeout: float) -> bool: ...
+
+
+def wait_for_sends(device: Device[OutputT]) -> None:
+    """Wait until the frames a device was handed have gone out, or were
+    dropped: a device whose sends can wait (SENDS_CAN_WAIT) sends from a
+    thread of its own. Returns at once for one that sends in flush."""
+    sender = device._frame_sender
+    if sender is not None:
+        assert sender.wait_until_sent(SETTLE_TIMEOUT_S), (
+            f"{device.name}: the sender did not send its frames"
+        )
+
+
+def flush_and_wait(device: Device[OutputT], frame: NDArray[np.generic]) -> None:
+    """Send frame, and wait until it has gone out (see wait_for_sends)."""
+    device.flush(frame)
+    wait_for_sends(device)
 
 
 async def settle(device: SupervisedDevice) -> None:

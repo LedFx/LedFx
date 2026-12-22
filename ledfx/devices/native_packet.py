@@ -215,6 +215,9 @@ class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[FrameSenderT]]):
     changes.
     """
 
+    # A UDP send never waits.
+    SENDS_CAN_WAIT = False
+
     def _validate_configuration(self) -> None:
         """Raise ValueError if the config cannot build a sender. Called
         with device_lock held."""

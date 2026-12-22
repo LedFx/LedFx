@@ -147,6 +147,8 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
     """OpenRGB protocol device support"""
 
     NAME = "OpenRGB"
+    # A TCP send waits for the server.
+    SENDS_CAN_WAIT = True
 
     class Config(NetworkedDevice.Config):
         name: str = Field(

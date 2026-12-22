@@ -265,6 +265,8 @@ class HueDevice(NetworkedDevice[HueOutput]):
     zone."""
 
     NAME = "Philips Hue"
+    # A DTLS send can wait for the bridge (up to 0.2 s).
+    SENDS_CAN_WAIT = True
 
     class Config(NetworkedDevice.Config):
         ip_address: Annotated[Host, OutputSetting()] = Field(

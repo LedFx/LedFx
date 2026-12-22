@@ -115,6 +115,8 @@ class RPI_WS281X(Device[Ws281xOutput]):
     """RPi WS281X/SK6812 device support"""
 
     NAME = "Raspberry Pi (WS281x)"
+    # show() waits until the strip has its frame.
+    SENDS_CAN_WAIT = True
 
     class Config(Device.Config):
         pixel_count: Annotated[int, OutputSetting()] = Field(

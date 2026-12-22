@@ -260,6 +260,8 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
     (SessionWatch)."""
 
     NAME = "Twinkly Squares"
+    # A UDP send never waits.
+    SENDS_CAN_WAIT = False
 
     class Config(NetworkedDevice.Config):
         panel_count: int = Field(
