@@ -274,6 +274,49 @@ def test_a_level_goes_on_when_its_times_change(source: str) -> None:
     assert after == pytest.approx(before)
 
 
+@pytest.mark.parametrize("others", [(0, 500), (500, 500), (5000, 600)])
+def test_each_setting_goes_on_from_its_own_level(others: tuple[float, float]) -> None:
+    """Where several follow the same source, and one gets new times."""
+
+    def opacity_falls_in(fall_ms: float) -> Program:
+        nodes = [
+            _node(f"other{index}", params={"brightness": _follow("bass", fall_ms=ms)})
+            for index, ms in enumerate(others)
+        ]
+        return _program(
+            _node(
+                "a",
+                "layer",
+                inputs={"image": "white", "below": "low"},
+                params={"opacity": _follow("bass", fall_ms=fall_ms), "mode": "add"},
+            ),
+            _node("white"),
+            _node("low", "layer", inputs={"image": "other0", "below": "other1"}),
+            *nodes,
+        )
+
+    memory = Memory()
+    before, after = opacity_falls_in(500), opacity_falls_in(600)
+    before.draw(memory, 0.1, _hears({"bass": 1}))
+    before.draw(memory, 0.1, _hears({"bass": 0}))
+    levels = {
+        response.fall_ms: level.value for response, level in memory.levels.items()
+    }
+    after.draw(memory, 0.0, _hears({"bass": 0}))
+    now = {response.fall_ms: level.value for response, level in memory.levels.items()}
+    # One that was there already stays as it was.
+    assert now[600] == levels.get(600, levels[500])
+    for fall_ms in others:
+        assert now[fall_ms] == levels[fall_ms]
+
+
+def test_a_setting_with_another_source_starts_fresh() -> None:
+    memory = Memory()
+    _light(_follow("bass")).draw(memory, 0.1, _hears({"bass": 1}))
+    frame = _light(_follow("mids")).draw(memory, 0.0, SILENCE)
+    assert not frame.any()
+
+
 def test_a_node_of_another_type_starts_fresh() -> None:
     memory = Memory()
     _program(_waves()).draw(memory, 0.1, SILENCE)
@@ -419,7 +462,9 @@ def test_a_failure_says_which_node(monkeypatch: pytest.MonkeyPatch) -> None:
     assert isinstance(failed.value.__cause__, ZeroDivisionError)
 
 
-def test_a_failed_frame_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_failed_frame_uses_up_no_time_and_no_hit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """So the program before can draw the same frame in its place."""
     memory = Memory()
     good = _program(_node("a", params={"brightness": _follow("kick")}), _node("b"))
