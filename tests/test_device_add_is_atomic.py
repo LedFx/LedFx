@@ -389,12 +389,47 @@ async def test_an_add_does_not_go_into_another_config(
     device that was being added belongs to the config from before."""
     adding = start_adding(core)
     await slow_read.started.wait()
-    core.config = core.config_store.data = LedFxConfig()
+    assert await core.config_store.replace(LedFxConfig())
     slow_read.released.set()
-    with pytest.raises(ValueError, match="config was replaced"):
+    with pytest.raises(ValueError, match="restarts with another config"):
         await adding
     assert core.devices.ids() == []
+    core.config = core.config_store.data
     assert (core.config.devices, core.config.virtuals) == ([], [])
+
+
+@pytest.mark.parametrize("written", [True, False])
+async def test_an_add_that_starts_while_the_config_is_replaced(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, written: bool
+) -> None:
+    """The new config is in place before it is written, and LedFx stops only
+    after that. When it can't be written, LedFx goes on with the old one."""
+    store = core.config_store
+    old_config = store.data
+    result = asyncio.get_running_loop().create_future()
+
+    async def slow_write() -> bool:
+        return await result
+
+    monkeypatch.setattr(store, "flush", slow_write)
+    replacing = asyncio.create_task(store.replace(LedFxConfig()))
+    await asyncio.sleep(0)
+    core.config = store.data
+    assert core.config is not old_config
+    with pytest.raises(ValueError, match="restarts with another config"):
+        await core.devices.add_new_device("dummy", dict(STRIP))
+
+    result.set_result(written)
+    assert await replacing is written
+    core.config = store.data
+    if written:
+        with pytest.raises(ValueError, match="restarts with another config"):
+            await core.devices.add_new_device("dummy", dict(STRIP))
+        assert (core.config.devices, core.config.virtuals) == ([], [])
+    else:
+        assert core.config is old_config
+        await core.devices.add_new_device("dummy", dict(STRIP))
+        assert entry_names(core) == ["Shelf", "Strip"]
 
 
 async def test_a_wled_matrix_gets_its_rows(core: MagicMock) -> None:
