@@ -233,7 +233,11 @@ on the loop. The device never opens or closes it itself.
   loss, of any kind, is published offline, and the device shows online
   once a frame goes through it (a frame the output drops, raising
   `FrameDropped`, does not count): one still out of reach does not go
-  online and offline again at every reopen. A
+  online and offline again at every reopen. An output that connected
+  without asking the device (a WLED with a stored LED count), while the
+  device was offline, stays offline until the background prepare or the
+  probe at once after a loss finds that it answers: a UDP frame goes
+  through to a device that is off. A
   connected output that fails reports itself lost
   (`supervisor.report_lost`), and the supervisor closes and reopens it.
 

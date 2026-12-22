@@ -80,6 +80,8 @@ class FakeDevice:
         self.probe_times: list[float] = []
         # Raised, in order, by the probes.
         self.probe_errors: list[BaseException] = []
+        # If set, each probe waits for it.
+        self.probe_gate: asyncio.Event | None = None
 
     def hooks(self) -> OutputHooks[FakeOutput]:
         return OutputHooks(
@@ -157,6 +159,8 @@ class FakeDevice:
 
     async def probe_published(self, attempt: OpenAttempt) -> None:
         self.probe_times.append(asyncio.get_running_loop().time())
+        if self.probe_gate is not None:
+            await self.probe_gate.wait()
         if self.probe_errors:
             raise self.probe_errors.pop(0)
 
@@ -1133,6 +1137,41 @@ async def test_an_output_that_connects_first_is_prepared_once_published() -> Non
     assert supervisor.online
 
 
+@pytest.mark.parametrize("change", ["new settings", "lost"])
+async def test_an_offline_device_reopened_without_asking_it_stays_offline(
+    change: str,
+) -> None:
+    # A WLED that does not answer, given new settings or reopened after a
+    # loss: its new output connects without asking the device, and a UDP
+    # frame goes through to a device that is off. It is online once the
+    # prepare finds that it answers.
+    device = FakeDevice()
+    device.prepare_after_publishing = True
+    device.prepare_errors = [OutputNotReady("off", told="It does not answer")]
+    retries = HeldRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    supervisor.want()
+    await wait_for_prepares(device, 1)
+    await settle(supervisor)
+    assert reason_of(supervisor) == "It does not answer"
+    device.prepare_gate = asyncio.Event()
+    if change == "new settings":
+        supervisor.config_changed()
+    else:
+        supervisor.report_lost(device.opened[0], "gone")
+        await settle(supervisor)
+        retries.release()
+    await wait_for_opens(device, 2)
+    await wait_for_prepares(device, 2)
+    await settle(supervisor)
+    with supervisor.sending() as output:
+        assert output is device.opened[1]
+    assert not supervisor.online
+    device.prepare_gate.set()
+    await settle(supervisor)
+    assert supervisor.online
+
+
 async def test_an_output_that_prepared_first_is_not_prepared_again() -> None:
     device = FakeDevice()
     supervisor = make_supervisor(device)
@@ -1484,6 +1523,29 @@ async def test_a_failed_probe_shows_the_device_offline_until_one_answers(
     await supervisor.shutdown(1)
 
 
+async def test_a_reopen_after_a_loss_is_online_once_the_probe_answers() -> None:
+    # A WLED that answered until the loss: still prepared, its reopen
+    # connects without asking it, and a UDP frame goes through to a device
+    # that is off. Its probe says whether it answers.
+    device = FakeDevice()
+    device.probe_period_s = 60.0
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    assert supervisor.online
+    device.probe_gate = asyncio.Event()
+    supervisor.report_lost(device.opened[0], "every send failed")
+    await wait_for_opens(device, 2)
+    await wait_for_probes(device, 1)
+    await settle(supervisor)
+    with supervisor.sending() as output:
+        assert output is device.opened[1]
+    assert not supervisor.online
+    device.probe_gate.set()
+    await settle(supervisor)
+    assert supervisor.online
+
+
 async def test_a_reopen_after_a_loss_is_probed_at_once() -> None:
     device = FakeDevice()
     device.probe_period_s = 60.0
@@ -1750,6 +1812,32 @@ async def test_an_open_that_fails_again_for_the_same_reason_is_not_announced() -
         await settle(supervisor)
     assert len(device.open_errors) == 0
     assert device.announcements == before + 1
+
+
+async def test_an_open_that_fails_for_a_new_reason_is_announced_once() -> None:
+    device = FakeDevice()
+    device.open_errors = [
+        OutputNotReady("off", told="It is starting"),
+        OutputNotReady("off", told="It is starting"),
+        OutputNotReady("off", told="It is busy"),
+        OutputNotReady("off", told="It is busy"),
+    ]
+    retries = HeldRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    before = device.announcements
+    supervisor.want()
+    await settle(supervisor)
+    first = supervisor.trouble
+    assert first is not None
+    counts = [device.announcements - before]
+    for _ in range(3):
+        retries.release()
+        await settle(supervisor)
+        counts.append(device.announcements - before)
+    assert reason_of(supervisor) == "It is busy"
+    assert supervisor.trouble is not None
+    assert supervisor.trouble.since == first.since
+    assert counts == [1, 1, 2, 2]
 
 
 async def test_the_first_frame_after_a_loss_keeps_a_reason_found_meanwhile() -> None:
