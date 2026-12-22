@@ -51,10 +51,7 @@
 	function problemOf(name: string, at: number): string | undefined {
 		if (ledsIn(parts[at]!.segments) === 0) return m.split_form_no_leds();
 		if (name.trim() === '') return m.split_form_no_name();
-		const others = [
-			...ledfx.virtuals.map((each) => each.name),
-			...names.filter((_, i) => i !== at)
-		];
+		const others = [...ledfx.namesOfLights, ...names.filter((_, i) => i !== at)];
 		if (others.some((each) => isSameName(each, name))) return m.shared_name_taken();
 	}
 	// While they are being made, their own names are about to be taken.
