@@ -45,6 +45,26 @@ async def test_the_health_address_is_one_a_client_can_connect_to(
     assert address.read_text() == written
 
 
+@pytest.mark.parametrize(
+    ("host", "url"),
+    [
+        ("0.0.0.0", "http://localhost:8888"),
+        ("192.0.2.7", "http://192.0.2.7:8888"),
+        ("::", "http://[::1]:8888"),
+        ("2001:db8::7", "http://[2001:db8::7]:8888"),
+    ],
+)
+async def test_the_url_ledfx_tells_is_one_a_browser_can_open(
+    server: HttpServer, host: str, url: str
+) -> None:
+    server.host = host
+    server.port = 8888
+
+    await server.start_tcpsite(MagicMock(spec=web.AppRunner))
+
+    assert server.base_url == url
+
+
 async def test_the_tls_listener_writes_no_health_address(
     server: HttpServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -20,6 +20,15 @@ except BaseException:  # noqa: BLE001
 _LOGGER = logging.getLogger(__name__)
 
 
+def host_in_url(host: str) -> str:
+    """host as a URL has it that this computer can open: an IPv6 address in its
+    brackets, and this computer itself for one that means all its addresses."""
+    host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host)
+    if ":" not in host:
+        return host
+    return f"[{host.replace('%', '%25')}]"  # % starts the scope of an address
+
+
 def forget_finished_apps() -> None:
     """Empty aiohttp's cache of handlers wrapped in their middlewares.
 
@@ -139,24 +148,19 @@ class HttpServer:
         if not ssl_context and (address_file := os.getenv("LEDFX_HTTP_ADDRESS_FILE")):
             address = runner.addresses[0]
             host, port = address[:2]
-            host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host)
-            if ":" in host:
-                if len(address) == 4 and address[3] and "%" not in host:
-                    host = f"{host}%25{address[3]}"
-                host = f"[{host}]"
+            if len(address) == 4 and address[3] and "%" not in host:
+                host = f"{host}%{address[3]}"
             try:
                 await asyncio.to_thread(
-                    Path(address_file).write_text, f"{host}:{port}", encoding="ascii"
+                    Path(address_file).write_text,
+                    f"{host_in_url(host)}:{port}",
+                    encoding="ascii",
                 )
             except OSError as exc:
                 _LOGGER.warning("Cannot publish HTTP health check address: %s", exc)
-        self.base_url = ("http{}://{}:{}").format(
-            "s" if ssl_context else "", self.host, port
-        )
-        if self.host == "0.0.0.0":
-            self.base_url = ("http{}://localhost:{}").format(
-                "s" if ssl_context else "", port
-            )
+        scheme = "https" if ssl_context else "http"
+        shown = "localhost" if self.host == "0.0.0.0" else host_in_url(self.host)
+        self.base_url = f"{scheme}://{shown}:{port}"
         _LOGGER.info("Started webinterface at %s", self.base_url)
 
     async def handle_start_error(self, error: OSError) -> None:

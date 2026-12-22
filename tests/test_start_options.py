@@ -6,7 +6,9 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from ledfx.core import LedFxCore
+from ledfx.http_manager import HttpServer
 from ledfx.silence_scene import StartupRecoveryOutcome
+from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import running_core
 
 
@@ -31,3 +33,27 @@ async def test_pause_all_leaves_the_lights_paused(
     await core._start_output(pause_all=True)
 
     assert core.virtuals.paused
+
+
+@pytest.mark.parametrize(
+    ("configured", "host", "opened"),
+    [
+        ("0.0.0.0", "192.0.2.7", "http://192.0.2.7:8888"),
+        ("192.0.2.7", "0.0.0.0", "http://127.0.0.1:8888"),
+    ],
+)
+def test_the_browser_opens_the_host_that_ledfx_listens_on(
+    monkeypatch: pytest.MonkeyPatch, configured: str, host: str, opened: str
+) -> None:
+    """--host counts, not the host in the config."""
+    browser = MagicMock()
+    monkeypatch.setattr("ledfx.core.webbrowser.get", MagicMock(return_value=browser))
+    core = object.__new__(LedFxCore)
+    core.config_store = fake_ledfx({"host": configured}).config_store
+    core.host = host
+    core.port = 8888
+    core.http = MagicMock(spec=HttpServer, base_url=f"http://{host}:8888")
+
+    core.open_ui()
+
+    browser.open.assert_called_once_with(opened)
