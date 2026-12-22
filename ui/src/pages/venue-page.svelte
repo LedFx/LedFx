@@ -32,8 +32,10 @@
 	const lights = $derived(venue?.lights.flatMap((light) => ledfx.virtual(light) ?? []) ?? []);
 
 	async function save(changes: Settings) {
-		const { name, rows, columns } = { ...venue!, ...(changes as Partial<Venue>) };
-		await ledfx.api.updateVenue(id, name, resized(venue!, { rows, columns }));
+		const { name, ...size } = changes as Partial<Venue>;
+		const { rows, columns } = { ...venue!, ...size };
+		const isResized = 'rows' in size || 'columns' in size;
+		await ledfx.api.updateVenue(id, { name, ...(isResized && resized(venue!, { rows, columns })) });
 	}
 
 	let choosing = $state(false);

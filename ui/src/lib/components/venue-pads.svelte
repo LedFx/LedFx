@@ -36,7 +36,7 @@
 	let selected = $state(0);
 
 	const draft = new Draft((changes) =>
-		ledfx.api.updateVenue(venue.id, venue.name, { ...venue, pads: changes.pads as string[] })
+		ledfx.api.updateVenue(venue.id, { pads: changes.pads as string[] })
 	);
 	const pads = $derived(draft.over({ pads: venue.pads }).pads as string[]);
 	/** The grid may have become smaller. */

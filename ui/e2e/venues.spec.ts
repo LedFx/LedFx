@@ -33,6 +33,16 @@ test('make a venue, colour its lights, change its pads, size and lights, and rem
 		pads: [0, 1, 4, 5].map((i) => old[i])
 	});
 
+	// A new name leaves the pads as they are.
+	const patched = page.waitForRequest((each) => each.method() === 'PATCH');
+	await settings.getByRole('textbox', { name: 'Name' }).fill('Main stage');
+	await settings.getByRole('button', { name: 'Save' }).click();
+	expect((await patched).postDataJSON()).toEqual({ name: 'Main stage' });
+	await expect(page.getByRole('heading', { name: 'Main stage', level: 1 })).toBeVisible();
+	await settings.getByRole('textbox', { name: 'Name' }).fill('Stage');
+	await settings.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('heading', { name: 'Stage', level: 1 })).toBeVisible();
+
 	// A pad of our own colour, and one with a gradient.
 	await page.getByRole('button', { name: 'Change', exact: true }).click();
 	await pads.getByRole('button', { name: 'Pad 2' }).click();
