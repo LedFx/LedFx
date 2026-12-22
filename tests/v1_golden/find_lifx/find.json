@@ -1,0 +1,28 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/find_lifx?discovery_timeout=0.1",
+      null
+    ],
+    "status": 200,
+    "body": "{\"method\": \"udp\", \"devices\": [{\"device_type\": \"lifx\", \"category\": \"light\", \"lifx_type\": \"Light\", \"label\": \"Lamp\", \"serial\": \"d073d5000001\", \"ip\": \"127.0.0.2\", \"added\": false, \"discovery_method\": \"udp\"}, {\"device_type\": \"lifx\", \"category\": \"matrix\", \"lifx_type\": \"MatrixLight\", \"label\": \"Lamp\", \"serial\": \"d073d5000002\", \"ip\": \"127.0.0.3\", \"added\": false, \"discovery_method\": \"udp\"}, {\"device_type\": \"lifx\", \"category\": \"light\", \"lifx_type\": \"Light\", \"label\": \"LIFX 000003\", \"serial\": \"d073d5000003\", \"ip\": \"127.0.0.4\", \"added\": false, \"discovery_method\": \"udp\"}, {\"device_type\": \"lifx\", \"category\": \"light\", \"lifx_type\": \"Light\", \"label\": \"Hall\", \"serial\": \"d073d5000009\", \"ip\": \"127.0.0.5\", \"added\": false, \"discovery_method\": \"udp\"}]}"
+  },
+  {
+    "stored": [
+      {
+        "id": "hall-lamp",
+        "type": "lifx",
+        "config": {
+          "name": "Hall lamp",
+          "icon_name": "mdi:led-strip",
+          "center_offset": 0,
+          "ip_address": "127.0.0.9",
+          "pixel_count": 1,
+          "refresh_rate": 30,
+          "serial": "d073d5000009"
+        }
+      }
+    ]
+  }
+]

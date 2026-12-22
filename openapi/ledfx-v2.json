@@ -22183,6 +22183,47 @@
         "title": "ForceColor",
         "type": "object"
       },
+      "FoundLIFX": {
+        "description": "A LIFX device on the network. To add it, create a device with this type\nand config.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/LIFXConfigToAdd"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "const": "lifx",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "address",
+          "config",
+          "device_id"
+        ],
+        "title": "FoundLIFX",
+        "type": "object"
+      },
       "FoundWLED": {
         "description": "A WLED on the network. To add it, create a device with this type and\nconfig.",
         "properties": {
@@ -23567,7 +23608,10 @@
             "type": "string"
           },
           "kind": {
-            "const": "discover-wled",
+            "enum": [
+              "discover-wled",
+              "discover-lifx"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -23585,7 +23629,21 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/FoundWLED"
+                  "discriminator": {
+                    "mapping": {
+                      "lifx": "#/components/schemas/FoundLIFX",
+                      "wled": "#/components/schemas/FoundWLED"
+                    },
+                    "propertyName": "type"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FoundWLED"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FoundLIFX"
+                    }
+                  ]
                 },
                 "type": "array"
               },
@@ -23755,6 +23813,25 @@
           "thing"
         ],
         "title": "KeptReference",
+        "type": "object"
+      },
+      "LIFXConfigToAdd": {
+        "description": "All that adding a LIFX device takes: LedFx asks it for the rest.",
+        "properties": {
+          "ip_address": {
+            "title": "Ip Address",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ip_address"
+        ],
+        "title": "LIFXConfigToAdd",
         "type": "object"
       },
       "LeftOutSecrets": {
@@ -35250,9 +35327,71 @@
         ]
       }
     },
+    "/api/v2/discovery/lifx": {
+      "post": {
+        "description": "Answers at once with a job, which runs for as long as the setting\nlifx_discovery_timeout says; read it with GET /jobs/{job_id}. It searches\nby broadcast (to the setting lifx_broadcast_address) and by mDNS. Its\nresult grows as devices answer. The search adds no device: to add one,\ncreate a device with its type and config. device_id names the device that\nLedFx already had for it when it was found, also when that one still has\nan old address, or is null. While a search runs, another request gets the\nsame job.",
+        "operationId": "discover_lifx",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Search the network for LIFX devices.",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
     "/api/v2/discovery/wled": {
       "post": {
-        "description": "Answers at once with a job, which runs for about 5 seconds, and for 14 at\nmost when a WLED is slow to answer; read it with GET /jobs/{job_id}. Its\nresult grows as WLEDs answer. The search adds no device: to add one, create\na device with its type and config. The config has its host name, so a new IP\naddress does not lose it; address is its IP address, for where host names\nending in .local do not resolve. device_id names the device LedFx already\nhad there when it was found, or is null. While a search runs, another\nrequest gets the same job.",
+        "description": "Answers at once with a job, which runs for about 5 seconds, and for 14 at\nmost when a WLED is slow to answer; read it with GET /jobs/{job_id}. Its\nresult grows as WLEDs answer. The search adds no device: to add one, create\na device with its type and config. The config has its host name, so a new IP\naddress does not lose it, or its IP address where LedFx cannot resolve that\nname, as in a container. device_id names the device LedFx already had there\nwhen it was found, or is null. While a search runs, another request gets the\nsame job.",
         "operationId": "discover_wleds",
         "responses": {
           "202": {

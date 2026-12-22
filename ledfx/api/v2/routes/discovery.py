@@ -4,6 +4,7 @@ from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.jobs import JobsDep
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.jobs import Job
+from ledfx.lifx_discovery import FoundLIFX, find_lifx_devices
 from ledfx.mdns_manager import FoundWLED
 
 router = Router(tag="discovery")
@@ -17,12 +18,31 @@ async def discover_wleds(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     most when a WLED is slow to answer; read it with GET /jobs/{job_id}. Its
     result grows as WLEDs answer. The search adds no device: to add one, create
     a device with its type and config. The config has its host name, so a new IP
-    address does not lose it; address is its IP address, for where host names
-    ending in .local do not resolve. device_id names the device LedFx already
-    had there when it was found, or is null. While a search runs, another
-    request gets the same job.
+    address does not lose it, or its IP address where LedFx cannot resolve that
+    name, as in a container. device_id names the device LedFx already had there
+    when it was found, or is null. While a search runs, another request gets the
+    same job.
     """
     found: list[FoundWLED] = []
     return jobs.running("discover-wled") or jobs.start(
         "discover-wled", ledfx.zeroconf.find_wleds(found), result=found
+    )
+
+
+@router.post("/discovery/lifx", status=202)
+async def discover_lifx(ledfx: LedFxDep, jobs: JobsDep) -> Job:
+    """Search the network for LIFX devices.
+
+    Answers at once with a job, which runs for as long as the setting
+    lifx_discovery_timeout says; read it with GET /jobs/{job_id}. It searches
+    by broadcast (to the setting lifx_broadcast_address) and by mDNS. Its
+    result grows as devices answer. The search adds no device: to add one,
+    create a device with its type and config. device_id names the device that
+    LedFx already had for it when it was found, also when that one still has
+    an old address, or is null. While a search runs, another request gets the
+    same job.
+    """
+    found: list[FoundLIFX] = []
+    return jobs.running("discover-lifx") or jobs.start(
+        "discover-lifx", find_lifx_devices(ledfx, found), result=found
     )

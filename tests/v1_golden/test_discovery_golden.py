@@ -19,19 +19,11 @@ import pytest
 import ledfx.utils
 from ledfx import mdns_manager
 from ledfx.api.find_devices import FindDevicesEndpoint
-from ledfx.devices import DeviceManager
 from ledfx.mdns_manager import WLEDHost, ZeroConfRunner
 from ledfx.utils import WLED
-from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.device_core import core_with_devices
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
-from tests.test_utilities.virtuals_core import (
-    deliver_events,
-    install_virtuals,
-    no_render,
-    stop_virtuals,
-)
 from tests.v1_golden.harness import (
     Raw,
     Step,
@@ -90,21 +82,14 @@ async def core(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     """A fake core on the running loop with the real device and virtual
     managers and the real WLED search, on a network with two WLEDs."""
     FakeMdns(KITCHEN, PORCH, SHY, PRINTER).install(monkeypatch, mdns_manager)
-    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     monkeypatch.setattr("ledfx.devices.addresses.socket.getaddrinfo", fake_getaddrinfo)
     monkeypatch.setattr(WLED, "get_config", fake_get_config)
     # Setting the icons replaces this for every later test.
     monkeypatch.setattr(ledfx.utils, "name_to_icon", {})
-    fake = fake_ledfx()
-    deliver_events(fake)
-    fake.thread_executor = None  # the loop's own
-    install_virtuals(fake)
-    fake.devices = DeviceManager(fake, context_of_core(fake))
-    fake.zeroconf = ZeroConfRunner(fake)
-    yield fake
-    stop_virtuals(fake)
-    await fake.zeroconf.async_close()
-    await fake.devices.async_shutdown_devices()
+    async with core_with_devices(monkeypatch) as fake:
+        fake.zeroconf = ZeroConfRunner(fake)
+        yield fake
+        await fake.zeroconf.async_close()
 
 
 async def devices_stored(core: MagicMock, count: int) -> list[object]:
