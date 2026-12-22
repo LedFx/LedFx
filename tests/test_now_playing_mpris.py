@@ -31,8 +31,7 @@ class _DummyNowPlaying:
     def __init__(self):
         self.last_metadata = None
         self.cleared_sources = []
-        self.artwork_url_calls = []
-        self.artwork_bytes_calls = []
+        self.covers_prepared = []
         self.clear_artwork_calls = []
 
     def set_metadata(self, source_id, metadata):
@@ -42,13 +41,8 @@ class _DummyNowPlaying:
     def clear(self, source_id):
         self.cleared_sources.append(source_id)
 
-    def set_artwork_url(self, source_id, url):
-        self.artwork_url_calls.append((source_id, url))
-        return True
-
-    def set_artwork_bytes(self, source_id, data, content_type):
-        self.artwork_bytes_calls.append((source_id, data, content_type))
-        return True
+    def prepare_artwork(self, source_id: str, data: bytes, content_type: str) -> None:
+        self.covers_prepared.append((source_id, data, content_type))
 
     def clear_artwork(self, source_id):
         self.clear_artwork_calls.append(source_id)
@@ -144,8 +138,7 @@ class TestMPRISMetadata:
         assert metadata.album == "Album"
         assert metadata.track_id == "/org/mpris/track/1"
         assert metadata.artwork_url is None
-        assert p._ledfx.now_playing.artwork_url_calls == []
-        assert p._ledfx.now_playing.artwork_bytes_calls == []
+        assert p._ledfx.now_playing.covers_prepared == []
 
     @pytest.mark.parametrize(
         ("status", "playing"), [("Playing", True), ("Paused", False)]
@@ -204,8 +197,7 @@ class TestMPRISArtworkRouting:
         await p._push_metadata()
 
         np = p._ledfx.now_playing
-        assert np.artwork_url_calls == []
-        assert np.artwork_bytes_calls == []
+        assert np.covers_prepared == []
         assert np.clear_artwork_calls == []
 
 

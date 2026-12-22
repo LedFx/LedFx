@@ -20,6 +20,7 @@ from ledfx.nowplaying.models import ArtworkReference, NowPlayingState, TrackMeta
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.utils import open_image
 from tests.api_v2.virtuals_client import IDS, Client, core_of, expect_problem
+from tests.test_utilities.covers import show_cover
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 
 NOW_PLAYING = "/api/v2/now-playing"
@@ -129,7 +130,7 @@ async def test_a_cover_is_one_of_the_users_assets(
     Image.new("RGB", (8, 6), "red").save(picture, "PNG")
     service = core_of(v2_client).now_playing
     service.set_metadata("sendspin", TrackMetadata(source_id="sendspin", title="Song"))
-    assert service.set_artwork_bytes("sendspin", picture.getvalue(), "image/png")
+    assert show_cover(service, "sendspin", picture.getvalue(), "image/png")
 
     resp = await v2_client.get(NOW_PLAYING)
     assert str(tmp_path) not in await resp.text()
@@ -193,7 +194,7 @@ async def test_the_answer_to_off_has_no_track_of_a_player(
     picture = io.BytesIO()
     Image.new("RGB", (8, 6), "red").save(picture, "PNG")
     core.now_playing.set_metadata(source, TrackMetadata(source_id=source, title="Song"))
-    assert core.now_playing.set_artwork_bytes(source, picture.getvalue(), "image/png")
+    assert show_cover(core.now_playing, source, picture.getvalue(), "image/png")
 
     resp = await v2_client.patch(NOW_PLAYING, json={"local_players": False})
     body = await resp.json()
@@ -214,7 +215,7 @@ async def test_off_sent_again_deletes_a_cover_that_could_not_be_deleted(
     picture = io.BytesIO()
     Image.new("RGB", (8, 6), "red").save(picture, "PNG")
     core.now_playing.set_metadata("mpris", TrackMetadata(source_id="mpris", title="S"))
-    assert core.now_playing.set_artwork_bytes("mpris", picture.getvalue(), "image/png")
+    assert show_cover(core.now_playing, "mpris", picture.getvalue(), "image/png")
     cover = tmp_path / "assets" / "now_playing" / "now_playing.png"
 
     with monkeypatch.context() as patched:

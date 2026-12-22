@@ -105,7 +105,7 @@ Clear behavior:
 Linux MPRIS artwork is resolver-driven, matching the SMTC model.
 
 Current behavior:
-- Provider does **not** directly call `set_artwork_url()` or `set_artwork_bytes()`.
+- Provider does **not** show a cover itself.
 - Provider forwards track metadata only (`title`, `artist`, `album`, `track_id`) via `set_metadata()`.
 - `NowPlayingService` triggers `AlbumArtResolver` for `mpris` track changes.
 - Resolver uses MusicBrainz + Cover Art Archive to populate artwork through

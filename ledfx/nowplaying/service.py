@@ -60,27 +60,35 @@ from ledfx.nowplaying.normalise import (
     normalise_title,
 )
 from ledfx.utilities.gradient_extraction import extract_gradient_metadata
-from ledfx.utilities.security_utils import url_for_log
 from ledfx.utils import download_picture
 
 _LOGGER = logging.getLogger(__name__)
 
 
-# Sources that bring the cover along. A new track of theirs starts no lookup;
-# SMTC asks for one with request_album_art_lookup when a player has no cover.
-_SOURCES_WITH_OWN_ARTWORK = {"sendspin", "smtc"}
-# The sources now_playing_enabled switches: the players on this computer.
-# A Sendspin server that the user added is not one of them.
-_SWITCHED_SOURCES = {"smtc", "mpris"}
+@dataclass(frozen=True)
+class _Source:
+    """What LedFx knows of a source of tracks."""
 
-# Higher number = higher priority.  A source will pre-empt the current
-# active source if its priority is strictly greater.
-# smtc is a passive system-wide poller; sendspin is an explicit integration.
-_SOURCE_PRIORITY: dict[str, int] = {
-    "sendspin": 10,
-    "mpris": 2,
-    "smtc": 1,
+    # One with a higher number takes over from the active one.
+    priority: int = 0
+    # A new track of it starts no lookup. SMTC asks for one with
+    # request_album_art_lookup when a player has no cover.
+    brings_covers: bool = False
+    # A player on this computer, which now_playing_enabled switches. A Sendspin
+    # server that the user added is not one.
+    is_switched: bool = False
+
+
+_SOURCES = {
+    "sendspin": _Source(priority=10, brings_covers=True),
+    "mpris": _Source(priority=2, is_switched=True),
+    "smtc": _Source(priority=1, brings_covers=True, is_switched=True),
 }
+
+
+def _source(source_id: str | None) -> _Source:
+    return _SOURCES.get(source_id or "", _Source())
+
 
 # Content-type to file extension mapping
 _EXTENSION_MAP = {
@@ -203,21 +211,14 @@ class NowPlayingService:
 
         # Activate source on first metadata, or if a higher-priority source
         # pre-empts the current active source.
-        incoming_priority = _SOURCE_PRIORITY.get(source_id, 0)
-        active_priority = _SOURCE_PRIORITY.get(self._state.active_source_id or "", 0)
         if self._state.active_source_id is None:
             self._state.active_source_id = source_id
             _LOGGER.info("Now Playing active source set to: %s", source_id)
-        elif (
-            source_id != self._state.active_source_id
-            and incoming_priority > active_priority
-        ):
+        elif self._may_take_over(source_id):
             _LOGGER.info(
-                "Now Playing source pre-empted: %s -> %s (priority %d > %d)",
+                "Now Playing source pre-empted: %s -> %s",
                 self._state.active_source_id,
                 source_id,
-                incoming_priority,
-                active_priority,
             )
             self._state.active_source_id = source_id
             # Cancel any in-flight resolver work started for the old source.
@@ -256,7 +257,7 @@ class NowPlayingService:
             )
             self._apply_track_text_to_virtuals()
             self._emit_song_detected()
-            if source_id not in _SOURCES_WITH_OWN_ARTWORK:
+            if not _source(source_id).brings_covers:
                 self._art_resolver.on_track_changed(metadata)
         elif self._timing_diverged(metadata):
             # Same track, but a client extrapolating from the last anchor would
@@ -264,6 +265,11 @@ class NowPlayingService:
             self._emit_song_detected()
 
         return track_changed
+
+    def _may_take_over(self, source_id: str) -> bool:
+        """Whether a source comes before the active one, or before none."""
+        active = self._state.active_source_id
+        return _source(source_id).priority > _source(active).priority
 
     def _timing_diverged(self, metadata: TrackMetadata) -> bool:
         """Whether clients need a fresh timing anchor for the current track.
@@ -301,8 +307,8 @@ class NowPlayingService:
         return abs(metadata.position - predicted) > _POSITION_DRIFT_PLAYING
 
     def request_album_art_lookup(self, source_id: str) -> None:
-        """Look the current track's cover up after all: its source is one of
-        _SOURCES_WITH_OWN_ARTWORK, and the player had none."""
+        """Look the current track's cover up after all: its source brings
+        covers, and the player had none."""
         assert_loop_thread(self._ledfx.loop)
         metadata = self._state.metadata
         if source_id != self._state.active_source_id or metadata is None:
@@ -313,86 +319,6 @@ class NowPlayingService:
         """Stop looking: the player had the current track's cover after all."""
         assert_loop_thread(self._ledfx.loop)
         self._art_resolver.cancel_pending()
-
-    def set_artwork_url(
-        self,
-        source_id: str,
-        url: str,
-        content_type: str | None = None,
-        artwork_hash: str | None = None,
-    ) -> bool:
-        """Set artwork from a URL, download it, and extract gradients.
-
-        Downloads the image, saves it as a single ``now_playing.{ext}``
-        file (overwriting any previous artwork), and runs gradient
-        extraction via the existing pipeline.
-
-        Args:
-            source_id: Provider identifier.
-            url: URL to the artwork image.
-            content_type: MIME type of the image.
-            artwork_hash: Hash for change detection.
-
-        Returns:
-            True if artwork changed, False otherwise.
-        """
-        assert_loop_thread(self._ledfx.loop)
-        if source_id != self._state.active_source_id:
-            return False
-
-        # Source is providing artwork directly — cancel any in-flight
-        # MusicBrainz (or other resolver) lookup for the current track so it
-        # cannot overwrite what the source already knows is correct.
-        self._art_resolver.cancel_pending()
-
-        # Detect artwork change
-        current = self._state.artwork
-        if current and current.url == url and current.hash == artwork_hash:
-            return False
-
-        # Download the image
-        data, detected_content_type = self._download_image(url)
-        if data is None or detected_content_type is None:
-            _LOGGER.warning("Failed to download artwork from %s", url_for_log(url))
-            return False
-
-        if content_type is None:
-            content_type = detected_content_type
-
-        return self.set_artwork_bytes(
-            source_id, data, content_type, artwork_hash, url=url
-        )
-
-    def set_artwork_bytes(
-        self,
-        source_id: str,
-        data: bytes,
-        content_type: str,
-        artwork_hash: str | None = None,
-        *,
-        url: str | None = None,
-    ) -> bool:
-        """Set artwork from raw image bytes.
-
-        Saves the bytes as a single ``now_playing.{ext}`` file
-        (overwriting any previous artwork) and runs gradient extraction.
-
-        Args:
-            source_id: Provider identifier.
-            data: Raw image bytes.
-            content_type: MIME type of the image.
-            artwork_hash: Hash for change detection. If None, computed from data.
-            url: Original URL when downloaded asynchronously by a provider.
-
-        Returns:
-            True if artwork changed, False otherwise.
-        """
-        assert_loop_thread(self._ledfx.loop)
-        if source_id != self._state.active_source_id:
-            return False
-
-        artwork = self.prepare_artwork(source_id, data, content_type, url, artwork_hash)
-        return artwork is not None and self.publish_artwork(artwork)
 
     def prepare_artwork(
         self,
@@ -483,10 +409,8 @@ class NowPlayingService:
         source_id = artwork.source_id
         try:
             active = self._state.active_source_id
-            if source_id != active and (
-                not activate
-                or _SOURCE_PRIORITY.get(source_id, 0)
-                <= _SOURCE_PRIORITY.get(active or "", 0)
+            if source_id != active and not (
+                activate and self._may_take_over(source_id)
             ):
                 return False
             if prepared.staged:
@@ -575,7 +499,7 @@ class NowPlayingService:
         stays, with its cover."""
         assert_loop_thread(self._ledfx.loop)
         active = self._state.active_source_id
-        if active in _SWITCHED_SOURCES:
+        if active is not None and _source(active).is_switched:
             self.clear(active)
         elif active is not None and self._shows_a_players_cover():
             # A Sendspin track without a cover still has the player's.
@@ -612,13 +536,13 @@ class NowPlayingService:
         source_id = self._state.active_source_id
         if artwork is None or artwork.source_id != source_id:
             return False
-        if source_id not in _SWITCHED_SOURCES:
+        if not _source(source_id).is_switched:
             return True
         return self._cover_of == _names(self._state.metadata)
 
     def _shows_a_players_cover(self) -> bool:
         artwork = self._state.artwork
-        return artwork is not None and artwork.source_id in _SWITCHED_SOURCES
+        return artwork is not None and _source(artwork.source_id).is_switched
 
     def get_current(self) -> NowPlayingState:
         """Return the current Now Playing state.

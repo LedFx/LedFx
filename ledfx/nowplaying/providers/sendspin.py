@@ -103,6 +103,9 @@ class LedFxNowPlaying(Protocol):
     @property
     def now_playing(self) -> "NowPlayingService | None": ...
 
+    @property
+    def loop(self) -> asyncio.AbstractEventLoop: ...
+
 
 class _ServerState(Protocol):
     """Metadata field consumed from a Sendspin server state update."""
@@ -191,11 +194,7 @@ class SendspinNowPlayingProvider:
     def _dispatch(self, callback: Callable[[], None]) -> None:
         # Sendspin's loop also schedules audio. Keep all state transitions,
         # including disconnect, in FIFO order on the core's event loop.
-        loop = getattr(self._ledfx, "loop", None)
-        if isinstance(loop, asyncio.AbstractEventLoop):
-            call_on_loop(loop, callback)
-        else:
-            callback()
+        call_on_loop(self._ledfx.loop, callback)
 
     def on_metadata(self, server_state_payload: _ServerState) -> None:
         """Handle a server/state update from aiosendspin."""
@@ -278,17 +277,9 @@ class SendspinNowPlayingProvider:
             return
         if monotonic() < self._retries.get(self._artwork_url, (0, 0))[0]:
             return
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            if now_playing.set_artwork_url(SOURCE_ID, self._artwork_url):
-                self._retries.pop(self._artwork_url, None)
-            else:
-                self._record_failure(self._artwork_url)
-        else:
-            self._fallback = loop.create_task(
-                self._fetch_fallback(now_playing, self._artwork_url)
-            )
+        self._fallback = asyncio.create_task(
+            self._fetch_fallback(now_playing, self._artwork_url)
+        )
 
     async def _fetch_fallback(self, service: "NowPlayingService", url: str) -> None:
         """Give the binary channel first chance; never block audio on HTTP."""
@@ -371,12 +362,7 @@ class SendspinNowPlayingProvider:
             return
         self._frame_art = self._classify_frame(service)
         self._pending = payload
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            asyncio.run(self._process(service))
-        else:
-            self._start_worker(service)
+        self._start_worker(service)
         if clear:
             self._schedule_fallback(service)
 

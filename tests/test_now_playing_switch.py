@@ -22,6 +22,7 @@ from ledfx.log_queue import LogQueue
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.settings import Settings
+from tests.test_utilities.covers import show_cover
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_web import png_bytes
 
@@ -70,7 +71,7 @@ def core(tmp_path: Path, finds_no_album_art: None) -> MagicMock:
 
 def play(core: MagicMock, source: str) -> None:
     core.now_playing.set_metadata(source, TrackMetadata(source_id=source, title="T"))
-    assert core.now_playing.set_artwork_bytes(source, png_bytes(4, 4), "image/png")
+    assert show_cover(core.now_playing, source, png_bytes(4, 4), "image/png")
 
 
 def covers(core: MagicMock) -> list[str]:
