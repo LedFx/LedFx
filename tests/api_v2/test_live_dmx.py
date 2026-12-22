@@ -134,11 +134,13 @@ async def test_another_input_is_not_followed(
     await live.expect_nothing_more()
 
 
-async def test_nothing_is_copied_while_nobody_listens(
+async def test_nothing_is_copied_while_nobody_follows_the_input(
     live: LiveClient, v2_ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     copied = MagicMock(wraps=desk(v2_ledfx).get_live_dmx)
     monkeypatch.setattr(desk(v2_ledfx), "get_live_dmx", copied)
+    other = {"integration_id": "int_0ther00000"}
+    v2_ledfx.events.add_listener(MagicMock(), Event.DMX_HEARD, other)
     hear(v2_ledfx, 1, 10)
     desk(v2_ledfx)._tell_what_it_hears()
     copied.assert_not_called()

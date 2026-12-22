@@ -203,7 +203,7 @@
         "x-ledfx-binary-kind": 2
       },
       "SubscribeChanges": {
-        "description": "To miss nothing, wait for the ok and then read the resources over REST;\nafter a reconnect, do the same again. A notice has no values: read the\nresource again. Fields worked out from another resource follow that one:\na scene's and a preset's active, and a device's virtuals and\nactive_virtuals, change with a virtual, and the effect a scene takes from\na preset with that preset. They get no notice of their own.",
+        "description": "To miss nothing, wait for the ok and then read the resources over REST;\nafter a reconnect, do the same again. A notice has no values: read the\nresource again. A scene has a notice too when it becomes active or no longer\nis, a preset (by its effect type) when a light begins or ceases to show it,\nand a device when its virtuals or active_virtuals change. These come up to a\nquarter of a second later. What a scene or a virtual shows of a preset\nfollows that preset, and has no notice of its own.",
         "name": "subscribe_changes",
         "payload": {
           "$ref": "#/components/schemas/SubscribeChanges"
@@ -849,7 +849,7 @@
       },
       "SubscribeChanges": {
         "additionalProperties": false,
-        "description": "Hear which resources change.\n\nTo miss nothing, wait for the ok and then read the resources over REST;\nafter a reconnect, do the same again. A notice has no values: read the\nresource again. Fields worked out from another resource follow that one:\na scene's and a preset's active, and a device's virtuals and\nactive_virtuals, change with a virtual, and the effect a scene takes from\na preset with that preset. They get no notice of their own.",
+        "description": "Hear which resources change.\n\nTo miss nothing, wait for the ok and then read the resources over REST;\nafter a reconnect, do the same again. A notice has no values: read the\nresource again. A scene has a notice too when it becomes active or no longer\nis, a preset (by its effect type) when a light begins or ceases to show it,\nand a device when its virtuals or active_virtuals change. These come up to a\nquarter of a second later. What a scene or a virtual shows of a preset\nfollows that preset, and has no notice of its own.",
         "properties": {
           "id": {
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",

@@ -31,6 +31,11 @@ router = Router(tag="devices")
 
 
 def _shown(ledfx: LedFxCore, device: DeviceObject) -> Device:
+    ledfx.derived_changes.look()  # it shows its virtuals
+    return _with_its_virtuals(ledfx, device)
+
+
+def _with_its_virtuals(ledfx: LedFxCore, device: DeviceObject) -> Device:
     return shown_device(
         device,
         ledfx.virtuals.on_device(device.id),
@@ -44,8 +49,9 @@ async def list_devices(ledfx: LedFxDep) -> list[Device]:
 
     Those that LedFx could not load come last, with available: false.
     """
+    ledfx.derived_changes.look()  # they show their virtuals
     return [
-        *(_shown(ledfx, device) for device in ledfx.devices.values()),
+        *(_with_its_virtuals(ledfx, device) for device in ledfx.devices.values()),
         *(DeviceNotLoaded.of(entry) for entry in ledfx.devices.not_loaded()),
     ]
 

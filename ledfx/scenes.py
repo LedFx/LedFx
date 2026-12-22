@@ -622,12 +622,16 @@ class SceneManager:
             if changed:
                 self._tell_changed(scene_id)
 
-    def active_ids(self) -> set[str]:
+    def active_ids(self, compare_first: Collection[str] = ()) -> set[str]:
         """The ids of the scenes that are active (is_active). Which virtuals
-        pause each other is worked out once for all scenes."""
+        pause each other is worked out once for all scenes. compare_first names
+        the virtuals that changed lately, by id: most scenes that aren't active
+        differ in those, and the others needn't be compared then."""
         paused_by = cache(self._ledfx.virtuals.paused_by)
         return {
-            scene_id for scene_id in self._scenes if self._matches(scene_id, paused_by)
+            scene_id
+            for scene_id in self._scenes
+            if self._matches(scene_id, paused_by, compare_first)
         }
 
     def is_active(self, scene_id: str) -> bool:
@@ -646,7 +650,10 @@ class SceneManager:
         return self._matches(scene_id, self._ledfx.virtuals.paused_by)
 
     def _matches(
-        self, scene_id: str, paused_by: Callable[[], Mapping[str, Collection[str]]]
+        self,
+        scene_id: str,
+        paused_by: Callable[[], Mapping[str, Collection[str]]],
+        compare_first: Collection[str] = (),
     ) -> bool:
         """is_active, with VirtualManager.paused_by. It is called only when the
         effects match, as it looks at the pixels of every virtual."""
@@ -662,7 +669,8 @@ class SceneManager:
         if not present:
             return False
 
-        for virtual, virtual_config in present:
+        in_turn = sorted(present, key=lambda entry: entry[0].id not in compare_first)
+        for virtual, virtual_config in in_turn:
             current_effect = virtual.active_effect
             action = scene_action(virtual_config)
 

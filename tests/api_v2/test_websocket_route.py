@@ -168,6 +168,17 @@ async def test_two_subscriptions_and_two_clients_each_hear_a_change(
     assert (await other.receive())["id"] == 1
 
 
+async def test_what_is_worked_out_is_watched_while_a_client_listens(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    watch = v2_ledfx.derived_changes.watch
+    await live.ask("subscribe_changes", 5, resources=["scene"])
+    watch.assert_called_once_with({Resource.SCENE})
+    watch.return_value.assert_not_called()
+    await live.ask("close", 5)
+    watch.return_value.assert_called_once_with()
+
+
 async def test_a_closed_subscription_hears_nothing(
     live: LiveClient, v2_ledfx: MagicMock
 ) -> None:

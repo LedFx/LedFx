@@ -934,7 +934,9 @@ class DMXInput(Integration):
             self._tell_what_it_hears()
 
     def _tell_what_it_hears(self) -> None:
-        if self._ledfx.events.has_listeners(Event.DMX_HEARD):
+        if self._ledfx.events.may_have_listeners(
+            Event.DMX_HEARD, {"integration_id": self.id}
+        ):
             self._ledfx.events.fire_event(DmxHeardEvent(self.id, self.get_live_dmx()))
 
     def _process(self) -> None:

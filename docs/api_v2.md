@@ -763,10 +763,12 @@ LedFx   {"type": "ok", "id": 1, "fps": null}
   `error`.
 - **A change notice has no values:** read the resource again. `"id": null` means
   all of them, or a resource that exists once. For a `preset` the id is the
-  effect type. A scene's and a preset's `active`, and a device's `virtuals` and
-  `active_virtuals`, follow the virtuals, and what a scene or a virtual shows of
-  a preset follows that preset. They get no notice of their own, and neither
-  does the time left of a playlist's scene.
+  effect type. A scene has a notice too when it becomes `active` or no longer is,
+  a preset when a light begins or ceases to show it, and a device when its
+  `virtuals` or `active_virtuals` change. LedFx looks for these at most four
+  times a second, so they come up to a quarter of a second after the virtual's.
+  What a scene or a virtual shows of a preset follows that preset and has no
+  notice of its own, and neither has the time left of a playlist's scene.
 - **To miss nothing,** subscribe, wait for the `ok`, then read over REST. After
   a reconnect, do that again. While you are connected no notice is lost: those
   that wait for a slow client are merged.

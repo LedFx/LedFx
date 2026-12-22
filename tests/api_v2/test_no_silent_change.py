@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 from urllib.parse import quote
 
 import pytest
@@ -20,6 +20,7 @@ from ledfx.audio_inputs import input_id
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations.report import MigrationReport
+from ledfx.derived_changes import DerivedChanges
 from ledfx.events import Event, Resource
 from ledfx.integrations import IntegrationManager
 from ledfx.nowplaying.service import NowPlayingService
@@ -123,13 +124,10 @@ NO_NOTICE = frozenset(
 def _drop_what_has_no_notice(resource: Resource, answer: Json) -> None:
     """Take out what follows another resource, whose notice says it
     (docs/api_v2.md), and the time left, which runs down by itself."""
-    if resource is Resource.DEVICE:
-        del answer["virtuals"], answer["active_virtuals"]
     # An effect may be null, and the effects a virtual remembers are a list.
     if resource is Resource.VIRTUAL and isinstance(answer, dict):
         answer.pop("matching_preset_id", None)
     if resource is Resource.SCENE:
-        del answer["active"]
         for entry in cast(list[Json], answer["virtuals"]):
             entry.pop("matching_preset_id", None)
             if entry.get("preset"):
@@ -551,6 +549,7 @@ async def v2_ledfx(
         core.audio_service.source.measured_volume.return_value = None
         core.now_playing = NowPlayingService(core)
         core.scenes = SceneManager(core)
+        core.derived_changes = DerivedChanges(core)
         core.playlists = PlaylistManager(core)
         core.silence_scene = SilenceSceneController(core)
         core.venues = VenueManager(core)
@@ -643,6 +642,7 @@ async def test_a_change_is_said(v2_client: Client, operation: str) -> None:
 
     for event_type in event_types_about(Resource):
         core.events.add_listener(listen, event_type)
+    core.derived_changes.watch(Resource)
 
     method = operation.partition(" ")[0]
     url = f"/api/v2{call.path}"
@@ -654,6 +654,7 @@ async def test_a_change_is_said(v2_client: Client, operation: str) -> None:
     await asyncio.sleep(0.01)  # let the listeners run
 
     after = await _shown(v2_client)
+    await asyncio.sleep(0)  # what reading it told
     changed = {key for key in before | after if before.get(key) != after.get(key)}
     named = {(notice.resource, notice.id) for notice in said}
     silent = {
@@ -665,3 +666,22 @@ async def test_a_change_is_said(v2_client: Client, operation: str) -> None:
         (notice.resource, notice.id) for notice in said if notice.change == "removed"
     }
     assert gone == set(before) - set(after)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/scenes",
+        "/scenes/scn_party00000",
+        "/devices",
+        f"/devices/{IDS.strip}",
+        f"/virtuals/{IDS.bird}/presets",
+    ],
+)
+async def test_a_change_after_a_read_is_one_from_what_it_showed(
+    v2_client: Client, path: str
+) -> None:
+    core = core_of(v2_client)
+    with patch.object(core.derived_changes, "look") as look:
+        assert (await v2_client.get(f"/api/v2{path}")).ok
+    look.assert_called_once_with()
