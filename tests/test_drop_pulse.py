@@ -399,6 +399,23 @@ def test_a_soft_thump_in_a_breakdown_is_no_drop(
     assert effect.drop_look
 
 
+def test_silence_after_a_faint_drop_ends_the_drop_look(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The bass reference sinks under MIN_BASS before the silence has lasted
+    STARVED_S: the silence still ends the drop, though the tracker says DROP."""
+    effect = make_effect(monkeypatch)
+    effect.melbank = flat_melbank(0.021)  # just over MIN_BASS
+    run(effect, make_data(BREAKDOWN), 180)
+    run(effect, make_data(SongSection(SECTION_DROP, 0.8, 0.0, True)))
+    drop = make_data(DROP, kick=False)
+    run(effect, drop, 60 * 60)  # a minute: the reference settles at the bass
+    assert effect.drop_look
+    effect.melbank = flat_melbank(0.0)
+    run(effect, drop, 60 * 6)
+    assert not effect.drop_look
+
+
 def test_one_drop_hits_once(monkeypatch: pytest.MonkeyPatch) -> None:
     """The bass comes back in kicks with gaps, and the tracker calls the drop a
     second late: one shockwave."""

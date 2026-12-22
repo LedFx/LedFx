@@ -192,7 +192,9 @@ class DropPulse(AudioReactiveEffect):
             self.down_s += dt
         elif heard and self.low_slow > RESTORED * self.low_peak:
             self.down_s = 0.0
-        starved = heard and self.low_slow < STARVED * self.low_peak
+        # gone: under its share of the song's usual bass, or of MIN_BASS once
+        # that usual level has sunk under it (silence after a faint drop)
+        starved = self.low_slow < STARVED * max(self.low_peak, MIN_BASS)
         self.starved_s = self.starved_s + dt if starved else 0.0
         tracked = self.section in (SECTION_BREAKDOWN, SECTION_BUILDUP)
         self.tracked_s = self.tracked_s + dt if tracked else 0.0
