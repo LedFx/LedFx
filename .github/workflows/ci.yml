@@ -466,8 +466,23 @@ jobs:
           fi
       - name: Build binary
         run: uv run pyinstaller windows-binary.spec
-      - name: Swap in WASAPI loopback portaudio
-        run: mv -f loopback/libportaudio64bit.dll dist/LedFx/_internal/_sounddevice_data/portaudio-binaries/libportaudio64bit.dll
+      # LedFx hears what the computer plays through WASAPI loopback devices.
+      # sounddevice brings PortAudio 19.7.0, from before it had them, and there
+      # is no release since, so this is a commit of its master branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: PortAudio/portaudio
+          ref: c1214824ab5b8e2229654aa737e7435782fd56d9
+          path: portaudio
+          persist-credentials: false
+      - name: Build PortAudio with WASAPI loopback
+        run: |
+          cmake -S portaudio -B portaudio/build -A x64 -DBUILD_SHARED_LIBS=ON \
+            -DPA_USE_ASIO=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build portaudio/build --config Release
+          binaries=dist/LedFx/_internal/_sounddevice_data/portaudio-binaries
+          test -f "$binaries/libportaudio64bit.dll"
+          cp portaudio/build/Release/portaudio.dll "$binaries/libportaudio64bit.dll"
       - name: Build installer # ledfx.nsi packs dist\LedFx, so package after this
         run: cd installer && makensis ledfx.nsi
       - name: Package release archives
@@ -543,7 +558,9 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a # v1.0.5
+      # Not v1.0.5: the loopback of its newer virtual cable (pack 46) records
+      # silence, whatever program records it. Pack 43 records what plays.
+      - uses: LABSN/sound-ci-helpers@d08c889a7bba7d9b1b059f8f76dac4672ea3a9cf # v1.0.4
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-win-x64
@@ -551,6 +568,26 @@ jobs:
         run: |
           7z x "LedFx-$VERSION-win-x64.zip"
           "LedFx-$VERSION/LedFx.exe" -vv --ci-smoke-test --offline
+      # The library of the build, and the one that developers install with
+      # ledfx-loopback-install.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          path: source
+          sparse-checkout: |
+            .github/scripts
+            loopback
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Record what the computer plays
+        run: |
+          binaries="LedFx-$VERSION/_internal/_sounddevice_data/portaudio-binaries"
+          for library in "$binaries/libportaudio64bit.dll" source/loopback/libportaudio64bit.dll; do
+            echo "$library"
+            uv run --no-project --with sounddevice==0.5.6 --with numpy \
+              source/.github/scripts/check_loopback.py "$library"
+          done
       # //S: Git Bash would rewrite /S as a path. The second install runs over
       # a running LedFx, which the installer must close rather than half-replace.
       - name: Install, then upgrade over a running LedFx

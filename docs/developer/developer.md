@@ -86,6 +86,8 @@ It is no longer necessary to install Build Tools for Visual Studio!
     $ uv run ledfx-loopback-install
     ```
 
+    This replaces the PortAudio of the sounddevice package by `loopback/libportaudio64bit.dll`. That is PortAudio from [commit c1214824](https://github.com/PortAudio/portaudio/commit/c1214824ab5b8e2229654aa737e7435782fd56d9), without changes to its code. The Windows builds in CI compile the same commit.
+
 ### Linux Specific Steps {#linux-dev}
 
 :::: note
