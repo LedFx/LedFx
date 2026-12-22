@@ -14819,7 +14819,7 @@
           },
           "intensity": {
             "default": 128,
-            "description": "intensity of the effect",
+            "description": "How much of the last picture stays in the next: higher is softer and slower",
             "maximum": 255,
             "minimum": 0,
             "title": "Intensity",

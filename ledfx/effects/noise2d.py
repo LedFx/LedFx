@@ -2,11 +2,12 @@ import logging
 import random
 
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image
 from pydantic import Field
 from pyfastnoiselite import pyfastnoiselite as fnl
 
-from ledfx.configuration.fields import CoercedFloat, CoercedInt
+from ledfx.configuration.fields import X_V1_DESCRIPTION, CoercedFloat, CoercedInt
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.twod import Twod
@@ -17,6 +18,10 @@ _LOGGER = logging.getLogger(__name__)
 
 # this effect is inspired by the WLED soap effect found at
 # https://github.com/Aircoookie/WLED/blob/f513cae66eecb2c9b4e8198bd0eb52d209ee281f/wled00/FX.cpp#L7472
+
+
+# The frame rate at which intensity says what one frame keeps of the last
+FRAMES_A_SECOND = 60
 
 
 class Noise2d(Twod, GradientEffect):
@@ -36,7 +41,11 @@ class Noise2d(Twod, GradientEffect):
     class Config(Twod.Config, GradientEffect.Config):
         speed: CoercedFloat = Field(1, description="Speed of the effect", ge=0, le=5)
         intensity: CoercedInt = Field(
-            128, description="intensity of the effect", ge=0, le=255
+            128,
+            description="How much of the last picture stays in the next: higher is softer and slower",
+            ge=0,
+            le=255,
+            json_schema_extra={X_V1_DESCRIPTION: "intensity of the effect"},
         )
         stretch: CoercedFloat = Field(
             1.5, description="Stretch of the effect", ge=0.5, le=1.5
@@ -57,13 +66,15 @@ class Noise2d(Twod, GradientEffect):
     def __init__(self, ledfx, config):
         self.first_run = True
         self.last_rotate = 0
+        self.last_noise: NDArray[np.float64] | None = None
         super().__init__(ledfx, config)
 
     def config_updated(self, config):
         super().config_updated(config)
         # copy over your configs here into variables
         self.speed = self.config.speed
-        self.intensity = self.config.intensity
+        # As in WLED's Soap, some of each picture always goes.
+        self.kept_per_frame = min(250, self.config.intensity) / 255
         self.stretch = self.config.stretch
         self.zoom = self.config.zoom
         self.multiplier = self.config.multiplier
@@ -82,7 +93,6 @@ class Noise2d(Twod, GradientEffect):
         super().do_once()
 
         if self.first_run:
-            self.noise3d = np.zeros((self.r_height, self.r_width), dtype=np.float64)
             self.noise_x = random.random()
             self.noise_y = random.random()
             self.noise_z = random.random()
@@ -93,9 +103,9 @@ class Noise2d(Twod, GradientEffect):
 
             self.first_run = False
 
-        self.smoothness = min(250, self.intensity)
-        # self.seed_image = Image.new("RGB", (self.r_width, self.r_height))
-        # self.seed_matrix = True
+        layout = (self.r_height, self.r_width)
+        if self.last_noise is not None and self.last_noise.shape != layout:
+            self.last_noise = None  # nothing to blend with
 
     def audio_data_updated(self, data):
         self.lows_impulse = self.lows_impulse_filter.update(
@@ -136,11 +146,17 @@ class Noise2d(Twod, GradientEffect):
 
         # Generate noise for all points at once (vectorized)
         noise_flat = self.noise.gen_from_coords(coords)
-        self.noise_sliced = noise_flat.reshape(self.r_height, self.r_width)
+        noise = noise_flat.reshape(self.r_height, self.r_width)
+
+        # What stays of the last picture, over this frame's time
+        if self.last_noise is not None:
+            kept = self.kept_per_frame ** (self.passed * FRAMES_A_SECOND)
+            noise = kept * self.last_noise + (1 - kept) * noise
+        self.last_noise = noise
 
         # apply the stetch param to expand the range of the color space, as noise is likely not full -1 to 1
         # TODO: look at what color mapping does with out of range values, do we need to cap here
-        self.noise_stretched = self.noise_sliced * self.stretch
+        self.noise_stretched = noise * self.stretch
         # normalise the noise from -1,1 range to 0,1
         self.noise_normalised = (self.noise_stretched + 1) / 2
 

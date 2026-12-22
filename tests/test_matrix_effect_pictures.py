@@ -15,7 +15,12 @@ from ledfx.effects.noise2d import Noise2d
 from ledfx.effects.plasmawled import Plasmawled
 from ledfx.effects.smoke2d import Smoke2d
 from ledfx.effects.waterfall2d import Waterfall
-from tests.test_utilities.matrix import MatrixEffects, drawn, matrix_effects
+from tests.test_utilities.matrix import (
+    MatrixEffects,
+    MatrixVirtual,
+    drawn,
+    matrix_effects,
+)
 
 
 @pytest.fixture
@@ -189,12 +194,74 @@ def _some_lows(filtered: bool) -> float:
 def test_bass_zooms_the_noise_on_a_strip(
     effects: MatrixEffects, noise: NoiseClass
 ) -> None:
-    effect = effects.start(noise, 1, 100, gradient=GREY_RAMP, speed=0)
+    at_once = {"intensity": 0} if noise is Noise2d else {}
+    effect = effects.start(noise, 1, 100, gradient=GREY_RAMP, speed=0, **at_once)
     quiet = drawn(effect)
 
     effect.audio_data_updated(SimpleNamespace(lows_power=_some_lows))
 
     assert np.abs(drawn(effect) - quiet).max() > 10
+
+
+def _somewhere_else(
+    effects: MatrixEffects, intensity: int, frame_times: list[float]
+) -> np.ndarray:
+    """What Noise shows once its place in the noise has jumped, and frames
+    that take these times, in seconds, were drawn there."""
+    random.seed(1)
+    effect = effects.start(
+        Noise2d, 16, 16, gradient=GREY_RAMP, speed=0, intensity=intensity
+    )
+    drawn(effect)
+    effect.noise_x += 10
+    for seconds in frame_times:
+        effect.passed = seconds
+        effect.draw()
+    return np.array(effect.matrix, dtype=float)
+
+
+def _difference(picture: np.ndarray, other: np.ndarray) -> float:
+    return float(np.abs(picture - other).mean())
+
+
+def test_noise_keeps_more_of_its_last_picture_at_a_higher_intensity(
+    effects: MatrixEffects,
+) -> None:
+    before = _somewhere_else(effects, 0, [])
+    after = _somewhere_else(effects, 0, [1.0])
+    moved = _difference(before, after)
+    left_to_go = [
+        _difference(_somewhere_else(effects, intensity, [1 / 60]), after) / moved
+        for intensity in (0, 128, 255)
+    ]
+
+    assert left_to_go == pytest.approx([0, 128 / 255, 250 / 255], abs=0.02)
+
+
+def test_noise_still_moves_at_the_highest_intensity(effects: MatrixEffects) -> None:
+    there = _somewhere_else(effects, 0, [1.0])
+    after_ten_seconds = _somewhere_else(effects, 255, [1 / 60] * 600)
+
+    np.testing.assert_allclose(after_ten_seconds, there, atol=1)
+
+
+def test_noise_trails_as_long_at_any_frame_rate(effects: MatrixEffects) -> None:
+    at_30_fps = _somewhere_else(effects, 200, [1 / 30] * 3)
+    at_60_fps = _somewhere_else(effects, 200, [1 / 60] * 6)
+
+    np.testing.assert_allclose(at_30_fps, at_60_fps, atol=1)
+
+
+def test_noise_starts_afresh_on_a_matrix_of_another_size(
+    effects: MatrixEffects,
+) -> None:
+    effect = effects.start(Noise2d, 8, 32, intensity=255)
+    drawn(effect)
+    assert isinstance(effect._virtual, MatrixVirtual)
+    effect._virtual.config = effect._virtual.config.model_copy(update={"rows": 16})
+    effect.set_init()
+
+    assert drawn(effect).shape == (16, 16, 3)
 
 
 # Waterfall

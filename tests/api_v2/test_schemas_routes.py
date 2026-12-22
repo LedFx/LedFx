@@ -93,6 +93,21 @@ async def test_nobody_changes_the_shared_schemas(
     assert exported() == before
 
 
+# The settings that v2 describes in other words than v1.
+DESCRIBED_ANEW = {("effect", "noise2d"): "intensity"}
+
+
+def _with_v2_description(schema: object, setting: str, v2: object) -> object:
+    """A copy of a v1 schema, with v2's description of one setting, which must
+    be another one."""
+    copy = as_dict(json.loads(json.dumps(schema)))
+    v1_setting = as_dict(as_dict(copy["properties"])[setting])
+    v2_setting = as_dict(as_dict(as_dict(v2)["properties"])[setting])
+    assert v1_setting["description"] != v2_setting["description"]
+    v1_setting["description"] = v2_setting["description"]
+    return copy
+
+
 def _sorted_text(schema: object) -> str:
     """Text, not ==, which takes 1, 1.0 and true for the same."""
     return json.dumps(schema, sort_keys=True)
@@ -113,6 +128,8 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
     assert [(item["kind"], item["type"]) for item in listed] == list(expected)
     for item, (key, schema) in zip(listed, expected.items(), strict=True):
         sent = as_dict(item["schema"])
+        if key in DESCRIBED_ANEW:
+            schema = _with_v2_description(schema, DESCRIBED_ANEW[key], sent)
         assert _sorted_text(sent) == _sorted_text(schema), key
         # Forms show the settings in this order.
         settings = as_dict(as_dict(schema)["properties"])
