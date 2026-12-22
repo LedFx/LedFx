@@ -61,10 +61,10 @@ async def update_playlist(
 ) -> Playlist:
     """Change a playlist. One that is playing goes on with the change at once.
 
-    Only the fields sent change; items replaces the whole list. every_scene: true
-    drops the items, and items make it a list again. An empty items list is a 422,
-    and so is a new item whose scene does not exist; one that was in the list
-    before may stay. All or nothing: a 4xx means nothing changed.
+    Only the fields sent change, in timing too; items replaces the whole list.
+    every_scene: true drops the items, and items make it a list again. An empty
+    items list is a 422, and so is a new item whose scene does not exist; one that
+    was in the list before may stay. All or nothing: a 4xx means nothing changed.
     """
 
     def changed(playlist: StoredPlaylist) -> StoredPlaylist:

@@ -251,13 +251,18 @@ class SceneManager:
         )
 
     def take_snapshot(
-        self, scene_id: str, virtual_ids: Sequence[VirtualIdStr] | None = None
+        self,
+        scene_id: str,
+        virtual_ids: Sequence[VirtualIdStr] | None = None,
+        *,
+        name: str | None = None,
     ) -> None:
         """Give a scene the current look of these virtuals, and save. None: of
         those that it sets. The entries of the others stay as they are: of a
-        virtual that is gone, and of one the scene ignores.
+        virtual that is gone, and of one the scene ignores. name renames it.
 
-        Raises NotFound when there is no such scene or virtual."""
+        Raises NotFound when there is no such scene or virtual, and for the name
+        what replace does. Nothing changes then."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         scene = self.get_or_raise(scene_id)
@@ -271,7 +276,8 @@ class SceneManager:
                 and self._ledfx.virtuals.get(virtual_id) is not None
             ]
             virtuals = {**scene.virtuals, **self.current_look(set_by_scene)}
-        self.replace(scene_id, replace_model(scene, virtuals=virtuals))
+        new_name = scene.name if name is None else name
+        self.replace(scene_id, replace_model(scene, name=new_name, virtuals=virtuals))
 
     def _running_effect_entry(self, virtual: "Virtual") -> SceneVirtual:
         effect = virtual.active_effect

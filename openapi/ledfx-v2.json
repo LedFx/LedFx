@@ -26441,7 +26441,7 @@
       },
       "PlaylistJitterPut": {
         "additionalProperties": false,
-        "description": "Random times: each duration is multiplied by a factor between the two.\nLeft out, enabled is false, and a factor is 1.",
+        "description": "Random times: each duration is multiplied by a factor between the two.\nA change of a playlist keeps what is left out. In a new playlist and in a\nstart, enabled is then false, and a factor is 1.",
         "properties": {
           "enabled": {
             "title": "Enabled",
@@ -30639,8 +30639,21 @@
       },
       "SceneSnapshot": {
         "additionalProperties": false,
-        "description": "POST /scenes/{scene_id}/snapshot: the virtuals the scene is to have\n(default: those it has).",
+        "description": "POST /scenes/{scene_id}/snapshot: the virtuals the scene is to have\n(default: those it has), and a new name for it (default: the one it has).",
         "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "virtual_ids": {
             "anyOf": [
               {
@@ -42538,7 +42551,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent change; items replaces the whole list. every_scene: true\ndrops the items, and items make it a list again. An empty items list is a 422,\nand so is a new item whose scene does not exist; one that was in the list\nbefore may stay. All or nothing: a 4xx means nothing changed.",
+        "description": "Only the fields sent change, in timing too; items replaces the whole list.\nevery_scene: true drops the items, and items make it a list again. An empty\nitems list is a 422, and so is a new item whose scene does not exist; one that\nwas in the list before may stay. All or nothing: a 4xx means nothing changed.",
         "operationId": "update_playlist",
         "parameters": [
           {
@@ -43475,7 +43488,7 @@
     },
     "/api/v2/scenes/{scene_id}/snapshot": {
       "post": {
-        "description": "A virtual that runs nothing gets the action stop, and a temporary effect\ncounts as what it replaced. Without virtual_ids, a virtual that the scene\nignores stays ignored. With virtual_ids the scene has those virtuals\nafterwards, and no others.",
+        "description": "A virtual that runs nothing gets the action stop, and a temporary effect\ncounts as what it replaced. Without virtual_ids, a virtual that the scene\nignores stays ignored. With virtual_ids the scene has those virtuals\nafterwards, and no others. With name it is renamed in the same step; a name\nanother scene has, ignoring case and surrounding spaces, is a 409. All or\nnothing: a 4xx means nothing changed.",
         "operationId": "snapshot_scene",
         "parameters": [
           {

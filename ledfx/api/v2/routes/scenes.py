@@ -145,9 +145,11 @@ async def snapshot_scene(
     A virtual that runs nothing gets the action stop, and a temporary effect
     counts as what it replaced. Without virtual_ids, a virtual that the scene
     ignores stays ignored. With virtual_ids the scene has those virtuals
-    afterwards, and no others.
+    afterwards, and no others. With name it is renamed in the same step; a name
+    another scene has, ignoring case and surrounding spaces, is a 409. All or
+    nothing: a 4xx means nothing changed.
     """
-    ledfx.scenes.take_snapshot(scene_id, body.virtual_ids)
+    ledfx.scenes.take_snapshot(scene_id, body.virtual_ids, name=body.name)
     return _shown(scene_id, ledfx)
 
 

@@ -98,7 +98,7 @@ Scenes:
 | `PATCH /scenes/{scene_id}` | Change only what you send: `name`, `image`, `tags`, `virtuals` |
 | `GET /scenes/{scene_id}/removal` | What deleting the scene would delete and change |
 | `DELETE /scenes/{scene_id}` | Delete a scene, and what refers to it |
-| `POST /scenes/{scene_id}/snapshot` | Give a scene what its virtuals run now, or those of `virtual_ids` |
+| `POST /scenes/{scene_id}/snapshot` | Give a scene what its virtuals run now, or those of `virtual_ids`. With `name` it is renamed in the same step |
 | `POST /scenes/{scene_id}/activate` | Give the virtuals what the scene has for them; `not_set` names those that could not be set, and why |
 | `POST /scenes/{scene_id}/deactivate` | Clear the effects of the virtuals that the scene sets |
 
@@ -131,7 +131,7 @@ Playlists:
 |---|---|
 | `GET /playlists`, `GET /playlists/{playlist_id}` | List playlists, or read one: its scenes with their times, or `"every_scene": true` |
 | `POST /playlists` | Create a playlist (`{"name": "Evening", "items": [{"scene_id": "scn_5h2k9w7qxc", "duration_ms": 60000}]}`), or one of every scene (`{"name": "All", "every_scene": true}`) |
-| `PATCH /playlists/{playlist_id}` | Change only what you send; `items` is the whole list. A playlist that is playing goes on with the change at once |
+| `PATCH /playlists/{playlist_id}` | Change only what you send, also in `timing`; `items` is the whole list. A playlist that is playing goes on with the change at once |
 | `DELETE /playlists/{playlist_id}` | Delete a playlist, and stop it if it is playing; its scenes stay |
 | `POST /playlists/{playlist_id}/start` | Start a playlist. `{"mode": "shuffle"}` or a `timing` holds until it stops, or until that setting of the playlist is changed |
 | `GET /playlist-player` | What plays now: the playlist, the scenes in the order of this round, where it is and the time left |

@@ -103,7 +103,8 @@ class PlaylistTiming(BaseModel):
 
 class PlaylistJitterPut(BaseModel):
     """Random times: each duration is multiplied by a factor between the two.
-    Left out, enabled is false, and a factor is 1."""
+    A change of a playlist keeps what is left out. In a new playlist and in a
+    start, enabled is then false, and a factor is 1."""
 
     model_config = _CLOSED
 
