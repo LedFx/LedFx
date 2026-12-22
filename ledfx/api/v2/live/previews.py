@@ -43,7 +43,7 @@ class SubscribeVirtualPreview(_SubscribePreview):
     """Watch what a virtual shows.
 
     The colours are those its lights get. Only the newest frame waits for a
-    slow client, and a light that shows nothing new sends none. When the
+    slow client, and a light that is not being drawn sends none. When the
     virtual is deleted the frames stop; they go on if one with its id is made.
     """
 

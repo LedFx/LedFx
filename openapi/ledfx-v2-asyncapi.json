@@ -114,7 +114,7 @@
         "summary": "Hear once a second how fast a virtual renders."
       },
       "SubscribeVirtualPreview": {
-        "description": "The colours are those its lights get. Only the newest frame waits for a\nslow client, and a light that shows nothing new sends none. When the\nvirtual is deleted the frames stop; they go on if one with its id is made.",
+        "description": "The colours are those its lights get. Only the newest frame waits for a\nslow client, and a light that is not being drawn sends none. When the\nvirtual is deleted the frames stop; they go on if one with its id is made.",
         "name": "subscribe_virtual_preview",
         "payload": {
           "$ref": "#/components/schemas/SubscribeVirtualPreview"
@@ -679,7 +679,7 @@
       },
       "SubscribeVirtualPreview": {
         "additionalProperties": false,
-        "description": "Watch what a virtual shows.\n\nThe colours are those its lights get. Only the newest frame waits for a\nslow client, and a light that shows nothing new sends none. When the\nvirtual is deleted the frames stop; they go on if one with its id is made.",
+        "description": "Watch what a virtual shows.\n\nThe colours are those its lights get. Only the newest frame waits for a\nslow client, and a light that is not being drawn sends none. When the\nvirtual is deleted the frames stop; they go on if one with its id is made.",
         "properties": {
           "fps": {
             "default": 30,

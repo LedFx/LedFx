@@ -5,7 +5,7 @@ import asyncio
 import struct
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from socket import create_server
+from socket import SO_RCVBUF, SO_SNDBUF, SOL_SOCKET, create_server
 from types import SimpleNamespace
 
 import pytest
@@ -15,6 +15,11 @@ from ledfx.events import Events, LedFxShutdownEvent
 from ledfx.log_queue import LogQueue
 
 Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
+
+# What the system keeps for each end of a connection. Left to itself it makes
+# these larger as it goes, so a connection that was full for a second could
+# take another megabyte.
+SOCKET_BUFFER_BYTES = 65536
 
 
 class Served:
@@ -34,6 +39,8 @@ class Served:
     async def connect(self) -> ClientWebSocketResponse:
         """Open a websocket that stays open, read or not, until the test ends."""
         websocket = await self.client.ws_connect("/")
+        socket = websocket.get_extra_info("socket")
+        socket.setsockopt(SOL_SOCKET, SO_RCVBUF, SOCKET_BUFFER_BYTES)
         self._websockets.append(websocket)
         return websocket
 
@@ -57,6 +64,8 @@ async def serve(handler: Handler) -> AsyncIterator[Served]:
     """Serve ``handler`` at /. Like LedFx, and unlike aiohttp's TestServer,
     the server does not cancel a handler when its client goes."""
     listening = create_server(("127.0.0.1", 0))
+    # Each connection that it accepts gets this too.
+    listening.setsockopt(SOL_SOCKET, SO_SNDBUF, SOCKET_BUFFER_BYTES)
     host, port = listening.getsockname()
     async with ClientSession(f"http://{host}:{port}") as client:
         served = Served(handler, client)
