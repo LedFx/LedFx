@@ -744,3 +744,68 @@ def test_keybeat2d_keeps_its_stretch_on_a_turned_matrix(
     for _ in range(3):  # were there new frames, they would come in between
         np.testing.assert_array_equal(rendering.frame(effect), turned)
         threading.Event().wait(0.05)
+
+
+def test_the_default_skull_still_fills_a_matrix_with_new_rows(
+    rendering: Rendering,
+) -> None:
+    def make(ledfx: MagicMock) -> ImageEffect:
+        settings = {"image_location": "", "stretch_horizontal": 50}
+        return Keybeat2d(ledfx, settings)
+
+    effect = rendering.start(make)
+    assert isinstance(effect, Keybeat2d)
+    rendering.frame_once_it_draws(effect)
+
+    _frames_after_new_rows(rendering, effect)
+
+    assert effect.frames[0].size == (effect.r_width, effect.r_height)
+
+
+def test_keybeat2d_keeps_the_shape_of_a_gif_it_fits(rendering: Rendering) -> None:
+    def make(ledfx: MagicMock) -> ImageEffect:
+        settings = {
+            "image_location": "red.gif",
+            "force_fit": True,
+            "keep_aspect_ratio": True,
+        }
+        return Keybeat2d(ledfx, settings)
+
+    effect = rendering.start(make)
+    assert isinstance(effect, Keybeat2d)
+    rendering.change_matrix(effect, rows=4)  # 16 columns, and the GIF is square
+
+    rendering.frame_once_it_shows(effect, RED)
+
+    assert effect.frames[0].size == (4, 4)
+
+
+def test_image_keeps_four_times_the_detail_of_the_matrix(
+    rendering: Rendering, config_dir: Path
+) -> None:
+    """Enough to zoom in on, and less to turn than the whole photo."""
+    Image.new("RGB", (400, 200), RED).save(config_dir / "assets" / "photo.png")
+    effect = rendering.start(_imagespin("photo.png"))
+    assert isinstance(effect, Imagespin)
+
+    rendering.frame_once_it_shows(effect, RED)
+
+    assert effect.bass_image is not None
+    assert effect.bass_image.size == (4 * 8, 4 * 4)
+
+
+def test_gif_player_starts_a_new_gif_at_its_first_frame(
+    rendering: Rendering, config_dir: Path
+) -> None:
+    _three_frame_gif(config_dir / "assets" / "frames.gif")
+    effect = rendering.start(_gifplayer("red.gif"))
+    assert isinstance(effect, GifPlayer)
+    rendering.frame_once_it_shows(effect, RED)
+    effect.steps_played = 1  # the second frame of the next GIF is blue
+
+    effect.update_config({"image_location": "frames.gif", "gif_fps": 1})
+    before = effect.loaded
+    rendering.frame(effect)  # asks for it
+    _wait_until(lambda: effect.loaded is not before)
+
+    assert _shows(rendering.frame(effect), RED)
