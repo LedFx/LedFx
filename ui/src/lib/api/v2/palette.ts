@@ -78,13 +78,7 @@ export async function getSwatchUse(kind: SwatchKind, id: string): Promise<Swatch
 		lights: virtual_ids as VirtualId[],
 		scenes: scene_ids as SceneId[],
 		effects: definition_ids,
-		presets: await Promise.all(
-			presets.map(async ({ effect_type: effect, preset_id }) => {
-				const path = { effect_type: effect, preset_id };
-				const one = v2.GET('/api/v2/effects/{effect_type}/presets/{preset_id}', { params: { path } });
-				return { effect, name: (await answer(one)).name };
-			})
-		)
+		presets: presets.map(({ effect_type: effect, name }) => ({ effect, name }))
 	};
 }
 

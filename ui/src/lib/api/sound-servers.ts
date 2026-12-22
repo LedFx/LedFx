@@ -10,8 +10,10 @@ export interface SoundServer {
 	/** Where its page is. Servers of two types can have one name. */
 	key: string;
 	type: SoundServerType;
-	/** Also the name of its input. LedFx makes it when the server is added, and it stays. */
+	/** LedFx makes it when the server is added, and it stays. */
 	name: string;
+	/** The `id` of its input. */
+	input: string;
 	config: Settings;
 	/** Settings that hold a secret LedFx doesn't show, such as a login in the address. */
 	secrets: string[];
@@ -40,10 +42,10 @@ async function serversOf(type: SoundServerType): Promise<SoundServer[]> {
 	try {
 		const servers = await answer(v2.GET(LISTS[type]));
 		return servers.map((server) => {
-			const { id, secrets_set = [], ...config } = server as typeof server & {
+			const { id, input_id: input, secrets_set = [], ...config } = server as typeof server & {
 				secrets_set?: string[];
 			};
-			return { key: keyOf(type, id), type, name: id, config, secrets: secrets_set };
+			return { key: keyOf(type, id), type, name: id, input, config, secrets: secrets_set };
 		});
 	} catch (error) {
 		if (error instanceof ApiError && error.status === 503) return []; // this LedFx can't use it
@@ -51,9 +53,9 @@ async function serversOf(type: SoundServerType): Promise<SoundServer[]> {
 	}
 }
 
-/** Gives the name of its input. */
+/** Gives the `id` of its input. */
 export async function addSoundServer(type: SoundServerType, config: Settings): Promise<string> {
-	return (await answer(v2.POST(LISTS[type], { body: config as never }))).id;
+	return (await answer(v2.POST(LISTS[type], { body: config as never }))).input_id;
 }
 
 export async function updateSoundServer(server: SoundServer, changes: Settings): Promise<void> {

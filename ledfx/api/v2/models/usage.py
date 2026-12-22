@@ -18,6 +18,7 @@ class PresetInUsage(BaseModel):
 
     effect_type: str
     preset_id: str
+    name: str
 
 
 class Usage(BaseModel):
@@ -51,8 +52,10 @@ class Usage(BaseModel):
             virtual_ids=list(usage.virtuals),
             scene_ids=list(usage.scenes),
             presets=[
-                PresetInUsage(effect_type=key.effect_type, preset_id=key.preset_id)
-                for key in usage.presets
+                PresetInUsage(
+                    effect_type=key.effect_type, preset_id=key.preset_id, name=name
+                )
+                for key, name in usage.presets.items()
             ],
             definition_ids=list(usage.effects),
             playlist_ids=list(usage.playlists),

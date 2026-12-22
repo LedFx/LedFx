@@ -23,8 +23,7 @@
 	/** Whoever adds one wants to hear it. */
 	async function add(type: SoundServerType, config: Settings) {
 		const added = await ledfx.api.addSoundServer(type, config);
-		const system = ledfx.soundServerType(type)?.name;
-		const input = ledfx.audio.inputs.find((each) => each.name === added && each.system === system);
+		const input = ledfx.audio.inputs.find(({ id }) => id === added);
 		if (input) {
 			await ledfx.api.chooseInput(input);
 		}

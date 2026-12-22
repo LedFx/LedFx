@@ -18769,6 +18769,8 @@ export interface components {
         PresetInUsage: {
             /** Effect Type */
             effect_type: string;
+            /** Name */
+            name: string;
             /** Preset Id */
             preset_id: string;
         };
@@ -19313,6 +19315,11 @@ export interface components {
             /** Id */
             id: string;
             /**
+             * Input Id
+             * @description The audio input that the server is, as GET /audio/devices has it and audio_device_id in PATCH /config takes it
+             */
+            input_id: string;
+            /**
              * Secrets Set
              * @description server_url when the stored one has a login, a query or a fragment
              */
@@ -19560,6 +19567,11 @@ export interface components {
             host: string;
             /** Id */
             id: string;
+            /**
+             * Input Id
+             * @description The audio input that the server is, as GET /audio/devices has it and audio_device_id in PATCH /config takes it
+             */
+            input_id: string;
             /** Port */
             port: number;
         };

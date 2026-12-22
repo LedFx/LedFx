@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, call
 
 import pytest
 
+from ledfx.audio_inputs import input_id
 from ledfx.configuration.models import SendspinServerConfig
 from ledfx.events import Resource
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem, told
@@ -16,6 +17,7 @@ GHOST = f"{SERVERS}/ghost"
 URL = "ws://192.0.2.7:8927/sendspin"
 STORED: dict[str, object] = {
     "id": "kitchen",
+    "input_id": input_id("SENDSPIN: kitchen"),
     "server_url": "ws://192.0.2.1:8927/sendspin",
     "client_name": "LedFx",
     "secrets_set": [],
@@ -48,6 +50,7 @@ async def test_add(v2_client: Client) -> None:
     assert resp.status == 201
     added: dict[str, object] = {
         "id": "bath-room",
+        "input_id": input_id("SENDSPIN: bath-room"),
         "server_url": URL,
         "client_name": "LedFx",
         "secrets_set": [],
@@ -129,6 +132,7 @@ async def test_a_change_keeps_a_stored_value_v2_would_refuse(
     # Shown as "": a token can be written as a scheme too.
     kept = {
         "id": "kitchen",
+        "input_id": STORED["input_id"],
         "server_url": "",
         "client_name": "Oven",
         "secrets_set": ["server_url"],

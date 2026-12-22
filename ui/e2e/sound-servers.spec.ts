@@ -20,9 +20,10 @@ test('add a Snapcast server, listen to it, move it, remove it', async ({ page, r
 	await form.getByRole('button', { name: 'Advanced' }).click();
 	await form.getByRole('spinbutton', { name: 'Port' }).fill('1');
 	await form.getByRole('button', { name: 'Save' }).click();
+	const input_id = expect.any(String);
 	await expect
 		.poll(server)
-		.toEqual([{ id: 'living-room', host: '127.0.0.1', port: 1, client_name: 'LedFx' }]);
+		.toEqual([{ id: 'living-room', input_id, host: '127.0.0.1', port: 1, client_name: 'LedFx' }]);
 
 	await removeAndConfirm(page);
 	await expect(page.getByRole('heading', { name: 'Audio', level: 1 })).toBeVisible();

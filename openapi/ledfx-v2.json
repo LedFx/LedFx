@@ -29530,6 +29530,10 @@
             "title": "Effect Type",
             "type": "string"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "preset_id": {
             "title": "Preset Id",
             "type": "string"
@@ -29537,7 +29541,8 @@
         },
         "required": [
           "effect_type",
-          "preset_id"
+          "preset_id",
+          "name"
         ],
         "title": "PresetInUsage",
         "type": "object"
@@ -33228,6 +33233,11 @@
             "title": "Id",
             "type": "string"
           },
+          "input_id": {
+            "description": "The audio input that the server is, as GET /audio/devices has it and audio_device_id in PATCH /config takes it",
+            "title": "Input Id",
+            "type": "string"
+          },
           "secrets_set": {
             "description": "server_url when the stored one has a login, a query or a fragment",
             "items": {
@@ -33245,6 +33255,7 @@
         },
         "required": [
           "id",
+          "input_id",
           "server_url",
           "client_name",
           "secrets_set"
@@ -34037,6 +34048,11 @@
             "title": "Id",
             "type": "string"
           },
+          "input_id": {
+            "description": "The audio input that the server is, as GET /audio/devices has it and audio_device_id in PATCH /config takes it",
+            "title": "Input Id",
+            "type": "string"
+          },
           "port": {
             "title": "Port",
             "type": "integer"
@@ -34044,6 +34060,7 @@
         },
         "required": [
           "id",
+          "input_id",
           "host",
           "port",
           "client_name"
