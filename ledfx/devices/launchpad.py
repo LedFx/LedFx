@@ -200,6 +200,12 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
 
     config = TypedConfig(Config)
 
+    @property
+    @override
+    def keeps_last_frame(self) -> bool:
+        # Closing blanks it.
+        return False
+
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
         self._device_type = "Launchpad"

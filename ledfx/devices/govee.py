@@ -282,6 +282,12 @@ class Govee(NetworkedDevice[GoveeOutput]):
 
     config = TypedConfig(Config)
 
+    @property
+    @override
+    def keeps_last_frame(self) -> bool:
+        # It goes back to its own scene once LedFx lets go of its control.
+        return False
+
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
         self._device_type = "Govee"

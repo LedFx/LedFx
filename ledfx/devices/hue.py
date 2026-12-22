@@ -338,6 +338,12 @@ class HueDevice(NetworkedDevice[HueOutput]):
 
     config = TypedConfig(Config)
 
+    @property
+    @override
+    def keeps_last_frame(self) -> bool:
+        # The bridge gives the lights back once the stream stops.
+        return False
+
     def __init__(self, context: DeviceContext, config: PluginConfig) -> None:
         super().__init__(context, config)
         self._device_type = "Hue"
