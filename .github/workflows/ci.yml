@@ -338,7 +338,9 @@ jobs:
         env:
           LEDFX_CI_AUDIO_INPUT: "PulseAudio: LedFx_Test_Source.monitor"
       - name: Run tests
-        run: uv run pytest -v --timeout=120
+        # A process for each of the runner's cores, with a LedFx of its own.
+        # loadfile: the tests of a file run in their order, in one process.
+        run: uv run pytest -v --timeout=120 -n 4 --dist loadfile --durations=25
         timeout-minutes: 20
         env:
           LEDFX_TEST_CONFIG_DIR: ${{ runner.temp }}/ledfx-test
@@ -346,7 +348,7 @@ jobs:
         if: always()
         with:
           name: ledfx-log-linux-py${{ matrix.python }}
-          path: ${{ runner.temp }}/ledfx-test/*.log
+          path: ${{ runner.temp }}/ledfx-test/**/*.log
 
   test-windows:
     name: Test (Windows, py${{ matrix.python }})
@@ -373,7 +375,9 @@ jobs:
         run: uv sync --all-extras --dev
       - uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a # v1.0.5
       - name: Run tests
-        run: uv run pytest -v --timeout=120
+        # A process for each of the runner's cores, with a LedFx of its own.
+        # loadfile: the tests of a file run in their order, in one process.
+        run: uv run pytest -v --timeout=120 -n 4 --dist loadfile --durations=25
         timeout-minutes: 20
         env:
           LEDFX_TEST_CONFIG_DIR: ${{ runner.temp }}/ledfx-test
@@ -381,7 +385,7 @@ jobs:
         if: always()
         with:
           name: ledfx-log-windows-py${{ matrix.python }}
-          path: ${{ runner.temp }}/ledfx-test/*.log
+          path: ${{ runner.temp }}/ledfx-test/**/*.log
 
   test-macos:
     name: Smoke test (macOS arm64, py${{ matrix.python }})

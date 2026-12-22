@@ -11,11 +11,16 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 # Config dir of the live LedFx; its ledfx.log and ledfx-stdout.log land here.
-# CI sets LEDFX_TEST_CONFIG_DIR so it can upload them. Otherwise each pytest
-# process gets its own dir, so a second run can't delete the first one's config.
+# CI sets LEDFX_TEST_CONFIG_DIR so it can upload them; each worker of
+# pytest-xdist has a LedFx of its own, so a folder of its own in there.
+# Otherwise each pytest process gets its own dir, so a second run can't delete
+# the first one's config.
 # Named, not created, here: pytest imports this module twice (it matches test_*.py).
-TEST_CONFIG_DIR = os.environ.get("LEDFX_TEST_CONFIG_DIR") or os.path.join(
-    tempfile.gettempdir(), f"ledfx-test-{os.getpid()}"
+_ci_dir = os.environ.get("LEDFX_TEST_CONFIG_DIR")
+TEST_CONFIG_DIR = (
+    os.path.join(_ci_dir, os.environ.get("PYTEST_XDIST_WORKER", ""))
+    if _ci_dir
+    else os.path.join(tempfile.gettempdir(), f"ledfx-test-{os.getpid()}")
 )
 
 

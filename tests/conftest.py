@@ -9,8 +9,9 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock
 
 import pytest
@@ -34,6 +35,9 @@ from tests.test_utilities.finished_apps import forget_finished_apps
 from tests.test_utilities.refusals import RECORD_VARIABLE, Refusals
 from tests.test_utilities.running_ledfx import LISTENING
 from tests.test_utilities.test_utils import TEST_CONFIG_DIR
+
+if TYPE_CHECKING:
+    from xdist.workermanage import WorkerController
 
 # Every v2 response is checked against its declared type and status. Set
 # before the LedFx subprocess starts, so the live server checks too.
@@ -331,6 +335,50 @@ def finds_no_album_art(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
+def _only_hands_out_tests(config: pytest.Config) -> bool:
+    """Whether this is the process that pytest-xdist was started in: its
+    workers run the tests, each with a LedFx of its own."""
+    return config.pluginmanager.hasplugin("dsession")
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport() -> Generator[
+    None, pytest.TestReport, pytest.TestReport
+]:
+    """pytest-xdist can't send half an emoji, which some tests make LedFx log."""
+    report = yield
+    report.sections = [
+        (title, text.encode("utf-8", "backslashreplace").decode())
+        for title, text in report.sections
+    ]
+    return report
+
+
+# The workers in which something went wrong after their last test. They say it
+# themselves, but xdist ignores their exit status.
+_failed_late: list[str] = []
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node: "WorkerController") -> None:
+    if getattr(node, "workeroutput", {}).get("failed_late"):
+        _failed_late.append(node.gateway.id)
+
+
+def _note_dying_threads() -> list[threading.ExceptHookArgs]:
+    """The threads that die of an exception from now on. pytest fails the run
+    for one after the last test too, but in a worker only once xdist has left."""
+    died: list[threading.ExceptHookArgs] = []
+    pytests_hook = threading.excepthook
+
+    def note(args: threading.ExceptHookArgs) -> None:
+        died.append(args)
+        pytests_hook(args)
+
+    threading.excepthook = note
+    return died
+
+
 def pytest_report_header(config: pytest.Config) -> str:
     return f"live LedFx config and logs: {TEST_CONFIG_DIR}"
 
@@ -341,6 +389,8 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     If anything here fails, pytest skips pytest_sessionfinish, so this hook
     kills LedFx itself before it gives up.
     """
+    if _only_hands_out_tests(session.config):
+        return
     signal.signal(signal.SIGTERM, _on_sigterm)
     # Session hooks run outside pytest-timeout: dump every stack if one hangs.
     faulthandler.dump_traceback_later(120)
@@ -375,6 +425,12 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
 
     A teardown problem is reported, never raised, and never skips the kill.
     """
+    if _only_hands_out_tests(session.config):
+        os.unlink(_refusals_path)
+        if _failed_late:
+            session.exitstatus = pytest.ExitCode.TESTS_FAILED
+        return
+    died = _note_dying_threads()
     faulthandler.dump_traceback_later(60)
     problem = None
     try:
@@ -388,6 +444,10 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     if refused:  # after the last test, by the live LedFx, say
         print("\n" + _describe(refused), file=sys.stderr)
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
+    if hasattr(session.config, "workeroutput"):  # in a worker
+        for args in died:
+            threading.__excepthook__(args)  # prints it
+        session.config.workeroutput["failed_late"] = bool(refused or died)
     if problem:
         print("\n" + _ledfx_diagnostics(problem), file=sys.stderr)
     elif exitstatus == 0 and "LEDFX_TEST_CONFIG_DIR" not in os.environ:
