@@ -7,6 +7,7 @@
 	import type { Snippet } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { focusTitle } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href, router } from '$lib/router.svelte';
 	import { SECTIONS } from '$lib/sections';
@@ -15,6 +16,7 @@
 
 	import BrandMark from './brand-mark.svelte';
 	import CrashReportQuestion from './crash-report-question.svelte';
+	import LightsOffButton from './lights-off-button.svelte';
 	import UpdateNotice from './update-notice.svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -115,6 +117,16 @@
 						{m.app_shell_out_of_date({ reason: ledfx.error ?? '' })}
 					{/if}
 				</p>
+			{/if}
+		</div>
+		<div role="status" class="contents">
+			{#if connected && ledfx.lightsOff}
+				<div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 bg-muted banner">
+					<!-- The previews go on: they show what runs, not what is lit. -->
+					<p>{m.lights_off_now()}</p>
+					<!-- It goes with the line. -->
+					<LightsOffButton size="sm" ondone={focusTitle} />
+				</div>
 			{/if}
 		</div>
 		{#if ledfx.loaded}<UpdateNotice />{/if}

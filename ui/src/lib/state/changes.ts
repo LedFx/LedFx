@@ -52,6 +52,7 @@ export const CHANGES = {
 	setDeskPaused: ['integrations'],
 	setIntegrationActive: ['integrations'],
 	setLightDeskPaused: ['lights'],
+	setLightsOff: ['lights'],
 	setPaused: ['lights'],
 	setPlayersAsked: ['nowPlaying'],
 	setVenueDeskPaused: ['venues'],

@@ -279,17 +279,17 @@ test('says when silence has changed the lights', async ({ page, request }) => {
 
 	// A change of anything about LedFx makes the page read it again, as silence does.
 	letGo = true;
-	await request.patch('/api/v2/system', { data: { sending_paused: true } });
+	await request.patch('/api/v2/system', { data: { lights_off: true } });
 	await expect(line).toBeVisible();
 	letGo = false;
-	await request.patch('/api/v2/system', { data: { sending_paused: false } });
+	await request.patch('/api/v2/system', { data: { lights_off: false } });
 	await expect(line).toBeHidden();
 
 	state = 'silence_active';
-	await request.patch('/api/v2/system', { data: { sending_paused: true } });
+	await request.patch('/api/v2/system', { data: { lights_off: true } });
 	await expect(page.getByText('The music has stopped. When it is back')).toBeVisible();
 	state = 'normal';
-	await request.patch('/api/v2/system', { data: { sending_paused: false } });
+	await request.patch('/api/v2/system', { data: { lights_off: false } });
 	await expect(page.getByText('The music has stopped')).toBeHidden();
 	await page.unrouteAll({ behavior: 'wait' });
 });

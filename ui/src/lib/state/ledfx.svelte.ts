@@ -125,7 +125,12 @@ export class LedFx {
 		this.#live.onEffectSchemaChanged((type) => this.#rereadSchemas(type));
 	}
 
-	/** Every light stands still, whether it is on or not. */
+	/** All that LedFx lights is dark, whatever runs on it. */
+	get lightsOff(): boolean {
+		return this.system?.lights_off ?? false;
+	}
+
+	/** LedFx sends nothing to the lights. */
 	get paused(): boolean {
 		return this.system?.sending_paused ?? false;
 	}

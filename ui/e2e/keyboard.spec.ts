@@ -24,8 +24,8 @@ test('the text about a setting opens, and Tab goes on', async ({ page }) => {
 
 test('a button that goes grey for a while keeps the focus', async ({ page, request }) => {
 	await page.goto('/#/');
-	const pause = page.getByRole('button', { name: 'Pause all' });
-	await pause.focus();
+	const off = page.getByRole('button', { name: 'Lights off' });
+	await off.focus();
 	let answer = () => {};
 	let asked = 0;
 	await page.route('**/api/v2/system', async (route) => {
@@ -35,18 +35,19 @@ test('a button that goes grey for a while keeps the focus', async ({ page, reque
 		await route.continue();
 	});
 	await page.keyboard.press('Enter');
-	await expect(pause).toBeDisabled();
+	await expect(off).toBeDisabled();
 	await page.keyboard.press('Enter'); // does nothing meanwhile
 	answer();
-	const goOn = page.getByRole('button', { name: 'Go on' });
-	await expect(goOn).toBeEnabled();
-	await expect(goOn).toBeFocused();
+	// The line on top has one too.
+	const on = page.getByRole('button', { name: 'Lights on' }).last();
+	await expect(on).toBeEnabled();
+	await expect(on).toBeFocused();
 	expect(asked).toBe(1);
 	await page.keyboard.press('Enter');
 	await expect.poll(() => asked).toBe(2);
 	answer();
-	await expect(pause).toBeFocused();
-	expect((await read(request, '/api/v2/system')).sending_paused).toBe(false);
+	await expect(off).toBeFocused();
+	expect((await read(request, '/api/v2/system')).lights_off).toBe(false);
 });
 
 test('one press leads from an effect to its settings', async ({ page }) => {

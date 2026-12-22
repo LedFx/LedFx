@@ -115,6 +115,7 @@ import {
 	getUpdateReport,
 	getUpdates,
 	restart,
+	setLightsOff,
 	setPaused
 } from './v2/system';
 
@@ -267,6 +268,7 @@ export const api = {
 	resetConfig,
 	system: getSystem,
 	crashReportExample: getCrashReportExample,
+	setLightsOff,
 	setPaused,
 	restart,
 	updates: getUpdates,

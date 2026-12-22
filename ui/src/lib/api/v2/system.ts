@@ -14,6 +14,11 @@ export const getCrashReportExample = (): Promise<components['schemas']['CrashRep
 
 export const getSystem = (): Promise<System> => answer(v2.GET('/api/v2/system'));
 
+/** All that LedFx lights is dark, whatever runs, or shows what runs by then. */
+export async function setLightsOff(lights_off: boolean): Promise<void> {
+	await answer(v2.PATCH('/api/v2/system', { body: { lights_off } }));
+}
+
 /** LedFx sends nothing to the lights, or goes on. */
 export async function setPaused(sending_paused: boolean): Promise<void> {
 	await answer(v2.PATCH('/api/v2/system', { body: { sending_paused } }));
