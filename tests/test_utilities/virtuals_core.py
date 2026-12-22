@@ -25,6 +25,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.models import Venue, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
+from ledfx.devices import MatrixShape
 from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.oneshots.oneshot import Flash
@@ -47,6 +48,7 @@ class FakeDevice:
 
     type = "fake"
     shows_pattern = False
+    matrix_shape: MatrixShape | None = None
 
     def __init__(self, ledfx: MagicMock, device_id: str, pixel_count: int) -> None:
         self._ledfx = ledfx

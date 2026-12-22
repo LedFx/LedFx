@@ -15,15 +15,17 @@ import pytest
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import LedFxConfig, Segment, VirtualConfig
 from ledfx.configuration.store import ConfigStore
-from ledfx.devices import DeviceManager, SubVirtual
+from ledfx.devices import Device, DeviceManager, MatrixShape, SubVirtual
 from ledfx.devices.dummy import DummyDevice
+from ledfx.devices.launchpad import LaunchpadDevice
 from ledfx.devices.wled import WLEDDevice
 from ledfx.errors import Conflict, Invalid
 from ledfx.events import DeviceCreatedEvent, Event, Events
 from ledfx.ids import IdKind, id_from_number, ids_from
-from ledfx.utils import WLED
+from ledfx.utils import WLED, WLEDNoAnswer
 from tests.test_api_validation_responses import _devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_midi import midi_ports
 from tests.test_utilities.listed_ids import ListedIdSource
 from tests.test_utilities.virtuals_core import (
     add_virtual,
@@ -432,9 +434,52 @@ async def test_an_add_that_starts_while_the_config_is_replaced(
         assert entry_names(core) == ["Shelf", "Strip"]
 
 
-async def test_a_wled_matrix_gets_its_rows(core: MagicMock) -> None:
-    matrix = {"count": 64, "rgbw": False, "matrix": {"w": 8, "h": 8}}
-    info = {**wled_info(64), "leds": matrix}
+@pytest.mark.parametrize(
+    ("matrix", "rows"),
+    [
+        ({"w": 16, "h": 4}, 4),
+        ({"w": 16, "h": 0}, 1),
+        ({"h": 4}, 1),
+        ({"w": 16, "h": "4"}, 1),
+        (None, 1),
+    ],
+)
+async def test_a_wled_matrix_gets_its_rows(
+    core: MagicMock, matrix: object, rows: int
+) -> None:
+    """One that can't be counts as none, as it does for matrix_shape."""
+    leds = {"count": 64, "rgbw": False, "matrix": matrix}
+    info = {**wled_info(64), "leds": leds}
     with patch.object(WLED, "get_config", AsyncMock(return_value=info)):
         device = await core.devices.add_new_device("wled", {"ip_address": "192.0.2.7"})
-    assert core.virtuals.own_virtual(device.id).config.rows == 8
+    assert core.virtuals.own_virtual(device.id).config.rows == rows
+    assert (device.matrix_shape is None) == (rows == 1)
+
+
+async def test_a_wled_matrix_gets_its_rows_when_its_second_answer_fails(
+    core: MagicMock,
+) -> None:
+    leds = {"count": 64, "rgbw": False, "matrix": {"w": 16, "h": 4}}
+    info = {**wled_info(64), "leds": leds}
+    answers = AsyncMock(side_effect=[info, WLEDNoAnswer("gone")])
+    with patch.object(WLED, "get_config", answers):
+        device = await core.devices.add_new_device("wled", {"ip_address": "192.0.2.7"})
+    assert device.matrix_shape is None
+    assert core.virtuals.own_virtual(device.id).config.rows == 4
+
+
+async def test_a_new_matrix_gets_its_rows_from_the_device(core: MagicMock) -> None:
+    """As a LIFX or Twinkly matrix does, which has no setting for them."""
+    with patch.object(Device, "matrix_shape", MatrixShape(rows=4, columns=10)):
+        device = await core.devices.add_new_device("dummy", dict(STRIP))
+    assert core.virtuals.own_virtual(device.id).config.rows == 4
+
+
+async def test_a_new_light_gets_the_rows_in_its_settings(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    midi_ports(monkeypatch, [])
+    config: dict[str, object] = {"name": "Pads", "pixel_count": 81, "rows": 9}
+    device = await core.devices.add_new_device("launchpad", config)
+    assert isinstance(device, LaunchpadDevice)
+    assert core.virtuals.own_virtual(device.id).config.rows == 9

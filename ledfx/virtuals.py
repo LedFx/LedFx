@@ -53,7 +53,7 @@ from ledfx.configuration.models import (
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.configuration.store import QUARANTINE_FILE_NAME
-from ledfx.devices import Device, SegmentPixels, SubVirtual
+from ledfx.devices import Device, MatrixShape, SegmentPixels, SubVirtual
 from ledfx.drawing import ON_TIME, Drawn
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
@@ -2663,18 +2663,19 @@ class VirtualManager:
         self,
         device: Device,
         sub_virtuals: Sequence[SubVirtual],
-        wled_matrix_rows: int | None = None,
+        wled_matrix: MatrixShape | None = None,
     ) -> None:
         """Create and store a new device's own virtual, which spans the
         whole device, and a virtual for each of its parts
         (add_sub_virtuals): all of them or, when one fails, none. Like the
-        rest of device creation it runs in safe mode."""
+        rest of device creation it runs in safe mode. wled_matrix is what a
+        WLED said when the add began: it may not have answered again since."""
         assert_loop_thread(self._ledfx.loop)
         config = self._ledfx.config
         entries_before = list(config.virtuals)
         ids_before = set(self._virtuals)
         try:
-            self._add_own_virtual(device, wled_matrix_rows)
+            self._add_own_virtual(device, wled_matrix)
             self.add_sub_virtuals(device.id, sub_virtuals)
         except BaseException:
             config.virtuals = entries_before
@@ -2682,16 +2683,12 @@ class VirtualManager:
                 self.destroy(new_id)
             raise
 
-    def _add_own_virtual(self, device: Device, wled_matrix_rows: int | None) -> None:
+    def _add_own_virtual(self, device: Device, wled_matrix: MatrixShape | None) -> None:
         _LOGGER.info("Creating a virtual for device %s", device.log_name)
-        # A device that detected a matrix while it was set up (LIFX).
-        matrix_height = getattr(device, "matrix_height", 0)
-        if matrix_height > 1:
-            rows = matrix_height
-        elif wled_matrix_rows is not None:
-            rows = wled_matrix_rows
-        else:
-            rows = getattr(device.config, "rows", 1)
+        matrix = device.matrix_shape
+        if matrix is None:
+            matrix = wled_matrix
+        rows = getattr(device.config, "rows", 1) if matrix is None else matrix.rows
         virtual = self.create(
             id=self._new_id(),
             config={
