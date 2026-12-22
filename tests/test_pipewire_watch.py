@@ -10,6 +10,7 @@ import socket
 import sys
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -125,6 +126,16 @@ async def test_each_restart_is_told_once(
         await restarts.reach(expected)
         await asyncio.sleep(0.1)
         assert restarts.count == expected
+
+
+async def test_the_log_says_that_pipewire_stopped(
+    pipewire: StandInPipeWire, restarts: Restarts, caplog: pytest.LogCaptureFixture
+) -> None:
+    await pipewire.stop()
+    await pipewire.start()
+    await restarts.reach(1)
+    [told] = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert told.getMessage().startswith("PipeWire stopped.")
 
 
 async def test_a_pipewire_that_is_stopping_is_not_back_yet(
@@ -311,6 +322,18 @@ async def test_the_input_is_opened_again_after_a_restart(
     finally:
         await audio.close()
     await until(lambda: pipewire.left == 2)  # and it is left alone from now on
+
+
+async def test_only_linux_is_watched(
+    pipewire: StandInPipeWire, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PIPEWIRE_REMOTE", pipewire.path)
+    monkeypatch.setattr("ledfx.audio_service.sys", SimpleNamespace(platform="darwin"))
+    audio: AudioService = a_core(always_on=False, audio=MIC).audio_service
+    audio.watch_pipewire()
+    await asyncio.sleep(0.05)
+    await audio.close()
+    assert pipewire.accepted == 0
 
 
 async def test_the_tests_do_not_reach_this_machines_pipewire(
