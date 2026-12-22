@@ -17,8 +17,8 @@ Aliases count: a name bound in a function by ``x = <core.config chain>`` or
 rooted at it are config-write. Known limits (not detected): ``setattr(...)``,
 passing the config to a helper that writes it, a mutator after a call
 (``core.config.items().x``), aliases across functions, via ``self.x`` or at
-module level, and aliases bound by an annotated assignment, ``:=``, ``with ...
-as`` or a tuple right-hand side. Alias tracking ignores order, so a name
+module level, and aliases bound by ``:=``, ``with ... as`` or a tuple
+right-hand side. Alias tracking ignores order, so a name
 rebound to something else before a write still counts (none in the tree).
 
 OWNERS lists the modules allowed config-store and config-write: the config
@@ -173,6 +173,10 @@ def scan() -> dict[str, int]:
         # aliases: assignment, for, alias of alias, mutator, del, subscript
         (
             "def f():\n cfg = ledfx.config\n cfg.audio = 1",
+            {"config-write": 1, "core-config": 1},
+        ),
+        (
+            "def f():\n cfg: LedFxConfig = ledfx.config\n cfg.audio = 1",
             {"config-write": 1, "core-config": 1},
         ),
         (

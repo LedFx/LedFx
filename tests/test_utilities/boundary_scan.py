@@ -1,10 +1,11 @@
 """The shared base of the boundary ratchets: test_config_boundary,
-test_effect_boundary and test_plugin_host_boundary.
+test_effect_boundary, test_plugin_host_boundary and test_device_core_boundary.
 
 A ratchet walks the AST of LedFx's source and counts rule violations per
-file as ``path:rule`` -> count. Its allowlist file holds today's counts
-and may only shrink: new_violations finds counts above it, stale_entries
-entries above the count. What every ratchet uses lives here:
+file as ``path:rule`` -> count. The allowlist file of a ratchet that has
+violations left holds today's counts and may only shrink: new_violations finds
+counts above it, stale_entries entries above the count. What the ratchets use
+lives here:
 
 - paths: ROOT, SRC_DIR and V2_PREFIX;
 - scanning: python_files lists the files, count_violations counts them;
@@ -14,9 +15,7 @@ entries above the count. What every ratchet uses lives here:
 - recognising a virtual: is_virtual, last_name;
 - writes through any chain (writes_through, MUTATORS), and is_private.
 
-Adding a ratchet, such as the threading one #2187 plans (no ``requests``,
-``time.sleep`` or ``threading.Timer`` in async code or plugins), takes a
-test module with:
+Adding a ratchet takes a test module with:
 
 1. ``violations(source) -> Counter[str]``: an AST walk counting each
    rule, built from the recognisers here;
@@ -24,9 +23,10 @@ test module with:
    rules cover, and nothing for the rest (owners, other directories);
 3. ``scan()``, cached with functools.cache:
    ``count_violations(python_files(SRC_DIR), violations_in_file)``;
-4. its allowlist, tests/<name>_allowlist.txt, which a ``__main__`` block
-   prints from scan(), and the tests: the rules on sample sources, no
-   new violations, and an allowlist that is not stale.
+4. the tests: the rules on sample sources, and ``scan() == {}``. While
+   there are violations left, an allowlist in place of that,
+   tests/<name>_allowlist.txt, which a ``__main__`` block prints from
+   scan(), and the tests for no new violations and no stale entries.
 """
 
 import ast

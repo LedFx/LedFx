@@ -4,7 +4,7 @@
 # 3. Delete the device
 # 4. Check that the device no longer exists
 # 5. Recreate the device to allow it to be used in other tests
-from tests.test_utilities.test_utils import APITestCase, SystemInfo
+from tests.test_utilities.test_utils import APITestCase, default_refresh_rate
 
 device_tests = {
     "create_test_device": APITestCase(
@@ -17,7 +17,7 @@ device_tests = {
             "config": {
                 "icon_name": "mdi:led-strip",
                 "center_offset": 0,
-                "refresh_rate": SystemInfo.default_fps(),
+                "refresh_rate": default_refresh_rate(),
                 "pixel_count": 100,
                 "port": 4048,
                 "destination_id": 1,
@@ -34,7 +34,7 @@ device_tests = {
                     "config": {
                         "icon_name": "mdi:led-strip",
                         "center_offset": 0,
-                        "refresh_rate": SystemInfo.default_fps(),
+                        "refresh_rate": default_refresh_rate(),
                         "pixel_count": 100,
                         "port": 4048,
                         "destination_id": 1,
@@ -61,7 +61,7 @@ device_tests = {
                         "config": {
                             "icon_name": "mdi:led-strip",
                             "center_offset": 0,
-                            "refresh_rate": SystemInfo.default_fps(),
+                            "refresh_rate": default_refresh_rate(),
                             "pixel_count": 100,
                             "port": 4048,
                             "destination_id": 1,
@@ -106,7 +106,7 @@ device_tests = {
             "config": {
                 "icon_name": "mdi:led-strip",
                 "center_offset": 0,
-                "refresh_rate": SystemInfo.default_fps(),
+                "refresh_rate": default_refresh_rate(),
                 "pixel_count": 100,
                 "port": 4048,
                 "destination_id": 1,
@@ -123,7 +123,7 @@ device_tests = {
                     "config": {
                         "icon_name": "mdi:led-strip",
                         "center_offset": 0,
-                        "refresh_rate": SystemInfo.default_fps(),
+                        "refresh_rate": default_refresh_rate(),
                         "pixel_count": 100,
                         "port": 4048,
                         "destination_id": 1,

@@ -1,12 +1,12 @@
 """Devices-core ratchet: device code never reaches the core.
 
 Devices receive a DeviceContext (ledfx/devices/context.py), not the core.
-An AST walk over ledfx/devices/** finds every use of the core by name:
-an attribute ``_ledfx`` (``self._ledfx``, ``device._ledfx``), or a
-variable or parameter named ``ledfx`` or ``_ledfx``. Comments, strings
-and imports of the ledfx package do not count. The DeviceManager is
-skipped: it is a manager, built with the core. Its lines are read from
-the AST, so moving the class does not break the test.
+An AST walk over ledfx/devices/** finds every use of the core by name
+(CORE_NAMES of boundary_scan): an attribute (``self._ledfx``,
+``device._core``), a variable or a parameter. Comments, strings and imports
+of the ledfx package do not count. MAY_USE_THE_CORE names the two classes
+that are skipped. Their lines are read from the AST, so moving a class does
+not break the test.
 
 There is no allowlist: a new use fails. A device that needs more of the
 core gets it as a DeviceContext member.
@@ -18,13 +18,16 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_utilities.boundary_scan import ROOT, python_files
+from tests.test_utilities.boundary_scan import CORE_NAMES, ROOT, python_files
 
 DEVICES_DIR = ROOT / "ledfx" / "devices"
-# The one class in ledfx/devices/** that works with the core.
 MANAGER_MODULE = "ledfx/devices/__init__.py"
-MANAGER_CLASS = "DeviceManager"
-CORE_NAMES = frozenset({"ledfx", "_ledfx"})
+# module -> the class in it that works with the core.
+MAY_USE_THE_CORE = {
+    MANAGER_MODULE: "DeviceManager",  # a manager, built with the core
+    # Reads the settings a device may see, for its DeviceContext
+    "ledfx/devices/context.py": "CoreSettings",
+}
 
 
 @dataclass(frozen=True, order=True)
@@ -46,10 +49,10 @@ def class_lines(tree: ast.Module, class_name: str) -> range:
 
 
 def names_the_core(node: ast.AST) -> bool:
-    """Is node a use of the core: ``x._ledfx``, or a name or parameter
-    ``ledfx``/``_ledfx``?"""
+    """Is node a use of the core: an attribute, a name or a parameter that is
+    called as the core is?"""
     if isinstance(node, ast.Attribute):
-        return node.attr == "_ledfx"
+        return node.attr in CORE_NAMES
     if isinstance(node, ast.Name):
         return node.id in CORE_NAMES
     if isinstance(node, ast.arg):
@@ -58,9 +61,9 @@ def names_the_core(node: ast.AST) -> bool:
 
 
 def core_uses(path: str, source: str) -> list[CoreUse]:
-    """Every use of the core in source, outside the DeviceManager."""
+    """Every use of the core in source, outside the class that may."""
     tree = ast.parse(source)
-    skipped = class_lines(tree, MANAGER_CLASS) if path == MANAGER_MODULE else range(0)
+    skipped = class_lines(tree, MAY_USE_THE_CORE.get(path, ""))
     lines = source.splitlines()
     found: list[CoreUse] = []
     for node in ast.walk(tree):
@@ -89,6 +92,9 @@ def scan(directory: Path) -> list[CoreUse]:
         ("x = device._ledfx", 1),
         ("def __init__(self, ledfx, config): pass", 1),
         ("events = ledfx.events", 1),
+        ("def __init__(self, core): pass", 1),
+        ("events = self._core.events", 1),
+        ("events = self.ledfx.events", 1),
         # Not the core: the package, its modules, strings and comments.
         ("import ledfx.utils\nfrom ledfx.events import Event", 0),
         ("x = ledfx_senders.E131Sender  # self._ledfx", 0),
@@ -114,9 +120,12 @@ def test_the_device_manager_is_skipped_and_nothing_else() -> None:
     assert len(core_uses("ledfx/devices/other.py", source)) == 2
 
 
-def test_the_device_manager_is_where_the_test_looks() -> None:
-    tree = ast.parse((ROOT / MANAGER_MODULE).read_text("utf-8"))
-    assert len(class_lines(tree, MANAGER_CLASS)) > 0
+@pytest.mark.parametrize(("module", "class_name"), MAY_USE_THE_CORE.items())
+def test_a_class_that_may_use_the_core_is_where_the_test_looks(
+    module: str, class_name: str
+) -> None:
+    tree = ast.parse((ROOT / module).read_text("utf-8"))
+    assert len(class_lines(tree, class_name)) > 0
 
 
 def test_devices_do_not_reach_the_core() -> None:

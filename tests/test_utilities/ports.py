@@ -1,4 +1,5 @@
-"""Ports for tests that close one and open the same one again."""
+"""Ports for the LedFx that tests start, and for tests that close a port and open
+the same one again."""
 
 import secrets
 import socket
@@ -10,8 +11,8 @@ LAST_PORT = 32_000
 
 
 def port_of_its_own() -> int:
-    """A port that is free for TCP and UDP, and stays so while a test has it
-    closed. One from the system (bind to 0, aiohttp's unused_port) can go to
+    """A port that is free for TCP and UDP, and stays so until the test opens it,
+    and while it has it closed. One from the system (bind to 0, aiohttp's unused_port) can go to
     another test process as soon as it is closed."""
     for _ in range(100):
         # Not from random: test processes that seed it alike would all take the

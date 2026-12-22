@@ -1,23 +1,6 @@
-import random
-from http.server import HTTPServer, SimpleHTTPRequestHandler
+from tests.test_utilities.ports import port_of_its_own
 
-import pytest
-
-
-class PortPicker:
-    @staticmethod
-    def pick_port(max_tries=10):
-        for _ in range(max_tries):
-            port = random.randint(4000, 10000)
-            try:
-                server = HTTPServer(("localhost", port), SimpleHTTPRequestHandler)
-                server.server_close()
-                return port
-            except OSError:
-                continue
-        pytest.fail(f"Could not find an open port after {max_tries} tries.")
-
-
-BASE_URL = "127.0.0.1"
-BASE_PORT = PortPicker.pick_port()
-SERVER_PATH = f"{BASE_URL}:{BASE_PORT}"
+# Where the LedFx listens that conftest starts for the whole session
+BASE_HOST = "127.0.0.1"
+BASE_PORT = port_of_its_own()
+SERVER_PATH = f"{BASE_HOST}:{BASE_PORT}"
