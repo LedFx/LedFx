@@ -58,7 +58,8 @@
     "tempo_method": {
      "type": "string",
      "enum": [
-      "default"
+      "default",
+      "beatnn"
      ],
      "title": "Tempo Method",
      "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs. It needs an aubio-ledfx that has it; LedFx uses default otherwise.",
