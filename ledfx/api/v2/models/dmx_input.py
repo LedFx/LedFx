@@ -24,8 +24,8 @@ _Channels = Annotated[list[Channel], Field(max_length=DMX_CHANNELS)]
 
 
 class TriggerMappingBody(TriggerSettings):
-    """Channels that press a venue's colour pad while one of them is at or over
-    on_threshold, and release it below off_threshold."""
+    """A channel that presses a venue's colour pad when it reaches on_threshold,
+    and releases it at off_threshold or below. Only the first of channels counts."""
 
     model_config = _CLOSED
 
