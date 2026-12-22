@@ -182,6 +182,8 @@ class QLC(Integration):
     _flash_button = 1
     NAME = "QLC+"
     DESCRIPTION = "Web Api Integration for Q Light Controller Plus"
+    TITLE = "QLC+"
+    SUMMARY = "Scenes and effects of LedFx press buttons and move sliders in QLC+."
 
     class Config(PluginConfig):
         name: str = Field(
@@ -433,7 +435,7 @@ class QLC(Integration):
         QLC+ does not send its widgets."""
         client = self._client
         if client is None or not client.is_connected():
-            raise Conflict(f"Integration {self.id} is not connected to QLC+")
+            raise Conflict("The integration is not connected to QLC+")
         return await self._read_widgets(client)
 
     async def _read_widgets(self, client: "QLCWebsocketClient") -> list[ConsoleWidget]:
@@ -446,7 +448,7 @@ class QLC(Integration):
             _LOGGER.warning("QLC+ %s did not send its widgets: %r", self.name, e)
             raise NotReady("QLC+ did not send its widgets") from e
         if self._client is not client:
-            raise Conflict(f"Integration {self.id} was disconnected from QLC+")
+            raise Conflict("The integration was disconnected from QLC+")
         return self._widgets_on(pages)
 
     async def get_widgets(self) -> list[tuple[str, str, str]]:

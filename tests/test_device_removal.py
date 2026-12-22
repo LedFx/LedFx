@@ -47,7 +47,7 @@ GONE_WITH_STRIP = ["dj bird", "mirror", "strip-top", "strip"]
 
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     core = install_virtuals(
         fake_ledfx(
             {
@@ -326,8 +326,12 @@ def test_a_virtual_that_refuses_its_kept_segments_stops_the_removal(
     first_refused = FirstActivationRefused(effect)
     monkeypatch.setattr(effect, "activate", first_refused.activate)
 
-    with pytest.raises(Conflict, match="too few pixels"):
+    with pytest.raises(Conflict) as refused:
         ledfx.virtuals.remove_device(DeviceIdStr("strip"))
+    assert refused.value.detail == (
+        f'The device cannot be removed: "{span.name}" refused its remaining '
+        "segments: too few pixels"
+    )
 
     matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
     assert matrix.segments == both_devices

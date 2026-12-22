@@ -1,12 +1,13 @@
 import logging
-import threading
 import time
 
+import numpy as np
 from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects import Effect
+from ledfx.drawing import Drawn
+from ledfx.effects import LONGEST_STEP_SECONDS, Effect
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -15,13 +16,18 @@ _LOGGER = logging.getLogger(__name__)
 # other OS at 100Hz with speed slider ot 10
 DEFAULT_RATE = 1.0 / 10.0
 
-# The end of each pause is a sleep, which a stop can't cut short: on Windows a
-# wait on an event is only good to about 16 ms, and would slow a fast effect.
-PRECISE_SLEEP = 0.02
+# How long deactivate waits for a step that runs at that moment.
+STEP_STOP_SECONDS = 1.0
+# Seconds between two log lines about steps that raise.
+STEP_ERROR_LOG_INTERVAL_S = 5.0
 
 
 @Effect.no_registration
 class TemporalEffect(Effect):
+    """An effect that changes with time on its own: effect_loop runs as steps
+    on the drawing thread (ledfx/drawing.py), from on_activate until
+    deactivate."""
+
     class Config(Effect.Config):
         speed: CoercedFloat = Field(
             1.0, description="Speed of the effect", ge=0.1, le=10
@@ -31,36 +37,54 @@ class TemporalEffect(Effect):
 
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
-        self._stop_requested = threading.Event()
-        self._thread: threading.Thread | None = None
+        # One for the effect's whole life: adding it to the drawing again
+        # does nothing.
+        self._steps = Drawn(f"Effect {self.name}", self.step)
+        self._step_error_logged_at = float("-inf")
+        # Whether a step still ran when deactivate gave up on it.
+        self._step_outlived_stop = False
+        # When the last step began and the pause it asked for, in seconds. None
+        # before the first step.
+        self._last_step: tuple[float, float] | None = None
+        self._steps_passed = 1.0
 
-    def thread_function(self):
-        while not self._stop_requested.is_set():
-            startTime = time.time()
-
+    def step(self) -> float:
+        """Run effect_loop once: Drawn.draw, on the drawing thread. Returns
+        the seconds until the next step is due. A step that raises is logged
+        (at most every 5 s), and the effect goes on."""
+        started = time.perf_counter()
+        self._begin_step(started)
+        try:
             # Treat the return value of the effect loop as a speed modifier
             # such that effects that are naturally faster or slower can have
             # a consistent feel.
-            sleepInterval = self.effect_loop()
-            if sleepInterval is None:
-                sleepInterval = 1.0
-            sleepInterval = sleepInterval * DEFAULT_RATE
+            steps = self.effect_loop()
+        except Exception:
+            if started - self._step_error_logged_at >= STEP_ERROR_LOG_INTERVAL_S:
+                self._step_error_logged_at = started
+                _LOGGER.exception("Effect %s: a step failed", self.name)
+            steps = None
+        if self._step_outlived_stop:
+            self._step_outlived_stop = False
+            if self._virtual is not None:
+                # Started again since then: what this step drew may be for a
+                # light of another size.
+                self.pixels = np.zeros((self._virtual.effective_pixel_count, 3))
+        if steps is None:
+            steps = 1.0
+        pause = steps * DEFAULT_RATE / self.config.speed
+        self._last_step = (started, pause)
+        # Accounting for a heavy step.
+        return max(pause - (time.perf_counter() - started), 0.001)
 
-            # Calculate the time to sleep accounting for potential heavy
-            # frame assembly operations
-            timeToSleep = (sleepInterval / self.config.speed) - (
-                time.time() - startTime
-            )
-            self._pause(max(timeToSleep, 0.001))
-
-    def _pause(self, seconds: float) -> None:
-        """Sleep, but no longer than PRECISE_SLEEP once a stop is requested."""
-        end = time.perf_counter() + seconds
-        if seconds > PRECISE_SLEEP and self._stop_requested.wait(
-            seconds - PRECISE_SLEEP
-        ):
+    def _begin_step(self, now: float) -> None:
+        """Work out steps_passed for the step that begins now."""
+        if self._last_step is None:
+            self._steps_passed = 1.0
             return
-        time.sleep(max(0.0, end - time.perf_counter()))
+        last_started, pause = self._last_step
+        most = pause + LONGEST_STEP_SECONDS
+        self._steps_passed = min(now - last_started, most) / pause
 
     def effect_loop(self) -> float | None:
         """
@@ -71,24 +95,27 @@ class TemporalEffect(Effect):
 
     @property
     def steps_passed(self) -> float:
-        """One for each effect_loop: how often that runs is up to the speed, not
-        to the frame rate of the light."""
-        return 1.0
+        """How many of its own steps the effect moves on by in this effect_loop:
+        1 when it runs on time, and more when it is late. How often it runs is up
+        to the speed, not to the frame rate of the light."""
+        return self._steps_passed
 
     def on_activate(self, pixel_count):
-        self._stop_requested.clear()
-        self._thread = threading.Thread(
-            name=f"Effect: {self.name}", target=self.thread_function
-        )
-        self._thread.start()
+        # Effect.activate calls this twice for an effect without an
+        # on_activate of its own.
+        self._last_step = None
+        self._ledfx.drawing.add(self._steps)
 
     def deactivate(self):
-        # The render thread stops an effect at the end of a transition, and the
-        # loop stops one that is replaced: neither can wait out a slow effect's
-        # pause.
-        if self._thread is not None:
-            self._stop_requested.set()
-            self._thread.join()
-            self._thread = None
+        # The loop stops an effect that is replaced or has faded out, and may
+        # hold the virtual's lock meanwhile: a step never takes it. Only a
+        # step that runs at this moment is waited for.
+        if not self._ledfx.drawing.remove(self._steps, STEP_STOP_SECONDS):
+            self._step_outlived_stop = True
+            _LOGGER.warning(
+                "Effect %s: its step did not end within %.1f s",
+                self.name,
+                STEP_STOP_SECONDS,
+            )
 
         super().deactivate()

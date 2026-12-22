@@ -288,7 +288,7 @@ async def core_with_virtuals(
 ) -> AsyncIterator[MagicMock]:
     """The real virtuals and device registry, with deactivate to black on,
     the running loop and a real executor."""
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     fake_core = install_virtuals(fake_ledfx({"flush_on_deactivate": True}))
     fake_core.loop = asyncio.get_running_loop()
     fake_core.thread_executor = ThreadPoolExecutor(max_workers=2)

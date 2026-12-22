@@ -1,0 +1,64 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/find_lifx?method=wifi",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Invalid discovery method 'wifi'. Must be one of: udp, mdns, both\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/find_lifx?discovery_timeout=0",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Invalid discovery_timeout: must be greater than 0 and at most 300 seconds\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/find_lifx?discovery_timeout=301",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Invalid discovery_timeout: must be greater than 0 and at most 300 seconds\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/find_lifx?discovery_timeout=soon",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Invalid discovery_timeout: must be a numeric value\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/find_lifx?broadcast_address=everyone",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Invalid broadcast_address: everyone\"}}"
+  },
+  {
+    "stored": [
+      {
+        "id": "hall-lamp",
+        "type": "lifx",
+        "config": {
+          "name": "Hall lamp",
+          "icon_name": "mdi:led-strip",
+          "center_offset": 0,
+          "ip_address": "127.0.0.9",
+          "pixel_count": 1,
+          "refresh_rate": 30,
+          "serial": "d073d5000009"
+        }
+      }
+    ]
+  }
+]

@@ -114,6 +114,29 @@ def test_block_time_is_the_engine_clock_when_the_block_came(
     assert source.block_time() == clock.t
 
 
+def test_sections_is_read_once_a_block_and_anew_in_the_next(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every reader of one block gets the tracker's one reading of it; the audio
+    thread's cache clearing between blocks has the next read feed it again."""
+    monkeypatch.setattr(audio_module.aubio, "sections", _FakeSections, raising=False)
+    source = AudioAnalysisSource.__new__(AudioAnalysisSource)
+    source._ledfx = fake_ledfx({"melbanks": {}})
+    source._config = AudioConfig.model_validate({})
+    source.initialise_analysis()
+    monkeypatch.setattr(
+        source, "audio_sample", lambda raw=False: np.zeros(HOP, dtype=np.float32)
+    )
+
+    first = source.sections()
+    assert source.sections() is first
+    tracker = cast(_FakeSections, source._sections)
+    assert tracker.calls == 1
+    source._invalidate_caches()  # the next block
+    assert source.sections() is not first
+    assert tracker.calls == 2
+
+
 def test_without_a_section_tracker_sections_is_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -385,6 +408,66 @@ def test_frames_the_engine_draws_move_by_its_frame_time(
         np.testing.assert_array_equal(frames, same[: len(frames)])
     drop = np.arange(450) / 30 >= 10
     np.testing.assert_array_equal(drawn[120][drop], drawn[30][drop])
+
+
+@pytest.mark.parametrize("n", [2, 4])
+def test_the_bass_bar_shows_in_the_middle_of_a_light_of_few_leds(
+    monkeypatch: pytest.MonkeyPatch, n: int
+) -> None:
+    """In the drop, a surge of bass lights the middle of a light of 2 or 4 LEDs as
+    it lights a long strip's middle."""
+    middles = []
+    for leds in (n, 64):
+        effect = make_effect(monkeypatch, leds)
+        effect.melbank = flat_melbank(0.3)
+        run(effect, make_data(BREAKDOWN), 180)
+        run(effect, make_data(SongSection(SECTION_DROP, 0.8, 0.0, True)))
+        run(effect, make_data(DROP, kick=False), 360)
+        effect.melbank = flat_melbank(0.9)  # the bass surges, with no kick
+        px = run(effect, make_data(DROP, kick=False), 3)
+        assert effect.drop_look and effect.bass > 0.5
+        middles.append(px[(leds - 1) // 2 : leds // 2 + 1].max(-1).min())
+    assert middles[0] > 0.8 * middles[1] > 0
+
+
+# ---- the settings -------------------------------------------------------------
+
+
+def test_riser_floor_is_where_the_riser_starts_to_show(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    builds = []
+    for floor in (0.05, 0.9):
+        effect = make_effect(monkeypatch, riser_floor=floor)
+        run(effect, make_data(RISING), 240)  # four seconds of a riser at 0.7
+        builds.append(effect.build)
+    # over the floor the riser takes the build up; under it only the time does
+    assert builds[0] > 0.4
+    assert 0 < builds[1] < 0.25
+
+
+@pytest.mark.parametrize(("surge", "is_drop"), [(4.0, True), (20.0, False)])
+def test_surge_is_how_far_the_bass_must_jump_to_start_a_drop(
+    monkeypatch: pytest.MonkeyPatch, surge: float, is_drop: bool
+) -> None:
+    effect = make_effect(monkeypatch, surge=surge)
+    for level, blocks in [(0.5, 300), (0.0, 150)]:
+        effect.melbank = flat_melbank(level)
+        run(effect, make_data(RISING), blocks)
+    effect.melbank = flat_melbank(0.8)
+    assert count_hits(effect, make_data(RISING), 6) == is_drop
+
+
+@pytest.mark.parametrize(("hit_s", "white_at_0_3_s"), [(0.1, False), (1.0, True)])
+def test_drop_hit_s_is_how_long_the_shockwave_lasts(
+    monkeypatch: pytest.MonkeyPatch, hit_s: float, white_at_0_3_s: bool
+) -> None:
+    effect = make_effect(monkeypatch, drop_hit_s=hit_s)
+    run(effect, make_data(BREAKDOWN), 180)
+    hit = run(effect, make_data(SongSection(SECTION_DROP, 0.8, 0.0, True))).copy()
+    assert (hit.min(-1) > 200).all()
+    later = run(effect, make_data(DROP, kick=False), 18)  # 0.3 s on
+    assert (later.min(-1).mean() > 40) == white_at_0_3_s
 
 
 def test_snares_sparkle_white_in_the_drop(monkeypatch: pytest.MonkeyPatch) -> None:

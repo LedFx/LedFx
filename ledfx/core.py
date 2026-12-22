@@ -2,6 +2,7 @@ import asyncio
 import gc
 import logging
 import signal
+import sys
 import uuid
 import warnings
 import webbrowser
@@ -25,6 +26,7 @@ from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
 from ledfx.devices import DeviceManager
 from ledfx.devices.context import CoreSettings, DeviceContext
+from ledfx.drawing import SWITCH_INTERVAL_S, Drawing
 from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import SENDSPIN_ONLY, SNAPCAST_SERVERS, AudioInputSource
 from ledfx.errors import SafeMode
@@ -67,6 +69,8 @@ _LOGGER = logging.getLogger(__name__)
 # How long a stop waits for the integrations to close their connections, once
 # the devices are shut down. They begin before that. What takes longer is cut off.
 INTEGRATIONS_CLOSE_SECONDS = 1.0
+# How long a stop waits for the frames that are drawn at that moment.
+DRAWING_STOP_SECONDS = 1.0
 
 if currently_frozen():
     warnings.filterwarnings("ignore")
@@ -146,6 +150,10 @@ class LedFxCore:
         _LOGGER.info("Using standard asyncio loop")
 
         self.thread_executor = ThreadPoolExecutor()
+        # Draws every light and every time-based effect. Each core has its
+        # own: a frame of an older core that hangs can't draw for this one.
+        self.drawing = Drawing()
+        sys.setswitchinterval(SWITCH_INTERVAL_S)
         self.loop.set_default_executor(self.thread_executor)
         self.loop.set_exception_handler(self.loop_exception_handler)
         asyncio.set_event_loop(self.loop)
@@ -902,6 +910,17 @@ class LedFxCore:
                 devices = getattr(self, "devices", None)
                 if devices is not None:
                     await devices.async_shutdown_devices()
+                # The lights are dark and the devices closed: nothing draws
+                # from now on. A light whose frame hangs holds a stop up
+                # before this: _blank_for_shutdown waits for its lock.
+                drawing = getattr(self, "drawing", None)
+                if drawing is not None and not await asyncio.to_thread(
+                    drawing.stop, DRAWING_STOP_SECONDS
+                ):
+                    _LOGGER.warning(
+                        "A frame did not end within %s s of stopping",
+                        DRAWING_STOP_SECONDS,
+                    )
                 if closing_integrations is not None:
                     await asyncio.wait(
                         {closing_integrations}, timeout=INTEGRATIONS_CLOSE_SECONDS

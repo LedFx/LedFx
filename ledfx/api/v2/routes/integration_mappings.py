@@ -48,10 +48,11 @@ def _check_lights(ledfx: "LedFxCore", body: MappingBody) -> None:
             # v1 stores one, which does nothing.
             raise Invalid("A pad needs a venue_id", loc=("body", "pad_index"))
         case TriggerMappingBody(venue_id=str(venue_id), pad_index=int(pad_index)):
-            pads = venues[venue_id].color_pads.pads
+            venue = venues[venue_id]
+            pads = venue.color_pads.pads
             if pad_index >= len(pads):
                 raise Invalid(
-                    f"Venue {venue_id} has {len(pads)} pads", loc=("body", "pad_index")
+                    f'"{venue.name}" has {len(pads)} pads', loc=("body", "pad_index")
                 )
 
 

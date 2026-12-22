@@ -1,10 +1,21 @@
-"""v2 discovery: search for devices, and add none of them."""
+"""v2 discovery: search for devices and Sendspin servers, and add none."""
 
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.jobs import JobsDep
 from ledfx.api.v2.core.router import Router
+from ledfx.api.v2.models.discovery import OpenRGBServer
 from ledfx.api.v2.models.jobs import Job
+from ledfx.errors import Unavailable
+from ledfx.launchpad_discovery import FoundLaunchpad, find_launchpad
+from ledfx.lifx_discovery import FoundLIFX, find_lifx_devices
 from ledfx.mdns_manager import FoundWLED
+from ledfx.openrgb_discovery import FoundOpenRGB, find_openrgb_devices
+from ledfx.sendspin import ensure_sendspin_available
+from ledfx.sendspin.discovery import (
+    SENDSPIN_SEARCH_S,
+    FoundSendspinServer,
+    find_sendspin_servers,
+)
 
 router = Router(tag="discovery")
 
@@ -17,12 +28,95 @@ async def discover_wleds(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     most when a WLED is slow to answer; read it with GET /jobs/{job_id}. Its
     result grows as WLEDs answer. The search adds no device: to add one, create
     a device with its type and config. The config has its host name, so a new IP
-    address does not lose it; address is its IP address, for where host names
-    ending in .local do not resolve. device_id names the device LedFx already
-    had there when it was found, or is null. While a search runs, another
-    request gets the same job.
+    address does not lose it, or its IP address where LedFx cannot resolve that
+    name, as in a container. device_id names the device LedFx already had there
+    when it was found, or is null. While a search runs, another request gets the
+    same job.
     """
     found: list[FoundWLED] = []
     return jobs.running("discover-wled") or jobs.start(
         "discover-wled", ledfx.zeroconf.find_wleds(found), result=found
+    )
+
+
+@router.post("/discovery/lifx", status=202)
+async def discover_lifx(ledfx: LedFxDep, jobs: JobsDep) -> Job:
+    """Search the network for LIFX devices.
+
+    Answers at once with a job, which runs for as long as the setting
+    lifx_discovery_timeout says; read it with GET /jobs/{job_id}. It searches
+    by broadcast (to the setting lifx_broadcast_address) and by mDNS. Its
+    result grows as devices answer. The search adds no device: to add one,
+    create a device with its type and config. device_id names the device that
+    LedFx already had for it when it was found, also when that one still has
+    an old address, or is null. While a search runs, another request gets the
+    same job.
+    """
+    found: list[FoundLIFX] = []
+    return jobs.running("discover-lifx") or jobs.start(
+        "discover-lifx", find_lifx_devices(ledfx, found), result=found
+    )
+
+
+@router.post("/discovery/launchpad", status=202)
+async def discover_launchpad(ledfx: LedFxDep, jobs: JobsDep) -> Job:
+    """Look for a Launchpad attached to LedFx's machine.
+
+    Answers at once with a job, which usually ends within a second; read it
+    with GET /jobs/{job_id}. Its result has one Launchpad at most, the one that
+    a Launchpad device uses, and none if LedFx can't drive that model. It adds
+    no device: to add it, create a device with its type and config, and with
+    create_segments for a virtual per group of pads. device_id names the
+    Launchpad device that LedFx already had, or is null. While a search runs,
+    another request gets the same job.
+    """
+    found: list[FoundLaunchpad] = []
+    return jobs.running("discover-launchpad") or jobs.start(
+        "discover-launchpad", find_launchpad(ledfx, found), result=found
+    )
+
+
+@router.post("/discovery/openrgb", status=202)
+async def discover_openrgb(body: OpenRGBServer, ledfx: LedFxDep, jobs: JobsDep) -> Job:
+    """List the devices of an OpenRGB server.
+
+    Send {} for the server on LedFx's own machine, at OpenRGB's usual port 6742.
+    Send its ip_address, its port or both for another one.
+
+    Answers at once with a job, which usually ends within a second, and after
+    about 20 seconds at most when the server is silent; read it with
+    GET /jobs/{job_id}. Devices without LEDs are left out. It adds no device: to
+    add one, create a device with its type and config. device_id names the
+    device that LedFx already had for it when it was found, or is null. While a
+    server is asked, another request for it gets the same job.
+    """
+    server = f"{body.ip_address}:{body.port}"
+    found: list[FoundOpenRGB] = []
+    return jobs.running("discover-openrgb", server) or jobs.start(
+        "discover-openrgb",
+        find_openrgb_devices(ledfx, body.ip_address, body.port, found),
+        result=found,
+        target=server,
+    )
+
+
+@router.post("/discovery/sendspin", status=202, errors=[Unavailable])
+async def discover_sendspin_servers(ledfx: LedFxDep, jobs: JobsDep) -> Job:
+    """Search the network for Sendspin servers.
+
+    Answers at once with a job, which runs for about 3 seconds, and for 6 at
+    most when a server is slow to answer; read it with GET /jobs/{job_id}. Its
+    result grows as servers answer. The search adds none: to add one, send its
+    name and server_url to POST /sendspin-servers. server_id names the server
+    that LedFx already had with that server_url when it was found, also when
+    LedFx keeps a login or a token in it, or is null.
+    While a search runs, another request gets the same job. Answers 503 when
+    this LedFx can't use Sendspin.
+    """
+    ensure_sendspin_available()
+    found: list[FoundSendspinServer] = []
+    return jobs.running("discover-sendspin") or jobs.start(
+        "discover-sendspin",
+        find_sendspin_servers(ledfx.sendspin_servers, found, SENDSPIN_SEARCH_S),
+        result=found,
     )

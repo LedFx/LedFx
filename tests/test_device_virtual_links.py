@@ -27,7 +27,7 @@ from tests.test_utilities.virtuals_core import (
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     """A device "kitchen" whose own virtual is "kitchen-1", since a virtual
     "kitchen" was there first, and a device "porch" without a virtual."""
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     core = install_virtuals(fake_ledfx())
     _devices(core)._objects = {}
     for device_id in ("kitchen", "porch"):

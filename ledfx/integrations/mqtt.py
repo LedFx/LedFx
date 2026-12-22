@@ -7,11 +7,11 @@ from typing import Annotated
 import paho.mqtt.client as mqtt
 from paho.mqtt.properties import Properties
 from paho.mqtt.reasoncodes import ReasonCode
-from pydantic import Field
+from pydantic import Field, JsonValue
 from typing_extensions import override
 
 from ledfx.api.jsonutil import dumps
-from ledfx.configuration.fields import X_REQUIRED, CoercedInt, Secret
+from ledfx.configuration.fields import X_REQUIRED, X_V2, CoercedInt, Secret
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import SafeMode
 
@@ -358,11 +358,23 @@ def payload_text(message: mqtt.MQTTMessage) -> str | None:
         return None
 
 
+# v2 needs a topic, so that two LedFx on one broker don't share the default one.
+_TOPIC_IN_V2: dict[str, JsonValue] = {
+    "description": "First part of the topics LedFx uses. With 'ledfx', it starts "
+    "the scene whose name or id is sent to ledfx/SCENE, and publishes to "
+    "ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Each LedFx on a broker needs one "
+    "of its own.",
+    "examples": ["ledfx"],
+}
+
+
 class MQTT(Integration):
     """MQTT Integration"""
 
     NAME = "MQTT"
     DESCRIPTION = "MQTT Integration"
+    TITLE = "MQTT"
+    SUMMARY = "Buttons, sensors and other programs start your scenes with a message."
 
     class Config(PluginConfig):
         name: str = Field(
@@ -376,7 +388,7 @@ class MQTT(Integration):
             "the scene whose name or id is sent to ledfx/SCENE, and publishes "
             "to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Left empty, they "
             "start with a slash: /SCENE",
-            json_schema_extra={X_REQUIRED: True},
+            json_schema_extra={X_REQUIRED: True, X_V2: _TOPIC_IN_V2},
         )
         ip_address: str = Field(
             "127.0.0.1",

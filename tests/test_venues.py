@@ -131,7 +131,7 @@ def test_add_virtual_exclusive_membership(mgr: VenueManager, ledfx: MagicMock) -
     _add_virtual(ledfx, "v1")
 
     mgr.add_virtual(venue_a_id, VirtualIdStr("v1"))
-    with pytest.raises(InUse, match="'v1' is already in the venue 'A'") as caught:
+    with pytest.raises(InUse, match='is already in the venue "A"') as caught:
         mgr.add_virtual(venue_b_id, VirtualIdStr("v1"))
     assert (caught.value.kind, caught.value.holder_id) == ("venue", venue_a_id)
 
@@ -335,7 +335,7 @@ def test_solid_override_matches_the_grouped_frame_size() -> None:
     ):
         virtual.set_color_override("#ff0000")
         virtual._active = True
-        virtual.thread_function()
+        virtual.draw_frame()
         frame = virtual.assembled_frame
         assert frame is not None
         np.testing.assert_array_equal(frame, [[255, 0, 0]] * 3)

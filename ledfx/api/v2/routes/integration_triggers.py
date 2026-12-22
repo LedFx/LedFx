@@ -60,7 +60,7 @@ async def create_trigger(
     existing = spotify.song_trigger_at(body.song_id, body.position_ms)
     if existing is not None:
         raise InUse(
-            f"Trigger {existing.id} already activates scene {existing.scene_id}",
+            "This moment of the song already activates a scene",
             "trigger",
             existing.id,
         )

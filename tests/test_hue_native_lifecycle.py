@@ -1215,7 +1215,7 @@ def hue_with_owner_virtual(
     virtual, "owner", on both its channels and running an effect: the
     virtual activates the device. No render thread runs, so only the
     test sends frames. Returns the device and its core."""
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     core = install_virtuals(fake_ledfx())
     core.loop = asyncio.get_running_loop()
     core.thread_executor = None

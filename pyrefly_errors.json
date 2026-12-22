@@ -232,76 +232,6 @@
       "severity": "error"
     },
     {
-      "column": 48,
-      "path": "ledfx/api/find_lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_process_discovered_device` is missing an annotation for parameter `device`",
-      "severity": "error"
-    },
-    {
-      "column": 56,
-      "path": "ledfx/api/find_lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_process_discovered_device` is missing an annotation for parameter `auto_add`",
-      "severity": "error"
-    },
-    {
-      "column": 66,
-      "path": "ledfx/api/find_lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_process_discovered_device` is missing an annotation for parameter `seen_serials`",
-      "severity": "error"
-    },
-    {
-      "column": 35,
-      "path": "ledfx/api/find_lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_discover_udp` is missing an annotation for parameter `timeout`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/api/find_lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_discover_udp` is missing an annotation for parameter `broadcast_address`",
-      "severity": "error"
-    },
-    {
-      "column": 63,
-      "path": "ledfx/api/find_lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_discover_udp` is missing an annotation for parameter `auto_add`",
-      "severity": "error"
-    },
-    {
-      "column": 73,
-      "path": "ledfx/api/find_lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_discover_udp` is missing an annotation for parameter `seen_serials`",
-      "severity": "error"
-    },
-    {
-      "column": 36,
-      "path": "ledfx/api/find_lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_discover_mdns` is missing an annotation for parameter `timeout`",
-      "severity": "error"
-    },
-    {
-      "column": 45,
-      "path": "ledfx/api/find_lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_discover_mdns` is missing an annotation for parameter `auto_add`",
-      "severity": "error"
-    },
-    {
-      "column": 55,
-      "path": "ledfx/api/find_lifx.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_discover_mdns` is missing an annotation for parameter `seen_serials`",
-      "severity": "error"
-    },
-    {
       "column": 20,
       "path": "ledfx/api/find_openrgb.py",
       "name": "implicit-any-empty-container",
@@ -12216,13 +12146,6 @@
       "severity": "error"
     },
     {
-      "column": 21,
-      "path": "ledfx/utilities/security_utils.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `_ValidatedHTTPSHandler` has no attribute `_context`",
-      "severity": "error"
-    },
-    {
       "column": 37,
       "path": "ledfx/utils.py",
       "name": "bad-argument-type",
@@ -13273,13 +13196,6 @@
       "severity": "error"
     },
     {
-      "column": 17,
-      "path": "ledfx/virtuals.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `Virtual` has no attribute `virtual_cfg`",
-      "severity": "error"
-    },
-    {
       "column": 26,
       "path": "ledfx/virtuals.py",
       "name": "implicit-any-parameter",
@@ -13319,13 +13235,6 @@
       "path": "ledfx/virtuals.py",
       "name": "missing-attribute",
       "concise_description": "Object of class `NoneType` has no attribute `_render`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/virtuals.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `get_pixels`",
       "severity": "error"
     },
     {

@@ -9,6 +9,7 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Literal
 
 import numpy as np
+from numpy.typing import NDArray
 from pydantic import ValidationError
 
 from ledfx import now_playing_references
@@ -46,6 +47,7 @@ from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.configuration.store import QUARANTINE_FILE_NAME
 from ledfx.devices import Device, SegmentPixels, SubVirtual
+from ledfx.drawing import Drawn
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
 from ledfx.effects.melbank import (
@@ -70,6 +72,8 @@ from ledfx.events import (
 from ledfx.ids import IdKind, is_id
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
 from ledfx.names import (
+    NAME_IN_BODY,
+    NAME_IN_CONFIG,
     ensure_unique_name,
     first_free_name,
     keeps_its_name,
@@ -106,10 +110,17 @@ RESERVED_IDS = frozenset({"oneshot", "force-color"})
 # of 512 x 512. No device bounds a gap, and the effect draws its pixels too.
 MAX_GAP_PIXELS = 512 * 512
 
-# How long Virtual.deactivate waits for the render thread to finish its
-# frame. The slowest frame rate sleeps 0.1 s between frames, so only a frame
-# stuck in a flush (a device that does not answer) takes this long.
-RENDER_THREAD_STOP_SECONDS = 1.0
+# How long Virtual.deactivate waits for a frame that is drawn at that moment.
+# Only a frame that hangs takes this long.
+FRAME_STOP_SECONDS = 1.0
+
+# How long the drawing thread waits before it tries a frame again whose
+# virtual's lock the loop holds: it never waits for the lock.
+LOCK_RETRY_S = 0.001
+
+# From this many frames in a row that raised on, a light is black (it would
+# otherwise hold its last frame), until a frame works again.
+FAILED_FRAMES_BEFORE_DARK = 10
 
 # The most one-shots (flashes) a virtual runs at once. Each runs on every
 # frame inside the virtual's lock, so a flood of them slows the render thread
@@ -120,9 +131,21 @@ MAX_ONESHOTS_PER_VIRTUAL = 64
 class EffectRejected(Conflict):
     """The virtual cannot run an effect (no segments, a device error)."""
 
-    def __init__(self, effect: Effect, detail: str) -> None:
-        super().__init__(detail)
+    def __init__(self, effect: Effect, virtual: "Virtual", err: Exception) -> None:
+        super().__init__(_without_id(virtual, err), with_ids=str(err))
         self.effect = effect
+
+
+def _without_id(virtual: "Virtual", err: Exception) -> str:
+    """What virtual raised, without the id that such a text starts with."""
+    return str(err).removeprefix(f"Virtual {virtual.id}: ")
+
+
+def _runs_nothing(virtual: "Virtual") -> Conflict:
+    return Conflict(
+        f'"{virtual.name}" has no active effect',
+        with_ids=f"Virtual {virtual.id} has no active effect",
+    )
 
 
 def _flash(params: OneshotParams) -> Flash:
@@ -287,8 +310,11 @@ class Virtual:
     _active_effect = None
     _transition_effect = None
 
-    _min_time = time.get_clock_info("perf_counter").resolution
     _last_render_error = float("-inf")
+    # Its frames on the drawing thread, made at the first activate.
+    _frames: Drawn | None = None
+    # Frames in a row that raised (_frame_failed).
+    _failed_frames = 0
 
     def _checked_frequency_range(self, config: VirtualConfig) -> VirtualConfig:
         """Set frequency_range from config, repaired (see repaired_frequency);
@@ -1132,88 +1158,118 @@ class Virtual:
     def active_effect(self):
         return self._active_effect
 
-    def thread_function(self):
-        while True:
-            if not self._active:
-                break
-            start_time = time.perf_counter()
+    def draw_frame(self) -> float | None:
+        """Draw one frame and send it: Drawn.draw, on the drawing thread
+        (ledfx/drawing.py). Returns the seconds until the next frame is due,
+        or None once the virtual is no longer active.
 
-            # An exception here would end the thread and freeze the virtual
-            # while it still reports active; log it (rate-limited) and carry on.
-            try:
-                # we need to lock before we test, or we could deactivate
-                # between test and execution
-                with self.lock:
-                    if (
-                        self._active_effect
-                        and self._active_effect.is_active
-                        and hasattr(self._active_effect, "pixels")
-                    ):
-                        # self.assembled_frame = await self._ledfx.loop.run_in_executor(
-                        #     self._ledfx.thread_executor, self.assemble_frame
-                        # )
-                        self._take_up_followed_color()
-                        self.assembled_frame = self.assemble_frame()
-                        if self.assembled_frame is not None and not self._paused:
-                            wash = self._dmx_wash
-                            # DMX wash takeover (fixture mode) wins over everything:
-                            # replace the frame with a solid colour × dimmer.
-                            if wash is not None:
-                                self.assembled_frame = np.tile(
-                                    wash, (len(self.assembled_frame), 1)
-                                )
-                            # Apply color override as a gel/tint keeping the effect's animation.
-                            elif self._color_override_lut is not None:
-                                # Gradient override: map each pixel's hue to the gradient LUT,
-                                # preserving the effect's per-pixel brightness (animation).
-                                self.assembled_frame = _apply_gradient_override(
-                                    self.assembled_frame,
-                                    self._color_override_lut,
-                                    self._GRADIENT_LUT_SIZE,
-                                )
-                            elif self._color_override_frame is not None:
-                                # Solid colour override: tint by per-pixel luminance so the
-                                # effect's brightness pattern (beats, pulses) is preserved.
-                                luminance = (
-                                    np.max(self.assembled_frame, axis=1, keepdims=True)
-                                    / 255.0
-                                )
-                                self.assembled_frame = (
-                                    self._color_override_frame * luminance
-                                )
-                            if not self._config.preview_only:
-                                # self._ledfx.thread_executor.submit(self.flush)
-                                # await self._ledfx.loop.run_in_executor(
-                                #     self._ledfx.thread_executor, self.flush
-                                # )
-                                self.flush()
+        Never waits for self.lock: while the loop holds it (a new effect, new
+        segments), the frame is tried again LOCK_RETRY_S later."""
+        if not self._active:
+            return None
+        start_time = time.perf_counter()
+        if not self.lock.acquire(blocking=False):
+            return LOCK_RETRY_S
+        try:
+            if self._has_something_to_draw():
+                self._take_up_followed_color()
+                self.assembled_frame = self.assemble_frame()
+                if self.assembled_frame is not None and not self._paused:
+                    wash = self._dmx_wash
+                    # DMX wash takeover (fixture mode) wins over everything:
+                    # replace the frame with a solid colour × dimmer.
+                    if wash is not None:
+                        self.assembled_frame = np.tile(
+                            wash, (len(self.assembled_frame), 1)
+                        )
+                    # Apply color override as a gel/tint keeping the effect's animation.
+                    elif self._color_override_lut is not None:
+                        # Gradient override: map each pixel's hue to the gradient LUT,
+                        # preserving the effect's per-pixel brightness (animation).
+                        self.assembled_frame = _apply_gradient_override(
+                            self.assembled_frame,
+                            self._color_override_lut,
+                            self._GRADIENT_LUT_SIZE,
+                        )
+                    elif self._color_override_frame is not None:
+                        # Solid colour override: tint by per-pixel luminance so the
+                        # effect's brightness pattern (beats, pulses) is preserved.
+                        luminance = (
+                            np.max(self.assembled_frame, axis=1, keepdims=True) / 255.0
+                        )
+                        self.assembled_frame = self._color_override_frame * luminance
+                    if not self._config.preview_only:
+                        self.flush()
 
-                            self._fire_update_event()
-            except Exception:
-                if start_time - self._last_render_error >= 5:
-                    self._last_render_error = start_time
-                    _LOGGER.exception("Virtual %s: frame render failed", self.log_name)
+                    self._fire_update_event()
+                self._frame_worked()
+        except Exception:  # noqa: BLE001 - logged by _frame_failed
+            # A failing frame must not freeze the light: logged, and after a
+            # few the light goes dark until a frame works again.
+            self._frame_failed(start_time)
+        finally:
+            self.lock.release()
 
-            # adjust for the frame assemble time, min allowed sleep 1 ms
-            # this will be more frame accurate on high res sleep systems
-            run_time = time.perf_counter() - start_time
-            sleep_time = max(0.001, fps_to_sleep_interval(self.refresh_rate) - run_time)
-            time.sleep(sleep_time)
+        # adjust for the frame assemble time, min allowed sleep 1 ms
+        run_time = time.perf_counter() - start_time
+        return max(0.001, fps_to_sleep_interval(self.refresh_rate) - run_time)
 
-            # use an aggressive check for did we sleep against expected min clk
-            # for all high res scenarios this will be passive
-            # for unexpected high res sleep on windows scenarios it will adapt
-            pass_time = time.perf_counter() - start_time
-            if pass_time < (self._min_time / 2):
-                time.sleep(max(0.001, self._min_time - pass_time))
+    def _has_something_to_draw(self) -> bool:
+        """Whether a frame can be drawn now. The caller holds self.lock."""
+        effect = self._active_effect
+        return bool(effect and effect.is_active and hasattr(effect, "pixels"))
+
+    def _frame_failed(self, start_time: float) -> None:
+        """A frame raised. Logged at most every 5 s. From
+        FAILED_FRAMES_BEFORE_DARK in a row on, each sends black: some lights
+        go back to a picture of their own when no frame comes. The caller
+        holds self.lock."""
+        if start_time - self._last_render_error >= 5:
+            self._last_render_error = start_time
+            _LOGGER.exception("Virtual %s: frame render failed", self.log_name)
+        self._failed_frames += 1
+        if self._failed_frames < FAILED_FRAMES_BEFORE_DARK:
+            return
+        if self._failed_frames == FAILED_FRAMES_BEFORE_DARK:
+            _LOGGER.warning(
+                "Virtual %s: its effect failed %d frames in a row; the light is "
+                "dark until a frame works again",
+                self.log_name,
+                FAILED_FRAMES_BEFORE_DARK,
+            )
+        if self._paused:
+            return
+        try:
+            black = np.zeros((self.effective_pixel_count, 3))
+            if not self._config.preview_only:
+                self.flush(black)
+            self._fire_update_event(black)
+        except Exception:
+            _LOGGER.debug(
+                "Virtual %s: could not send black", self.log_name, exc_info=True
+            )
+
+    def _frame_worked(self) -> None:
+        """A frame went through: a light that was dark for failing frames
+        says it draws again. The caller holds self.lock."""
+        if self._failed_frames >= FAILED_FRAMES_BEFORE_DARK:
+            _LOGGER.warning("Virtual %s: its effect draws again", self.log_name)
+        self._failed_frames = 0
+
+    def _draw_effect(self) -> NDArray[np.floating] | None:
+        """The active effect's next pixels, which the frame starts from. The
+        caller holds self.lock."""
+        effect = self._active_effect
+        if effect is None:
+            return None
+        effect._render()
+        return effect.get_pixels()
 
     def assemble_frame(self):
         """
         Assembles the frame to be flushed.
         """
-        # Get and process active effect frame
-        self._active_effect._render()
-        frame = self._active_effect.get_pixels()
+        frame = self._draw_effect()
         if frame is not None:
             frame[frame > 255] = 255
             frame[frame < 0] = 0
@@ -1281,8 +1337,7 @@ class Virtual:
         """LedFx is stopping: refuse every effect and activation from now on.
 
         The loop still runs for seconds after the lights have gone dark. An
-        effect started then would light them again, and the process would wait
-        for its render thread for ever."""
+        effect started then would light them again."""
         assert_loop_thread(self._ledfx.loop)
         self._retired = True
 
@@ -1309,9 +1364,6 @@ class Virtual:
                 f"Virtual {self.id}: Cannot activate, no configured effect"
             )
 
-        if hasattr(self, "_thread"):
-            self._thread.join()
-
         if not self._active:
             self._active = True
             try:
@@ -1320,29 +1372,28 @@ class Virtual:
                 _LOGGER.error("%s", e)
             self._os_active = False
 
-        # self.thread_function()
-
-        self._thread = threading.Thread(
-            name=f"Virtual: {self.id}", target=self.thread_function
-        )
-        self._thread.start()
+        # Drawn on the drawing thread from now on. A frame from before that
+        # still hangs is drawn to its end first.
+        if self._frames is None:
+            self._frames = Drawn(f"Virtual {self.log_name}", self.draw_frame)
+        self._ledfx.drawing.add(self._frames)
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
-        # self._task = self._ledfx.loop.create_task(self.thread_function())
-        # self._task.add_done_callback(lambda task: task.result())
 
     def deactivate(self):
         assert_loop_thread(self._ledfx.loop)
         self._active = False
         self._os_active = False
-        if hasattr(self, "_thread"):
-            self._thread.join(timeout=RENDER_THREAD_STOP_SECONDS)
-            if self._thread.is_alive():
-                _LOGGER.warning(
-                    "Virtual %s: render thread did not stop within %.1f s; "
-                    "deactivating without it",
-                    self.log_name,
-                    RENDER_THREAD_STOP_SECONDS,
-                )
+        # Waits for a frame that is drawn at this moment, not for the time
+        # between two frames.
+        if self._frames is not None and not self._ledfx.drawing.remove(
+            self._frames, FRAME_STOP_SECONDS
+        ):
+            _LOGGER.warning(
+                "Virtual %s: its frame did not end within %.1f s; "
+                "deactivating without it",
+                self.log_name,
+                FRAME_STOP_SECONDS,
+            )
         self.deactivate_segments()
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
 
@@ -2087,7 +2138,7 @@ class VirtualManager:
 
     @staticmethod
     def _blank_for_shutdown(virtual: Virtual) -> None:
-        """Send one virtual's last, black frame and stop its render thread."""
+        """Send one virtual's last, black frame and stop drawing it."""
         # A flash or a calibration pattern would be applied over the black
         # frame, and nothing is sent after it.
         with virtual.lock:
@@ -2102,7 +2153,7 @@ class VirtualManager:
                 exc_info=True,
             )
             if virtual.active:
-                # Its render thread is not a daemon: stop it anyway.
+                # Its frames would light it again: stop them anyway.
                 virtual.deactivate()
 
     def create_from_config(
@@ -2205,14 +2256,7 @@ class VirtualManager:
         """Creates a virtual"""
         assert_loop_thread(self._ledfx.loop)
 
-        # Find the first valid id based on what is already in the registry;
-        # a suffixed id stays within MAX_ID_LENGTH, so it can be addressed.
-        dupe_id = str(id)
-        dupe_index = 1
-        while id in self._virtuals:
-            suffix = f"-{dupe_index}"
-            id = f"{dupe_id[: MAX_ID_LENGTH - len(suffix)]}{suffix}"
-            dupe_index = dupe_index + 1
+        id = self._free_id(str(id))
 
         # Create the new virtual and validate the schema.
         _config = kwargs.pop("config", None)
@@ -2364,15 +2408,10 @@ class VirtualManager:
         ensure_writable(self._ledfx)
         self._check_config(config, None)
         self._check_segments(segments)
-        virtual_id = generate_id(config.name)[:MAX_ID_LENGTH]
-        if virtual_id in RESERVED_IDS:
-            raise Invalid(
-                f"The id '{virtual_id}' is reserved; give the virtual another name",
-                loc=("body", "config", "name"),
-            )
+        wanted_id = self._id_from_name(config.name)
         self.check_name(config.name)
         virtual = self.create(
-            id=virtual_id,
+            id=wanted_id,
             config=config,
             is_device=False,
             ledfx=self._ledfx,
@@ -2395,6 +2434,61 @@ class VirtualManager:
             VirtualConfigUpdateEvent(virtual.id, virtual.config)
         )
         return virtual
+
+    def duplicate(self, virtual_id: VirtualIdStr, name: str) -> Virtual:
+        """Make a copy of a virtual, called name, and store it: with its
+        settings, its segments (also those on a device that is missing), its
+        stored effect, and the settings it remembers for other effects.
+
+        The copy is off, so what runs on those pixels runs on. It is a virtual
+        of the user's: it does not go with a device, as the original may. It is
+        in no scene and no venue, and its DMX input is not paused.
+
+        Raises NotFound, Invalid (loc body.name) when the name is blank or
+        gives a reserved id, and Conflict (loc body.name) when it is taken
+        (check_name). Nothing is created then."""
+        assert_loop_thread(self._ledfx.loop)
+        ensure_writable(self._ledfx)
+        original = self.get_or_raise(virtual_id)
+        wanted_id = self._id_from_name(name, loc=NAME_IN_BODY)
+        self.check_name(name, loc=NAME_IN_BODY)
+        stored = original.entry
+        assert stored is not None
+        entry = VirtualEntry(
+            id=self._free_id(wanted_id),
+            config=replace_model(stored.config, name=name),
+            segments=stored.segments,
+            active=False,
+            effect=stored.effect,
+            effects=stored.effects,
+            last_effect=stored.last_effect,
+        ).model_copy(deep=True)
+        self._ledfx.config_store.add_virtual(entry)
+        self.create_from_config([entry], pause_all=self._paused)
+        return self.get_or_raise(VirtualIdStr(entry.id))
+
+    def _id_from_name(
+        self, name: str, *, loc: tuple[str | int, ...] = NAME_IN_CONFIG
+    ) -> str:
+        """The id a new virtual called name wants. Invalid when it is reserved."""
+        wanted_id = generate_id(name)[:MAX_ID_LENGTH]
+        if wanted_id in RESERVED_IDS:
+            raise Invalid(
+                f"The id '{wanted_id}' is reserved; give the virtual another name",
+                loc=loc,
+            )
+        return wanted_id
+
+    def _free_id(self, wanted_id: str) -> str:
+        """wanted_id, with a number after it if a virtual has it. It stays
+        within MAX_ID_LENGTH, so it can be addressed."""
+        free_id = wanted_id
+        number = 1
+        while free_id in self._virtuals:
+            suffix = f"-{number}"
+            free_id = f"{wanted_id[: MAX_ID_LENGTH - len(suffix)]}{suffix}"
+            number += 1
+        return free_id
 
     def add_missing_own_virtuals(self) -> None:
         """Give each device that has no own virtual one, as an add does, with
@@ -3027,10 +3121,12 @@ class VirtualManager:
                     virtual_to_shrink.shrink()
                 except ValueError as err:
                     self._put_segments_back(shrunk)
+                    virtual = virtual_to_shrink.virtual
+                    refused = f"refused its remaining segments: {err}"
                     raise Conflict(
-                        f"Device {device_id} cannot be removed: virtual "
-                        f"{virtual_to_shrink.virtual.id} refused its remaining "
-                        f"segments: {err}"
+                        f'The device cannot be removed: "{virtual.name}" {refused}',
+                        with_ids=f"Device {device_id} cannot be removed: virtual "
+                        f"{virtual.id} {refused}",
                     ) from err
                 except Exception:
                     self._put_segments_back(shrunk)
@@ -3168,20 +3264,31 @@ class VirtualManager:
                 ResourceChangedEvent(Resource.VIRTUAL, entry.id)
             )
 
-    def check_name(self, name: str, renamed: Virtual | None = None) -> None:
-        """Conflict (loc body.config.name) when another virtual, or a device
+    def check_name(
+        self,
+        name: str,
+        renamed: Virtual | None = None,
+        *,
+        loc: tuple[str | int, ...] = NAME_IN_CONFIG,
+    ) -> None:
+        """Conflict (at loc) when another virtual, or a device
         other than the virtual's own, is called name, ignoring case and
         surrounding spaces: a device holds its name even once its own
         virtual is renamed. renamed is the virtual being renamed, or None
         for a new one: it may keep its name or change its case, even when a
         config stored before names were unique gives another the same."""
         if renamed is None:
-            ensure_unique_name("virtual", name, self._names())
-            ensure_unique_name("device", name, self._device_names())
+            ensure_unique_name("virtual", name, self._names(), loc=loc)
+            ensure_unique_name("device", name, self._device_names(), loc=loc)
         elif not keeps_its_name(renamed.name, name):
-            ensure_unique_name("virtual", name, self._names(), exclude_id=renamed.id)
             ensure_unique_name(
-                "device", name, self._device_names(leaving_out=renamed.is_device)
+                "virtual", name, self._names(), exclude_id=renamed.id, loc=loc
+            )
+            ensure_unique_name(
+                "device",
+                name,
+                self._device_names(leaving_out=renamed.is_device),
+                loc=loc,
             )
 
     def check_name_for_device(self, name: str, own_virtual: Virtual | None) -> None:
@@ -3383,7 +3490,7 @@ class VirtualManager:
         except (ValueError, RuntimeError) as err:  # the virtual cannot run
             if effect is not None:
                 self._discard_refused(virtual, effect)
-            raise Conflict(str(err)) from err
+            raise Conflict(_without_id(virtual, err), with_ids=str(err)) from err
         if effect is not None:
             virtual.update_effect_config(effect)
         entry = virtual.entry
@@ -3438,7 +3545,10 @@ class VirtualManager:
         if config is not None:
             self._check_effect_config(type_id, config)
         if fallback is not None and virtual.streaming:
-            raise Conflict(f"Virtual {virtual_id} is being streamed to")
+            raise Conflict(
+                f'"{virtual.name}" is being streamed to',
+                with_ids=f"Virtual {virtual_id} is being streamed to",
+            )
         if config is None:
             config = self._stored_config(virtual, type_id)
         effect = self._create_effect(type_id, config)
@@ -3483,7 +3593,7 @@ class VirtualManager:
                     self.check_and_deactivate_devices()
         except (ValueError, RuntimeError) as err:
             self._discard_refused(virtual, effect)
-            raise EffectRejected(effect, str(err)) from err
+            raise EffectRejected(effect, virtual, err) from err
         effect.runs_unstored = previous.runs_unstored
         return effect
 
@@ -3775,7 +3885,7 @@ class VirtualManager:
                 )
         except (ValueError, RuntimeError) as err:
             self._discard_refused(virtual, effect)
-            raise EffectRejected(effect, str(err)) from err
+            raise EffectRejected(effect, virtual, err) from err
         if fallback is not None:
             self._temporary_effects.start(
                 virtual,
@@ -3844,9 +3954,9 @@ class VirtualManager:
         of_type when one of another type runs."""
         effect = virtual.active_effect
         if not effect or isinstance(effect, DummyEffect):
-            raise Conflict(f"Virtual {virtual.id} has no active effect")
+            raise _runs_nothing(virtual)
         if of_type is not None and effect.type != of_type:
-            raise Conflict(f"Virtual {virtual.id} runs {effect.type}, not {of_type}")
+            raise Conflict(f'"{virtual.name}" runs {effect.type}, not {of_type}')
         return effect
 
     # ---- bulk actions and tools --------------------------------------------
@@ -3992,10 +4102,14 @@ class VirtualManager:
             return
         virtual = self.get_or_raise(virtual_id)
         if not virtual.active:
-            raise Conflict(f"Virtual {virtual_id} is not active")
-        if virtual.add_oneshot(_flash(params)) is False:
             raise Conflict(
-                f"Virtual {virtual_id} already runs {MAX_ONESHOTS_PER_VIRTUAL} flashes"
+                f'"{virtual.name}" is not active',
+                with_ids=f"Virtual {virtual_id} is not active",
+            )
+        if virtual.add_oneshot(_flash(params)) is False:
+            runs = f"already runs {MAX_ONESHOTS_PER_VIRTUAL} flashes"
+            raise Conflict(
+                f'"{virtual.name}" {runs}', with_ids=f"Virtual {virtual_id} {runs}"
             )
 
     def clear_oneshots(self, virtual_id: VirtualIdStr | None) -> bool:
@@ -4064,10 +4178,11 @@ class VirtualManager:
         once."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
-        source = self.get_or_raise(virtual_id).active_effect
+        virtual = self.get_or_raise(virtual_id)
+        source = virtual.active_effect
         self.ensure_known(targets)
         if source is None or isinstance(source, DummyEffect):
-            raise Conflict(f"Virtual {virtual_id} has no active effect")
+            raise _runs_nothing(virtual)
         not_set: dict[str, str] = {}
         target_ids = list(dict.fromkeys(targets))  # a repeated target once
         for target_id in target_ids:

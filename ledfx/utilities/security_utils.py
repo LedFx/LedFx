@@ -20,7 +20,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Iterator
 from contextlib import contextmanager
-from functools import partial
+from functools import cache, partial
 from time import monotonic
 
 from PIL import Image
@@ -718,6 +718,17 @@ class _ValidatedHTTPConnection(http.client.HTTPConnection):
         )
 
 
+@cache
+def tls_context() -> ssl.SSLContext:
+    """For every download, with the certificates that the system trusts. They are
+    loaded once, because nothing can interrupt that when a download's time is up.
+    A certificate that the system gets later counts after a restart."""
+    context = ssl.create_default_context()
+    context.set_alpn_protocols(["http/1.1"])  # as http.client's own context
+    context.sslsocket_class = _DeadlineTLSSocket
+    return context
+
+
 class _ValidatedHTTPSConnection(http.client.HTTPSConnection):
     # TLS SNI and certificate checks still use the hostname (self.host).
     def __init__(
@@ -728,19 +739,15 @@ class _ValidatedHTTPSConnection(http.client.HTTPSConnection):
         source_address: tuple[str, int] | None = None,
         blocksize: int = 8192,
         *,
-        context: ssl.SSLContext | None = None,
         allow_private: bool = False,
         deadline: _Deadline | None = None,
     ) -> None:
-        if deadline is not None:
-            context = context or ssl.create_default_context()
-            context.sslsocket_class = _DeadlineTLSSocket
         super().__init__(
             host,
             port,
             timeout=timeout,
             source_address=source_address,
-            context=context,
+            context=tls_context(),
             blocksize=blocksize,
         )
         self._create_connection = partial(
@@ -772,7 +779,11 @@ class _ValidatedHTTPHandler(urllib.request.HTTPHandler):
         )
 
 
-class _ValidatedHTTPSHandler(urllib.request.HTTPSHandler):
+# Not an HTTPSHandler: since Python 3.12 that loads the certificates when it is made,
+# which is for every download, over plain http too.
+class _ValidatedHTTPSHandler(urllib.request.AbstractHTTPHandler):
+    https_request = urllib.request.AbstractHTTPHandler.do_request_
+
     def __init__(self, allow_private: bool, deadline: _Deadline | None) -> None:
         super().__init__()
         self._allow_private = allow_private
@@ -786,7 +797,6 @@ class _ValidatedHTTPSHandler(urllib.request.HTTPSHandler):
                 deadline=self._deadline,
             ),
             req,
-            context=self._context,
         )
 
 
@@ -824,7 +834,12 @@ def safe_urlopen_within(
     allow_private: bool = False,
 ) -> Iterator[http.client.HTTPResponse]:
     """safe_urlopen for a response that must be read within seconds in all,
-    however slowly the server sends. TimeoutError when it is not."""
+    however slowly the server sends. TimeoutError when it is not.
+
+    Two steps are not under the limit, for nothing can interrupt them: the look-up
+    of the address, for which the system can wait for a DNS server for ten seconds
+    and more, and loading the certificates, once, for the first download over https.
+    The time they take counts, so the download ends after them when none is left."""
     # Each read waits for the time that is left, so the socket's own timeout means
     # the same, even if the clock, which is coarse on Windows, shows time left.
     deadline = _Deadline(seconds)

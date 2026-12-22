@@ -121,6 +121,16 @@ def test_the_modulation_is_as_fast_at_any_frame_rate(
     assert effect._counter == pytest.approx(in_a_second)
 
 
+def test_the_sine_goes_on_from_its_end(wait: Callable[[float], None]) -> None:
+    effect = running(
+        ScanAudioEffect, full_grad=True, modulate=True, modulation_effect="sine"
+    )
+    effect._counter = 2 * np.pi - 0.001
+    wait(1 / USUAL_FRAME_RATE)
+    effect._render()
+    assert effect._counter == pytest.approx(0.1 * 0.5 / np.pi - 0.001)
+
+
 @pytest.mark.parametrize("frame_rate", FRAME_RATES)
 def test_the_modulation_of_a_time_based_effect_keeps_to_its_own_steps(
     frame_rate: float,

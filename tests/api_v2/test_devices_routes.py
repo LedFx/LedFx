@@ -966,7 +966,7 @@ async def test_a_ping_ends_within_five_seconds(
 @pytest.mark.parametrize(
     ("device_id", "status", "suffix", "detail"),
     [
-        (DESK, 409, "conflict", f"Device {DESK} has no IP address"),
+        (DESK, 409, "conflict", '"Desk" has no IP address'),
         (ATTIC, 503, "unavailable", "gone.invalid did not resolve"),
         (GARAGE, 503, "unavailable", "Ping is not available"),
     ],
@@ -1010,7 +1010,7 @@ async def test_a_device_that_did_not_load_can_not_be_used(
 ) -> None:
     resp = await v2_client.request(method, f"{D}/{GONE}{path}", json={"config": {}})
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == f"Device {GONE} could not be loaded"
+    assert problem["detail"] == "The device could not be loaded"
 
 
 @pytest.mark.parametrize(

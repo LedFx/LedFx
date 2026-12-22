@@ -5,7 +5,7 @@ from collections.abc import Iterator
 
 from pydantic import Field
 
-from ledfx.configuration.fields import X_LEGACY, X_OMIT_DEFAULT, X_REQUIRED
+from ledfx.configuration.fields import X_LEGACY, X_OMIT_DEFAULT, X_REQUIRED, X_V2
 from ledfx.configuration.models import LedFxModel, MelbankConfig, omits_default
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.schema import strip_backend_keys
@@ -87,6 +87,13 @@ def test_forward_reference_does_not_break_class_definition() -> None:
     _EarlyRef.model_rebuild()
     assert _EarlyRef().model_dump() == {"child": None}
     assert _EarlyRef(note="n").model_dump() == {"note": "n", "child": None}
+
+
+def test_what_only_v2_says_takes_the_place_of_what_v1_says() -> None:
+    marked = {"title": "Topic", "description": "v1", X_V2: {"description": "v2"}}
+    schema = {"properties": {"topic": {"anyOf": [marked]}}}
+    shown = {"title": "Topic", "description": "v2"}
+    assert strip_backend_keys(schema) == {"properties": {"topic": {"anyOf": [shown]}}}
 
 
 def test_strip_backend_keys_removes_backend_markers_at_any_depth() -> None:

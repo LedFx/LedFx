@@ -33,7 +33,7 @@ class FadeEffect(TemporalEffect, GradientEffect):
         pass
 
     def effect_loop(self):
-        self.idx += 0.0015
+        self.idx += 0.0015 * self.steps_passed
         if self.idx > 1:
             self.idx = 1
             self.forward = not self.forward

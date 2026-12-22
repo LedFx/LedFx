@@ -51,6 +51,7 @@ BIRD = VirtualIdStr("dj bird")
 # change and its save must happen with no await in between.
 MUTATORS: tuple[str, ...] = (
     "add",
+    "duplicate",
     "set_segments",
     "set_config",
     "set_active",

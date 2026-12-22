@@ -35,9 +35,10 @@ Virtuals:
 
 | Method and path | What it does |
 |---|---|
-| `GET /virtuals`, `GET /virtuals/{virtual_id}` | List virtuals, or read one: settings, segments, state and the running effect |
+| `GET /virtuals`, `GET /virtuals/{virtual_id}` | List virtuals, or read one: settings, segments, state, the running effect, and the preset it matches (`matching_preset_id`) |
 | `POST /virtuals` | Create a virtual (`{"config": {"name": "Küche"}}`); the id comes from the name (`k-che`) and is in the `Location` header |
 | `PATCH /virtuals/{virtual_id}` | Change only what you send: `config` settings, `segments`, `active`, `dmx_paused` |
+| `POST /virtuals/{virtual_id}/duplicate` | Make a copy, off, under a new name (`{"name": "Shelf 2"}`) |
 | `DELETE /virtuals/{virtual_id}` | Delete a virtual |
 | `GET`, `PUT`, `PATCH`, `DELETE /virtuals/{virtual_id}/effect` | Read, start (`{"type": "rainbow", "config": {…}}`), adjust (`{"config": {"speed": 2}}`; with `"type": "rainbow"` a 409 if another effect runs) or clear the effect |
 | `POST /virtuals/{virtual_id}/effect/randomize`, `…/effect/reset` | Random or default settings for the running effect |
@@ -77,7 +78,7 @@ Presets:
 |---|---|
 | `GET /effects/{effect_type}/presets`, `GET …/presets/{preset_id}` | List the presets of an effect type, or read one: the built-in ones (`"builtin": true`), then the user's |
 | `POST /effects/{effect_type}/presets` | Create a preset (`{"name": "Slow", "config": {"speed": 0.5}}`) |
-| `PATCH …/presets/{preset_id}` | Change only what you send of a preset of the user's: `name` (`{"name": "Calm"}`), `config` settings. Its id and its place in the list stay |
+| `PATCH …/presets/{preset_id}` | Change only what you send of a preset of the user's: `name` (`{"name": "Calm"}`), `config` settings. Its id stays |
 | `DELETE …/presets/{preset_id}` | Delete a preset of the user's |
 | `GET /virtuals/{virtual_id}/presets` | List the presets of the effect a virtual runs, each with `active` |
 | `POST /virtuals/{virtual_id}/apply-preset` | Start an effect with a preset's settings (`{"type": "rainbow", "preset_id": "cascade"}`) |
@@ -164,6 +165,10 @@ Discovery and jobs:
 | Method and path | What it does |
 |---|---|
 | `POST /discovery/wled` | Start a search for WLEDs; answers 202 with a job |
+| `POST /discovery/lifx` | The same for LIFX devices |
+| `POST /discovery/launchpad` | The same for a Launchpad attached to LedFx's machine |
+| `POST /discovery/openrgb` | The same for the devices of an OpenRGB server, whose `ip_address` and `port` you can give |
+| `POST /discovery/sendspin` | Start a search for Sendspin servers |
 | `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far |
 
 LedFx itself:
@@ -270,11 +275,14 @@ Settings schemas, for making forms:
 
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
   shows them. It is the schema v1 has at `/api/schemas`, but for the audio input,
-  which has `audio_device_id` in place of `audio_device`, and a clearer
-  `description` of a few settings. What `x-ledfx-enum-source`, `readOnly` and
-  the frame rate `examples` mean is the same too. `writeOnly` marks a secret,
-  such as a password: `secrets_set` on the device or integration says whether it
-  has a value.
+  which has `audio_device_id` in place of `audio_device`, a clearer
+  `description` of a few settings, and MQTT's `topic`. What
+  `x-ledfx-enum-source`, `readOnly` and the frame rate `examples` mean is the same
+  too. `writeOnly` marks a secret, such as a password: `secrets_set` on the device
+  or integration says whether it has a value.
+- MQTT's `topic` is required, and has no default. Its `examples` has a topic for a
+  form to start with. Two LedFx on one broker need two topics: with the same one,
+  each overwrites what the other publishes.
 - A setting with `x-ledfx-picture` takes a picture: a `src` from `GET /assets`, or
   an http(s) URL. Empty means none.
 - `x-ledfx-required-when` on a setting names another setting and a value: while
@@ -290,6 +298,13 @@ Settings schemas, for making forms:
   effect doesn't have.
 - For LedFx's own config, `changeable` names the settings that `PATCH /config`
   takes. For a device or integration, `secret` names its passwords and tokens.
+- An integration's `name` is what people call it (v1 has `Home Assistant MQTT`
+  where v2 has `Home Assistant`), and its `summary` says in one sentence what they
+  get from it. `can_add` is false for a type that does nothing until a client does
+  its part, so a client that doesn't should not offer it. The `summary` gives the
+  reason.
+- A device type's `discoverable` is true when LedFx can search for such devices,
+  with `POST /discovery/{type}`.
 - An effect's `uses_rows` is true when it draws on the virtual's rows, so is made
   for a matrix. The `category` doesn't say that.
 - Plugin schemas say `additionalProperties: true`, because a stored config may
@@ -303,6 +318,9 @@ Behaviour worth knowing:
   with the `type` and `config` to create the device with. `device_id` is the
   device LedFx already had there when the search found it, or null; it does not
   change afterwards.
+- Devices can report the same name, and LedFx takes a name once. So the `name`
+  in a `config` is numbered when it is in use, by another one in the `result`
+  too: `Lamp (2)`.
 - A WLED's `config` has its host name, so that a new IP address does not lose
   it. Where LedFx cannot resolve that name, as names ending in `.local` in a
   container, `config` has the WLED's IP address, and LedFx loses the WLED when
@@ -312,6 +330,21 @@ Behaviour worth knowing:
   answered or run out of time (14 seconds in all at most). Its `result` grows
   meanwhile, so a client can show what is there before the search ends. While
   one runs, another `POST` returns the same job.
+- A search for LIFX devices runs for as long as the `lifx_discovery_timeout`
+  setting says (30 seconds by default). It searches by broadcast and by mDNS,
+  and fails only if neither can search the network. `device_id` goes by the
+  serial number, so it is also there for a device whose address has changed.
+- Listing the devices of an OpenRGB server asks one server: send `{}` for the one
+  on LedFx's own machine, at port 6742, or `{"ip_address": "…", "port": 6742}`
+  with one or both for another. Several servers can be asked at once; a `POST`
+  for one that is being asked returns the same job. Devices without LEDs are
+  left out.
+- A search for Sendspin servers listens for 3 seconds, and takes 6 at most. It
+  adds no server: send the `name` and `server_url` of one it found to
+  `POST /sendspin-servers`. `server_id` is the server LedFx already had with
+  that `server_url`, also when LedFx keeps a login or a token in it, or null. A
+  `name` whose id another server has is a 409, so let the user change it.
+  Without Sendspin, the search is a 503.
 - A job's `status` is `running`, `succeeded`, `failed` (its `problem` says
   why) or `cancelled`. The last 100 jobs that finished can be read; older ones
   are a 404, as is every job after a restart.
@@ -322,6 +355,10 @@ Behaviour worth knowing:
   gets a non-JSON body answers 415.
 - `POST /virtuals` takes `segments` beside `config`, so one request makes a
   complete virtual. If any part is refused, no virtual is made.
+- `duplicate` copies a virtual's settings, segments (also those on a device that
+  is gone), stored effect and what it remembers for other effects. The copy is
+  off and changes no light until you switch it on. It is a virtual of its own,
+  also when the original is a device's, and in no scene or venue.
 - `PATCH` is all-or-nothing: if any part is refused, nothing changes. Arrays in
   a `PATCH` replace the stored array wholesale, so send every item complete.
 - v2 never adjusts a value it was sent. A segment must name a known device and
@@ -474,6 +511,7 @@ Behaviour worth knowing:
   `config` of the effect a virtual runs.
 - A preset is `active` when the running effect has all its settings, so several
   can be, or none. `diag` and `advanced` do not count: only the UI uses them.
+  A virtual's `matching_preset_id` is the first of them, or null.
 - Applying a preset with a stored setting that its effect type no longer takes
   is a 409 naming the setting, and nothing starts.
 - An entry of a scene has an `action`: `activate`, `stop` (clear the effect),
@@ -570,8 +608,8 @@ LedFx   {"type": "ok", "id": 1, "fps": null}
 - **A change notice has no values:** read the resource again. `"id": null` means
   all of them, or a resource that exists once. For a `preset` the id is the
   effect type. A scene's and a preset's `active`, and a device's `virtuals` and
-  `active_virtuals`, follow the virtuals, and what a scene shows of a preset
-  follows that preset. They get no notice of their own.
+  `active_virtuals`, follow the virtuals, and what a scene or a virtual shows of
+  a preset follows that preset. They get no notice of their own.
 - **To miss nothing,** subscribe, wait for the `ok`, then read over REST. After
   a reconnect, do that again. While you are connected no notice is lost: those
   that wait for a slow client are merged.
@@ -660,13 +698,6 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
-| `GET /api/find_lifx` | `POST /discovery/lifx`, `POST /devices` |
-| `POST /api/find_lifx` | `POST /discovery/lifx` |
-| `GET /api/find_openrgb` | `POST /discovery/openrgb` |
-| `POST /api/find_openrgb` | `POST /discovery/openrgb` |
-| `GET /api/find_launchpad` | `POST /discovery/launchpad` |
-| `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
-| `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
 | `GET /api/websocket` | `GET /websocket`. Not there yet: The spectrum, messages between clients, and sound and visualiser frames from the browser |
 | `GET /api/log` | `GET /websocket`. Not there yet: The log |
 
@@ -760,6 +791,13 @@ than one call. The options of a call can differ.
 | `POST /api/cache/images/refresh` | `POST /image-cache/refresh` |
 | `GET /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
+| `GET /api/find_lifx` | `POST /discovery/lifx`, `POST /devices` |
+| `POST /api/find_lifx` | `POST /devices` |
+| `GET /api/find_openrgb` | `POST /discovery/openrgb` |
+| `POST /api/find_openrgb` | `POST /discovery/openrgb` |
+| `GET /api/find_launchpad` | `POST /discovery/launchpad` |
+| `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
+| `POST /api/get_nanoleaf_token` | `POST /devices` |
 | `GET /api/info` | `GET /system` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |

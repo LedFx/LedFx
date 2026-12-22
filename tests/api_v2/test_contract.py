@@ -109,6 +109,9 @@ def _request_line(case: "OpenApiCase", base_url: str) -> str:
 def test_v2_contract(case: "OpenApiCase", base_url: str) -> None:
     # A query value that can be repeated can make one too long.
     assume(len(_request_line(case, base_url)) <= LONGEST_REQUEST_LINE)
+    if case.path == "/api/v2/discovery/openrgb" and isinstance(case.body, dict):
+        # The live LedFx would connect to the host that hypothesis made up.
+        case.body.pop("ip_address", None)
     response = case.call(base_url=base_url)
     assume(len(str(response.request.url)) < MAX_URL_LENGTH)
     case.validate_response(response, checks=CHECKS)

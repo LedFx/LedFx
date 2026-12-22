@@ -3,7 +3,7 @@ import json
 import logging
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property
@@ -1650,7 +1650,7 @@ class DeviceManager(RegistryLoader[Device]):
         if device is not None:
             return device
         if self._ledfx.config_store.device_entry(device_id) is not None:
-            raise Conflict(f"Device {device_id} could not be loaded")
+            raise Conflict("The device could not be loaded")
         raise NotFound("Device", device_id)
 
     def not_loaded(self) -> list[DeviceEntry]:
@@ -2067,7 +2067,10 @@ class DeviceManager(RegistryLoader[Device]):
         address, and NotReady when its host does not resolve. Loop only."""
         host = getattr(device.config, "ip_address", None)
         if not host:
-            raise Conflict(f"Device {device.id} has no IP address")
+            raise Conflict(
+                f'"{device.name}" has no IP address',
+                with_ids=f"Device {device.id} has no IP address",
+            )
         try:
             address = await self._context.look_up(host)
         except OutputNotReady as err:
@@ -2111,13 +2114,14 @@ class DeviceManager(RegistryLoader[Device]):
         elif own_virtual is not None:
             self._ledfx.virtuals.check_name(name, renamed=own_virtual)
 
-    def first_free_name(self, name: str) -> str:
+    def first_free_name(self, name: str, also_taken: Iterable[str] = ()) -> str:
         """name, or the first of "name (2)", "name (3)", ... that no device
-        and no virtual has, for a new device named by the device itself
-        (a WLED found by its address), where refusing would lose it."""
-        device_names = list(self.names().values())
+        and no virtual has, nor is in also_taken, for a new device named by
+        the device itself (a WLED found by its address), where refusing would
+        lose it."""
+        device_names = self.names().values()
         virtual_names = [virtual.name for virtual in self._ledfx.virtuals.values()]
-        return first_free_name(name, device_names + virtual_names)
+        return first_free_name(name, [*device_names, *virtual_names, *also_taken])
 
     def names(self) -> dict[str, str]:
         """The name of each device, and of each one being added, by its id."""

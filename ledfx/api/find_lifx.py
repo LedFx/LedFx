@@ -1,32 +1,21 @@
-import asyncio
 import ipaddress
 import logging
-import random
 from json import JSONDecodeError
 
 from aiohttp import web
-from lifx import LifxError, discover_mdns, find_by_ip
-from lifx.network import UdpTransport, create_message, parse_message
-from lifx.protocol import packets
+from lifx import LifxError, find_by_ip
 
 from ledfx.api import RestEndpoint
-from ledfx.names import is_blank
+from ledfx.lifx_discovery import LifxSearch, Method, SeenLifx, lifx_with_serial
 
 _LOGGER = logging.getLogger(__name__)
 
-# Number of broadcast packets to send (handles packet loss on large networks)
-UDP_BROADCAST_COUNT = 3
-# Delay between broadcast packets (seconds)
-UDP_BROADCAST_DELAY = 0.3
-# LIFX UDP port
-LIFX_UDP_PORT = 56700
-
-# Extra seconds a discovery may run past discovery_timeout (device queries
-# and adds after the last reply) before it is cancelled.
-DISCOVERY_GRACE = 5
-
-# Valid discovery methods
-DISCOVERY_METHODS = ("udp", "mdns", "both")
+# The methods a request can ask for. The answer lists what mDNS found first.
+DISCOVERY_METHODS: dict[str, tuple[Method, ...]] = {
+    "udp": ("udp",),
+    "mdns": ("mdns",),
+    "both": ("mdns", "udp"),
+}
 
 # Map lifx-async device types to internal category names
 LIFX_CATEGORY_MAP = {
@@ -51,253 +40,43 @@ class FindLifxEndpoint(RestEndpoint):
 
     ENDPOINT_PATH = "/api/find_lifx"
 
-    def _find_existing_lifx_by_serial(self, serial: str):
-        """Check if a LIFX device already exists by serial number."""
-        for existing in self._ledfx.devices.values():
-            if (
-                existing.type == "lifx"
-                and getattr(existing.config, "serial", None) == serial
-            ):
-                return existing
-        return None
+    async def _describe(self, seen: SeenLifx, auto_add: bool) -> dict[str, str | bool]:
+        """The entry for a found device in the answer. Adds the device first,
+        if auto_add and LedFx does not have it."""
+        device_info: dict[str, str | bool] = {
+            "device_type": "lifx",
+            "category": LIFX_CATEGORY_MAP.get(seen.lifx_class, "light"),
+            "lifx_type": seen.lifx_class,
+            "label": seen.label,
+            "serial": seen.serial,
+            "ip": seen.ip,
+            "added": False,
+        }
+        if auto_add:
+            existing = lifx_with_serial(self._ledfx.devices, seen.serial)
+            if existing is None:
+                device_info["added"] = await self._add(seen)
+            else:
+                device_info["existing_name"] = existing.name
+        device_info["discovery_method"] = seen.method
+        return device_info
 
-    async def _process_discovered_device(self, device, auto_add, seen_serials):
-        """
-        Process a discovered LIFX device and optionally add it.
-
-        Args:
-            device: The lifx-async device object
-            auto_add: Whether to automatically add the device
-            seen_serials: Set of already-seen serial numbers (for deduplication)
-
-        Returns:
-            Device info dict, or None if device was already seen
-        """
-        # Skip if we've already seen this device (for "both" method)
-        if device.serial in seen_serials:
-            await device.close()
-            return None
+    async def _add(self, seen: SeenLifx) -> bool:
+        """Add a found device. False if that failed."""
         try:
-            seen_serials.add(device.serial)
-
-            lifx_class = type(device).__name__
-            category = LIFX_CATEGORY_MAP.get(lifx_class, "light")
-
-            try:
-                label = await device.get_label()
-            except (LifxError, OSError):
-                label = ""
-            if is_blank(label):
-                label = f"LIFX {device.serial[-6:]}"
-
-            device_info = {
-                "device_type": "lifx",
-                "category": category,
-                "lifx_type": lifx_class,
-                "label": label,
-                "serial": device.serial,
-                "ip": device.ip,
-                "added": False,
+            # The label is the bulb's, not the user's choice: a name in use is
+            # numbered rather than refused.
+            device_config = {
+                "name": self._ledfx.devices.first_free_name(seen.label),
+                "ip_address": seen.ip,
+                "serial": seen.serial,
             }
-
-            # Auto-add device if requested
-            if auto_add:
-                existing = self._find_existing_lifx_by_serial(device.serial)
-                if existing:
-                    device_info["added"] = False
-                    device_info["existing_name"] = existing.name
-                    _LOGGER.debug(
-                        "LIFX %s (%s) already exists as %s",
-                        label,
-                        device.serial,
-                        existing.name,
-                    )
-                else:
-                    try:
-                        # The label is the bulb's, not the user's choice: a
-                        # name in use is numbered rather than refused.
-                        device_config = {
-                            "name": self._ledfx.devices.first_free_name(label),
-                            "ip_address": device.ip,
-                            "serial": device.serial,
-                        }
-                        await self._ledfx.devices.add_new_device("lifx", device_config)
-                        device_info["added"] = True
-                        _LOGGER.info(
-                            "LIFX added: %s (%s) at %s",
-                            label,
-                            device.serial,
-                            device.ip,
-                        )
-                    except (LifxError, OSError, ValueError) as e:
-                        _LOGGER.warning("LIFX add failed for %s: %s", label, e)
-
-            _LOGGER.info(
-                "LIFX discovered: %s (%s) at %s -> %s",
-                label,
-                device.serial,
-                device.ip,
-                category,
-            )
-            return device_info
-        finally:
-            # Also on cancellation: the scan deadline can stop us mid-device.
-            await device.close()
-
-    async def _discover_udp(self, timeout, broadcast_address, auto_add, seen_serials):
-        """
-        Discover LIFX devices via UDP broadcast.
-
-        Sends multiple broadcast packets upfront to handle packet loss on large
-        networks, then listens for responses for the full timeout duration.
-        LIFX devices have a response cooldown, so subsequent broadcasts to the
-        same device won't yield additional responses - hence we blast packets
-        at the start rather than spacing them out.
-
-        Args:
-            timeout: Discovery timeout in seconds
-            broadcast_address: UDP broadcast address
-            auto_add: Whether to automatically add devices
-            seen_serials: Set of already-seen serial numbers
-
-        Returns:
-            List of discovered device info dicts
-        """
-        devices = []
-
-        # Generate a random source ID for this discovery session
-        source_id = random.randint(2, 0xFFFFFFFF)
-
-        # Create GetService broadcast packet
-        get_service = packets.Device.GetService()
-        message = create_message(
-            get_service,
-            source=source_id,
-            target=b"\x00\x00\x00\x00\x00\x00\x00\x00",  # Broadcast target
-            res_required=True,
-        )
-
-        try:
-            async with UdpTransport(broadcast=True) as transport:
-                broadcast_addr = (broadcast_address, LIFX_UDP_PORT)
-
-                # Send multiple broadcast packets to handle packet loss
-                for i in range(UDP_BROADCAST_COUNT):
-                    await transport.send(message, broadcast_addr)
-                    _LOGGER.info(
-                        "LIFX UDP broadcast %d/%d sent to %s:%d",
-                        i + 1,
-                        UDP_BROADCAST_COUNT,
-                        broadcast_address,
-                        LIFX_UDP_PORT,
-                    )
-                    if i < UDP_BROADCAST_COUNT - 1:
-                        await asyncio.sleep(UDP_BROADCAST_DELAY)
-
-                # Listen for responses for the full timeout
-                _LOGGER.info(
-                    "LIFX UDP listening for responses (%.0fs timeout)...",
-                    timeout,
-                )
-
-                start_time = asyncio.get_event_loop().time()
-                response_count = 0
-
-                while True:
-                    elapsed = asyncio.get_event_loop().time() - start_time
-                    remaining = timeout - elapsed
-
-                    if remaining <= 0:
-                        break
-
-                    try:
-                        data, addr = await transport.receive(
-                            timeout=min(remaining, 1.0)
-                        )
-                        response_count += 1
-
-                        # Parse the response
-                        header, _ = parse_message(data)
-
-                        # Extract serial from header target field.
-                        # header.target is 8 bytes but LIFX serials are the
-                        # last 6 bytes (12 hex chars), matching device.serial.
-                        serial = header.target[:6].hex()
-
-                        # Skip if already seen
-                        if serial in seen_serials:
-                            continue
-
-                        ip = addr[0]
-
-                        _LOGGER.debug(
-                            "LIFX UDP response from %s (serial=%s)",
-                            ip,
-                            serial,
-                        )
-
-                        # Use find_by_ip to get full device info
-                        try:
-                            device = await find_by_ip(ip=ip)
-                            if device:
-                                device_info = await self._process_discovered_device(
-                                    device, auto_add, seen_serials
-                                )
-                                if device_info:
-                                    device_info["discovery_method"] = "udp"
-                                    devices.append(device_info)
-                        except (LifxError, OSError) as e:
-                            seen_serials.add(serial)
-                            _LOGGER.debug(
-                                "LIFX UDP: couldn't get device info for %s: %s",
-                                ip,
-                                e,
-                            )
-
-                    except LifxError:
-                        # Timeout on receive, continue loop to check overall timeout
-                        pass
-
-                _LOGGER.info(
-                    "LIFX UDP discovery completed: %d responses, %d devices found",
-                    response_count,
-                    len(devices),
-                )
-
-        except (LifxError, OSError) as e:
-            _LOGGER.warning("LIFX UDP discovery error: %s", e)
-
-        return devices
-
-    async def _discover_mdns(self, timeout, auto_add, seen_serials):
-        """
-        Discover LIFX devices via mDNS/DNS-SD.
-
-        Args:
-            timeout: Discovery timeout in seconds
-            auto_add: Whether to automatically add devices
-            seen_serials: Set of already-seen serial numbers
-
-        Returns:
-            List of discovered device info dicts
-        """
-        devices = []
-        try:
-            async for device in discover_mdns(timeout=timeout):
-                device_info = await self._process_discovered_device(
-                    device, auto_add, seen_serials
-                )
-                if device_info:
-                    device_info["discovery_method"] = "mdns"
-                    devices.append(device_info)
-        except TimeoutError:
-            _LOGGER.info(
-                "LIFX mDNS discovery completed (timeout): found %d devices",
-                len(devices),
-            )
-        except (LifxError, OSError) as e:
-            _LOGGER.warning("LIFX mDNS discovery error: %s", e)
-        return devices
+            await self._ledfx.devices.add_new_device("lifx", device_config)
+        except (LifxError, OSError, ValueError) as error:
+            _LOGGER.warning("LIFX add failed for %s: %s", seen.label, error)
+            return False
+        _LOGGER.info("LIFX added: %s (%s) at %s", seen.label, seen.serial, seen.ip)
+        return True
 
     async def get(self, request: web.Request) -> web.Response:
         """
@@ -385,42 +164,13 @@ class FindLifxEndpoint(RestEndpoint):
             auto_add,
         )
 
-        seen_serials: set[str] = set()
-        scans = {}
-        if method in ("mdns", "both"):
-            scans["mDNS"] = asyncio.create_task(
-                self._discover_mdns(discovery_timeout, auto_add, seen_serials)
-            )
-        if method in ("udp", "both"):
-            scans["UDP"] = asyncio.create_task(
-                self._discover_udp(
-                    discovery_timeout, broadcast_address, auto_add, seen_serials
-                )
-            )
+        async def describe(seen: SeenLifx) -> dict[str, str | bool]:
+            return await self._describe(seen, auto_add)
 
-        # Run the scans together, and never for much longer than asked.
-        try:
-            _, overran = await asyncio.wait(
-                scans.values(), timeout=discovery_timeout + DISCOVERY_GRACE
-            )
-        finally:
-            for task in scans.values():
-                task.cancel()  # no-op once finished
-        await asyncio.gather(*overran, return_exceptions=True)
-
-        devices = []
-        for name, task in scans.items():
-            if task in overran:
-                _LOGGER.warning("LIFX %s discovery overran and was stopped", name)
-                continue
-            if (err := task.exception()) is not None:
-                # One failed scan must not discard what the other one found.
-                _LOGGER.error("LIFX %s discovery failed", name, exc_info=err)
-                continue
-            found = task.result()
-            devices.extend(found)
-            _LOGGER.info("LIFX %s discovery found %d devices", name, len(found))
-
+        scans = await LifxSearch(describe).run(
+            DISCOVERY_METHODS[method], discovery_timeout, broadcast_address
+        )
+        devices = [device for scan in scans for device in scan.found]
         return await self.bare_request_success(
             {
                 "method": method,

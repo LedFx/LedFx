@@ -1,0 +1,11 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/sendspin/discover?timeout=0.1",
+      null
+    ],
+    "status": 202,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"101\"}}"
+  }
+]

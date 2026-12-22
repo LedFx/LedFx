@@ -3,14 +3,14 @@
 import asyncio
 import socket
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
-from ipaddress import IPv4Address
+from ipaddress import IPv4Address, IPv6Address
 from types import ModuleType
 from typing import Self
 
 import pytest
-from zeroconf import IPVersion, ServiceStateChange, service_type_name
+from zeroconf import IPVersion, ServiceInfo, ServiceStateChange, service_type_name
 
 
 @dataclass(frozen=True)
@@ -21,8 +21,11 @@ class Advertised:
 
     name: str
     server: str | None
-    address: IPv4Address | None = None
-    second_address: IPv4Address | None = None
+    address: IPv4Address | IPv6Address | None = None
+    second_address: IPv4Address | IPv6Address | None = None
+    port: int | None = None
+    # What its TXT record says.
+    properties: Mapping[str | bytes, str | bytes | None] = field(default_factory=dict)
 
 
 def resolve_only(
@@ -69,7 +72,7 @@ class FakeMdns:
 
         class ServiceBrowser:
             """AsyncServiceBrowser: soon after it starts, it reports that each
-            service appeared, changed and went."""
+            service appeared, changed, went and came back."""
 
             def __init__(
                 self,
@@ -88,6 +91,7 @@ class FakeMdns:
                             ServiceStateChange.Added,
                             ServiceStateChange.Updated,
                             ServiceStateChange.Removed,
+                            ServiceStateChange.Added,
                         ):
                             report = partial(
                                 handler,
@@ -107,27 +111,42 @@ class FakeMdns:
             async def __aexit__(self, *exc_info: object) -> None:
                 await self.async_cancel()
 
-        class ServiceInfo:
+        class AskedService:
             """AsyncServiceInfo: what a service answers when it is asked. It
             takes no name that DNS does not allow."""
 
             def __init__(self, service_type: str, name: str) -> None:
                 service_type_name(name, strict=False)
+                self.name = name
                 self._service = mdns.services[name]
                 self.server: str | None = None
+                self.port: int | None = None
+                self.decoded_properties: dict[str, str | None] = {}
 
             async def async_request(self, zeroconf: Zeroconf, timeout: float) -> bool:
                 assert mdns.open_zeroconfs > 0, "asked after the search was closed"
                 await asyncio.sleep(0)
-                self.server = self._service.server
+                service = self._service
+                self.server = service.server
+                self.port = service.port
+                # As zeroconf reads them from the network.
+                record = ServiceInfo(
+                    "_x._tcp.local.",
+                    "x._x._tcp.local.",
+                    properties=dict(service.properties),
+                )
+                self.decoded_properties = record.decoded_properties
                 return self._service.address is not None
 
-            def parsed_addresses(self, version: IPVersion) -> list[str]:
-                assert version is IPVersion.V4Only
+            def parsed_addresses(self, version: IPVersion = IPVersion.All) -> list[str]:
                 service = self._service
-                addresses = (service.address, service.second_address)
-                return [str(address) for address in addresses if address is not None]
+                return [
+                    str(address)
+                    for address in (service.address, service.second_address)
+                    if address is not None
+                    and (address.version == 4 or version is not IPVersion.V4Only)
+                ]
 
         monkeypatch.setattr(module, "AsyncZeroconf", Zeroconf)
         monkeypatch.setattr(module, "AsyncServiceBrowser", ServiceBrowser)
-        monkeypatch.setattr(module, "AsyncServiceInfo", ServiceInfo)
+        monkeypatch.setattr(module, "AsyncServiceInfo", AskedService)

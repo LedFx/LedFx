@@ -1,7 +1,8 @@
-"""Virtual.deactivate waits for its render thread only so long (#2031).
+"""Virtual.deactivate waits for a frame that is drawn at that moment only so
+long (#2031).
 
-A render thread stuck in a flush (a device that never answers) must not
-hold the loop, and with it shutdown, for ever.
+A frame stuck in a flush (a device that never answers) must not hold the
+loop, and with it shutdown, for ever.
 """
 
 import logging
@@ -21,20 +22,22 @@ from tests.test_utilities.virtuals_core import (
 
 
 class StuckRender:
-    """Stands in for Virtual.thread_function: a frame that never finishes,
+    """Stands in for Virtual.draw_frame: a frame that never finishes,
     as a flush to a device that does not answer, until released."""
 
     def __init__(self) -> None:
+        self.began = threading.Event()
         self.released = threading.Event()
 
     def render(self) -> None:
+        self.began.set()
         self.released.wait(timeout=30)
 
 
 @pytest.fixture
 def stuck_render(monkeypatch: pytest.MonkeyPatch) -> Iterator[StuckRender]:
     stuck = StuckRender()
-    monkeypatch.setattr(Virtual, "thread_function", stuck.render)
+    monkeypatch.setattr(Virtual, "draw_frame", stuck.render)
     yield stuck
     stuck.released.set()
 
@@ -46,7 +49,7 @@ def core(stuck_render: StuckRender) -> Iterator[MagicMock]:
     stop_virtuals(ledfx)
 
 
-def test_deactivate_gives_up_on_a_stuck_render_thread(
+def test_deactivate_gives_up_on_a_stuck_frame(
     core: MagicMock, stuck_render: StuckRender, caplog: pytest.LogCaptureFixture
 ) -> None:
     virtual = add_virtual(
@@ -57,12 +60,13 @@ def test_deactivate_gives_up_on_a_stuck_render_thread(
         effect={"type": "rainbow", "config": {}},
     )
     assert virtual.active
+    assert stuck_render.began.wait(timeout=10)
 
     caller = threading.Thread(target=virtual.deactivate, daemon=True)
     with caplog.at_level(logging.WARNING, logger="ledfx.virtuals"):
         caller.start()
         caller.join(timeout=5)
 
-    assert not caller.is_alive(), "deactivate is still waiting on the render thread"
+    assert not caller.is_alive(), "deactivate is still waiting for the frame"
     assert not virtual.active
-    assert "render thread did not stop" in caplog.text
+    assert "its frame did not end" in caplog.text

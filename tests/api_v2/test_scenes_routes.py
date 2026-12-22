@@ -566,7 +566,7 @@ async def test_activate_says_which_lights_it_could_not_set(v2_client: Client) ->
     not_set = {e["virtual_id"]: e["reason"] for e in (await resp.json())["not_set"]}
     assert not_set.keys() == {"mirror", LOST}
     assert "nosuchtype" in not_set["mirror"]
-    assert "not found" in not_set[LOST]
+    assert not_set[LOST] == "It does not exist any more"
     running = await (await v2_client.get(f"{BIRD}/effect")).json()
     assert running["config"]["speed"] == 0.5
 

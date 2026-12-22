@@ -86,7 +86,7 @@ async def devices_core(
 ) -> AsyncIterator[MagicMock]:
     """Fixture body: a core on the running loop, loaded from config. The outputs
     of the devices in use are open."""
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     monkeypatch.setattr("socket.getaddrinfo", fake_getaddrinfo)
     monkeypatch.setattr("ledfx.utils.WLED._http", http_answered_by(fake_wled_get))
     monkeypatch.setattr("ledfx.devices.async_ping", fake_ping)

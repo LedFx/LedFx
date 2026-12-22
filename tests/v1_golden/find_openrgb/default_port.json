@@ -1,0 +1,43 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/find_openrgb",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"devices\": [{\"name\": \"Keyboard\", \"type\": 5, \"id\": 0, \"leds\": 104}, {\"name\": \"Hub without lights\", \"type\": 19, \"id\": 1, \"leds\": 0}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/find_openrgb",
+      {}
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"devices\": [{\"name\": \"Keyboard\", \"type\": 5, \"id\": 0, \"leds\": 104}, {\"name\": \"Hub without lights\", \"type\": 19, \"id\": 1, \"leds\": 0}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/find_openrgb",
+      {
+        "raw": "not json"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"devices\": [{\"name\": \"Keyboard\", \"type\": 5, \"id\": 0, \"leds\": 104}, {\"name\": \"Hub without lights\", \"type\": 19, \"id\": 1, \"leds\": 0}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/find_openrgb",
+      {
+        "server": "127.0.0.1",
+        "port": "6742"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"devices\": [{\"name\": \"Keyboard\", \"type\": 5, \"id\": 0, \"leds\": 104}, {\"name\": \"Hub without lights\", \"type\": 19, \"id\": 1, \"leds\": 0}]}"
+  }
+]

@@ -204,8 +204,7 @@ async def test_rename_refuses_the_name_of_another(v2_client: Client) -> None:
 
 
 async def test_patch_changes_the_settings_sent(v2_client: Client) -> None:
-    """The id, the name and the place in the list stay; the settings that are
-    not sent keep their values."""
+    """The id and the name stay, and so do the settings that are not sent."""
     resp = await v2_client.patch(f"{P}/{SLOW}", json={"config": {"brightness": 0.5}})
 
     assert resp.status == 200, await resp.text()
@@ -216,10 +215,27 @@ async def test_patch_changes_the_settings_sent(v2_client: Client) -> None:
     assert _stored(v2_client)[SLOW] == Preset(
         name="Slow", config={"speed": 0.5, "brightness": 0.5}
     )
-    assert [p["id"] for p in await _list(v2_client) if not p["builtin"]] == [
-        SLOW,
-        FAST,
-    ]
+
+
+async def test_a_stored_setting_of_the_wrong_type_has_to_be_replaced(
+    v2_client: Client,
+) -> None:
+    """LedFx does not check the settings of the presets in config.json. A change
+    of another setting would leave a preset that no virtual can start."""
+    broken = Preset(name="Slow", config={"speed": "quick"})
+    _stored(v2_client)[SLOW] = broken
+
+    resp = await v2_client.patch(f"{P}/{SLOW}", json={"config": {"brightness": 0.5}})
+    problem = await expect_problem(resp, 409, "conflict")
+    assert "speed" in problem["detail"]
+    assert _stored(v2_client)[SLOW] == broken
+
+    await _apply(v2_client, "rainbow", FAST)
+    every_setting = (await (await v2_client.get(f"{BIRD}/effect")).json())["config"]
+    resp = await v2_client.patch(f"{P}/{SLOW}", json={"config": every_setting})
+    assert resp.status == 200, await resp.text()
+    applied = await _apply(v2_client, "rainbow", SLOW)
+    assert applied["config"] == every_setting
 
 
 async def test_the_settings_change_beside_a_name_too_long_for_v2(
@@ -337,6 +353,41 @@ async def test_the_active_preset_is_marked(v2_client: Client) -> None:
     await v2_client.patch(f"{BIRD}/effect", json={"config": {"speed": 0.75}})
     presets = await _of_virtual(v2_client)
     assert not any(preset["active"] for preset in presets.values())
+
+
+async def _matching(client: Client) -> object:
+    """matching_preset_id of the virtual, the same in the list of virtuals."""
+    shown = (await (await client.get(BIRD)).json())["matching_preset_id"]
+    listed = await (await client.get("/api/v2/virtuals")).json()
+    assert {v["id"]: v["matching_preset_id"] for v in listed}["dj bird"] == shown
+    return shown
+
+
+async def test_a_virtual_names_the_preset_its_effect_matches(
+    v2_client: Client,
+) -> None:
+    assert await _matching(v2_client) is None  # it runs nothing
+    await _apply(v2_client, "rainbow", SLOW)
+    assert await _matching(v2_client) == SLOW
+
+    await v2_client.patch(f"{BIRD}/effect", json={"config": {"speed": 0.7}})
+    assert await _matching(v2_client) is None
+    await v2_client.patch(f"{BIRD}/effect", json={"config": {"speed": 0.5}})
+    assert await _matching(v2_client) == SLOW
+
+    # It follows the presets too.
+    assert (await v2_client.delete(f"{P}/{SLOW}")).status == 204
+    assert await _matching(v2_client) is None
+
+
+async def test_a_virtual_names_the_first_of_the_presets_that_are_active(
+    v2_client: Client,
+) -> None:
+    await _apply(v2_client, "rainbow", "reset")
+    await v2_client.post(f"{BIRD}/save-preset", json={"name": "Mine"})
+    active = [p["id"] for p in (await _of_virtual(v2_client)).values() if p["active"]]
+    assert active == ["reset", "mine"]
+    assert await _matching(v2_client) == "reset"
 
 
 async def test_a_preset_with_a_saved_gradient_is_active_while_its_value_shows(

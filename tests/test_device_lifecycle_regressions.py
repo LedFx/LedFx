@@ -50,7 +50,9 @@ def test_render_thread_survives_frame_exception() -> None:
         patch.object(Virtual, "refresh_rate", 1000),
         patch.object(Virtual, "log_name", "v"),
     ):
-        virtual.thread_function()
+        # Due again: the drawing thread drops what returns None.
+        assert virtual.draw_frame() is not None
+        virtual.draw_frame()
     assert len(frames) == 2
 
 

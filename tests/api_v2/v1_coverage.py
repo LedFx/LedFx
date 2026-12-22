@@ -24,7 +24,7 @@ END = "<!-- v1 coverage: end -->"
 # decided by the project owner, are operations of contributors' pull requests
 # that their web interface uses: the 7 of the venues (#1838), the 3 of the
 # DMX input (#1839) and the 3 that pause it (#1840).
-MISSING = 16
+MISSING = 9
 
 
 @dataclass(frozen=True)
@@ -279,12 +279,14 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "GET /api/find_devices": by("POST /discovery/wled", "POST /devices"),
     "POST /api/find_devices": by("POST /discovery/wled", "POST /devices"),
     "GET /api/find_lifx": by("POST /discovery/lifx", "POST /devices"),
-    "POST /api/find_lifx": by("POST /discovery/lifx"),
+    # What is at one address: a LIFX device added by its address alone is asked.
+    "POST /api/find_lifx": by("POST /devices"),
     "GET /api/find_openrgb": by("POST /discovery/openrgb"),
     "POST /api/find_openrgb": by("POST /discovery/openrgb"),
     "GET /api/find_launchpad": by("POST /discovery/launchpad"),
     "GET /api/sendspin/discover": by("POST /discovery/sendspin"),
-    "POST /api/get_nanoleaf_token": by("POST /discovery/nanoleaf"),
+    # A Nanoleaf added without a token asks the panel for one.
+    "POST /api/get_nanoleaf_token": by("POST /devices"),
     # System and app
     "GET /api/info": by("GET /system"),
     "GET /api/migration_report": by("GET /system/migration-report"),

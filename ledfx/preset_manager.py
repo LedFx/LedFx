@@ -175,6 +175,15 @@ class PresetManager:
                 return preset
         return None
 
+    def matching_running_effect(self, virtual_id: VirtualIdStr) -> ListedPreset | None:
+        """The first preset with the settings of the effect the virtual runs, or
+        None: also when it runs none."""
+        try:
+            effect_type, config = self._ledfx.virtuals.running_effect(virtual_id)
+        except Conflict:  # it runs none
+            return None
+        return self.matching(effect_type, config.as_dict())
+
     def apply(
         self,
         virtual_id: VirtualIdStr,
@@ -274,7 +283,7 @@ class PresetManager:
         alone it does so even if a user preset has the same id, which v1 can
         save; v1's own routes name the user presets, and change that one."""
         if self.resolve(effect_type, preset_id, "ledfx_presets") is not None:
-            raise Conflict(f"Preset '{preset_id}' is built-in and can't be changed")
+            raise Conflict("The preset is built-in and can't be changed")
 
     def update(
         self,
@@ -285,8 +294,8 @@ class PresetManager:
         changes: Mapping[str, object] | None = None,
     ) -> None:
         """Give a user preset a new name, new values for some settings, or
-        both, and save. Its id and its place among the user's presets stay the
-        same. changes holds only the settings to change, already checked.
+        both, and save. Its id stays the same. changes holds only the settings
+        to change, already checked.
 
         Raises NotFound when there is no such preset, Invalid when the name
         is blank, Conflict for a built-in preset or when another user preset

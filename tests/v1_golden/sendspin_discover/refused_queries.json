@@ -1,0 +1,47 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/sendspin/discover?timeout=abc",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"timeout must be a number\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/sendspin/discover?timeout=",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"timeout must be a number\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/sendspin/discover?timeout=0",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"timeout must be between 0.1 and 30.0 seconds\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/sendspin/discover?timeout=30.1",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"timeout must be between 0.1 and 30.0 seconds\"}}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/sendspin/discover?timeout=nan",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"timeout must be between 0.1 and 30.0 seconds\"}}"
+  }
+]

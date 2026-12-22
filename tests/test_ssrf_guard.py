@@ -8,6 +8,7 @@ import time
 import urllib.error
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -151,6 +152,7 @@ def test_safe_urlopen_within_returns_an_answer_in_time(public_port: int) -> None
 def test_safe_urlopen_within_limits_the_whole_download(
     scheme: str, first: bytes, drip: bytes
 ) -> None:
+    security_utils.tls_context()  # loaded once, and not by this download
     started = time.monotonic()
     with (
         slow_server(first, drip) as port,
@@ -159,6 +161,32 @@ def test_safe_urlopen_within_limits_the_whole_download(
     ):
         resp.read()
     assert time.monotonic() - started < 3
+
+
+def test_the_trusted_certificates_are_loaded_once(
+    server_tls: ssl.SSLContext, public_port: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing can interrupt that when a download's time is up."""
+    loads: list[ssl.SSLContext] = []
+    load = ssl.SSLContext.load_default_certs
+
+    def load_default_certs(context: ssl.SSLContext, *purpose: ssl.Purpose) -> None:
+        loads.append(context)
+        load(context, *purpose)
+
+    monkeypatch.setattr(ssl.SSLContext, "load_default_certs", load_default_certs)
+    fetch = partial(safe_urlopen, timeout=5)
+    for get in (fetch, partial(safe_urlopen_within, 5)):
+        with get(f"http://127.0.0.1:{public_port}/a.png") as response:
+            assert response.read() == b"ok"
+    assert loads == []  # http needs none
+    for _ in range(2):
+        with (
+            slow_server(HEADERS + b"x", b"x", server_tls) as port,
+            safe_urlopen_within(5, f"https://127.0.0.1:{port}/a.png") as response,
+        ):
+            assert response.read(1) == b"x"
+    assert len(loads) == 1
 
 
 @pytest.mark.parametrize("first", [b"", HEADERS + b"x"], ids=["no answer", "body"])
@@ -185,7 +213,9 @@ def test_a_picture_that_comes_byte_by_byte_is_given_up() -> None:
 
 
 @pytest.fixture
-def server_tls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ssl.SSLContext:
+def server_tls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[ssl.SSLContext]:
     """For a server on 127.0.0.1 whose certificate the client trusts."""
     key = ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "slow server")])
@@ -218,7 +248,9 @@ def server_tls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ssl.SSLContex
     )
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(both)
-    return context
+    security_utils.tls_context.cache_clear()  # it trusts other certificates
+    yield context
+    security_utils.tls_context.cache_clear()
 
 
 @pytest.mark.parametrize(
@@ -237,6 +269,29 @@ def test_safe_urlopen_within_limits_a_body_over_tls(
         assert resp.read(1) == b"x"  # the certificate was accepted
         resp.read()
     assert time.monotonic() - started < 4
+
+
+@pytest.mark.parametrize("trusted", [True, False])
+@pytest.mark.usefixtures("public_port")
+def test_a_server_must_show_a_certificate_for_its_name(
+    server_tls: ssl.SSLContext, monkeypatch: pytest.MonkeyPatch, trusted: bool
+) -> None:
+    """The one for 127.0.0.1 is no good for another host, or when nobody trusts it."""
+    look_up = socket.getaddrinfo
+
+    def getaddrinfo(_host: str, *options: int) -> object:
+        return look_up("127.0.0.1", *options)
+
+    monkeypatch.setattr(security_utils.socket, "getaddrinfo", getaddrinfo)
+    if not trusted:
+        monkeypatch.delenv("SSL_CERT_FILE")
+    host = "other.test" if trusted else "127.0.0.1"
+    with (
+        slow_server(HEADERS + b"x", b"x", server_tls) as port,
+        pytest.raises(urllib.error.URLError, match="CERTIFICATE_VERIFY_FAILED"),
+        safe_urlopen_within(5, f"https://{host}:{port}/a.png"),
+    ):
+        pass
 
 
 def test_safe_urlopen_within_keeps_other_errors(

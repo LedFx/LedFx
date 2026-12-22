@@ -230,7 +230,7 @@ def test_mapping_type_changed_fixture_to_color_releases_wash(
     live, must release the old wash takeover — not just start applying the
     new color override underneath it.
 
-    Since ``Virtual.thread_function``'s render loop gives DMX wash
+    Since ``Virtual.draw_frame`` gives DMX wash
     render priority over a color override (wash is checked first), the
     virtual would keep painting the wash's last (now frozen/stale) RGB
     value forever, even though a brand new color override was also being

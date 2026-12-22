@@ -30,7 +30,7 @@ SIGN = VirtualIdStr("sign")
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     """A device "strip" (50 px), and the virtual "sign" on its first 10."""
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     core = install_virtuals(fake_ledfx())
     _devices(core)._objects = {}
     add_device(core, "strip", {"pixel_count": 50})

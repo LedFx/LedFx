@@ -10,10 +10,9 @@ from aiohttp import web
 
 from ledfx.api.v2.core.binding import Depends
 from ledfx.api.v2.core.problem import logged_problem
-from ledfx.api.v2.models.jobs import Job, JobKind
+from ledfx.api.v2.models.jobs import Found, Job, JobKind
 from ledfx.configuration.fields import JobId
 from ledfx.errors import NotFound
-from ledfx.mdns_manager import FoundWLED
 
 # How many finished jobs can still be read. The oldest is forgotten first.
 FINISHED_JOBS_KEPT = 100
@@ -28,24 +27,29 @@ class Jobs:
     def __init__(self) -> None:
         self._jobs: dict[JobId, Job] = {}  # the finished ones in finishing order
         self._tasks: dict[JobId, asyncio.Task[None]] = {}  # of the running ones
+        self._targets: dict[JobId, str | None] = {}  # of the running ones
 
     def start(
         self,
         kind: JobKind,
         work: Coroutine[object, object, None],
-        result: list[FoundWLED] | None = None,
+        result: Found | None = None,
+        target: str | None = None,
     ) -> Job:
-        """Run work as a job. result is the list that work appends to."""
+        """Run work as a job. result is the list that work appends to. target
+        says what it works on, for a kind that can run on several at once."""
         job = Job(JobId(str(uuid4())), kind, "running", result, problem=None)
         self._jobs[job.id] = job
+        self._targets[job.id] = target
         self._tasks[job.id] = task = asyncio.create_task(work)
         task.add_done_callback(partial(self._finish, job))
         return job
 
-    def running(self, kind: JobKind) -> Job | None:
-        """The job of this kind that is running, if there is one."""
-        for job in self._jobs.values():
-            if job.kind == kind and job.status == "running":
+    def running(self, kind: JobKind, target: str | None = None) -> Job | None:
+        """The job of this kind that is running on target, if there is one."""
+        for job_id, its_target in self._targets.items():
+            job = self._jobs[job_id]
+            if job.kind == kind and its_target == target:
                 return job
         return None
 
@@ -70,7 +74,7 @@ class Jobs:
             job.problem = logged_problem(error, f"job {job.kind}")
         else:
             job.status = "succeeded"
-        del self._tasks[job.id]
+        del self._tasks[job.id], self._targets[job.id]
         self._jobs[job.id] = self._jobs.pop(job.id)  # now the latest to finish
         finished = [j.id for j in self._jobs.values() if j.status != "running"]
         for job_id in finished[:-FINISHED_JOBS_KEPT]:

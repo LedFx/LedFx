@@ -54,6 +54,13 @@ class Spotify(Integration):
     DESCRIPTION = (
         "Activate scenes with Spotify Connect [BETA]. Requires Spotify Premium."
     )
+    TITLE = "Spotify"
+    # LedFx keeps which song starts which scene, and a client does the rest.
+    SUMMARY = (
+        "Songs that you play on Spotify start your scenes, but only while an app "
+        "follows the player and starts them: LedFx can't do that itself."
+    )
+    WORKS_BY_ITSELF = False
 
     class Config(PluginConfig):
         name: str = Field(

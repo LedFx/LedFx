@@ -38,7 +38,7 @@ from ledfx.effects.audio import (
     AudioAnalysisSource,
     AudioReactiveEffect,
 )
-from ledfx.effects.drop_build import BuildBlock, BuildUp
+from ledfx.effects.drop_build import BuildBlock, BuildUp, near_edges
 
 HOT = np.array([[255, 30, 0], [255, 0, 150], [255, 150, 0]], dtype=float)
 WHITE = np.array([255.0, 255.0, 255.0])
@@ -146,6 +146,7 @@ class DropPulse(AudioReactiveEffect):
         # each LED's distance from the middle: 0 there, 1 at the ends
         middle = (pixel_count - 1) / 2
         self.idx = np.abs(np.arange(pixel_count) - middle) / (pixel_count / 2)
+        self.near = near_edges(self.idx)  # and each LED's nearer edge's
         self.build_up = BuildUp(self.idx)
 
     @override
@@ -312,7 +313,8 @@ class DropPulse(AudioReactiveEffect):
             hot = HOT[self.color_i % len(HOT)]
             out = np.tile(hot * 0.03, (len(idx), 1))
             level = 0.7 + 0.3 * self.energy
-            bar = np.clip((0.45 * self.bass - idx) / 0.1, 0, 1) * self.bass
+            reach = 0.45 * self.bass - self.near  # as the build's bars reach
+            bar = np.clip(reach / 0.1, 0, 1) * self.bass
             out = np.maximum(out, bar[:, None] * hot * level)
             for start, colour in self.rings:
                 # a kick heard after this frame's time starts now, not earlier

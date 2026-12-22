@@ -115,6 +115,9 @@ def _drop_what_another_resource_says(resource: Resource, answer: Json) -> None:
     (docs/api_v2.md)."""
     if resource is Resource.DEVICE:
         del answer["virtuals"], answer["active_virtuals"]
+    # An effect may be null, and the effects a virtual remembers are a list.
+    if resource is Resource.VIRTUAL and isinstance(answer, dict):
+        answer.pop("matching_preset_id", None)
     if resource is Resource.SCENE:
         del answer["active"]
         for entry in cast(list[Json], answer["virtuals"]):
@@ -258,6 +261,9 @@ CALLS: Mapping[str, Call] = {
             "segments": [{"device_id": "strip", "start": 0, "end": 29}],
         },
     ),
+    "POST /virtuals/{virtual_id}/duplicate": Call(
+        f"{BIRD}/duplicate", {"name": "Copy"}
+    ),
     "DELETE /virtuals/{virtual_id}": Call(BIRD),
     "PUT /virtuals/{virtual_id}/effect": Call(
         f"{BIRD}/effect", {"type": "singleColor"}
@@ -327,6 +333,10 @@ NOT_CALLED = frozenset(
         "POST /config/reset",  # the same
         "POST /devices/{device_id}/activate",  # the device says when it is online
         "POST /devices/{device_id}/ping",  # it only measures
+        "POST /discovery/launchpad",  # it only searches
+        "POST /discovery/lifx",  # it only searches
+        "POST /discovery/openrgb",  # it only searches
+        "POST /discovery/sendspin",  # it only searches
         "POST /discovery/wled",  # what it adds comes from DeviceManager.add()
         "DELETE /image-cache",  # the cache has no notice
         "POST /image-cache/refresh",  # the same

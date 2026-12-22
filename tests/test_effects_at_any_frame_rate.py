@@ -20,7 +20,7 @@ from ledfx.effects.rain import RainAudioEffect
 from ledfx.effects.real_strobe import Strobe
 from ledfx.effects.scan_and_flare import ScanAndFlareAudioEffect, Sparkle
 from ledfx.effects.scroll import ScrollAudioEffect
-from ledfx.effects.water import Water
+from ledfx.effects.water import MOST_BLOCKS_WAITING, Water
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 EffectT = TypeVar("EffectT", bound=Effect)
@@ -86,6 +86,21 @@ def test_blade_power_plus_fades_as_fast() -> None:
 
     levels = [brightness_of(effect) for effect in after_slow_frames(start)]
     assert_alike(levels, within=0.001)
+
+
+def test_blade_power_plus_shows_a_short_peak_between_two_frames() -> None:
+    """A light that draws less often than audio comes missed it."""
+    effect = running(BladePowerPlus, multiplier=0.5, frequency_range="Beat")
+
+    def lit_after(*powers: float) -> int:
+        for power in powers:
+            effect.audio_data_updated(MagicMock(beat_power=lambda power=power: power))
+        effect.hsv_array = np.zeros((PIXELS, 3))
+        draw(effect, 1, USUAL_FRAME_RATE)
+        return int((brightness_of(effect) == 1).sum())
+
+    assert lit_after(0.2, 0.9, 0.4) == 90
+    assert lit_after(0.3) == 30
 
 
 def test_energy_follows_the_music_as_fast() -> None:
@@ -220,6 +235,22 @@ def test_flares_start_as_often() -> None:
     assert len(slow) == len(usual) == len(fast) == 8
 
 
+def test_flares_that_start_in_one_frame_are_apart_as_if_each_had_its_own() -> None:
+    effect = running(ScanAndFlareAudioEffect, sparkles_max=20, sparkles_time=1.0)
+    effect.power = 2.0
+    draw(effect, 1, 31)
+    first, second = (flare.pos for flare in effect.sparkles)
+    speed = effect.sparkles[0].speed
+    assert second - first == pytest.approx(speed / USUAL_FRAME_RATE)
+
+
+def test_a_long_frame_starts_no_more_flares_than_the_most() -> None:
+    effect = running(ScanAndFlareAudioEffect, sparkles_max=3, sparkles_time=1.0)
+    effect.power = 2.0
+    draw(effect, 1, 5)
+    assert len(effect.sparkles) == 3
+
+
 def test_the_waves_of_water_run_as_far() -> None:
     def start() -> Water:
         effect = running(Water, speed=1, viscosity=6)
@@ -259,3 +290,25 @@ def test_water_takes_the_drops_of_one_block_a_step(
     monkeypatch.setattr(effect, "_create_drop", note_drop)
     draw(effect, 1, 31)
     assert created == [(20, 1.0, 1), (60, 1.0, 2)]
+
+
+@pytest.mark.parametrize(
+    ("waiting", "taken"),
+    [(3, [0, 1, 2]), (300, list(range(300 - MOST_BLOCKS_WAITING, 300)))],
+    ids=["a few", "after a pause of the light"],
+)
+def test_water_takes_the_newest_blocks_and_leaves_none_waiting(
+    monkeypatch: pytest.MonkeyPatch, waiting: int, taken: list[int]
+) -> None:
+    effect = running(Water)
+    for block in range(waiting):
+        effect.drops_queue.put([(50, float(block))])
+    created: list[int] = []
+
+    def note_drop(position: int, height: float) -> None:
+        created.append(int(height))
+
+    monkeypatch.setattr(effect, "_create_drop", note_drop)
+    draw(effect, 1, USUAL_FRAME_RATE)
+    assert created == taken
+    assert effect.drops_queue.empty()

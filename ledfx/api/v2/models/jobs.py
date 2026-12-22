@@ -1,14 +1,44 @@
 """A job: work that goes on after the request that started it."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Literal, get_args, get_type_hints
+
+from pydantic import Field
 
 from ledfx.api.v2.core.problem import Problem
 from ledfx.configuration.fields import JobId
+from ledfx.launchpad_discovery import FoundLaunchpad
+from ledfx.lifx_discovery import FoundLIFX
 from ledfx.mdns_manager import FoundWLED
+from ledfx.openrgb_discovery import FoundOpenRGB
+from ledfx.sendspin.discovery import FoundSendspinServer
 
-JobKind = Literal["discover-wled"]
+JobKind = Literal[
+    "discover-wled",
+    "discover-lifx",
+    "discover-launchpad",
+    "discover-openrgb",
+    "discover-sendspin",
+]
 JobStatus = Literal["running", "succeeded", "failed", "cancelled"]
+
+FoundDevice = Annotated[
+    FoundWLED | FoundLIFX | FoundLaunchpad | FoundOpenRGB,
+    Field(discriminator="type"),
+]
+# What the search of a job has found: devices, or Sendspin servers.
+Found = Sequence[FoundDevice] | Sequence[FoundSendspinServer]
+
+
+def discoverable_types() -> frozenset[str]:
+    """The device types that a search finds: the type of each FoundDevice."""
+    found_classes = get_args(get_args(FoundDevice)[0])
+    return frozenset(
+        type_id
+        for found_class in found_classes
+        for type_id in get_args(get_type_hints(found_class)["type"])
+    )
 
 
 # A dataclass, not a model: a running job's result is the list its work appends
@@ -22,5 +52,5 @@ class Job:
     id: JobId
     kind: JobKind
     status: JobStatus
-    result: list[FoundWLED] | None
+    result: Found | None
     problem: Problem | None

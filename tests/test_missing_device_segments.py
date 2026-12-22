@@ -53,7 +53,7 @@ RAINBOW: dict[str, object] = {"type": "rainbow", "config": {}}
 
 def core_with_devices(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     """The devices "strip" (50 px) and "desk" (20 px)."""
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     core = install_virtuals(fake_ledfx())
     _devices(core)._objects = {}
     add_device(core, "strip", {"pixel_count": 50})

@@ -3,7 +3,6 @@ success response says, or answers with its usual failure response."""
 
 import asyncio
 import copy
-import json
 import threading
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -18,7 +17,6 @@ from ledfx.api.colors import ColorEndpoint
 from ledfx.api.colors_delete import ColorDeleteEndpoint
 from ledfx.api.device import DeviceEndpoint
 from ledfx.api.find_launchpad import FindLaunchpadDevicesEndpoint
-from ledfx.api.find_lifx import FindLifxEndpoint
 from ledfx.api.find_openrgb import FindOpenRGBDevicesEndpoint
 from ledfx.api.get_gif_frames import GetGifFramesEndpoint
 from ledfx.api.integration_qlc import QLCEndpoint
@@ -44,7 +42,7 @@ from ledfx.presets import ledfx_presets
 from ledfx.scenes import SceneManager
 from ledfx.updates import UpdateCheck
 from ledfx.virtuals import Virtual, VirtualManager
-from tests.test_api_validation_responses import _call, _reason, _request
+from tests.test_api_validation_responses import _call, _reason
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 from tests.test_utilities.palette import color_id, saved_colors
 
@@ -399,133 +397,6 @@ async def test_a_pending_scene_activation_runs_once() -> None:
     assert not ledfx.scenes._pending
 
 
-async def _find_lifx(ledfx: MagicMock, query: dict[str, str]):
-    request = _request("GET")
-    request.has_body = False
-    request.query = query
-    request.match_info = dict[str, str]()
-    response = await asyncio.wait_for(FindLifxEndpoint(ledfx).handler(request), 2)
-    return response.status, json.loads(response.text or "")
-
-
-async def test_find_lifx_both_runs_mdns_and_udp_together() -> None:
-    udp_started = asyncio.Event()
-
-    async def mdns(*_):
-        await udp_started.wait()  # would never finish if udp ran after it
-        return [{"serial": "m"}]
-
-    async def udp(*_):
-        udp_started.set()
-        return [{"serial": "u"}]
-
-    with (
-        patch.object(FindLifxEndpoint, "_discover_mdns", side_effect=mdns),
-        patch.object(FindLifxEndpoint, "_discover_udp", side_effect=udp),
-    ):
-        status, reply = await _find_lifx(
-            fake_ledfx(), {"method": "both", "discovery_timeout": "1"}
-        )
-    assert status == 200
-    assert reply == {"method": "both", "devices": [{"serial": "m"}, {"serial": "u"}]}
-
-
-async def test_find_lifx_caps_the_total_time() -> None:
-    mdns_cancelled = asyncio.Event()
-
-    async def mdns(*_):
-        try:
-            await asyncio.Event().wait()
-        finally:
-            mdns_cancelled.set()
-
-    async def udp(*_):
-        return [{"serial": "u"}]
-
-    with (
-        patch.object(FindLifxEndpoint, "_discover_mdns", side_effect=mdns),
-        patch.object(FindLifxEndpoint, "_discover_udp", side_effect=udp),
-        patch("ledfx.api.find_lifx.DISCOVERY_GRACE", 0),
-    ):
-        status, reply = await _find_lifx(
-            fake_ledfx(), {"method": "both", "discovery_timeout": "0.05"}
-        )
-    assert status == 200
-    assert reply["devices"] == [{"serial": "u"}]
-    assert mdns_cancelled.is_set()
-
-
-async def test_find_lifx_keeps_other_scan_results_when_one_fails() -> None:
-    async def mdns(*_):
-        raise RuntimeError("add_new_device blew up")
-
-    async def udp(*_):
-        return [{"serial": "u"}]
-
-    with (
-        patch.object(FindLifxEndpoint, "_discover_mdns", side_effect=mdns),
-        patch.object(FindLifxEndpoint, "_discover_udp", side_effect=udp),
-    ):
-        status, reply = await _find_lifx(
-            fake_ledfx(), {"method": "both", "discovery_timeout": "1"}
-        )
-    assert status == 200
-    assert reply["devices"] == [{"serial": "u"}]
-
-
-@pytest.mark.parametrize("step", ["get_label", "add_new_device"])
-async def test_find_lifx_closes_a_device_when_its_scan_is_cancelled(step: str) -> None:
-    ledfx = fake_ledfx()
-    device = MagicMock(serial="d073d5000001", ip="10.0.0.9")
-    device.get_label = AsyncMock(return_value="Lamp")
-    device.close = AsyncMock()
-    ledfx.devices.add_new_device = AsyncMock()
-    getattr(
-        device if step == "get_label" else ledfx.devices, step
-    ).side_effect = asyncio.CancelledError
-    with pytest.raises(asyncio.CancelledError):
-        await FindLifxEndpoint(ledfx)._process_discovered_device(device, True, set())
-    device.close.assert_awaited_once()
-
-
-async def test_find_lifx_adds_a_bulb_under_the_first_free_name() -> None:
-    """A bulb's label is not the user's choice: one in use is numbered,
-    not refused, or the bulb would not be added."""
-    ledfx = fake_ledfx()
-    device = MagicMock(serial="d073d5000001", ip="10.0.0.9")
-    device.get_label = AsyncMock(return_value="Lamp")
-    device.close = AsyncMock()
-    ledfx.devices.first_free_name = MagicMock(return_value="Lamp (2)")
-    ledfx.devices.add_new_device = AsyncMock()
-
-    await FindLifxEndpoint(ledfx)._process_discovered_device(device, True, set())
-
-    ledfx.devices.first_free_name.assert_called_once_with("Lamp")
-    added_config = ledfx.devices.add_new_device.call_args.args[1]
-    assert added_config["name"] == "Lamp (2)"
-
-
-@pytest.mark.parametrize(
-    "label",
-    [AsyncMock(return_value=""), AsyncMock(side_effect=OSError("no answer"))],
-    ids=["empty", "no-answer"],
-)
-async def test_find_lifx_names_a_bulb_without_a_label_by_its_serial(
-    label: AsyncMock,
-) -> None:
-    ledfx = fake_ledfx()
-    device = MagicMock(serial="d073d5000001", ip="192.0.2.9")
-    device.get_label = label
-    device.close = AsyncMock()
-
-    found = await FindLifxEndpoint(ledfx)._process_discovered_device(
-        device, False, set()
-    )
-
-    assert found is not None
-    assert found["label"] == "LIFX 000001"
-
-
 # Blocking network calls must run off the event loop thread.
 
 
@@ -628,7 +499,7 @@ async def test_openrgb_connects_off_the_loop(method: str) -> None:
     device.name = "strip"
     client = MagicMock(devices=[device])
     connect, threads = _record_thread(client)
-    with patch("ledfx.api.find_openrgb.EndingOpenRGBClient", connect):
+    with patch("ledfx.openrgb_discovery.EndingOpenRGBClient", connect):
         status, reply = await _call(
             FindOpenRGBDevicesEndpoint(fake_ledfx()), method, {}
         )
@@ -653,7 +524,7 @@ async def test_launchpads_are_searched_off_the_loop() -> None:
 
 async def test_openrgb_disconnects_after_listing() -> None:
     client = MagicMock(devices=[])
-    with patch("ledfx.api.find_openrgb.EndingOpenRGBClient", return_value=client):
+    with patch("ledfx.openrgb_discovery.EndingOpenRGBClient", return_value=client):
         await _call(FindOpenRGBDevicesEndpoint(fake_ledfx()), "GET")
     client.disconnect.assert_called_once_with()
 

@@ -1,0 +1,57 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/find_openrgb",
+      null
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"warning\", \"reason\": \"Unable to connect to OpenRGB server at 127.0.0.1:6742, [Errno 111] Connection refused.\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/find_openrgb",
+      {
+        "server": "127.0.0.1",
+        "port": 6800
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"devices\": [{\"name\": \"Keyboard\", \"type\": 5, \"id\": 0, \"leds\": 104}, {\"name\": \"Hub without lights\", \"type\": 19, \"id\": 1, \"leds\": 0}]}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/find_openrgb",
+      {
+        "server": "127.0.0.2",
+        "port": 6800
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"warning\", \"reason\": \"Unable to connect to OpenRGB server at 127.0.0.2:6800, [Errno 111] Connection refused.\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/find_openrgb",
+      {
+        "port": "lights"
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Unable to convert lights to int.\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/find_openrgb",
+      {
+        "port": null
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Unable to convert None to int.\"}}"
+  }
+]
