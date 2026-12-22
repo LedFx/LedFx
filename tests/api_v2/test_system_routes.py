@@ -2,7 +2,10 @@
 calls too."""
 
 import datetime
+import json
 import logging
+import platform
+import threading
 from datetime import UTC
 from pathlib import Path
 from types import SimpleNamespace
@@ -35,6 +38,7 @@ def v2_ledfx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     monkeypatch.delenv("GITHUB_SHA", raising=False)
     monkeypatch.setattr("ledfx.api.v2.models.system.SENDSPIN_AVAILABLE", True)
     monkeypatch.setattr("ledfx.api.v2.models.system.FLAC_AVAILABLE", True)
+    monkeypatch.setattr("ledfx.api.v2.models.system.runs_in_container", lambda: False)
     core = install_virtuals(fake_ledfx())
     core.config_dir = str(tmp_path)
     core.http.base_url = "http://10.0.0.2:8888"
@@ -58,6 +62,10 @@ async def test_get_answers_what_a_client_needs_at_its_start(v2_client: Client) -
         "github_sha": None,
         "is_release": False,
         "dev_mode": False,
+        "python_version": platform.python_version(),
+        "platform": platform.platform(),
+        "frozen": False,
+        "container": False,
         "url": "http://10.0.0.2:8888",
         "hosts": ["10.0.0.2", "10.0.0.3"],
         "config_error": None,
@@ -89,6 +97,46 @@ async def test_get_of_a_release_in_safe_mode_that_is_still_starting(
     assert (body["is_release"], body["github_sha"]) == (True, "abc1234")
     assert body["config_error"] == core.config_store.error
     assert body["silence_scene"] is None
+
+
+async def test_get_says_how_ledfx_was_installed(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    system = "ledfx.api.v2.models.system"
+    for frozen, container in ((True, False), (False, True)):
+        monkeypatch.setattr(f"{system}.currently_frozen", lambda is_so=frozen: is_so)
+        monkeypatch.setattr(
+            f"{system}.runs_in_container", lambda is_so=container: is_so
+        )
+        body = await (await v2_client.get(SYSTEM)).json()
+        assert (body["frozen"], body["container"]) == (frozen, container)
+
+
+async def test_the_platform_does_not_name_the_computer(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    named = platform.uname()._replace(node="annas-laptop")
+    monkeypatch.setattr(platform, "uname", lambda: named)
+    monkeypatch.setattr(platform, "_platform_cache", {})
+    body = await (await v2_client.get(SYSTEM)).json()
+    # Not named.system: on macOS that is "Darwin", and the platform "macOS-…".
+    assert body["platform"] == platform.platform()
+    assert "annas-laptop" not in json.dumps(body)
+
+
+async def test_asking_for_the_platform_does_not_hold_up_the_event_loop(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked_in: list[threading.Thread] = []
+
+    def slow_platform() -> str:
+        asked_in.append(threading.current_thread())
+        return "Windows-11"
+
+    monkeypatch.setattr("ledfx.api.v2.routes.system.platform", slow_platform)
+    body = await (await v2_client.get(SYSTEM)).json()
+    assert body["platform"] == "Windows-11"
+    assert threading.current_thread() not in asked_in
 
 
 async def test_get_says_what_the_silence_scene_does(v2_client: Client) -> None:

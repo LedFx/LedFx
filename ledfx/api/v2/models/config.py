@@ -32,6 +32,7 @@ from ledfx.configuration.models import (
     SilenceSceneConfig,
 )
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
+from ledfx.configuration.schema import ConfigSection
 from ledfx.left_out_secrets import SecretsToEnter, Section
 from ledfx.settings import AccessSetting
 
@@ -103,6 +104,10 @@ if TYPE_CHECKING:
     class AudioSettingsUpdate(BaseModel):
         audio_device_id: str | None
 
+    class MelbanksSettingsUpdate(BaseModel): ...
+
+    class MelbankSettingsUpdate(BaseModel): ...
+
     class _ConfigFields(BaseModel):
         audio: AudioSettingsUpdate
 
@@ -112,13 +117,15 @@ if TYPE_CHECKING:
 else:
     # ---- what a request may change ----
 
+    MelbankSettingsUpdate = strict_variant(MelbankConfig, "MelbankSettingsUpdate")
+
     class MelbankEntryUpdate(BaseModel):
         """One melbank of melbank_collection."""
 
         model_config = _STRICT
 
         id: Annotated[str, MinLen(1), MaxLen(MAX_ID)]
-        config: strict_variant(MelbankConfig, "MelbankSettingsUpdate")
+        config: MelbankSettingsUpdate
 
     AudioSettingsUpdate = _update(
         AudioConfig,
@@ -215,6 +222,17 @@ else:
 
 class ConfigUpdate(_ConfigFields):
     """PATCH /config (as Partial[ConfigUpdate]): any of these settings."""
+
+
+# What PATCH /config takes, by the section whose form shows it (GET /schemas).
+CHANGEABLE: Mapping[ConfigSection, Collection[str]] = {
+    "audio": AudioSettingsUpdate.model_fields,
+    "melbanks": MelbanksSettingsUpdate.model_fields,
+    "melbank_collection": MelbankSettingsUpdate.model_fields,
+    "wled_preferences": (),
+    "virtuals": (),  # PATCH /virtuals/{virtual_id} changes these
+    "core": ConfigUpdate.model_fields,
+}
 
 
 class StoredSettings(_StoredFields):

@@ -120,7 +120,7 @@ LedFx itself:
 
 | Method and path | What it does |
 |---|---|
-| `GET /system` | The version and build, the address, what this LedFx can do, why it is in safe mode, whether it is paused, and what the silence scene is doing |
+| `GET /system` | The version and build, the Python version, the platform and whether LedFx runs as an app or in a container (for a report), the address, what this LedFx can do, why it is in safe mode, whether it is paused, and what the silence scene is doing |
 | `PATCH /system` | Pause every virtual, or let them go on: `{"paused": true}`. LedFx does not save it |
 | `GET /system/updates` | Whether there is a newer release |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
@@ -224,6 +224,8 @@ Settings schemas, for making forms:
   not to show, `advanced` those to show on request, and `restart` those that need
   a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the
   effect doesn't have.
+- For LedFx's own config, `changeable` names the settings that `PATCH /config`
+  takes. For a device or integration, `secret` names its passwords and tokens.
 - An effect's `uses_rows` is true when it draws on the virtual's rows, so is made
   for a matrix. The `category` doesn't say that.
 - Plugin schemas say `additionalProperties: true`, because a stored config may
