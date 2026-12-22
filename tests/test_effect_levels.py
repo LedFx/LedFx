@@ -86,7 +86,7 @@ def test_fire_stays_in_range_at_any_heat() -> None:
 def test_crawler_chops_its_brightness_apart_from_its_hues() -> None:
     effect = _made(Crawler)
     assert isinstance(effect, Crawler)
-    effect.timestep = 1e9  # a second in, so that the chop has moved on
+    effect._drawn_at = 1.0  # a second in, so that the chop has moved on
 
     effect.render_hsv()
 
