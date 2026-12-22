@@ -143,6 +143,9 @@ SchemaNode = TypedDict(
         "additionalProperties": "bool | SchemaNode",
         "properties": "dict[str, SchemaNode]",
         "required": list[str],
+        "allOf": "list[SchemaNode]",
+        "if": "SchemaNode",
+        "then": "SchemaNode",
     },
     total=False,
 )
@@ -161,6 +164,16 @@ ObjectSchema = TypedDict(
             ]
         ],
         "required": list[str],
+        "allOf": list[SchemaNode],
+        "if": Annotated[
+            SchemaNode,
+            Field(
+                description="Settings and their values. While they have them, then "
+                "holds too: it names the settings that need a value. allOf has one "
+                "such pair for each, when there are several."
+            ),
+        ],
+        "then": SchemaNode,
         "additionalProperties": bool,
         "$defs": dict[str, SchemaNode],
     },

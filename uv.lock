@@ -1538,6 +1538,7 @@ dev = [
     { name = "actionlint-py" },
     { name = "bokeh", version = "3.9.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "bokeh", version = "3.10.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "jsonschema" },
     { name = "lifx-emulator-core" },
     { name = "openapi-spec-validator" },
     { name = "prek" },
@@ -1619,6 +1620,7 @@ build = [{ name = "pyinstaller", specifier = ">=6.3.0,<7.0.0" }]
 dev = [
     { name = "actionlint-py", specifier = "==1.7.12.25" },
     { name = "bokeh", specifier = ">=3.3.3,<4.0.0" },
+    { name = "jsonschema", specifier = ">=4.26" },
     { name = "lifx-emulator-core", specifier = ">=3.12.4" },
     { name = "openapi-spec-validator", specifier = ">=0.9.0" },
     { name = "prek", specifier = ">=0.5.3" },

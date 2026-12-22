@@ -14,6 +14,7 @@ from ledfx.configuration.fields import (
     X_LEGACY_SOURCE,
     X_OMIT_DEFAULT,
     X_REQUIRED,
+    X_REQUIRED_WHEN,
     X_V1_DESCRIPTION,
     X_V2,
     get_enum_source,
@@ -113,6 +114,53 @@ def strip_backend_keys(node: object) -> object:
     return _without_keys(_with_v2_keywords(node), BACKEND_ONLY_KEYS)
 
 
+def _with_conditions(node: object) -> object:
+    """node with each RequiredWhen in it said in JSON Schema's own words too: an
+    if/then beside the settings, or one for each in allOf."""
+    if isinstance(node, list):
+        return [_with_conditions(value) for value in node]
+    if not isinstance(node, dict):
+        return node
+    out = {key: _with_conditions(value) for key, value in node.items()}
+    settings = _obj(node.get("properties"))
+    conditions = [
+        _condition(name, settings)
+        for name, setting in settings.items()
+        if X_REQUIRED_WHEN in _obj(setting)
+    ]
+    if len(conditions) == 1:
+        return {**out, **conditions[0]}
+    return {**out, "allOf": conditions} if conditions else out
+
+
+def _condition(name: str, settings: Mapping[str, object]) -> dict[str, object]:
+    """if the settings that make name required have their values, then name needs
+    one. A setting that is left out has its default."""
+    setting = _obj(settings[name])
+    values = _obj(setting[X_REQUIRED_WHEN])
+    when: dict[str, object] = {
+        "properties": {other: {"const": value} for other, value in values.items()}
+    }
+    must_be_sent = [
+        other
+        for other, value in values.items()
+        if _obj(settings[other]).get("default") != value
+    ]
+    if must_be_sent:
+        when["required"] = must_be_sent
+    [kind] = [
+        branch["type"]
+        for branch in map(_obj, _items(setting.get("anyOf")) or [setting])
+        if branch.get("type") != "null"
+    ]
+    # null and "" are no value.
+    filled = {"type": kind, "minLength": 1} if kind == "string" else {"type": kind}
+    return {
+        "if": when,
+        "then": {"required": [name], "properties": {name: filled}},
+    }
+
+
 @cache
 def _generated_schema(model: type[BaseModel]) -> JsonSchemaValue:
     """model.model_json_schema(), generated once: pydantic leaves thousands of
@@ -157,7 +205,7 @@ def export_schema(
     if api == "v1":
         schema = _with_v1_descriptions(schema)
     else:
-        schema = _with_v2_keywords(schema)
+        schema = _with_conditions(_with_v2_keywords(schema))
     return {"$schema": DRAFT, **_obj(_without_keys(schema, hidden))}
 
 
