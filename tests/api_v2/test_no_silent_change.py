@@ -258,6 +258,9 @@ CALLS: Mapping[str, Call] = {
             "segments": [{"device_id": "strip", "start": 0, "end": 29}],
         },
     ),
+    "POST /virtuals/{virtual_id}/duplicate": Call(
+        f"{BIRD}/duplicate", {"name": "Copy"}
+    ),
     "DELETE /virtuals/{virtual_id}": Call(BIRD),
     "PUT /virtuals/{virtual_id}/effect": Call(
         f"{BIRD}/effect", {"type": "singleColor"}

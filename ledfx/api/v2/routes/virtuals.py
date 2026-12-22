@@ -9,6 +9,7 @@ from ledfx.api.v2.models.ids import VirtualIdParam
 from ledfx.api.v2.models.virtuals import (
     Virtual,
     VirtualCreate,
+    VirtualDuplicate,
     VirtualSegment,
     VirtualUpdate,
     VirtualUpdateView,
@@ -105,6 +106,25 @@ async def update_virtual(
         dmx_paused=update.dmx_paused if "dmx_paused" in changed else None,
     )
     return _shown(ledfx, ledfx.virtuals.patch(virtual_id, changes))
+
+
+@router.post("/virtuals/{virtual_id}/duplicate", status=201)
+async def duplicate_virtual(
+    virtual_id: VirtualIdParam, body: VirtualDuplicate, ledfx: LedFxDep
+) -> Virtual:
+    """Make a copy of a virtual under a new name.
+
+    The copy has the settings, the segments and the stored effect of the
+    original, and what it remembers for other effects. It is off, so the lights
+    don't change until it is switched on. A temporary effect is not copied, but
+    the one it replaced. The copy is a virtual of its own, also when the
+    original is a device's; it is in no scene and no venue, and a DMX pause is
+    not copied.
+
+    Its id is made from the name, as for a new virtual. A name another virtual
+    or a device has, ignoring case and surrounding spaces, is a 409.
+    """
+    return _shown(ledfx, ledfx.virtuals.duplicate(virtual_id, body.name))
 
 
 @router.delete("/virtuals/{virtual_id}", status=204)

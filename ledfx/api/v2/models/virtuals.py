@@ -181,6 +181,15 @@ class VirtualCreate(BaseModel):
     segments: VirtualSegments = []
 
 
+class VirtualDuplicate(BaseModel):
+    """POST /virtuals/{virtual_id}/duplicate: the name of the copy. Its id
+    comes from the name (made unique)."""
+
+    model_config = _CLOSED
+
+    name: Annotated[str, *NAME_LIMITS]
+
+
 class DevicePart(BaseModel):
     """A part of a device (a WLED segment, a LIFX Mirror ring)."""
 
