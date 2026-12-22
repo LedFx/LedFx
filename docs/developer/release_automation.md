@@ -36,6 +36,12 @@ gh workflow run ci.yml --repo LedFx/LedFx --ref main
 The tag run then builds every platform again, and nothing is published unless
 all of them pass.
 
+On the release PR, on this manual run and on the tag run, `CI passed` also fails
+when a job got no machine and GitHub cancelled it. `runner-retry.yml` re-runs
+such jobs up to twice. After that, choose **Re-run failed jobs** on the run's
+page. On other pull requests `CI passed` doesn't wait for a macOS machine that
+never comes.
+
 ## Credentials and approvals
 
 `ledfx-automation` needs repository **Contents: read/write** to publish the
