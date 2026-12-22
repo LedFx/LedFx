@@ -445,7 +445,9 @@ Behaviour worth knowing:
   searches some seconds after it starts, and then every ten minutes, and within a
   minute after its computer came onto another network. The setting
   `find_devices` turns that off, and so does `--offline`. What it finds is in
-  `GET /found`; it never adds anything by itself. To search now, use
+  `GET /found`; it never adds anything by itself. Only `scan_on_startup` does: with that
+  on, LedFx looks for WLEDs once at its start, asks each one, and adds it, also with
+  `find_devices` off, but not with `--offline`. To search now, use
   `POST /discovery/{type}`: what that finds comes into the list too, also with
   the setting off. Some are only in the job's
   `result`: MQTT brokers, Sendspin servers, and the devices of an OpenRGB server that

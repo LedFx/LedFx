@@ -56,7 +56,9 @@ async def test_a_device_saves_nothing_into_an_imported_config() -> None:
     parts.context.save_device_config(
         "strip", DummyDevice.Config.model_validate({"name": "strip", "pixel_count": 4})
     )
+    parts.context.save_hardware_id("strip", "aabbccddeeff")
     assert imported.config == {"name": "imported"}
+    assert imported.hardware_id is None
     assert parts.entries.saves_requested == 0
 
 

@@ -225,7 +225,7 @@ class DeviceContext:
         """Write what tells the device from others of its type to its stored
         entry, as save_device_config writes its config."""
         entry = self._entries.device_entry(device_id)
-        if entry is not None:
+        if entry is not None and not self._entries.replaced:
             entry.hardware_id = hardware_id
             self._entries.request_save()
 
