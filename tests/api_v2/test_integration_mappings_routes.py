@@ -7,8 +7,10 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.api.integration_dmx_input import DMXInputEndpoint
+from ledfx.api.v2.core.problem import MAX_PROBLEM_ERRORS
 from ledfx.api.v2.models.dmx_input import FixtureMappingBody
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.dmx_input import DMXInput, FixtureSettings
@@ -92,9 +94,54 @@ async def test_the_list(v2_client: Client) -> None:
         "venue_id": None,
         "strobe_probability": 1.0,
     }
+    (error,) = as_list(broken.pop("errors"))
     assert broken == {"id": broken["id"], "stored": BROKEN, "usable": False}
+    assert as_dict(error)["loc"] == ["stored"]
+    assert "'laser'" in str(as_dict(error)["msg"])
     in_use = [m["id"] for m in desk(v2_client).get_mappings()]
     assert in_use == [wash["id"], broken["id"]]
+
+
+def load(client: Client, *mappings: dict[str, object]) -> None:
+    """Start "desk" again, with these mappings in config.json."""
+    core = core_of(client)
+    core.config.integrations[0].data = {"mappings": list(mappings)}
+    core.integrations = IntegrationManager(core)
+    core.integrations.create_from_config(core.config.integrations)
+
+
+async def test_an_unusable_one_says_why_as_the_refusal_of_a_put_does(
+    v2_client: Client,
+) -> None:
+    """The same fields and texts, so a client shows both the same way."""
+    bad = {**BUTTON, "channels": [600], "off_threshold": 300}
+    load(v2_client, bad, WASH)
+    shown = (await listed(v2_client))[0]
+    errors = [as_dict(error) for error in as_list(shown["errors"])]
+
+    url = f"{URL}/{shown['id']}"
+    refusal = await expect_problem(
+        await v2_client.put(url, json=bad), 422, "validation"
+    )
+    assert [error["loc"] for error in errors] == [
+        ["stored", "trigger", "channels", 0],
+        ["stored", "trigger", "off_threshold"],
+    ]
+    assert errors == [
+        {**error, "loc": ["stored", *error["loc"][1:]]} for error in refusal["errors"]
+    ]
+    assert (await (await v2_client.get(url)).json()) == shown
+
+    assert (await v2_client.put(url, json=BUTTON)).status == 200
+    assert "errors" not in (await listed(v2_client))[0]
+
+
+async def test_an_unusable_one_shows_no_more_errors_than_a_422(
+    v2_client: Client,
+) -> None:
+    load(v2_client, {"type": "color", "channels": [600] * (MAX_PROBLEM_ERRORS + 1)})
+    [shown] = await listed(v2_client)
+    assert len(as_list(shown["errors"])) == MAX_PROBLEM_ERRORS
 
 
 async def test_a_mapping_that_v1_stored_beyond_the_bounds_is_shown_as_stored(

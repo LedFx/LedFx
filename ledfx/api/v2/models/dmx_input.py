@@ -5,6 +5,11 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from ledfx.api.v2.core.problem import (
+    MAX_PROBLEM_ERRORS,
+    ProblemDetailError,
+    validation_errors,
+)
 from ledfx.configuration.models import VENUE_GRID_MAX
 from ledfx.integrations.dmx_input import (
     DMX_CHANNELS,
@@ -109,6 +114,10 @@ class UnusableMapping(BaseModel):
     id: str
     stored: dict[str, object]
     usable: Literal[False] = False
+    errors: list[ProblemDetailError] = Field(
+        description="Why LedFx can't use it, as a 422 says it. Each loc begins with "
+        f"stored. At most the first {MAX_PROBLEM_ERRORS}."
+    )
 
 
 _USABLE: dict[str, type[TriggerMapping | ColorMapping | FixtureMapping]] = {
@@ -127,9 +136,15 @@ Mapping = (
 
 def shown_mapping(mapping: StoredMapping) -> Mapping:
     """What v2 shows of a stored mapping."""
-    if mapping.settings is None:
-        stored = {k: v for k, v in mapping.stored.items() if k != "id"}
-        return UnusableMapping(id=mapping.id, stored=stored)
+    if mapping.refused is not None:
+        return UnusableMapping(
+            id=mapping.id,
+            stored={k: v for k, v in mapping.stored.items() if k != "id"},
+            errors=validation_errors(mapping.refused, prefix=("stored",))[
+                :MAX_PROBLEM_ERRORS
+            ],
+        )
+    assert mapping.settings is not None  # it was not refused
     model = _USABLE[mapping.settings.type]
     return model.model_construct(id=mapping.id, **dict(mapping.settings))
 

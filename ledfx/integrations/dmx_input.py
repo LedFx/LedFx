@@ -173,6 +173,7 @@ class StoredMapping(NamedTuple):
     id: str
     stored: dict[str, object]  # as the editor sent it, with the id
     settings: MappingSettings | None  # None: LedFx can't use it
+    refused: ValidationError | None  # why it can't
 
 
 @dataclass(eq=False)
@@ -181,6 +182,7 @@ class _Mapping:
 
     stored: dict[str, object]  # as the editor sent it, with an id
     settings: MappingSettings | None  # None: LedFx can't use it
+    refused: ValidationError | None = None  # why it can't
     failing: bool = False
     # trigger
     triggered: bool = False
@@ -563,7 +565,7 @@ class DMXInput(Integration):
 
     def stored_mappings(self) -> list[StoredMapping]:
         return [
-            StoredMapping(mapping.id, mapping.stored, mapping.settings)
+            StoredMapping(mapping.id, mapping.stored, mapping.settings, mapping.refused)
             for mapping in self._mappings
         ]
 
@@ -597,7 +599,7 @@ class DMXInput(Integration):
                 stored.get("name"),
                 e.errors(include_url=False, include_input=False),
             )
-            return _Mapping(stored, None)
+            return _Mapping(stored, None, refused=e)
 
     def create_mapping(self, stored: dict[str, object]) -> str:
         """Add a mapping and store it. Returns its id, a new one: an id in
