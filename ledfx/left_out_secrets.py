@@ -24,6 +24,8 @@ import logging
 from collections.abc import Mapping
 from typing import Literal, NamedTuple
 
+from pydantic import TypeAdapter, ValidationError
+
 from ledfx.configuration.fields import secret_fields
 from ledfx.configuration.models import DeviceEntry, IntegrationEntry, LedFxConfig
 from ledfx.configuration.plugin import PluginConfig
@@ -231,13 +233,22 @@ def why_secrets_stay(
     """Why the secrets of stored are not for settings, in words for people:
     these name another destination, compared as it is written, or switch TLS off.
     None when neither is so."""
-    if stored.get("tls") is True and settings.get("tls") is not True:
+    if _tls_is_on(stored) and not _tls_is_on(settings):
         return "TLS is off now"
     if any(
         settings.get(name) != stored.get(name) for name in destination_settings(model)
     ):
         return "the address has changed"
     return None
+
+
+def _tls_is_on(settings: Mapping[str, object]) -> bool:
+    """As LedFx reads the setting: "true" and 1, in a file that someone wrote,
+    are on too. A value that it can't read is the default, off."""
+    try:
+        return TypeAdapter(bool).validate_python(settings.get("tls", False))
+    except ValidationError:
+        return False
 
 
 def secrets_to_send_again(
