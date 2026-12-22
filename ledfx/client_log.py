@@ -36,13 +36,14 @@ class ClientLog:
         line = line[:MAX_LINE_LENGTH]
         if not line:
             raise Invalid("Text must contain ASCII characters.")
-        now = time.time()
+        now = time.monotonic()
         self._last_line_at = {
             other: at
             for other, at in self._last_line_at.items()
             if now - at <= _FORGET_AFTER_S
         }
-        if now - self._last_line_at.get(address, 0) < SECONDS_BETWEEN_LINES:
+        last_line_at = self._last_line_at.get(address, float("-inf"))
+        if now - last_line_at < SECONDS_BETWEEN_LINES:
             raise RateLimited("Rate limit exceeded. Try again later.")
         self._last_line_at[address] = now
         _LOGGER.info("Frontend log: %s", line)
