@@ -421,9 +421,15 @@ class PluginNotLoaded(BaseModel):
 
     @classmethod
     def of(cls, entry: StoredPlugin) -> Self:
-        name = entry.config.get("name")
-        shown_name = name if isinstance(name, str) else entry.id
-        return cls(id=entry.id, name=shown_name, type=entry.type, available=False)
+        return cls(
+            id=entry.id, name=shown_name(entry), type=entry.type, available=False
+        )
+
+
+def shown_name(entry: StoredPlugin) -> str:
+    """The name in an entry, whose settings may be anything."""
+    name = entry.config.get("name")
+    return name if isinstance(name, str) else entry.id
 
 
 def _refers_to(shared: type[BaseModel]) -> type:

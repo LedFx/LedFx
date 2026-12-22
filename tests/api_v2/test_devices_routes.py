@@ -12,6 +12,7 @@ import serial
 from icmplib import Host
 
 from ledfx.configuration.hubs import all_settings
+from ledfx.configuration.models import DeviceEntry
 from ledfx.devices import Device, DeviceManager, MatrixShape, NetworkedDevice
 from ledfx.devices.addresses import LOOKUP_TIMEOUT_S
 from ledfx.devices.dummy import DummyDevice
@@ -43,6 +44,7 @@ ARCH = "dev_arch000000"
 SERIAL = "dev_ser1a10000"
 PANELS = "dev_pane1s0000"
 GONE = "dev_gane000000"
+LOST = "dev_10st000000"
 BRIDGE = "dev_br1dge0000"
 DESK_LIGHT = "vrt_desk000000"
 STRIP_LIGHT = "vrt_str1p00000"
@@ -158,6 +160,7 @@ class TroubleJson(TypedDict):
 class DeviceJson(TypedDict):
     """A device as the routes show it (Device_<type> or DeviceNotLoaded)."""
 
+    reason: NotRequired[str]
     id: str
     name: str
     type: str
@@ -321,7 +324,26 @@ async def test_a_device_that_did_not_load_shows_no_settings(v2_client: Client) -
         "name": "Old",
         "type": "gone",
         "available": False,
+        "reason": "This LedFx doesn't have its type",
     }
+
+
+async def test_a_device_without_its_bridge_says_so(v2_client: Client) -> None:
+    core = core_of(v2_client)
+    lost = {"id": LOST, "type": "hue", "hub_id": "hub_gane000000", "config": {"x": 1}}
+    core.config.devices.append(DeviceEntry.model_validate(lost))
+    device = await get(v2_client, LOST)
+    assert device["available"] is False
+    assert (
+        device["reason"] == "LedFx no longer has the bridge or server that it is behind"
+    )
+
+
+async def test_a_device_with_settings_of_no_use_says_so(v2_client: Client) -> None:
+    core = core_of(v2_client)
+    lost = {"id": LOST, "type": "e131", "config": {"universe": "none"}}
+    core.config.devices.append(DeviceEntry.model_validate(lost))
+    assert (await get(v2_client, LOST))["reason"] == "LedFx can't use its settings"
 
 
 # Secrets

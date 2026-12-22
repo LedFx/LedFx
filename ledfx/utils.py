@@ -186,6 +186,17 @@ def check_if_ip_is_broadcast(thisip: str) -> bool:
     return False
 
 
+def is_own_address(address: str) -> bool:
+    """Whether an interface of this computer has this address: any of them, also a
+    VPN's. Not the names of the computer."""
+    try:
+        interfaces = psutil.net_if_addrs()
+    except (OSError, RuntimeError) as e:  # psutil raises RuntimeError on Windows
+        _LOGGER.warning("Unable to list the addresses of this computer: %s", e)
+        return False
+    return any(own.address == address for owns in interfaces.values() for own in owns)
+
+
 def subnet_broadcast(address: str, netmask: str | None) -> str | None:
     """The broadcast address of the IPv4 subnet address is on, or None when
     it has none: no netmask, a loopback, a /31 or /32 (point-to-point) or an
