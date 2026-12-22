@@ -2,22 +2,23 @@
 connect of each type that would is replaced."""
 
 import asyncio
+import socket
 from collections.abc import AsyncIterator
 from datetime import datetime
-from typing import NotRequired, TypedDict, get_args
+from typing import NotRequired, TypedDict
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from ledfx.api.v2.models.integrations import ConnectionStatus
 from ledfx.configuration.models import IntegrationEntry
-from ledfx.integrations import IntegrationManager, Status
+from ledfx.integrations import IntegrationManager
 from ledfx.integrations.mqtt import MQTT
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.integrations.qlc import QLC
 from ledfx.trouble import TroubleCode
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.stored_listeners import without_ids
 from tests.test_utilities.virtuals_core import enter_safe_mode
 
 URL = "/api/v2/integrations"
@@ -133,7 +134,7 @@ async def test_an_integration(v2_client: Client) -> None:
             "username": "me",
         },
         "active": False,
-        "status": "disconnected",
+        "status": "off",
         "trouble": None,
         "secrets_set": ["password"],
         "dmx_paused": None,
@@ -148,11 +149,6 @@ async def test_one_that_did_not_load_shows_no_settings(v2_client: Client) -> Non
         "type": "gone",
         "available": False,
     }
-
-
-def test_v2_has_a_word_for_every_status() -> None:
-    words = [status.name.lower() for status in Status]
-    assert words == list(get_args(ConnectionStatus))
 
 
 # Secrets
@@ -270,7 +266,7 @@ async def test_add_answers_with_the_integration_switched_off(
     added: IntegrationJson = await resp.json()
     assert resp.headers["Location"] == f"{URL}/{added['id']}"
     assert added["active"] is False
-    assert added["status"] == "disconnected"
+    assert added["status"] == "off"
     assert await get(v2_client, added["id"]) == added
     assert stored(v2_client, added["id"]).config == {
         "name": "New",
@@ -352,7 +348,7 @@ async def test_patch_changes_only_what_is_sent(v2_client: Client) -> None:
     assert after == {**before, "config": {**before["config"], "port": 9998}}
     entry = stored(v2_client, "int_desk000000")
     assert entry.config["port"] == 9998
-    assert entry.data == [RAINBOW]
+    assert without_ids(entry.data) == [RAINBOW]
 
 
 async def test_patch_switches_it_on_and_off(v2_client: Client) -> None:
@@ -361,8 +357,67 @@ async def test_patch_switches_it_on_and_off(v2_client: Client) -> None:
     assert stored(v2_client, "int_desk000000").active
 
     off = await patch(v2_client, "int_desk000000", {"active": False})
-    assert (off["active"], off["status"]) == (False, "disconnected")
+    assert (off["active"], off["status"]) == (False, "off")
     assert not stored(v2_client, "int_desk000000").active
+
+
+async def status_of(client: Client, integration_id: str) -> object:
+    return (await get(client, integration_id))["status"]
+
+
+async def test_one_that_tries_again_is_connecting_and_one_that_gave_up_has_failed(
+    v2_client: Client,
+) -> None:
+    await patch(v2_client, "int_desk000000", {"active": True})
+    desk = core_of(v2_client).integrations.get("int_desk000000")
+
+    desk._failed(TroubleCode.NO_ANSWER, "No answer from 192.0.2.1")
+    assert await status_of(v2_client, "int_desk000000") == "connecting"
+    desk._show_connected(True)
+    assert await status_of(v2_client, "int_desk000000") == "connected"
+    desk._show_connected(False)
+    assert await status_of(v2_client, "int_desk000000") == "connecting"
+
+    desk._give_up(TroubleCode.UNKNOWN_HOST, "192.0.2.1 is not the name of a host")
+    assert await status_of(v2_client, "int_desk000000") == "failed"
+    off = await patch(v2_client, "int_desk000000", {"active": False})
+    assert (off["status"], off["trouble"]) == ("off", None)
+
+
+async def test_one_that_is_on_and_not_started_yet_is_connecting(
+    v2_client: Client,
+) -> None:
+    """LedFx answers requests a moment before it connects its integrations."""
+    core_of(v2_client).integrations.get("int_desk000000")._active = True
+    assert await status_of(v2_client, "int_desk000000") == "connecting"
+
+
+async def test_one_that_still_closes_its_connection_is_off(v2_client: Client) -> None:
+    core_of(v2_client).integrations.get("int_desk000000")._begin_deactivating()
+    assert await status_of(v2_client, "int_desk000000") == "off"
+
+
+async def test_spotify_has_nothing_to_wait_for(v2_client: Client) -> None:
+    await patch(v2_client, "int_mvs1c00000", {"active": True})
+    await asyncio.sleep(0)
+    assert await status_of(v2_client, "int_mvs1c00000") == "connected"
+
+
+async def test_a_dmx_input_whose_port_is_taken_has_failed(v2_client: Client) -> None:
+    core_of(v2_client).loop = asyncio.get_running_loop()
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other_program:
+        other_program.bind(("127.0.0.1", 0))
+        config = {"bind_address": "127.0.0.1", "port": other_program.getsockname()[1]}
+        body = {"type": "dmx_input", "config": config, "active": True}
+        resp = await v2_client.post(URL, json=body)
+        assert resp.status == 201, await resp.text()
+        added: IntegrationJson = await resp.json()
+        assert added["status"] == "connecting"
+        async with asyncio.timeout(5):
+            while (shown := await get(v2_client, added["id"]))["status"] != "failed":
+                await asyncio.sleep(0.01)
+    assert shown["trouble"] is not None
+    assert shown["trouble"]["code"] == "in_use"
 
 
 async def test_it_says_why_it_is_not_connected_and_since_when(

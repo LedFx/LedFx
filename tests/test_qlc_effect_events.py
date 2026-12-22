@@ -14,6 +14,7 @@ from ledfx.events import EffectSetEvent
 from ledfx.integrations.qlc import QLC
 from tests.test_api_validation_responses import _call
 from tests.test_qlc_scene_events import BLACKOUT, qlc_core, request
+from tests.test_utilities.stored_listeners import without_ids
 
 BY_NAME = {"effect_name": "Rainbow"}
 BY_TYPE = {"effect_type": "rainbow"}
@@ -52,7 +53,7 @@ async def test_v1_sends_the_name_and_ledfx_stores_the_type() -> None:
         "success"
     )
     (entry,) = core.config.integrations
-    assert entry.data == [["effect_set", BY_TYPE, True, BLACKOUT]]
+    assert without_ids(entry.data) == [["effect_set", BY_TYPE, True, BLACKOUT]]
     assert await shown_in_v1(core) == [["effect_set", BY_NAME, True, BLACKOUT]]
     assert await sent_when_set(core, qlc, "rainbow") == ["1|255"]
     assert await sent_when_set(core, qlc, "bar") == []
@@ -71,9 +72,9 @@ async def test_a_listener_survives_its_effect_being_renamed(
 async def test_v1_switches_and_deletes_a_listener_by_the_name() -> None:
     core, qlc = await qlc_core([["effect_set", BY_TYPE, True, BLACKOUT]])
     assert await request(core, "PUT", RAINBOW_SET) == "success"
-    assert qlc.stored_data == [["effect_set", BY_TYPE, False, BLACKOUT]]
+    assert without_ids(qlc.stored_data) == [["effect_set", BY_TYPE, False, BLACKOUT]]
     assert await request(core, "DELETE", RAINBOW_SET) == "success"
-    assert qlc.stored_data == []
+    assert without_ids(qlc.stored_data) == []
 
 
 @pytest.mark.parametrize("method", ["PUT", "DELETE"])
@@ -99,7 +100,7 @@ async def test_a_filter_it_cannot_translate_stays(
     body = {"event_type": "effect_set", "event_filter": event_filter}
     assert await request(core, "POST", {**body, "qlc_payload": BLACKOUT}) == "success"
     event = ["effect_set", event_filter, True, BLACKOUT]
-    assert qlc.stored_data == [event]
+    assert without_ids(qlc.stored_data) == [event]
     assert await shown_in_v1(core) == [event]
 
 
@@ -111,7 +112,10 @@ async def test_v1_changes_the_same_one_of_two_listeners_to_an_effect() -> None:
     core, qlc = await qlc_core([by_name, by_type])
     body = {**RAINBOW_SET, "qlc_payload": {"3": 3}}
     assert await request(core, "POST", body) == "success"
-    assert qlc.stored_data == [["effect_set", BY_NAME, True, {"3": 3}], by_type]
+    assert without_ids(qlc.stored_data) == [
+        ["effect_set", BY_NAME, True, {"3": 3}],
+        by_type,
+    ]
 
 
 async def test_v1_shows_a_filter_whose_type_is_no_text() -> None:
@@ -125,7 +129,7 @@ async def test_the_other_settings_of_a_filter_stay_in_their_order() -> None:
     core, qlc = await qlc_core([])
     body = {"event_type": "effect_set", "event_filter": event_filter}
     assert await request(core, "POST", {**body, "qlc_payload": BLACKOUT}) == "success"
-    assert qlc.stored_data == [
+    assert without_ids(qlc.stored_data) == [
         [
             "effect_set",
             {"virtual_id": "strip", **BY_TYPE, "active": True},

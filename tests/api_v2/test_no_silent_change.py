@@ -22,7 +22,6 @@ from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.events import Event, Resource
 from ledfx.integrations import IntegrationManager
-from ledfx.integrations.qlc import event_id_of
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
@@ -149,7 +148,7 @@ DAWN = gradient_id(0)
 DAWN_VALUE = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
 WHITE = {"color": "white", "hold_ms": 100}
 DESK = "/integrations/int_desk000000"
-RAINBOW_LISTENER = event_id_of("effect_set", {"effect_name": "Rainbow"})
+RAINBOW_LISTENER = "lst_0000000001"
 MIXER = "/integrations/int_m1xer00000"
 MATRIX_MAPPING = "dmx_0000000001"
 
@@ -215,16 +214,23 @@ CALLS: Mapping[str, Call] = {
     ),
     "POST /integrations/{integration_id}/mappings": Call(
         f"{MIXER}/mappings",
-        {"type": "color", "channels": [4, 5, 6], "virtual_id": IDS.bird},
+        {
+            "type": "color",
+            "channels": {"r": 4, "g": 5, "b": 6},
+            "virtual_id": IDS.bird,
+        },
     ),
     "PUT /integrations/{integration_id}/mappings/{mapping_id}": Call(
         f"{MIXER}/mappings/{MATRIX_MAPPING}",
         {
             "type": "trigger",
-            "channels": [7],
+            "channels": {"button": 7},
             "venue_id": "ven_stage00000",
             "pad_index": 0,
         },
+    ),
+    "PATCH /integrations/{integration_id}/mappings/{mapping_id}": Call(
+        f"{MIXER}/mappings/{MATRIX_MAPPING}", {"active": False}
     ),
     "DELETE /integrations/{integration_id}/mappings/{mapping_id}": Call(
         f"{MIXER}/mappings/{MATRIX_MAPPING}"
@@ -477,7 +483,15 @@ CONFIG: dict[str, object] = {
             "id": "int_desk000000",
             "type": "qlc",
             "config": {"name": "Desk", "ip_address": "192.0.2.7"},
-            "data": [["effect_set", {"effect_name": "Rainbow"}, True, {"1": 255}]],
+            "data": [
+                [
+                    "effect_set",
+                    {"effect_name": "Rainbow"},
+                    True,
+                    {"1": 255},
+                    RAINBOW_LISTENER,
+                ]
+            ],
         },
         {
             "id": "int_m1xer00000",

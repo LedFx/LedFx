@@ -10,21 +10,11 @@ The step is idempotent: a mapping that has an id of the new form keeps it.
 Entries it can't read are left as they are.
 """
 
-import hashlib
-
-from ledfx.ids import ID_BITS, IdKind, id_from_number, is_id
+from ledfx.ids import IdKind, id_from_place, is_id
 
 DMX_INPUT = "dmx_input"
 
 RawEntry = dict[str, object]
-
-
-def _computed_id(integration_id: str, place: int, attempt: int) -> str:
-    seed = f"{integration_id}\0{place}\0{attempt}"
-    # config.json can hold half an emoji, which plain UTF-8 refuses.
-    digest = hashlib.sha256(seed.encode("utf-8", "surrogatepass")).digest()
-    number = int.from_bytes(digest, "big")
-    return id_from_number(IdKind.DMX_MAPPING, number >> (256 - ID_BITS))
 
 
 def with_mapping_ids(integration_id: str, mappings: list[object]) -> list[object]:
@@ -49,9 +39,7 @@ def with_mapping_ids(integration_id: str, mappings: list[object]) -> list[object
             seen.add(str(mapping["id"]))
             out.append(mapping)
             continue
-        attempt = 0
-        while (mapping_id := _computed_id(integration_id, place, attempt)) in taken:
-            attempt += 1
+        mapping_id = id_from_place(IdKind.DMX_MAPPING, integration_id, place, taken)
         taken.add(mapping_id)
         out.append({**mapping, "id": mapping_id})
     return out

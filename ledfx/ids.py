@@ -6,6 +6,7 @@ and is never used again for another. LedFx makes every id; a client can't
 choose one. What users see and change is the name (ledfx.names).
 """
 
+import hashlib
 import re
 import secrets
 from collections.abc import Container, Iterator
@@ -36,6 +37,7 @@ class IdKind(StrEnum):
     COLOR = "col"
     GRADIENT = "grd"
     DMX_MAPPING = "dmx"
+    QLC_LISTENER = "lst"
 
 
 def id_pattern(kind: IdKind) -> str:
@@ -58,6 +60,26 @@ def id_from_number(kind: IdKind, number: int) -> str:
         number, character = divmod(number, len(_CHARACTERS))
         characters.append(_CHARACTERS[character])
     return f"{kind}_{''.join(reversed(characters))}"
+
+
+def id_from_place(
+    kind: IdKind, owner_id: str, place: int, taken: Container[str]
+) -> str:
+    """An id for the entry at this place in what owner_id keeps, that is not in
+    taken. It is computed, so the same config.json always gives the same ids:
+    after a save that failed, or a backup put back, nothing that remembers an id
+    has to learn a new one."""
+    attempt = 0
+    while True:
+        seed = f"{owner_id}\0{place}\0{attempt}"
+        # config.json can hold half an emoji, which plain UTF-8 refuses.
+        digest = hashlib.sha256(seed.encode("utf-8", "surrogatepass")).digest()
+        candidate = id_from_number(
+            kind, int.from_bytes(digest, "big") >> (256 - ID_BITS)
+        )
+        if candidate not in taken:
+            return candidate
+        attempt += 1
 
 
 class IdSource(Protocol):

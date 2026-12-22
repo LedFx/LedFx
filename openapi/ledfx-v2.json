@@ -1375,6 +1375,56 @@
         "title": "Color",
         "type": "object"
       },
+      "ColorChannels": {
+        "description": "The channels of red, green and blue.",
+        "properties": {
+          "b": {
+            "title": "B",
+            "type": "integer"
+          },
+          "g": {
+            "title": "G",
+            "type": "integer"
+          },
+          "r": {
+            "title": "R",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "r",
+          "g",
+          "b"
+        ],
+        "title": "ColorChannels",
+        "type": "object"
+      },
+      "ColorChannelsBody": {
+        "additionalProperties": false,
+        "description": "The channels of red, green and blue.",
+        "properties": {
+          "b": {
+            "maximum": 512,
+            "minimum": 0,
+            "title": "B",
+            "type": "integer"
+          },
+          "g": {
+            "maximum": 512,
+            "minimum": 0,
+            "title": "G",
+            "type": "integer"
+          },
+          "r": {
+            "maximum": 512,
+            "minimum": 0,
+            "title": "R",
+            "type": "integer"
+          }
+        },
+        "title": "ColorChannelsBody",
+        "type": "object"
+      },
       "ColorCreate": {
         "additionalProperties": false,
         "description": "POST /colors.",
@@ -1400,26 +1450,14 @@
         "type": "object"
       },
       "ColorMapping": {
+        "description": "A mapping of type color, as POST takes it.",
         "properties": {
           "active": {
-            "default": true,
             "title": "Active",
             "type": "boolean"
           },
           "channels": {
-            "default": [
-              1,
-              2,
-              3
-            ],
-            "items": {
-              "maximum": 512,
-              "minimum": 0,
-              "type": "integer"
-            },
-            "minItems": 3,
-            "title": "Channels",
-            "type": "array"
+            "$ref": "#/components/schemas/ColorChannels"
           },
           "id": {
             "title": "Id",
@@ -1434,7 +1472,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Name"
           },
           "type": {
@@ -1443,9 +1480,6 @@
             "type": "string"
           },
           "universe": {
-            "default": 0,
-            "maximum": 32767,
-            "minimum": 0,
             "title": "Universe",
             "type": "integer"
           },
@@ -1458,7 +1492,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Venue Id"
           },
           "virtual_id": {
@@ -1470,12 +1503,17 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Virtual Id"
           }
         },
         "required": [
+          "name",
+          "active",
+          "universe",
+          "venue_id",
           "type",
+          "channels",
+          "virtual_id",
           "id"
         ],
         "title": "ColorMapping",
@@ -1490,15 +1528,7 @@
             "type": "boolean"
           },
           "channels": {
-            "items": {
-              "maximum": 512,
-              "minimum": 0,
-              "type": "integer"
-            },
-            "maxItems": 512,
-            "minItems": 3,
-            "title": "Channels",
-            "type": "array"
+            "$ref": "#/components/schemas/ColorChannelsBody"
           },
           "name": {
             "anyOf": [
@@ -22679,36 +22709,31 @@
         "type": "object"
       },
       "FixtureChannels": {
+        "description": "The channel of the dimmer, and of red, green and blue.",
         "properties": {
           "b": {
-            "default": 4,
-            "maximum": 512,
-            "minimum": 0,
             "title": "B",
             "type": "integer"
           },
           "dimmer": {
-            "default": 1,
-            "maximum": 512,
-            "minimum": 0,
             "title": "Dimmer",
             "type": "integer"
           },
           "g": {
-            "default": 3,
-            "maximum": 512,
-            "minimum": 0,
             "title": "G",
             "type": "integer"
           },
           "r": {
-            "default": 2,
-            "maximum": 512,
-            "minimum": 0,
             "title": "R",
             "type": "integer"
           }
         },
+        "required": [
+          "dimmer",
+          "r",
+          "g",
+          "b"
+        ],
         "title": "FixtureChannels",
         "type": "object"
       },
@@ -22745,20 +22770,14 @@
         "type": "object"
       },
       "FixtureMapping": {
+        "description": "A mapping of type fixture, as POST takes it.",
         "properties": {
           "active": {
-            "default": true,
             "title": "Active",
             "type": "boolean"
           },
           "channels": {
-            "$ref": "#/components/schemas/FixtureChannels",
-            "default": {
-              "b": 4,
-              "dimmer": 1,
-              "g": 3,
-              "r": 2
-            }
+            "$ref": "#/components/schemas/FixtureChannels"
           },
           "id": {
             "title": "Id",
@@ -22773,13 +22792,9 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Name"
           },
           "strobe_probability": {
-            "default": 1.0,
-            "maximum": 1.0,
-            "minimum": 0.0,
             "title": "Strobe Probability",
             "type": "number"
           },
@@ -22789,9 +22804,6 @@
             "type": "string"
           },
           "universe": {
-            "default": 0,
-            "maximum": 32767,
-            "minimum": 0,
             "title": "Universe",
             "type": "integer"
           },
@@ -22804,7 +22816,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Venue Id"
           },
           "virtual_id": {
@@ -22816,12 +22827,18 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Virtual Id"
           }
         },
         "required": [
+          "name",
+          "active",
+          "universe",
+          "venue_id",
           "type",
+          "channels",
+          "virtual_id",
+          "strobe_probability",
           "id"
         ],
         "title": "FixtureMapping",
@@ -22829,7 +22846,7 @@
       },
       "FixtureMappingBody": {
         "additionalProperties": false,
-        "description": "A virtual, or every virtual of a venue, as a wash light: a dimmer and\nred, green and blue channels. FixtureSettings, closed: its channels are\nan object of their own.",
+        "description": "A virtual, or every virtual of a venue, as a wash light: a dimmer and\nred, green and blue channels.",
         "properties": {
           "active": {
             "title": "Active",
@@ -24148,12 +24165,12 @@
             "type": "array"
           },
           "status": {
-            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
             "enum": [
-              "disconnected",
+              "off",
+              "connecting",
               "connected",
-              "disconnecting",
-              "connecting"
+              "failed"
             ],
             "title": "Status",
             "type": "string"
@@ -24167,7 +24184,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "dmx_input",
@@ -24228,12 +24245,12 @@
             "type": "array"
           },
           "status": {
-            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
             "enum": [
-              "disconnected",
+              "off",
+              "connecting",
               "connected",
-              "disconnecting",
-              "connecting"
+              "failed"
             ],
             "title": "Status",
             "type": "string"
@@ -24247,7 +24264,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "mqtt",
@@ -24308,12 +24325,12 @@
             "type": "array"
           },
           "status": {
-            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
             "enum": [
-              "disconnected",
+              "off",
+              "connecting",
               "connected",
-              "disconnecting",
-              "connecting"
+              "failed"
             ],
             "title": "Status",
             "type": "string"
@@ -24327,7 +24344,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "mqtt_hass",
@@ -24388,12 +24405,12 @@
             "type": "array"
           },
           "status": {
-            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
             "enum": [
-              "disconnected",
+              "off",
+              "connecting",
               "connected",
-              "disconnecting",
-              "connecting"
+              "failed"
             ],
             "title": "Status",
             "type": "string"
@@ -24407,7 +24424,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "qlc",
@@ -24468,12 +24485,12 @@
             "type": "array"
           },
           "status": {
-            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
             "enum": [
-              "disconnected",
+              "off",
+              "connecting",
               "connected",
-              "disconnecting",
-              "connecting"
+              "failed"
             ],
             "title": "Status",
             "type": "string"
@@ -24487,7 +24504,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "spotify",
@@ -24860,7 +24877,6 @@
             "type": "array"
           },
           "id": {
-            "description": "Made from the event and the filters",
             "title": "Id",
             "type": "string"
           },
@@ -24873,11 +24889,11 @@
           }
         },
         "required": [
-          "id",
           "event_type",
           "filters",
           "values",
-          "active"
+          "active",
+          "id"
         ],
         "title": "Listener",
         "type": "object"
@@ -25013,11 +25029,29 @@
       },
       "ListenerUpdate": {
         "additionalProperties": false,
-        "description": "PATCH /integrations/{integration_id}/listeners/{listener_id}: any of these.\nThe event stays: another event or filter is another listener.",
+        "description": "PATCH /integrations/{integration_id}/listeners/{listener_id}: any of these.",
         "properties": {
           "active": {
             "title": "Active",
             "type": "boolean"
+          },
+          "event_type": {
+            "enum": [
+              "effect_set",
+              "effect_cleared",
+              "scene_activated"
+            ],
+            "title": "Event Type",
+            "type": "string"
+          },
+          "filters": {
+            "description": "Without one, every event of the type counts",
+            "items": {
+              "$ref": "#/components/schemas/ListenerFilter"
+            },
+            "maxItems": 1,
+            "title": "Filters",
+            "type": "array"
           },
           "values": {
             "description": "What to send to each widget",
@@ -25040,6 +25074,8 @@
           }
         },
         "required": [
+          "event_type",
+          "filters",
           "values",
           "active"
         ],
@@ -25048,11 +25084,29 @@
       },
       "ListenerUpdatePartial": {
         "additionalProperties": false,
-        "description": "PATCH /integrations/{integration_id}/listeners/{listener_id}: any of these.\nThe event stays: another event or filter is another listener.",
+        "description": "PATCH /integrations/{integration_id}/listeners/{listener_id}: any of these.",
         "properties": {
           "active": {
             "title": "Active",
             "type": "boolean"
+          },
+          "event_type": {
+            "enum": [
+              "effect_set",
+              "effect_cleared",
+              "scene_activated"
+            ],
+            "title": "Event Type",
+            "type": "string"
+          },
+          "filters": {
+            "description": "Without one, every event of the type counts",
+            "items": {
+              "$ref": "#/components/schemas/ListenerFilter"
+            },
+            "maxItems": 1,
+            "title": "Filters",
+            "type": "array"
           },
           "values": {
             "description": "What to send to each widget",
@@ -25099,6 +25153,301 @@
           "text"
         ],
         "title": "LogLine",
+        "type": "object"
+      },
+      "MappingChannelsUpdate": {
+        "additionalProperties": false,
+        "description": "Any of the channels that the mapping's type has.",
+        "properties": {
+          "b": {
+            "description": "Of a color or a fixture",
+            "maximum": 512,
+            "minimum": 0,
+            "title": "B",
+            "type": "integer"
+          },
+          "button": {
+            "description": "Of a trigger",
+            "maximum": 512,
+            "minimum": 0,
+            "title": "Button",
+            "type": "integer"
+          },
+          "dimmer": {
+            "description": "Of a fixture",
+            "maximum": 512,
+            "minimum": 0,
+            "title": "Dimmer",
+            "type": "integer"
+          },
+          "g": {
+            "description": "Of a color or a fixture",
+            "maximum": 512,
+            "minimum": 0,
+            "title": "G",
+            "type": "integer"
+          },
+          "r": {
+            "description": "Of a color or a fixture",
+            "maximum": 512,
+            "minimum": 0,
+            "title": "R",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "button",
+          "dimmer",
+          "r",
+          "g",
+          "b"
+        ],
+        "title": "MappingChannelsUpdate",
+        "type": "object"
+      },
+      "MappingChannelsUpdatePartial": {
+        "additionalProperties": false,
+        "description": "Any of the channels that the mapping's type has.",
+        "properties": {
+          "b": {
+            "description": "Of a color or a fixture",
+            "maximum": 512,
+            "minimum": 0,
+            "title": "B",
+            "type": "integer"
+          },
+          "button": {
+            "description": "Of a trigger",
+            "maximum": 512,
+            "minimum": 0,
+            "title": "Button",
+            "type": "integer"
+          },
+          "dimmer": {
+            "description": "Of a fixture",
+            "maximum": 512,
+            "minimum": 0,
+            "title": "Dimmer",
+            "type": "integer"
+          },
+          "g": {
+            "description": "Of a color or a fixture",
+            "maximum": 512,
+            "minimum": 0,
+            "title": "G",
+            "type": "integer"
+          },
+          "r": {
+            "description": "Of a color or a fixture",
+            "maximum": 512,
+            "minimum": 0,
+            "title": "R",
+            "type": "integer"
+          }
+        },
+        "title": "MappingChannelsUpdate",
+        "type": "object"
+      },
+      "MappingUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /integrations/{integration_id}/mappings/{mapping_id}: any of these\nthat the mapping's type has. The type stays: PUT a mapping of another type in\nits place.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channels": {
+            "$ref": "#/components/schemas/MappingChannelsUpdate"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "off_threshold": {
+            "description": "Of a trigger",
+            "maximum": 255,
+            "minimum": 0,
+            "title": "Off Threshold",
+            "type": "integer"
+          },
+          "on_threshold": {
+            "description": "Of a trigger",
+            "maximum": 255,
+            "minimum": 0,
+            "title": "On Threshold",
+            "type": "integer"
+          },
+          "pad_index": {
+            "anyOf": [
+              {
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a trigger",
+            "title": "Pad Index"
+          },
+          "strobe_probability": {
+            "description": "Of a fixture",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Strobe Probability",
+            "type": "number"
+          },
+          "universe": {
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          },
+          "venue_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue Id"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a color or a fixture",
+            "title": "Virtual Id"
+          }
+        },
+        "required": [
+          "name",
+          "active",
+          "universe",
+          "channels",
+          "venue_id",
+          "virtual_id",
+          "pad_index",
+          "on_threshold",
+          "off_threshold",
+          "strobe_probability"
+        ],
+        "title": "MappingUpdate",
+        "type": "object"
+      },
+      "MappingUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /integrations/{integration_id}/mappings/{mapping_id}: any of these\nthat the mapping's type has. The type stays: PUT a mapping of another type in\nits place.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channels": {
+            "$ref": "#/components/schemas/MappingChannelsUpdatePartial"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "off_threshold": {
+            "description": "Of a trigger",
+            "maximum": 255,
+            "minimum": 0,
+            "title": "Off Threshold",
+            "type": "integer"
+          },
+          "on_threshold": {
+            "description": "Of a trigger",
+            "maximum": 255,
+            "minimum": 0,
+            "title": "On Threshold",
+            "type": "integer"
+          },
+          "pad_index": {
+            "anyOf": [
+              {
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a trigger",
+            "title": "Pad Index"
+          },
+          "strobe_probability": {
+            "description": "Of a fixture",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Strobe Probability",
+            "type": "number"
+          },
+          "universe": {
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          },
+          "venue_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue Id"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a color or a fixture",
+            "title": "Virtual Id"
+          }
+        },
+        "title": "MappingUpdate",
         "type": "object"
       },
       "MelbankEntry": {
@@ -31626,14 +31975,16 @@
         "type": "object"
       },
       "ShownWidgetValue": {
-        "description": "What a listener sends to one widget. v1 also stores values that v2 does\nnot take.",
+        "description": "What a listener sends to one widget, as it was sent to LedFx: exactly one\nof value and action, and null for the other.",
         "properties": {
           "action": {
             "anyOf": [
               {
                 "enum": [
                   "press",
-                  "release"
+                  "release",
+                  "on",
+                  "off"
                 ],
                 "type": "string"
               },
@@ -31641,25 +31992,25 @@
                 "type": "null"
               }
             ],
-            "description": "What the value means to a button. Null when it is neither.",
+            "description": "One of the widget's actions",
             "title": "Action"
           },
           "value": {
             "anyOf": [
               {
+                "maximum": 255,
+                "minimum": 0,
                 "type": "integer"
               },
               {
-                "type": "number"
-              },
-              {
-                "type": "string"
+                "type": "null"
               }
             ],
-            "description": "What QLC+ gets",
+            "description": "A slider's level. v1 stored one for every kind of widget: to a button, 255 is press and 0 is release.",
             "title": "Value"
           },
           "widget_id": {
+            "description": "The id of a widget (GET \u2026/widgets). One that v1 stored can be any text; QLC+ gets nothing for one that is no number.",
             "title": "Widget Id",
             "type": "string"
           }
@@ -32318,6 +32669,34 @@
         "title": "Trigger",
         "type": "object"
       },
+      "TriggerChannels": {
+        "description": "The channel of the desk's button.",
+        "properties": {
+          "button": {
+            "title": "Button",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "button"
+        ],
+        "title": "TriggerChannels",
+        "type": "object"
+      },
+      "TriggerChannelsBody": {
+        "additionalProperties": false,
+        "description": "The channel of the desk's button.",
+        "properties": {
+          "button": {
+            "maximum": 512,
+            "minimum": 0,
+            "title": "Button",
+            "type": "integer"
+          }
+        },
+        "title": "TriggerChannelsBody",
+        "type": "object"
+      },
       "TriggerCreate": {
         "additionalProperties": false,
         "description": "POST /integrations/{integration_id}/triggers.",
@@ -32360,24 +32739,14 @@
         "type": "object"
       },
       "TriggerMapping": {
+        "description": "A mapping of type trigger, as POST takes it.",
         "properties": {
           "active": {
-            "default": true,
             "title": "Active",
             "type": "boolean"
           },
           "channels": {
-            "default": [
-              1
-            ],
-            "items": {
-              "maximum": 512,
-              "minimum": 0,
-              "type": "integer"
-            },
-            "minItems": 1,
-            "title": "Channels",
-            "type": "array"
+            "$ref": "#/components/schemas/TriggerChannels"
           },
           "id": {
             "title": "Id",
@@ -32392,20 +32761,13 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Name"
           },
           "off_threshold": {
-            "default": 96,
-            "maximum": 255,
-            "minimum": 0,
             "title": "Off Threshold",
             "type": "integer"
           },
           "on_threshold": {
-            "default": 128,
-            "maximum": 255,
-            "minimum": 0,
             "title": "On Threshold",
             "type": "integer"
           },
@@ -32418,7 +32780,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Pad Index"
           },
           "type": {
@@ -32427,9 +32788,6 @@
             "type": "string"
           },
           "universe": {
-            "default": 0,
-            "maximum": 32767,
-            "minimum": 0,
             "title": "Universe",
             "type": "integer"
           },
@@ -32442,12 +32800,19 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Venue Id"
           }
         },
         "required": [
+          "name",
+          "active",
+          "universe",
+          "venue_id",
           "type",
+          "channels",
+          "pad_index",
+          "on_threshold",
+          "off_threshold",
           "id"
         ],
         "title": "TriggerMapping",
@@ -32455,22 +32820,14 @@
       },
       "TriggerMappingBody": {
         "additionalProperties": false,
-        "description": "A channel that presses a venue's colour pad when it reaches on_threshold,\nand releases it at off_threshold or below. Only the first of channels counts.",
+        "description": "A channel that presses a venue's colour pad when it reaches on_threshold,\nand releases it at off_threshold or below.",
         "properties": {
           "active": {
             "title": "Active",
             "type": "boolean"
           },
           "channels": {
-            "items": {
-              "maximum": 512,
-              "minimum": 0,
-              "type": "integer"
-            },
-            "maxItems": 512,
-            "minItems": 1,
-            "title": "Channels",
-            "type": "array"
+            "$ref": "#/components/schemas/TriggerChannelsBody"
           },
           "name": {
             "anyOf": [
@@ -32702,17 +33059,18 @@
           },
           "stored": {
             "additionalProperties": true,
+            "description": "It can have a type of its own",
             "title": "Stored",
             "type": "object"
           },
-          "usable": {
-            "const": false,
-            "default": false,
-            "title": "Usable",
-            "type": "boolean"
+          "type": {
+            "const": "unusable",
+            "title": "Type",
+            "type": "string"
           }
         },
         "required": [
+          "type",
           "id",
           "stored",
           "errors"
@@ -34522,7 +34880,7 @@
       },
       "WidgetValue": {
         "additionalProperties": false,
-        "description": "What to send to one widget: a value to a slider, an action to any other.",
+        "description": "What to send to one widget: a value to a slider, an action to any other.\nExactly one of the two; the other is null or left out.",
         "properties": {
           "action": {
             "anyOf": [
@@ -39410,7 +39768,7 @@
         ]
       },
       "post": {
-        "description": "The answer does not wait for its connection: the status of one that is\nswitched on is then connecting. A name another integration has, ignoring\ncase and surrounding spaces, is a 409.",
+        "description": "The answer does not wait for its connection: the status of one that is\nswitched on is then connecting, and later connected or failed. A name another\nintegration has, ignoring case and surrounding spaces, is a 409.",
         "operationId": "create_integration",
         "requestBody": {
           "content": {
@@ -40250,7 +40608,7 @@
             "name": "listener_id",
             "required": true,
             "schema": {
-              "pattern": "^[0-9a-f]{16}$",
+              "pattern": "^lst_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -40326,7 +40684,7 @@
         ]
       },
       "patch": {
-        "description": "values replaces the whole list. The event and its filter stay: for another\none, create another listener.",
+        "description": "filters and values each replace the whole list. Another event has other\nfilters, so send both, unless the listener has none. An event and its filter\nthat another listener has are a 409.",
         "operationId": "update_listener",
         "parameters": [
           {
@@ -40343,7 +40701,7 @@
             "name": "listener_id",
             "required": true,
             "schema": {
-              "pattern": "^[0-9a-f]{16}$",
+              "pattern": "^lst_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -40450,7 +40808,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Change the values that a listener sends, or switch it on or off.",
+        "summary": "Change a listener's event, filters or values, or switch it on or off.",
         "tags": [
           "integrations"
         ]
@@ -40458,7 +40816,7 @@
     },
     "/api/v2/integrations/{integration_id}/mappings": {
       "get": {
-        "description": "A mapping that LedFx can't use, which v1 may have stored, is shown as\nstored, with usable false. An integration of another type has none: a 404.",
+        "description": "A mapping that LedFx can't use, which v1 may have stored, is shown as\nstored, with the type unusable. An integration of another type has none: a\n404.",
         "operationId": "list_mappings",
         "parameters": [
           {
@@ -40477,27 +40835,24 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "anyOf": [
+                    "discriminator": {
+                      "mapping": {
+                        "color": "#/components/schemas/ColorMapping",
+                        "fixture": "#/components/schemas/FixtureMapping",
+                        "trigger": "#/components/schemas/TriggerMapping",
+                        "unusable": "#/components/schemas/UnusableMapping"
+                      },
+                      "propertyName": "type"
+                    },
+                    "oneOf": [
                       {
-                        "discriminator": {
-                          "mapping": {
-                            "color": "#/components/schemas/ColorMapping",
-                            "fixture": "#/components/schemas/FixtureMapping",
-                            "trigger": "#/components/schemas/TriggerMapping"
-                          },
-                          "propertyName": "type"
-                        },
-                        "oneOf": [
-                          {
-                            "$ref": "#/components/schemas/TriggerMapping"
-                          },
-                          {
-                            "$ref": "#/components/schemas/ColorMapping"
-                          },
-                          {
-                            "$ref": "#/components/schemas/FixtureMapping"
-                          }
-                        ]
+                        "$ref": "#/components/schemas/TriggerMapping"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ColorMapping"
+                      },
+                      {
+                        "$ref": "#/components/schemas/FixtureMapping"
                       },
                       {
                         "$ref": "#/components/schemas/UnusableMapping"
@@ -40603,27 +40958,24 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
+                  "discriminator": {
+                    "mapping": {
+                      "color": "#/components/schemas/ColorMapping",
+                      "fixture": "#/components/schemas/FixtureMapping",
+                      "trigger": "#/components/schemas/TriggerMapping",
+                      "unusable": "#/components/schemas/UnusableMapping"
+                    },
+                    "propertyName": "type"
+                  },
+                  "oneOf": [
                     {
-                      "discriminator": {
-                        "mapping": {
-                          "color": "#/components/schemas/ColorMapping",
-                          "fixture": "#/components/schemas/FixtureMapping",
-                          "trigger": "#/components/schemas/TriggerMapping"
-                        },
-                        "propertyName": "type"
-                      },
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/TriggerMapping"
-                        },
-                        {
-                          "$ref": "#/components/schemas/ColorMapping"
-                        },
-                        {
-                          "$ref": "#/components/schemas/FixtureMapping"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/TriggerMapping"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ColorMapping"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FixtureMapping"
                     },
                     {
                       "$ref": "#/components/schemas/UnusableMapping"
@@ -40841,27 +41193,24 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
+                  "discriminator": {
+                    "mapping": {
+                      "color": "#/components/schemas/ColorMapping",
+                      "fixture": "#/components/schemas/FixtureMapping",
+                      "trigger": "#/components/schemas/TriggerMapping",
+                      "unusable": "#/components/schemas/UnusableMapping"
+                    },
+                    "propertyName": "type"
+                  },
+                  "oneOf": [
                     {
-                      "discriminator": {
-                        "mapping": {
-                          "color": "#/components/schemas/ColorMapping",
-                          "fixture": "#/components/schemas/FixtureMapping",
-                          "trigger": "#/components/schemas/TriggerMapping"
-                        },
-                        "propertyName": "type"
-                      },
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/TriggerMapping"
-                        },
-                        {
-                          "$ref": "#/components/schemas/ColorMapping"
-                        },
-                        {
-                          "$ref": "#/components/schemas/FixtureMapping"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/TriggerMapping"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ColorMapping"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FixtureMapping"
                     },
                     {
                       "$ref": "#/components/schemas/UnusableMapping"
@@ -40914,6 +41263,158 @@
           }
         },
         "summary": "Read one mapping of a DMX input.",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "patch": {
+        "description": "The lights that it held go back to their effects, until its channels change\nthem again. A mapping that LedFx can't use is a 409: PUT one in its place.",
+        "operationId": "update_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^dmx_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MappingUpdatePartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "color": "#/components/schemas/ColorMapping",
+                      "fixture": "#/components/schemas/FixtureMapping",
+                      "trigger": "#/components/schemas/TriggerMapping",
+                      "unusable": "#/components/schemas/UnusableMapping"
+                    },
+                    "propertyName": "type"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TriggerMapping"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ColorMapping"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FixtureMapping"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnusableMapping"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change some settings of a mapping, or switch it on or off.",
         "tags": [
           "integrations"
         ]
@@ -40974,27 +41475,24 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
+                  "discriminator": {
+                    "mapping": {
+                      "color": "#/components/schemas/ColorMapping",
+                      "fixture": "#/components/schemas/FixtureMapping",
+                      "trigger": "#/components/schemas/TriggerMapping",
+                      "unusable": "#/components/schemas/UnusableMapping"
+                    },
+                    "propertyName": "type"
+                  },
+                  "oneOf": [
                     {
-                      "discriminator": {
-                        "mapping": {
-                          "color": "#/components/schemas/ColorMapping",
-                          "fixture": "#/components/schemas/FixtureMapping",
-                          "trigger": "#/components/schemas/TriggerMapping"
-                        },
-                        "propertyName": "type"
-                      },
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/TriggerMapping"
-                        },
-                        {
-                          "$ref": "#/components/schemas/ColorMapping"
-                        },
-                        {
-                          "$ref": "#/components/schemas/FixtureMapping"
-                        }
-                      ]
+                      "$ref": "#/components/schemas/TriggerMapping"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ColorMapping"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FixtureMapping"
                     },
                     {
                       "$ref": "#/components/schemas/UnusableMapping"

@@ -22,6 +22,7 @@ from ledfx.integrations.qlc import QLC, WEBSOCKET_CLOSE_TIMEOUT
 from ledfx.integrations.spotify import Spotify
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.listed_ids import ListedIdSource
+from tests.test_utilities.stored_listeners import without_ids
 from tests.test_utilities.virtuals_core import enter_safe_mode
 from tests.v1_golden.harness import Step, build_app, replay
 
@@ -340,12 +341,14 @@ async def test_each_event_command_is_stored(core: MagicMock) -> None:
 
     qlc.save_event("effect_set", rainbow, active=False, payload={"1": 255})
     qlc.save_event("effect_cleared", {}, active=True, payload={"1": 0})
-    assert stored(core, "qlc").data == [
+    assert without_ids(stored(core, "qlc").data) == [
         ["effect_set", rainbow, False, {"1": 255}],
         ["effect_cleared", {}, True, {"1": 0}],
     ]
     qlc.remove_event("effect_set", rainbow)
-    assert stored(core, "qlc").data == [["effect_cleared", {}, True, {"1": 0}]]
+    assert without_ids(stored(core, "qlc").data) == [
+        ["effect_cleared", {}, True, {"1": 0}]
+    ]
     assert qlc.find_event("effect_set", rainbow) is None
     assert core.config_store.request_save.call_count == 3
 

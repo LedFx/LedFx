@@ -16,6 +16,7 @@ from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from tests.test_api_validation_responses import _call
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.stored_listeners import without_ids
 
 BLACKOUT = {"1": 255}
 
@@ -89,7 +90,7 @@ async def test_an_event_made_with_an_offered_scene_is_sent() -> None:
     assert await sent_when_activated(core, qlc, "movie-night") == ["1|255"]
     assert await sent_when_activated(core, qlc, "party") == []
     (entry,) = core.config.integrations
-    assert entry.data == [
+    assert without_ids(entry.data) == [
         ["scene_activated", {"scene_id": "movie-night"}, True, BLACKOUT]
     ]
 
@@ -110,7 +111,9 @@ async def test_a_stored_event_survives_its_scene_being_renamed() -> None:
     )
     core.scenes.rename("party", "Disco")
     (entry,) = core.config.integrations
-    assert entry.data == [["scene_activated", {"scene_id": "party"}, True, BLACKOUT]]
+    assert without_ids(entry.data) == [
+        ["scene_activated", {"scene_id": "party"}, True, BLACKOUT]
+    ]
 
 
 @pytest.mark.parametrize("name_first", [True, False])
@@ -122,7 +125,7 @@ async def test_a_stored_event_by_id_wins_over_one_by_name(name_first: bool) -> N
 
     assert await sent_when_activated(core, qlc, "party") == ["1|255"]
     (entry,) = core.config.integrations
-    assert entry.data == qlc.data == [by_id]
+    assert without_ids(entry.data) == qlc.data == [by_id]
 
 
 async def test_a_stored_id_wins_over_a_scene_with_that_name() -> None:
@@ -157,7 +160,7 @@ async def test_damaged_stored_events_are_kept_as_they_are() -> None:
     core, _qlc = await qlc_core(stored)
     (entry,) = core.config.integrations
     by_id = ["scene_activated", {"scene_id": "party"}, True, BLACKOUT]
-    assert entry.data == [by_id, *stored[1:]]
+    assert without_ids(entry.data) == [by_id, *stored[1:]]
 
 
 @pytest.mark.parametrize(
@@ -193,7 +196,7 @@ async def test_a_damaged_event_does_not_stop_the_others(
     assert await request(core, "POST", body) == "success"
     (entry,) = core.config.integrations
     movie_night = ["scene_activated", {"scene_id": "movie-night"}, True, {"2": 3}]
-    assert entry.data == [party, every_scene, movie_night]
+    assert without_ids(entry.data) == [party, every_scene, movie_night]
 
 
 async def test_a_value_without_a_widget_does_not_stop_the_others(
@@ -239,7 +242,7 @@ async def test_a_damaged_event_does_not_replace_one_by_name(
     )
     (entry,) = core.config.integrations
     by_id = ["scene_activated", {"scene_id": "party"}, True, BLACKOUT]
-    assert entry.data == [by_id, damaged]
+    assert without_ids(entry.data) == [by_id, damaged]
 
 
 async def test_an_event_posted_before_its_scene_exists_works_after_a_restart() -> None:

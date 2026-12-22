@@ -1,5 +1,6 @@
 """v2 event listeners of a QLC+ integration, and what to choose for them from."""
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from ledfx.api.v2.core.binding import LedFxDep
@@ -14,13 +15,15 @@ from ledfx.api.v2.models.qlc import (
     ListenerFilter,
     ListenerFilterChoices,
     ListenerUpdate,
-    ListenerUpdateView,
+    ListenerView,
+    ShownFilter,
     Widget,
     WidgetValue,
+    stored_payload,
 )
 from ledfx.effects import Effect
 from ledfx.errors import Conflict, InUse, Invalid, NotReady, ensure_writable
-from ledfx.integrations.qlc import QLC, StoredEvent, event_id_of
+from ledfx.integrations.qlc import QLC, StoredEvent
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -65,7 +68,9 @@ def _event_types(ledfx: "LedFxCore") -> list[ListenerEventType]:
 
 
 def _check_filters(
-    ledfx: "LedFxCore", event_type: str, filters: list[ListenerFilter]
+    ledfx: "LedFxCore",
+    event_type: str,
+    filters: Sequence[ListenerFilter | ShownFilter],
 ) -> None:
     """Raises Invalid for a filter that GET .../event-types does not offer."""
     choices = {
@@ -90,7 +95,7 @@ def _check_filters(
 async def _check_actions(qlc: QLC, values: list[WidgetValue]) -> None:
     """Raises Invalid for an action that its widget does not have. Only QLC+
     knows, so nothing is refused while it is not connected or does not answer."""
-    if all(value.only_action is None for value in values):
+    if all(value.action is None for value in values):
         return
     try:
         widgets = await qlc.console_widgets()
@@ -98,15 +103,31 @@ async def _check_actions(qlc: QLC, values: list[WidgetValue]) -> None:
         return
     actions = {widget.id: widget.actions for widget in widgets}
     for index, value in enumerate(values):
-        action = value.only_action
-        if action is None or value.widget_id not in actions:
+        if value.action is None or value.widget_id not in actions:
             continue
         possible = actions[value.widget_id]
-        if action not in possible:
+        if value.action not in possible:
             takes = " or ".join(possible) or "a value"
             raise Invalid(
-                f"Widget {value.widget_id} takes {takes}, not {action}",
+                f"Widget {value.widget_id} takes {takes}, not {value.action}",
                 loc=("body", "values", index, "action"),
+            )
+
+
+def _filter_of(filters: Sequence[ListenerFilter | ShownFilter]) -> dict[str, object]:
+    """As an event stores them."""
+    return {chosen.name: chosen.value for chosen in filters}
+
+
+def _check_nobody_listens(
+    qlc: QLC, event_type: str, event_filter: dict[str, object]
+) -> None:
+    """Raises InUse when a listener already listens to this event."""
+    for event in qlc.events():
+        # A stored event without a filter has null or {}.
+        if (event.event_type, event.event_filter or {}) == (event_type, event_filter):
+            raise InUse(
+                "Another listener already listens to this event", "listener", event.id
             )
 
 
@@ -162,36 +183,15 @@ async def create_listener(
     # From here on nothing awaits, so nothing changes in between.
     qlc = _qlc(ledfx, integration_id)
     _check_filters(ledfx, body.event_type, body.filters)
-    event_filter: dict[str, object] = {
-        chosen.name: chosen.value for chosen in body.filters
-    }
-    for event in qlc.events():
-        # A stored event without a filter has null or {}.
-        if (event.event_type, event.event_filter or {}) == (
-            body.event_type,
-            event_filter,
-        ):
-            listener_id = event_id_of(event.event_type, event.event_filter)
-            raise InUse(
-                "Another listener already listens to this event",
-                "listener",
-                listener_id,
-            )
-    qlc.save_event(
+    event_filter = _filter_of(body.filters)
+    _check_nobody_listens(qlc, body.event_type, event_filter)
+    event = qlc.save_event(
         body.event_type,
         event_filter,
         active=body.active,
-        payload={value.widget_id: value.sent() for value in body.values},
+        payload=stored_payload(body.values),
     )
-    return Listener.of(qlc.event_with_id(event_id_of(body.event_type, event_filter)))
-
-
-def _updated(event: StoredEvent, body: Patch[ListenerUpdate]) -> ListenerUpdate:
-    shown = Listener.of(event)
-    return body.apply(
-        ListenerUpdateView(values=shown.values, active=shown.active),
-        view=ListenerUpdateView,
-    )
+    return Listener.of(event)
 
 
 @router.patch("/integrations/{integration_id}/listeners/{listener_id}")
@@ -201,10 +201,11 @@ async def update_listener(
     body: Partial[ListenerUpdate],
     ledfx: LedFxDep,
 ) -> Listener:
-    """Change the values that a listener sends, or switch it on or off.
+    """Change a listener's event, filters or values, or switch it on or off.
 
-    values replaces the whole list. The event and its filter stay: for another
-    one, create another listener.
+    filters and values each replace the whole list. Another event has other
+    filters, so send both, unless the listener has none. An event and its filter
+    that another listener has are a 409.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     qlc = _qlc(ledfx, integration_id)
@@ -214,19 +215,37 @@ async def update_listener(
         # The listener may have changed or gone while QLC+ answered.
         qlc = _qlc(ledfx, integration_id)
     event = qlc.event_with_id(listener_id)
-    update = _updated(event, body)
-    if body.changed:
-        qlc.save_event(
-            event.event_type,
-            event.event_filter,
-            active=update.active,
-            payload=(
-                {value.widget_id: value.sent() for value in update.values}
-                if ("values",) in body.changed
-                else event.payload
-            ),
+    changed = _changed(ledfx, qlc, event, _updated(event, body))
+    if changed != event:
+        qlc.change_event(changed)
+    return Listener.of(changed)
+
+
+def _updated(event: StoredEvent, body: Patch[ListenerUpdate]) -> ListenerUpdate:
+    return body.apply(ListenerView.of(event), view=ListenerView)
+
+
+def _changed(
+    ledfx: "LedFxCore", qlc: QLC, event: StoredEvent, update: ListenerUpdate
+) -> StoredEvent:
+    """event as update has it. What update leaves alone stays as v1 may have
+    stored it, also what v2 would not take. Raises Invalid for a filter that the
+    event does not have, and InUse when another listener has the event."""
+    before = ListenerView.of(event)
+    after = ListenerView.model_validate(update.model_dump())
+    changed = event
+    if after.active != before.active:
+        changed = changed._replace(active=after.active)
+    if (after.event_type, after.filters) != (before.event_type, before.filters):
+        _check_filters(ledfx, after.event_type, after.filters)
+        event_filter = _filter_of(after.filters)
+        _check_nobody_listens(qlc, after.event_type, event_filter)
+        changed = changed._replace(
+            event_type=after.event_type, event_filter=event_filter
         )
-    return Listener.of(qlc.event_with_id(listener_id))
+    if after.values != before.values:
+        changed = changed._replace(payload=stored_payload(after.values))
+    return changed
 
 
 @router.delete("/integrations/{integration_id}/listeners/{listener_id}", status=204)

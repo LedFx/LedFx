@@ -255,6 +255,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     ),
     "POST /api/integrations/dmx_input/{integration_id}": by(
         "POST /integrations/{integration_id}/mappings",
+        "PATCH /integrations/{integration_id}/mappings/{mapping_id}",
         "PUT /integrations/{integration_id}/mappings/{mapping_id}",
     ),
     "DELETE /api/integrations/dmx_input/{integration_id}": by(

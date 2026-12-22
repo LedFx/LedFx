@@ -29,6 +29,7 @@ from ledfx.scenes import SceneManager
 from tests.test_qlc_scene_events import BLACKOUT, qlc_core, request
 from tests.test_utilities.mqtt_message import mqtt_message
 from tests.test_utilities.palette import gradient_id, saved_gradients
+from tests.test_utilities.stored_listeners import without_ids
 from tests.test_utilities.virtuals_core import running_core
 from tests.test_websocket_subscribe import make_connection
 from tests.v1_golden.harness import build_app
@@ -211,10 +212,10 @@ async def test_a_qlc_listener_takes_an_old_type() -> None:
     assert await request(core, "POST", {**sent, "qlc_payload": BLACKOUT}) == "success"
     (entry,) = core.config.integrations
     now = {"effect_type": "single_color"}
-    assert entry.data == [["effect_set", now, True, BLACKOUT]]
+    assert without_ids(entry.data) == [["effect_set", now, True, BLACKOUT]]
 
     assert await request(core, "PUT", sent) == "success"
-    assert entry.data == [["effect_set", now, False, BLACKOUT]]
+    assert without_ids(entry.data) == [["effect_set", now, False, BLACKOUT]]
     assert await request(core, "DELETE", sent) == "success"
     assert entry.data == []
 

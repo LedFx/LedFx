@@ -11,6 +11,8 @@ from ledfx.api.v2.models.ids import (
     DeviceIdParam,
     IntegrationIdParam,
     JobIdParam,
+    ListenerIdParam,
+    MappingIdParam,
     PlaylistIdParam,
     SceneIdParam,
     SegmentDeviceIdParam,
@@ -38,6 +40,8 @@ from ledfx.ids import IdKind, new_id
         (IntegrationIdParam, IdKind.INTEGRATION),
         (SceneIdParam, IdKind.SCENE),
         (PlaylistIdParam, IdKind.PLAYLIST),
+        (MappingIdParam, IdKind.DMX_MAPPING),
+        (ListenerIdParam, IdKind.QLC_LISTENER),
     ],
 )
 def test_v2_takes_the_ids_that_ledfx_makes(param: TypeForm[str], kind: IdKind) -> None:
