@@ -22,6 +22,7 @@ from ledfx.api.v2.models.plugins import (
     shown_config,
 )
 from ledfx.api.v2.models.trouble import Trouble
+from ledfx.integrations import Status
 from ledfx.integrations.dmx_input import DMXInput
 
 if TYPE_CHECKING:
@@ -31,8 +32,7 @@ _CLOSED = ConfigDict(extra="forbid", frozen=True)
 # As in models/virtuals.py: built on first use, after the plugins have loaded.
 _LAZY = ConfigDict(extra="forbid", frozen=True, defer_build=True)
 
-# The names of ledfx.integrations.Status.
-ConnectionStatus = Literal["disconnected", "connected", "disconnecting", "connecting"]
+IntegrationStatus = Literal["off", "connecting", "connected", "failed"]
 
 
 class IntegrationCreate(BaseModel):
@@ -66,15 +66,16 @@ class _LoadedIntegration(BaseModel):
     id: str
     name: str
     active: bool = Field(description="Whether the integration is switched on")
-    status: ConnectionStatus = Field(
-        description="How its connection is. One that is switched on and connecting "
-        "keeps trying; one that is switched on and disconnected gave up, until it "
-        "is switched off and on again."
+    status: IntegrationStatus = Field(
+        description="off: active is false. connecting: it goes on trying, also "
+        "after a failure (trouble then says which). connected: it works; a DMX "
+        "input listens, and Spotify needs no connection. failed: it gave up, until "
+        "it is switched off and on again or its settings change."
     )
     trouble: Trouble | None = Field(
-        description="Why the integration is not connected, and since when. Null "
-        "until something has failed, while it is connected, and while it is "
-        "switched off."
+        description="Why the integration is not connected, and since when. Always "
+        "there when status is failed. Null until something has failed, while it is "
+        "connected, and while it is switched off."
     )
     secrets_set: list[str] = Field(
         description="The names of the secret settings that have a value. config "
@@ -105,6 +106,17 @@ else:
     ]
 
 
+def _status_of(integration: "IntegrationObject") -> IntegrationStatus:
+    if not integration.active:
+        return "off"  # also while its connection still closes
+    if integration.status is Status.CONNECTED:
+        return "connected"
+    # Without a trouble it did not give up: LedFx has not started it yet.
+    if integration.status is Status.DISCONNECTED and integration.trouble is not None:
+        return "failed"
+    return "connecting"
+
+
 def shown_integration(integration: "IntegrationObject") -> Integration:
     config = integration.config.as_dict(mode="json")
     return loaded_models("integration", _LoadedIntegration)[
@@ -115,7 +127,7 @@ def shown_integration(integration: "IntegrationObject") -> Integration:
         type=integration.type,
         config=shown_config("integration", integration.type, config),
         active=integration.active,
-        status=integration.status.name.lower(),
+        status=_status_of(integration),
         trouble=Trouble.of(integration.trouble),
         secrets_set=secrets_set(integration.config),
         dmx_paused=integration.paused if isinstance(integration, DMXInput) else None,

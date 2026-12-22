@@ -24067,12 +24067,12 @@
             "type": "array"
           },
           "status": {
-            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
             "enum": [
-              "disconnected",
+              "off",
+              "connecting",
               "connected",
-              "disconnecting",
-              "connecting"
+              "failed"
             ],
             "title": "Status",
             "type": "string"
@@ -24086,7 +24086,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "dmx_input",
@@ -24147,12 +24147,12 @@
             "type": "array"
           },
           "status": {
-            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
             "enum": [
-              "disconnected",
+              "off",
+              "connecting",
               "connected",
-              "disconnecting",
-              "connecting"
+              "failed"
             ],
             "title": "Status",
             "type": "string"
@@ -24166,7 +24166,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "mqtt",
@@ -24227,12 +24227,12 @@
             "type": "array"
           },
           "status": {
-            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
             "enum": [
-              "disconnected",
+              "off",
+              "connecting",
               "connected",
-              "disconnecting",
-              "connecting"
+              "failed"
             ],
             "title": "Status",
             "type": "string"
@@ -24246,7 +24246,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "mqtt_hass",
@@ -24307,12 +24307,12 @@
             "type": "array"
           },
           "status": {
-            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
             "enum": [
-              "disconnected",
+              "off",
+              "connecting",
               "connected",
-              "disconnecting",
-              "connecting"
+              "failed"
             ],
             "title": "Status",
             "type": "string"
@@ -24326,7 +24326,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "qlc",
@@ -24387,12 +24387,12 @@
             "type": "array"
           },
           "status": {
-            "description": "How its connection is. One that is switched on and connecting keeps trying; one that is switched on and disconnected gave up, until it is switched off and on again.",
+            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
             "enum": [
-              "disconnected",
+              "off",
+              "connecting",
               "connected",
-              "disconnecting",
-              "connecting"
+              "failed"
             ],
             "title": "Status",
             "type": "string"
@@ -24406,7 +24406,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the integration is not connected, and since when. Null until something has failed, while it is connected, and while it is switched off."
+            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "spotify",
@@ -39239,7 +39239,7 @@
         ]
       },
       "post": {
-        "description": "The answer does not wait for its connection: the status of one that is\nswitched on is then connecting. A name another integration has, ignoring\ncase and surrounding spaces, is a 409.",
+        "description": "The answer does not wait for its connection: the status of one that is\nswitched on is then connecting, and later connected or failed. A name another\nintegration has, ignoring case and surrounding spaces, is a 409.",
         "operationId": "create_integration",
         "requestBody": {
           "content": {

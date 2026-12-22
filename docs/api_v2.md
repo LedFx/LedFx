@@ -458,8 +458,19 @@ Behaviour worth knowing:
   for your program, such as `wrong_login` or `no_answer`. The spec lists the
   codes. Treat one that you don't know as `other`. While it keeps failing,
   `since` stays, and `reason` and `code` are the latest ones.
+- An integration's `status` is `off`, `connecting`, `connected` or `failed`. While
+  it is `connecting`, LedFx goes on trying: a `trouble` beside it says what went
+  wrong last. `failed` means that LedFx gave up:
+
+  | Type | `connected` | `failed` |
+  | --- | --- | --- |
+  | MQTT, Home Assistant | the broker accepted the login | the address can't be the name of a host. Else LedFx goes on trying, also after a wrong login |
+  | QLC+ | QLC+ answered | the address was not found when it was switched on. Else LedFx goes on trying |
+  | DMX input | LedFx listens. It doesn't say whether a desk sends: `GET …/dmx` does | LedFx can't listen, for example because another program has the port |
+  | Spotify | it is on: LedFx itself connects to nothing | never |
+
 - `active: true` on an integration that is on already keeps its connection. To try
-  again after it gave up (`status` is `disconnected`), switch it off and on.
+  again after it `failed`, switch it off and on, or change its settings.
 - LedFx only keeps Spotify's song triggers. The client that follows Spotify's
   player activates the scene.
 - A moment of a song has one trigger, and an event with its filter one listener;

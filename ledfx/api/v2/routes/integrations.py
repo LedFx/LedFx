@@ -43,8 +43,8 @@ async def create_integration(body: IntegrationCreate, ledfx: LedFxDep) -> Integr
     """Add an integration, switched on or off as active says.
 
     The answer does not wait for its connection: the status of one that is
-    switched on is then connecting. A name another integration has, ignoring
-    case and surrounding spaces, is a 409.
+    switched on is then connecting, and later connected or failed. A name another
+    integration has, ignoring case and surrounding spaces, is a 409.
     """
     ensure_writable(ledfx)  # safe mode answers before a 422
     variant = registered_variant("integration", body.type)
