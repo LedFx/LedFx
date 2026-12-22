@@ -31,6 +31,7 @@ def test_the_prefixes_never_change() -> None:
         "GRADIENT": "grd",
         "DMX_MAPPING": "dmx",
         "QLC_LISTENER": "lst",
+        "SAVED_EFFECT": "eff",
     }
 
 

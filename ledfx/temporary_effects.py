@@ -24,6 +24,7 @@ from ledfx.events import EffectCycleCompleteEvent, Event
 from ledfx.loop_thread import assert_loop_thread
 
 if TYPE_CHECKING:
+    from ledfx.effect_builder.saved_type import EffectChange
     from ledfx.events import Events
     from ledfx.virtuals import Virtual, VirtualManager
 
@@ -213,6 +214,19 @@ class TemporaryEffects:
                 temporary.previous = replace(
                     previous, config=previous.config.with_values(**changes)
                 )
+
+    def follow_change(self, type_id: str, change: EffectChange) -> None:
+        """A saved effect changed: where it is to come back, it does so as it is
+        now. Loop only."""
+        assert_loop_thread(self._loop)
+        for temporary in self._running.values():
+            previous = temporary.previous
+            if previous is None or previous.type != type_id:
+                continue
+            settled = change.settled(previous.config.as_dict())
+            temporary.previous = replace(
+                previous, config=change.model.model_validate(settled)
+            )
 
     def set_resume_active(self, virtual: Virtual, active: bool) -> None:
         """virtual was paused or resumed while its temporary effect runs:

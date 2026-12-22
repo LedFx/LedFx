@@ -55,6 +55,7 @@ from ledfx.palette import Palette
 from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.preview import CoreDeviceFrames, PreviewSampler
+from ledfx.saved_effects import SavedEffects
 from ledfx.scenes import SceneManager
 from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
@@ -683,6 +684,8 @@ class LedFxCore:
         self.palette = Palette(self)
         register_enum_source("colors", self.palette.colors.enum_source())
         register_enum_source("gradients", self.palette.gradients.enum_source())
+        # Before the virtuals, which may run one of them.
+        self.saved_effects = SavedEffects(self)
         # Generated on the loop, the settings schemas held up the first GET
         # /api/schema. Pydantic builds a model on first use; a build here and
         # one on the loop at the same moment is a case it allows for.

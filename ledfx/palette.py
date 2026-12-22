@@ -33,7 +33,7 @@ from ledfx.events import ColorsUpdatedEvent, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.names import NAME_IN_BODY, ensure_unique_name
-from ledfx.preset_manager import PresetKey
+from ledfx.usage import UsedBy
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -52,15 +52,6 @@ class PaletteEntry:
     name: str
     value: str
     builtin: bool
-
-
-@dataclass(frozen=True)
-class PaletteUsage:
-    """What uses a colour or a gradient: names, by id."""
-
-    virtuals: dict[str, str]
-    scenes: dict[str, str]
-    presets: dict[PresetKey, str]
 
 
 def _built_in(values: Mapping[str, str], ids: Mapping[str, str]) -> list[PaletteEntry]:
@@ -171,7 +162,7 @@ class PaletteEntries(ABC, Generic[Saved]):
         value in the history.
 
         Raises NotFound for an unknown id, and Conflict for a built-in or while
-        a light, a scene or a preset uses it."""
+        a light, a scene, a preset or a saved effect uses it."""
         assert_loop_thread(self._ledfx.loop)
         entry = self._own_or_raise(entry_id, "delete")
         if reason := self.in_use(entry_id):
@@ -181,28 +172,24 @@ class PaletteEntries(ABC, Generic[Saved]):
         _LOGGER.info("Deleted %s: %s", self.kind, entry.name)
         self._changed(entry_id, "removed")
 
-    def usage(self, entry_id: str) -> PaletteUsage:
+    def usage(self, entry_id: str) -> UsedBy:
         """What uses an entry, a built-in one too: what a new value changes, and
         what keeps an entry from being deleted. NotFound for an unknown id."""
         self.get_or_raise(entry_id)
-        return PaletteUsage(
+        return UsedBy(
             virtuals=self._ledfx.virtuals.using(entry_id),
             scenes=self._ledfx.scenes.using(entry_id),
             presets=self._ledfx.presets.using(entry_id),
+            effects=self._ledfx.saved_effects.using(entry_id),
         )
 
     def in_use(self, entry_id: str) -> str | None:
         """Why an entry can't be deleted: what uses it. None if nothing does."""
-        usage = self.usage(entry_id)
-        users = [
-            *(f'virtual "{name}"' for name in usage.virtuals.values()),
-            *(f'scene "{name}"' for name in usage.scenes.values()),
-            *(f'preset "{name}"' for name in usage.presets.values()),
-        ]
+        users = self.usage(entry_id).in_words()
         if not users:
             return None
         name = self.get_or_raise(entry_id).name
-        return f'The {self.kind} "{name}" is used by {", ".join(users)}'
+        return f'The {self.kind} "{name}" is used by {users}'
 
     def _own_or_raise(self, entry_id: str, action: str) -> PaletteEntry:
         entry = self.get_or_raise(entry_id)
@@ -387,7 +374,7 @@ class Palette:
         so its default applies. An effect type that isn't registered has no
         known settings, so its own stay as they are."""
         plain = dict(settings)
-        if effect_type not in self._ledfx.effects.types():
+        if not self._ledfx.effects.knows(effect_type):
             return plain
         model = self._ledfx.effects.get_class(effect_type).config_model()
         for name, setting in palette_settings(model).items():

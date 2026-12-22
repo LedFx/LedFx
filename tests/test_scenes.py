@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Mapping
 from unittest.mock import patch
 
 import pytest
@@ -52,6 +53,14 @@ class _DummyEffectRegistry:
 
     def types(self) -> list[str]:
         return []
+
+    def knows(self, type_id: str) -> bool:
+        return False
+
+    def fitting(
+        self, type_id: str, settings: Mapping[str, object]
+    ) -> Mapping[str, object]:
+        return settings
 
 
 class _DummyLedFx:

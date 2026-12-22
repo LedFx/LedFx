@@ -618,6 +618,10 @@ class RegistryLoader(Generic[RegistryObject]):
     def get_class(self, type):
         return self._cls.registry()[type]
 
+    def knows(self, type: str) -> bool:
+        """Whether an object of this type can be created."""
+        return type in self._cls.registry()
+
     def values(self):
         """Returns all the created objects"""
         return self._objects.values()
@@ -625,7 +629,7 @@ class RegistryLoader(Generic[RegistryObject]):
     def create(self, type, id=None, *args, **kwargs):
         """Loads and creates an object from the registry by type. If type is missing, logs a warning and returns None instead of raising."""
         assert_loop_thread(self._ledfx.loop)
-        if type not in self._cls.registry():
+        if not self.knows(type):
             _LOGGER.warning(
                 "Couldn't find '%s' in the %s registry. Skipping creation.",
                 type,
@@ -636,7 +640,7 @@ class RegistryLoader(Generic[RegistryObject]):
         id = self._first_free_id(id or type)
 
         # Create the new object based on the registry entries and validate the schema.
-        _cls = self._cls.registry().get(type)
+        _cls = self.get_class(type)
         _config = kwargs.pop("config", None)
         # Startup loads pass lenient=<quarantine callback> (and optionally
         # lenient_path and lenient_entry, the store entry a repair is written back

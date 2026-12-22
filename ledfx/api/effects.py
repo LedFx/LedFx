@@ -254,7 +254,7 @@ class EffectsEndpoint(RestEndpoint):
             skipped = len(ids) - len(known)
             config = None
             # v1-compat: check the config up front; a bad one is counted, below.
-            if type_id in self._ledfx.effects.types() and effect_config is not None:
+            if self._ledfx.effects.knows(type_id) and effect_config is not None:
                 try:
                     config = self._ledfx.effects.validate_plain_config(
                         type_id, effect_config

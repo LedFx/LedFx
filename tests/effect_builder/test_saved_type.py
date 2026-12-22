@@ -1,6 +1,7 @@
 """The effect type of a saved effect: its dials are settings like any other
 effect's."""
 
+import gc
 from collections.abc import Iterator
 from unittest.mock import MagicMock
 
@@ -138,14 +139,27 @@ def test_it_is_not_registered() -> None:
 # ---- settings that no longer fit -------------------------------------------
 
 
-def test_stored_dials_that_no_longer_fit_take_their_default() -> None:
+@pytest.mark.parametrize(
+    ("stored", "taken"),
+    [(99, 4), (-1, 0.02), (2, 2), ("wide", 0.3), (float("nan"), 0.3), (None, 0.3)],
+)
+def test_a_stored_dial_that_no_longer_fits_is_mended(
+    stored: object, taken: float
+) -> None:
+    """A number goes to the nearest end of the range, and anything else to the
+    default."""
     model = _type(
         _document("waves", {"width": 0.3}, {"param": "width"}, {"param": "speed"})
     ).config_model()
-    config = model.model_validate({"width": 99, "speed": 2, "brightness": 0.5})
-    assert dict(config)["width"] == 0.3
+    config = model.model_validate({"width": stored, "speed": 2, "brightness": 0.5})
+    assert dict(config)["width"] == taken
     assert dict(config)["speed"] == 2
     assert config.brightness == 0.5
+
+
+def test_a_stored_dial_that_is_gone_is_left_out() -> None:
+    model = _type(_document("waves", {}, {"param": "width"})).config_model()
+    assert "speed" not in model.model_validate({"width": 1, "speed": 2}).as_dict()
 
 
 @pytest.mark.parametrize("context", [RUNTIME_CONTEXT, PLAIN_COLORS_ONLY])
@@ -159,10 +173,7 @@ def test_a_common_setting_must_always_fit() -> None:
     model = _type(_document("waves", {}, {"param": "width"})).config_model()
     with pytest.raises(ValidationError) as refused:
         model.model_validate({"width": 99, "brightness": 7})
-    assert {error["loc"] for error in refused.value.errors()} == {
-        ("width",),
-        ("brightness",),
-    }
+    assert [error["loc"] for error in refused.value.errors()] == [("brightness",)]
 
 
 # ---- on a light ------------------------------------------------------------
@@ -246,3 +257,18 @@ def test_a_type_that_becomes_another_effect_keeps_what_runs(
     assert effect.name == "Renamed"
     np.testing.assert_allclose(_color(strip), [0, 102, 0], rtol=1e-6)
     assert effect._memory is memory
+
+
+def test_the_settings_class_in_use_is_not_taken_for_garbage() -> None:
+    """A stored value that no longer fits is refused inside, and what that leaves
+    behind must not count as the last user of the class. It did with pydantic
+    2.13 and a wrap validator."""
+    color = _document("solid", {}, {"id": "a", "param": "color"})
+    saved_type = _type(color)
+    gc.collect()  # so that the type is old and its next settings class is young
+    width = _document("waves", {}, {"id": "a", "param": "width"})
+    change = become(saved_type, "My effect", read_description(width))
+    assert change.fitting({"a": "#ff0000"}) == {}
+    del change
+    gc.collect(0)
+    assert saved_type.config_model().model_validate({}).as_dict()["a"] == 0.5

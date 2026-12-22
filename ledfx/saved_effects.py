@@ -1,0 +1,264 @@
+"""The effects that people built and saved, and the one place that changes
+them.
+
+A saved effect has an id, a name and a description. Its id is an effect type like
+any other (ledfx.effect_builder.saved_type), so lights, scenes and presets name
+it by that, and a change of it changes every light that runs it.
+"""
+
+import logging
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal
+
+from ledfx.configuration.models import EffectDefinition
+from ledfx.effect_builder.description import (
+    Description,
+    DescriptionRefused,
+    Document,
+    Problem,
+    read_description,
+)
+from ledfx.effect_builder.program import palette_ids
+from ledfx.effect_builder.saved_type import (
+    EffectChange,
+    SavedEffect,
+    become,
+    new_saved_type,
+)
+from ledfx.errors import Conflict, InUse, NotFound, ensure_writable
+from ledfx.events import Resource, ResourceChangedEvent
+from ledfx.ids import IdKind, is_id, new_id
+from ledfx.loop_thread import assert_loop_thread
+from ledfx.names import NAME_IN_BODY, ensure_unique_name, is_same_name
+from ledfx.preset_manager import PresetKey
+from ledfx.usage import UsedBy
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
+    from ledfx.events import ResourceChange
+
+_LOGGER = logging.getLogger(__name__)
+
+# In Home Assistant it leads from the presets of an effect back to the effects.
+_BACK = "back"
+
+
+@dataclass(frozen=True)
+class SavedEntry:
+    """A saved effect as it is stored."""
+
+    id: str
+    name: str
+    document: Document
+    # Why no light can run it: a newer LedFx made it, or a hand edited it.
+    problems: Sequence[Problem]
+
+
+HolderKind = Literal["virtual", "scene", "preset"]
+
+
+@dataclass(frozen=True)
+class Holder:
+    """Something that has settings for a saved effect."""
+
+    kind: HolderKind
+    id: str
+
+
+@dataclass(frozen=True)
+class SavedChange:
+    """What a change of a saved effect did."""
+
+    entry: SavedEntry
+    # What had a value for a dial that is gone, or one that no longer fits.
+    adjusted: Sequence[Holder] = ()
+
+
+def _not_usable(message: str) -> DescriptionRefused:
+    return DescriptionRefused([Problem((), message, "not_usable")])
+
+
+class SavedEffects:
+    """Owns config.effect_definitions. Loop only."""
+
+    def __init__(self, ledfx: "LedFxCore") -> None:
+        self._ledfx = ledfx
+        # Of each saved effect that can run.
+        self._types: dict[str, type[SavedEffect]] = {}
+        self._problems: dict[str, Sequence[Problem]] = {}
+        for effect_id, stored in self._stored.items():
+            try:
+                self._offer_stored(effect_id, stored)
+            except DescriptionRefused as refused:
+                self._problems[effect_id] = refused.problems
+                _LOGGER.warning("Effect %s can't be used: %s", stored.name, refused)
+
+    @property
+    def _stored(self) -> dict[str, EffectDefinition]:
+        return self._ledfx.config.effect_definitions
+
+    # ---- reading
+
+    def entries(self) -> list[SavedEntry]:
+        """Every saved effect, in stored order."""
+        return [self.get_or_raise(effect_id) for effect_id in self._stored]
+
+    def get_or_raise(self, effect_id: str) -> SavedEntry:
+        stored = self._stored.get(effect_id)
+        if stored is None:
+            raise NotFound("Effect", effect_id)
+        problems = self._problems.get(effect_id, ())
+        return SavedEntry(effect_id, stored.name, stored.definition, problems)
+
+    def using(self, palette_id: str) -> dict[str, str]:
+        """The names, by id, of the saved effects that draw a colour or gradient
+        whatever their settings are."""
+        return {
+            effect_id: saved_type.NAME
+            for effect_id, saved_type in self._types.items()
+            if palette_id in palette_ids(saved_type.DESCRIPTION)
+        }
+
+    def usage(self, effect_id: str) -> UsedBy:
+        """What uses a saved effect: the lights that run it or will, the scenes that
+        start it, and its presets. NotFound for an unknown id."""
+        assert_loop_thread(self._ledfx.loop)
+        self.get_or_raise(effect_id)
+        presets = self._ledfx.config.user_presets.get(effect_id, {})
+        return UsedBy(
+            virtuals=self._ledfx.virtuals.using_type(effect_id),
+            scenes=self._ledfx.scenes.using_type(effect_id),
+            presets={
+                PresetKey(effect_id, preset_id): preset.name
+                for preset_id, preset in presets.items()
+            },
+        )
+
+    # ---- changing
+
+    def create(self, name: str, description: Description) -> SavedEntry:
+        """Raises Invalid for a blank name and Conflict for a name that another
+        effect has, ignoring case."""
+        assert_loop_thread(self._ledfx.loop)
+        ensure_writable(self._ledfx)
+        self._ensure_free(name)
+        effect_id = new_id(IdKind.SAVED_EFFECT, self._stored)
+        self._store(effect_id, name.strip(), description)
+        return self.get_or_raise(effect_id)
+
+    def update(
+        self,
+        effect_id: str,
+        *,
+        name: str | None = None,
+        description: Description | None = None,
+    ) -> SavedChange:
+        """Change a saved effect, on every light that runs it too, with every
+        setting that is stored for it. Raises as create does, and NotFound for an
+        unknown id."""
+        assert_loop_thread(self._ledfx.loop)
+        ensure_writable(self._ledfx)
+        entry = self.get_or_raise(effect_id)
+        if name is not None:
+            self._ensure_free(name, renamed_id=effect_id)
+        new_name = entry.name if name is None else name.strip()
+        adjusted: Sequence[Holder] = ()
+        if description is not None:
+            adjusted = self._store(effect_id, new_name, description)
+        elif new_name != entry.name:
+            self._rename(effect_id, new_name)
+        return SavedChange(self.get_or_raise(effect_id), adjusted)
+
+    def delete(self, effect_id: str) -> None:
+        """Delete a saved effect with its presets. The lights that ran it before
+        forget their settings for it.
+
+        Raises NotFound for an unknown id, and InUse while a light or a scene
+        uses it: the detail names each, and the error the first."""
+        assert_loop_thread(self._ledfx.loop)
+        ensure_writable(self._ledfx)
+        name = self.get_or_raise(effect_id).name
+        usage = self.usage(effect_id)
+        in_the_way = UsedBy(usage.virtuals, usage.scenes)  # its presets go with it
+        if users := in_the_way.in_words():
+            kind = "virtual" if usage.virtuals else "scene"
+            first = next(iter(usage.virtuals or usage.scenes))
+            raise InUse(f'The effect "{name}" is used by {users}', kind, first)
+        self._ledfx.virtuals.forget_type(effect_id)
+        self._ledfx.presets.forget_type(effect_id)
+        self._ledfx.effects.remove_type(effect_id)
+        self._types.pop(effect_id, None)
+        self._problems.pop(effect_id, None)
+        del self._stored[effect_id]
+        _LOGGER.info("Deleted effect: %s", name)
+        self._changed(effect_id, "removed")
+
+    def _ensure_free(self, name: str, renamed_id: str | None = None) -> None:
+        # Home Assistant lists the built-in effects by their types, and the
+        # saved ones by their names.
+        if is_same_name(name, _BACK):
+            raise Conflict(
+                f'An effect can\'t be called "{name.strip()}"', loc=NAME_IN_BODY
+            )
+        built_in = self._ledfx.effects.classes()
+        types = {type_id: type_id for type_id in built_in}
+        names = {type_id: effect.NAME for type_id, effect in built_in.items()}
+        saved = {effect_id: stored.name for effect_id, stored in self._stored.items()}
+        for existing in (types, names | saved):
+            ensure_unique_name(
+                "effect", name, existing, exclude_id=renamed_id, loc=NAME_IN_BODY
+            )
+
+    def _store(
+        self, effect_id: str, name: str, description: Description
+    ) -> list[Holder]:
+        change = self._offer(effect_id, name, description)
+        self._stored[effect_id] = EffectDefinition(
+            name=name, definition=dict(description.document)
+        )
+        self._problems.pop(effect_id, None)
+        _LOGGER.info("Saved effect: %s", name)
+        holders: Mapping[HolderKind, Sequence[str]] = {
+            "virtual": self._ledfx.virtuals.follow_change(effect_id, change),
+            "scene": self._ledfx.scenes.follow_change(effect_id, change),
+            "preset": self._ledfx.presets.follow_change(effect_id, change),
+        }
+        self._changed(effect_id, "changed")
+        return [Holder(kind, id) for kind, ids in holders.items() for id in ids]
+
+    def _rename(self, effect_id: str, name: str) -> None:
+        self._stored[effect_id].name = name
+        saved_type = self._types.get(effect_id)
+        if saved_type is not None:
+            saved_type.NAME = name
+        self._changed(effect_id, "changed")
+
+    def _offer_stored(self, effect_id: str, stored: EffectDefinition) -> None:
+        """Let lights run an effect from the config, where a hand or a newer LedFx
+        can have put anything. Raises DescriptionRefused whatever is wrong, so that
+        one effect can't stop LedFx."""
+        if not is_id(IdKind.SAVED_EFFECT, effect_id):
+            raise _not_usable(f"{effect_id!r} is no id of a saved effect")
+        try:
+            self._offer(effect_id, stored.name, read_description(stored.definition))
+        except DescriptionRefused:
+            raise
+        except Exception as error:
+            raise _not_usable(f"LedFx can't make it: {error}") from error
+
+    def _offer(
+        self, effect_id: str, name: str, description: Description
+    ) -> EffectChange:
+        """Let lights run it. When that fails, everything is as it was."""
+        saved_type = self._types.get(effect_id) or new_saved_type(effect_id)
+        change = become(saved_type, name, description)
+        self._types[effect_id] = saved_type
+        self._ledfx.effects.add_type(effect_id, saved_type)
+        return change
+
+    def _changed(self, effect_id: str, change: "ResourceChange") -> None:
+        self._ledfx.config_store.request_save()
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.EFFECT_DEFINITION, effect_id, change)
+        )

@@ -91,7 +91,7 @@ def resolve_preset(
 
     if search_builtin:
         if preset_id == RESET_PRESET_ID:
-            if effect_type not in effects.types():
+            if not effects.knows(effect_type):
                 return None
             return generate_default_config(effects, effect_type)
         builtin = ledfx_presets.get(effect_type, {}).get(preset_id)

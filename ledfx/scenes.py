@@ -37,6 +37,7 @@ from ledfx.names import (
 from ledfx.utils import generate_default_config
 
 if TYPE_CHECKING:
+    from ledfx.effect_builder.saved_type import EffectChange
     from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
@@ -411,7 +412,7 @@ class SceneManager:
             effect_type = virtual_config.type
             if not effect_type:
                 raise Invalid("Its entry has no effect type")
-            if effect_type not in self._ledfx.effects.types():
+            if not self._ledfx.effects.knows(effect_type):
                 raise Invalid(f"Unknown effect type: {effect_type}")
 
             effect_config = self._activate_settings(
@@ -445,9 +446,14 @@ class SceneManager:
         stored."""
         if entry.type is None or scene_action(entry) != "activate":
             return None
-        if entry.type not in self._ledfx.effects.types():
+        if not self._ledfx.effects.knows(entry.type):
             return entry.config or {}
-        return self._activate_settings(entry.type, entry, warn_if_preset_is_gone=False)
+        settings = self._activate_settings(
+            entry.type, entry, warn_if_preset_is_gone=False
+        )
+        if settings is None:
+            return None
+        return self._ledfx.effects.fitting(entry.type, settings)
 
     def _activate_settings(
         self,
@@ -695,12 +701,13 @@ class SceneManager:
                 if getattr(current_effect, "type", None) != expected_type:
                     return False
 
-                expected_config = self._activate_settings(
+                stored = self._activate_settings(
                     expected_type, virtual_config, warn_if_preset_is_gone=False
                 )
-                if expected_config is None:
+                if stored is None:
                     # Invalid config, can't be active
                     return False
+                expected_config = self._ledfx.effects.fitting(expected_type, stored)
 
                 current_config = getattr(current_effect, "config", None) or {}
 
@@ -735,6 +742,40 @@ class SceneManager:
             for scene_id, scene in self._scenes.items()
             if any(
                 palette_id in (effect.config or {}).values()
+                for effect in scene.virtuals.values()
+            )
+        }
+
+    def follow_change(self, type_id: str, change: "EffectChange") -> list[str]:
+        """A saved effect changed: settle every setting that the scenes have for
+        it. The caller saves. Returns the ids of the scenes that had a value that
+        no longer fits."""
+        assert_loop_thread(self._ledfx.loop)
+        losing: list[str] = []
+        for scene_id, scene in self._scenes.items():
+            entries = [
+                (entry, entry.config)
+                for entry in scene.virtuals.values()
+                if entry.type == type_id and entry.config
+            ]
+            if any(change.loses_something_of(config) for _entry, config in entries):
+                losing.append(scene_id)
+            settled = [
+                (entry, config, change.settled(config)) for entry, config in entries
+            ]
+            for entry, _config, now in settled:
+                entry.config = now
+            if any(now != config for _entry, config, now in settled):
+                self._tell_changed(scene_id)
+        return losing
+
+    def using_type(self, type_id: str) -> dict[str, str]:
+        """The names, by id, of the scenes that start an effect of this type."""
+        return {
+            scene_id: scene.name
+            for scene_id, scene in self._scenes.items()
+            if any(
+                effect.type == type_id and scene_action(effect) == "activate"
                 for effect in scene.virtuals.values()
             )
         }

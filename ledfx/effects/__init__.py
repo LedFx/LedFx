@@ -6,12 +6,14 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 # from ledfx.effects.audio import FREQUENCY_RANGES
-from functools import cache, lru_cache
+from functools import lru_cache
 from typing import TYPE_CHECKING, Annotated, ClassVar
+from weakref import WeakKeyDictionary
 
 import numpy as np
 from numpy.typing import NDArray
-from pydantic import Field
+from pydantic import Field, ValidationError
+from typing_extensions import override
 
 from ledfx.color import LEDFX_COLORS, hsv_to_rgb, parse_color
 from ledfx.configuration.fields import (
@@ -353,10 +355,18 @@ class OutputFilters:
         return pixels
 
 
-@cache
+# Weak: a saved effect gets a new model with each change.
+_DEFAULT_SETTINGS: WeakKeyDictionary[type[PluginConfig], Mapping[str, object]] = (
+    WeakKeyDictionary()
+)
+
+
 def _default_settings(model: type[PluginConfig]) -> Mapping[str, object]:
     """Worked out once: a list of scenes asks for them thousands of times."""
-    return model.model_validate({}).as_dict()
+    settings = _DEFAULT_SETTINGS.get(model)
+    if settings is None:
+        settings = _DEFAULT_SETTINGS[model] = model.model_validate({}).as_dict()
+    return settings
 
 
 @BaseRegistry.no_registration
@@ -376,6 +386,8 @@ class Effect(BaseRegistry):
     USES_MELBANK_RANGE = False
     # Whether the effect draws on the virtual's rows, so is made for a matrix
     USES_ROWS = False
+    # Whether new colours need no restart: it goes over to them itself
+    CHANGES_COLORS_ITSELF = False
     _config = None
     _stored_config: PluginConfig
     _active = False
@@ -676,6 +688,46 @@ class EffectRegistry(RegistryLoader[Effect]):
 
     def __init__(self, ledfx):
         super().__init__(ledfx=ledfx, cls=Effect, package=self.PACKAGE_NAME)
+        # The effects that people saved (ledfx.saved_effects). types() and
+        # classes() leave them out: those are the same for every LedFx.
+        self._saved_types: dict[str, type[Effect]] = {}
+
+    def add_type(self, type_id: str, effect: type[Effect]) -> None:
+        """Let lights run a saved effect."""
+        self._saved_types[type_id] = effect
+
+    def remove_type(self, type_id: str) -> None:
+        self._saved_types.pop(type_id, None)
+
+    def saved_types(self) -> Mapping[str, type[Effect]]:
+        """The class of each saved effect that can run, by its id."""
+        return self._saved_types
+
+    def saved_type(self, type_id: str) -> "type[Effect] | None":
+        """The class of a saved effect that can run. None for any other type."""
+        return self._saved_types.get(type_id)
+
+    def fitting(
+        self, type_id: str, settings: Mapping[str, object]
+    ) -> Mapping[str, object]:
+        """Stored settings as the type takes them now, with every default. Only
+        a saved effect can have changed since they were stored: those of any
+        other type stay as they are."""
+        if type_id not in self._saved_types:
+            return settings
+        try:
+            return self.validate_config(type_id, settings).as_dict()
+        except ValidationError:  # a bad common setting: refused when it starts
+            return settings
+
+    @override
+    def knows(self, type: str) -> bool:
+        return type in self._saved_types or super().knows(type)
+
+    @override
+    def get_class(self, type: str) -> type[Effect]:
+        """Raises KeyError for an unknown type."""
+        return self._saved_types.get(type) or super().get_class(type)
 
     def validate_config(
         self, type_id: str, settings: Mapping[str, object]
@@ -699,7 +751,7 @@ class EffectRegistry(RegistryLoader[Effect]):
     ) -> dict[str, object]:
         """settings_without_virtual for stored settings. Empty for a type
         that is not registered: which settings name a virtual is unknown."""
-        if type_id not in self.types():
+        if not self.knows(type_id):
             return {}
         model = self.get_class(type_id).config_model()
         return settings_without_virtual(model, settings, virtual_id)

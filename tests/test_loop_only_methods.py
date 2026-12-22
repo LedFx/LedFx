@@ -23,6 +23,7 @@ from ledfx.nowplaying.service import NowPlayingService
 from ledfx.palette import Palette, PaletteEntries
 from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
+from ledfx.saved_effects import SavedEffects
 from ledfx.scenes import SceneManager
 from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
@@ -147,9 +148,15 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "classes",
         "get",
         "get_class",
+        "knows",
         "types",
         "validate_leniently",
         "values",
+    },
+    SavedEffects: {
+        "entries",
+        "get_or_raise",
+        "using",
     },
     SceneManager: {
         # ConfigStore.request_save.
@@ -172,6 +179,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "settings_started_by",
         "snapshot_virtuals",
         "using",
+        "using_type",
         "values",
     },
     NetworkAudioServers: {"all", "get_or_raise"},

@@ -717,6 +717,7 @@ class Resource(StrEnum):
     PLAYLIST_PLAYER = "playlist_player"
     COLOR = "color"
     GRADIENT = "gradient"
+    EFFECT_DEFINITION = "effect_definition"
     INTEGRATION = "integration"
     CONFIG = "config"
     AUDIO_DEVICE = "audio_device"

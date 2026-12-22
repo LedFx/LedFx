@@ -41,12 +41,15 @@ V1_ONLY_SETTINGS = (
     "audio_device",
     "complex_segments",
 )
+# Saved effects came with v2: their setting, and its type among the "$defs".
 V2_ONLY_SETTINGS = (
     "audio_device_id",
     "preview_max_fps",
     "crash_reports",
     "check_for_updates",
     "let_go",
+    "effect_definitions",
+    "EffectDefinition",
 )
 # v2 has if and then in place of X_REQUIRED_WHEN (_with_conditions).
 _NOT_IN_V2 = (*BACKEND_ONLY_KEYS, X_REQUIRED_WHEN)

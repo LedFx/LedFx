@@ -700,6 +700,7 @@
           "playlist_player",
           "color",
           "gradient",
+          "effect_definition",
           "integration",
           "config",
           "audio_device",
@@ -808,7 +809,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Resource"
                 },
-                "maxItems": 19,
+                "maxItems": 20,
                 "minItems": 1,
                 "type": "array"
               },

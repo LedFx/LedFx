@@ -82,6 +82,7 @@ class BuiltEffect(AudioReactiveEffect):
 
     NAME = "Built effect"
     CATEGORY = "Built"
+    CHANGES_COLORS_ITSELF = True
 
     def __init__(
         self, ledfx: "LedFxCore", config: Mapping[str, object], version: Version
