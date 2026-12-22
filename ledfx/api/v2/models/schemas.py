@@ -381,6 +381,14 @@ class DeviceSchema(_SettingsSchema):
         "2020-12): for OpenRGB, which server to ask. Null when it takes no body, "
         "or when discoverable is false."
     )
+    found_by_itself: bool = Field(
+        description="Whether LedFx looks for these devices by itself, or for the "
+        "hub they are behind. GET /found lists them"
+    )
+    has_to_be_on: str | None = Field(
+        description="What people have to turn on before LedFx can find it, for "
+        "them to read. Null when there is nothing"
+    )
     ask_when_adding: list[str] = Field(
         description="Settings to ask for when adding a device: they only count "
         "then. The config of a device that a search found leaves them out."
@@ -400,6 +408,8 @@ class DeviceSchema(_SettingsSchema):
             secret=sorted(secret_fields(model)),
             discoverable=type_id in discoverable_types(),
             search_schema=None if search_body is None else schema_of(search_body),
+            found_by_itself=device.FINDER is not None,
+            has_to_be_on=None if device.FINDER is None else device.FINDER.has_to_be_on,
             ask_when_adding=list(device.ONLY_COUNT_WHEN_ADDED),
             schema=_schema_of_settings("device", type_id, model),
         )

@@ -233,6 +233,8 @@ Discovery and jobs:
 
 | Method and path | What it does |
 |---|---|
+| `GET /found` | What LedFx found on the network by itself and doesn't use yet, and whether it looks. The websocket tells of each change |
+| `PATCH /found/{key}` | Don't offer one any more, or bring it back: `{"ignored": true}` |
 | `POST /discovery/wled` | Start a search for WLEDs; answers 202 with a job |
 | `POST /discovery/lifx` | The same for LIFX devices |
 | `POST /discovery/launchpad` | The same for a Launchpad attached to LedFx's machine |
@@ -413,6 +415,9 @@ Settings schemas, for making forms:
   own, which doesn't count here. `search_schema` is what that search takes, for
   a form: for OpenRGB, which server to ask. It is null for the searches that need
   nothing.
+- A device type's `found_by_itself` is true when LedFx looks for such devices by
+  itself, or for the hub they are behind: `GET /found` lists them.
+  `has_to_be_on` says what people have to turn on first, in words to show them.
 - A device type's `ask_when_adding` names the settings that only count while a
   device is added, so offer them then, also beside a device that a search found:
   its `config` leaves them out. `create_segments` makes a virtual for each part
@@ -436,6 +441,27 @@ Settings schemas, for making forms:
 
 Behaviour worth knowing:
 
+- LedFx listens for devices while it runs, whether a page is open or not. It
+  searches some seconds after it starts, and then every ten minutes. The setting
+  `find_devices` turns that off, and so does `--offline`. What it finds is in
+  `GET /found`; it never adds anything by itself. To search now, use
+  `POST /discovery/{type}`: what that finds comes into the list too, also with
+  the setting off.
+- An entry's `next_step` says what a client does with it. `add`: create a device
+  with its `type`, and `add` as the `config`. `pair`: a hub whose button has to
+  be pressed, a Hue bridge, at the address and port in `add`. `choose`: a hub
+  that needs nothing, an OpenRGB server; let the user pick from its devices.
+- `GET /found` leaves out what LedFx has already. It knows a WLED by its MAC
+  address and a LIFX device by its serial number, so also at a new address.
+- What says goodbye leaves the list at once, and what is silent for three searches
+  in a row leaves it then. Something that is ignored stays, with `address` and
+  `add` null while LedFx doesn't hear it.
+- Anybody on the network can announce anything. So LedFx contacts nothing because
+  of an announcement alone, and a `name` there is text from a stranger: show it
+  as text only. A WLED gets the name its owner gave it once a search asks for it.
+- When `state` is `failed`, LedFx can't look; `reason` says why, and it tries
+  again every minute. In a container, `reason` says that LedFx may not hear the
+  network, until it has heard something.
 - Discovery adds no device: it lists what it finds in the job's `result`, each
   with the `type` and `config` to create the device with. `device_id` is the
   device LedFx already had there when the search found it, or null; it does not
