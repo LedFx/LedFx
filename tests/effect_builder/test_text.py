@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from ledfx.effect_builder import letters
 from ledfx.effect_builder.drawing import TextDrawer
 from ledfx.effect_builder.frame import Floats, Grid, Image, Moment
-from ledfx.effect_builder.letters import TALLEST, draw_letters
+from ledfx.effect_builder.letters import TALLEST, draw_letters, words_from_the_left
 from ledfx.effect_builder.node_types import Font, TextParams
 from ledfx.effects.utils.words import FONT_MAPPINGS
 
@@ -82,6 +82,42 @@ def test_words_that_are_read_from_the_right_begin_there() -> None:
     np.testing.assert_array_equal(line.covers[:, -alone.shape[1] :], alone)
     alone = draw_letters(second, "Roboto Bold", 32).covers
     np.testing.assert_array_equal(line.covers[:, : alone.shape[1]], alone)
+
+
+SHALOM, OLAM = "\u05e9\u05dc\u05d5\u05dd", "\u05e2\u05d5\u05dc\u05dd"  # hello, world
+SALAM = "\u0633\u0644\u0627\u0645"
+
+
+@pytest.mark.parametrize(
+    ("text", "from_the_left"),
+    [
+        ("Hello New York", ["Hello", "New", "York"]),
+        (f"{SHALOM} {OLAM}", [OLAM, SHALOM]),
+        (f"{SHALOM} New York", ["New", "York", SHALOM]),
+        (f"{SHALOM} New York {OLAM}", [OLAM, "New", "York", SHALOM]),
+        # A number after English goes with it, one after Hebrew stands alone.
+        (f"{SHALOM} Route 66 {OLAM}", [OLAM, "Route", "66", SHALOM]),
+        (f"{SHALOM} 2026 New York", ["New", "York", "2026", SHALOM]),
+        (f"{SHALOM} 12 34 {OLAM}", [OLAM, "34", "12", SHALOM]),
+        (f"{SALAM} \u0661\u0662 {SALAM}!", [f"{SALAM}!", "\u0661\u0662", SALAM]),
+        # Hebrew in an English line.
+        (f"Say {SHALOM} {OLAM} now", ["Say", OLAM, SHALOM, "now"]),
+        (f"Say {SHALOM} 12 now", ["Say", "12", SHALOM, "now"]),
+        ("Say 12 now", ["Say", "12", "now"]),
+        # A sign goes with the words around it, or else with the line.
+        (f"{SHALOM} rock & roll", ["rock", "&", "roll", SHALOM]),
+        (f"{SHALOM} & {OLAM}", [OLAM, "&", SHALOM]),
+        (f"{SHALOM} - LedFx", ["LedFx", "-", SHALOM]),
+        (f"LedFx - {SHALOM}", ["LedFx", "-", SHALOM]),
+        ("12 - 34", ["12", "-", "34"]),
+        ("& &", ["&", "&"]),
+        ("  ", []),
+    ],
+)
+def test_words_stand_in_the_order_of_their_direction(
+    text: str, from_the_left: list[str]
+) -> None:
+    assert words_from_the_left(text) == from_the_left
 
 
 # ---- the text that is taken
@@ -183,6 +219,23 @@ def test_a_text_that_moves_moves_smoothly(grid: Grid, gap: float) -> None:
     assert max(steps) < 2.5 * float(np.median(steps))
 
 
+def test_a_speed_that_comes_to_0_stops_the_text_where_it_is() -> None:
+    """Also when it only passes through 0 on its way."""
+    params = TextParams.model_validate(
+        {"text": "I", "size": 0.5, "speed": {"follow": "bass", "from": -1, "to": 1}}
+    )
+    drawer = TextDrawer(moved=-0.5)
+    places: list[float] = []
+    for speed in (0.2, 0.1, 0.0, 0.0, -0.1, -0.2):
+        worked_out = {id(params.speed): np.float32(speed)}
+        moment = Moment(
+            MATRIX, 0.1, frozenset(), np.zeros(24, np.float32), worked_out, {}
+        )
+        places.append(_across(drawer.draw(params, moment, {})))
+    steps = np.diff(places)
+    np.testing.assert_allclose(steps, [-0.64, 0, 0, 0.64, 1.28], atol=0.05)
+
+
 def test_the_gap_is_between_the_end_and_the_next_beginning() -> None:
     lit = _lit(_draw(text="II", size=0.5, speed=0.1, gap=0.25)).any(axis=0)
     places = np.flatnonzero(lit)
@@ -225,6 +278,12 @@ def test_a_strip_shows_how_much_of_each_column_is_letter() -> None:
     places = np.flatnonzero(lit)
     assert np.diff(places).max() > 1  # there is a gap between them
     assert 0.3 < lit.max() < 1
+
+
+def test_the_letters_on_a_long_strip_are_as_wide_as_on_any() -> None:
+    grid = Grid(1, 8000)
+    lit = _lit(_draw(grid, text="H", speed=0), grid)[0]
+    assert np.flatnonzero(lit).size == pytest.approx(1000 * 7 / 8, rel=0.1)
 
 
 # ---- what it costs

@@ -278,8 +278,9 @@ class TextParams(GeneratorParams):
     speed: Annotated[Setting, Number(-5, 5)] = Field(
         0.25,
         title="Speed",
-        description="How many widths of the light it moves in a second. 0: it stands"
-        " still. Below 0, the other way",
+        description="How many widths of the light it moves in a second. Below 0, the"
+        " other way. 0: it stands at its place. A speed that follows the sound or is"
+        " a formula stops it where it is",
     )
     gap: Annotated[Setting, Number(0, 4)] = Field(
         1.0,

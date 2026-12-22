@@ -438,10 +438,10 @@ class TextDrawer(Drawer):
             moment.colors(params.gradient),
             np.clip(columns / np.float32(width), np.float32(0), _ONE),
         )
-        covers = _between(letters.covers, columns, axis=1)
         if grid.is_strip:
-            covers = covers.mean(axis=0, keepdims=True)
+            covers = _between(letters.on_a_strip, columns, axis=1)
         else:
+            covers = _between(letters.covers, columns, axis=1)
             top = moment.number(params.y) * rows - height / 2
             if isinstance(params.y, float):
                 top = round(top)
@@ -465,6 +465,8 @@ class TextDrawer(Drawer):
         pixels. Below 0 and beyond their width there is nothing."""
         across = moment.grid.columns
         width = letters.covers.shape[1] * enlarged
+        # Only a plain 0. A speed that follows the sound and comes to 0 stops the
+        # text where it is: to its standing place it would jump.
         if params.speed == 0:
             left = moment.number(params.x) * across - width / 2
             # A text that nothing moves is sharp only on whole pixels.

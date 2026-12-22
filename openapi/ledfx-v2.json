@@ -21041,7 +21041,7 @@
                 "unevaluatedProperties": false
               }
             ],
-            "description": "How many widths of the light it moves in a second. 0: it stands still. Below 0, the other way",
+            "description": "How many widths of the light it moves in a second. Below 0, the other way. 0: it stands at its place. A speed that follows the sound or is a formula stops it where it is",
             "title": "Speed",
             "x-ledfx-varies": "time"
           },
@@ -21200,7 +21200,7 @@
                 "$ref": "#/components/schemas/ByFormula"
               }
             ],
-            "description": "How many widths of the light it moves in a second. 0: it stands still. Below 0, the other way",
+            "description": "How many widths of the light it moves in a second. Below 0, the other way. 0: it stands at its place. A speed that follows the sound or is a formula stops it where it is",
             "title": "Speed",
             "x-ledfx-varies": "time"
           },
