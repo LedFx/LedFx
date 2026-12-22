@@ -1420,7 +1420,9 @@ listening to, and their associated widget value payloads
 
 In the requests below, `scene_id` in an `event_filter` takes the scene's id
 or its name. LedFx stores the id, so the listener stays with the scene when
-it is renamed.
+it is renamed. `effect_name` takes the effect's name, as `event_types` lists it.
+LedFx stores the effect's type, so the listener still works after an update that
+renames the effect.
 
 **PUT**
 
