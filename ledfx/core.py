@@ -774,8 +774,11 @@ class LedFxCore:
             await asyncio.sleep(5)
             self.stop(5)
         if not self.offline_mode:
-            # The check makes a blocking HTTP request.
-            await on_a_daemon_thread(self.check_and_notify_updates, "update check")
+            # Beside the start: the lights don't wait for GitHub's answer.
+            start_on_loop(
+                self.loop,
+                on_a_daemon_thread(self.check_and_notify_updates, "update check"),
+            )
 
         await self._start_output(pause_all)
 

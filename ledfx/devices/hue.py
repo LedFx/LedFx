@@ -29,7 +29,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.devices import NetworkedDevice, NotPaired, Preparation
-from ledfx.devices.addresses import Host
+from ledfx.devices.addresses import Host, address_text
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
@@ -65,7 +65,8 @@ DISCOVERY_SETTINGS = IDENTITY_SETTINGS | {"group_name"}
 @dataclass(frozen=True)
 class HueSettings:
     destination: IPv4Address
-    bridge: str
+    # The host name or address that destination was looked up from.
+    bridge: Host
     username: str = field(repr=False)
     psk_identity: bytes = field(repr=False)
     client_key: bytes = field(repr=False)
@@ -79,7 +80,10 @@ class HueSettings:
 
 @dataclass(frozen=True)
 class HueControlSettings:
-    bridge: str
+    # What the bridge's host name was looked up as. Requests go to this, never to
+    # the name: requests would look it up again, in a thread that LedFx's exit
+    # waits for.
+    destination: IPv4Address
     group_name: str
     username: str | None = field(repr=False)
     clientkey: str | None = field(repr=False)
@@ -450,7 +454,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
             close_timeout=settings.close_timeout,
         )
 
-    def _control_settings(self) -> HueControlSettings:
+    def _control_settings(self, destination: IPv4Address) -> HueControlSettings:
         """The bridge and credentials the control plane uses now. The
         caller holds device_lock: a worker never reads the live config."""
         stored = self.config.as_dict()
@@ -458,7 +462,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         clientkey = stored.get("clientkey")
         application_id = stored.get("hue_application_id")
         return HueControlSettings(
-            bridge=self.config.ip_address,
+            destination=destination,
             group_name=self.config.group_name,
             username=_text(username) if username else None,
             clientkey=_text(clientkey) if clientkey else None,
@@ -491,19 +495,18 @@ class HueDevice(NetworkedDevice[HueOutput]):
 
     def _https_request(
         self,
-        bridge: str,
+        bridge: IPv4Address,
         username: str | None,
         method: str,
         endpoint: str,
         data: dict[str, object] | None = None,
     ) -> tuple[object, Mapping[str, str]]:
         # Preserve Hue's existing certificate policy, with bounded HTTPS only.
-        host = f"[{bridge}]" if ":" in bridge and not bridge.startswith("[") else bridge
         timeout = self._request_timeout()
         try:
             response = requests.request(
                 method,
-                f"https://{host}/{endpoint.lstrip('/')}",
+                f"https://{address_text(bridge)}/{endpoint.lstrip('/')}",
                 json=data,
                 headers={"hue-application-key": username} if username else {},
                 timeout=timeout,
@@ -551,7 +554,11 @@ class HueDevice(NetworkedDevice[HueOutput]):
             f"/clip/v2/resource/entertainment_configuration/{settings.entertainment_id}"
         )
         response, _ = self._https_request(
-            settings.bridge, settings.username, "PUT", endpoint, {"action": action}
+            settings.destination,
+            settings.username,
+            "PUT",
+            endpoint,
+            {"action": action},
         )
         try:
             errors = _object(response).get("errors")
@@ -579,7 +586,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         counts: a bridge streams only so many at once. Runs in the
         executor."""
         response, _ = self._https_request(
-            settings.bridge,
+            settings.destination,
             settings.username,
             "GET",
             "/clip/v2/resource/entertainment_configuration",
@@ -597,7 +604,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         never stop one zone twice. It gives up once the open's attempt goes
         stale. Loop only."""
         while self._failed_leases:
-            lease = self._failed_leases.pop(0)
+            lease = self._next_failed_lease()
             try:
                 await self._run_blocking(self._stop_zone_sync, lease, attempt)
             finally:
@@ -606,6 +613,18 @@ class HueDevice(NetworkedDevice[HueOutput]):
             if lease.started:
                 return False
         return True
+
+    def _next_failed_lease(self) -> HueZoneLease:
+        """Take the first zone whose stop failed off the list. Its bridge may
+        have a new address since, under the same host name. Loop only."""
+        lease = self._failed_leases.pop(0)
+        with self.device_lock:
+            if (
+                self._destination is not None
+                and lease.settings.bridge == self.config.ip_address
+            ):
+                lease.settings = replace(lease.settings, destination=self._destination)
+        return lease
 
     def _stop_zone_sync(self, lease: HueZoneLease, attempt: OpenAttempt | None) -> None:
         """Try to stop one zone, up to ZONE_STOP_TRIES times: lease.started
@@ -640,7 +659,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         is paired, or if the zone is missing or the bridge too old, and
         OutputNotReady if the bridge does not answer."""
         with self.device_lock:
-            settings = self._control_settings()
+            settings = self._control_settings(destination)
         if settings.username is None:
             raise OutputUnsupported(
                 "Hue is not paired with its bridge",
@@ -839,7 +858,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         if self._interrupts:
             await asyncio.wait(set(self._interrupts))
         while self._failed_leases:
-            lease = self._failed_leases.pop(0)
+            lease = self._next_failed_lease()
             await self._run_blocking(self._stop_zone_sync, lease, None)
         await super()._drain()
 
@@ -851,7 +870,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         data: dict[str, object] | None = None,
     ) -> tuple[object, Mapping[str, str]]:
         return self._https_request(
-            settings.bridge, settings.username, method, endpoint, data
+            settings.destination, settings.username, method, endpoint, data
         )
 
     def _hue_register(self, settings: HueControlSettings) -> HueCredentials | None:
@@ -973,10 +992,17 @@ class HueDevice(NetworkedDevice[HueOutput]):
         await self.resolve_address()
         with self.device_lock:
             owner = self.config
-            settings = self._control_settings()
+            destination = self._destination
+            settings = (
+                None if destination is None else self._control_settings(destination)
+            )
             pairing_config = self._supervisor.config_ticket()
         try:
-            credentials = await self._run_blocking(self._hue_register, settings)
+            credentials = (
+                None
+                if settings is None
+                else await self._run_blocking(self._hue_register, settings)
+            )
         except ConnectionError:
             # The bridge did not answer: show the device offline until a
             # lookup or an open reaches it. Unless its config changed
