@@ -46,7 +46,7 @@ Known limits (not detected): a Virtual under a name without "virtual" that
 the manager did not hand out in the same function (a parameter ``v``, or a
 ``for vid, v in virtuals.items()``), ``getattr``, an alias of a bound method
 (``f = virtual.set_effect``), and an entry alias across functions, bound by
-``:=``, ``with`` or an annotated or tuple assignment, or by a ``for`` over a
+``:=``, ``with`` or a tuple assignment, or by a ``for`` over a
 call or a literal (``for e in virtual.entry.effects.values()``; a ``for`` over
 the chain itself is followed). The effect-call rule needs no name: anything
 not called on ``virtuals`` counts.
@@ -56,10 +56,6 @@ lifecycle code (ledfx/devices/*) is not an owner.
 
 tests/effect_boundary_allowlist.txt holds today's counts as ``path:rule:count``.
 It may only shrink, and never names a file under ledfx/api/v2/. What it holds:
-- ledfx/devices/__init__.py: DeviceManager.add_new_device sets the segments
-  of the device's own virtual, which it creates. It leaves when the
-  VirtualManager creates that virtual, as it creates the device's
-  sub-virtuals (``VirtualManager.add_sub_virtuals``).
 - ledfx/integrations/__init__.py: ``entry.active`` is an integration entry's
   flag, not a virtual's (IntegrationManager.set_active).
 After removing a violation, regenerate it:
@@ -351,6 +347,7 @@ def scan() -> dict[str, int]:
         ("del virtuals.get(i).entry.effects['a']", {"entry-write": 1}),
         ("virtual.entry = e", {"entry-write": 1}),
         ("def f():\n entry = virtual.entry\n entry.effect = e", {"entry-write": 1}),
+        ("def f():\n x: Entry = virtual.entry\n x.effect = e", {"entry-write": 1}),
         (
             "def f():\n e = self._virtual.entry\n x = e.effects\n x.clear()",
             {"entry-write": 1},
