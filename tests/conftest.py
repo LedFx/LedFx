@@ -21,6 +21,7 @@ from lifx_emulator.devices import DeviceManager
 from lifx_emulator.factories import create_device
 from lifx_emulator.repositories import DeviceRepository
 
+from ledfx.http_manager import forget_finished_apps
 from ledfx.loop_thread import raise_off_the_loop
 from tests.test_definitions.audio_configs import get_ledfx_audio_configs
 from tests.test_utilities import (
@@ -30,7 +31,6 @@ from tests.test_utilities import (
     loopback_guard,
 )
 from tests.test_utilities.consts import BASE_PORT, SERVER_PATH
-from tests.test_utilities.finished_apps import forget_finished_apps
 from tests.test_utilities.refusals import RECORD_VARIABLE, Refusals
 from tests.test_utilities.running_ledfx import LISTENING
 from tests.test_utilities.test_utils import TEST_CONFIG_DIR, APITestCase
