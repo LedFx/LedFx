@@ -30,6 +30,8 @@ class Seen:
     # What adding it takes: a device's config, or a hub's address and port. With
     # a name, the found list puts one there that isn't in use.
     to_add: Mapping[str, str | int]
+    # The host name it announced: LedFx may have it by that.
+    host_name: str | None = None
     # Whether it was asked for its name. An announcement may tell only a worse one.
     said_its_name: bool = False
     # Of a hub that says it: how many devices it has.
@@ -75,9 +77,8 @@ def has_device_at(ledfx: "LedFxCore", seen: Seen) -> bool:
     """Whether LedFx has a device at its address, or under its host name."""
     if seen.address is None:
         return False
-    hosts = {seen.address, seen.to_add.get("ip_address")}
-    try:
-        address = IPv4Address(seen.address)
-    except ValueError:  # its host name
-        return any(ledfx.devices.registered_device_at(host) for host in hosts)
-    return any(ledfx.devices.registered_device_at(host, address) for host in hosts)
+    address = IPv4Address(seen.address)
+    return any(
+        ledfx.devices.registered_device_at(host, address)
+        for host in (seen.address, seen.host_name)
+    )

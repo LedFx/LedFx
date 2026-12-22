@@ -156,7 +156,7 @@ async def test_it_lists_what_announces_itself_and_contacts_nothing(
         name="wled-kitchen",
         address="127.0.0.2",
         next_step="add",
-        add={"ip_address": "wled-kitchen.local"},
+        add={"ip_address": "127.0.0.2"},
         device_count=None,
         ignored=False,
     )
@@ -238,15 +238,30 @@ async def test_what_ledfx_can_not_use_is_left_out(
     assert await searched(core) == {}
 
 
-async def test_a_name_that_is_not_local_is_not_looked_up(
-    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("server", ["wled-kitchen.local.", "wled.example.com."])
+async def test_no_name_that_is_announced_is_looked_up(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch, server: str
 ) -> None:
+    """Anybody can announce one, and a name server would hear of it."""
     look_up = AsyncMock()
     monkeypatch.setattr("ledfx.wled_discovery.look_up", look_up)
-    network.mdns.appear(replace(KITCHEN, server="wled.example.com."))
+    network.mdns.appear(replace(KITCHEN, server=server))
+    network.mdns.appear(
+        replace(KITCHEN, name="porch._wled._tcp.local.", server=server, address=None)
+    )
     items = await searched(core)
-    assert items[THE_KITCHEN].add == {"ip_address": "127.0.0.2"}
+    assert {key: item.add for key, item in items.items()} == {
+        THE_KITCHEN: {"ip_address": "127.0.0.2"}
+    }
     look_up.assert_not_called()
+
+
+async def test_a_wled_that_ledfx_has_by_its_name_is_not_offered_before_it_resolves(
+    core: MagicMock, network: Network
+) -> None:
+    network.mdns.appear(replace(KITCHEN, properties={}))
+    add_device(core, "wled", {"ip_address": "wled-kitchen.local"})
+    assert await searched(core) == {}
 
 
 async def test_a_stranger_can_not_fill_the_memory(

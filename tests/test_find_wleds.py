@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from ipaddress import IPv4Address, IPv6Address
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -82,7 +82,7 @@ async def test_it_reports_each_wled_and_adds_none(
             type="wled",
             name="Kitchen",
             address="127.0.0.2",
-            config={"ip_address": "wled-kitchen.local"},
+            config={"ip_address": "127.0.0.2"},
             device_id=None,
         ),
         # Nothing can look up its host name, so it goes by its address.
@@ -91,14 +91,6 @@ async def test_it_reports_each_wled_and_adds_none(
             name="127.0.0.4",
             address="127.0.0.4",
             config={"ip_address": "127.0.0.4"},
-            device_id=None,
-        ),
-        # It gave no address and no name: it goes by its host name.
-        FoundWLED(
-            type="wled",
-            name="wled-porch.local",
-            address="wled-porch.local",
-            config={"ip_address": "wled-porch.local"},
             device_id=None,
         ),
     ]
@@ -175,7 +167,7 @@ async def test_a_wled_seen_under_two_service_names_is_listed_once(
 async def test_a_wled_whose_name_resolves_only_once_is_listed_once(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    lookups = iter([{"wled-kitchen.local": "127.0.0.2"}, {}])
+    lookups = iter([{"kitchen.test": "127.0.0.2"}, {}])
 
     async def look_up(host: str) -> IPv4Address:
         address = next(lookups).get(host)
@@ -184,8 +176,9 @@ async def test_a_wled_whose_name_resolves_only_once_is_listed_once(
         return IPv4Address(address)
 
     monkeypatch.setattr(wled_discovery, "look_up", look_up)
-    again = replace(KITCHEN, name="kitchen-2._wled._tcp.local.")
-    FakeMdns(KITCHEN, again).install(monkeypatch)
+    kitchen = replace(KITCHEN, server="kitchen.test.")
+    again = replace(kitchen, name="kitchen-2._wled._tcp.local.")
+    FakeMdns(kitchen, again).install(monkeypatch)
     assert [wled.name for wled in await search(core)] == ["Kitchen"]
     assert next(lookups, None) is None  # it was looked up both times
 
@@ -203,14 +196,12 @@ async def test_two_wleds_that_give_the_same_address_are_both_listed(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Each may give one that only it can be reached at, first."""
-    resolve_only(
-        monkeypatch,
-        {"wled-kitchen.local": "127.0.0.3", "wled-porch.local": "127.0.0.4"},
-    )
-    porch = replace(PORCH, address=KITCHEN.address)
-    FakeMdns(KITCHEN, porch).install(monkeypatch)
+    resolve_only(monkeypatch, {"kitchen.test": "127.0.0.3", "porch.test": "127.0.0.4"})
+    kitchen = replace(KITCHEN, server="kitchen.test.")
+    porch = replace(PORCH, server="porch.test.", address=KITCHEN.address)
+    FakeMdns(kitchen, porch).install(monkeypatch)
     found = sorted(wled.config["ip_address"] for wled in await search(core))
-    assert found == ["wled-kitchen.local", "wled-porch.local"]
+    assert found == ["kitchen.test", "porch.test"]
 
 
 async def test_a_wled_is_listed_by_its_ipv4_address(
@@ -254,20 +245,36 @@ async def test_it_names_the_device_ledfx_has_at_that_address(
         context=context_of_core(core),
     )
     kitchen = replace(KITCHEN, second_address=IPv4Address("127.0.0.9"))
-    FakeMdns(kitchen, PORCH).install(monkeypatch)
+    porch = replace(PORCH, address=IPv4Address("127.0.0.3"))
+    FakeMdns(kitchen, porch).install(monkeypatch)
     found = {wled.address: wled.device_id for wled in await search(core)}
-    assert found == {"127.0.0.2": "old-lamp", "wled-porch.local": None}
+    assert found == {"127.0.0.2": "old-lamp", "127.0.0.3": None}
+
+
+async def test_no_name_server_hears_of_a_name_in_the_own_network(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A computer without mDNS asks the name server for such a name, and that may
+    be the internet provider's."""
+    look_up = AsyncMock()
+    monkeypatch.setattr(wled_discovery, "look_up", look_up)
+    FakeMdns(KITCHEN, PORCH).install(monkeypatch)
+    found = [wled.config for wled in await search(core)]
+    # The porch's WLED gave no address, and there is nothing else to ask.
+    assert found == [{"ip_address": "127.0.0.2"}]
+    look_up.assert_not_called()
 
 
 async def test_a_wled_whose_host_name_does_not_resolve_is_added_by_its_address(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """As in a container, where names ending in .local mean nothing."""
     resolve_only(monkeypatch, {})
-    FakeMdns(KITCHEN, PORCH).install(monkeypatch)
+    kitchen = replace(KITCHEN, server="kitchen.test.")
+    porch = replace(PORCH, server="porch.test.")
+    FakeMdns(kitchen, porch).install(monkeypatch)
     found = {wled.name: wled.config["ip_address"] for wled in await search(core)}
     # The porch's WLED gave no address, so its host name is all there is.
-    assert found == {"Kitchen": "127.0.0.2", "wled-porch.local": "wled-porch.local"}
+    assert found == {"Kitchen": "127.0.0.2", "porch.test": "porch.test"}
 
 
 async def test_a_device_still_being_added_is_not_one_ledfx_has(

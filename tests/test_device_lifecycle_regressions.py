@@ -313,12 +313,13 @@ async def test_mdns_keeps_a_service_known_only_by_hostname(
 ) -> None:
     core = fake_ledfx()
     core.devices.add_new_device = AsyncMock()
-    # SRV answered, address records timed out: the hostname still resolves.
-    kitchen = Advertised("kitchen._wled._tcp.local.", server="wled-kitchen.local.")
+    # SRV answered, address records timed out: the name server still knows the name.
+    # Not one ending in .local, which must not leave the network.
+    kitchen = Advertised("kitchen._wled._tcp.local.", server="wled-kitchen.test.")
     FakeMdns(kitchen).install(monkeypatch)
     await WLEDDiscovery(core).add_wled_device(kitchen.name)
     core.devices.add_new_device.assert_awaited_once_with(
-        "wled", {"ip_address": "wled-kitchen.local"}
+        "wled", {"ip_address": "wled-kitchen.test"}
     )
 
 
@@ -344,9 +345,11 @@ async def test_mdns_does_not_report_a_device_it_already_has(
 ) -> None:
     core = fake_ledfx()
     core.devices.add_new_device = AsyncMock(
-        side_effect=ValueError("A device already uses wled-kitchen.local")
+        side_effect=ValueError("A device already uses 127.0.0.2")
     )
-    kitchen = Advertised("kitchen._wled._tcp.local.", server="wled-kitchen.local.")
+    kitchen = Advertised(
+        "kitchen._wled._tcp.local.", "wled-kitchen.local.", IPv4Address("127.0.0.2")
+    )
     FakeMdns(kitchen).install(monkeypatch)
     with caplog.at_level(logging.DEBUG, logger="ledfx.wled_discovery"):
         await WLEDDiscovery(core).add_wled_device(kitchen.name)

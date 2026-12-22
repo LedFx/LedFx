@@ -469,11 +469,11 @@ Behaviour worth knowing:
 - Devices can report the same name, and LedFx takes a name once. So the `name`
   in a `config` is numbered when it is in use, by another one in the `result`
   too: `Lamp (2)`.
-- A WLED's `config` has its host name, so that a new IP address does not lose
-  it. Where LedFx cannot resolve that name, as names ending in `.local` in a
-  container, `config` has the WLED's IP address, and LedFx loses the WLED when
-  that changes: give it a fixed one in the router. `address` is always its IP
-  address, when it gave one.
+- A WLED's `config` has its IP address, and LedFx loses the WLED when that
+  changes: give it a fixed one in the router, or type its host name in place of the
+  address. LedFx doesn't look up a name ending in `.local` that a device announced,
+  as many computers would ask the internet provider's name server for it. Only a
+  WLED whose host name the network's own name server knows is listed by that.
 - A search for WLEDs listens for 5 seconds, and ends once each WLED it saw has
   answered or run out of time (14 seconds in all at most). Its `result` grows
   meanwhile, so a client can show what is there before the search ends. While

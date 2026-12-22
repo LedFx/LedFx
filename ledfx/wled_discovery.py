@@ -77,7 +77,7 @@ def mac_or_none(mac: object) -> str | None:
 
 def read_wled_host(info: AsyncServiceInfo) -> WLEDHost | None:
     """The host that a WLED says it is on. None when it gives only a name that
-    LedFx cannot send to."""
+    LedFx cannot send to, or that only mDNS knows and mDNS didn't answer."""
     addresses = tuple(
         IPv4Address(address) for address in info.parsed_addresses(IPVersion.V4Only)
     )
@@ -101,15 +101,26 @@ def read_wled_host(info: AsyncServiceInfo) -> WLEDHost | None:
             info.name,
             reason,
         )
+    if not addresses and _only_mdns_knows(name):
+        _LOGGER.info("Leaving out the WLED %r: it gave no IPv4 address", info.name)
+        return None
     _LOGGER.info("Found WLED device: %s", name)
     return WLEDHost(name, addresses)
 
 
+def _only_mdns_knows(name: Host) -> bool:
+    """Whether the name is one in the own network. The system would ask the name
+    server for it too, which may be the internet provider's: looking for devices
+    stays in the network."""
+    return name.endswith(".local")
+
+
 async def config_to_add(host: WLEDHost) -> WLEDConfigToAdd:
-    """The WLED by its host name, which a new address does not change, or by its
-    address when LedFx cannot resolve that name: names ending in .local need
-    mDNS in the operating system, and a container has none."""
+    """The WLED by its address. By its host name, which a new address does not
+    change, if that is one for the name server and the server knows it."""
     if host.addresses:
+        if _only_mdns_knows(host.name):
+            return {"ip_address": host.reachable_at}
         try:
             await look_up(host.name)
         except OutputNotReady as reason:
@@ -121,14 +132,10 @@ async def config_to_add(host: WLEDHost) -> WLEDConfigToAdd:
 async def read_announcement(info: AsyncServiceInfo) -> Seen | None:
     """What a WLED says of itself by mDNS, without asking it for more."""
     host = read_wled_host(info)
-    if host is None:
+    if host is None or not host.addresses:
         return None
-    if host.addresses and not host.name.endswith(".local"):
-        # Not a name for LedFx to look up elsewhere, as anybody can announce one.
-        config: WLEDConfigToAdd = {"ip_address": host.reachable_at}
-    else:
-        config = await config_to_add(host)
-    return _seen(info, host, config)
+    # Not by its name: anybody can announce one, and LedFx would look it up.
+    return _seen(info, host, {"ip_address": host.reachable_at})
 
 
 def _seen(
@@ -143,6 +150,7 @@ def _seen(
         name=announced_name if its_name is None else its_name,
         address=host.reachable_at,
         to_add={"ip_address": config["ip_address"]},
+        host_name=host.name,
         said_its_name=its_name is not None,
     )
 
