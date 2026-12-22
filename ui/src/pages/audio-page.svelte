@@ -15,10 +15,7 @@
 	const audio = $derived(ledfx.audio);
 	let choosing = $state<string>();
 
-	const serverOf = ({ name, system }: AudioInput) =>
-		ledfx.soundServers.find(
-			(server) => server.name === name && ledfx.soundServerType(server.type)?.name === system
-		);
+	const serverOf = ({ id }: AudioInput) => ledfx.soundServers.find(({ input }) => input === id);
 
 	async function choose(input: AudioInput) {
 		choosing = input.id;

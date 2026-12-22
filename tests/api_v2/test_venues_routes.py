@@ -177,6 +177,42 @@ async def test_patch_changes_only_what_is_sent(v2_client: Client) -> None:
     assert (await venue(v2_client))["name"] == "Hall"
 
 
+async def test_a_new_size_keeps_the_pads_that_still_fit(v2_client: Client) -> None:
+    async def pads_after(size: dict[str, int]) -> tuple[list[object], object]:
+        resp = await v2_client.patch(STAGE, json={"color_pads": size})
+        assert resp.status == 200, await resp.text()
+        body = await resp.json()
+        pads = [pad["color"] or pad["gradient"] for pad in body["color_pads"]["pads"]]
+        return pads, body["active_pad"]
+
+    await v2_client.patch(
+        STAGE,
+        json={
+            "color_pads": {
+                "rows": 2,
+                "pads": [
+                    {"color": "#000001"},
+                    {"color": "#000002"},
+                    {"color": "#000003"},
+                    {"gradient": GRADIENT},
+                ],
+            }
+        },
+    )
+    await v2_client.put(OVERRIDE, json={"pad_index": 2})  # the second row's first
+    new = [pad.color for pad in rainbow_pads(2, 3).pads]
+
+    wider = ["#000001", "#000002", new[2], "#000003", GRADIENT, new[5]]
+    assert await pads_after({"columns": 3}) == (wider, 3)
+    assert await color_override(v2_client) == "#000003"
+
+    assert await pads_after({"columns": 1}) == (["#000001", "#000003"], 1)
+
+    # The pad that is on goes, and takes its colour off the lights.
+    assert await pads_after({"rows": 1}) == (["#000001"], None)
+    assert await color_override(v2_client) is None
+
+
 async def test_the_pads_read_can_be_sent_back(v2_client: Client) -> None:
     """Also the ones stored with both a colour and a gradient, or neither."""
     core = core_of(v2_client)
@@ -213,8 +249,7 @@ async def test_what_a_patch_leaves_alone_can_break_a_bound(v2_client: Client) ->
         ({"name": ""}, ["name"]),
         ({"nosuch": 1}, ["nosuch"]),
         ({"color_pads": {"rows": 17}}, ["color_pads", "rows"]),
-        # New rows alone leave the old number of pads.
-        ({"color_pads": {"rows": 2}}, ["color_pads", "pads"]),
+        ({"color_pads": {"rows": 2, "pads": [RED, CYAN]}}, ["color_pads", "pads"]),
         ({"color_pads": {"pads": [RED]}}, ["color_pads", "pads"]),
         ({"color_pads": {"pads": [RED, {}]}}, ["color_pads", "pads", 1]),
         (

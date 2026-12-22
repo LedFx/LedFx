@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, call
 
 import pytest
 
+from ledfx.audio_inputs import input_id
 from ledfx.events import Resource
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem, told
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -14,6 +15,7 @@ KITCHEN = f"{SERVERS}/kitchen"
 GHOST = f"{SERVERS}/ghost"
 STORED = {
     "id": "kitchen",
+    "input_id": input_id("SNAPCAST: kitchen"),
     "host": "192.0.2.1",
     "port": 1704,
     "client_name": "LedFx",
@@ -40,6 +42,7 @@ async def test_add(v2_client: Client) -> None:
     assert resp.status == 201
     added = {
         "id": "bath-room",
+        "input_id": input_id("SNAPCAST: bath-room"),
         "host": "2001:db8::7",
         "port": 1800,
         "client_name": "LedFx",

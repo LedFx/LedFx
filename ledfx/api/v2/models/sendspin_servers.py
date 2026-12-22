@@ -5,7 +5,12 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ledfx.api.v2.models.network_audio_servers import ClientName, ServerName
+from ledfx.api.v2.models.network_audio_servers import (
+    ClientName,
+    InputId,
+    ServerName,
+    input_id_of,
+)
 from ledfx.configuration.models import SendspinServerConfig
 from ledfx.sendspin.config import DEFAULT_CLIENT_NAME
 from ledfx.utilities.security_utils import (
@@ -50,6 +55,7 @@ class SendspinServer(BaseModel):
     model_config = _CLOSED
 
     id: str
+    input_id: InputId
     server_url: str = Field(
         description="Without a login, a query or a fragment, which can hold a "
         "token: secrets_set says whether the stored one has one. Sent back as it "
@@ -65,6 +71,7 @@ class SendspinServer(BaseModel):
         has_secret = ws_url_has_login_or_token(server.server_url)
         return cls(
             id=server_id,
+            input_id=input_id_of("Sendspin", server_id),
             server_url=shown_url(server.server_url),
             client_name=server.client_name,
             secrets_set=["server_url"] if has_secret else [],

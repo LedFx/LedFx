@@ -4,7 +4,12 @@ from typing import Annotated, Self
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
-from ledfx.api.v2.models.network_audio_servers import ClientName, ServerName
+from ledfx.api.v2.models.network_audio_servers import (
+    ClientName,
+    InputId,
+    ServerName,
+    input_id_of,
+)
 from ledfx.configuration.models import SnapcastServerConfig
 from ledfx.snapcast.config import (
     DEFAULT_CLIENT_NAME,
@@ -39,6 +44,7 @@ class SnapcastServer(BaseModel):
     model_config = _CLOSED
 
     id: str
+    input_id: InputId
     host: str
     port: int
     client_name: str
@@ -47,6 +53,7 @@ class SnapcastServer(BaseModel):
     def of(cls, server_id: str, server: SnapcastServerConfig) -> Self:
         return cls(
             id=server_id,
+            input_id=input_id_of("Snapcast", server_id),
             host=server.host,
             port=server.port,
             client_name=server.client_name,

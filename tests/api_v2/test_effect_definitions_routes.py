@@ -200,10 +200,11 @@ async def test_what_uses_it(v2_client: Client) -> None:
     await v2_client.put(f"{BIRD}/effect", json=body)
     presets = f"/api/v2/effects/{effect_id}/presets"
     made = await v2_client.post(presets, json={"name": "Wide", "config": Json()})
+    preset_id = (await made.json())["id"]
     assert await (await v2_client.get(where)).json() == {
         **unused,
         "virtual_ids": [IDS.bird],
-        "presets": [{"effect_type": effect_id, "preset_id": (await made.json())["id"]}],
+        "presets": [{"effect_type": effect_id, "preset_id": preset_id, "name": "Wide"}],
     }
     color = await v2_client.get("/api/v2/colors/col_0000000001/usage")
     assert await color.json() == {**unused, "definition_ids": [effect_id]}

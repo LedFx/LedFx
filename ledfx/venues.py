@@ -75,6 +75,33 @@ def rainbow_pads(rows: int, cols: int) -> VenueColorPads:
     return grid
 
 
+class GridSize(NamedTuple):
+    rows: int
+    cols: int
+
+
+def resized_pads(color_pads: VenueColorPads, size: GridSize) -> VenueColorPads:
+    """A grid of this size with the pads that still fit, each at its row and
+    column. The others are as in a new venue of this size."""
+    grid = rainbow_pads(size.rows, size.cols)
+    for index, pad in enumerate(color_pads.pads):
+        moved_to = _index_after_resize(index, color_pads, grid)
+        if moved_to is not None:
+            grid.pads[moved_to] = pad
+    return grid
+
+
+def _index_after_resize(
+    index: int, before: VenueColorPads, after: VenueColorPads
+) -> int | None:
+    """Where the pad at index is in a grid of another size, or None when its row
+    or column is gone."""
+    row, col = divmod(index, before.cols)
+    if row >= after.rows or col >= after.cols:
+        return None
+    return row * after.cols + col
+
+
 class ActivePad(NamedTuple):
     """The pad that is on. It keeps the colour or gradient it had when it was
     pressed, also when the pad is changed after that."""
@@ -177,6 +204,7 @@ class VenueManager:
         name: str | None = None,
         virtual_ids: Sequence[VirtualIdStr] | None = None,
         color_pads: VenueColorPads | None = None,
+        resize_to: GridSize | None = None,
         paused: bool | None = None,
         move: bool = False,
     ) -> Venue:
@@ -192,6 +220,10 @@ class VenueManager:
         NotFound for a new one that isn't there, InUse for one in another venue
         without move, and Invalid (loc body.color_pads.pads) unless there is
         one pad per cell. Changed pads count from the next press.
+
+        resize_to, in place of color_pads, keeps the pads that still fit (see
+        resized_pads). The pad that is on goes with its row and column, and off
+        when the grid loses those.
         """
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
@@ -210,6 +242,10 @@ class VenueManager:
         if color_pads is not None:
             _check_pad_count(color_pads)
             changes["color_pads"] = color_pads.model_dump()
+        elif resize_to is not None:
+            changes["color_pads"] = resized_pads(
+                venue.color_pads, resize_to
+            ).model_dump()
         if paused is not None:
             changes["paused"] = paused
 
@@ -225,6 +261,8 @@ class VenueManager:
         if updated.paused and not venue.paused:
             self._active_pads.pop(venue_id, None)
             self._clear_colors(updated.virtual_ids)
+        if resize_to is not None:
+            self._keep_pad_in_grid(venue_id, venue.color_pads)
         active = self._active_pads.get(venue_id)
         if active is None:
             self._clear_colors(moved)
@@ -234,6 +272,19 @@ class VenueManager:
         for changed_id in (*losing, venue_id):
             self._changed(changed_id)
         return updated
+
+    def _keep_pad_in_grid(self, venue_id: str, before: VenueColorPads) -> None:
+        """Give the pad that is on its index in the venue's new grid."""
+        active = self._active_pads.get(venue_id)
+        if active is None:
+            return
+        venue = self._venues[venue_id]
+        index = _index_after_resize(active.index, before, venue.color_pads)
+        if index is None:
+            del self._active_pads[venue_id]
+            self._clear_colors(venue.virtual_ids)
+        else:
+            self._active_pads[venue_id] = active._replace(index=index)
 
     def _check_joining(self, virtual_ids: list[VirtualIdStr], *, move: bool) -> None:
         """Every virtual exists, and none is in a venue unless move takes it out."""

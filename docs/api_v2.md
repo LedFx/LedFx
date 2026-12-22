@@ -78,7 +78,7 @@ Venues:
 |---|---|
 | `GET /venues`, `GET /venues/{venue_id}` | List venues, or read one: its virtuals, its colour pads, and which pad is on (`active_pad`) |
 | `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "columns": 4}`) with a rainbow on its pads, and with the virtuals in `virtual_ids`. A name another venue has is a 409, also in a `PATCH` |
-| `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list; with `"move": true` also those in another venue), `color_pads` (`pads` has one pad for each cell), `dmx_paused` |
+| `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list; with `"move": true` also those in another venue), `color_pads` (`pads` has one pad for each cell; `rows` or `columns` without it keep the pads that still fit), `dmx_paused` |
 | `DELETE /venues/{venue_id}` | Delete a venue; its virtuals stay |
 | `PUT`, `DELETE /venues/{venue_id}/override` | Press a pad (`{"pad_index": 0}`), or clear its colour |
 
@@ -113,14 +113,14 @@ Colours and gradients:
 |---|---|
 | `GET`, `POST /colors` | List the colours, built-in ones first, or save one (`{"name": "Dusk", "value": "#4b0082"}`) |
 | `GET`, `PATCH`, `DELETE /colors/{color_id}` | Read a colour, change its name or value, or delete it |
-| `GET /colors/{color_id}/usage` | What uses a colour: the ids of the virtuals, scenes and presets |
+| `GET /colors/{color_id}/usage` | What uses a colour: the ids of the virtuals and scenes, and the presets |
 | `GET`, `POST /gradients`, `GET`, `PATCH`, `DELETE /gradients/{gradient_id}`, and `GET /gradients/{gradient_id}/usage` | The same for gradients |
 
 An entry is `{"id", "name", "value", "builtin"}`. A built-in one can't be changed
 or deleted (409), and neither can one be deleted that a light, a scene, a preset
 or a saved effect uses. The answer says what uses it, and so does `GET …/usage`
 before anything changes: `{"virtual_ids", "scene_ids", "presets",
-"definition_ids"}`, each preset as `{"effect_type", "preset_id"}`.
+"definition_ids"}`, each preset as `{"effect_type", "preset_id", "name"}`.
 `definition_ids` has the saved effects that draw with it.
 
 A setting of an effect that holds a colour or a gradient takes a value (`#ff8800`,

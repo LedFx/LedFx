@@ -81,7 +81,7 @@ async def test_what_uses_a_picture(v2_client: Client) -> None:
     assert await usage_of(v2_client, LED) == {
         "virtual_ids": ["mirror"],
         "scene_ids": ["shows", "looks", "v1"],
-        "presets": [{"effect_type": "keybeat2d", "preset_id": "beat"}],
+        "presets": [{"effect_type": "keybeat2d", "preset_id": "beat", "name": "Beat"}],
         "definition_ids": [],
         "playlist_ids": ["ply_0000000001"],
     }
