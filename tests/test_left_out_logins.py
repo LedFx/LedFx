@@ -135,6 +135,35 @@ def test_an_export_from_before_the_hubs_gets_the_login_back() -> None:
     assert to_enter == []
 
 
+def test_two_devices_with_two_logins_are_paired_again_after_such_an_export() -> None:
+    """One can't have the login of the other: it would show the lights nothing."""
+    marked = {"secrets_left_out": ["clientkey", "username"]}
+    file: Entry = {
+        "devices": [
+            {**device(device_id, ip_address="10.0.0.4"), **marked}
+            for device_id in ("a", "b")
+        ]
+    }
+    other_hub = {**HUB, "id": "hub_other", "login": {**LOGIN, "username": "other"}}
+    stored: Entry = {
+        "hubs": [HUB, other_hub],
+        "devices": [behind("a"), {**behind("b"), "hub_id": "hub_other"}],
+    }
+    config, to_enter = imported(file, stored)
+    assert login_in(config) is None
+    assert to_enter == TO_PAIR
+
+
+def test_the_hub_of_the_file_counts_more_than_where_its_devices_are_now() -> None:
+    other_hub = {**HUB, "id": "hub_other", "login": {**LOGIN, "username": "other"}}
+    stored: Entry = {
+        "hubs": [other_hub, HUB],
+        "devices": [behind("a"), {**behind("b"), "hub_id": "hub_other"}],
+    }
+    config, _to_enter = imported(exported(a_config()), stored)
+    assert login_in(config) == LOGIN
+
+
 def test_an_address_from_the_file_forges_no_line_in_the_log(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

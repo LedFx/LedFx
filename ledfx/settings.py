@@ -291,8 +291,9 @@ class Settings:
         # It names a report of the LedFx that the file comes from.
         raw.pop("migration_report", None)
         migrated = _migrated(raw, from_version, report)
-        # v1 exports devices without hubs, in a file of the current version.
-        migrated = give_devices_hubs(migrated, report)
+        if from_version == CURRENT_SCHEMA_VERSION:
+            # No step ran, but v1 exports devices without hubs.
+            migrated = give_devices_hubs(migrated, report)
         strip_envelope(migrated)
         backup = await asyncio.to_thread(self._back_up, "IMPORT")
         report_file: MigrationReportFile | None = None

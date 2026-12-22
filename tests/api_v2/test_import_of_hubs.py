@@ -14,6 +14,7 @@ from typing_extensions import override
 
 from ledfx.api.config import ConfigEndpoint
 from ledfx.configuration.hubs import all_settings
+from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import HUB_SETTINGS, LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from tests.api_v2.conftest import ServeCore
@@ -189,6 +190,8 @@ async def import_by_v1(core: MagicMock, file: Entry, _serve: ServeCore) -> None:
         build_app(core, (ConfigEndpoint,)), [("POST", "/api/config", file)]
     )
     assert '"status": 200' in json.dumps(answer)
+    # A refusal of v1 has the status 200 too.
+    assert "failed" not in json.dumps(answer)
 
 
 async def import_by_v2(core: MagicMock, file: Entry, serve: ServeCore) -> None:
@@ -262,3 +265,16 @@ def test_the_log_names_what_was_dropped_but_no_value(
     assert "ip_address, username" in record.getMessage()
     assert ELSEWHERE not in record.getMessage()
     assert "s3cret" not in record.getMessage()
+
+
+@pytest.mark.parametrize("version", [12, CURRENT_SCHEMA_VERSION])
+async def test_what_cannot_be_read_is_reported_once(
+    core: MagicMock, tmp_path: Path, version: int
+) -> None:
+    odd = {"id": "odd", "type": "hue", "config": {"name": "Odd", "username": 5}}
+    file = {"schema_version": version, "devices": [odd]}
+    await core.settings.import_config(file, take_access_settings=False)
+    report = core.config_store.data.migration_report
+    assert report is not None
+    written = json.loads((tmp_path / report.file).read_text())
+    assert [kept["code"] for kept in written["kept"]] == ["unreadable_hub"]

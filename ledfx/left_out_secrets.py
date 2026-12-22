@@ -195,18 +195,20 @@ def _put_back_logins(
 def _stored_login(
     stored: LedFxConfig, hub: RawEntry, behind: list[str]
 ) -> HubLogin | None:
-    """The login that LedFx has for hub, at the place where the file has it."""
-    same_hubs = {hub["id"]} | {
-        device.hub_id for device in stored.devices if device.id in behind
+    """The login that LedFx has for hub, at the place where the file has it. None
+    when its devices have several there: one can't have the login of another."""
+    there = {
+        own.id: own
+        for own in stored.hubs
+        if (own.type, own.address, own.port)
+        == (hub["type"], hub.get("address"), hub.get("port"))
     }
-    for own in stored.hubs:
-        if own.id in same_hubs and (own.type, own.address, own.port) == (
-            hub["type"],
-            hub.get("address"),
-            hub.get("port"),
-        ):
-            return own.login
-    return None
+    same = there.get(str(hub["id"]))
+    if same is not None:
+        return same.login
+    behind_hubs = {device.hub_id for device in stored.devices if device.id in behind}
+    owners = [own for hub_id, own in there.items() if hub_id in behind_hubs]
+    return owners[0].login if len(owners) == 1 else None
 
 
 def _hubs(config: Mapping[str, object]) -> list[RawEntry]:
