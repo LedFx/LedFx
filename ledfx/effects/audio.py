@@ -2065,7 +2065,13 @@ TEMPO_RESTART_SILENCE_S = 1.0
 # Analysis settings a running analysis takes without being rebuilt. A rebuild
 # starts a new tempo tracker, which needs a few seconds to find the beat again.
 _LIVE_ANALYSIS_KEYS = frozenset(
-    {"tempo_range", "tempo_bpm", "beat_oscillator_source", "beat_advance_ms"}
+    {
+        "min_volume",
+        "tempo_range",
+        "tempo_bpm",
+        "beat_oscillator_source",
+        "beat_advance_ms",
+    }
 )
 
 
