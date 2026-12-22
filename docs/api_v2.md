@@ -137,6 +137,7 @@ Pictures:
 | Method and path | What it does |
 |---|---|
 | `GET /assets` | List the user's pictures and the built-in ones, or with `?source=user` or `?source=builtin` only those |
+| `GET /assets/accepted` | The file types and the size that an upload may have |
 | `POST /assets` | Store a picture: a form (`multipart/form-data`) with the parts `path` (`icons/led.png`) and `file`, up to 10 MB. When the path is taken it gets a free one, such as `icons/led (2).png`: use the `src` of the answer. The part `overwrite=true` replaces the picture instead |
 | `DELETE /assets?path=` | Delete a picture of the user's. Effects that use it lose it |
 | `GET /images/content?src=` | The picture as it is stored |

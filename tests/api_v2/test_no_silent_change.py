@@ -73,6 +73,7 @@ SHOWS: Mapping[str, Resource] = {
 # These show nothing that changes while LedFx runs.
 NEVER_CHANGES = frozenset(
     {
+        "/assets/accepted",
         "/schemas",
         "/schemas/{kind}",
         "/schemas/{kind}/{type}",

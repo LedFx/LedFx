@@ -11,6 +11,7 @@ from ledfx import assets, images
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.router import Binary, Router
 from ledfx.api.v2.models.images import (
+    AcceptedPictures,
     Asset,
     AssetPath,
     AssetUpload,
@@ -24,7 +25,7 @@ from ledfx.api.v2.models.images import (
     SizePx,
 )
 from ledfx.errors import NotFound, NotReady
-from ledfx.utilities.security_utils import MAX_IMAGE_FRAMES
+from ledfx.utilities.security_utils import ALLOWED_IMAGE_EXTENSIONS, MAX_IMAGE_FRAMES
 
 router = Router(tag="images")
 
@@ -48,6 +49,15 @@ async def list_assets(
             assets.describe_assets, ledfx.config_dir, listed
         )
     ]
+
+
+@router.get("/assets/accepted")
+async def get_accepted_pictures() -> AcceptedPictures:
+    """Get what POST /assets takes, for a file picker."""
+    return AcceptedPictures(
+        extensions=sorted(ALLOWED_IMAGE_EXTENSIONS),
+        max_size_bytes=assets.DEFAULT_MAX_ASSET_SIZE_BYTES,
+    )
 
 
 @router.post("/assets", status=201)

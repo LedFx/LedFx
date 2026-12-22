@@ -257,6 +257,25 @@ async def test_the_cover_of_the_track_is_not_one_of_the_users_pictures(
     assert resource_changes(v2_ledfx) == []
 
 
+async def test_a_client_can_ask_what_an_upload_may_be(v2_client: Client) -> None:
+    response = await v2_client.get(f"{V}/assets/accepted")
+    assert response.status == 200
+    assert await response.json() == {
+        "extensions": [
+            ".bmp",
+            ".gif",
+            ".ico",
+            ".jpeg",
+            ".jpg",
+            ".png",
+            ".tif",
+            ".tiff",
+            ".webp",
+        ],
+        "max_size_bytes": 10 * 1024**2,
+    }
+
+
 @pytest.mark.parametrize("uploaded_as", ["icons/led.png", "./icons//led.png"])
 async def test_a_replaced_picture_has_a_new_thumbnail_and_new_colours(
     v2_client: Client, uploaded_as: str
