@@ -21,7 +21,14 @@ from typing_extensions import override
 
 from ledfx.api.jsonutil import dumps
 from ledfx.color import coerce_color, parse_color
-from ledfx.configuration.fields import X_REQUIRED, CoercedInt, Secret, VirtualIdStr
+from ledfx.configuration.fields import (
+    ADVANCED,
+    HIDDEN,
+    X_REQUIRED,
+    CoercedInt,
+    Secret,
+    VirtualIdStr,
+)
 from ledfx.configuration.models import replace_model
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.configuration.presets import resolve_preset
@@ -116,12 +123,12 @@ class MQTT_HASS(Integration):
     SUMMARY = "Your lights and scenes appear in Home Assistant."
 
     class Config(PluginConfig):
-        name: str = Field(
+        name: Annotated[str, ADVANCED] = Field(
             "Home Assistant",
             description="Name of this HomeAssistant instance",
             json_schema_extra={X_REQUIRED: True},
         )
-        topic: str = Field(
+        topic: Annotated[str, ADVANCED] = Field(
             "homeassistant",
             description="HomeAssistant's discovery prefix",
             json_schema_extra={X_REQUIRED: True},
@@ -131,7 +138,7 @@ class MQTT_HASS(Integration):
             description="MQTT ip address",
             json_schema_extra={X_REQUIRED: True},
         )
-        port: CoercedInt = Field(
+        port: Annotated[CoercedInt, ADVANCED] = Field(
             1883,
             description="MQTT port",
             ge=1,
@@ -140,7 +147,7 @@ class MQTT_HASS(Integration):
         )
         username: str = Field("", description="MQTT username")
         password: Annotated[str, Secret()] = Field("", description="MQTT password")
-        description: str = Field(
+        description: Annotated[str, HIDDEN] = Field(
             "MQTT Integration with auto-discovery", description="Internal Description"
         )
 

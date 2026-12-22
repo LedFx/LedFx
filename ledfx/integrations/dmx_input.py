@@ -52,7 +52,13 @@ from pydantic import (
 )
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, CoercedFloat, CoercedInt
+from ledfx.configuration.fields import (
+    ADVANCED,
+    HIDDEN,
+    X_REQUIRED,
+    CoercedFloat,
+    CoercedInt,
+)
 from ledfx.configuration.migrations.dmx_mapping_ids import data_with_mapping_ids
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import LedFxError, NotFound, ensure_writable
@@ -463,31 +469,31 @@ class DMXInput(Integration):
     SUMMARY = "Buttons and faders of a lighting desk color your lights."
 
     class Config(PluginConfig):
-        name: str = Field(
+        name: Annotated[str, ADVANCED] = Field(
             "DMX Input",
             description="Name of this integration instance",
             json_schema_extra={X_REQUIRED: True},
         )
-        description: str = Field(
+        description: Annotated[str, HIDDEN] = Field(
             "Art-Net DMX input bridge",
             description="Description of this integration",
             json_schema_extra={X_REQUIRED: True},
         )
-        bind_address: str = Field(
+        bind_address: Annotated[str, ADVANCED] = Field(
             "0.0.0.0",
             description="Local address to listen on. Use 0.0.0.0 to accept Art-Net "
             "from any machine on the network (e.g. SoundSwitch on a separate PC). "
             "Use 127.0.0.1 to accept only from the same machine.",
             json_schema_extra={X_REQUIRED: True},
         )
-        port: CoercedInt = Field(
+        port: Annotated[CoercedInt, ADVANCED] = Field(
             6454,
             description="Art-Net UDP port",
             ge=1,
             le=65535,
             json_schema_extra={X_REQUIRED: True},
         )
-        update_fps: CoercedInt = Field(
+        update_fps: Annotated[CoercedInt, ADVANCED] = Field(
             60,
             description="How often incoming DMX is applied to LedFx",
             ge=1,
@@ -495,7 +501,7 @@ class DMXInput(Integration):
         )
         # Art-Net repeats DMX that does not change only every 4 seconds; QLC+
         # does so every 2.
-        stale_timeout: CoercedFloat = Field(
+        stale_timeout: Annotated[CoercedFloat, ADVANCED] = Field(
             5.0,
             description="Seconds without DMX before owned overrides are "
             "released (0 disables)",

@@ -35,7 +35,7 @@ from ledfx.api.v2.models.snapcast_servers import (
     SnapcastServerCreate,
     SnapcastServerUpdate,
 )
-from ledfx.configuration.fields import secret_fields
+from ledfx.configuration.fields import in_forms, secret_fields
 from ledfx.configuration.models import RESTART_FIELDS
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.schema import (
@@ -119,6 +119,12 @@ SchemaNode = TypedDict(
                 'null and "" are no value.'
             ),
         ],
+        "x-ledfx-leads": Annotated[
+            bool,
+            Field(
+                description="The other settings only matter while this switch is on."
+            ),
+        ],
         "$ref": str,
         "anyOf": "list[SchemaNode]",
         "items": "SchemaNode",
@@ -197,6 +203,15 @@ _SecretSettings = Annotated[
 _AdvancedSettings = Annotated[
     list[str], Field(description="Settings to show only on request.")
 ]
+_HiddenSettings = Annotated[list[str], Field(description="Settings not to show.")]
+
+
+def _advanced(model: type[BaseModel]) -> list[str]:
+    return [name for name, shown in in_forms(model).items() if shown.advanced]
+
+
+def _hidden(model: type[BaseModel]) -> list[str]:
+    return [name for name, shown in in_forms(model).items() if shown.hidden]
 
 
 class EffectSchema(_SettingsSchema):
@@ -229,7 +244,7 @@ class EffectSchema(_SettingsSchema):
             category=effect.CATEGORY,
             uses_melbank_range=effect.USES_MELBANK_RANGE,
             uses_rows=effect.USES_ROWS,
-            advanced=list(effect.ADVANCED_KEYS),
+            advanced=[*effect.ADVANCED_KEYS, *_advanced(effect.config_model())],
             hidden=[*(effect.HIDDEN_KEYS or ()), *_UI_STATE_KEYS],
             schema=_schema_of_settings("effect", type_id, effect.config_model()),
         )
@@ -239,6 +254,8 @@ class DeviceSchema(_SettingsSchema):
     kind: Literal["device"]
     type: str
     name: str
+    advanced: _AdvancedSettings
+    hidden: _HiddenSettings
     secret: _SecretSettings
     discoverable: bool = Field(
         description="Whether LedFx can search for these devices, with POST "
@@ -247,13 +264,16 @@ class DeviceSchema(_SettingsSchema):
 
     @classmethod
     def of(cls, type_id: str, device: type[Device]) -> "DeviceSchema":
+        model = device.config_model()
         return cls(
             kind="device",
             type=type_id,
             name=device.NAME or type_id,
-            secret=sorted(secret_fields(device.config_model())),
+            advanced=_advanced(model),
+            hidden=_hidden(model),
+            secret=sorted(secret_fields(model)),
             discoverable=type_id in discoverable_types(),
-            schema=_schema_of_settings("device", type_id, device.config_model()),
+            schema=_schema_of_settings("device", type_id, model),
         )
 
 
@@ -269,10 +289,13 @@ class IntegrationSchema(_SettingsSchema):
         "the player and starts the scenes. The summary then gives the reason."
     )
     beta: bool
+    advanced: _AdvancedSettings
+    hidden: _HiddenSettings
     secret: _SecretSettings
 
     @classmethod
     def of(cls, type_id: str, integration: type[Integration]) -> "IntegrationSchema":
+        model = integration.config_model()
         return cls(
             kind="integration",
             type=type_id,
@@ -280,10 +303,10 @@ class IntegrationSchema(_SettingsSchema):
             summary=integration.SUMMARY,
             can_add=integration.WORKS_BY_ITSELF,
             beta=integration.beta,
-            secret=sorted(secret_fields(integration.config_model())),
-            schema=_schema_of_settings(
-                "integration", type_id, integration.config_model()
-            ),
+            advanced=_advanced(model),
+            hidden=_hidden(model),
+            secret=sorted(secret_fields(model)),
+            schema=_schema_of_settings("integration", type_id, model),
         )
 
 
@@ -309,6 +332,7 @@ class AudioServerSchema(_SettingsSchema):
 class ConfigSchema(_SettingsSchema):
     kind: Literal["config"]
     type: ConfigSection
+    advanced: _AdvancedSettings
     changeable: list[str] = Field(description="Settings that PATCH /config takes.")
     restart: list[str] = Field(
         description="Settings that need a restart of LedFx to take effect."
@@ -324,6 +348,7 @@ class ConfigSchema(_SettingsSchema):
         return cls(
             kind="config",
             type=section,
+            advanced=_advanced(model),
             changeable=sorted(CHANGEABLE[section]),
             restart=restart,
             schema=_schema_of(model),

@@ -1656,6 +1656,14 @@
       },
       "ConfigSchema": {
         "properties": {
+          "advanced": {
+            "description": "Settings to show only on request.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Advanced",
+            "type": "array"
+          },
           "changeable": {
             "description": "Settings that PATCH /config takes.",
             "items": {
@@ -1698,6 +1706,7 @@
           "schema",
           "kind",
           "type",
+          "advanced",
           "changeable",
           "restart"
         ],
@@ -6927,10 +6936,26 @@
       },
       "DeviceSchema": {
         "properties": {
+          "advanced": {
+            "description": "Settings to show only on request.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Advanced",
+            "type": "array"
+          },
           "discoverable": {
             "description": "Whether LedFx can search for these devices, with POST /discovery/{type}.",
             "title": "Discoverable",
             "type": "boolean"
+          },
+          "hidden": {
+            "description": "Settings not to show.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Hidden",
+            "type": "array"
           },
           "kind": {
             "const": "device",
@@ -6963,6 +6988,8 @@
           "kind",
           "type",
           "name",
+          "advanced",
+          "hidden",
           "secret",
           "discoverable"
         ],
@@ -23184,6 +23211,14 @@
       },
       "IntegrationSchema": {
         "properties": {
+          "advanced": {
+            "description": "Settings to show only on request.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Advanced",
+            "type": "array"
+          },
           "beta": {
             "title": "Beta",
             "type": "boolean"
@@ -23192,6 +23227,14 @@
             "description": "Whether to offer people to add one, also when there is one already. LedFx adds one of any type, but one of a type with false does nothing until a client does its part: for Spotify, a client that follows the player and starts the scenes. The summary then gives the reason.",
             "title": "Can Add",
             "type": "boolean"
+          },
+          "hidden": {
+            "description": "Settings not to show.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Hidden",
+            "type": "array"
           },
           "kind": {
             "const": "integration",
@@ -23233,6 +23276,8 @@
           "summary",
           "can_add",
           "beta",
+          "advanced",
+          "hidden",
           "secret"
         ],
         "title": "IntegrationSchema",
@@ -30217,6 +30262,11 @@
             "title": "X-Ledfx-Enum-Source",
             "type": "string"
           },
+          "x-ledfx-leads": {
+            "description": "The other settings only matter while this switch is on.",
+            "title": "X-Ledfx-Leads",
+            "type": "boolean"
+          },
           "x-ledfx-picture": {
             "description": "The value names a picture, as the src of /images does. Empty: none.",
             "title": "X-Ledfx-Picture",
@@ -30797,7 +30847,8 @@
             "default": false,
             "description": "Enable automatic silence scene handling",
             "title": "Enabled",
-            "type": "boolean"
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
           "scene_id": {
             "anyOf": [
@@ -30831,7 +30882,8 @@
             "default": false,
             "description": "Enable automatic silence scene handling",
             "title": "Enabled",
-            "type": "boolean"
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
           "scene_id": {
             "anyOf": [
@@ -30868,7 +30920,8 @@
           "enabled": {
             "description": "Enable automatic silence scene handling",
             "title": "Enabled",
-            "type": "boolean"
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
           "scene_id": {
             "anyOf": [
