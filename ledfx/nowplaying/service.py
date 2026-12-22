@@ -60,7 +60,6 @@ from ledfx.nowplaying.normalise import (
     normalise_title,
 )
 from ledfx.utilities.gradient_extraction import extract_gradient_metadata
-from ledfx.utilities.security_utils import url_for_log
 from ledfx.utils import download_picture
 
 _LOGGER = logging.getLogger(__name__)
@@ -313,86 +312,6 @@ class NowPlayingService:
         """Stop looking: the player had the current track's cover after all."""
         assert_loop_thread(self._ledfx.loop)
         self._art_resolver.cancel_pending()
-
-    def set_artwork_url(
-        self,
-        source_id: str,
-        url: str,
-        content_type: str | None = None,
-        artwork_hash: str | None = None,
-    ) -> bool:
-        """Set artwork from a URL, download it, and extract gradients.
-
-        Downloads the image, saves it as a single ``now_playing.{ext}``
-        file (overwriting any previous artwork), and runs gradient
-        extraction via the existing pipeline.
-
-        Args:
-            source_id: Provider identifier.
-            url: URL to the artwork image.
-            content_type: MIME type of the image.
-            artwork_hash: Hash for change detection.
-
-        Returns:
-            True if artwork changed, False otherwise.
-        """
-        assert_loop_thread(self._ledfx.loop)
-        if source_id != self._state.active_source_id:
-            return False
-
-        # Source is providing artwork directly — cancel any in-flight
-        # MusicBrainz (or other resolver) lookup for the current track so it
-        # cannot overwrite what the source already knows is correct.
-        self._art_resolver.cancel_pending()
-
-        # Detect artwork change
-        current = self._state.artwork
-        if current and current.url == url and current.hash == artwork_hash:
-            return False
-
-        # Download the image
-        data, detected_content_type = self._download_image(url)
-        if data is None or detected_content_type is None:
-            _LOGGER.warning("Failed to download artwork from %s", url_for_log(url))
-            return False
-
-        if content_type is None:
-            content_type = detected_content_type
-
-        return self.set_artwork_bytes(
-            source_id, data, content_type, artwork_hash, url=url
-        )
-
-    def set_artwork_bytes(
-        self,
-        source_id: str,
-        data: bytes,
-        content_type: str,
-        artwork_hash: str | None = None,
-        *,
-        url: str | None = None,
-    ) -> bool:
-        """Set artwork from raw image bytes.
-
-        Saves the bytes as a single ``now_playing.{ext}`` file
-        (overwriting any previous artwork) and runs gradient extraction.
-
-        Args:
-            source_id: Provider identifier.
-            data: Raw image bytes.
-            content_type: MIME type of the image.
-            artwork_hash: Hash for change detection. If None, computed from data.
-            url: Original URL when downloaded asynchronously by a provider.
-
-        Returns:
-            True if artwork changed, False otherwise.
-        """
-        assert_loop_thread(self._ledfx.loop)
-        if source_id != self._state.active_source_id:
-            return False
-
-        artwork = self.prepare_artwork(source_id, data, content_type, url, artwork_hash)
-        return artwork is not None and self.publish_artwork(artwork)
 
     def prepare_artwork(
         self,

@@ -16206,41 +16206,6 @@
       "severity": "error"
     },
     {
-      "column": 31,
-      "path": "tests/test_now_playing_mpris.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_artwork_url` is missing an annotation for parameter `source_id`",
-      "severity": "error"
-    },
-    {
-      "column": 42,
-      "path": "tests/test_now_playing_mpris.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_artwork_url` is missing an annotation for parameter `url`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "tests/test_now_playing_mpris.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_artwork_bytes` is missing an annotation for parameter `source_id`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "tests/test_now_playing_mpris.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_artwork_bytes` is missing an annotation for parameter `data`",
-      "severity": "error"
-    },
-    {
-      "column": 50,
-      "path": "tests/test_now_playing_mpris.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_artwork_bytes` is missing an annotation for parameter `content_type`",
-      "severity": "error"
-    },
-    {
       "column": 29,
       "path": "tests/test_now_playing_mpris.py",
       "name": "implicit-any-parameter",

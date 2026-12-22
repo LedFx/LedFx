@@ -3,7 +3,7 @@
 import io
 import json
 from typing import cast
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from PIL import Image
@@ -13,6 +13,7 @@ from ledfx.assets import Assets
 from ledfx.core import LedFxCore
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService
+from tests.test_utilities.covers import show_cover
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -103,22 +104,19 @@ async def test_get_with_metadata(endpoint, ledfx):
 
 @pytest.mark.asyncio
 async def test_get_with_artwork_url(endpoint, ledfx):
-    """GET after set_artwork_url includes artwork reference."""
+    """GET after a cover with a URL includes artwork reference."""
     meta = TrackMetadata(source_id="sendspin", title="Song")
     ledfx.now_playing.set_metadata("sendspin", meta)
 
     png_data = _make_test_png()
-    with patch.object(
+    show_cover(
         ledfx.now_playing,
-        "_download_image",
-        return_value=(png_data, "image/png"),
-    ):
-        ledfx.now_playing.set_artwork_url(
-            "sendspin",
-            "https://example.com/art.png",
-            content_type="image/png",
-            artwork_hash="abc123",
-        )
+        "sendspin",
+        png_data,
+        "image/png",
+        "https://example.com/art.png",
+        artwork_hash="abc123",
+    )
 
     response = await endpoint.get()
     data = json.loads(response.body.decode())

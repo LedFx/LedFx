@@ -68,6 +68,7 @@ class TestSendspinIdentity:
                 ledfx=SimpleNamespace(
                     config_dir=str(config_dir),
                     now_playing=None,
+                    loop=MagicMock(),
                 ),
             )
             with pytest.raises(Exception, match="stop"):

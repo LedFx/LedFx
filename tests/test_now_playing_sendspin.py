@@ -20,7 +20,6 @@ from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.providers import sendspin
 from ledfx.nowplaying.providers.sendspin import (
     SOURCE_ID,
-    LedFxNowPlaying,
     SendspinNowPlayingProvider,
 )
 from ledfx.nowplaying.service import NowPlayingService, PreparedArtwork
@@ -72,10 +71,15 @@ class _DummyEvents:
         self.fired.append(event)
 
 
+def _at_once(callback: Callable[..., object], *args: object) -> None:
+    callback(*args)
+
+
 class _DummyLedFx:
     def __init__(self) -> None:
         fake = fake_ledfx()
         self.loop = fake.loop
+        self.loop.call_soon_threadsafe.side_effect = _at_once
         self.config = fake.config
         self.config_store = fake.config_store
         self.audio_service = fake.audio_service
@@ -116,6 +120,12 @@ class _UrlDownloads:
         self._monkeypatch.setattr(
             sendspin, "STREAMED_COVER_HEAD_START_SECONDS", seconds
         )
+
+
+async def covers_are_done(provider: SendspinNowPlayingProvider) -> None:
+    for task in (provider._fallback, provider._worker):
+        if task is not None:
+            await task
 
 
 @pytest.fixture
@@ -298,9 +308,13 @@ class TestSendspinProviderMetadata:
         state = ledfx.now_playing.get_current()
         assert state.metadata is None
 
-    def test_artwork_url_forwarded(
-        self, provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
-    ):
+    async def test_artwork_url_forwarded(
+        self,
+        provider: SendspinNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        url_downloads: _UrlDownloads,
+    ) -> None:
+        url_downloads.allow()
         # Create a valid test PNG for download mock
         buf = io.BytesIO()
         Image.new("RGB", (4, 4), color="red").save(buf, format="PNG")
@@ -319,14 +333,19 @@ class TestSendspinProviderMetadata:
                 )
             )
             provider.on_metadata(payload)
+            await covers_are_done(provider)
 
         state = ledfx.now_playing.get_current()
         assert state.artwork is not None
         assert state.artwork.url == "https://example.com/art.jpg"
 
-    def test_same_artwork_url_not_re_sent(
-        self, provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
-    ):
+    async def test_same_artwork_url_not_re_sent(
+        self,
+        provider: SendspinNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        url_downloads: _UrlDownloads,
+    ) -> None:
+        url_downloads.allow()
         buf = io.BytesIO()
         Image.new("RGB", (4, 4), color="red").save(buf, format="PNG")
         test_png = buf.getvalue()
@@ -344,10 +363,13 @@ class TestSendspinProviderMetadata:
                 )
             )
             provider.on_metadata(payload)
+            await covers_are_done(provider)
+            assert ledfx.now_playing.get_current().artwork is not None
             ledfx.events.fired.clear()
 
             # Same metadata again
             provider.on_metadata(payload)
+            await covers_are_done(provider)
 
         from ledfx.events import Event
 
@@ -358,9 +380,13 @@ class TestSendspinProviderMetadata:
         ]
         assert len(artwork_events) == 0
 
-    def test_different_artwork_url_sent(
-        self, provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
-    ):
+    async def test_different_artwork_url_sent(
+        self,
+        provider: SendspinNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        url_downloads: _UrlDownloads,
+    ) -> None:
+        url_downloads.allow()
         buf = io.BytesIO()
         Image.new("RGB", (4, 4), color="red").save(buf, format="PNG")
         test_png = buf.getvalue()
@@ -378,6 +404,7 @@ class TestSendspinProviderMetadata:
                 )
             )
             provider.on_metadata(payload1)
+            await covers_are_done(provider)
             ledfx.events.fired.clear()
 
             payload2 = _ServerStatePayload(
@@ -388,13 +415,14 @@ class TestSendspinProviderMetadata:
                 )
             )
             provider.on_metadata(payload2)
+            await covers_are_done(provider)
 
         state = ledfx.now_playing.get_current()
         assert state.artwork is not None
         assert state.artwork.url == "https://example.com/art2.jpg"
 
 
-def test_streamed_album_gradient(
+async def test_streamed_album_gradient(
     provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx, tmp_path: Path
 ) -> None:
     ledfx.config_dir = str(tmp_path)
@@ -407,11 +435,15 @@ def test_streamed_album_gradient(
     frame = buf.getvalue()
     with patch.object(service, "apply_gradient_to_virtuals") as apply:
         provider.on_artwork(1, frame)
+        await covers_are_done(provider)
         assert service.get_current().artwork is None
         provider.on_artwork(0, frame)
+        await covers_are_done(provider)
         provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="A")))
         provider.on_artwork(0, frame)
+        await covers_are_done(provider)
         provider.on_artwork(0, b"broken")
+        await covers_are_done(provider)
         state = service.get_current()
         assert state.artwork is not None
         assert state.artwork.width == 64
@@ -421,11 +453,13 @@ def test_streamed_album_gradient(
         assert state.artwork.width == 64
         assert state.current_gradient
         provider.on_artwork(0, b"")
+        await covers_are_done(provider)
         assert state.artwork is None
         assert state.current_gradient is None
         assert state.metadata is not None
         assert state.metadata.title == "B"
         provider.on_artwork(0, frame)
+        await covers_are_done(provider)
         assert apply.call_count == 2
 
 
@@ -510,7 +544,7 @@ def encoded(image_format: str, width: int = 8, height: int = 8) -> bytes:
         pytest.param(encoded("BMP"), False, id="bmp"),
     ],
 )
-def test_only_the_covers_ledfx_asked_for_are_shown(
+async def test_only_the_covers_ledfx_asked_for_are_shown(
     provider: SendspinNowPlayingProvider,
     ledfx: _DummyLedFx,
     tmp_path: Path,
@@ -521,12 +555,13 @@ def test_only_the_covers_ledfx_asked_for_are_shown(
     ledfx.config_dir = str(tmp_path)
 
     provider.on_artwork(0, frame)
+    await covers_are_done(provider)
 
     assert (ledfx.now_playing.get_current().artwork is not None) == shown
 
 
 @pytest.mark.parametrize("too_long", [False, True])
-def test_a_frame_over_the_size_limit_is_dropped(
+async def test_a_frame_over_the_size_limit_is_dropped(
     provider: SendspinNowPlayingProvider,
     ledfx: _DummyLedFx,
     tmp_path: Path,
@@ -541,6 +576,7 @@ def test_a_frame_over_the_size_limit_is_dropped(
     )
 
     provider.on_artwork(0, frame)
+    await covers_are_done(provider)
 
     assert (ledfx.now_playing.get_current().artwork is None) == too_long
 
@@ -956,7 +992,7 @@ async def test_coalesced_clear_retries_only_if_frame_invalid(
         assert art and art.url == (None if valid else url)
 
 
-def test_audio_thread_coalesces_frames_before_core_dispatch(
+async def test_audio_thread_coalesces_frames_before_core_dispatch(
     provider: SendspinNowPlayingProvider,
     ledfx: _DummyLedFx,
     tmp_path: Path,
@@ -972,6 +1008,7 @@ def test_audio_thread_coalesces_frames_before_core_dispatch(
         provider.on_artwork(0, buf.getvalue())
         dispatch.assert_called_once()
         dispatch.call_args.args[0]()
+    await covers_are_done(provider)
     art = ledfx.now_playing.get_current().artwork
     assert art and art.cache_key
     assert Path(art.cache_key).read_bytes() == buf.getvalue()
@@ -982,6 +1019,7 @@ def test_audio_thread_coalesces_frames_before_core_dispatch(
     provider.clear()
     provider.on_artwork(0, buf.getvalue())
     delayed()
+    await covers_are_done(provider)
     assert ledfx.now_playing.get_current().artwork
 
 
@@ -1268,15 +1306,20 @@ async def test_ready_url_gets_a_turn_between_invalid_frames(
     assert artwork.url == url
 
 
-def test_failed_url_backoff_is_independent_of_metadata_rate(
-    provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
+async def test_failed_url_backoff_is_independent_of_metadata_rate(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    url_downloads: _UrlDownloads,
 ) -> None:
-    def request(name: str) -> None:
+    url_downloads.allow()
+
+    async def request(name: str) -> None:
         provider.on_metadata(
             _ServerStatePayload(
                 _SessionUpdateMetadata(artwork_url=f"https://example.com/{name}.png")
             )
         )
+        await covers_are_done(provider)
 
     with (
         patch(
@@ -1286,19 +1329,19 @@ def test_failed_url_backoff_is_independent_of_metadata_rate(
             ledfx.now_playing, "_download_image", return_value=(None, None)
         ) as download,
     ):
-        request("a")
-        request("b")
+        await request("a")
+        await request("b")
         for _ in range(10):
-            request("a")
+            await request("a")
         assert download.call_count == 2
         clock.return_value = 105
-        request("a")
+        await request("a")
         assert download.call_count == 3
         clock.return_value = 111
-        request("a")
+        await request("a")
         assert download.call_count == 3
         clock.return_value = 115
-        request("a")
+        await request("a")
         assert download.call_count == 4
 
 
@@ -1421,9 +1464,13 @@ class TestSendspinProviderClear:
         assert state.metadata is None
         assert state.active_source_id is None
 
-    def test_clear_resets_artwork_tracking(
-        self, provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
-    ):
+    async def test_clear_resets_artwork_tracking(
+        self,
+        provider: SendspinNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        url_downloads: _UrlDownloads,
+    ) -> None:
+        url_downloads.allow()
         payload = _ServerStatePayload(
             metadata=_SessionUpdateMetadata(
                 timestamp=1000,
@@ -1435,6 +1482,7 @@ class TestSendspinProviderClear:
             ledfx.now_playing, "_download_image", return_value=(None, None)
         ):
             provider.on_metadata(payload)
+            await covers_are_done(provider)
         provider.clear()
 
         assert provider._last_artwork_url is None
@@ -1539,13 +1587,12 @@ class TestHandOverToTheCoreLoop:
 
 
 class TestSendspinProviderNoLedfx:
-    def test_no_now_playing_graceful(self):
-        """Provider should not crash if ledfx has no now_playing attribute."""
-
-        class _BareLedfx:
-            now_playing: None = None
-
-        provider = SendspinNowPlayingProvider(_BareLedfx())
+    def test_no_now_playing_graceful(
+        self, ledfx: _DummyLedFx, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Provider should not crash if ledfx has no now_playing."""
+        monkeypatch.setattr(ledfx, "now_playing", None)
+        provider = SendspinNowPlayingProvider(ledfx)
         payload = _ServerStatePayload(
             metadata=_SessionUpdateMetadata(
                 timestamp=1000,
@@ -1556,9 +1603,10 @@ class TestSendspinProviderNoLedfx:
         provider.on_metadata(payload)
         provider.clear()
 
-    def test_missing_now_playing_attribute_graceful(self):
+    def test_missing_now_playing_attribute_graceful(self, ledfx: _DummyLedFx) -> None:
         """LedFxCore sets now_playing only in async_start; tolerate its absence."""
-        provider = SendspinNowPlayingProvider(cast(LedFxNowPlaying, object()))
+        del ledfx.now_playing
+        provider = SendspinNowPlayingProvider(ledfx)
         payload = _ServerStatePayload(
             metadata=_SessionUpdateMetadata(
                 timestamp=1000,

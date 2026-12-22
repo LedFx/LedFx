@@ -39,6 +39,7 @@ from ledfx.nowplaying.models import (
 )
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.utilities import security_utils
+from tests.test_utilities.covers import show_cover
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_web import png_bytes
 from tests.test_utilities.slow_server import HEADERS, slow_server
@@ -260,21 +261,20 @@ class TestNowPlayingServiceSetMetadata:
         assert meta.updated_at <= after
 
 
-class TestNowPlayingServiceSetArtworkUrl:
+class TestCoverWithAUrl:
     def test_artwork_url_stored(self, service):
         meta = TrackMetadata(source_id="sendspin", title="Song")
         service.set_metadata("sendspin", meta)
 
         png_data = _make_test_png()
-        with patch.object(
-            service, "_download_image", return_value=(png_data, "image/png")
-        ):
-            result = service.set_artwork_url(
-                "sendspin",
-                "https://example.com/art.png",
-                content_type="image/png",
-                artwork_hash="hash1",
-            )
+        result = show_cover(
+            service,
+            "sendspin",
+            png_data,
+            "image/png",
+            "https://example.com/art.png",
+            artwork_hash="hash1",
+        )
         assert result is True
 
         state = service.get_current()
@@ -289,15 +289,22 @@ class TestNowPlayingServiceSetArtworkUrl:
         service.set_metadata("sendspin", meta)
 
         png_data = _make_test_png()
-        with patch.object(
-            service, "_download_image", return_value=(png_data, "image/png")
-        ):
-            service.set_artwork_url(
-                "sendspin", "https://example.com/art.png", artwork_hash="h1"
-            )
-            result = service.set_artwork_url(
-                "sendspin", "https://example.com/art.png", artwork_hash="h1"
-            )
+        show_cover(
+            service,
+            "sendspin",
+            png_data,
+            "image/png",
+            "https://example.com/art.png",
+            "h1",
+        )
+        result = show_cover(
+            service,
+            "sendspin",
+            png_data,
+            "image/png",
+            "https://example.com/art.png",
+            "h1",
+        )
         assert result is False
 
     def test_different_artwork_url_is_change(self, service):
@@ -305,36 +312,34 @@ class TestNowPlayingServiceSetArtworkUrl:
         service.set_metadata("sendspin", meta)
 
         png_data = _make_test_png()
-        with patch.object(
-            service, "_download_image", return_value=(png_data, "image/png")
-        ):
-            service.set_artwork_url(
-                "sendspin", "https://example.com/art1.png", artwork_hash="h1"
-            )
-            result = service.set_artwork_url(
-                "sendspin", "https://example.com/art2.png", artwork_hash="h2"
-            )
+        show_cover(
+            service,
+            "sendspin",
+            png_data,
+            "image/png",
+            "https://example.com/art1.png",
+            "h1",
+        )
+        result = show_cover(
+            service,
+            "sendspin",
+            png_data,
+            "image/png",
+            "https://example.com/art2.png",
+            "h2",
+        )
         assert result is True
 
     def test_inactive_source_rejected(self, service):
         meta = TrackMetadata(source_id="sendspin", title="Song")
         service.set_metadata("sendspin", meta)
 
-        result = service.set_artwork_url("spotify", "https://example.com/art.png")
-        assert result is False
-        assert service.get_current().artwork is None
-
-    def test_download_failure_returns_false(self, service):
-        meta = TrackMetadata(source_id="sendspin", title="Song")
-        service.set_metadata("sendspin", meta)
-
-        with patch.object(service, "_download_image", return_value=(None, None)):
-            result = service.set_artwork_url("sendspin", "https://example.com/art.png")
+        result = show_cover(service, "spotify", _make_test_png(), "image/png")
         assert result is False
         assert service.get_current().artwork is None
 
 
-class TestNowPlayingServiceSetArtworkBytes:
+class TestCoverWithoutAUrl:
     @pytest.mark.parametrize("deleted", [True, False])
     @pytest.mark.parametrize("url", ["a", "b"])
     def test_same_bytes_restore_edited_asset(
@@ -342,14 +347,14 @@ class TestNowPlayingServiceSetArtworkBytes:
     ) -> None:
         service.set_metadata("sendspin", TrackMetadata(source_id="sendspin"))
         data = _make_test_png()
-        assert service.set_artwork_bytes("sendspin", data, "image/png", url="a")
+        assert show_cover(service, "sendspin", data, "image/png", url="a")
         path = Path(service.get_current().artwork.cache_key)
         if deleted:
             path.unlink()
         else:
             path.write_bytes(b"x" * len(data))
         ledfx.events.fired.clear()
-        assert service.set_artwork_bytes("sendspin", data, "image/png", url=url) == (
+        assert show_cover(service, "sendspin", data, "image/png", url=url) == (
             url != "a"
         )
         assert path.read_bytes() == data
@@ -430,7 +435,7 @@ class TestNowPlayingServiceSetArtworkBytes:
         self, service: NowPlayingService, ledfx: _DummyLedFx
     ) -> None:
         service.set_metadata("sendspin", TrackMetadata(source_id="sendspin"))
-        assert service.set_artwork_bytes("sendspin", _make_test_png(), "image/png")
+        assert show_cover(service, "sendspin", _make_test_png(), "image/png")
         artwork = service.get_current().artwork
         assert artwork is not None and artwork.cache_key
         cover = Path(artwork.cache_key)
@@ -521,13 +526,13 @@ class TestNowPlayingServiceSetArtworkBytes:
     def test_same_bytes_changed_url(self, service, ledfx):
         service.set_metadata("sendspin", TrackMetadata(source_id="sendspin", title="A"))
         data = _make_test_png()
-        service.set_artwork_bytes(
-            "sendspin", data, "image/png", url="https://example.com/a.png"
+        show_cover(
+            service, "sendspin", data, "image/png", url="https://example.com/a.png"
         )
         ledfx.events.fired.clear()
         with patch("ledfx.nowplaying.service.stage_asset") as store:
-            assert service.set_artwork_bytes(
-                "sendspin", data, "image/png", url="https://example.com/b.png"
+            assert show_cover(
+                service, "sendspin", data, "image/png", url="https://example.com/b.png"
             )
             store.assert_not_called()
         assert service.get_current().artwork.url == "https://example.com/b.png"
@@ -541,7 +546,7 @@ class TestNowPlayingServiceSetArtworkBytes:
         service.set_metadata("sendspin", meta)
 
         data = _make_test_png()
-        result = service.set_artwork_bytes("sendspin", data, "image/png")
+        result = show_cover(service, "sendspin", data, "image/png")
         assert result is True
 
         state = service.get_current()
@@ -557,8 +562,8 @@ class TestNowPlayingServiceSetArtworkBytes:
         service.set_metadata("sendspin", meta)
 
         data = _make_test_png()
-        service.set_artwork_bytes("sendspin", data, "image/png")
-        result = service.set_artwork_bytes("sendspin", data, "image/png")
+        show_cover(service, "sendspin", data, "image/png")
+        result = show_cover(service, "sendspin", data, "image/png")
         assert result is False
 
     def test_explicit_hash_used(self, service):
@@ -566,9 +571,7 @@ class TestNowPlayingServiceSetArtworkBytes:
         service.set_metadata("sendspin", meta)
 
         data = _make_test_png()
-        service.set_artwork_bytes(
-            "sendspin", data, "image/png", artwork_hash="custom_hash"
-        )
+        show_cover(service, "sendspin", data, "image/png", artwork_hash="custom_hash")
 
         state = service.get_current()
         assert state.artwork.hash == "custom_hash"
@@ -578,7 +581,7 @@ class TestNowPlayingServiceSetArtworkBytes:
         service.set_metadata("sendspin", meta)
 
         data = _make_test_png()
-        service.set_artwork_bytes("sendspin", data, "image/png")
+        show_cover(service, "sendspin", data, "image/png")
 
         artwork_path = os.path.join(
             ledfx.config_dir, "assets", "now_playing", "now_playing.png"
@@ -593,7 +596,7 @@ class TestNowPlayingServiceSetArtworkBytes:
 
         # First: PNG
         png_data = _make_test_png()
-        service.set_artwork_bytes("sendspin", png_data, "image/png")
+        show_cover(service, "sendspin", png_data, "image/png")
         png_path = os.path.join(
             ledfx.config_dir, "assets", "now_playing", "now_playing.png"
         )
@@ -601,7 +604,7 @@ class TestNowPlayingServiceSetArtworkBytes:
 
         # Second: JPEG (different extension) — service tracks new path
         jpeg_data = _make_test_jpeg()
-        service.set_artwork_bytes("sendspin", jpeg_data, "image/jpeg")
+        show_cover(service, "sendspin", jpeg_data, "image/jpeg")
         jpg_path = os.path.join(
             ledfx.config_dir, "assets", "now_playing", "now_playing.jpg"
         )
@@ -721,12 +724,14 @@ class TestNowPlayingServiceEvents:
         ledfx.events.fired.clear()
 
         png_data = _make_test_png()
-        with patch.object(
-            service, "_download_image", return_value=(png_data, "image/png")
-        ):
-            service.set_artwork_url(
-                "sendspin", "https://example.com/art.png", artwork_hash="h1"
-            )
+        show_cover(
+            service,
+            "sendspin",
+            png_data,
+            "image/png",
+            "https://example.com/art.png",
+            "h1",
+        )
 
         artwork_events = [
             e
@@ -743,7 +748,7 @@ class TestNowPlayingServiceEvents:
         ledfx.events.fired.clear()
 
         data = _make_test_png()
-        service.set_artwork_bytes("sendspin", data, "image/png")
+        show_cover(service, "sendspin", data, "image/png")
 
         artwork_events = [
             e
@@ -758,18 +763,25 @@ class TestNowPlayingServiceEvents:
         service.set_metadata("sendspin", meta)
 
         png_data = _make_test_png()
-        with patch.object(
-            service, "_download_image", return_value=(png_data, "image/png")
-        ):
-            service.set_artwork_url(
-                "sendspin", "https://example.com/art.png", artwork_hash="h1"
-            )
-            ledfx.events.fired.clear()
+        show_cover(
+            service,
+            "sendspin",
+            png_data,
+            "image/png",
+            "https://example.com/art.png",
+            "h1",
+        )
+        ledfx.events.fired.clear()
 
-            # Same artwork again
-            service.set_artwork_url(
-                "sendspin", "https://example.com/art.png", artwork_hash="h1"
-            )
+        # Same artwork again
+        show_cover(
+            service,
+            "sendspin",
+            png_data,
+            "image/png",
+            "https://example.com/art.png",
+            "h1",
+        )
 
         artwork_events = [
             e
@@ -860,7 +872,7 @@ def _png_with_gradient(service: NowPlayingService, data: bytes | None = None) ->
         "ledfx.nowplaying.service.extract_gradient_metadata",
         return_value={"led_punchy": {"gradient": GRADIENT}},
     ):
-        service.set_artwork_bytes("sendspin", data or _make_test_png(), "image/png")
+        show_cover(service, "sendspin", data or _make_test_png(), "image/png")
 
 
 class TestGradientApplicationConfig:
@@ -1680,30 +1692,14 @@ class TestAlbumArtAutoApplication:
         with patch(
             "ledfx.nowplaying.service.extract_gradient_metadata", return_value={}
         ):
-            svc.set_artwork_bytes("sendspin", _make_test_png(), "image/png")
+            show_cover(svc, "sendspin", _make_test_png(), "image/png")
 
-    def test_called_on_set_artwork_bytes(self, service_v, ledfx_with_virtuals):
+    def test_a_new_cover_starts_the_effect(
+        self, service_v: NowPlayingService, ledfx_with_virtuals: MagicMock
+    ) -> None:
         _enable(service_v, "album_art", [BIRD])
 
         self._set_bytes(service_v)
-
-        assert _running(ledfx_with_virtuals, BIRD) == "imagespin"
-
-    def test_called_on_set_artwork_url(self, service_v, ledfx_with_virtuals):
-        _enable(service_v, "album_art", [BIRD])
-
-        with (
-            patch.object(
-                service_v,
-                "_download_image",
-                return_value=(_make_test_png(), "image/png"),
-            ),
-            patch(
-                "ledfx.nowplaying.service.extract_gradient_metadata",
-                return_value={},
-            ),
-        ):
-            service_v.set_artwork_url("sendspin", "https://example.com/art.png")
 
         assert _running(ledfx_with_virtuals, BIRD) == "imagespin"
 
@@ -1762,7 +1758,7 @@ class TestVenuePadAndAlbumGradient:
             "ledfx.nowplaying.service.extract_gradient_metadata",
             return_value={"led_punchy": {"gradient": _solid(colour)}},
         ):
-            service.set_artwork_bytes("sendspin", cover.getvalue(), "image/png")
+            show_cover(service, "sendspin", cover.getvalue(), "image/png")
 
     @pytest.mark.parametrize("source", ["auto", "album"])
     def test_the_album_is_back_after_the_pad(
@@ -1935,13 +1931,13 @@ class TestSongDetectedThumbnail:
     ) -> None:
         cover = "now_playing/now_playing.png"
         self.play(service, source_id, "A")
-        service.set_artwork_bytes(source_id, _make_test_png(), "image/png")
+        show_cover(service, source_id, _make_test_png(), "image/png")
         assert self.thumbnails(ledfx) == [("A", None), ("A", cover)]
 
         self.play(service, source_id, "B")
         assert self.thumbnails(ledfx) == [("B", None)]
 
-        service.set_artwork_bytes(source_id, _make_test_png(5, 5), "image/png")
+        show_cover(service, source_id, _make_test_png(5, 5), "image/png")
         assert self.thumbnails(ledfx) == [("B", cover)]
 
     def test_the_same_cover_for_the_next_track_is_sent_again(
@@ -1949,18 +1945,18 @@ class TestSongDetectedThumbnail:
     ) -> None:
         """Two tracks of one album."""
         self.play(service, "smtc", "A")
-        service.set_artwork_bytes("smtc", _make_test_png(), "image/png")
+        show_cover(service, "smtc", _make_test_png(), "image/png")
         self.play(service, "smtc", "B")
         self.thumbnails(ledfx)
 
-        service.set_artwork_bytes("smtc", _make_test_png(), "image/png")
+        show_cover(service, "smtc", _make_test_png(), "image/png")
         assert self.thumbnails(ledfx) == [("B", "now_playing/now_playing.png")]
 
     def test_back_to_the_track_of_the_cover(
         self, service: NowPlayingService, ledfx: _DummyLedFx
     ) -> None:
         self.play(service, "mpris", "A")
-        service.set_artwork_bytes("mpris", _make_test_png(), "image/png")
+        show_cover(service, "mpris", _make_test_png(), "image/png")
         self.play(service, "mpris", "B")
         self.thumbnails(ledfx)
 
@@ -1971,7 +1967,7 @@ class TestSongDetectedThumbnail:
         self, service: NowPlayingService, ledfx: _DummyLedFx
     ) -> None:
         self.play(service, "sendspin", "A")
-        service.set_artwork_bytes("sendspin", _make_test_png(), "image/png")
+        show_cover(service, "sendspin", _make_test_png(), "image/png")
         self.thumbnails(ledfx)
 
         self.play(service, "sendspin", "B")
@@ -1981,7 +1977,7 @@ class TestSongDetectedThumbnail:
         self, service: NowPlayingService, ledfx: _DummyLedFx
     ) -> None:
         self.play(service, "mpris", "A")
-        service.set_artwork_bytes("mpris", _make_test_png(), "image/png")
+        show_cover(service, "mpris", _make_test_png(), "image/png")
         self.thumbnails(ledfx)
 
         self.play(service, "sendspin", "B")
