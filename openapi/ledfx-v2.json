@@ -23115,14 +23115,59 @@
       "KeptReference": {
         "description": "A reference that names nothing, and stays.",
         "properties": {
+          "code": {
+            "description": "Why. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
+            "enum": [
+              "missing_reference",
+              "became_gap",
+              "gap_device",
+              "second_own_virtual",
+              "too_many_segments",
+              "equal_gradient"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "device",
+                  "virtual",
+                  "scene",
+                  "user_preset",
+                  "playlist",
+                  "integration"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For missing_reference: the kind of the thing that isn't there.",
+            "title": "Missing"
+          },
           "path": {
             "description": "Where it was in the old config.json.",
             "title": "Path",
             "type": "string"
           },
           "reason": {
+            "description": "The same in words, for people.",
             "title": "Reason",
             "type": "string"
+          },
+          "thing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportedThing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the path is in, such as the scene that had the reference. Null for a setting of LedFx itself, and when it can't be told."
           },
           "value": {
             "anyOf": [
@@ -23140,7 +23185,10 @@
         },
         "required": [
           "path",
-          "reason"
+          "code",
+          "reason",
+          "missing",
+          "thing"
         ],
         "title": "KeptReference",
         "type": "object"
@@ -25830,19 +25878,67 @@
       "RemovedReference": {
         "description": "An entry, a reference or a value that is gone.",
         "properties": {
+          "code": {
+            "description": "Why. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
+            "enum": [
+              "missing_reference",
+              "became_gap",
+              "gap_device",
+              "second_own_virtual",
+              "too_many_segments",
+              "equal_gradient"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "device",
+                  "virtual",
+                  "scene",
+                  "user_preset",
+                  "playlist",
+                  "integration"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For missing_reference: the kind of the thing that isn't there.",
+            "title": "Missing"
+          },
           "path": {
             "description": "Where it was in the old config.json.",
             "title": "Path",
             "type": "string"
           },
           "reason": {
+            "description": "The same in words, for people.",
             "title": "Reason",
             "type": "string"
+          },
+          "thing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportedThing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the path is in, such as the scene that had the reference. Null for a setting of LedFx itself, and when it can't be told."
           }
         },
         "required": [
           "path",
-          "reason"
+          "code",
+          "reason",
+          "missing",
+          "thing"
         ],
         "title": "RemovedReference",
         "type": "object"
@@ -25883,6 +25979,69 @@
           "to"
         ],
         "title": "RenamedThing",
+        "type": "object"
+      },
+      "ReportedThing": {
+        "description": "What an entry of the report is about, as it is now.",
+        "properties": {
+          "effect_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A user preset's: its id is unique in this type.",
+            "title": "Effect Type"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it is gone.",
+            "title": "Id"
+          },
+          "kind": {
+            "enum": [
+              "device",
+              "virtual",
+              "scene",
+              "user_preset",
+              "playlist",
+              "integration",
+              "venue",
+              "gradient"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Null when it is gone, or has no name.",
+            "title": "Name"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "ReportedThing",
         "type": "object"
       },
       "SavePreset": {
@@ -39142,7 +39301,7 @@
     },
     "/api/v2/system/migration-report": {
       "get": {
-        "description": "It has the new id of each thing by its old one, the names that changed,\nand the references that were removed, or kept although they name nothing.\nA client that stores ids, such as a browser with its own order of the\nvirtuals, changes them to the new ones once per report.",
+        "description": "It has the new id of each thing by its old one, the names that changed,\nand the references that were removed, or kept although they name nothing,\neach with the thing that has it by its id and name of today.\nA client that stores ids, such as a browser with its own order of the\nvirtuals, changes them to the new ones once per report.",
         "operationId": "get_migration_report",
         "responses": {
           "200": {

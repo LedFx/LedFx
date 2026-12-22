@@ -12,7 +12,12 @@ import logging
 
 from pydantic import TypeAdapter, ValidationError
 
-from ledfx.configuration.migrations.report import MigrationReport, id_in_path
+from ledfx.configuration.migrations.report import (
+    Cause,
+    MigrationReport,
+    id_in_path,
+    thing_with_old_id,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,22 +40,26 @@ def _segment_count(stored: object) -> int | None:
 def _govee_device(entry: object, report: MigrationReport) -> object:
     if not isinstance(entry, dict) or entry.get("type") != "govee":
         return entry
+    device_id = entry.get("id")
     config = entry.get("config")
-    if not isinstance(config, dict):
+    # Without an id that can be read, the whole device goes to the quarantine.
+    if not isinstance(device_id, str) or not isinstance(config, dict):
         return entry
     segments = _segment_count(config.get("pixel_count"))
     if segments is None or segments <= MOST_SEGMENTS:
         return entry
-    device_id = entry.get("id")
-    shown_id = id_in_path(device_id) if isinstance(device_id, str) else "..."
     report.add_removed(
-        f"devices.{shown_id}.config.pixel_count",
-        f"a Govee light has at most {MOST_SEGMENTS} segments: "
-        f"it had {segments}, and has {MOST_SEGMENTS} now",
+        f"devices.{id_in_path(device_id)}.config.pixel_count",
+        Cause(
+            "too_many_segments",
+            f"a Govee light has at most {MOST_SEGMENTS} segments: "
+            f"it had {segments}, and has {MOST_SEGMENTS} now",
+        ),
+        thing_with_old_id("device", device_id),
     )
     _LOGGER.info(
         "Govee light %s had %d segments, more than a frame can hold: it now has %d",
-        config.get("name", entry.get("id")),
+        config.get("name", device_id),
         segments,
         MOST_SEGMENTS,
     )

@@ -14,6 +14,7 @@ from ledfx.api.config import ConfigEndpoint
 from ledfx.api.info import InfoEndpoint
 from ledfx.api.migration_report import MigrationReportEndpoint
 from ledfx.api.migration_report_ack import MigrationReportAckEndpoint
+from ledfx.api.v2.models.migration_report import MigrationReport as V2Report
 from ledfx.configuration import migrations
 from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations import (
@@ -301,6 +302,36 @@ async def test_the_report_is_served_and_acknowledged(tmp_path: Path) -> None:
     about = info["migration_report"]
     assert isinstance(about, dict)
     assert about["acknowledged"] is True
+
+
+async def test_a_step_before_the_new_ids_reports_a_thing_that_has_one_now(
+    tmp_path: Path,
+) -> None:
+    """The Govee step knows the lamp by its old id. v2 gives the new one, and
+    v1 only what it always did."""
+    lamp = {
+        "id": "lamp",
+        "type": "govee",
+        "config": {"name": "Lamp", "ip_address": "127.0.0.1", "pixel_count": 300},
+    }
+    write_config(tmp_path, {"schema_version": 6, "devices": [lamp]})
+    core = core_with(ConfigStore.load(str(tmp_path)))
+    (device,) = core.config.devices
+    assert is_id(IdKind.DEVICE, device.id)
+    device.config["name"] = "Bedside"
+    report_file = core.config.migration_report
+    stored = await core.migration_reports.read(report_file)
+
+    v2 = V2Report.of(stored, core.migration_reports, acknowledged=False)
+    (removed,) = v2.removed
+    assert removed.thing is not None
+    assert (removed.thing.id, removed.thing.name) == (device.id, "Bedside")
+
+    served = (await body_of(await MigrationReportEndpoint(core).get()))[
+        "migration_report"
+    ]
+    assert isinstance(served, dict)
+    assert served["removed"] == [{"path": removed.path, "reason": removed.reason}]
 
 
 async def test_without_a_report_v1_says_failed(tmp_path: Path) -> None:

@@ -20,7 +20,9 @@ router = Router(tag="system")
 async def _read(ledfx: LedFxCore, report_file: MigrationReportFile) -> MigrationReport:
     try:
         stored = await ledfx.migration_reports.read(report_file)
-        return MigrationReport.of(stored, acknowledged=report_file.acknowledged)
+        return MigrationReport.of(
+            stored, ledfx.migration_reports, acknowledged=report_file.acknowledged
+        )
     except (OSError, ValueError) as err:
         _LOGGER.warning("Could not read the migration report: %s", err)
         raise Unavailable("The migration report") from err
@@ -31,7 +33,8 @@ async def get_migration_report(ledfx: LedFxDep) -> MigrationReport | None:
     """Get what the last update of LedFx changed in the config, or null.
 
     It has the new id of each thing by its old one, the names that changed,
-    and the references that were removed, or kept although they name nothing.
+    and the references that were removed, or kept although they name nothing,
+    each with the thing that has it by its id and name of today.
     A client that stores ids, such as a browser with its own order of the
     virtuals, changes them to the new ones once per report.
     """

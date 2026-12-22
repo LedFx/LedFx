@@ -8,13 +8,31 @@ import pytest
 
 from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
-from ledfx.configuration.migrations.report import MigrationReport
+from ledfx.configuration.migrations.report import (
+    Cause,
+    MigrationReport,
+    Thing,
+    no_such,
+)
+from ledfx.configuration.models import (
+    DeviceEntry,
+    IntegrationEntry,
+    LedFxConfig,
+    Playlist,
+    Preset,
+    SavedGradient,
+    Scene,
+    Venue,
+    VirtualEntry,
+)
 from tests.api_v2.virtuals_client import Client, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import enter_safe_mode
 
 REPORT = "/api/v2/system/migration-report"
 SEEN = {"acknowledged": True}
+# The report names it, but it was deleted since.
+DELETED_PLAYLIST = {"kind": "playlist", "id": None, "name": None, "effect_type": None}
 
 
 @pytest.fixture
@@ -22,13 +40,17 @@ def v2_ledfx(tmp_path: Path) -> MagicMock:
     """A core whose config went through a migration that changed ids."""
     core = fake_ledfx()
     core.config_dir = str(tmp_path)
+    core.config.scenes["scn_party00000"] = Scene(name="Party (2)")
     report = MigrationReport()
     report.ids["virtuals"]["desk"] = "vrt_desk000000"
     report.ids["user_presets"]["rainbow"] = {"calm": "pre_ca1m000000"}
     report.add_renamed("scene", "scn_party00000", "Party", "Party (2)")
-    report.add_removed("scenes.party.virtuals.gone", "it names no virtual")
-    report.add_kept("playlists.night.items.0", "it names no scene", "gone")
-    report.add_kept("playlists.night.items.1", "it names no scene")
+    party: Thing = {"kind": "scene", "id": "scn_party00000"}
+    report.add_removed("scenes.party.virtuals.gone", no_such("virtual"), party)
+    report.add_removed("startup_scene_id", no_such("scene"), None)
+    night: Thing = {"kind": "playlist", "id": "pls_deleted000"}
+    report.add_kept("playlists.night.items.0", no_such("scene"), night, "gone")
+    report.add_kept("playlists.night.items.1", no_such("scene"), night)
     core.config.migration_report = write_report(
         str(tmp_path), report, 0, "/somewhere/config_backup_VERSION_0.json"
     )
@@ -66,21 +88,100 @@ async def test_the_report_is_served(v2_client: Client, v2_ledfx: MagicMock) -> N
             }
         ],
         "removed": [
-            {"path": "scenes.party.virtuals.gone", "reason": "it names no virtual"}
+            {
+                "path": "scenes.party.virtuals.gone",
+                "reason": "no such virtual",
+                "code": "missing_reference",
+                "missing": "virtual",
+                "thing": {
+                    "kind": "scene",
+                    "id": "scn_party00000",
+                    "name": "Party (2)",
+                    "effect_type": None,
+                },
+            },
+            {
+                "path": "startup_scene_id",
+                "reason": "no such scene",
+                "code": "missing_reference",
+                "missing": "scene",
+                "thing": None,
+            },
         ],
         "kept": [
             {
                 "path": "playlists.night.items.0",
-                "reason": "it names no scene",
+                "reason": "no such scene",
+                "code": "missing_reference",
+                "missing": "scene",
+                "thing": DELETED_PLAYLIST,
                 "value": "gone",
             },
             {
                 "path": "playlists.night.items.1",
-                "reason": "it names no scene",
+                "reason": "no such scene",
+                "code": "missing_reference",
+                "missing": "scene",
+                "thing": DELETED_PLAYLIST,
                 "value": None,
             },
         ],
     }
+
+
+def _store_a_thing(config: LedFxConfig, thing: Thing) -> None:
+    """Put a thing called "Now" in config, under the id that thing has."""
+    id = thing["id"]
+    match thing["kind"]:
+        case "device":
+            entry = DeviceEntry(id=id, type="govee", config={"name": "Now"})
+            config.devices.append(entry)
+        case "integration":
+            config.integrations.append(
+                IntegrationEntry(id=id, type="qlc", config={"name": "Now"})
+            )
+        case "virtual":
+            config.virtuals.append(
+                VirtualEntry.model_validate({"id": id, "config": {"name": "Now"}})
+            )
+        case "playlist":
+            config.playlists[id] = Playlist(id=id, name="Now", items=[])
+        case "venue":
+            config.venues[id] = Venue(name="Now")
+        case "user_preset":
+            config.user_presets["energy"] = {id: Preset(name="Now")}
+        case "gradient":
+            config.user_gradients[id] = SavedGradient(
+                name="Now", value="linear-gradient(90deg, #ff0000 0%, #0000ff 100%)"
+            )
+        case _:
+            raise AssertionError(thing["kind"])
+
+
+@pytest.mark.parametrize(
+    "thing",
+    [
+        Thing(kind="device", id="lamp"),
+        Thing(kind="virtual", id="shelf"),
+        Thing(kind="integration", id="qlc"),
+        Thing(kind="playlist", id="night"),
+        Thing(kind="venue", id="stage"),
+        Thing(kind="user_preset", id="calm", effect_type="energy"),
+        Thing(kind="gradient", id="grd_dusk000000"),
+    ],
+    ids=lambda thing: thing["kind"],
+)
+async def test_an_entry_has_the_name_its_thing_has_now(
+    v2_client: Client, v2_ledfx: MagicMock, thing: Thing
+) -> None:
+    _store_a_thing(v2_ledfx.config, thing)
+    report = MigrationReport()
+    report.add_removed("somewhere", Cause("became_gap", "why"), thing)
+    v2_ledfx.config.migration_report = write_report(
+        v2_ledfx.config_dir, report, 6, None
+    )
+    (removed,) = (await (await v2_client.get(REPORT)).json())["removed"]
+    assert removed["thing"] == {"effect_type": None, **thing, "name": "Now"}
 
 
 async def test_a_patch_says_that_the_user_has_seen_it(

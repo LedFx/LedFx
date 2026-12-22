@@ -115,7 +115,7 @@ System:
 | Method and path | What it does |
 |---|---|
 | `GET /system` | The server's name, version and API versions |
-| `GET /system/migration-report` | What the last update of LedFx changed in the config: new ids by old id, new names, and references it removed or kept. `null` when it changed nothing |
+| `GET /system/migration-report` | What the last update of LedFx changed in the config: new ids by old id, new names, and references it removed or kept, each with a code, the kind of thing that is missing, and the current id and name of the thing that has it. `null` when it changed nothing |
 | `PATCH /system/migration-report` | `{"acknowledged": true}`: the user has seen it, so clients show no message about it. The report stays, for clients that store ids |
 
 LedFx's own settings:

@@ -3,8 +3,14 @@ import logging
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
+from ledfx.configuration.migrations.report import Removed
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _as_v1(entry: Removed) -> dict[str, object]:
+    """What v1 shows of an entry: the rest came with v2."""
+    return {key: entry[key] for key in ("path", "reason", "value") if key in entry}
 
 
 class MigrationReportEndpoint(RestEndpoint):
@@ -38,6 +44,8 @@ class MigrationReportEndpoint(RestEndpoint):
                 "status": "success",
                 "migration_report": {
                     **report,
+                    "removed": [_as_v1(entry) for entry in report["removed"]],
+                    "kept": [_as_v1(entry) for entry in report["kept"]],
                     "acknowledged": report_file.acknowledged,
                 },
             }
