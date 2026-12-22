@@ -6,7 +6,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 # from ledfx.effects.audio import FREQUENCY_RANGES
-from functools import lru_cache
+from functools import cache, lru_cache
 from typing import TYPE_CHECKING, ClassVar
 
 import numpy as np
@@ -352,6 +352,12 @@ class OutputFilters:
         return pixels
 
 
+@cache
+def _default_settings(model: type[PluginConfig]) -> Mapping[str, object]:
+    """Worked out once: a list of scenes asks for them thousands of times."""
+    return model.model_validate({}).as_dict()
+
+
 @BaseRegistry.no_registration
 class Effect(BaseRegistry):
     """
@@ -471,7 +477,7 @@ class Effect(BaseRegistry):
 
     @classmethod
     def get_combined_default_schema(cls) -> dict[str, object]:
-        return cls.config_model().model_validate({}).as_dict()
+        return dict(_default_settings(cls.config_model()))
 
     def update_config(self, config):
         if isinstance(config, PluginConfig):
