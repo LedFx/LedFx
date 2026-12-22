@@ -248,6 +248,8 @@ class _Reader:
 
     def _read_dials(self, values: Sequence[object]) -> tuple[Dial, ...]:
         dials: dict[str, Dial] = {}
+        # The dial of each setting that has one.
+        opened: dict[tuple[str, str, str | None], str] = {}
         for index, value in enumerate(values):
             at: Loc = ("dials", index)
             dial = self._checked(Dial, value, at)
@@ -260,6 +262,11 @@ class _Reader:
                 self._note((*at, "id"), "Another dial has this id", "id_taken")
             dials.setdefault(dial.id, dial)
             self._check_target(dial, at)
+            setting = (dial.node, dial.param, dial.part)
+            if setting in opened:
+                message = f"Dial {opened[setting]!r} is for this setting already"
+                self._note((*at, "param"), message, "has_a_dial")
+            opened.setdefault(setting, dial.id)
         return tuple(dials.values())
 
     def _check_target(self, dial: Dial, at: Loc) -> None:
