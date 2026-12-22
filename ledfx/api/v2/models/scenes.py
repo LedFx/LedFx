@@ -18,7 +18,12 @@ from ledfx.api.v2.models.plugins import (
     effect_state,
     registered_variant,
 )
-from ledfx.api.v2.models.virtuals import MAX_TARGETS, EffectHistoryItem, VirtualIds
+from ledfx.api.v2.models.virtuals import (
+    MAX_TARGETS,
+    EffectHistoryItem,
+    VirtualIds,
+    VirtualNotSet,
+)
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Scene as StoredScene
 from ledfx.configuration.models import SceneVirtual
@@ -320,18 +325,9 @@ class SceneSnapshot(BaseModel):
     virtual_ids: VirtualIds | None = None
 
 
-class SceneNotSet(BaseModel):
-    """A virtual that a scene could not set."""
-
-    model_config = _CLOSED
-
-    virtual_id: str
-    reason: str
-
-
 class SceneActivation(BaseModel):
     """What activating a scene did not manage; the other virtuals are set."""
 
     model_config = _CLOSED
 
-    not_set: list[SceneNotSet]
+    not_set: list[VirtualNotSet]

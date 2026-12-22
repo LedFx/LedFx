@@ -6,6 +6,7 @@ request bounds, so a stored value that breaks a v2 bound is shown as it is
 (and still passes response validation) instead of failing the request.
 """
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Annotated, Self
 
 from annotated_types import Ge, Le
@@ -478,3 +479,28 @@ class CopyEffect(BaseModel):
     model_config = _CLOSED
 
     targets: VirtualIds
+
+
+class VirtualNotSet(BaseModel):
+    """A virtual that an action could not set, and why."""
+
+    model_config = _CLOSED
+
+    virtual_id: str
+    reason: str
+
+    @classmethod
+    def each(cls, reasons: Mapping[str, str]) -> list[Self]:
+        """One for each virtual in reasons, which has the reason by id."""
+        return [
+            cls(virtual_id=virtual_id, reason=reason)
+            for virtual_id, reason in reasons.items()
+        ]
+
+
+class CopyEffectResult(BaseModel):
+    """What copying an effect did not manage; the other targets run it."""
+
+    model_config = _CLOSED
+
+    not_set: list[VirtualNotSet]

@@ -129,10 +129,22 @@ class VenueManager:
                 return active.shown
         return None
 
-    def create(self, name: str, rows: int = 4, cols: int = 4) -> tuple[str, Venue]:
-        """Create a venue without virtuals, its pads a rainbow."""
+    def create(
+        self,
+        name: str,
+        rows: int = 4,
+        cols: int = 4,
+        *,
+        virtual_ids: Sequence[VirtualIdStr] = (),
+        move: bool = False,
+    ) -> tuple[str, Venue]:
+        """Create a venue with these virtuals, its pads a rainbow; all or
+        nothing. For virtual_ids, move and what it raises, see update."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
+        members = list(dict.fromkeys(virtual_ids))
+        self._check_joining(members, move=move)
+        losing = self._venues_without(members)
         base_id = generate_id(name)[:_MAX_BASE_ID]
         venue_id = base_id
         idx = 1
@@ -140,11 +152,18 @@ class VenueManager:
             venue_id = f"{base_id}-{idx}"
             idx += 1
 
-        venue = Venue(name=name, color_pads=rainbow_pads(rows, cols))
-        self._venues[venue_id] = venue
+        venue = Venue(
+            name=name, virtual_ids=members, color_pads=rainbow_pads(rows, cols)
+        )
+        moved = [v for v in members if self._find_venue_for_virtual(v) is not None]
+        with telling_what_dmx_maps(self._ledfx):
+            self._venues.update(losing)
+            self._venues[venue_id] = venue
+        self._clear_colors(moved)
         self._ledfx.config_store.request_save()
         _LOGGER.info("Created venue %s", name_and_id(name, venue_id))
-        self._changed(venue_id)
+        for changed_id in (*losing, venue_id):
+            self._changed(changed_id)
         return venue_id, venue
 
     def update(
@@ -155,6 +174,7 @@ class VenueManager:
         virtual_ids: Sequence[VirtualIdStr] | None = None,
         color_pads: VenueColorPads | None = None,
         paused: bool | None = None,
+        move: bool = False,
     ) -> Venue:
         """Change what is given; all or nothing.
 
@@ -164,8 +184,9 @@ class VenueManager:
 
         virtual_ids replaces the list. While a pad is on, a virtual that
         joins gets the colour the others have, and one that leaves loses it.
-        Raises NotFound for a new one that isn't there, InUse for one in
-        another venue, and Invalid (loc body.color_pads.pads) unless there is
+        With move, one that is in another venue leaves that one. Raises
+        NotFound for a new one that isn't there, InUse for one in another venue
+        without move, and Invalid (loc body.color_pads.pads) unless there is
         one pad per cell. Changed pads count from the next press.
         """
         assert_loop_thread(self._ledfx.loop)
@@ -179,7 +200,7 @@ class VenueManager:
         if virtual_ids is not None:
             members = list(dict.fromkeys(virtual_ids))
             joining = [v for v in members if v not in venue.virtual_ids]
-            self._check_joining(joining)
+            self._check_joining(joining, move=move)
             leaving = [v for v in venue.virtual_ids if v not in members]
             changes["virtual_ids"] = members
         if color_pads is not None:
@@ -191,22 +212,30 @@ class VenueManager:
         updated = replace_model(venue, **changes)
         if updated == venue:
             return venue
+        losing = self._venues_without(joining)
+        moved = [v for v in joining if self._find_venue_for_virtual(v) is not None]
         with telling_what_dmx_maps(self._ledfx):
+            self._venues.update(losing)
             self._venues[venue_id] = updated
         self._clear_colors(leaving)
         if updated.paused and not venue.paused:
             self._active_pads.pop(venue_id, None)
             self._clear_colors(updated.virtual_ids)
         active = self._active_pads.get(venue_id)
-        if active is not None:
+        if active is None:
+            self._clear_colors(moved)
+        else:
             self._show(joining, active.shown)
         self._ledfx.config_store.request_save()
-        self._changed(venue_id)
+        for changed_id in (*losing, venue_id):
+            self._changed(changed_id)
         return updated
 
-    def _check_joining(self, virtual_ids: list[VirtualIdStr]) -> None:
-        """Every virtual exists, and none is in a venue."""
+    def _check_joining(self, virtual_ids: list[VirtualIdStr], *, move: bool) -> None:
+        """Every virtual exists, and none is in a venue unless move takes it out."""
         self._ledfx.virtuals.ensure_known(virtual_ids)
+        if move:
+            return
         for virtual_id in virtual_ids:
             owner_id = self._find_venue_for_virtual(virtual_id)
             if owner_id is not None:
@@ -229,6 +258,20 @@ class VenueManager:
         self._ledfx.config_store.request_save()
         _LOGGER.info("Deleted venue %s", name_and_id(venue.name, venue_id))
         self._changed(venue_id, "removed")
+
+    def _venues_without(
+        self, virtual_ids: Collection[VirtualIdStr]
+    ) -> dict[str, Venue]:
+        """The venues that have any of these virtuals, as they are without
+        them, by id."""
+        return {
+            venue_id: replace_model(
+                venue,
+                virtual_ids=[v for v in venue.virtual_ids if v not in virtual_ids],
+            )
+            for venue_id, venue in self._venues.items()
+            if not set(virtual_ids).isdisjoint(venue.virtual_ids)
+        }
 
     def _find_venue_for_virtual(self, virtual_id: VirtualIdStr) -> str | None:
         """The id of the venue the virtual is in, or None."""

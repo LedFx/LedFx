@@ -8,12 +8,12 @@ from ledfx.api.v2.models.scenes import (
     Scene,
     SceneActivation,
     SceneCreate,
-    SceneNotSet,
     SceneSnapshot,
     SceneUpdate,
     SceneUpdateView,
     stored_entries,
 )
+from ledfx.api.v2.models.virtuals import VirtualNotSet
 from ledfx.configuration.models import Scene as StoredScene
 from ledfx.configuration.models import replace_model
 from ledfx.errors import NotFound, ensure_writable
@@ -127,12 +127,7 @@ async def activate_scene(scene_id: SceneIdParam, ledfx: LedFxDep) -> SceneActiva
     whose effect type is. The others are set.
     """
     not_set = ledfx.scenes.start(scene_id)
-    return SceneActivation(
-        not_set=[
-            SceneNotSet(virtual_id=virtual_id, reason=reason)
-            for virtual_id, reason in not_set.items()
-        ]
-    )
+    return SceneActivation(not_set=VirtualNotSet.each(not_set))
 
 
 @router.post("/scenes/{scene_id}/deactivate", status=204)

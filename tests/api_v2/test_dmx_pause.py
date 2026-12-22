@@ -253,3 +253,17 @@ async def test_a_virtual_that_joins_a_controlled_venue_is_told_of(
         ("virtual", "matrix"),
     }
     assert ("venue", "stage", "changed") not in told(v2_client)
+
+
+async def test_a_virtual_that_a_new_venue_takes_from_a_controlled_one_is_told_of(
+    v2_client: Client,
+) -> None:
+    desk(v2_client).replace_mapping(
+        0, {"type": "color", "channels": [1, 2, 3], "venue_id": "stage"}
+    )
+    core_of(v2_client).events.fire_event.reset_mock()
+    body = {"name": "Hall", "virtual_ids": ["dj bird"], "move": True}
+    resp = await v2_client.post("/api/v2/venues", json=body)
+    assert resp.status == 201, await resp.text()
+    assert ("virtual", "dj bird", "changed") in told(v2_client)
+    assert (await shown(v2_client, BIRD))["dmx_mapped"] is False

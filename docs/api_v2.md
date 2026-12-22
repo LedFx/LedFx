@@ -62,8 +62,8 @@ Venues:
 | Method and path | What it does |
 |---|---|
 | `GET /venues`, `GET /venues/{venue_id}` | List venues, or read one: its virtuals, its colour pads, and which pad is on (`active_pad`) |
-| `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "cols": 4}`) with a rainbow on its pads |
-| `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list), `color_pads` (`pads` has one pad for each cell), `dmx_paused` |
+| `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "cols": 4}`) with a rainbow on its pads, and with the virtuals in `virtual_ids` |
+| `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list; with `"move": true` also those in another venue), `color_pads` (`pads` has one pad for each cell), `dmx_paused` |
 | `DELETE /venues/{venue_id}` | Delete a venue; its virtuals stay |
 | `PUT`, `DELETE /venues/{venue_id}/override` | Press a pad (`{"pad_index": 0}`), or clear its colour |
 
@@ -429,8 +429,9 @@ Behaviour worth knowing:
   and a negative or reversed range is a 422 at `body.start`. Only then, on a
   virtual that is not calibrating, is it a 409.
 - `copy-effect` with an unknown target is a 404 and nothing is copied, even if
-  the source runs nothing. A target that refuses the effect is passed over; if
-  none takes it, or the source runs nothing, that is a 409.
+  the source runs nothing. A source that runs nothing is a 409. A target that
+  refuses the effect is passed over: `not_set` names it, and why, as it does when
+  a scene is activated. That is a 200 even if no target takes the effect.
 - Activating a virtual that cannot run (no segments, no effect to restore, a
   stored setting that no longer passes) is a 409, on `PATCH` and on starting an
   effect alike. Starting an effect makes the virtual active. A restart of the

@@ -2129,6 +2129,23 @@
         "title": "CopyEffect",
         "type": "object"
       },
+      "CopyEffectResult": {
+        "description": "What copying an effect did not manage; the other targets run it.",
+        "properties": {
+          "not_set": {
+            "items": {
+              "$ref": "#/components/schemas/VirtualNotSet"
+            },
+            "title": "Not Set",
+            "type": "array"
+          }
+        },
+        "required": [
+          "not_set"
+        ],
+        "title": "CopyEffectResult",
+        "type": "object"
+      },
       "DeviceConfigView_adalight": {
         "properties": {
           "baudrate": {
@@ -26134,7 +26151,7 @@
         "properties": {
           "not_set": {
             "items": {
-              "$ref": "#/components/schemas/SceneNotSet"
+              "$ref": "#/components/schemas/VirtualNotSet"
             },
             "title": "Not Set",
             "type": "array"
@@ -26620,25 +26637,6 @@
           "action"
         ],
         "title": "SceneEffectBody",
-        "type": "object"
-      },
-      "SceneNotSet": {
-        "description": "A virtual that a scene could not set.",
-        "properties": {
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
-          "virtual_id": {
-            "title": "Virtual Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "virtual_id",
-          "reason"
-        ],
-        "title": "SceneNotSet",
         "type": "object"
       },
       "SceneSnapshot": {
@@ -28674,6 +28672,12 @@
             "title": "Cols",
             "type": "integer"
           },
+          "move": {
+            "default": false,
+            "description": "Take the virtuals in virtual_ids that are in another venue out of it. Without it, such a virtual is a 409",
+            "title": "Move",
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 128,
             "minLength": 1,
@@ -28687,6 +28691,18 @@
             "minimum": 1,
             "title": "Rows",
             "type": "integer"
+          },
+          "virtual_ids": {
+            "default": [],
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            },
+            "maxItems": 1024,
+            "title": "Virtual Ids",
+            "type": "array"
           }
         },
         "required": [
@@ -28791,6 +28807,11 @@
             "title": "Dmx Paused",
             "type": "boolean"
           },
+          "move": {
+            "description": "Take the virtuals in virtual_ids that are in another venue out of it. Without it, such a virtual is a 409",
+            "title": "Move",
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 128,
             "minLength": 1,
@@ -28813,6 +28834,7 @@
         "required": [
           "name",
           "virtual_ids",
+          "move",
           "color_pads",
           "dmx_paused"
         ],
@@ -28828,6 +28850,11 @@
           },
           "dmx_paused": {
             "title": "Dmx Paused",
+            "type": "boolean"
+          },
+          "move": {
+            "description": "Take the virtuals in virtual_ids that are in another venue out of it. Without it, such a virtual is a 409",
+            "title": "Move",
             "type": "boolean"
           },
           "name": {
@@ -29655,6 +29682,25 @@
           "config"
         ],
         "title": "VirtualCreate",
+        "type": "object"
+      },
+      "VirtualNotSet": {
+        "description": "A virtual that an action could not set, and why.",
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "virtual_id": {
+            "title": "Virtual Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "virtual_id",
+          "reason"
+        ],
+        "title": "VirtualNotSet",
         "type": "object"
       },
       "VirtualPreset": {
@@ -39742,7 +39788,7 @@
         ]
       },
       "post": {
-        "description": "It has no virtuals yet, and the hues of a rainbow on its pads. Its id is\nmade from the name, with a numeric suffix if another venue has it.",
+        "description": "It has the virtuals sent, or none, and the hues of a rainbow on its pads.\nIts id is made from the name, with a numeric suffix if another venue has it.\nA virtual in another venue is a 409 that names that venue; with move, it\nleaves that venue. All or nothing: a 4xx means no venue was made and no\nvirtual moved.",
         "operationId": "create_venue",
         "requestBody": {
           "content": {
@@ -39784,6 +39830,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "409": {
             "content": {
@@ -40000,7 +40056,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A virtual in another venue is a\n409 that names that venue. While a pad is on, a virtual that joins gets\nits colour at once, and one that leaves loses it. A pads list that does\nnot have one pad for each cell is a 422, so new rows or cols need new pads\nwith them. Changed pads count from the next press.\n\ndmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears\nthe pad that is on.",
+        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A virtual in another venue is a\n409 that names that venue; with move, it leaves that venue in the same\nstep. While a pad is on, a virtual that joins gets its colour at once, and\none that leaves loses it. A pads list that does not have one pad for each\ncell is a 422, so new rows or cols need new pads with them. Changed pads\ncount from the next press.\n\ndmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears\nthe pad that is on.",
         "operationId": "update_venue",
         "parameters": [
           {
@@ -41842,7 +41898,7 @@
     },
     "/api/v2/virtuals/{virtual_id}/copy-effect": {
       "post": {
-        "description": "404 if a target does not exist (nothing is copied). Targets that refuse\nthe effect are passed over; 409 if none takes it, or if this virtual runs\nnothing.",
+        "description": "Answers the targets that refused it, and why: one without segments, say.\nThe others run it. 404 if a target does not exist, and 409 if this virtual\nruns nothing; nothing is copied then.",
         "operationId": "copy_effect",
         "parameters": [
           {
@@ -41868,8 +41924,15 @@
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyEffectResult"
+                }
+              }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
