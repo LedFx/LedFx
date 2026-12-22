@@ -601,7 +601,8 @@ def _upright(data: bytes, max_size: int) -> bytes:
 
     What else the camera noted, such as the place, is not kept. Any other picture
     comes back as it is, and so does a photo that can't be read, or that would get
-    larger than max_size. Pillow turns a TIFF itself, whenever it opens one.
+    larger than max_size, unless it is the first of several: that is refused.
+    Pillow turns a TIFF itself, whenever it opens one.
     """
     try:
         photo = Image.open(io.BytesIO(data))
@@ -636,7 +637,9 @@ def _upright(data: bytes, max_size: int) -> bytes:
     except Exception as e:  # noqa: BLE001
         _LOGGER.warning("Can't read an uploaded photo to store it upright: %s", e)
         return data
-    return turned.getvalue() if turned.tell() <= max_size else data
+    if turned.tell() > max_size and not has_several:
+        return data
+    return turned.getvalue()
 
 
 class StoredAsset(NamedTuple):

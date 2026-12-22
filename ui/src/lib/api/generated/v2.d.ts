@@ -23,7 +23,8 @@ export interface paths {
          *
          *     A JPEG or WebP photo that a camera took on its side is stored upright, without
          *     what else the camera noted in it, such as the place. Of a JPEG that holds
-         *     several pictures, as some phones write, the first is stored.
+         *     several pictures, as some phones write, the first is stored. A photo that can't
+         *     be turned, or would be over 10 MB then, is stored as it came, with those notes.
          *
          *     When something has this path, the picture gets a free one beside it, such as
          *     `icons/led (2).png`: use the `src` of the answer. With `overwrite=true` it

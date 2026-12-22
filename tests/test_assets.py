@@ -213,6 +213,17 @@ class TestPhotosAreStoredUpright:
         data = photo(6)[:-20]
         assert stored_photo(temp_config_dir, data) == data
 
+    def test_the_first_of_several_pictures_can_be_too_large_alone(
+        self, temp_config_dir: str
+    ) -> None:
+        """A camera can pack a JPEG tighter than LedFx does."""
+        noise, second = Image.effect_noise((256, 256), 80), Image.new("L", (8, 8))
+        packed = io.BytesIO()
+        noise.save(packed, "MPO", save_all=True, append_images=[second], optimize=True)
+        data = packed.getvalue()
+        with pytest.raises(Invalid, match="File too large"):
+            store_asset(temp_config_dir, "a.jpg", data, max_size=len(data))
+
     def test_a_photo_never_gets_too_large_by_turning_it(
         self, temp_config_dir: str
     ) -> None:
