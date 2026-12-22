@@ -113,7 +113,8 @@ class BuiltEffect(AudioReactiveEffect):
         with self.lock:
             # Its pixels are new, and black: the next frame is one that it draws.
             self._skipped_last = True
-            self._pace.too_slow = False  # that was on another light, or size
+            # And how long it took on another light, or size, says nothing here.
+            self._pace = PaceKeeper(self._pace.pace)
         super().activate(channel)
 
     @property

@@ -644,6 +644,29 @@ def test_an_effect_that_is_too_slow_gets_coarser_then_rarer(
     assert effect.too_slow
 
 
+def test_slow_frames_on_one_light_do_not_count_on_the_next(
+    core: MagicMock,
+    strip: Virtual,
+    matrix: Virtual,
+    clock: _Clock,
+    slow_shapes: list[float],
+) -> None:
+    """It moves when the slow light has nearly had it drawn more coarsely."""
+    effect = _run(core, strip, _version(core, _node("a", "shape")))
+    slow_shapes[0] = 1.5 * budget_of(strip)
+    for _ in range(15):
+        _frame(strip, clock)
+    assert effect.pace is Pace.FULL, "judged already"
+    effect.deactivate()
+    effect.activate(matrix)
+    slow_shapes[0] = 0.0
+    with matrix.lock:
+        for _ in range(60):
+            clock.now += 1 / 60
+            effect.render()
+            assert effect.pace is Pace.FULL
+
+
 def test_at_half_the_size_each_pixel_is_drawn_twice(
     core: MagicMock, matrix: Virtual, clock: _Clock
 ) -> None:
