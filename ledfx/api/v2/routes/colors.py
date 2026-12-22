@@ -10,6 +10,7 @@ from ledfx.api.v2.models.palette import (
     ColorUpdate,
     StoredEntry,
 )
+from ledfx.api.v2.models.usage import Usage
 from ledfx.errors import ensure_writable
 
 router = Router(tag="palette")
@@ -72,3 +73,13 @@ async def delete_color(color_id: ColorIdParam, ledfx: LedFxDep) -> None:
     """
     ensure_writable(ledfx)
     ledfx.palette.colors.delete(color_id)
+
+
+@router.get("/colors/{color_id}/usage")
+async def get_color_usage(color_id: ColorIdParam, ledfx: LedFxDep) -> Usage:
+    """Get what uses a color.
+
+    A new value changes all of it, and none of it lets the color be deleted. Only
+    what holds the color's id counts, not a setting with the same value.
+    """
+    return Usage.of(ledfx.palette.colors.usage(color_id))

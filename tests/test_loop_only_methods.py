@@ -105,6 +105,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "in_use_by_name",
         "is_users_own",
         "named",
+        "usage",
         "values_by_name",
     },
     PlaylistManager: {
