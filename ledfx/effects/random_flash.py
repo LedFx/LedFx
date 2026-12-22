@@ -49,7 +49,7 @@ class RandomFlashEffect(TemporalEffect):
         self.hit_color = np.array(parse_color(self.config.hit_color), dtype=float)
         self.hit_relative_size = self.config.hit_relative_size
         self.hit_duration = self.config.hit_duration
-        self.probability_per_sec = self.__balance_hit_probability_based_on_speed()
+        self.probability_per_run = self.__balance_hit_probability_based_on_speed()
 
     def on_activate(self, pixel_count):
         self.last_time = self.now
@@ -68,7 +68,9 @@ class RandomFlashEffect(TemporalEffect):
         else:
             self.pixels = np.zeros((self.pixel_count, 3), dtype=np.float64)
 
-            is_hit = np.random.random() < self.probability_per_sec
+            # A late step has the chance of all the steps it stands for.
+            no_hit = (1 - self.probability_per_run) ** self.steps_passed
+            is_hit = np.random.random() < 1 - no_hit
             if is_hit:
                 # assign pixel hit at random position
                 random_pos = random.randrange(self.pixel_count - hit_absolute_size + 1)
