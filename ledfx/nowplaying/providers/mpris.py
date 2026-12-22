@@ -53,7 +53,6 @@ class MPRISNowPlayingProvider:
         self._properties_handler = None
         self._active_player_name = None
         self._active_player_owner = None
-        self._known_players = set()
 
     def start(self):
         """Start provider initialization on Linux."""
@@ -92,8 +91,6 @@ class MPRISNowPlayingProvider:
                 pass
         self._name_owner_handler = None
         self._properties_handler = None
-
-        self._known_players = set()
         self._active_player_name = None
         self._active_player_owner = None
 
@@ -108,7 +105,6 @@ class MPRISNowPlayingProvider:
         """Explicitly reset provider state and notify the service."""
         self._active_player_name = None
         self._active_player_owner = None
-        self._known_players = set()
         now_playing = getattr(self._ledfx, "now_playing", None)
         if now_playing is not None:
             now_playing.clear(SOURCE_ID)
@@ -270,7 +266,6 @@ class MPRISNowPlayingProvider:
         """Discover MPRIS players and select the highest-priority one."""
         async with self._select_lock:
             names = await self._list_mpris_players()
-            self._known_players = set(names)
 
             if not names:
                 if self._active_player_name is not None:
