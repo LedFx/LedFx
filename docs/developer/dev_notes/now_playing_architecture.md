@@ -101,7 +101,7 @@ class NowPlayingState:
 
 ---
 
-## Service Configuration (`NOW_PLAYING_CONFIG_SCHEMA`)
+## Service Configuration (`NowPlayingConfig`)
 
 Persisted under `config["now_playing"]`.
 
@@ -116,7 +116,7 @@ Persisted under `config["now_playing"]`.
         "enabled": False,
         "duration": 60,  # seconds (0–60); 0 = permanent
         "virtual_ids": [],
-        "preset": "",  # texter2d preset name
+        "preset": "",  # texter2d preset id
     },
     "album_art": {
         "enabled": False,
@@ -324,7 +324,7 @@ Returns the full `NowPlayingState` dict plus `config`.
 
 **`PUT /api/now-playing`**
 
-Accepts a partial or full config dict. Merges with current config, validates via `NOW_PLAYING_CONFIG_SCHEMA`, persists to disk.
+Accepts a partial or full config dict. Merges with current config, validates it as a `NowPlayingConfig` (`ledfx/configuration/models.py`), persists to disk.
 
 ---
 
