@@ -99,6 +99,15 @@ class SharedUdpSocket:
             shared.users += 1
             return UdpPortLease(shared)
 
+    @classmethod
+    async def wait_for_turn(cls, port: int) -> None:
+        """Wait while a user of this port asks and waits for its answer. A search
+        lets go of the port then, so another part of LedFx can bind it. Loop only."""
+        shared = cls._bound.get(port)
+        if shared is not None:
+            async with shared.turn:
+                pass
+
     def drop_user(self) -> None:
         """Count one lease fewer, and close the socket when none is left.
         Only UdpPortLease.release calls it, once per lease."""

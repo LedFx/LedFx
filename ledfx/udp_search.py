@@ -8,6 +8,7 @@ import socket
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
+from functools import partial
 from ipaddress import IPv4Address
 
 from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
@@ -38,6 +39,7 @@ class Question:
 # Gets a packet and the IP address of who sent it. False: it answers something
 # else, and doesn't count.
 OnAnswer = Callable[[bytes, str], Awaitable[bool]]
+NextPacket = Callable[[], Awaitable[tuple[bytes, str]]]
 
 
 async def ask_the_network(
@@ -53,24 +55,40 @@ async def ask_the_network(
     may use it meanwhile, through a SharedUdpSocket, but wait to read from it.
     Raises Unavailable when the question can't be sent, or that port is taken."""
     async with _socket_on(from_port) as sock:
-        end = asyncio.get_running_loop().time() + seconds
-        with _said_as_unavailable():
-            _send(sock, question)
-        asking_again = asyncio.create_task(_send_again(sock, question))
-        try:
-            await _take_answers(sock, end, on_answer)
-        finally:
-            asking_again.cancel()
-            await asyncio.wait([asking_again])  # the socket closes next
+        await ask_through(
+            sock, partial(read_packet, sock), question, seconds, on_answer
+        )
 
 
-async def _take_answers(sock: socket.socket, end: float, on_answer: OnAnswer) -> None:
+async def ask_through(
+    sock: socket.socket,
+    next_packet: NextPacket,
+    question: Question,
+    seconds: float,
+    on_answer: OnAnswer,
+) -> None:
+    """As ask_the_network, through a socket that somebody has open, who says how
+    to get the packets that come to it."""
+    end = asyncio.get_running_loop().time() + seconds
+    with _said_as_unavailable():
+        _send(sock, question)
+    asking_again = asyncio.create_task(_send_again(sock, question))
+    try:
+        await _take_answers(next_packet, end, on_answer)
+    finally:
+        asking_again.cancel()
+        await asyncio.wait([asking_again])  # the socket may close next
+
+
+async def _take_answers(
+    next_packet: NextPacket, end: float, on_answer: OnAnswer
+) -> None:
     taken = 0
     while taken < MOST_ANSWERS:
         try:
             async with asyncio.timeout_at(end):
                 with _said_as_unavailable():
-                    data, sender = await read_packet(sock)
+                    data, sender = await next_packet()
         except TimeoutError:
             return
         if await on_answer(data, sender):

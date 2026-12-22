@@ -8,6 +8,7 @@ from ledfx_senders import ArtNetSender
 from pydantic import Field
 from typing_extensions import override
 
+from ledfx.artnet_discovery import ARTNET_FINDER
 from ledfx.configuration.fields import X_REQUIRED, InForms, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import LED_COUNT, try_lock
@@ -25,6 +26,7 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
 
     NAME = "Art-Net"
     SUMMARY = "Stage lights and LED controllers that take Art-Net."
+    FINDER = ARTNET_FINDER
 
     class Config(NativePacketDevice.Config):
         pixel_count: Annotated[int, OutputSetting(), LED_COUNT] = Field(

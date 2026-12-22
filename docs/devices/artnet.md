@@ -15,6 +15,10 @@ The ways of Artnet are varied and unstructured. LedFx users, with real world nee
 
 The challanges here are specifc to Artnet, so hopefully if you have read this far, you recognise the need and can wield these for your unique problems.
 
+LedFx [finds Art-Net nodes](finding_devices.md) by itself, with their address and first
+universe. It can't tell how many pixels are connected, nor in which order they take
+their colors: enter that as below.
+
 ## Device Configuration
 
 ![Artnet Device Config](/_static/devices/artnet1.png)

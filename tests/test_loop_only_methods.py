@@ -82,6 +82,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "entries_for_virtual",
         "get_live_dmx",
         "get_mappings",
+        "hears_nodes",
         "mapped_ids",
         "stored_mapping",
         "stored_mappings",

@@ -851,6 +851,7 @@ async def test_a_device_type_says_what_to_ask_when_adding_one(
     devices = await _get(v2_client, f"{SCHEMAS}/device")
     asks = {d["type"]: d["ask_when_adding"] for d in devices if d["ask_when_adding"]}
     assert asks == {
+        "artnet": ["pixel_count"],
         "govee": ["pixel_count"],
         "launchpad": ["create_segments"],
         "openrgb": ["create_segments"],
@@ -872,7 +873,7 @@ async def test_what_a_device_does_not_tell_has_to_be_filled_in(
             assert name in as_list(schema["required"]), type_id
             assert "default" not in as_dict(as_dict(schema["properties"])[name])
             assert name in as_list(item["ask_when_adding"]), type_id
-    assert asked == {"govee": ("pixel_count",)}
+    assert asked == {"artnet": ("pixel_count",), "govee": ("pixel_count",)}
 
 
 def test_what_only_counts_when_a_device_is_added_is_a_setting_it_has() -> None:
@@ -910,6 +911,7 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "openrgb": "openrgb",
     }
     assert {type for type, item in devices.items() if item["found_by_itself"]} == {
+        "artnet",
         "govee",
         "hue",
         "launchpad",

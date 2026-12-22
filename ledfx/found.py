@@ -304,6 +304,18 @@ class FoundList:
             return True
         return can_be_a_device(address)
 
+    def lists(self, type_id: str, seen_id: str) -> bool:
+        """Whether a search found the one with this id (Seen.id), lately."""
+        return _key_of(type_id, seen_id) in self._entries
+
+    def forget(self, type_id: str, seen_id: str) -> None:
+        """Leave out what was noted under an id that turned out to be another's
+        too."""
+        assert_loop_thread(self._ledfx.loop)
+        key = _key_of(type_id, seen_id)
+        if key in self._entries:
+            self._forget(key)
+
     def _forget(self, key: str) -> None:
         """It leaves the list, and comes back as soon as it announces itself."""
         entry = self._entries.pop(key)

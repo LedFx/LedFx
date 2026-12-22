@@ -3,11 +3,14 @@
 import asyncio
 import socket
 from collections.abc import AsyncIterator
-from unittest.mock import MagicMock
+from ipaddress import IPv4Address
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from ledfx.configuration.models import IntegrationEntry
+from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
+from ledfx.errors import Unavailable
 from ledfx.integrations import IntegrationManager, Status, dmx_input
 from ledfx.integrations.dmx_input import (
     MAX_REPLIES_PER_SECOND,
@@ -18,6 +21,7 @@ from ledfx.integrations.dmx_input import (
 )
 from ledfx.trouble import TroubleCode
 from ledfx.udp_reading import MAX_ERRORS_IN_A_ROW
+from ledfx.udp_search import Question
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.ports import port_of_its_own
 
@@ -90,6 +94,36 @@ async def test_a_port_that_is_taken_is_a_trouble(core: MagicMock) -> None:
     await integration.activate()
     assert await settled(integration) == Status.CONNECTED
     assert integration.trouble is None
+
+
+async def test_it_waits_while_ledfx_searches_from_the_port(core: MagicMock) -> None:
+    """A search for Art-Net nodes needs Art-Net's port too, for some seconds."""
+    integration = running(core)
+    search = SharedUdpSocket.acquire(integration.config.port)
+    async with search.turn:
+        await integration.activate()
+        await asyncio.sleep(0.05)
+        assert integration.status == Status.CONNECTING
+    search.release()
+    assert await settled(integration) == Status.CONNECTED
+    assert integration.trouble is None
+
+
+async def test_a_search_says_that_the_port_closed_meanwhile(core: MagicMock) -> None:
+    """Else each node that didn't answer would count as gone."""
+    integration = running(core)
+    await integration.activate()
+    assert await settled(integration) == Status.CONNECTED
+    here = Question(b"", integration.config.port, IPv4Address("127.0.0.1"), ())
+    take = AsyncMock()
+    await integration.ask_nodes(here, 0.01, take)
+    search = asyncio.create_task(integration.ask_nodes(here, 0.2, take))
+    await asyncio.sleep(0.01)
+    await integration.deactivate()
+    with pytest.raises(Unavailable, match="closed its port"):
+        await search
+    with pytest.raises(Unavailable, match="closed its port"):
+        await integration.ask_nodes(here, 0.01, take)
 
 
 async def test_an_address_of_another_computer_is_a_trouble(core: MagicMock) -> None:

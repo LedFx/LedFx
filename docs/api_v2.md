@@ -493,8 +493,9 @@ Settings schemas, for making forms:
   device is added, or that the device doesn't tell. So offer them then, also beside
   a device that a search found: its `config` leaves them out. `create_segments`
   makes a virtual for each part of a WLED, an OpenRGB device or a Launchpad. One
-  that is also in the `required` of the `schema` has to be filled in, as a Govee's
-  `pixel_count` does, its number of segments: `POST /devices` answers 422 without it.
+  that is also in the `required` of the `schema` has to be filled in: `POST /devices`
+  answers 422 without it. That is the `pixel_count` of an Art-Net node, and of a Govee,
+  whose `pixel_count` is its number of segments.
 - `now_playing` has a schema for each part of `config` in `PATCH /now-playing`:
   `gradient`, `track_text` and `album_art`. `effect_type` is the effect that LedFx
   starts to show the text or the cover, whose presets `preset_id` takes.
@@ -543,9 +544,10 @@ Behaviour worth knowing:
   Offer to give the device in `device_id` the entry's `address` as its `ip_address`.
 - `GET /found` leaves out all else that LedFx has already. It knows a WLED by its MAC
   address, a LIFX device by its serial number, a Nanoleaf by the name printed on it,
-  MagicHome lights and Twinkly Squares by their MAC address and a Govee by its device id,
-  so also at a new address. When LedFx has two devices for one light, neither is listed,
-  as it can't tell which one moved.
+  MagicHome lights, Twinkly Squares and Art-Net nodes by their MAC address and a Govee
+  by its device id, so also at a new address. A node may not tell its MAC address, or
+  have the same one as another: LedFx knows those only where they are. When LedFx has two
+  devices for one light, neither is listed, as it can't tell which one moved.
 - LedFx gives a WLED or a LIFX device its new address by itself, once a further search
   finds the light at that one address only, and the old one doesn't answer as that light.
   Whether the device is `online` doesn't count: LedFx doesn't notice of every kind that
