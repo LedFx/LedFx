@@ -10,7 +10,7 @@ from ledfx.api.v2.core.live_connection import Connection
 from ledfx.api.v2.models.ids import DeviceIdParam, VirtualIdParam
 from ledfx.api.v2.models.live import BinaryMessage, ClientMessage, Ok
 from ledfx.errors import NotFound
-from ledfx.preview import MAX_FPS, PreviewFrame, PreviewStream
+from ledfx.preview import MAX_FPS, PreviewFrame, PreviewKind, PreviewStream
 
 live = LiveRouter(tag="previews")
 
@@ -67,7 +67,9 @@ def subscribe_virtual_preview(
     message: SubscribeVirtualPreview, connection: Connection, ledfx: LedFxDep
 ) -> Ok:
     virtual = ledfx.virtuals.get_or_raise(message.virtual_id)
-    stream = PreviewStream(False, message.virtual_id, message.max_pixels, message.fps)
+    stream = PreviewStream(
+        PreviewKind.VIRTUAL, message.virtual_id, message.max_pixels, message.fps
+    )
     return _send_frames(message, stream, virtual.refresh_rate, connection, ledfx)
 
 
@@ -78,7 +80,9 @@ def subscribe_device_preview(
     device = ledfx.devices.get(message.device_id)
     if device is None:
         raise NotFound("Device", message.device_id)
-    stream = PreviewStream(True, message.device_id, message.max_pixels, message.fps)
+    stream = PreviewStream(
+        PreviewKind.DEVICE, message.device_id, message.max_pixels, message.fps
+    )
     return _send_frames(message, stream, device.max_refresh_rate, connection, ledfx)
 
 

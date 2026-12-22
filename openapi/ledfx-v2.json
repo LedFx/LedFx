@@ -1,6 +1,35 @@
 {
   "components": {
     "schemas": {
+      "AcceptedPictures": {
+        "description": "What POST /assets takes.",
+        "properties": {
+          "extensions": {
+            "description": "How the name of a file may end, in small or capital letters.",
+            "examples": [
+              [
+                ".gif",
+                ".png"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Extensions",
+            "type": "array"
+          },
+          "max_size_bytes": {
+            "title": "Max Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "extensions",
+          "max_size_bytes"
+        ],
+        "title": "AcceptedPictures",
+        "type": "object"
+      },
       "ApplyConfig": {
         "additionalProperties": false,
         "description": "POST /virtuals/apply-config: write these settings into every running\neffect that has them (default: on all virtuals). gradient is a gradient,\nor the id or name of a saved or built-in one; background_color a colour or\nthe id of one. flip and mirror are explicit booleans: v2 has no\n\"toggle\".",
@@ -352,7 +381,7 @@
             "type": "string"
           },
           "overwrite": {
-            "description": "Replace the picture that has this path.",
+            "description": "Replace the picture that has this path, instead of storing this one beside it.",
             "title": "Overwrite",
             "type": "boolean"
           },
@@ -23627,17 +23656,24 @@
         "description": "A reference that names nothing, and stays.",
         "properties": {
           "code": {
-            "description": "Why. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
-            "enum": [
-              "missing_reference",
-              "became_gap",
-              "gap_device",
-              "second_own_virtual",
-              "too_many_segments",
-              "equal_gradient"
+            "anyOf": [
+              {
+                "enum": [
+                  "missing_reference",
+                  "became_gap",
+                  "gap_device",
+                  "second_own_virtual",
+                  "too_many_segments",
+                  "equal_gradient"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Code",
-            "type": "string"
+            "description": "Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
+            "title": "Code"
           },
           "missing": {
             "anyOf": [
@@ -25673,6 +25709,25 @@
           "config"
         ],
         "title": "PresetCreate",
+        "type": "object"
+      },
+      "PresetInUsage": {
+        "description": "A preset that uses it. An id alone would not do: two effect types can\neach have a preset with it.",
+        "properties": {
+          "effect_type": {
+            "title": "Effect Type",
+            "type": "string"
+          },
+          "preset_id": {
+            "title": "Preset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "effect_type",
+          "preset_id"
+        ],
+        "title": "PresetInUsage",
         "type": "object"
       },
       "PresetRef": {
@@ -27989,17 +28044,24 @@
         "description": "An entry, a reference or a value that is gone.",
         "properties": {
           "code": {
-            "description": "Why. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
-            "enum": [
-              "missing_reference",
-              "became_gap",
-              "gap_device",
-              "second_own_virtual",
-              "too_many_segments",
-              "equal_gradient"
+            "anyOf": [
+              {
+                "enum": [
+                  "missing_reference",
+                  "became_gap",
+                  "gap_device",
+                  "second_own_virtual",
+                  "too_many_segments",
+                  "equal_gradient"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Code",
-            "type": "string"
+            "description": "Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
+            "title": "Code"
           },
           "missing": {
             "anyOf": [
@@ -30622,6 +30684,51 @@
         "title": "Updates",
         "type": "object"
       },
+      "Usage": {
+        "description": "What uses something: what changes with it, and what keeps it from being\ndeleted.",
+        "properties": {
+          "definition_ids": {
+            "description": "The saved effects that draw with it. Empty for now: LedFx has no saved effects yet",
+            "items": {
+              "type": "string"
+            },
+            "title": "Definition Ids",
+            "type": "array"
+          },
+          "presets": {
+            "description": "The user's presets that use it",
+            "items": {
+              "$ref": "#/components/schemas/PresetInUsage"
+            },
+            "title": "Presets",
+            "type": "array"
+          },
+          "scene_ids": {
+            "description": "The scenes with an effect that uses it",
+            "items": {
+              "type": "string"
+            },
+            "title": "Scene Ids",
+            "type": "array"
+          },
+          "virtual_ids": {
+            "description": "The virtuals whose effect uses it. An effect that a temporary one covers counts, and so does that of a virtual that is off",
+            "items": {
+              "type": "string"
+            },
+            "title": "Virtual Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "virtual_ids",
+          "scene_ids",
+          "presets",
+          "definition_ids"
+        ],
+        "title": "Usage",
+        "type": "object"
+      },
       "Venue": {
         "description": "A named group of virtuals, with a grid of pads that recolour them all.",
         "properties": {
@@ -32443,7 +32550,7 @@
         ]
       },
       "get": {
-        "description": "With source only those. A picture's colours are not in the list: read them\nwith /images/gradients.",
+        "description": "With source only those. A picture's colours are not in the list: read them\nwith /images/gradients. Nor is the cover of the track that plays, which GET\n/now-playing has.",
         "operationId": "list_assets",
         "parameters": [
           {
@@ -32518,7 +32625,7 @@
         ]
       },
       "post": {
-        "description": "It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in\nthe path are made. Names that mean something else to Windows are refused, such\nas `CON.png` and `a:b.png`. 409 when there is a picture with this path: send\n`overwrite=true` to replace it. Effects that use it show the new one when they\nstart again.",
+        "description": "It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in\nthe path are made. Names that mean something else to Windows are refused, such\nas `CON.png` and `a:b.png`.\n\nWhen something has this path, the picture gets a free one beside it, such as\n`icons/led (2).png`: use the `src` of the answer. With `overwrite=true` it\nreplaces the picture that is there. Effects that use that one show the new one\nwhen they start again.",
         "operationId": "upload_asset",
         "requestBody": {
           "content": {
@@ -32613,6 +32720,47 @@
           }
         },
         "summary": "Store a picture in the user's assets.",
+        "tags": [
+          "images"
+        ]
+      }
+    },
+    "/api/v2/assets/accepted": {
+      "get": {
+        "operationId": "get_accepted_pictures",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedPictures"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get what POST /assets takes, for a file picker.",
         "tags": [
           "images"
         ]
@@ -33167,6 +33315,81 @@
           }
         },
         "summary": "Change the name or the value of a saved color.",
+        "tags": [
+          "palette"
+        ]
+      }
+    },
+    "/api/v2/colors/{color_id}/usage": {
+      "get": {
+        "description": "A new value changes all of it, and none of it lets the color be deleted. Only\nwhat holds the color's id counts, not a setting with the same value.",
+        "operationId": "get_color_usage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "color_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "colors"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get what uses a color.",
         "tags": [
           "palette"
         ]
@@ -35972,6 +36195,81 @@
           }
         },
         "summary": "Change the name or the value of a saved gradient.",
+        "tags": [
+          "palette"
+        ]
+      }
+    },
+    "/api/v2/gradients/{gradient_id}/usage": {
+      "get": {
+        "description": "A new value changes all of it, and none of it lets the gradient be deleted. Only\nwhat holds the gradient's id counts, not a setting with the same value.",
+        "operationId": "get_gradient_usage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gradient_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "gradients"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get what uses a gradient.",
         "tags": [
           "palette"
         ]

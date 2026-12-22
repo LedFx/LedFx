@@ -1,0 +1,255 @@
+"""The effect that runs what people build.
+
+It never raises while it draws: an error must not stop a light. A new version
+that fails gives way to the one before in the same frame.
+"""
+
+import logging
+import timeit
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import numpy as np
+from typing_extensions import override
+
+from ledfx.effect_builder.follow import Signals
+from ledfx.effect_builder.frame import Floats, Grid
+from ledfx.effect_builder.listen import Listener
+from ledfx.effect_builder.pace import Pace, PaceKeeper
+from ledfx.effect_builder.program import Memory, NodeFailed
+from ledfx.effect_builder.version import Version, try_out
+from ledfx.effects import Effect
+from ledfx.effects.audio import AudioAnalysisSource, AudioReactiveEffect
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
+    from ledfx.virtuals import Virtual
+
+_LOGGER = logging.getLogger(__name__)
+
+# The longest step between two frames. After a pause the effect goes on from
+# where it was, and nothing bursts.
+_LONGEST_STEP_S = 0.2
+# After this long without a block of audio, the last one says nothing about now.
+_SOUND_VALID_S = 1.0
+# The rest is for the other lights, and for sending the frame.
+_SHARE_OF_FRAME_TIME = 0.25
+_USUAL_REFRESH_RATE = 60
+# An effect that fails forgets everything and starts again, at most this often.
+# In between the light is dark, and not a flicker of new starts.
+_START_AFRESH_AFTER_S = 10.0
+# A version that has drawn this long works. If a frame fails after that, it is not
+# given up for the one before.
+_WORKS_AFTER_S = 10.0
+
+_NO_SPECTRUM: Floats = np.zeros(0, np.float32)
+_SILENCE = Signals({}, {}, _NO_SPECTRUM)
+
+
+@dataclass(frozen=True)
+class Failure:
+    """What went wrong."""
+
+    # The node that could not be drawn. None: it was not a single node.
+    node_id: str | None
+    error: str
+
+
+def grid_of(virtual: "Virtual") -> Grid:
+    """What an effect draws on for virtual: as it hangs on the wall, with the
+    quarter turns of the light taken back."""
+    rows = max(1, virtual.config.rows)
+    columns = max(1, virtual.effective_pixel_count // rows)
+    if _quarter_turns(virtual) % 2:
+        return Grid(columns, rows)
+    return Grid(rows, columns)
+
+
+def budget_of(virtual: "Virtual") -> float:
+    """How many seconds a frame of a built effect may take on virtual."""
+    return _SHARE_OF_FRAME_TIME / (virtual.refresh_rate or _USUAL_REFRESH_RATE)
+
+
+def _quarter_turns(virtual: "Virtual") -> int:
+    # A strip has one direction only.
+    return virtual.config.rotate if virtual.config.rows > 1 else 0
+
+
+@Effect.no_registration
+class BuiltEffect(AudioReactiveEffect):
+    """Runs one Version, and can go over to another while it runs."""
+
+    NAME = "Built effect"
+    CATEGORY = "Built"
+
+    def __init__(
+        self, ledfx: "LedFxCore", config: Mapping[str, object], version: Version
+    ) -> None:
+        # All of these are used with self.lock held.
+        self._running = version
+        # Since when it draws. None: it hasn't drawn its last frame.
+        self._works_since: float | None = None
+        # What to go back to if it fails, with its pace.
+        self._before: tuple[Version, PaceKeeper] | None = None
+        self._memory = Memory()
+        self._pace = PaceKeeper()
+        self._failure: Failure | None = None
+        self._started_afresh_at = float("-inf")
+        self._dark = False
+        # Seconds since the last frame that was drawn.
+        self._undrawn_s = 0.0
+        self._skipped_last = False
+        self._listener = Listener()
+        self._signals = _SILENCE
+        self._heard_at = float("-inf")
+        super().__init__(ledfx, config)
+
+    # ---- for whoever shows it on a light
+
+    @property
+    def running(self) -> Version:
+        """The version that is drawn: the one before, if the last one failed."""
+        return self._running
+
+    @property
+    def failure(self) -> Failure | None:
+        """What went wrong first with the version that was asked for last. The
+        effect may run again: see running and is_dark."""
+        return self._failure
+
+    @property
+    def is_dark(self) -> bool:
+        """Whether it can't draw anything at the moment."""
+        return self._dark
+
+    @property
+    def pace(self) -> Pace:
+        return self._pace.pace
+
+    @property
+    def too_slow(self) -> bool:
+        """Whether it takes too long, even drawn with the least work."""
+        return self._pace.too_slow
+
+    def try_out(self, version: Version) -> Pace:
+        """version.try_out on the light this effect is on, from where it is now.
+        Takes a while, so not on the event loop."""
+        with self.lock:
+            virtual = self._virtual
+            if virtual is None:
+                raise RuntimeError("This effect is not on a light")
+            grid, budget = grid_of(virtual), budget_of(virtual)
+            memory, signals = self._memory.copy(), self._signals
+        return try_out(version, grid, budget, memory, signals)
+
+    def show(self, version: Version, pace: Pace = Pace.FULL) -> None:
+        """Go over to version with the next frame, at the pace that try_out found
+        for it. The time goes on, and so does every node that is still there."""
+        with self.lock:
+            if self._works_since is not None:
+                self._before = self._running, self._pace
+            self._running = version
+            self._works_since = None
+            self._pace = PaceKeeper(pace)
+            self._failure = None
+            self._dark = False
+            self._started_afresh_at = float("-inf")
+
+    # ---- the sound
+
+    @override
+    def audio_data_updated(self, data: AudioAnalysisSource) -> None:
+        program = self._running.program
+        if program is None:  # no frame yet
+            return
+        spectrum = self.melbank() if program.hears_spectrum else _NO_SPECTRUM
+        self._signals = self._listener.hear(data, program.sources, spectrum)
+        self._heard_at = timeit.default_timer()
+
+    def _present_signals(self) -> Signals:
+        if self.now - self._heard_at <= _SOUND_VALID_S:
+            return self._signals
+        return Signals({}, self._signals.hits, _NO_SPECTRUM)
+
+    # ---- the frames
+
+    @override
+    def render(self) -> None:
+        virtual = self._virtual
+        assert virtual is not None  # it draws only while it is on a light
+        self._undrawn_s = min(self._undrawn_s + self.passed, _LONGEST_STEP_S)
+        if self._pace.pace is Pace.HALF_RATE and not self._skipped_last:
+            self._skipped_last = True
+            return
+        self._skipped_last = False
+        began = timeit.default_timer()
+        self._put(self._next_frame(grid_of(virtual)), _quarter_turns(virtual))
+        self._undrawn_s = 0.0
+        ended = timeit.default_timer()
+        self._pace.drew(ended - began, budget_of(virtual), ended)
+
+    def _next_frame(self, grid: Grid) -> Floats:
+        """The frame of the first way to go on that works, or a dark one."""
+        signals = self._present_signals()
+        for version, memory in self._ways_to_go_on():
+            drawn_on = grid if self._pace.pace is Pace.FULL else grid.halved()
+            try:
+                frame = version.on(drawn_on).draw(memory, self._undrawn_s, signals)
+            except Exception as error:  # noqa: BLE001 - logged by _note_failure
+                self._note_failure(error)
+                continue
+            self._running, self._memory = version, memory
+            self._note_success()
+            return frame if drawn_on == grid else _enlarged(frame, grid)
+        self._works_since = None
+        self._dark = True
+        return np.zeros((grid.rows, grid.columns, 3), np.float32)
+
+    def _ways_to_go_on(self) -> Iterator[tuple[Version, Memory]]:
+        """As it is; else with the version before, for good; else from the
+        beginning, which a light that is dark tries again now and then."""
+        if not self._dark:
+            yield self._running, self._memory
+            if self._before is not None:
+                (before, self._pace), self._before = self._before, None
+                yield before, self._memory
+                self._running = before
+        if self.now - self._started_afresh_at >= _START_AFRESH_AFTER_S:
+            self._started_afresh_at = self.now
+            yield self._running, Memory()
+
+    def _note_success(self) -> None:
+        self._dark = False
+        if self._works_since is None:
+            self._works_since = self.now
+        elif self.now - self._works_since >= _WORKS_AFTER_S:
+            self._before = None
+
+    def _note_failure(self, error: Exception) -> None:
+        node_id = error.node_id if isinstance(error, NodeFailed) else None
+        cause = error.__cause__ or error
+        text = f"{type(cause).__name__}: {cause}"
+        if self._failure is None:
+            self._failure = Failure(node_id, text)
+            _LOGGER.error(
+                "%s could not be drawn (node %s)", self.name, node_id, exc_info=error
+            )
+        else:  # a dark light tries again for as long as it is on
+            _LOGGER.warning(
+                "%s still could not be drawn (node %s): %s", self.name, node_id, text
+            )
+
+    def _put(self, frame: Floats, quarter_turns: int) -> None:
+        """Write frame to the pixels, turned as the light is. Pixels that are left
+        over after the last full row stay dark."""
+        pixels = self.pixels
+        assert pixels is not None  # as in render
+        colors = np.rot90(frame, quarter_turns).reshape(-1, 3)[: len(pixels)]
+        np.multiply(colors, 255, out=pixels[: len(colors)])
+        pixels[len(colors) :] = 0
+
+
+def _enlarged(frame: Floats, grid: Grid) -> Floats:
+    """A frame of half the size, with each pixel as a square of four."""
+    return frame.repeat(2, axis=0).repeat(2, axis=1)[: grid.rows, : grid.columns]

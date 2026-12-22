@@ -466,9 +466,8 @@ class AudioInputSource:
         across core.py and audio.py.
 
         Returns whether the stream may open again: not when the device to
-        recover is unknown, or is a Sendspin server no longer listed. Run
-        it in turn with the other stream changes
-        (handle_device_list_change_in_turn).
+        recover is a network server no longer listed. Run it in turn with
+        the other stream changes (handle_device_list_change_in_turn).
         """
         chosen_before = self._find_chosen(self._config.audio_device_name)
         # Stop any active stream and refresh the device list
@@ -482,10 +481,11 @@ class AudioInputSource:
         preferred_name = self._config.audio_device_name or last_device_name
 
         if not preferred_name:
-            _LOGGER.warning(
-                "Cannot recover audio stream: previous device name not tracked"
-            )
-            return False
+            # None was chosen, and none has been open: LedFx had no input until
+            # now, say. An open takes the default one: an index without a name
+            # may belong to another input by now.
+            self._update_device_config(None)
+            return True
 
         _LOGGER.info(
             "Attempting to recover audio device '%s' (was at index %s)",

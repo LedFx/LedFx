@@ -94,6 +94,7 @@ READ_CALLS = frozenset(
         "virtual_entry",
         "device_entry",
         "serialise",
+        "is_running",  # assert_loop_thread asks the loop
         "__iter__",
         "__contains__",
         "__len__",

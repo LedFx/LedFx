@@ -87,6 +87,7 @@ from ledfx.names import (
     name_and_id,
     stored_name_and_id,
 )
+from ledfx.preview import PreviewKind
 from ledfx.trouble import Trouble
 from ledfx.utils import (
     AVAILABLE_FPS,
@@ -1607,7 +1608,7 @@ class DeviceManager(RegistryLoader[Device]):
         assert_loop_thread(self._ledfx.loop)
         device = self.get(id)
         self._patterns.end(DeviceIdStr(id))
-        self._ledfx.preview_sampler.forget(True, id)
+        self._ledfx.preview_sampler.forget(PreviewKind.DEVICE, id)
         super().destroy(id)
         if isinstance(device, Device):
             device.mark_deleted()

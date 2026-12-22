@@ -11,6 +11,7 @@ from ledfx import assets, images
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.router import Binary, Router
 from ledfx.api.v2.models.images import (
+    AcceptedPictures,
     Asset,
     AssetPath,
     AssetUpload,
@@ -24,7 +25,7 @@ from ledfx.api.v2.models.images import (
     SizePx,
 )
 from ledfx.errors import NotFound, NotReady
-from ledfx.utilities.security_utils import MAX_IMAGE_FRAMES
+from ledfx.utilities.security_utils import ALLOWED_IMAGE_EXTENSIONS, MAX_IMAGE_FRAMES
 
 router = Router(tag="images")
 
@@ -36,7 +37,8 @@ async def list_assets(
     """List the pictures LedFx has: the user's, then the built-in ones.
 
     With source only those. A picture's colours are not in the list: read them
-    with /images/gradients.
+    with /images/gradients. Nor is the cover of the track that plays, which GET
+    /now-playing has.
     """
     sources: tuple[assets.AssetSource, ...] = ("user", "builtin")
     return [
@@ -49,15 +51,27 @@ async def list_assets(
     ]
 
 
+@router.get("/assets/accepted")
+async def get_accepted_pictures() -> AcceptedPictures:
+    """Get what POST /assets takes, for a file picker."""
+    return AcceptedPictures(
+        extensions=sorted(ALLOWED_IMAGE_EXTENSIONS),
+        max_size_bytes=assets.DEFAULT_MAX_ASSET_SIZE_BYTES,
+    )
+
+
 @router.post("/assets", status=201)
 async def upload_asset(body: AssetUpload, ledfx: LedFxDep) -> Asset:
     """Store a picture in the user's assets.
 
     It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in
     the path are made. Names that mean something else to Windows are refused, such
-    as `CON.png` and `a:b.png`. 409 when there is a picture with this path: send
-    `overwrite=true` to replace it. Effects that use it show the new one when they
-    start again.
+    as `CON.png` and `a:b.png`.
+
+    When something has this path, the picture gets a free one beside it, such as
+    `icons/led (2).png`: use the `src` of the answer. With `overwrite=true` it
+    replaces the picture that is there. Effects that use that one show the new one
+    when they start again.
     """
     stored = await ledfx.assets.store(
         body.path, body.file, allow_overwrite=body.overwrite

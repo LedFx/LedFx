@@ -199,6 +199,79 @@ def test_a_stream_is_closed_without_waiting_for_it_to_stop(
     assert open_devices(portaudio) == ["mic"]
 
 
+def test_a_stream_that_opened_as_ledfx_stopped_is_closed_without_a_stop(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same, for the stream that nobody wants any more once it plays."""
+    core = a_core(always_on=False, audio=MIC)
+    late = FakeStream("mic")
+    monkeypatch.setattr(late, "start", lambda: setattr(core, "stopping", True))
+    stop = MagicMock()
+    monkeypatch.setattr(late, "stop", stop)
+    monkeypatch.setattr(portaudio, "InputStream", MagicMock(return_value=late))
+
+    listen(core)
+
+    assert not late.is_open
+    stop.assert_not_called()
+
+
+@pytest.mark.parametrize("chosen", [AudioConfig(), MIC])
+def test_an_input_that_comes_after_ledfx_started_is_opened_for_an_effect(
+    portaudio: FakePortAudio, chosen: AudioConfig
+) -> None:
+    """PipeWire was down as LedFx started, so there was no input to open."""
+    portaudio.plugged_in = []
+    core = a_core(always_on=False, audio=chosen)
+    assert AudioInputSource.restart_portaudio(core)
+    listen(core)
+    core.audio_service.handle_device_list_change()
+    assert core.audio_service.input_status().reason is not None
+
+    portaudio.plugged_in = ["mic"]
+    core.audio_service.handle_device_list_change()
+
+    assert open_devices(portaudio) == ["mic"]
+    assert core.audio_service.input_status().reason is None
+
+
+def test_an_input_that_never_opened_is_not_mistaken_for_the_one_with_its_index(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx took the default input as it started, but that was busy, so only
+    its index is known. By then another input has that index."""
+    portaudio.plugged_in = ["wanted"]
+    core = a_core(always_on=False, audio=AudioConfig())
+    assert AudioInputSource.restart_portaudio(core)
+    portaudio.busy["wanted"] = 3  # each of LedFx's tries
+    listen(core)
+    assert portaudio.streams == []
+    assert core.config.audio.audio_device_name == ""
+
+    portaudio.plugged_in = ["other", "wanted"]
+    monkeypatch.setitem(portaudio.default.device, "input", 1)
+    core.audio_service.handle_device_list_change()
+
+    assert open_devices(portaudio) == ["wanted"]
+    assert core.config.audio.audio_device_name == "ALSA: wanted"
+    assert core.config.audio.audio_device == 1
+
+
+def test_an_input_that_comes_stays_closed_while_nobody_listens(
+    portaudio: FakePortAudio,
+) -> None:
+    portaudio.plugged_in = []
+    core = a_core(always_on=False, audio=AudioConfig())
+    assert AudioInputSource.restart_portaudio(core)
+    listen(core)
+    core.audio_service.unsubscribe(an_effect_callback)
+
+    portaudio.plugged_in = ["mic"]
+    core.audio_service.handle_device_list_change()
+
+    assert portaudio.streams == []
+
+
 @pytest.mark.usefixtures("short_wait")
 def test_a_refresh_that_outlives_its_core_leaves_the_next_cores_stream_alone(
     portaudio: FakePortAudio,

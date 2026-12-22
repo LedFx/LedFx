@@ -19,7 +19,7 @@ from ledfx.api.config import ConfigEndpoint
 from ledfx.api.websocket import WebsocketConnection, binary_vis_frame
 from ledfx.configuration.models import RESTART_FIELDS, LedFxConfig
 from ledfx.events import Event, Events, VisualisationUpdateEvent
-from ledfx.preview import PreviewSampler
+from ledfx.preview import PreviewKind, PreviewSampler
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
 from tests.test_utilities.fake_loop import FakeLoop
 from tests.test_websocket_subscribe import make_connection, take_control, wire_client
@@ -39,7 +39,7 @@ async def test_a_running_preview_switches_at_its_next_frame(tmp_path: Path) -> N
     core.events.add_listener(received.append, Event.VISUALISATION_UPDATE)
 
     def show_a_frame() -> None:
-        sampler.submit(False, "strip", np.full((2, 3), 7), 1)
+        sampler.submit(PreviewKind.VIRTUAL, "strip", np.full((2, 3), 7), 1)
         loop.run_ready()
         loop.advance(1)
 
@@ -108,8 +108,12 @@ class Previews:
     async def show(
         self, vis_id: str, colour: int = 7, pixels: int = 2, rows: int = 1
     ) -> None:
-        self._sampler.forget(False, vis_id)  # no wait for the next frame's turn
-        self._sampler.submit(False, vis_id, np.full((pixels, 3), colour), rows)
+        self._sampler.forget(
+            PreviewKind.VIRTUAL, vis_id
+        )  # no wait for the next frame's turn
+        self._sampler.submit(
+            PreviewKind.VIRTUAL, vis_id, np.full((pixels, 3), colour), rows
+        )
 
 
 async def _receive(socket: ClientWebSocketResponse) -> bytes | dict[str, object]:
