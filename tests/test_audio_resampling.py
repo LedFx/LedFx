@@ -13,6 +13,10 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 BLOCKS = 60
 
 
+def _stay_silent(stream: fake_sounddevice.InputStream) -> None:
+    """The stream opens, but the test plays the blocks."""
+
+
 @pytest.mark.parametrize("frequency", [1000, 12500])
 @pytest.mark.parametrize("rate", [44100, 48000])
 def test_a_tone_keeps_its_level(
@@ -21,8 +25,7 @@ def test_a_tone_keeps_its_level(
     monkeypatch.setattr(audio, "sd", fake_sounddevice)
     monkeypatch.setattr(AudioInputSource, "_audio", fake_sounddevice)
     monkeypatch.setattr(AudioInputSource, "update_config", keep_config)
-    # The stream opens, but the test plays the blocks.
-    monkeypatch.setattr(fake_sounddevice.InputStream, "start", lambda self: None)
+    monkeypatch.setattr(fake_sounddevice.InputStream, "start", _stay_silent)
     monkeypatch.setattr(
         AudioInputSource,
         "_portaudio_devices",
