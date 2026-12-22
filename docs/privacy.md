@@ -1,0 +1,42 @@
+# Privacy
+
+LedFx runs on your computer and talks to the lights and devices in your network. It needs no account, shows no advertising and collects no usage statistics. This page is about LedFx 3.0.0: what it sends over the internet, to whom, and how to turn that off.
+
+| What | To whom | When | What is in it | How to turn it off |
+|---|---|---|---|---|
+| **Crash reports** | LedFx's developers, at [Sentry](https://sentry.io/privacy/) | Only after you agreed, when something goes wrong in LedFx | The version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it | Off until you turn it on: the setting `crash_reports` |
+| **The look for a new version** | [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) | When LedFx starts, and when you or a page looks for updates | The question which release is the newest | The setting `check_for_updates` |
+| **The search for album covers** | [MusicBrainz](https://metabrainz.org/privacy) and the [Cover Art Archive](https://coverartarchive.org/) | Only with [Now Playing](settings/now_playing.md) on, when a player on this computer starts a track and gives no cover | The artist, the title and the album | Off until you turn it on: the setting `now_playing_enabled` |
+| **Pictures from the web** | The website with the picture | When an effect, a scene or a cover uses a web address. LedFx keeps a copy, so not each time | The address of the picture | Use pictures from your computer |
+| **Services you connect** | The address you enter: an MQTT broker, Home Assistant, QLC+, a Sendspin or Snapcast server | While you use them | What the service is for, such as the names of your scenes | Remove them from LedFx. Most run in your own network |
+| **LedFx's web page, in your browser** | GitHub, and the services you use on the page | When you open it, and when you use a part that needs a service: Spotify, for example | The question which release is the newest; for the others, what they need | Your browser sends these, not LedFx, so LedFx's settings don't change them |
+
+As with every request on the internet, the other side sees your IP address.
+
+Looking for devices, and sending to them, stays in your own network, unless you enter the address of a device somewhere else.
+
+## Nothing at all: `--offline`
+
+With the [command line option](launch.md) `--offline`, LedFx sends no crash reports and doesn't look for new versions, whatever the settings say. Pictures, covers and services that you turned on or entered yourself go on working.
+
+## Crash reports
+
+LedFx sends none until somebody agrees, and no answer is a no. You can answer in several ways, and change it at any time:
+
+- in a client that shows the setting; it holds at once
+- start LedFx once with `--crash-reports yes`, or `no`. LedFx stores the answer
+- write `"crash_reports": true`, or `false`, into `config.json` while LedFx is not running
+
+No messages are in a report, neither an error's nor the log's, as they can hold the names of your devices, addresses, paths of files and settings. The name of your computer is left out too. If you added code of your own to LedFx, such as an effect, a report can show the names of its files and functions. To see what a report looks like, open `/api/v2/system/crash-report-example` on your LedFx, for example `http://localhost:8888/api/v2/system/crash-report-example`. LedFx makes it for you and doesn't send it.
+
+Sentry stores the reports in the United States. It deletes them after a time that [depends on the plan](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/) LedFx has there.
+
+An imported config never turns crash reports on.
+
+## For the signing of LedFx
+
+[SignPath's terms](https://signpath.org/terms.html) for free code signing ask three things of a program that sends data to others: a privacy policy that says so, that the setup shows it, and that the setup lets you turn it off. They also ask to name the privacy policies of the services that a program uses. This page is that policy, and the table links to theirs.
+
+## Questions
+
+Ask in a [discussion or issue on GitHub](https://github.com/LedFx/LedFx/issues). If you found something that leaves your computer and shouldn't, [report it privately](https://github.com/LedFx/LedFx/security/advisories/new).

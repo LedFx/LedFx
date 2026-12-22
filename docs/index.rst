@@ -7,6 +7,7 @@
    /contributing
    /installing
    /launch
+   /privacy
    /security
    /developer/developer
    /developer/releasing_a_patch
