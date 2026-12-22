@@ -278,6 +278,7 @@ async def test_it_is_in_the_list_of_effects_with_its_dials(v2_client: Client) ->
     assert listed[:-1] == built_in
     schema = listed[-1]
     assert (schema["type"], schema["name"]) == (saved["id"], "Mine")
+    assert (schema["summary"], schema["search_words"]) == (None, [])
     assert schema["schema"]["properties"]["width"]["maximum"] == 4
     assert "background_color" in schema["hidden"]
     one = await v2_client.get(f"{SCHEMAS}/{saved['id']}")

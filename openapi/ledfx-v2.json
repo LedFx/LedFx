@@ -21304,6 +21304,26 @@
             "$ref": "#/components/schemas/ObjectSchema",
             "description": "The settings, as JSON Schema (draft 2020-12)."
           },
+          "search_words": {
+            "description": "Other words that people may search for, in English. None of them is in the name or the summary, so search those too.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Search Words",
+            "type": "array"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it shows, and what in the music it follows, in one sentence. Null for a saved effect, and for a type of an extension that doesn't say.",
+            "title": "Summary"
+          },
           "type": {
             "title": "Type",
             "type": "string"
@@ -21324,6 +21344,8 @@
           "kind",
           "type",
           "name",
+          "summary",
+          "search_words",
           "category",
           "uses_melbank_range",
           "uses_rows",

@@ -16067,6 +16067,16 @@ export interface components {
             name: string;
             /** @description The settings, as JSON Schema (draft 2020-12). */
             schema: components["schemas"]["ObjectSchema"];
+            /**
+             * Search Words
+             * @description Other words that people may search for, in English. None of them is in the name or the summary, so search those too.
+             */
+            search_words: string[];
+            /**
+             * Summary
+             * @description What it shows, and what in the music it follows, in one sentence. Null for a saved effect, and for a type of an extension that doesn't say.
+             */
+            summary: string | null;
             /** Type */
             type: string;
             /**

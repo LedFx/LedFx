@@ -317,6 +317,15 @@ class EffectSchema(_SettingsSchema):
     kind: Literal["effect"]
     type: str
     name: str
+    summary: str | None = Field(
+        description="What it shows, and what in the music it follows, in one "
+        "sentence. Null for a saved effect, and for a type of an extension that "
+        "doesn't say."
+    )
+    search_words: list[str] = Field(
+        description="Other words that people may search for, in English. None of "
+        "them is in the name or the summary, so search those too."
+    )
     category: str
     uses_melbank_range: bool = Field(
         description="Whether the virtual's frequency_min and frequency_max matter."
@@ -352,6 +361,8 @@ class EffectSchema(_SettingsSchema):
             kind="effect",
             type=type_id,
             name=effect.NAME,
+            summary=effect.SUMMARY,
+            search_words=list(effect.SEARCH_WORDS),
             category=effect.CATEGORY,
             uses_melbank_range=effect.USES_MELBANK_RANGE,
             uses_rows=effect.USES_ROWS,
