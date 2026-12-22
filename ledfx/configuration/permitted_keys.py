@@ -1,6 +1,6 @@
 """The settings a client can change, per section (Settings.update)."""
 
-from ledfx.configuration.paths import _default_wled_settings
+from ledfx.configuration.models import WledPreferences
 
 PERMITTED_KEYS = {
     "audio": (
@@ -32,7 +32,7 @@ PERMITTED_KEYS = {
         "min_frequency",
         "max_frequency",
     ),
-    "wled_preferences": tuple(_default_wled_settings.keys()),
+    "wled_preferences": tuple(WledPreferences.model_fields),
     "core": (
         "host",
         "port",
