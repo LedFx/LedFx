@@ -2064,7 +2064,7 @@ class Virtual:
             self._sync_entry()
             reactivate_effect = False
             mapping_changed = new.mapping != old.mapping
-            if mapping_changed:
+            if mapping_changed or new.grouping != old.grouping:
                 self.invalidate_cached_props()
                 reactivate_effect = True
 
@@ -2093,11 +2093,6 @@ class Virtual:
                 self._active_effect, "set_init"
             ):
                 self._active_effect.set_init()
-
-            draws_something = self._active_effect or self._draft
-            if draws_something and new.grouping != old.grouping:
-                reactivate_effect = True
-                self.invalidate_cached_props()
 
             if mapping_changed:
                 self._compile_device_remap()
