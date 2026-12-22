@@ -387,6 +387,11 @@ async def test_create_saves_the_current_look(v2_client: Client) -> None:
     }
 
 
+async def _listed_as_active(client: Client) -> list[str]:
+    scenes: list[SceneJson] = await (await client.get(S)).json()
+    return [scene["id"] for scene in scenes if scene["active"]]
+
+
 async def test_starting_a_saved_look_gives_that_look_again(v2_client: Client) -> None:
     """Also the darkness of a light that ran nothing when it was saved."""
     await _run_red_on_bird(v2_client)
@@ -394,11 +399,13 @@ async def test_starting_a_saved_look_gives_that_look_again(v2_client: Client) ->
     matrix = f"{V}/{IDS.matrix}/effect"
     assert (await v2_client.put(matrix, json=RED)).status == 200
     assert (await _get(v2_client, created["id"]))["active"] is False
+    assert created["id"] not in await _listed_as_active(v2_client)
 
     await v2_client.post(f"{S}/{created['id']}/activate")
 
     assert await (await v2_client.get(matrix)).json() is None
     assert (await _get(v2_client, created["id"]))["active"] is True
+    assert created["id"] in await _listed_as_active(v2_client)
 
 
 async def _saved_for_bird(client: Client) -> EntryJson:
