@@ -1,8 +1,9 @@
 """GET /api/v2/assets/usage over real effects, scenes, presets and playlists."""
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -99,6 +100,33 @@ async def test_however_the_path_is_written(
     core_of(v2_client).config.scenes["evening"] = scene("Evening", shows=src)
     for path in (LED, "./icons/led.png"):
         assert (await usage_of(v2_client, path))["scene_ids"] == ["evening"]
+
+
+async def test_a_picture_that_is_shown_through_a_link(
+    v2_client: Client, tmp_path: Path
+) -> None:
+    """Deleting one deletes the file, which both show."""
+    link = tmp_path / "assets" / "link.png"
+    try:
+        link.symlink_to(tmp_path / "assets" / LED)
+    except OSError:
+        pytest.skip("this user can't make links")  # on Windows
+    core_of(v2_client).config.scenes["evening"] = scene("Evening", shows="link.png")
+    core_of(v2_client).config.scenes["party"] = scene("Party", shows=LED)
+    for path in (LED, "link.png"):
+        assert (await usage_of(v2_client, path))["scene_ids"] == ["evening", "party"]
+
+
+@pytest.mark.parametrize("src", ["//nas/share/led.png", "../led.png", "/net/led.png"])
+async def test_the_usage_looks_for_no_file_outside_the_assets(
+    v2_client: Client, tmp_path: Path, src: str
+) -> None:
+    """On Windows that would call the computer in a network path."""
+    core_of(v2_client).config.scenes["evening"] = scene("Evening", shows=src)
+    with patch("os.path.realpath", wraps=os.path.realpath) as realpath:
+        assert await usage_of(v2_client, LED) == NOTHING
+    folder = str(tmp_path / "assets")
+    assert all(call.args[0].startswith(folder) for call in realpath.call_args_list)
 
 
 async def test_a_text_that_reads_as_the_path_is_no_use(v2_client: Client) -> None:

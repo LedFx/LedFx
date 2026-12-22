@@ -455,13 +455,17 @@ def listed_path(path: str) -> str:
 
 def is_same_asset(config_dir: str, src: str, path: str) -> bool:
     """Whether src, as a setting has it, is the user's picture at path. It can be
-    the whole path of the file, in old configs."""
+    the whole path of the file, in old configs, and a link to it."""
     folder = get_assets_directory(config_dir)
-    files = {
-        os.path.normcase(os.path.normpath(os.path.join(folder, listed_path(name))))
-        for name in (src, path)
-    }
-    return len(files) == 1
+
+    def file_of(name: str) -> str:
+        file = os.path.normpath(os.path.join(folder, listed_path(name)))
+        # Only there: to ask for a link in a network path calls that computer.
+        if file.startswith(folder + os.sep):
+            file = os.path.realpath(file)
+        return os.path.normcase(file)
+
+    return file_of(src) == file_of(path)
 
 
 def listed_src(src: str) -> str:
