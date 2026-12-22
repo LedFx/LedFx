@@ -609,3 +609,19 @@ def test_a_server_stream_that_fails_to_start_is_closed(streams: MagicMock) -> No
     make_core(always_on=True)
     streams.return_value.close.assert_called_once_with()
     assert not AudioInputSource.stream_active()
+
+
+def test_a_server_that_fails_to_open_as_ledfx_stops_is_no_news(
+    streams: MagicMock,
+) -> None:
+    core = make_core(always_on=False)
+
+    def stop_and_fail(*args: object, **kwargs: object) -> None:
+        core.stopping = True
+        raise OSError("no route to host")
+
+    streams.side_effect = stop_and_fail
+    core.audio_service.subscribe(an_effect_callback)
+
+    assert hosts_opened(streams) == ["192.0.2.12"]
+    assert errors_told(core) == []

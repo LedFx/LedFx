@@ -4,7 +4,13 @@ The names are as PortAudio writes them, checked against its source."""
 
 import pytest
 
-from ledfx.audio_inputs import find_input, input_id, list_inputs, recognised_name
+from ledfx.audio_inputs import (
+    find_again,
+    find_input,
+    input_id,
+    list_inputs,
+    recognised_name,
+)
 
 CARD = "ALSA: HDA Intel PCH: ALC257 Analog"
 USB = "ALSA: USB Audio Device: - "
@@ -117,3 +123,25 @@ def test_an_id_of_another_name_is_ignored() -> None:
 def test_an_input_that_is_gone_is_not_found() -> None:
     inputs = list_inputs({0: "MME: Line in"})
     assert find_input(inputs, "MME: Microphone", None, index=0) is None
+
+
+def test_a_card_is_found_again_after_an_equal_one_got_a_lower_number() -> None:
+    """The new card has the id that the other had: the first of its name."""
+    card, new_card = "ALSA: USB Audio (hw:2,0)", "ALSA: USB Audio (hw:1,0)"
+    [before] = list_inputs({0: card})
+    found = find_again(list_inputs({0: new_card, 1: card}), before)
+    assert found is not None
+    assert (found.full_name, found.index) == (card, 1)
+
+
+def test_the_second_of_two_equal_names_is_found_again_after_a_shift() -> None:
+    name = "MME: Microphone"
+    before = list_inputs({0: name, 1: name})[1]
+    found = find_again(list_inputs({0: "MME: Line", 1: name, 2: name}), before)
+    assert found is not None
+    assert found.index == 2
+
+
+def test_an_input_that_went_is_not_found_again() -> None:
+    [before] = list_inputs({0: "MME: Microphone"})
+    assert find_again(list_inputs({0: "MME: Line"}), before) is None

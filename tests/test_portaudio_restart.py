@@ -64,6 +64,7 @@ class FakePortAudio:
         self.failing_starts = 0
         self.runs = True
         self.refused_opens = 0
+        self.busy: dict[str, int] = {}  # how many opens of a device fail yet
 
     def query_hostapis(self) -> tuple[HostApi, ...]:
         return ({"name": "ALSA"},)
@@ -83,7 +84,11 @@ class FakePortAudio:
         if not self.runs:
             self.refused_opens += 1
             raise self.PortAudioError("PortAudio not initialized")
-        stream = FakeStream(self.listed[device])
+        name = self.listed[device]
+        if self.busy.get(name):
+            self.busy[name] -= 1
+            raise self.PortAudioError("Device unavailable")
+        stream = FakeStream(name)
         self.streams.append(stream)
         return stream
 
@@ -299,3 +304,119 @@ def test_a_first_source_made_during_a_refresh_opens_its_device(
     assert open_devices(portaudio) == ["mic"]
     assert AudioInputSource.stream_active()
     assert core.config.audio.audio_device == 1
+
+
+def test_an_input_that_moved_is_opened_again_after_the_restart(
+    portaudio: FakePortAudio,
+) -> None:
+    """The open fails, and PortAudio restarts to try again. By then the
+    microphone's index belongs to another input."""
+    core = a_core(always_on=False, audio=MIC)
+    portaudio.busy["mic"] = 1
+    portaudio.plugged_in = ["usb", "mic"]
+
+    listen(core)
+
+    assert open_devices(portaudio) == ["mic"]
+    assert AudioInputSource.active_device_name() == "ALSA: mic"
+    assert core.config.audio.audio_device == 1
+
+
+def test_an_equal_card_plugged_in_during_the_restart_does_not_become_the_choice(
+    portaudio: FakePortAudio,
+) -> None:
+    """It gets the lower card number, and with it the id that the other had. The
+    chosen card keeps its index, as another input went."""
+    card, new_card = "USB Audio: - (hw:2,0)", "USB Audio: - (hw:1,0)"
+    portaudio.plugged_in = ["line", card]
+    core = a_core(always_on=False, audio=AudioConfig())
+    assert AudioInputSource.restart_portaudio(core)
+    core.audio_service.select_device(1)
+    portaudio.busy[card] = 1
+    portaudio.plugged_in = [new_card, card]
+
+    listen(core)
+    assert open_devices(portaudio) == [card]
+    status = core.audio_service.input_status()
+    assert (status.active_id, status.reason) == (status.chosen_id, None)
+
+    later = core.config.audio.model_copy(update={"delay_ms": 5})
+    core.audio_service.apply_audio_config(later)
+    assert open_devices(portaudio) == [card]
+
+
+def test_an_input_that_went_is_replaced_by_the_default_after_the_restart(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The sound system changes with it: the inputs have another host API."""
+    core = a_core(always_on=False, audio=MIC)
+    portaudio.busy["mic"] = 1
+    portaudio.plugged_in = ["usb", "line"]
+    monkeypatch.setitem(portaudio.default.device, "input", 1)
+    portaudio.during_a_restart = lambda: monkeypatch.setattr(
+        portaudio, "query_hostapis", lambda: ({"name": "JACK"},)
+    )
+
+    listen(core)
+
+    assert open_devices(portaudio) == ["line"]
+    assert AudioInputSource.active_device_name() == "JACK: line"
+    assert core.config.audio.audio_device == 1
+    assert core.config.audio.audio_device_name == "ALSA: mic"  # still chosen
+
+
+def test_the_default_input_is_found_in_the_list_after_the_restart(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The microphone stays busy. The default input has an index that the list
+    before the restart didn't have."""
+    core = a_core(always_on=False, audio=MIC)
+    portaudio.busy["mic"] = 2
+    portaudio.plugged_in = ["usb", "mic", "line"]
+    monkeypatch.setitem(portaudio.default.device, "input", 2)
+
+    listen(core)
+
+    assert open_devices(portaudio) == ["line"]
+    assert AudioInputSource.active_device_name() == "ALSA: line"
+
+
+def test_inputs_that_change_between_the_restarts_do_not_mislead_the_fallback(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another input is plugged in between the first restart and the second."""
+    core = a_core(always_on=False, audio=MIC)
+    portaudio.busy["mic"] = 2
+    lists = [["mic", "line"], ["usb", "mic", "line"]]
+
+    def plug_in() -> None:
+        portaudio.plugged_in = lists.pop(0)
+        portaudio.default.device["input"] = portaudio.plugged_in.index("line")
+
+    monkeypatch.setitem(portaudio.default.device, "input", 0)  # put back after
+    portaudio.during_a_restart = plug_in
+
+    listen(core)
+
+    assert lists == []
+    assert open_devices(portaudio) == ["line"]
+    assert AudioInputSource.active_device_name() == "ALSA: line"
+
+
+def test_a_stream_that_does_not_start_is_closed_before_the_restart(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A restart ends every stream of the process, so LedFx closes its own."""
+    core = a_core(always_on=False, audio=MIC)
+    stuck = FakeStream("mic")
+    start = MagicMock(side_effect=portaudio.PortAudioError("Device unavailable"))
+    monkeypatch.setattr(stuck, "start", start)
+    opens = MagicMock(side_effect=[stuck, FakeStream("mic")])
+    monkeypatch.setattr(portaudio, "InputStream", opens)
+    open_at_restart: list[bool] = []
+    portaudio.during_a_restart = lambda: open_at_restart.append(stuck.is_open)
+
+    listen(core)
+
+    assert open_at_restart == [False]
+    assert AudioInputSource.active_device_name() == "ALSA: mic"
