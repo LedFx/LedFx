@@ -19,6 +19,7 @@ from ledfx.api.v2.models.config import (
     SettingName,
     StoredSettings,
     config_view,
+    stored_silence_scene,
 )
 from ledfx.audio_inputs import AudioInput
 from ledfx.configuration.jsonshape import as_dict
@@ -89,7 +90,8 @@ async def update_config(body: Partial[ConfigUpdate], ledfx: LedFxDep) -> ConfigU
     """Change some of LedFx's settings.
 
     Only the settings sent change; a section (audio, melbanks, silence_scene)
-    keeps the ones that are not sent, and an array replaces the stored one.
+    keeps the ones that are not sent. An array replaces the stored one, and so does
+    the action of silence_scene: send all of it.
     All or nothing: a 4xx means nothing changed. audio_device_id takes an id of
     GET /audio/devices, or null for the default input. An unknown one is a 422;
     the one that is chosen already can be sent while the input is unplugged.
@@ -101,6 +103,9 @@ async def update_config(body: Partial[ConfigUpdate], ledfx: LedFxDep) -> ConfigU
     ensure_writable(ledfx)  # safe mode answers before a 422
     update = body.apply(StoredSettings.of(_stored(ledfx)), view=StoredSettings)
     changes = body.data
+    if "silence_scene" in changes:
+        silence_scene = stored_silence_scene(as_dict(changes["silence_scene"]))
+        changes = {**changes, "silence_scene": silence_scene}
     audio_input = None
     if ("audio", "audio_device_id") in body.changed:
         changes, audio_input = _with_input_index(

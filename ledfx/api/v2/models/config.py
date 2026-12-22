@@ -22,7 +22,8 @@ from typing_extensions import TypedDict
 
 from ledfx.api.v2.core.stored import validate_stored, validate_stored_dict
 from ledfx.api.v2.models.plugins import strict_variant
-from ledfx.configuration.fields import X_ENUM_SOURCE, SceneId
+from ledfx.configuration.fields import X_ENUM_SOURCE, InForms, SceneId
+from ledfx.configuration.jsonshape import as_dict
 from ledfx.configuration.models import (
     MIN_MELBANKS,
     AudioConfig,
@@ -53,6 +54,10 @@ _AUDIO = (
     "audio_device_id",
     *(k for k in PERMITTED_KEYS["audio"] if k != "audio_device"),
 )
+# scene_id and let_go of the stored silence_scene are one action in v2.
+_SILENCE_SCENE = [
+    k for k in PERMITTED_KEYS["silence_scene"] if k not in ("scene_id", "let_go")
+]
 # Those that it can read and not change.
 _READ_ONLY_AUDIO = ("audio_device_name", "sample_rate", "mic_rate", "fft_size")
 
@@ -98,6 +103,59 @@ _AudioDeviceId = Annotated[
     Annotated[str, MinLen(1), MaxLen(MAX_ID)] | None,
     Field(json_schema_extra={X_ENUM_SOURCE: "audio_devices"}),
 ]
+
+
+class ActivateScene(BaseModel):
+    """Activate a scene. What ran before comes back with the sound."""
+
+    model_config = _STRICT
+
+    type: Literal["scene"]
+    scene_id: Annotated[SceneId, InForms(title="Scene")]
+
+
+class ActivateSceneBody(BaseModel):
+    """Activate a scene. What ran before comes back with the sound."""
+
+    model_config = _STRICT
+
+    type: Literal["scene"]
+    scene_id: Annotated[SceneId, MinLen(1), MaxLen(MAX_ID), InForms(title="Scene")]
+
+
+class GoDark(BaseModel):
+    """Clear every virtual, so that the lights go dark. What ran before comes back
+    with the sound."""
+
+    model_config = _STRICT
+
+    type: Literal["dark"]
+
+
+class LetGo(BaseModel):
+    """Stop sending to the lights, so that a WLED or another program lights them.
+    A light with no effect of its own goes dark. The effects go on, and show again
+    with the sound."""
+
+    model_config = _STRICT
+
+    type: Literal["let_go"]
+
+
+_ACTION = Field(discriminator="type", description="What LedFx does in silence")
+_ACTION_IN_FORMS = InForms(
+    title="What to do",
+    labels={
+        "scene": "Start a scene",
+        "dark": "Make the lights dark",
+        "let_go": "Let go of the lights",
+    },
+    choice_help={
+        "let_go": "They show their own effects, or another program. The rest goes dark."
+    },
+)
+_Action = Annotated[ActivateScene | GoDark | LetGo, _ACTION, _ACTION_IN_FORMS]
+_ActionBody = Annotated[ActivateSceneBody | GoDark | LetGo, _ACTION, _ACTION_IN_FORMS]
 _Origin = Annotated[str, MinLen(1), MaxLen(2048)]
 _HostName = Annotated[str, MinLen(1), MaxLen(255)]
 
@@ -109,6 +167,8 @@ if TYPE_CHECKING:
     class MelbanksSettingsUpdate(BaseModel): ...
 
     class MelbankSettingsUpdate(BaseModel): ...
+
+    class SilenceSceneSettings(BaseModel): ...
 
     class _ConfigFields(BaseModel):
         audio: AudioSettingsUpdate
@@ -157,9 +217,9 @@ else:
     SilenceSceneSettingsUpdate = _update(
         SilenceSceneConfig,
         "SilenceSceneSettingsUpdate",
-        PERMITTED_KEYS["silence_scene"],
+        _SILENCE_SCENE,
         limits={"timeout_seconds": (Le(MAX_SECONDS),)},
-        instead={"scene_id": Annotated[SceneId, MaxLen(MAX_ID)] | None},
+        instead={"action": _ActionBody},
     )
     _PORT = (Ge(1), Le(65535))
     _ConfigFields = _update(
@@ -192,14 +252,18 @@ else:
     AudioSettings = _with_only(
         AudioConfig, "AudioSettings", (*_AUDIO, *_READ_ONLY_AUDIO)
     )
+    SilenceSceneSettings = _with_only(
+        SilenceSceneConfig,
+        "SilenceSceneSettings",
+        _SILENCE_SCENE,
+        instead={"action": _Action},
+    )
     _SECTION_VIEWS = {
         "audio": AudioSettings,
         "melbanks": _with_only(
             MelbanksConfig, "MelbanksSettings", PERMITTED_KEYS["melbanks"]
         ),
-        "silence_scene": _with_only(
-            SilenceSceneConfig, "SilenceSceneSettings", PERMITTED_KEYS["silence_scene"]
-        ),
+        "silence_scene": SilenceSceneSettings,
     }
     _ConfigView = _with_only(
         LedFxConfig,
@@ -249,8 +313,7 @@ class StoredSettings(_StoredFields):
 
     @classmethod
     def of(cls, config: LedFxConfig) -> Self:
-        shown = config.model_dump(mode="json", include=_included(cls.model_fields))
-        return validate_stored(cls, shown, {})
+        return validate_stored(cls, _shown(config, _included(cls.model_fields)), {})
 
 
 # The settings of the models that can hold more than v2 shows.
@@ -268,15 +331,42 @@ def _included(names: Collection[str]) -> dict[str, IncEx | bool]:
     return {name: _SHOWN.get(name, True) for name in names}
 
 
+def _shown(config: LedFxConfig, include: IncEx) -> dict[str, object]:
+    """The settings in include, as v2 shows them."""
+    shown: dict[str, object] = config.model_dump(mode="json", include=include)
+    if "silence_scene" in shown:
+        shown["silence_scene"] = silence_scene_view(config.silence_scene)
+    return shown
+
+
+def silence_scene_view(stored: SilenceSceneConfig) -> dict[str, object]:
+    """The stored settings, with scene_id and let_go as one action."""
+    action: dict[str, object] = {"type": stored.action}
+    if stored.action == "scene":
+        action["scene_id"] = stored.scene_id
+    shown = stored.model_dump(mode="json", include=set(_SILENCE_SCENE))
+    return {**shown, "action": action}
+
+
+def stored_silence_scene(sent: Mapping[str, object]) -> dict[str, object]:
+    """What a PATCH sends of silence_scene, as Settings.update takes it."""
+    if "action" not in sent:
+        return {**sent}
+    action = as_dict(sent["action"])
+    return {
+        **{name: value for name, value in sent.items() if name != "action"},
+        "scene_id": action.get("scene_id"),
+        "let_go": action["type"] == "let_go",
+    }
+
+
 def config_view(config: LedFxConfig, keys: Collection[str] | None = None) -> Config:
     """The settings in keys (default: all of them) as they are stored."""
     names = SETTING_NAMES if keys is None else keys
     include = _included(names)
     if "audio" in names:
         include["audio"] = {*_AUDIO, *_READ_ONLY_AUDIO}
-    return validate_stored_dict(
-        _CONFIG, config.model_dump(mode="json", include=include)
-    )
+    return validate_stored_dict(_CONFIG, _shown(config, include))
 
 
 SETTING_NAMES = (*SECTIONS, *PERMITTED_KEYS["core"])

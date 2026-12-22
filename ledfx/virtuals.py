@@ -4214,6 +4214,7 @@ class VirtualManager:
         if virtual_id is None:
             for virtual in self.values():
                 virtual.add_oneshot(_flash(params))
+            self.ask_for_light()
             return
         virtual = self.get_or_raise(virtual_id)
         if not virtual.active:
@@ -4226,6 +4227,14 @@ class VirtualManager:
             raise Conflict(
                 f'"{virtual.name}" {runs}', with_ids=f"Virtual {virtual_id} {runs}"
             )
+        self.ask_for_light()
+
+    def ask_for_light(self) -> None:
+        """Take the lights back if the silence let go of them: somebody asks to
+        see something."""
+        assert_loop_thread(self._ledfx.loop)
+        if self._ledfx.silence_scene is not None:
+            self._ledfx.silence_scene.someone_asks_for_light()
 
     def clear_oneshots(self, virtual_id: VirtualIdStr | None) -> bool:
         """End the flashes on one virtual or all; False if none were running."""
@@ -4249,6 +4258,7 @@ class VirtualManager:
             rgb = parse_color(validate_color(color))
         except ValueError as err:
             raise Invalid(str(err), loc=("body", "color")) from err
+        self.ask_for_light()
         if target is not None:
             target.force_frame(rgb)
             return

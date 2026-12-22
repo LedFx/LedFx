@@ -46,6 +46,7 @@ V2_ONLY_SETTINGS = (
     "preview_max_fps",
     "crash_reports",
     "check_for_updates",
+    "let_go",
 )
 # v2 has if and then in place of X_REQUIRED_WHEN (_with_conditions).
 _NOT_IN_V2 = (*BACKEND_ONLY_KEYS, X_REQUIRED_WHEN)

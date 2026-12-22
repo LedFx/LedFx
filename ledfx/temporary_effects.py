@@ -80,6 +80,7 @@ class TemporaryEffects:
         the end timers; events delivers EffectCycleCompleteEvent."""
         self._virtuals = virtuals
         self._loop = loop
+        self._events = events
         self._running: dict[VirtualIdStr, TemporaryEffect] = {}
         events.add_listener(self._on_effect_cycle_complete, Event.EFFECT_CYCLE_COMPLETE)
 
@@ -245,7 +246,8 @@ class TemporaryEffects:
         ended, or another temporary effect or virtual took its place)."""
         if self._running.get(VirtualIdStr(temporary.virtual.id)) is not temporary:
             return
-        self._end(temporary)
+        with self._events.automated():  # nobody did it: a silence goes on
+            self._end(temporary)
 
     def _on_effect_cycle_complete(self, event: EffectCycleCompleteEvent) -> None:
         """An effect finished a cycle (texter2d: its text scrolled past). If
@@ -258,7 +260,8 @@ class TemporaryEffects:
             return
         if temporary.effect.instance_number != event.effect_instance:
             return
-        self._end(temporary)
+        with self._events.automated():
+            self._end(temporary)
 
     def _end(self, temporary: TemporaryEffect) -> None:
         self._forget(temporary)

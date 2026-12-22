@@ -126,6 +126,7 @@ async def test_nobody_changes_the_shared_schemas(
     assert exported() == before
 
 
+SILENCE_ACTIONS = ("ActivateScene", "GoDark", "LetGo")
 # The settings that v2 describes in other words than v1.
 DESCRIBED_ANEW = {("effect", "noise2d"): "intensity"}
 
@@ -138,6 +139,17 @@ def _with_v2_description(schema: object, setting: str, v2: object) -> object:
     v2_setting = as_dict(as_dict(as_dict(v2)["properties"])[setting])
     assert v1_setting["description"] != v2_setting["description"]
     v1_setting["description"] = v2_setting["description"]
+    return copy
+
+
+def _without_silence_scene(schema: object) -> dict[str, object]:
+    """A copy of LedFxConfig's schema without what v2 has in a shape of its own
+    (test_the_form_of_silence_scene_has_what_a_patch_takes)."""
+    copy = as_dict(json.loads(json.dumps(schema)))
+    del as_dict(copy["properties"])["silence_scene"]
+    definitions = as_dict(copy["$defs"])
+    for name in ("SilenceSceneConfig", "SilenceSceneSettings", *SILENCE_ACTIONS):
+        definitions.pop(name, None)
     return copy
 
 
@@ -239,6 +251,8 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
             schema = _with_v2_description(schema, DESCRIBED_ANEW[key], sent)
         if key[0] == "device":
             schema = _with_the_address_required(key[1], as_dict(schema))
+        if key == ("config", "core"):
+            sent, schema = _without_silence_scene(sent), _without_silence_scene(schema)
         assert _sorted_text(sent) == _sorted_text(schema), key
         # Forms show the settings in this order.
         settings = as_dict(as_dict(schema)["properties"])
@@ -488,6 +502,13 @@ def _check_choice_help(setting: dict[str, object]) -> None:
         assert str(labels[value]).lower() not in str(line).lower(), line
 
 
+def _choices(setting: dict[str, object]) -> set[object]:
+    """The values of a choice, or the types of a union."""
+    if "discriminator" in setting:
+        return set(as_dict(as_dict(setting["discriminator"])["mapping"]))
+    return set(as_list(setting["enum"]))
+
+
 async def test_the_labels_of_a_choice_name_each_value(v2_client: Client) -> None:
     labelled: set[str] = set()
     for item in await _get(v2_client, SCHEMAS):
@@ -496,11 +517,17 @@ async def test_the_labels_of_a_choice_name_each_value(v2_client: Client) -> None
             for name, setting in as_dict(as_dict(part).get("properties")).items():
                 labels = as_dict(setting).get(X_LABELS)
                 if labels is not None:
-                    values = as_list(as_dict(setting)["enum"])
-                    assert set(as_dict(labels)) == set(values), f"{item['type']}.{name}"
+                    values = _choices(as_dict(setting))
+                    assert set(as_dict(labels)) == values, f"{item['type']}.{name}"
                     labelled.add(name)
                     _check_choice_help(as_dict(setting))
-    assert {"gradient_source", "transmission", "tempo_range", "mapping"} <= labelled
+    assert {
+        "gradient_source",
+        "transmission",
+        "tempo_range",
+        "mapping",
+        "action",
+    } <= labelled
 
 
 async def test_v2_has_a_text_of_its_own_and_v1_keeps_its(v2_client: Client) -> None:
@@ -530,7 +557,7 @@ async def test_the_switch_of_the_silence_scene_leads_its_settings(
         for item in await _get(v2_client, f"{SCHEMAS}/config")
         if item["type"] == "core"
     ]
-    silence = as_dict(as_dict(as_dict(core["schema"])["$defs"])["SilenceSceneConfig"])
+    silence = as_dict(as_dict(as_dict(core["schema"])["$defs"])["SilenceSceneSettings"])
     leading = [
         name
         for name, setting in as_dict(silence["properties"]).items()
@@ -898,3 +925,31 @@ async def test_an_etag_saves_sending_it_again(v2_client: Client, path: str) -> N
     assert again.headers["ETag"] == etag
     stale = await v2_client.get(SCHEMAS + path, headers={"If-None-Match": '"old"'})
     assert (stale.status, await stale.read()) == (200, await first.read())
+
+
+async def test_the_form_of_silence_scene_has_what_a_patch_takes(
+    v2_client: Client,
+) -> None:
+    (core,) = [
+        s for s in await _get(v2_client, f"{SCHEMAS}/config") if s["type"] == "core"
+    ]
+    schema = as_dict(core["schema"])
+    setting = as_dict(as_dict(schema["properties"])["silence_scene"])
+    definitions = as_dict(schema["$defs"])
+    shown = as_dict(definitions[str(setting["$ref"]).rsplit("/", 1)[-1]])
+    action = as_dict(as_dict(shown["properties"])["action"])
+
+    assert set(as_dict(shown["properties"])) == {"enabled", "timeout_seconds", "action"}
+    assert setting["default"] == {
+        "enabled": False,
+        "timeout_seconds": 5.0,
+        "action": {"type": "dark"},
+    }
+    refs = [f"#/$defs/{name}" for name in SILENCE_ACTIONS]
+    assert action["oneOf"] == [{"$ref": ref} for ref in refs]
+    assert action["discriminator"] == {
+        "propertyName": "type",
+        "mapping": dict(zip(("scene", "dark", "let_go"), refs, strict=True)),
+    }
+    assert set(SILENCE_ACTIONS) < set(definitions)
+    assert "SilenceSceneConfig" not in definitions

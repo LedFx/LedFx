@@ -22,7 +22,7 @@ from ledfx.api.v2.core.openapi import build_openapi
 from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Binary, Router
 from ledfx.configuration.fields import X_REQUIRED, FromSource
-from ledfx.configuration.jsonshape import as_dict
+from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.errors import Unavailable
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -621,7 +621,9 @@ def test_a_partial_rewrites_only_refs_and_each_ref_once() -> None:
     assert note["examples"] == ["#/components/schemas/PartPartial"]
 
 
-def test_a_partial_renames_discriminator_mapping_targets() -> None:
+def test_the_mapping_of_a_union_in_a_partial_names_what_one_of_names() -> None:
+    """Whole, also where a kind of the union is merged elsewhere in the body."""
+
     class Cat(BaseModel):
         model_config = ConfigDict(extra="forbid")
         kind: Literal["cat"]
@@ -635,6 +637,7 @@ def test_a_partial_renames_discriminator_mapping_targets() -> None:
     class Envelope(BaseModel):
         model_config = ConfigDict(extra="forbid")
         pet: Annotated[Cat | Dog, Field(discriminator="kind")]
+        merged: Cat
 
     envelopes = Router(tag="envelopes")
 
@@ -643,11 +646,18 @@ def test_a_partial_renames_discriminator_mapping_targets() -> None:
         raise NotImplementedError
 
     schemas = _schemas(_spec_for(envelopes))
-    pet = as_dict(as_dict(as_dict(schemas["EnvelopePartial"])["properties"])["pet"])
-    assert as_dict(pet["discriminator"])["mapping"] == {
-        "cat": "#/components/schemas/CatPartial",
-        "dog": "#/components/schemas/DogPartial",
-    }
+    properties = as_dict(as_dict(schemas["EnvelopePartial"])["properties"])
+    pet, merged = as_dict(properties["pet"]), as_dict(properties["merged"])
+    mapping = as_dict(as_dict(pet["discriminator"])["mapping"])
+    assert [as_dict(one)["$ref"] for one in as_list(pet["oneOf"])] == [
+        mapping["cat"],
+        mapping["dog"],
+    ]
+    for kind, field in (("cat", "lives"), ("dog", "tricks")):
+        whole = as_dict(schemas[str(mapping[kind]).rsplit("/", 1)[-1]])
+        assert whole["required"] == ["kind", field]
+    assert merged["$ref"] not in mapping.values()
+    assert "required" not in as_dict(schemas[str(merged["$ref"]).rsplit("/", 1)[-1]])
 
 
 def test_two_models_with_one_name_in_a_patch_body_are_refused() -> None:

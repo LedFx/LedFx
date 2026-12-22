@@ -165,6 +165,29 @@ async def test_post_import_migrates_an_e131_multicast_device(
     assert "ip_address" not in stored.config
 
 
+async def test_v1_neither_shows_nor_takes_let_go() -> None:
+    endpoint, ledfx = _endpoint({"silence_scene": {"let_go": True}})
+
+    shown = (await _full_export(endpoint))["silence_scene"]
+    response = await endpoint.put(_request("PUT", {"silence_scene": {"let_go": False}}))
+
+    assert shown == {"enabled": False, "scene_id": None, "timeout_seconds": 5.0}
+    assert json.loads(response.text or "")["payload"]["reason"] == (
+        "Error updating config: "
+        "\"Unknown/forbidden silence_scene config key: 'let_go'\""
+    )
+    assert ledfx.config.silence_scene.let_go
+
+
+async def test_v1s_event_of_a_change_leaves_let_go_out() -> None:
+    _, ledfx = _endpoint()
+
+    ledfx.settings.update({"silence_scene": {"let_go": True, "enabled": True}})
+
+    (event,) = [call.args[0] for call in ledfx.events.fire_event.call_args_list]
+    assert event.config == {"silence_scene": {"enabled": True}}
+
+
 async def _full_export(endpoint: ConfigEndpoint) -> dict[str, object]:
     """The whole config, as the frontend's export button saves it."""
     request = make_mocked_request("GET", "/api/config")

@@ -1,6 +1,7 @@
 """PATCH bodies: Partial[M] binds a Patch[M], the manager applies it."""
 
 import types
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import (
     TYPE_CHECKING,
@@ -103,7 +104,7 @@ class Patch(Generic[M]):
         base: dict[str, object] = current.model_dump(mode="json")
         # Objects that replace a stored non-object (None) are the client's whole.
         replaced: set[tuple[str, ...]] = set()
-        merged = _merge(base, self.data, (), replaced)
+        merged = _merge(self.model, base, self.data, (), replaced)
         changed = self.changed | replaced
         # FromSource checks only the fields named here, like devices'
         # update_config: every key on a changed path.
@@ -164,11 +165,24 @@ _SCHEMA_LISTS = ("anyOf", "oneOf", "allOf")
 _SCHEMAS = ("additionalProperties", "not", "if", "then", "else")
 
 
+def _with_mapping(
+    discriminator: dict[str, object], renamed: Callable[[str], str]
+) -> dict[str, object]:
+    """A discriminator whose mapping names renamed refs. A property that is called
+    discriminator has no mapping, and stays as it is."""
+    mapping = discriminator.get("mapping")
+    if not isinstance(mapping, dict):
+        return discriminator
+    targets = {tag: renamed(ref) for tag, ref in mapping.items()}
+    return {**discriminator, "mapping": targets}
+
+
 def partial_schema(model: type[BaseModel]) -> dict[str, object]:
     """M's validation schema with "required" removed from every object that
-    merges, so any subset of fields is a valid body. Array items replace
-    wholesale (_merge), so each item keeps "required"; a $def used both ways
-    gets a second, complete copy named <name>__item."""
+    merges, so any subset of fields is a valid body. Array items, and one of a
+    union with a discriminator, replace wholesale (_merge), so each keeps
+    "required"; a $def used both ways gets a second, complete copy named
+    <name>__item."""
     schema = model.model_json_schema()
     defs = schema.pop("$defs", {})
     needed: dict[tuple[str, bool], object] = {}
@@ -190,6 +204,9 @@ def partial_schema(model: type[BaseModel]) -> dict[str, object]:
                 out[key] = f"{_REF}{name}__item" if whole else value
             elif key in _SCHEMA_MAPS and isinstance(value, dict):
                 out[key] = {k: walk(v, whole) for k, v in value.items()}
+            elif key == "discriminator" and isinstance(value, dict):
+                # It names the same copies as oneOf beside it.
+                out[key] = _with_mapping(value, lambda ref: f"{ref}__item")
             elif key in ("items", "prefixItems"):
                 out[key] = (
                     [walk(v, True) for v in value]
@@ -197,7 +214,7 @@ def partial_schema(model: type[BaseModel]) -> dict[str, object]:
                     else walk(value, True)
                 )
             elif key in _SCHEMA_LISTS and isinstance(value, list):
-                out[key] = [walk(v, whole) for v in value]
+                out[key] = [walk(v, whole or "discriminator" in node) for v in value]
             elif key in _SCHEMAS:
                 out[key] = walk(value, whole)
             else:
@@ -219,12 +236,17 @@ def partial_schema(model: type[BaseModel]) -> dict[str, object]:
 
     def rename(node: object) -> object:
         if isinstance(node, dict):
-            return {
+            out = {
                 k: renamed.get(v, v)
                 if k == "$ref" and isinstance(v, str)
                 else rename(v)
                 for k, v in node.items()
             }
+            if isinstance(union := out.get("discriminator"), dict):
+                out["discriminator"] = _with_mapping(
+                    union, lambda ref: renamed.get(ref, ref)
+                )
+            return out
         if isinstance(node, list):
             return [rename(v) for v in node]
         return node
@@ -294,21 +316,31 @@ def _walk(
             _walk(nested, value, path, errors, changed)
         else:
             changed.add(path)
+            if field.discriminator is not None and isinstance(value, dict):
+                # All of it is new, so FromSource checks each field in it.
+                changed.update((*path, name) for name in value)
 
 
 def _merge(
+    model: type[BaseModel] | None,
     base: dict[str, object],
     patch: dict[str, object],
     prefix: tuple[str, ...],
     replaced: set[tuple[str, ...]],
 ) -> dict[str, object]:
-    """Objects merge recursively; arrays, scalars and null replace. An object
-    landing on a non-object is recorded in replaced."""
+    """Objects merge recursively; arrays, scalars and null replace, and so does
+    one of a union with a discriminator: the fields of another don't fit it. An
+    object landing on a non-object is recorded in replaced. model is that of base,
+    or None for an object without one."""
     merged = dict(base)
     for key, value in patch.items():
         old = merged.get(key)
-        if isinstance(value, dict) and isinstance(old, dict):
-            merged[key] = _merge(old, value, (*prefix, key), replaced)
+        field = model.model_fields.get(key) if model is not None else None
+        if field is not None and field.discriminator is not None:
+            merged[key] = value
+        elif isinstance(value, dict) and isinstance(old, dict):
+            nested = _model_of(field.annotation) if field is not None else None
+            merged[key] = _merge(nested, old, value, (*prefix, key), replaced)
         else:
             if isinstance(value, dict):
                 replaced.add((*prefix, key))

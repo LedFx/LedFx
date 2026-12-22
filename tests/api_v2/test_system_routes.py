@@ -78,6 +78,7 @@ async def test_get_answers_what_a_client_needs_at_its_start(v2_client: Client) -
             "audio_silent": None,
             "reason": None,
             "recovery_pending": False,
+            "lights_let_go": False,
         },
     }
 
@@ -142,7 +143,11 @@ async def test_asking_for_the_platform_does_not_hold_up_the_event_loop(
 
 async def test_get_says_what_the_silence_scene_does(v2_client: Client) -> None:
     shown = ShownSilence(
-        state="silence_active", audio_silent=True, reason="audio", recovery_pending=True
+        state="silence_active",
+        audio_silent=True,
+        reason="audio",
+        recovery_pending=True,
+        lights_let_go=False,
     )
     core_of(v2_client).silence_scene = MagicMock(shown=shown)
 

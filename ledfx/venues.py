@@ -348,6 +348,7 @@ class VenueManager:
         self._show([v for v in venue.virtual_ids if v not in without], pressed.shown)
         if was_on != pad_index:
             self._changed(venue_id)
+        self._ledfx.virtuals.ask_for_light()
 
     def clear_override(self, venue_id: str) -> None:
         """Take the pad's colour off the venue's virtuals."""

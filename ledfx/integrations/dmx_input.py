@@ -199,6 +199,8 @@ class _Mapping:
     colored: dict[str, str] = field(default_factory=dict)
     # fixture
     washed: set[str] = field(default_factory=set)
+    # The colour and the dimmer of the last packet
+    wash: tuple[int, int, int, float] | None = None
     strobe_pulse_on: bool = False
     strobe_pulse_render: bool = True
 
@@ -1012,6 +1014,11 @@ class DMXInput(Integration):
         for virtual_id, virtual in targets.items():
             virtual.set_dmx_wash(rgb, dimmer)
             mapping.washed.add(virtual_id)
+        # Not at every packet: a desk goes on sending a wash that stays as it is.
+        wash = (*rgb, dimmer)
+        if targets and wash != mapping.wash and any(rgb) and dimmer > 0.0:
+            self._ledfx.virtuals.ask_for_light()
+        mapping.wash = wash
 
     def _strobe_pulse_shows(
         self, mapping: _Mapping, settings: FixtureSettings, pulse_on: bool
@@ -1085,6 +1092,7 @@ class DMXInput(Integration):
             self._release_color(mapping, virtual_id)
         for virtual_id in list(mapping.washed):
             self._release_wash(mapping, virtual_id)
+        mapping.wash = None
 
     def _release_pad(self, mapping: _Mapping, settings: TriggerSettings) -> None:
         mapping.triggered = False

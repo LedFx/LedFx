@@ -168,7 +168,7 @@ LedFx's own settings:
 | Method and path | What it does |
 |---|---|
 | `GET /config` | Read the settings, or with `?key=audio&key=port` only those |
-| `PATCH /config` | Change only what you send: `{"audio": {"min_volume": 0.3}}` keeps the rest of `audio` |
+| `PATCH /config` | Change only what you send: `{"audio": {"min_volume": 0.3}}` keeps the rest of `audio`. What LedFx does in silence is replaced as a whole: `{"silence_scene": {"action": {"type": "scene", "scene_id": "scn_5h2k9w7qxc"}}}`, `{"type": "dark"}`, or `{"type": "let_go"}`, which stops sending to the lights |
 | `GET /config/export` | The whole config as a file, without passwords, tokens and keys; `?include_secrets=true` puts them in |
 | `POST /config/import` | Replace the whole config with an exported file, and restart LedFx |
 | `POST /config/reset` | Back to the defaults, without devices, virtuals or scenes, and restart LedFx |
@@ -211,7 +211,7 @@ LedFx itself:
 
 | Method and path | What it does |
 |---|---|
-| `GET /system` | The version and build, the Python version, the platform and whether LedFx runs as an app or in a container (for a report), the address, what this LedFx can do, why it is in safe mode, whether it is paused, and what the silence scene is doing |
+| `GET /system` | The version and build, the Python version, the platform and whether LedFx runs as an app or in a container (for a report), the address, what this LedFx can do, why it is in safe mode, whether it is paused, what the silence scene is doing, and whether the silence let go of the lights (`lights_let_go`) |
 | `PATCH /system` | Pause every virtual, or let them go on: `{"paused": true}`. LedFx does not save it |
 | `GET /system/updates` | Whether there is a newer release. `status` is `turned_off` when the setting `check_for_updates` is off |
 | `GET /system/crash-report-example` | A crash report as LedFx would send it, for an error that did not happen, to show before you ask |
@@ -347,6 +347,8 @@ Settings schemas, for making forms:
   effect doesn't have.
 - For LedFx's own config, `changeable` names the settings that `PATCH /config`
   takes. For a device or integration, `secret` names its passwords and tokens.
+  The `action` of `silence_scene` is one of `oneOf`, and its `discriminator` says
+  which one goes with each `type`. Its `x-ledfx-labels` go by `type` too.
 - An integration's `name` is what people call it (v1 has `Home Assistant MQTT`
   where v2 has `Home Assistant`), and its `summary` says in one sentence what they
   get from it. `can_add` is false for a type that does nothing until a client does

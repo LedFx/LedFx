@@ -1036,20 +1036,20 @@ async def test_silence_is_shown_and_told_once_it_holds(
 
     controller.report_volume(quiet)
     await asyncio.sleep(0)
-    assert controller.shown == ShownSilence("normal", None, None, False)
+    assert controller.shown == ShownSilence("normal", None, None, False, False)
     assert _times_told(core) == 0
     await asyncio.sleep(0.2)
-    assert controller.shown == ShownSilence(while_silent, True, "audio", False)
+    assert controller.shown == ShownSilence(while_silent, True, "audio", False, False)
     assert _times_told(core) == 1
 
     for volume in (loud, quiet) * 5:
         controller.report_volume(volume)
         await asyncio.sleep(0)
-        assert controller.shown == ShownSilence("normal", False, "audio", False)
+        assert controller.shown == ShownSilence("normal", False, "audio", False, False)
     assert _times_told(core) == 1
 
     await asyncio.sleep(0.2)
-    assert controller.shown == ShownSilence(while_silent, True, "audio", False)
+    assert controller.shown == ShownSilence(while_silent, True, "audio", False, False)
     assert _times_told(core) == 1
 
     controller.report_source_silence("sendspin_source_unavailable")

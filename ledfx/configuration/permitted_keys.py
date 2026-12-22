@@ -17,7 +17,7 @@ PERMITTED_KEYS = {
         "beat_oscillator_source",
         "beat_advance_ms",
     ),
-    "silence_scene": ("enabled", "scene_id", "timeout_seconds"),
+    "silence_scene": ("enabled", "scene_id", "timeout_seconds", "let_go"),
     "melbanks": (
         "max_frequencies",
         "min_frequency",
