@@ -167,7 +167,7 @@ class FindLifxEndpoint(RestEndpoint):
         async def describe(seen: SeenLifx) -> dict[str, str | bool]:
             return await self._describe(seen, auto_add)
 
-        scans = await LifxSearch(describe).run(
+        scans = await LifxSearch(self._ledfx.mdns, describe).run(
             DISCOVERY_METHODS[method], discovery_timeout, broadcast_address
         )
         devices = [device for scan in scans for device in scan.found]

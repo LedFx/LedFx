@@ -15,7 +15,7 @@ from ledfx.api.v2.models.jobs import Job
 from ledfx.configuration.fields import JobId
 from ledfx.errors import NotFound, Unavailable
 from ledfx.events import Events, Resource
-from ledfx.mdns_manager import FoundWLED
+from ledfx.wled_discovery import FoundWLED
 from tests.api_v2.virtuals_client import expect_problem
 
 Client = TestClient[web.Request, web.Application]

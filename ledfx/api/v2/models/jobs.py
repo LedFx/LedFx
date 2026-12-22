@@ -10,10 +10,10 @@ from ledfx.api.v2.core.problem import Problem
 from ledfx.configuration.fields import JobId
 from ledfx.launchpad_discovery import FoundLaunchpad
 from ledfx.lifx_discovery import FoundLIFX
-from ledfx.mdns_manager import FoundWLED
 from ledfx.mqtt_discovery import FoundBroker, FoundHomeAssistant
 from ledfx.openrgb_discovery import FoundOpenRGB
 from ledfx.sendspin.discovery import FoundSendspinServer
+from ledfx.wled_discovery import FoundWLED
 
 JobKind = Literal[
     "discover-wled",

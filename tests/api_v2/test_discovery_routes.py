@@ -13,14 +13,14 @@ from openrgb.utils import DeviceType
 from ledfx import (
     launchpad_discovery,
     lifx_discovery,
-    mdns_manager,
     openrgb_discovery,
+    wled_discovery,
 )
 from ledfx.events import Resource
-from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.mqtt_discovery import BROKER_SERVICE, HOME_ASSISTANT_SERVICE
 from ledfx.sendspin import discovery as sendspin_discovery
 from ledfx.utils import WLED
+from ledfx.wled_discovery import WLEDDiscovery
 from tests.api_v2.virtuals_client import core_of
 from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -45,12 +45,12 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
         return {"name": "Kitchen"}
 
     monkeypatch.setattr(WLED, "get_config", get_config)
-    monkeypatch.setattr(mdns_manager, "WLED_SEARCH_S", 0.1)
+    monkeypatch.setattr(wled_discovery, "WLED_SEARCH_S", 0.1)
     resolve_only(monkeypatch, {"kitchen.test": "127.0.0.2"})
     core = install_virtuals(fake_ledfx())
     core.thread_executor = None  # the loop's own
     real_devices(core)
-    core.zeroconf = ZeroConfRunner(core)
+    core.wled_discovery = WLEDDiscovery(core)
     return core
 
 
@@ -74,7 +74,7 @@ async def when_ended(client: Client, job: dict[str, object]) -> dict[str, object
 async def test_it_lists_the_wleds_it_finds_and_adds_none(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    FakeMdns(KITCHEN).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN).install(monkeypatch)
     started = await start(v2_client)
     assert (started["status"], started["result"]) == ("running", [])
     assert await when_ended(v2_client, started) == {
@@ -99,7 +99,7 @@ async def test_it_lists_the_wleds_it_finds_and_adds_none(
 @pytest.mark.parametrize(
     ("kind", "search"),
     [
-        ("wled", None),  # the ZeroConfRunner has it
+        ("wled", None),  # the WLEDDiscovery has it
         ("lifx", "find_lifx_devices"),
         ("launchpad", "find_launchpad"),
         ("openrgb", "find_openrgb_devices"),
@@ -117,7 +117,7 @@ async def test_who_listens_hears_that_a_search_found_something(
 
     core = core_of(v2_client)
     if search is None:
-        monkeypatch.setattr(core.zeroconf, "find_wleds", finds_two)
+        monkeypatch.setattr(core.wled_discovery, "find_wleds", finds_two)
     else:
         monkeypatch.setattr(f"ledfx.api.v2.routes.discovery.{search}", finds_two)
     monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
@@ -136,7 +136,7 @@ async def test_who_listens_hears_that_a_search_found_something(
 def go_on_until_cancelled(client: Client, monkeypatch: pytest.MonkeyPatch) -> None:
     """Make the timed searches so long that none ends by itself in a test,
     however slow the machine is."""
-    monkeypatch.setattr(mdns_manager, "WLED_SEARCH_S", 60)
+    monkeypatch.setattr(wled_discovery, "WLED_SEARCH_S", 60)
     monkeypatch.setattr("ledfx.api.v2.routes.discovery.SENDSPIN_SEARCH_S", 60)
     monkeypatch.setattr("ledfx.api.v2.routes.discovery.MQTT_SEARCH_S", 60)
     core_of(client).config.lifx_discovery_timeout = 60
@@ -152,7 +152,6 @@ async def test_a_second_request_joins_the_search_that_runs(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
     monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
-    FakeMdns().install(monkeypatch, mdns_manager)
     FakeLifxNetwork(by_broadcast=[]).install(monkeypatch, lifx_discovery)
     go_on_until_cancelled(v2_client, monkeypatch)
     first = await start(v2_client, f"/api/v2/discovery/{kind}")
@@ -170,7 +169,7 @@ async def test_a_search_that_fails_says_why(
     def no_network() -> None:
         raise OSError(101, "Network is unreachable")
 
-    monkeypatch.setattr(mdns_manager, "AsyncZeroconf", no_network)
+    monkeypatch.setattr("ledfx.mdns.AsyncZeroconf", no_network)
     job = await when_ended(v2_client, await start(v2_client))
     assert (job["status"], job["result"]) == ("failed", [])
     problem = job["problem"]
@@ -183,7 +182,7 @@ async def test_searching_works_in_safe_mode(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """It changes nothing that would be saved."""
-    FakeMdns(KITCHEN).install(monkeypatch, mdns_manager)
+    FakeMdns(KITCHEN).install(monkeypatch)
     enter_safe_mode(core_of(v2_client))
     job = await when_ended(v2_client, await start(v2_client))
     assert job["status"] == "succeeded"
@@ -321,7 +320,7 @@ async def test_it_lists_the_sendspin_servers_it_finds_and_adds_none(
     name = f"Music.{sendspin_discovery.SENDSPIN_SERVICE}"
     FakeMdns(
         Advertised(name, "music.test.", IPv4Address("127.0.0.2"), port=8927)
-    ).install(monkeypatch, mdns_manager)
+    ).install(monkeypatch)
     started = await start(v2_client, DISCOVER_SENDSPIN)
     assert (started["kind"], started["status"]) == ("discover-sendspin", "running")
     job = await when_ended(v2_client, started)
@@ -364,7 +363,7 @@ async def test_it_lists_mqtt_brokers_and_home_assistant(
             address,
             properties={"internal_url": "http://127.0.0.2:8123"},
         ),
-    ).install(monkeypatch, mdns_manager)
+    ).install(monkeypatch)
     started = await start(v2_client, "/api/v2/discovery/mqtt")
     job = await when_ended(v2_client, started)
     assert (job["kind"], job["status"]) == ("discover-mqtt", "succeeded")
@@ -426,9 +425,8 @@ async def test_which_searches_can_be_cancelled(
 ) -> None:
     """Asking for the MIDI ports is one call, which nothing can break off."""
     monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
-    mdns = FakeMdns()
-    mdns.install(monkeypatch, mdns_manager)
-    FakeLifxNetwork(by_broadcast=[]).install(monkeypatch, lifx_discovery)
+    network = FakeLifxNetwork(by_broadcast=[])
+    network.install(monkeypatch, lifx_discovery)
     go_on_until_cancelled(v2_client, monkeypatch)
     test_over = threading.Event()
 
@@ -455,7 +453,7 @@ async def test_which_searches_can_be_cancelled(
             await v2_client.post(f"/api/v2/jobs/{again['id']}/cancel")
     finally:
         test_over.set()
-    assert (mdns.open_browsers, mdns.open_zeroconfs) == (0, 0)
+    assert (network.mdns.open_browsers, network.mdns.open_zeroconfs) == (0, 0)
 
 
 @pytest.mark.parametrize(

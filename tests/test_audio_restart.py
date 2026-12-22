@@ -126,7 +126,7 @@ def config_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "init_image_cache",
         "SMTCNowPlayingProvider",
         "MPRISNowPlayingProvider",
-        "ZeroConfRunner",
+        "WLEDDiscovery",
         # The sources are shared by every test.
         "register_enum_source",
     ):

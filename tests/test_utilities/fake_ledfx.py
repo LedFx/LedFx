@@ -11,9 +11,11 @@ from ledfx.client_log import ClientLog
 from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
+from ledfx.core import MDNS_SERVICE_TYPES
 from ledfx.drawing import Drawing
 from ledfx.effects import Effect
 from ledfx.effects.audio import AudioAnalysisSource
+from ledfx.mdns import Mdns
 from ledfx.palette import Palette
 from ledfx.preview import CoreDeviceFrames
 from ledfx.sendspin_servers import SendspinServers
@@ -100,6 +102,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.effects.saved_type.return_value = None
     ledfx.migration_reports = MigrationReports(ledfx)
     ledfx.client_log = ClientLog()
+    ledfx.mdns = Mdns(MDNS_SERVICE_TYPES)
     ledfx.sendspin_servers = SendspinServers(ledfx)
     ledfx.snapcast_servers = SnapcastServers(ledfx)
     # What they load is listed for the whole process, so for the next test too.

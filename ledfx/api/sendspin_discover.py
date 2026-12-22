@@ -62,7 +62,7 @@ class SendspinDiscoverEndpoint(RestEndpoint):
         found: list[FoundSendspinServer] = []
         servers = self._ledfx.sendspin_servers
         try:
-            await find_sendspin_servers(servers, found, timeout)
+            await find_sendspin_servers(self._ledfx.mdns, servers, found, timeout)
         except Unavailable as error:
             # v1 answers with the network's own error.
             raise error.__cause__ or error

@@ -344,7 +344,7 @@ def start_core(
         "init_image_cache",
         "SMTCNowPlayingProvider",
         "MPRISNowPlayingProvider",
-        "ZeroConfRunner",
+        "WLEDDiscovery",
         # The sources are shared by every test.
         "register_enum_source",
     ):

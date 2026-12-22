@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 from zeroconf.asyncio import AsyncServiceInfo
 
-from ledfx.mdns_manager import address_of_service, name_of_service, search_network
+from ledfx.mdns import Mdns, address_of_service, name_of_service
 
 if TYPE_CHECKING:
     from ledfx.sendspin_servers import SendspinServers
@@ -35,7 +35,10 @@ class FoundSendspinServer:
 
 
 async def find_sendspin_servers(
-    servers: "SendspinServers", found: list[FoundSendspinServer], seconds: float
+    mdns: Mdns,
+    servers: "SendspinServers",
+    found: list[FoundSendspinServer],
+    seconds: float,
 ) -> None:
     """Search for this many seconds, and append each server to found as soon as
     it has answered. Raises Unavailable when the network can't be searched."""
@@ -57,4 +60,4 @@ async def find_sendspin_servers(
             )
         )
 
-    await search_network(SENDSPIN_SERVICE, seconds, report)
+    await mdns.search(SENDSPIN_SERVICE, seconds, report)

@@ -12,12 +12,11 @@ import ifaddr
 import pytest
 import requests
 from aiohttp.test_utils import make_mocked_request
-from lifx.network.discovery.mdns import transport as lifx_mdns
 
 from ledfx.api.find_lifx import FindLifxEndpoint
 from ledfx.errors import Unavailable
-from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.sendspin.discovery import find_sendspin_servers
+from ledfx.wled_discovery import WLEDDiscovery
 from tests.test_utilities.consts import SERVER_PATH
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.loopback_guard import LeavesThisMachine
@@ -55,11 +54,8 @@ def own_address() -> str:
 async def test_find_devices_and_scan_on_startup_are_refused(
     refusals: Refusals,
 ) -> None:
-    with (
-        refusals.expected(f"multicast group on interface {NOT_THIS_MACHINE}"),
-        pytest.raises(LeavesThisMachine),
-    ):
-        await ZeroConfRunner(fake_ledfx()).discover_wled_devices()
+    with refusals.expected(f"multicast group on interface {NOT_THIS_MACHINE}"):
+        await WLEDDiscovery(fake_ledfx())._add_each_wled()
 
 
 @pytest.mark.usefixtures("on_a_network")
@@ -68,7 +64,8 @@ async def test_a_search_for_sendspin_servers_is_refused(refusals: Refusals) -> N
         refusals.expected(f"multicast group on interface {NOT_THIS_MACHINE}"),
         pytest.raises(Unavailable),
     ):
-        await find_sendspin_servers(fake_ledfx().sendspin_servers, [], seconds=0.1)
+        core = fake_ledfx()
+        await find_sendspin_servers(core.mdns, core.sendspin_servers, [], seconds=0.1)
 
 
 async def _find_lifx(method: str) -> None:
@@ -85,14 +82,9 @@ async def test_find_lifx_by_broadcast_is_refused(
         await _find_lifx("udp")
 
 
-async def test_find_lifx_by_mdns_is_refused(
-    refusals: Refusals,
-    own_address: str,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # The OS may choose loopback for mDNS, which would be allowed.
-    monkeypatch.setattr(lifx_mdns, "_select_mdns_ipv4_address", lambda: own_address)
-    with refusals.expected("224.0.0.251 port 5353"):
+@pytest.mark.usefixtures("on_a_network")
+async def test_find_lifx_by_mdns_is_refused(refusals: Refusals) -> None:
+    with refusals.expected(f"multicast group on interface {NOT_THIS_MACHINE}"):
         await _find_lifx("mdns")
 
 

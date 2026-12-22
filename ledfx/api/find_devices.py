@@ -3,7 +3,6 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.loop_thread import start_on_loop
 from ledfx.utils import set_name_to_icon
 
 
@@ -36,7 +35,7 @@ class FindDevicesEndpoint(RestEndpoint):
             )
         set_name_to_icon(name_to_icon)
 
-        start_on_loop(self._ledfx.loop, self._ledfx.zeroconf.discover_wled_devices())
+        self._ledfx.wled_discovery.add_wleds()
         return await self.request_success()
 
     async def get(self) -> web.Response:
@@ -46,5 +45,5 @@ class FindDevicesEndpoint(RestEndpoint):
         Returns:
             web.Response: The response object indicating the success of the request.
         """
-        start_on_loop(self._ledfx.loop, self._ledfx.zeroconf.discover_wled_devices())
+        self._ledfx.wled_discovery.add_wleds()
         return await self.request_success()

@@ -1458,6 +1458,7 @@ dependencies = [
     { name = "dbus-fast", marker = "sys_platform == 'linux'" },
     { name = "flux-led" },
     { name = "icmplib" },
+    { name = "ifaddr" },
     { name = "ledfx-senders" },
     { name = "lifx-async" },
     { name = "mss" },
@@ -1545,6 +1546,7 @@ requires-dist = [
     { name = "dbus-fast", marker = "sys_platform == 'linux'", specifier = ">=5.0.22,<6.0.0" },
     { name = "flux-led", specifier = ">=1.0.4" },
     { name = "icmplib", specifier = ">=3.0.4" },
+    { name = "ifaddr", specifier = ">=0.2.0" },
     { name = "ledfx-senders", specifier = ">=0.7.0,<0.8.0" },
     { name = "lifx-async", specifier = ">=7.11.2" },
     { name = "mss", specifier = "~=10.2.0" },
@@ -1574,7 +1576,7 @@ requires-dist = [
     { name = "winrt-windows-media-control", marker = "sys_platform == 'win32'", specifier = ">=3.2.1" },
     { name = "winrt-windows-storage-streams", marker = "sys_platform == 'win32'", specifier = ">=3.2.1" },
     { name = "xled", specifier = ">=0.7.0" },
-    { name = "zeroconf", specifier = ">=0.131.0" },
+    { name = "zeroconf", specifier = ">=0.151.3" },
 ]
 provides-extras = ["hue", "spi"]
 

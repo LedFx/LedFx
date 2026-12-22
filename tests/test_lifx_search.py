@@ -3,7 +3,10 @@ find_lifx_devices, which v2 searches with. The goldens of v1's find_lifx cover
 what a search asks and reports."""
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import replace
+from ipaddress import IPv6Address
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -13,6 +16,7 @@ from typing_extensions import override
 from ledfx import lifx_discovery
 from ledfx.errors import Unavailable
 from ledfx.lifx_discovery import (
+    LIFX_SERVICE,
     FoundLIFX,
     LifxSearch,
     Method,
@@ -20,6 +24,7 @@ from ledfx.lifx_discovery import (
     SeenLifx,
     find_lifx_devices,
 )
+from ledfx.mdns import Mdns
 from tests import conftest
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.device_core import core_with_devices
@@ -28,11 +33,13 @@ from tests.test_utilities.fake_lifx_network import (
     FakeLifxNetwork,
     Light,
     MatrixLight,
+    announced,
 )
 
 # Every address is loopback: no test here may reach a device.
 LAMP = Light("d073d5000001", "127.0.0.2", "Lamp")
 TILE = MatrixLight("d073d5000002", "127.0.0.3", "Tile")
+MDNS = Mdns([LIFX_SERVICE])
 
 
 async def serial_of(seen: SeenLifx) -> str:
@@ -40,7 +47,7 @@ async def serial_of(seen: SeenLifx) -> str:
 
 
 async def search_both(timeout: float) -> list[lifx_discovery.Scan[str]]:
-    search = LifxSearch(serial_of).run(("mdns", "udp"), timeout, "127.0.0.1")
+    search = LifxSearch(MDNS, serial_of).run(("mdns", "udp"), timeout, "127.0.0.1")
     return await asyncio.wait_for(search, 2)
 
 
@@ -111,7 +118,7 @@ async def test_a_device_is_closed_when_its_scan_is_cancelled(cancelled_in: str) 
     stopped = device.get_label if cancelled_in == "get_label" else on_seen
     stopped.side_effect = asyncio.CancelledError
     with pytest.raises(asyncio.CancelledError):
-        await LifxSearch(on_seen)._report(device, "udp", [])
+        await LifxSearch(MDNS, on_seen)._report(device, "udp", [])
     device.close.assert_awaited_once()
 
 
@@ -168,11 +175,10 @@ async def test_a_cancelled_search_ends_once_its_scans_have_closed() -> None:
     assert sorted(closed) == ["mdns", "udp"]
 
 
-async def test_a_cancelled_search_closes_the_mdns_answers_it_was_reading(
+async def test_a_cancelled_search_closes_mdns_and_the_device_it_was_asking(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     asked = asyncio.Event()
-    socket_closed = False
 
     class Silent(Light):
         @override
@@ -181,25 +187,17 @@ async def test_a_cancelled_search_closes_the_mdns_answers_it_was_reading(
             await asyncio.Event().wait()
             return ""
 
-    async def answers(timeout: float) -> AsyncIterator[FakeBulb]:
-        nonlocal socket_closed
-        try:
-            yield Silent("d073d5000008", "127.0.0.8", None)
-        finally:
-            socket_closed = True
-
-    kept = answers(1)  # so that Python doesn't close it by itself
-
-    def kept_answers(timeout: float) -> AsyncIterator[FakeBulb]:
-        return kept
-
-    monkeypatch.setattr(lifx_discovery, "discover_mdns", kept_answers)
-    search = asyncio.create_task(LifxSearch(serial_of).run(("mdns",), 1, "127.0.0.1"))
+    silent = Silent("d073d5000008", "127.0.0.8", None)
+    network = FakeLifxNetwork(by_broadcast=[], by_mdns=[silent])
+    network.install(monkeypatch, lifx_discovery)
+    search = asyncio.create_task(
+        LifxSearch(MDNS, serial_of).run(("mdns",), 1, "127.0.0.1")
+    )
     await asyncio.wait_for(asked.wait(), 2)
     search.cancel()
     with pytest.raises(asyncio.CancelledError):
         await search
-    assert socket_closed
+    assert (silent.closed, network.mdns.open_zeroconfs) == (1, 0)
 
 
 async def test_a_device_that_cannot_be_added_does_not_cost_the_others(
@@ -253,26 +251,59 @@ async def test_a_device_found_by_an_ipv6_address_first_is_not_lost(
     assert [device.address for device in found] == [LAMP.ip]
 
 
-async def test_a_device_that_only_mdns_can_ask_is_not_lost(
+async def test_a_device_that_did_not_answer_after_the_broadcast_is_asked_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """It answers the broadcast, but not the question after it who it is."""
-    was_asked = asyncio.Event()
+    """Once mDNS hears it: an answer can get lost."""
+    network = FakeLifxNetwork(by_broadcast=[LAMP])
+    network.install(monkeypatch, lifx_discovery)
+    asked: list[str] = []
 
-    async def no_answer(ip: str) -> None:
-        was_asked.set()
-        raise LifxTimeoutError("no answer")
+    async def answers_the_second_time(ip: str, port: int) -> FakeBulb:
+        asked.append(ip)
+        if len(asked) == 1:
+            network.mdns.appear(announced(LAMP))
+            raise LifxTimeoutError("no answer")
+        return LAMP
 
-    async def answers(timeout: float) -> AsyncIterator[FakeBulb]:
-        await was_asked.wait()
-        await asyncio.sleep(0)
-        yield LAMP
-
-    FakeLifxNetwork(by_broadcast=[LAMP]).install(monkeypatch, lifx_discovery)
-    monkeypatch.setattr(lifx_discovery, "find_by_ip", no_answer)
-    monkeypatch.setattr(lifx_discovery, "discover_mdns", answers)
+    monkeypatch.setattr(lifx_discovery, "find_by_ip", answers_the_second_time)
     [by_mdns, by_udp] = await search_both(timeout=0.1)
     assert (by_mdns.found, by_udp.found) == ([LAMP.serial], [])
+
+
+@pytest.mark.parametrize("address", [None, IPv6Address("fe80::1")])
+async def test_a_device_without_an_address_ledfx_can_use_is_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    address: IPv6Address | None,
+) -> None:
+    network = FakeLifxNetwork(by_broadcast=[])
+    network.install(monkeypatch, lifx_discovery)
+    network.mdns.appear(replace(announced(LAMP), address=address))
+    [by_mdns, _] = await search_both(timeout=0.1)
+    assert (by_mdns.found, network.asked) == ([], [])
+    assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+
+
+async def test_a_device_is_asked_at_the_port_it_announces(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    network = FakeLifxNetwork(by_broadcast=[TILE])
+    network.install(monkeypatch, lifx_discovery)
+    network.mdns.appear(replace(announced(LAMP), port=56799))
+    await search_both(timeout=0.1)
+    assert sorted(network.asked) == [(LAMP.ip, 56799), (TILE.ip, 56700)]
+
+
+async def test_mdns_listens_no_longer_than_it_has_to(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The broadcast's half goes on for as long as the settings say."""
+    FakeLifxNetwork(by_broadcast=[]).install(monkeypatch, lifx_discovery)
+    monkeypatch.setattr(lifx_discovery, "LIFX_MDNS_SEARCH_S", 0.01)
+    search = LifxSearch(MDNS, serial_of).run(("mdns",), 60, "127.0.0.1")
+    [by_mdns] = await asyncio.wait_for(search, 5)
+    assert by_mdns.error is None
 
 
 async def test_another_bulb_that_had_its_address_is_not_the_one_found(
@@ -295,7 +326,7 @@ async def test_v1_gets_a_label_as_the_bulb_gave_it_and_v2_one_to_show(
     async def label_of(seen: SeenLifx) -> str:
         return seen.label
 
-    [scan] = await LifxSearch(label_of).run(("udp",), 0.1, "127.0.0.1")
+    [scan] = await LifxSearch(MDNS, label_of).run(("udp",), 0.1, "127.0.0.1")
     assert scan.found == [" Lamp "]
     found: list[FoundLIFX] = []
     await find_lifx_devices(core, found)
@@ -375,13 +406,15 @@ async def test_a_search_works_while_one_method_does(
 
 
 async def test_a_search_fails_when_no_method_works(
-    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     network = FakeLifxNetwork(by_broadcast=[LAMP])
     network.broadcast_error = network.mdns_error = OSError("Network is unreachable")
     network.install(monkeypatch, lifx_discovery)
     with pytest.raises(Unavailable, match="Network is unreachable"):
         await find_lifx_devices(core, [])
+    # It is no fault of LedFx.
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
 
 
 async def test_a_search_fails_when_one_method_fails_and_the_other_never_ends(
@@ -404,14 +437,16 @@ async def test_a_search_fails_when_one_method_fails_and_the_other_never_ends(
 async def test_a_search_that_found_something_did_not_fail(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def breaks_off(timeout: float) -> AsyncIterator[FakeBulb]:
-        yield TILE
-        raise OSError("Network is unreachable")
-
-    network = FakeLifxNetwork(by_broadcast=[LAMP])
+    network = FakeLifxNetwork(by_broadcast=[LAMP], by_mdns=[TILE])
     network.broadcast_error = OSError("Network is unreachable")
     network.install(monkeypatch, lifx_discovery)
-    monkeypatch.setattr(lifx_discovery, "discover_mdns", breaks_off)
+    search = core.mdns.search
+
+    async def breaks_off(*args: object) -> None:
+        await search(*args)
+        raise Unavailable("Searching the network", "Network is unreachable")
+
+    monkeypatch.setattr(core.mdns, "search", breaks_off)
     found: list[FoundLIFX] = []
     await find_lifx_devices(core, found)
     assert [bulb.name for bulb in found] == ["Tile"]
