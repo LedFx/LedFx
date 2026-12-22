@@ -30,7 +30,7 @@ class RenamedThing(BaseModel):
 
 
 class RemovedReference(BaseModel):
-    """An entry or a reference that is gone."""
+    """An entry, a reference or a value that is gone."""
 
     path: str = Field(description="Where it was in the old config.json.")
     reason: str
