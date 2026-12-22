@@ -116,6 +116,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/audio/devices/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look for the sound inputs of LedFx's machine again.
+         * @description LedFx does this by itself when the system says that an input came or went. Ask
+         *     for it when one is missing, as after a sound server that started later than
+         *     LedFx. Answers at once with a job, which usually ends within a few seconds and
+         *     can't be cancelled; read it with GET /jobs/{job_id}. Its result is null: read
+         *     GET /audio/devices once it has ended. It succeeds also when nothing has changed.
+         *     It fails when LedFx can't read the list, and after 30 seconds when the sound
+         *     system hangs.
+         *
+         *     An open input is closed for this and opened again, so LedFx hears nothing for
+         *     that moment, also from a Sendspin or Snapcast server. The chosen input stays
+         *     chosen, also when the system has given it another number, and when it is gone.
+         *     While LedFx looks, another request gets the same job.
+         */
+        post: operations["refresh_audio_devices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/clients": {
         parameters: {
             query?: never;
@@ -17364,7 +17395,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "discover-wled" | "discover-lifx" | "discover-launchpad" | "discover-openrgb" | "discover-sendspin" | "discover-mqtt";
+            kind: "discover-wled" | "discover-lifx" | "discover-launchpad" | "discover-openrgb" | "discover-sendspin" | "discover-mqtt" | "refresh-audio-devices";
             problem: components["schemas"]["Problem"] | null;
             /** Result */
             result: (components["schemas"]["FoundWLED"] | components["schemas"]["FoundLIFX"] | components["schemas"]["FoundLaunchpad"] | components["schemas"]["FoundOpenRGB"])[] | components["schemas"]["FoundSendspinServer"][] | (components["schemas"]["FoundBroker"] | components["schemas"]["FoundHomeAssistant"])[] | null;
@@ -21001,6 +21032,62 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    refresh_audio_devices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

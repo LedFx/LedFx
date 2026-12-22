@@ -388,6 +388,7 @@ NOT_CALLED = frozenset(
         "POST /discovery/launchpad",  # it only searches
         "POST /discovery/lifx",  # it only searches
         "POST /discovery/mqtt",  # it only searches
+        "POST /audio/devices/refresh",  # the system's inputs change, not LedFx
         "POST /discovery/openrgb",  # it only searches
         "POST /discovery/sendspin",  # it only searches
         "POST /effect-definitions/validate",  # it only checks

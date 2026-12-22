@@ -22,6 +22,7 @@ JobKind = Literal[
     "discover-openrgb",
     "discover-sendspin",
     "discover-mqtt",
+    "refresh-audio-devices",
 ]
 JobStatus = Literal["running", "succeeded", "failed", "cancelled"]
 
