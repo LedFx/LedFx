@@ -117,6 +117,14 @@ export class Live {
 		);
 	}
 
+	/** How loud the sound is, 0 to 1, ten times a second. null while LedFx hears nothing. */
+	onSoundLevel(listener: (level: number | null) => void): () => void {
+		return this.#socket.open(
+			{ type: 'subscribe_audio_level' },
+			{ onMessage: ({ level }) => listener(level) }
+		);
+	}
+
 	/** What a lighting desk sends, at once and at each change. Nothing in it while its input is off. */
 	onDmx(integration_id: IntegrationId, listener: (values: DmxValues) => void): () => void {
 		return this.#socket.open(

@@ -75,6 +75,16 @@ test('gives how loud each band is', () => {
 	expect(server.latest.sent.at(-1)).toEqual({ id, type: 'close' });
 });
 
+test('gives how loud the sound is, and that LedFx hears nothing', () => {
+	const came = vi.fn();
+	const stop = live.onSoundLevel(came);
+	const id = opened();
+	for (const level of [0.42, null]) server.latest.receive({ type: 'audio_level', id, level });
+	expect(came.mock.calls).toEqual([[0.42], [null]]);
+	stop();
+	expect(server.latest.sent.at(-1)).toEqual({ id, type: 'close' });
+});
+
 test('asks to hear of jobs, and passes their notices to who follows them', async () => {
 	const changes = server.latest.sent.find(({ type }) => type === 'subscribe_changes')!;
 	expect(changes.resources).toContain('job');

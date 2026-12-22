@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import SoundLevel from './sound-level.svelte';
 
 	const ledfx = useLedFx();
 
@@ -29,6 +30,7 @@
 		></span>
 	{/each}
 </div>
+<SoundLevel />
 <p role="status" class="mt-2 flex min-h-5 items-center gap-2 text-sm">
 	{#if said}
 		<span

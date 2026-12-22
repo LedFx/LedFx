@@ -22,10 +22,16 @@ test('choose an input, see that LedFx hears it, set what counts as silence', asy
 	await request.put(`/api/v2/virtuals/${DESK}/effect`, { data: { type: 'energy' } });
 	await expect(status).toContainText('hears sound');
 
+	// How loud it is, and the mark at the setting, which moves with it.
+	const level = page.getByTestId('sound-level');
+	const [loud, mark] = [level.locator('div'), level.locator('span')];
+	await expect.poll(async () => (await loud.boundingBox())!.width).toBeGreaterThan(50);
 	const minimum = page.getByRole('spinbutton', { name: 'Silence up to' });
 	await minimum.fill('1');
 	await minimum.press('Enter');
-	await expect(status).toContainText('Silence');
+	await expect(mark).toHaveAttribute('style', /left: 100%/);
+	await expect(status).toContainText('takes this for silence');
+	await expect(loud).toHaveClass(/bg-input/);
 	await minimum.fill('0.2');
 	await minimum.press('Enter');
 	await expect(status).toContainText('hears sound');
