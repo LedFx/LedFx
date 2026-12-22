@@ -39663,7 +39663,7 @@
     },
     "/api/v2/discovery/mqtt": {
       "post": {
-        "description": "Answers at once with a job, which runs for about 3 seconds, and for 6 at\nmost when one is slow to answer; read it with GET /jobs/{job_id}. Its result\ngrows as they answer; found says which of the two each one is. The search\nadds nothing. To connect to a broker, create an integration of type mqtt or\nmqtt_hass with its address as ip_address, and its port; one of type mqtt\nneeds a topic too. Home Assistant does not say which broker it uses: that is\noften one on the same address, at port 1883. Many brokers don't announce\nthemselves, so an empty result does not mean that there is none. While a\nsearch runs, another request gets the same job.",
+        "description": "Answers at once with a job, which runs for about 3 seconds, and for 6 at\nmost when one is slow to answer; read it with GET /jobs/{job_id}. Its result\ngrows as they answer; found says which of the two each one is. The search\nadds nothing. To connect to a broker, create an integration of type mqtt or\nmqtt_hass with its address as ip_address, and its port; one of type mqtt\nneeds a topic too. One at port 8883 usually needs tls as well, and as its\nip_address the name in its certificate. Home Assistant does not say which\nbroker it uses: that is often one on the same address, at port 1883. Many\nbrokers don't announce themselves, so an empty result does not mean that\nthere is none. While a search runs, another request gets the same job.",
         "operationId": "discover_mqtt",
         "responses": {
           "202": {

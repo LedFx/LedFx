@@ -449,7 +449,8 @@ Behaviour worth knowing:
 - A search for MQTT finds only the brokers that announce themselves, and many
   don't. Home Assistant does announce itself, but not which broker it uses: that
   is often one on the same address, at port 1883. Offer both, and let the user
-  type an address too.
+  type an address too. A broker found at port 8883 usually needs `tls: true`, and
+  as its `ip_address` the name in its certificate.
 - Listing the devices of an OpenRGB server asks one server: send `{}` for the one
   on LedFx's own machine, at port 6742, or `{"ip_address": "…", "port": 6742}`
   with one or both for another. Several servers can be asked at once; a `POST`

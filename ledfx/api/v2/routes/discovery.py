@@ -148,10 +148,11 @@ async def discover_mqtt(jobs: JobsDep) -> Job:
     grows as they answer; found says which of the two each one is. The search
     adds nothing. To connect to a broker, create an integration of type mqtt or
     mqtt_hass with its address as ip_address, and its port; one of type mqtt
-    needs a topic too. Home Assistant does not say which broker it uses: that is
-    often one on the same address, at port 1883. Many brokers don't announce
-    themselves, so an empty result does not mean that there is none. While a
-    search runs, another request gets the same job.
+    needs a topic too. One at port 8883 usually needs tls as well, and as its
+    ip_address the name in its certificate. Home Assistant does not say which
+    broker it uses: that is often one on the same address, at port 1883. Many
+    brokers don't announce themselves, so an empty result does not mean that
+    there is none. While a search runs, another request gets the same job.
     """
     found = GrowingList[FoundBroker | FoundHomeAssistant]()
     return jobs.running("discover-mqtt") or jobs.start(
