@@ -226,15 +226,6 @@ class HSVEffect(GradientEffect):
         np.multiply(0.5, a, out=a)
         np.add(0.5, a, out=a)
 
-    def array_square(self, a, duty=0.5):
-        """
-        Perform the 'square' wavefunction on an array
-        """
-        np.subtract(duty, a, out=a)
-        np.sign(a, out=a)
-        np.multiply(0.5, a, out=a)
-        np.add(0.5, a, out=a)
-
     # Perceptual hue utility - for better rainbows
 
     # The HSV model's hue parameter isn't linear to human perception of equidistant color.

@@ -28,7 +28,6 @@ from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
 from ledfx.log_formatter import LogFormatter
 from ledfx.utils import (
-    check_optional_dependencies,
     currently_frozen,
     get_icon_path,
     log_packages,
@@ -300,7 +299,6 @@ def main():
     read_ledfx_dotenv()
     if _LOGGER.isEnabledFor(logging.DEBUG):
         log_packages()
-    check_optional_dependencies()
     # Set some process priority optimisations
     if have_psutil:
         p = psutil.Process(os.getpid())

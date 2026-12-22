@@ -79,32 +79,6 @@ class DummyEffect:
         self.is_active = False
 
 
-def mix_colors(color_1: tuple, color_2: tuple, ratio: float) -> tuple:
-    """
-    Mixes two colors based on a given ratio.
-
-    Parameters:
-    color_1 (tuple): The first color represented as a tuple of RGB values.
-    color_2 (tuple): The second color represented as a tuple of RGB values.
-    ratio (float): The ratio of color_1 to color_2 in the final mixed color.
-
-    Returns:
-    tuple: The mixed color represented as a tuple of RGB values.
-    """
-    if np.array_equal(color_2, []):
-        return (
-            color_1[0] * (1 - ratio) + 0,
-            color_1[1] * (1 - ratio) + 0,
-            color_1[2] * (1 - ratio) + 0,
-        )
-    else:
-        return (
-            color_1[0] * (1 - ratio) + color_2[0] * ratio,
-            color_1[1] * (1 - ratio) + color_2[1] * ratio,
-            color_1[2] * (1 - ratio) + color_2[2] * ratio,
-        )
-
-
 def fill_rainbow(pixels: NDArray, initial_hue: float, delta_hue: float) -> NDArray:
     """
     Fills the given pixels with a rainbow effect.
@@ -129,24 +103,6 @@ def fill_rainbow(pixels: NDArray, initial_hue: float, delta_hue: float) -> NDArr
     hues = hues[: len(pixels)]
 
     return hsv_to_rgb(hues, sat, val)
-
-
-def blur_pixels(pixels: NDArray, sigma: float) -> NDArray:
-    """
-    Applies a blur effect to the given pixels.
-
-    Args:
-        pixels (ndarray): The input pixel array.
-        sigma (float): The standard deviation of the Gaussian kernel.
-
-    Returns:
-        ndarray: The blurred pixel array.
-    """
-    rgb_array = pixels.T
-    rgb_array[0] = smooth(rgb_array[0], sigma)
-    rgb_array[1] = smooth(rgb_array[1], sigma)
-    rgb_array[2] = smooth(rgb_array[2], sigma)
-    return rgb_array.T
 
 
 @lru_cache(maxsize=1024)
@@ -193,29 +149,6 @@ def _gaussian_kernel1d(sigma: float, order: int, array_len: int) -> NDArray:
         phi_x *= q(x)
 
     return phi_x
-
-
-def fast_blur_pixels(pixels: NDArray, sigma: float) -> NDArray:
-    """
-    Applies a fast blur effect to the given pixels using a Gaussian kernel.
-
-    Args:
-        pixels (ndarray): The input array of pixels.
-        sigma (float): The standard deviation of the Gaussian kernel.
-
-    Returns:
-        ndarray: The blurred pixels array.
-
-    Raises:
-        ValueError: If the input array is empty.
-    """
-    if len(pixels) == 0:
-        raise ValueError("Cannot smooth an empty array")
-    kernel = _gaussian_kernel1d(sigma, 0, len(pixels))
-    pixels[:, 0] = np.convolve(pixels[:, 0], kernel, mode="same")
-    pixels[:, 1] = np.convolve(pixels[:, 1], kernel, mode="same")
-    pixels[:, 2] = np.convolve(pixels[:, 2], kernel, mode="same")
-    return pixels
 
 
 def fast_blur_array(array: NDArray, sigma: float) -> NDArray:

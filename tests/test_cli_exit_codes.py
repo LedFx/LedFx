@@ -126,7 +126,7 @@ def test_the_crash_test_shows_no_tray_icon(
     cli_args.tray, cli_args.no_tray, cli_args.sentry_test = True, False, True
     for name in ("ensure_config_directory", "load_logger"):
         monkeypatch.setattr(cli.config_helpers, name, Mock())
-    for name in ("setup_logging", "read_ledfx_dotenv", "check_optional_dependencies"):
+    for name in ("setup_logging", "read_ledfx_dotenv"):
         monkeypatch.setattr(cli, name, Mock())
     monkeypatch.setattr(cli, "have_psutil", False)
     monkeypatch.setattr(cli, "_LOGGER", Mock(isEnabledFor=Mock(return_value=False)))
@@ -141,7 +141,7 @@ def test_console_main_returns_startup_failure(
 ):
     for name in ("ensure_config_directory", "load_logger"):
         monkeypatch.setattr(cli.config_helpers, name, Mock())
-    for name in ("setup_logging", "read_ledfx_dotenv", "check_optional_dependencies"):
+    for name in ("setup_logging", "read_ledfx_dotenv"):
         monkeypatch.setattr(cli, name, Mock())
     monkeypatch.setattr(cli, "have_psutil", False)
     monkeypatch.setattr(cli, "currently_frozen", lambda: False)
@@ -185,7 +185,7 @@ def test_tray_main_returns_setup_thread_exit_code(
     cli_args.tray, cli_args.no_tray, cli_args.ci_smoke_test = True, False, smoke
     for name in ("ensure_config_directory", "load_logger"):
         monkeypatch.setattr(cli.config_helpers, name, Mock())
-    for name in ("setup_logging", "read_ledfx_dotenv", "check_optional_dependencies"):
+    for name in ("setup_logging", "read_ledfx_dotenv"):
         monkeypatch.setattr(cli, name, Mock())
     monkeypatch.setattr(cli, "have_psutil", False)
     monkeypatch.setattr(cli, "_LOGGER", Mock(isEnabledFor=Mock(return_value=False)))
@@ -378,7 +378,7 @@ def test_tray_quit_exits_the_process_with_status_0(
     cli_args.tray, cli_args.no_tray = True, False
     for name in ("ensure_config_directory", "load_logger"):
         monkeypatch.setattr(cli.config_helpers, name, Mock())
-    for name in ("setup_logging", "read_ledfx_dotenv", "check_optional_dependencies"):
+    for name in ("setup_logging", "read_ledfx_dotenv"):
         monkeypatch.setattr(cli, name, Mock())
     monkeypatch.setattr(cli, "have_psutil", False)
     monkeypatch.setattr(cli, "_LOGGER", Mock(isEnabledFor=Mock(return_value=False)))

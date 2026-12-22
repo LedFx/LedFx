@@ -273,7 +273,6 @@ See constant definitions at top of [gradient_extraction.py](../../ledfx/utilitie
 #### Example Constants
 
 ```
-BG_LOW_S_V = 0.28
 BLEND_FRAC = 0.10  # Island gradient blend fraction
 GAMMA_BLEND = 0.00  # Disabled for accuracy
 ```
