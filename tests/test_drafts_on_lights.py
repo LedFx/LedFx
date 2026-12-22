@@ -656,6 +656,20 @@ def test_the_drawing_thread_waits_while_a_draft_comes_or_goes(
     assert held == [True, True]
 
 
+def test_the_light_in_its_way_comes_back_when_the_other_is_deleted(
+    core: MagicMock,
+) -> None:
+    """LedFx had started an effect under the draft, a playlist for instance."""
+    _green(core, MIRROR)
+    light = _Light(core, BIRD)
+    with core.events.automated():
+        _green(core, BIRD)
+    core.virtuals.remove(BIRD)
+    assert light.lost == [LightLost.GONE]
+    assert core.virtuals.get_or_raise(MIRROR).active
+    assert _device(core).segments == [(MIRROR, 0, 9)]
+
+
 def test_a_light_that_is_deleted(core: MagicMock) -> None:
     light = _Light(core, BIRD)
     core.virtuals.remove(BIRD)
