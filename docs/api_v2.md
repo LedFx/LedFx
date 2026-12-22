@@ -559,8 +559,9 @@ Behaviour worth knowing:
   `virtual_ids` leaves the scene's `ignore` entries as they are.
 - A scene is `active` when its virtuals show what it gives them. A virtual that
   is gone does not count, and a scene with no other is never active. One that is
-  switched off does not show its effect, unless the scene also runs another
-  virtual on its pixels: the two can't both be on.
+  switched off does not show its effect, so the scene is not active. The
+  exception is a virtual that the scene itself leaves off, because it starts
+  another one on the same pixels after it: that one must be off.
 - v2 does not show a scene's `scene_midiactivate`, `scene_puturl` and
   `scene_payload`, which only v1 clients use. Every change through v2 keeps them.
 - `PUT …/effect` without a `config` restores the settings the virtual last used

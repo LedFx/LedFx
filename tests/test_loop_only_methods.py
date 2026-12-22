@@ -146,6 +146,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
     SceneManager: {
         # ConfigStore.request_save.
         "save_to_config",
+        "active_ids",
         "current_look",
         "enum_source",
         "get",
@@ -202,6 +203,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "on_device",
         "own_virtual",
         "part_virtual",
+        "paused_by",
         "plan_device_removal",
         "running_effect",
         "running_effect_as_stored",

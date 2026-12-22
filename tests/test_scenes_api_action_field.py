@@ -25,7 +25,8 @@ class MockLedFx:
         self.config_store = fake.config_store
         self.loop = fake.loop
         self.config_dir = "/tmp/test"
-        self.virtuals = {}
+        self.virtuals = MagicMock()
+        self.virtuals.get.return_value = None  # there are none
         self.effects = MagicMock()
         self.events = MagicMock()
         self.integrations = MagicMock()
@@ -233,7 +234,7 @@ class TestScenesEndpointGet(AioHTTPTestCase):
                 "virtuals": dict[str, object](),
             },
         }
-        with patch.object(SceneManager, "is_active", return_value=True):
+        with patch.object(SceneManager, "active_ids", return_value={"scene-1"}):
             resp = await self.client.get("/api/scenes")
 
         assert resp.status == 200

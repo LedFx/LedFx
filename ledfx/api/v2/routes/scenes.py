@@ -1,5 +1,7 @@
 """v2 scenes: list, create, read, change, delete, activate and deactivate."""
 
+from typing import TYPE_CHECKING
+
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Router
@@ -18,14 +20,32 @@ from ledfx.configuration.models import Scene as StoredScene
 from ledfx.configuration.models import replace_model
 from ledfx.errors import NotFound, ensure_writable
 
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
+
 router = Router(tag="scenes")
+
+
+def _shown(scene_id: str, ledfx: "LedFxCore") -> Scene:
+    return Scene.of(
+        scene_id,
+        ledfx.scenes.get_or_raise(scene_id),
+        ledfx,
+        active=ledfx.scenes.is_active(scene_id),
+    )
 
 
 @router.get("/scenes")
 async def list_scenes(ledfx: LedFxDep) -> list[Scene]:
     """List the scenes."""
+    active_ids = ledfx.scenes.active_ids()
     return [
-        Scene.of(scene_id, ledfx.scenes.get_or_raise(scene_id), ledfx)
+        Scene.of(
+            scene_id,
+            ledfx.scenes.get_or_raise(scene_id),
+            ledfx,
+            active=scene_id in active_ids,
+        )
         for scene_id in ledfx.scenes.ids()
     ]
 
@@ -52,13 +72,13 @@ async def create_scene(body: SceneCreate, ledfx: LedFxDep) -> Scene:
             virtuals=virtuals,
         )
     )
-    return Scene.of(scene_id, ledfx.scenes.get_or_raise(scene_id), ledfx)
+    return _shown(scene_id, ledfx)
 
 
 @router.get("/scenes/{scene_id}")
 async def get_scene(scene_id: SceneIdParam, ledfx: LedFxDep) -> Scene:
     """Get a scene."""
-    return Scene.of(scene_id, ledfx.scenes.get_or_raise(scene_id), ledfx)
+    return _shown(scene_id, ledfx)
 
 
 @router.patch("/scenes/{scene_id}")
@@ -76,7 +96,7 @@ async def update_scene(
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     scene = ledfx.scenes.get_or_raise(scene_id)
     update = body.apply(
-        SceneUpdateView.of(Scene.of(scene_id, scene, ledfx)), view=SceneUpdateView
+        SceneUpdateView.of(_shown(scene_id, ledfx)), view=SceneUpdateView
     )
     virtuals = scene.virtuals
     if ("virtuals",) in body.changed:
@@ -89,7 +109,7 @@ async def update_scene(
         virtuals=virtuals,
     )
     ledfx.scenes.replace(scene_id, changed)
-    return Scene.of(scene_id, changed, ledfx)
+    return _shown(scene_id, ledfx)
 
 
 @router.delete("/scenes/{scene_id}", status=204)
@@ -116,7 +136,7 @@ async def snapshot_scene(
     afterwards, and no others.
     """
     ledfx.scenes.take_snapshot(scene_id, body.virtual_ids)
-    return Scene.of(scene_id, ledfx.scenes.get_or_raise(scene_id), ledfx)
+    return _shown(scene_id, ledfx)
 
 
 @router.post("/scenes/{scene_id}/activate")

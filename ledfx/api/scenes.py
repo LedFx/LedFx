@@ -32,11 +32,13 @@ def plain_scene(ledfx: "LedFxCore", scene: Scene) -> Scene:
     return scene.model_copy(update={"virtuals": virtuals})
 
 
-def scene_payload(ledfx: "LedFxCore", scene_id: str, scene: Scene) -> dict[str, object]:
+def scene_payload(
+    ledfx: "LedFxCore", scene: Scene, *, active: bool
+) -> dict[str, object]:
     """A scene as the API shows it: active state and matched presets added."""
     shown = plain_scene(ledfx, scene)
     payload = shown.model_dump()
-    payload["active"] = ledfx.scenes.is_active(scene_id)
+    payload["active"] = active
     virtuals_with_presets = {}
     for virtual_id, effect_data in shown.virtuals.items():
         virtual_payload = effect_data.model_dump()
@@ -62,9 +64,12 @@ class ScenesEndpoint(RestEndpoint):
         Returns:
             web.Response: The response containing the scenes.
         """
+        active_ids = self._ledfx.scenes.active_ids()
         scenes_with_state = {
             scene_id: scene_payload(
-                self._ledfx, scene_id, self._ledfx.scenes.get_or_raise(scene_id)
+                self._ledfx,
+                self._ledfx.scenes.get_or_raise(scene_id),
+                active=scene_id in active_ids,
             )
             for scene_id in self._ledfx.scenes.ids()
         }

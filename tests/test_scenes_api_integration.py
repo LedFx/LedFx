@@ -43,7 +43,8 @@ class MockLedFx:
         self.config_store = fake.config_store
         self.loop = fake.loop
         self.config_dir = "/tmp/test"
-        self.virtuals = {}
+        self.virtuals = MagicMock()
+        self.virtuals.get.return_value = None  # there are none
         self.effects = MagicMock()
         self.effects.types.return_value = ["bars", "scroll", "energy"]
         self.events = MagicMock()

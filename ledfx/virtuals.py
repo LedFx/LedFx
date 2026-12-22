@@ -4304,6 +4304,31 @@ class VirtualManager:
         """The running virtuals that would pause if virtual ran."""
         return self._virtuals_in_the_way(virtual, virtual.segments)
 
+    def paused_by(self) -> dict[str, set[str]]:
+        """For each virtual's id, those of the virtuals that pause it when they
+        start. As _virtuals_in_the_way, but for all, and whatever runs now."""
+        pixels_on: dict[str, list[tuple[str, int, int]]] = {}
+        for virtual in self.values():
+            for device_id, start, end, _invert in virtual.segments:
+                pixels_on.setdefault(device_id, []).append((virtual.id, start, end))
+        paused_by: dict[str, set[str]] = {
+            virtual.id: set() for virtual in self.values()
+        }
+        for starting in self.values():
+            for device, pixel_ranges in self._pixel_ranges_on_hardware(
+                starting.segments
+            ):
+                paused = self._cannot_run_beside(starting, device.id)
+                paused |= {
+                    other_id
+                    for other_id, other_start, other_end in pixels_on[device.id]
+                    for start, end in pixel_ranges
+                    if other_start <= end and start <= other_end
+                }
+                for other_id in paused - {starting.id}:
+                    paused_by[other_id].add(starting.id)
+        return paused_by
+
     def run_again(self, virtual: Virtual) -> None:
         """Run a virtual that was paused for another's temporary effect, now
         that its pixels are free (TemporaryEffects calls this). One whose

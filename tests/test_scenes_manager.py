@@ -22,6 +22,7 @@ from ledfx.events import (
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.virtuals_core import (
+    add_virtual,
     cfg,
     enter_safe_mode,
     running_core,
@@ -327,6 +328,146 @@ def test_a_scene_for_two_virtuals_is_not_active_with_both_switched_off(
     ledfx.virtuals.set_active(MIRROR, False)
 
     assert scenes.is_active(scene_for_two) is False
+
+
+def test_a_scene_is_not_active_with_the_virtual_it_leaves_off_on_instead(
+    ledfx: MagicMock, scenes: SceneManager, scene_for_two: str
+) -> None:
+    """The scene starts bird and then mirror, which takes bird's pixels."""
+    ledfx.virtuals.set_active(BIRD, True)
+
+    assert ledfx.virtuals.get_or_raise(MIRROR).active is False
+    assert scenes.is_active(scene_for_two) is False
+
+
+def test_a_scene_is_active_when_its_last_virtual_takes_over_from_two_others(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    """head pauses for all, and all for tail. Then nothing runs on head's
+    pixels, but that is what the scene does."""
+    for virtual_id, first, last in (("head", 0, 9), ("all", 0, 49), ("tail", 40, 49)):
+        add_virtual(ledfx, virtual_id, virtual_id, [["strip", first, last, False]])
+    rainbow = SceneVirtual(type="rainbow", config={})
+    three = [VirtualIdStr(virtual_id) for virtual_id in ("head", "all", "tail")]
+    ledfx.config.scenes["three"] = Scene(
+        name="Three", virtuals=dict.fromkeys(three, rainbow)
+    )
+    scenes.activate("three")
+
+    on = [ledfx.virtuals.get_or_raise(virtual_id).active for virtual_id in three]
+    assert on == [False, False, True]
+    assert scenes.is_active("three") is True
+
+    ledfx.virtuals.set_active(three[2], False)
+    assert scenes.is_active("three") is False
+
+
+def test_a_scene_is_not_active_with_a_virtual_on_that_it_leaves_off(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    """middle pauses for all, and all for tail. middle can run beside tail, so
+    switching it on again leaves tail on, but the scene does not start so."""
+    for virtual_id, first, last in (
+        ("middle", 10, 19),
+        ("all", 0, 49),
+        ("tail", 40, 49),
+    ):
+        add_virtual(ledfx, virtual_id, virtual_id, [["strip", first, last, False]])
+    rainbow = SceneVirtual(type="rainbow", config={})
+    middle, all_pixels, tail = (
+        VirtualIdStr(virtual_id) for virtual_id in ("middle", "all", "tail")
+    )
+    ledfx.config.scenes["three"] = Scene(
+        name="Three",
+        virtuals={middle: rainbow, all_pixels: rainbow, tail: rainbow},
+    )
+    scenes.activate("three")
+    assert scenes.is_active("three") is True
+
+    ledfx.virtuals.set_active(middle, True)
+    assert ledfx.virtuals.get_or_raise(tail).active is True
+    assert scenes.is_active("three") is False
+
+
+def test_a_scene_leaves_a_devices_own_virtual_off_for_another_on_it(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    """A device shows its own virtual or others, never both, also where they
+    share no pixels."""
+    own, other = VirtualIdStr("own"), VirtualIdStr("other")
+    add_virtual(ledfx, own, "Own", [["strip", 0, 9, False]], is_device="strip")
+    add_virtual(ledfx, other, "Other", [["strip", 40, 49, False]])
+    rainbow = SceneVirtual(type="rainbow", config={})
+    ledfx.config.scenes["beside"] = Scene(
+        name="Beside", virtuals={own: rainbow, other: rainbow}
+    )
+    scenes.activate("beside")
+
+    assert ledfx.virtuals.get_or_raise(own).active is False
+    assert scenes.is_active("beside") is True
+
+
+def test_a_scene_leaves_a_virtual_off_that_shares_one_pixel_with_the_next(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    left, right = VirtualIdStr("left"), VirtualIdStr("right")
+    add_virtual(ledfx, left, "Left", [["strip", 0, 20, False]])
+    add_virtual(ledfx, right, "Right", [["strip", 20, 40, False]])
+    rainbow = SceneVirtual(type="rainbow", config={})
+    ledfx.config.scenes["left first"] = Scene(
+        name="Left first", virtuals={left: rainbow, right: rainbow}
+    )
+    ledfx.config.scenes["right first"] = Scene(
+        name="Right first", virtuals={right: rainbow, left: rainbow}
+    )
+
+    scenes.activate("left first")
+    assert ledfx.virtuals.get_or_raise(left).active is False
+    assert scenes.is_active("left first") is True
+    assert scenes.is_active("right first") is False
+
+    scenes.activate("right first")
+    assert ledfx.virtuals.get_or_raise(right).active is False
+    assert scenes.is_active("right first") is True
+    assert scenes.is_active("left first") is False
+
+
+def test_active_ids_looks_at_the_pixels_once_for_all_scenes(
+    ledfx: MagicMock,
+    scenes: SceneManager,
+    scene_for_two: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Comparing every light with every other for each scene held up the loop."""
+    ledfx.config.scenes["same"] = ledfx.config.scenes[scene_for_two]
+    paused_by = MagicMock(wraps=ledfx.virtuals.paused_by)
+    monkeypatch.setattr(ledfx.virtuals, "paused_by", paused_by)
+
+    assert scenes.active_ids() == {scene_for_two, "same", "stopper"}
+    paused_by.assert_called_once_with()
+
+
+def test_active_ids_does_not_look_at_the_pixels_for_scenes_with_other_effects(
+    ledfx: MagicMock, scenes: SceneManager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paused_by = MagicMock()
+    monkeypatch.setattr(ledfx.virtuals, "paused_by", paused_by)
+
+    assert scenes.active_ids() == {"stopper"}
+    paused_by.assert_not_called()
+
+
+def test_a_black_scene_is_not_active_once_its_virtual_is_switched_off(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    ledfx.config.scenes["black"] = Scene(
+        name="Black", virtuals={BIRD: SceneVirtual(action="forceblack")}
+    )
+    scenes.activate("black")
+    assert scenes.is_active("black") is True
+
+    ledfx.virtuals.set_active(BIRD, False)
+    assert scenes.is_active("black") is False
 
 
 @pytest.mark.parametrize("mirror_entry", [None, SceneVirtual(action="ignore")])

@@ -250,13 +250,15 @@ class Scene(BaseModel):
     virtuals: list[SceneEntry]
 
     @classmethod
-    def of(cls, scene_id: str, scene: StoredScene, ledfx: "LedFxCore") -> Self:
+    def of(
+        cls, scene_id: str, scene: StoredScene, ledfx: "LedFxCore", *, active: bool
+    ) -> Self:
         return cls.model_construct(
             id=scene_id,
             name=scene.name,
             image=scene.scene_image,
             tags=scene.scene_tags,
-            active=ledfx.scenes.is_active(scene_id),
+            active=active,
             virtuals=[
                 _shown_entry(virtual_id, entry, ledfx)
                 for virtual_id, entry in scene.virtuals.items()

@@ -1,6 +1,7 @@
 import asyncio
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
+from functools import cache
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
@@ -61,6 +62,25 @@ def sets_its_virtual(virtual_config: SceneVirtual) -> bool:
     """False for an entry whose virtual the scene leaves as it is: "ignore", an
     empty entry, and an action that LedFx doesn't know."""
     return scene_action(virtual_config) in ("activate", "stop", "forceblack")
+
+
+def starts_an_effect(virtual_config: SceneVirtual) -> bool:
+    """Whether activating the scene runs an effect on the entry's virtual."""
+    return scene_action(virtual_config) in ("activate", "forceblack")
+
+
+def _on_as_started(
+    virtuals: Sequence["Virtual"], paused_by: Mapping[str, Collection[str]]
+) -> bool:
+    """Whether each of virtuals is on or off as starting them in this order
+    leaves it: off when one that starts after it pauses it."""
+    started_later: set[str] = set()
+    for virtual in reversed(virtuals):
+        left_on = started_later.isdisjoint(paused_by[virtual.id])
+        if virtual.active != left_on:
+            return False
+        started_later.add(virtual.id)
+    return True
 
 
 def shows_an_effect(virtual: "Virtual") -> bool:
@@ -518,6 +538,14 @@ class SceneManager:
             if changed:
                 self._tell_changed(scene_id)
 
+    def active_ids(self) -> set[str]:
+        """The ids of the scenes that are active (is_active). Which virtuals
+        pause each other is worked out once for all scenes."""
+        paused_by = cache(self._ledfx.virtuals.paused_by)
+        return {
+            scene_id for scene_id in self._scenes if self._matches(scene_id, paused_by)
+        }
+
     def is_active(self, scene_id: str) -> bool:
         """Return True when the current virtual state matches the scene definition.
 
@@ -525,13 +553,19 @@ class SceneManager:
         Also supports legacy format (no action field).
 
         A virtual that is switched off keeps its effect, but does not show it.
-        For "activate" it matches only where the scene itself runs another
-        virtual on its pixels: the two can't both be on.
+        One on which the scene starts an effect matches when it is on or off as
+        activating the scene leaves it.
 
         A virtual that no longer exists is not compared. A scene with no
         virtual left has nothing to match, so it is not active.
         """
+        return self._matches(scene_id, self._ledfx.virtuals.paused_by)
 
+    def _matches(
+        self, scene_id: str, paused_by: Callable[[], Mapping[str, Collection[str]]]
+    ) -> bool:
+        """is_active, with VirtualManager.paused_by. It is called only when the
+        effects match, as it looks at the pixels of every virtual."""
         scene = self.get(scene_id)
         if not scene:
             return False
@@ -583,9 +617,6 @@ class SceneManager:
                 if getattr(current_effect, "type", None) != expected_type:
                     return False
 
-                if not virtual.active and not self._makes_way_within(scene, virtual):
-                    return False
-
                 expected_config = self._activate_settings(
                     expected_type, virtual_config, warn_if_preset_is_gone=False
                 )
@@ -615,14 +646,8 @@ class SceneManager:
             # Unknown actions are skipped during activation, so they don't affect active state
             # (treat as "ignore")
 
-        return True
-
-    def _makes_way_within(self, scene: Scene, virtual: "Virtual") -> bool:
-        """Whether a virtual that scene sets runs in the way of virtual."""
-        return any(
-            other.id in scene.virtuals and sets_its_virtual(scene.virtuals[other.id])
-            for other in self._ledfx.virtuals.running_in_the_way_of(virtual)
-        )
+        started = [virtual for virtual, entry in present if starts_an_effect(entry)]
+        return not started or _on_as_started(started, paused_by())
 
     def using(self, palette_id: str) -> dict[str, str]:
         """The names, by id, of the scenes with an effect that uses a colour or
