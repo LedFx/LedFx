@@ -3,7 +3,7 @@
 LedFx serves a typed REST API under `/api/v2`, next to the v1 API described
 in the other pages of this section. v1 keeps working, and new work goes into v2.
 
-- A running LedFx serves the contract, an OpenAPI 3.1 document, at
+- A running LedFx serves the contract, an OpenAPI 3.2 document, at
   `/api/v2/openapi.json`, and this reference at `/api/v2/docs` (for example
   <http://localhost:8888/api/v2/docs>).
 - The repository keeps the same document at `openapi/ledfx-v2.json`, and the

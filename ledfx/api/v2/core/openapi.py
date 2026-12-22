@@ -1,4 +1,4 @@
-"""Build the OpenAPI 3.1 document for /api/v2 from the bound route table."""
+"""Build the OpenAPI 3.2 document for /api/v2 from the bound route table."""
 
 import json
 import re
@@ -25,7 +25,7 @@ from ledfx.configuration.fields import X_OMIT_DEFAULT
 from ledfx.configuration.jsonshape import as_dict
 from ledfx.configuration.schema import strip_backend_keys
 
-OPENAPI_VERSION = "3.1.0"
+OPENAPI_VERSION = "3.2.1"
 _PROBLEM_REF = "#/components/schemas/Problem"
 _PLACEHOLDER = re.compile(r"{([^}/]+)}")
 _MUTATING = frozenset({"POST", "PUT", "PATCH", "DELETE"})
@@ -292,7 +292,7 @@ def _share_open_halves(
     Such a model's X-Input is X-Output plus "additionalProperties": false.
     They become one open component, X: a response refers to it as it is,
     and a request closes it where it refers to it, with
-    "unevaluatedProperties": false beside the $ref (OpenAPI 3.1 is JSON
+    "unevaluatedProperties": false beside the $ref (OpenAPI 3.2 is JSON
     Schema 2020-12, where that sees the properties the $ref declares). A
     model keeps both halves when another schema already has the name X (a
     PATCH body's partial copy, say).

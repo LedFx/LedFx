@@ -34352,7 +34352,7 @@
     "title": "LedFx API",
     "version": "2.0.0"
   },
-  "openapi": "3.1.0",
+  "openapi": "3.2.1",
   "paths": {
     "/api/v2/assets": {
       "delete": {
@@ -41852,7 +41852,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "The OpenAPI 3.1 document for this API.",
+        "summary": "The OpenAPI 3.2 document for this API.",
         "tags": [
           "meta"
         ]
