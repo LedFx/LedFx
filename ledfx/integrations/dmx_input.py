@@ -387,6 +387,8 @@ class _ArtNetPort:
         while True:
             try:
                 data, address = await loop.sock_recvfrom(self._sock, MAX_PACKET)
+                if address is None:  # Windows: asyncio raises nothing for this one
+                    raise ConnectionResetError("nobody took an answer")
             except OSError as e:
                 errors += 1
                 if errors == MAX_ERRORS_IN_A_ROW:
@@ -394,11 +396,10 @@ class _ArtNetPort:
                 _LOGGER.debug("DMX Input: could not read from the port: %s", e)
             else:
                 errors = 0
-                if address is not None:  # None: an error that asyncio left out
-                    try:
-                        self.take(data, str(address[0]))
-                    except Exception:  # one packet must not stop the rest
-                        _LOGGER.exception("DMX Input: could not use a packet")
+                try:
+                    self.take(data, str(address[0]))
+                except Exception:  # one packet must not stop the rest
+                    _LOGGER.exception("DMX Input: could not use a packet")
             # Reading doesn't wait while there are packets, and the rest of
             # LedFx needs its turn.
             await asyncio.sleep(0)
