@@ -45,7 +45,7 @@ from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
 from ledfx.integrations.dmx_input import telling_what_dmx_maps
 from ledfx.loop_thread import assert_loop_thread
-from ledfx.names import name_and_id
+from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -113,6 +113,19 @@ class VenueManager:
         if venue is None:
             raise NotFound("Venue", venue_id)
         return venue
+
+    def ensure_free_name(self, name: str, renamed_id: str | None = None) -> None:
+        """Raise NameInUse when another venue is called name, ignoring case and
+        surrounding spaces. renamed_id is the venue being renamed, which may
+        keep its name, or None for a new one.
+
+        create and update don't ask this, as v1 may use a name twice: v2 calls
+        it before them."""
+        assert_loop_thread(self._ledfx.loop)
+        names = {venue_id: venue.name for venue_id, venue in self._venues.items()}
+        ensure_unique_name(
+            "venue", name, names, exclude_id=renamed_id, loc=NAME_IN_BODY
+        )
 
     def active_pad(self, venue_id: str) -> int | None:
         """The index of the pad pressed last, until the override is cleared."""

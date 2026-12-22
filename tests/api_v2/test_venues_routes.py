@@ -91,10 +91,46 @@ async def test_create(v2_client: Client) -> None:
     assert len(body["color_pads"]["pads"]) == 16
     assert await venue(v2_client, resp.headers["Location"]) == body
 
-    again = await v2_client.post(A, json={"name": "Main Hall", "rows": 2, "cols": 3})
+    again = await v2_client.post(A, json={"name": "Side Hall", "rows": 2, "cols": 3})
     body = await again.json()
     assert is_id(IdKind.VENUE, body["id"]) and body["id"] != first_id
     assert len(body["color_pads"]["pads"]) == 6
+
+
+@pytest.mark.parametrize("name", ["The Bar", " the bar "])
+async def test_a_venue_name_is_used_once(v2_client: Client, name: str) -> None:
+    before = core_of(v2_client).config.model_dump()
+    # The rest of the request is not done either.
+    moves = {"name": name, "virtual_ids": [IDS.mirror], "move": True}
+    for resp in (
+        await v2_client.post(A, json=moves),
+        await v2_client.patch(STAGE, json=moves),
+    ):
+        problem = await expect_problem(resp, 409, "conflict")
+        assert problem["detail"] == 'A venue called "The Bar" already exists'
+        assert problem["in_use_by"] == {"kind": "venue", "id": BAR_ID}
+    assert core_of(v2_client).config.model_dump() == before
+
+
+async def test_a_venue_may_change_the_case_of_its_name(v2_client: Client) -> None:
+    resp = await v2_client.patch(STAGE, json={"name": "STAGE"})
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["name"] == "STAGE"
+
+
+async def test_two_stored_venues_with_one_name_can_be_mended(
+    v2_client: Client,
+) -> None:
+    """v1 still makes them, and an older config can hold them."""
+    core_of(v2_client).venues.update(BAR_ID, name="Stage")
+    # Each can be changed, also by a client that sends the name back.
+    for body in ({"dmx_paused": True}, {"name": "Stage", "dmx_paused": False}):
+        resp = await v2_client.patch(STAGE, json=body)
+        assert resp.status == 200, await resp.text()
+    resp = await v2_client.patch(STAGE, json={"name": "Hall"})
+    assert resp.status == 200, await resp.text()
+    resp = await v2_client.patch(STAGE, json={"name": "Stage"})
+    await expect_problem(resp, 409, "conflict")
 
 
 @pytest.mark.parametrize(

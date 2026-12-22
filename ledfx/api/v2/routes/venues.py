@@ -45,10 +45,13 @@ async def create_venue(body: VenueCreate, ledfx: LedFxDep) -> Venue:
     """Create a venue.
 
     It has the virtuals sent, or none, and the hues of a rainbow on its pads.
+    A name another venue has, ignoring case and surrounding spaces, is a 409.
     A virtual in another venue is a 409 that names that venue; with move, it
     leaves that venue. All or nothing: a 4xx means no venue was made and no
     virtual moved.
     """
+    ensure_writable(ledfx)  # safe mode answers before a name in use
+    ledfx.venues.ensure_free_name(body.name)
     venue_id, _ = ledfx.venues.create(
         body.name,
         rows=body.rows,
@@ -72,7 +75,8 @@ async def update_venue(
     """Change a venue's name, virtuals or pads, or pause DMX for it.
 
     Only the fields sent change; virtual_ids and pads replace their list. All
-    or nothing: a 4xx means nothing changed. A virtual in another venue is a
+    or nothing: a 4xx means nothing changed. A name another venue has, ignoring
+    case and surrounding spaces, is a 409. A virtual in another venue is a
     409 that names that venue; with move, it leaves that venue in the same
     step. While a pad is on, a virtual that joins gets its colour at once, and
     one that leaves loses it. A pads list that does not have one pad for each
@@ -86,6 +90,8 @@ async def update_venue(
     current = VenueUpdateView.of(ledfx.venues.get_or_raise(venue_id))
     update = body.apply(current, view=VenueUpdateView)
     changed = {path[0] for path in body.changed}
+    if "name" in changed:
+        ledfx.venues.ensure_free_name(update.name, renamed_id=venue_id)
     ledfx.venues.update(
         venue_id,
         name=update.name if "name" in changed else None,
