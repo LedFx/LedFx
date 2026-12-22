@@ -12,12 +12,12 @@ import { jobChanged } from './v2/jobs';
 export type ConnectionStatus = 'connecting' | 'ready' | 'reconnecting';
 
 /**
- * What was read about a topic is out of date when one of these has changed. Whether a scene is on
- * follows from the lights, and what it or a light shows from presets: LedFx has no notice of its own for that.
+ * What was read about a topic is out of date when one of these has changed. What a scene or a light
+ * shows of a preset follows that preset: LedFx has no notice of its own for that.
  */
 const TOPIC_OF = {
 	lights: ['virtual', 'device', 'system', 'preset'],
-	scenes: ['scene', 'preset', 'virtual'],
+	scenes: ['scene', 'preset'],
 	playlists: ['playlist', 'playlist_player'],
 	venues: ['venue'],
 	integrations: ['integration'],
