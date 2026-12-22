@@ -370,6 +370,27 @@ def test_home_assistant_offers_user_presets_by_name(
     assert announced["effect_list"][-1] == "Mine"
 
 
+@pytest.mark.parametrize("name", ["fade", "cascade", "reset", "back"])
+def test_a_user_preset_named_like_another_choice_can_be_chosen(
+    ledfx: MagicMock, integration: MQTT_HASS, name: str
+) -> None:
+    """An effect type, a built-in preset and "back" come first, so the preset
+    is offered under a name that is none of them."""
+    ledfx.config.user_presets["rainbow"] = {
+        "pst_7k2m9x4qwe": Preset(name=name, config={"blur": 3.3})
+    }
+    client = MagicMock()
+    command = json.dumps({"state": "on", "effect": "rainbow"}).encode()
+    integration._handle_message(client, mqtt_message("ha/light/dj bird/set", command))
+    offered = json.loads(client.publish.call_args.args[1])["effect_list"][-1]
+    assert offered == f"{name} (preset)"
+
+    send(integration, "dj bird", {"state": "on", "effect": offered})
+
+    assert running(ledfx, "dj bird") == "rainbow"
+    assert ledfx.virtuals.get_or_raise(BIRD).active_effect.config.blur == 3.3
+
+
 def test_reset_restores_the_running_effects_defaults(
     ledfx: MagicMock, integration: MQTT_HASS
 ) -> None:

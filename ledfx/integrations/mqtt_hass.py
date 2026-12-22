@@ -350,13 +350,36 @@ class MQTT_HASS(Integration):
     def _chosen_preset(self, effect_type: str, choice: str) -> dict[str, object] | None:
         """The settings of the preset chosen for a light: the one with that id,
         else the user's with that name. Home Assistant is offered the id of a
-        built-in one, and the name of the user's."""
+        built-in one, and _offered_user_presets."""
         presets = self._ledfx.presets
         settings = presets.resolve(effect_type, choice)
         if settings is not None:
             return settings
-        preset_id = presets.id_of_name(effect_type, choice)
+        offered = self._offered_user_presets(effect_type)
+        preset_id = offered.get(choice) or presets.id_of_name(effect_type, choice)
         return None if preset_id is None else presets.resolve(effect_type, preset_id)
+
+    def _offered_user_presets(self, effect_type: str) -> dict[str, str]:
+        """What a light offers for each of the user's presets, with its id: the
+        name, or "<name> (preset)" when the name means something else there."""
+        offered: dict[str, str] = {}
+        user_presets = self._ledfx.config.user_presets.get(effect_type, {})
+        for preset_id, preset in user_presets.items():
+            name = preset.name
+            if self._is_other_choice(effect_type, name):
+                name = f"{name} (preset)"
+            offered[name] = preset_id
+        return offered
+
+    def _is_other_choice(self, effect_type: str, text: str) -> bool:
+        """Whether text chooses an effect type, a built-in preset of this one,
+        or the way back to the effect types."""
+        return (
+            text == "back"
+            or text in self._ledfx.effects.classes()
+            or self._ledfx.presets.resolve(effect_type, text, "ledfx_presets")
+            is not None
+        )
 
     def _chosen_scene_id(self, choice: str, payload: object) -> str:
         """The id of the scene chosen in the selector: the one with that name,
@@ -897,14 +920,11 @@ class MQTT_HASS(Integration):
                         system_presets = ledfx_presets.get(
                             selected_effect_or_preset, {}
                         )
-                        user_presets = self._ledfx.config.user_presets.get(
-                            selected_effect_or_preset, {}
-                        )
-                        effect_list = (
-                            ["back"]
-                            + list(system_presets.keys())
-                            + [preset.name for preset in user_presets.values()]
-                        )
+                        effect_list = [
+                            "back",
+                            *system_presets,
+                            *self._offered_user_presets(selected_effect_or_preset),
+                        ]
                         what = f"effect of virtual {virtualid}"
                         settings = self._settings(
                             what, lambda: payload.get("effect_config", {})
