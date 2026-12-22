@@ -20,8 +20,8 @@ from typing_extensions import override
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.effect_builder.description import (
     Description,
-    has_setting,
-    with_setting_replaced,
+    has_palette_id,
+    with_palette_id_replaced,
 )
 from ledfx.effect_builder.effect import (
     SILENCE,
@@ -364,8 +364,8 @@ class Drafts:
         would be refused."""
         assert_loop_thread(self._ledfx.loop)
         for draft in self._drafts.values():
-            if has_setting(draft.description, palette_id):
-                draft.description = with_setting_replaced(
+            if has_palette_id(draft.description, palette_id):
+                draft.description = with_palette_id_replaced(
                     draft.description, palette_id, value
                 )
                 self._changed(draft)

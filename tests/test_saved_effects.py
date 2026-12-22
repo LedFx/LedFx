@@ -248,6 +248,22 @@ async def test_a_node_that_is_not_drawn_keeps_a_deleted_colour(
     core.drafts.end(draft.id)
 
 
+async def test_a_text_that_reads_like_the_id_of_a_colour_is_only_a_text(
+    core: MagicMock,
+) -> None:
+    color = core.palette.colors.create("Mine", "#ff0000")
+    text = {"id": "a", "type": "text", "params": {"text": color.id}}
+    spare = {"id": "b", "type": "text", "params": {"text": color.id}}
+    document: Json = {"version": 1, "nodes": [text, spare], "output": "a"}
+    description = read_description(document)
+    effect_id = core.saved_effects.create("Mine", description).id
+    draft = await core.drafts.create(description, duration_s=60)
+    core.palette.colors.delete(color.id)
+    assert core.saved_effects.get_or_raise(effect_id).document == document
+    assert draft.description.document == document
+    core.drafts.end(draft.id)
+
+
 # ---- presets and scenes ----------------------------------------------------
 
 

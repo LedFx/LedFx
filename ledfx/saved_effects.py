@@ -17,9 +17,9 @@ from ledfx.effect_builder.description import (
     DescriptionRefused,
     Document,
     Problem,
-    has_setting,
+    has_palette_id,
     read_description,
-    with_setting_replaced,
+    with_palette_id_replaced,
 )
 from ledfx.effect_builder.program import palette_ids
 from ledfx.effect_builder.saved_type import (
@@ -203,8 +203,8 @@ class SavedEffects:
         assert_loop_thread(self._ledfx.loop)
         for effect_id, saved_type in list(self._types.items()):
             description = saved_type.DESCRIPTION
-            if has_setting(description, palette_id):
-                mended = with_setting_replaced(description, palette_id, value)
+            if has_palette_id(description, palette_id):
+                mended = with_palette_id_replaced(description, palette_id, value)
                 self._store(effect_id, saved_type.NAME, mended)
 
     def _ensure_free(self, name: str, renamed_id: str | None = None) -> None:

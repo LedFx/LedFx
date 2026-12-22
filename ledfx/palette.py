@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar
 
+from pydantic import BaseModel
 from typing_extensions import override
 
 from ledfx.color import (
@@ -420,8 +421,9 @@ class Palette:
         return kept
 
 
-def palette_ids_in(config: PluginConfig) -> dict[str, str]:
-    """The settings of an effect that refer to a palette entry, with its id."""
+def palette_ids_in(config: BaseModel) -> dict[str, str]:
+    """The settings of an effect, or of a node of a built one, that refer to a
+    palette entry, with its id."""
     settings = palette_settings(type(config))
     return {
         name: value
