@@ -1797,11 +1797,6 @@
           "melbanks": {
             "$ref": "#/components/schemas/MelbanksSettings"
           },
-          "now_playing_enabled": {
-            "description": "Show what the media players on this computer play (Windows and Linux). Artist and title go to MusicBrainz to find a cover. A Sendspin server sets the track and its cover also when this is off",
-            "title": "Now Playing Enabled",
-            "type": "boolean"
-          },
           "openrgb_create_segments": {
             "description": "Adds a light for each zone of an OpenRGB device, when the device is added.",
             "title": "Create OpenRGB segments",
@@ -2085,12 +2080,6 @@
           "melbanks": {
             "$ref": "#/components/schemas/MelbanksSettingsUpdate"
           },
-          "now_playing_enabled": {
-            "default": false,
-            "description": "Show what the media players on this computer play (Windows and Linux). Artist and title go to MusicBrainz to find a cover. A Sendspin server sets the track and its cover also when this is off",
-            "title": "Now Playing Enabled",
-            "type": "boolean"
-          },
           "openrgb_create_segments": {
             "default": false,
             "description": "Adds a light for each zone of an OpenRGB device, when the device is added.",
@@ -2277,11 +2266,6 @@
           },
           "melbanks": {
             "$ref": "#/components/schemas/MelbanksSettingsUpdatePartial"
-          },
-          "now_playing_enabled": {
-            "description": "Show what the media players on this computer play (Windows and Linux). Artist and title go to MusicBrainz to find a cover. A Sendspin server sets the track and its cover also when this is off",
-            "title": "Now Playing Enabled",
-            "type": "boolean"
           },
           "openrgb_create_segments": {
             "description": "Adds a light for each zone of an OpenRGB device, when the device is added.",
@@ -24052,6 +24036,11 @@
       "Features": {
         "description": "What this LedFx can do beyond what every LedFx can.",
         "properties": {
+          "local_players": {
+            "description": "Whether it can ask the media players on its computer what they play (Windows and Linux). If not, local_players of /now-playing has no effect, so don't show that switch.",
+            "title": "Local Players",
+            "type": "boolean"
+          },
           "sendspin": {
             "title": "Sendspin",
             "type": "boolean"
@@ -24064,7 +24053,8 @@
         },
         "required": [
           "sendspin",
-          "snapcast_flac"
+          "snapcast_flac",
+          "local_players"
         ],
         "title": "Features",
         "type": "object"
@@ -27428,6 +27418,11 @@
             "description": "The cover's gradient of the variant in use",
             "title": "Gradient"
           },
+          "local_players": {
+            "description": "Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off",
+            "title": "Local Players",
+            "type": "boolean"
+          },
           "source": {
             "anyOf": [
               {
@@ -27469,6 +27464,7 @@
           "artwork",
           "gradient",
           "updated_at",
+          "local_players",
           "config"
         ],
         "title": "NowPlaying",
@@ -27507,16 +27503,20 @@
         "additionalProperties": false,
         "properties": {
           "duration": {
+            "description": "How long the cover stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
-            "title": "Duration",
+            "title": "Seconds",
             "type": "integer"
           },
           "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
+            "description": "It shows on the lights each time it changes.",
+            "title": "Show the cover",
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
           "virtual_ids": {
+            "description": "Where the cover shows. It is made for rows, as a matrix has.",
             "items": {
               "maxLength": 128,
               "minLength": 1,
@@ -27524,7 +27524,7 @@
               "x-ledfx-enum-source": "virtuals"
             },
             "maxItems": 1024,
-            "title": "Virtual Ids",
+            "title": "Lights",
             "type": "array"
           }
         },
@@ -27540,16 +27540,20 @@
         "additionalProperties": false,
         "properties": {
           "duration": {
+            "description": "How long the cover stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
-            "title": "Duration",
+            "title": "Seconds",
             "type": "integer"
           },
           "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
+            "description": "It shows on the lights each time it changes.",
+            "title": "Show the cover",
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
           "virtual_ids": {
+            "description": "Where the cover shows. It is made for rows, as a matrix has.",
             "items": {
               "maxLength": 128,
               "minLength": 1,
@@ -27557,7 +27561,7 @@
               "x-ledfx-enum-source": "virtuals"
             },
             "maxItems": 1024,
-            "title": "Virtual Ids",
+            "title": "Lights",
             "type": "array"
           }
         },
@@ -27581,12 +27585,19 @@
             "type": "string"
           },
           "virtual_ids": {
-            "description": "The virtuals to colour; an empty list means every virtual",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtual Ids",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The virtuals to colour; null for every virtual",
+            "title": "Virtual Ids"
           }
         },
         "required": [
@@ -27601,28 +27612,48 @@
         "additionalProperties": false,
         "properties": {
           "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
+            "description": "Effects with a gradient take one made of the cover's colours.",
+            "title": "Colour the lights like the cover",
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
           "variant": {
+            "description": "How much the cover's colours are changed to suit LEDs.",
             "enum": [
               "led_safe",
               "led_punchy",
               "led_max"
             ],
-            "title": "Variant",
-            "type": "string"
+            "title": "Colours",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "led_max": "Also the brightest."
+            },
+            "x-ledfx-labels": {
+              "led_max": "Strongest",
+              "led_punchy": "Stronger",
+              "led_safe": "As on the cover"
+            }
           },
           "virtual_ids": {
-            "items": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string",
-              "x-ledfx-enum-source": "virtuals"
-            },
-            "maxItems": 1024,
-            "title": "Virtual Ids",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-ledfx-enum-source": "virtuals"
+                },
+                "maxItems": 1024,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Choose none to colour every light (null).",
+            "title": "Lights"
           }
         },
         "required": [
@@ -27637,31 +27668,114 @@
         "additionalProperties": false,
         "properties": {
           "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
+            "description": "Effects with a gradient take one made of the cover's colours.",
+            "title": "Colour the lights like the cover",
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
           "variant": {
+            "description": "How much the cover's colours are changed to suit LEDs.",
             "enum": [
               "led_safe",
               "led_punchy",
               "led_max"
             ],
-            "title": "Variant",
-            "type": "string"
+            "title": "Colours",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "led_max": "Also the brightest."
+            },
+            "x-ledfx-labels": {
+              "led_max": "Strongest",
+              "led_punchy": "Stronger",
+              "led_safe": "As on the cover"
+            }
           },
           "virtual_ids": {
-            "items": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string",
-              "x-ledfx-enum-source": "virtuals"
-            },
-            "maxItems": 1024,
-            "title": "Virtual Ids",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-ledfx-enum-source": "virtuals"
+                },
+                "maxItems": 1024,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Choose none to colour every light (null).",
+            "title": "Lights"
           }
         },
         "title": "NowPlayingGradientUpdate",
+        "type": "object"
+      },
+      "NowPlayingSchema": {
+        "description": "The settings of one part of now playing, as PATCH /now-playing takes them\nin config.{type}: any of them.",
+        "properties": {
+          "advanced": {
+            "description": "Settings to show only on request.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Advanced",
+            "type": "array"
+          },
+          "effect_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The effect that LedFx starts to show it, or null when the running effects show it.",
+            "title": "Effect Type"
+          },
+          "kind": {
+            "const": "now_playing",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/ObjectSchema",
+            "description": "The settings, as JSON Schema (draft 2020-12)."
+          },
+          "type": {
+            "enum": [
+              "gradient",
+              "track_text",
+              "album_art"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "uses_rows": {
+            "description": "Whether it draws on the virtual's rows, so is made for a matrix.",
+            "title": "Uses Rows",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "schema",
+          "kind",
+          "type",
+          "name",
+          "effect_type",
+          "uses_rows",
+          "advanced"
+        ],
+        "title": "NowPlayingSchema",
         "type": "object"
       },
       "NowPlayingSettings": {
@@ -27736,10 +27850,17 @@
             "title": "Enabled",
             "type": "boolean"
           },
-          "preset": {
-            "description": "The preset of the texter2d effect to show it with, or an empty string for the effect's own defaults",
-            "title": "Preset",
-            "type": "string"
+          "preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The preset of the texter2d effect to show it with; null for the effect's own defaults",
+            "title": "Preset Id"
           },
           "virtual_ids": {
             "description": "The virtuals to show it on; an empty list means none",
@@ -27754,7 +27875,7 @@
           "enabled",
           "duration",
           "virtual_ids",
-          "preset"
+          "preset_id"
         ],
         "title": "NowPlayingTrackTextSettings",
         "type": "object"
@@ -27763,21 +27884,35 @@
         "additionalProperties": false,
         "properties": {
           "duration": {
+            "description": "How long the text stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
-            "title": "Duration",
+            "title": "Seconds",
             "type": "integer"
           },
           "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
+            "description": "Artist, album and title run over the lights when a track starts.",
+            "title": "Show the name of a new track",
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
-          "preset": {
-            "maxLength": 256,
+          "preset_id": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the text looks: a preset of the Texter effect. Without one, it has that effect's default settings.",
             "title": "Preset",
-            "type": "string"
+            "x-ledfx-enum-source": "presets"
           },
           "virtual_ids": {
+            "description": "Where the text shows. It is made for rows, as a matrix has.",
             "items": {
               "maxLength": 128,
               "minLength": 1,
@@ -27785,7 +27920,7 @@
               "x-ledfx-enum-source": "virtuals"
             },
             "maxItems": 1024,
-            "title": "Virtual Ids",
+            "title": "Lights",
             "type": "array"
           }
         },
@@ -27793,7 +27928,7 @@
           "enabled",
           "duration",
           "virtual_ids",
-          "preset"
+          "preset_id"
         ],
         "title": "NowPlayingTrackTextUpdate",
         "type": "object"
@@ -27802,21 +27937,35 @@
         "additionalProperties": false,
         "properties": {
           "duration": {
+            "description": "How long the text stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
-            "title": "Duration",
+            "title": "Seconds",
             "type": "integer"
           },
           "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
+            "description": "Artist, album and title run over the lights when a track starts.",
+            "title": "Show the name of a new track",
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
-          "preset": {
-            "maxLength": 256,
+          "preset_id": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the text looks: a preset of the Texter effect. Without one, it has that effect's default settings.",
             "title": "Preset",
-            "type": "string"
+            "x-ledfx-enum-source": "presets"
           },
           "virtual_ids": {
+            "description": "Where the text shows. It is made for rows, as a matrix has.",
             "items": {
               "maxLength": 128,
               "minLength": 1,
@@ -27824,7 +27973,7 @@
               "x-ledfx-enum-source": "virtuals"
             },
             "maxItems": 1024,
-            "title": "Virtual Ids",
+            "title": "Lights",
             "type": "array"
           }
         },
@@ -27833,13 +27982,19 @@
       },
       "NowPlayingUpdate": {
         "additionalProperties": false,
-        "description": "PATCH /now-playing: any of these settings.",
+        "description": "PATCH /now-playing: any of these.",
         "properties": {
           "config": {
             "$ref": "#/components/schemas/NowPlayingSettingsUpdate"
+          },
+          "local_players": {
+            "description": "Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off",
+            "title": "Local Players",
+            "type": "boolean"
           }
         },
         "required": [
+          "local_players",
           "config"
         ],
         "title": "NowPlayingUpdate",
@@ -27847,10 +28002,15 @@
       },
       "NowPlayingUpdatePartial": {
         "additionalProperties": false,
-        "description": "PATCH /now-playing: any of these settings.",
+        "description": "PATCH /now-playing: any of these.",
         "properties": {
           "config": {
             "$ref": "#/components/schemas/NowPlayingSettingsUpdatePartial"
+          },
+          "local_players": {
+            "description": "Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off",
+            "title": "Local Players",
+            "type": "boolean"
           }
         },
         "title": "NowPlayingUpdate",
@@ -32880,6 +33040,10 @@
           "items": {
             "$ref": "#/components/schemas/SchemaNode"
           },
+          "maxItems": {
+            "title": "Maxitems",
+            "type": "integer"
+          },
           "maxLength": {
             "title": "Maxlength",
             "type": "integer"
@@ -32980,7 +33144,7 @@
             "type": "object"
           },
           "x-ledfx-enum-source": {
-            "description": "The value is the id of one of these: audio_devices, com_ports, devices, playlists, scenes or virtuals.",
+            "description": "The value is the id of one of these: audio_devices, com_ports, devices, playlists, presets, scenes or virtuals. presets: those of the effect_type beside the schema.",
             "title": "X-Ledfx-Enum-Source",
             "type": "string"
           },
@@ -37609,7 +37773,6 @@
                       "lifx_discovery_timeout",
                       "sendspin_always_on",
                       "snapcast_always_on",
-                      "now_playing_enabled",
                       "crash_reports",
                       "check_for_updates",
                       "allowed_origins",
@@ -37621,7 +37784,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 27,
+                  "maxItems": 26,
                   "type": "array"
                 },
                 {
@@ -44927,7 +45090,7 @@
     },
     "/api/v2/now-playing": {
       "get": {
-        "description": "A player on this computer, or the Sendspin server LedFx takes its audio\nfrom, says what plays. track and artwork are null when none does.",
+        "description": "A player on this computer, or the Sendspin server LedFx takes its audio\nfrom, says what plays. track and artwork are null when none does. LedFx\nasks the players on this computer only while local_players is true.",
         "operationId": "get_now_playing",
         "responses": {
           "200": {
@@ -44967,7 +45130,7 @@
         ]
       },
       "patch": {
-        "description": "Only the settings sent change, and a list replaces the stored one. All or\nnothing: a 4xx means nothing changed. A virtual or a preset that does not\nexist is a 422; a virtual_ids list may keep the ids it has of virtuals\nthat are gone.",
+        "description": "Only the settings sent change, and a list replaces the stored one. All or\nnothing: a 4xx means nothing changed. A virtual or a preset that does not\nexist is a 422; a virtual_ids list may keep the ids it has of virtuals\nthat are gone.\n\nThe gradient colours every virtual when its virtual_ids is null. An empty\nlist is a 422 there: enabled = false stops the gradient. The track text and\nthe cover show on the virtuals that are listed, so on none by default.\n\nTurning local_players off also clears the track of such a player, and\ndeletes its cover. Sending false again tries again, should that have failed.",
         "operationId": "update_now_playing",
         "requestBody": {
           "content": {
@@ -45061,7 +45224,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Change what LedFx does with the track and its cover.",
+        "summary": "Change where LedFx gets the track from, and what it does with it.",
         "tags": [
           "now-playing"
         ]
@@ -46809,7 +46972,8 @@
                         "config": "#/components/schemas/ConfigSchema",
                         "device": "#/components/schemas/DeviceSchema",
                         "effect": "#/components/schemas/EffectSchema",
-                        "integration": "#/components/schemas/IntegrationSchema"
+                        "integration": "#/components/schemas/IntegrationSchema",
+                        "now_playing": "#/components/schemas/NowPlayingSchema"
                       },
                       "propertyName": "kind"
                     },
@@ -46825,6 +46989,9 @@
                       },
                       {
                         "$ref": "#/components/schemas/AudioServerSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/NowPlayingSchema"
                       },
                       {
                         "$ref": "#/components/schemas/ConfigSchema"
@@ -46881,6 +47048,7 @@
                 "device",
                 "integration",
                 "audio_server",
+                "now_playing",
                 "config"
               ],
               "type": "string"
@@ -46899,7 +47067,8 @@
                         "config": "#/components/schemas/ConfigSchema",
                         "device": "#/components/schemas/DeviceSchema",
                         "effect": "#/components/schemas/EffectSchema",
-                        "integration": "#/components/schemas/IntegrationSchema"
+                        "integration": "#/components/schemas/IntegrationSchema",
+                        "now_playing": "#/components/schemas/NowPlayingSchema"
                       },
                       "propertyName": "kind"
                     },
@@ -46915,6 +47084,9 @@
                       },
                       {
                         "$ref": "#/components/schemas/AudioServerSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/NowPlayingSchema"
                       },
                       {
                         "$ref": "#/components/schemas/ConfigSchema"
@@ -46991,6 +47163,7 @@
                 "device",
                 "integration",
                 "audio_server",
+                "now_playing",
                 "config"
               ],
               "type": "string"
@@ -47018,7 +47191,8 @@
                       "config": "#/components/schemas/ConfigSchema",
                       "device": "#/components/schemas/DeviceSchema",
                       "effect": "#/components/schemas/EffectSchema",
-                      "integration": "#/components/schemas/IntegrationSchema"
+                      "integration": "#/components/schemas/IntegrationSchema",
+                      "now_playing": "#/components/schemas/NowPlayingSchema"
                     },
                     "propertyName": "kind"
                   },
@@ -47034,6 +47208,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/AudioServerSchema"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NowPlayingSchema"
                     },
                     {
                       "$ref": "#/components/schemas/ConfigSchema"

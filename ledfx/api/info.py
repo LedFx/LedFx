@@ -1,19 +1,14 @@
 import logging
 import os
-import sys
 
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
 from ledfx.configuration.models import MigrationReportFile
 from ledfx.consts import PROJECT_VERSION
-from ledfx.effects.audio import SENDSPIN_ONLY
+from ledfx.nowplaying.local_players import can_read_local_players
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.snapcast.stream import FLAC_AVAILABLE
-
-# Platforms whose media players LedFx can read. Elsewhere the switch would be
-# an offer LedFx cannot keep, so clients can hide it instead.
-_NOW_PLAYING_PLATFORMS = ("win32", "linux")
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -59,8 +54,7 @@ class InfoEndpoint(RestEndpoint):
                 # Supported here, and opted into. Both matter: the switch is
                 # only worth showing on a platform that has a provider, and
                 # clients must not assume the feature is running.
-                "now_playing": sys.platform in _NOW_PLAYING_PLATFORMS
-                and not SENDSPIN_ONLY,
+                "now_playing": can_read_local_players(),
                 "now_playing_enabled": self._ledfx.settings.stored.now_playing_enabled,
             },
             "silence_scene": silence_scene.status()

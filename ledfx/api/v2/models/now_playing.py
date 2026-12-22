@@ -1,19 +1,36 @@
 """v2 models of what plays now, and of what LedFx does with it."""
 
-from typing import Annotated, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.models.ids import ListedVirtualIdParam
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import (
+    X_ENUM_SOURCE,
+    InForms,
+    JsonExtra,
+    VirtualIdStr,
+)
+from ledfx.configuration.models import (
+    NowPlayingAlbumArt,
+    NowPlayingConfig,
+    NowPlayingGradient,
+    NowPlayingTrackText,
+)
 from ledfx.nowplaying.models import ArtworkReference, NowPlayingState, TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService
 
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
+
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
+GradientVariant = Literal["led_safe", "led_punchy", "led_max"]
 Seconds = Annotated[int, Field(ge=0, le=60)]
 TargetIds = Annotated[list[ListedVirtualIdParam], Field(max_length=1024)]
-PresetName = Annotated[str, Field(max_length=256)]
+SomeTargetIds = Annotated[TargetIds, Field(min_length=1)]
+# As long as v1 can have stored: a client may send it back as it read it.
+StoredPresetId = Annotated[str, Field(min_length=1, max_length=256)]
 
 
 # ---- the settings, as they are stored ----
@@ -25,9 +42,9 @@ class NowPlayingGradientSettings(BaseModel):
     model_config = _CLOSED
 
     enabled: bool
-    variant: Literal["led_safe", "led_punchy", "led_max"]
-    virtual_ids: list[VirtualIdStr] = Field(
-        description="The virtuals to colour; an empty list means every virtual"
+    variant: GradientVariant
+    virtual_ids: list[VirtualIdStr] | None = Field(
+        description="The virtuals to colour; null for every virtual"
     )
 
 
@@ -41,9 +58,9 @@ class NowPlayingTrackTextSettings(BaseModel):
     virtual_ids: list[VirtualIdStr] = Field(
         description="The virtuals to show it on; an empty list means none"
     )
-    preset: str = Field(
-        description="The preset of the texter2d effect to show it with, or an empty "
-        "string for the effect's own defaults"
+    preset_id: str | None = Field(
+        description="The preset of the texter2d effect to show it with; null for the "
+        "effect's own defaults"
     )
 
 
@@ -68,23 +85,123 @@ class NowPlayingSettings(BaseModel):
     track_text: NowPlayingTrackTextSettings
     album_art: NowPlayingAlbumArtSettings
 
+    @classmethod
+    def of(cls, stored: NowPlayingConfig) -> Self:
+        """The stored settings. They have an empty list for every virtual, and an
+        empty string for no preset."""
+        gradient, track_text, album_art = (
+            stored.gradient,
+            stored.track_text,
+            stored.album_art,
+        )
+        return cls(
+            gradient=NowPlayingGradientSettings(
+                enabled=gradient.enabled,
+                variant=gradient.variant,
+                virtual_ids=gradient.virtual_ids or None,
+            ),
+            track_text=NowPlayingTrackTextSettings(
+                enabled=track_text.enabled,
+                duration=track_text.duration,
+                virtual_ids=track_text.virtual_ids,
+                preset_id=track_text.preset or None,
+            ),
+            album_art=NowPlayingAlbumArtSettings(
+                enabled=album_art.enabled,
+                duration=album_art.duration,
+                virtual_ids=album_art.virtual_ids,
+            ),
+        )
+
 
 # ---- the same, with the bounds of a request ----
 
 
 class NowPlayingGradientUpdate(NowPlayingGradientSettings):
-    virtual_ids: TargetIds
+    enabled: Annotated[
+        bool,
+        InForms(
+            title="Colour the lights like the cover",
+            help="Effects with a gradient take one made of the cover's colours.",
+            leads=True,
+        ),
+    ]
+    variant: Annotated[
+        GradientVariant,
+        InForms(
+            title="Colours",
+            help="How much the cover's colours are changed to suit LEDs.",
+            labels={
+                "led_safe": "As on the cover",
+                "led_punchy": "Stronger",
+                "led_max": "Strongest",
+            },
+            choice_help={"led_max": "Also the brightest."},
+        ),
+    ]
+    virtual_ids: Annotated[
+        SomeTargetIds | None,
+        InForms(title="Lights", help="Choose none to colour every light (null)."),
+    ]
 
 
 class NowPlayingTrackTextUpdate(NowPlayingTrackTextSettings):
-    duration: Seconds
-    virtual_ids: TargetIds
-    preset: PresetName
+    enabled: Annotated[
+        bool,
+        InForms(
+            title="Show the name of a new track",
+            help="Artist, album and title run over the lights when a track starts.",
+            leads=True,
+        ),
+    ]
+    duration: Annotated[
+        Seconds,
+        InForms(
+            title="Seconds",
+            help="How long the text stays. 0: until another effect starts.",
+        ),
+    ]
+    virtual_ids: Annotated[
+        TargetIds,
+        InForms(
+            title="Lights",
+            help="Where the text shows. It is made for rows, as a matrix has.",
+        ),
+    ]
+    preset_id: Annotated[
+        StoredPresetId | None,
+        JsonExtra({X_ENUM_SOURCE: "presets"}),
+        InForms(
+            title="Preset",
+            help="How the text looks: a preset of the Texter effect. Without one, it "
+            "has that effect's default settings.",
+        ),
+    ]
 
 
 class NowPlayingAlbumArtUpdate(NowPlayingAlbumArtSettings):
-    duration: Seconds
-    virtual_ids: TargetIds
+    enabled: Annotated[
+        bool,
+        InForms(
+            title="Show the cover",
+            help="It shows on the lights each time it changes.",
+            leads=True,
+        ),
+    ]
+    duration: Annotated[
+        Seconds,
+        InForms(
+            title="Seconds",
+            help="How long the cover stays. 0: until another effect starts.",
+        ),
+    ]
+    virtual_ids: Annotated[
+        TargetIds,
+        InForms(
+            title="Lights",
+            help="Where the cover shows. It is made for rows, as a matrix has.",
+        ),
+    ]
 
 
 class NowPlayingSettingsUpdate(BaseModel):
@@ -97,24 +214,67 @@ class NowPlayingSettingsUpdate(BaseModel):
     album_art: NowPlayingAlbumArtUpdate
 
 
+def to_store(
+    settings: NowPlayingSettings | NowPlayingSettingsUpdate,
+) -> NowPlayingConfig:
+    """The settings as LedFx stores them, and v1 shows them."""
+    return NowPlayingConfig(
+        gradient=NowPlayingGradient(
+            enabled=settings.gradient.enabled,
+            variant=settings.gradient.variant,
+            virtual_ids=settings.gradient.virtual_ids or [],
+        ),
+        track_text=NowPlayingTrackText(
+            enabled=settings.track_text.enabled,
+            duration=settings.track_text.duration,
+            virtual_ids=settings.track_text.virtual_ids,
+            preset=settings.track_text.preset_id or "",
+        ),
+        album_art=NowPlayingAlbumArt(
+            enabled=settings.album_art.enabled,
+            duration=settings.album_art.duration,
+            virtual_ids=settings.album_art.virtual_ids,
+        ),
+    )
+
+
+def _settings_of(service: NowPlayingService) -> NowPlayingSettings:
+    return NowPlayingSettings.of(NowPlayingConfig.model_validate(service.config))
+
+
+LocalPlayers = Annotated[
+    bool,
+    Field(
+        description="Whether LedFx asks the media players on this computer what they "
+        "play (Windows and Linux). It then sends artist and title to MusicBrainz to "
+        "find a cover. A Sendspin server sets the track also when this is off"
+    ),
+]
+
+
 class NowPlayingUpdateView(BaseModel):
     """NowPlayingUpdate without the bounds: what a PATCH is applied to, and
     checked against for the settings it does not change."""
 
     model_config = _CLOSED
 
+    local_players: bool
     config: NowPlayingSettings
 
     @classmethod
-    def of(cls, service: NowPlayingService) -> Self:
-        return cls(config=NowPlayingSettings.model_validate(service.config))
+    def of(cls, ledfx: "LedFxCore") -> Self:
+        return cls(
+            local_players=ledfx.settings.stored.now_playing_enabled,
+            config=_settings_of(ledfx.now_playing),
+        )
 
 
 class NowPlayingUpdate(BaseModel):
-    """PATCH /now-playing: any of these settings."""
+    """PATCH /now-playing: any of these."""
 
     model_config = _CLOSED
 
+    local_players: LocalPlayers
     config: NowPlayingSettingsUpdate
 
 
@@ -204,16 +364,18 @@ class NowPlaying(BaseModel):
     updated_at: float | None = Field(
         description="When the source last sent something, in seconds since 1970"
     )
+    local_players: LocalPlayers
     config: NowPlayingSettings
 
     @classmethod
-    def of(cls, service: NowPlayingService) -> Self:
-        state: NowPlayingState = service.get_current()
+    def of(cls, ledfx: "LedFxCore") -> Self:
+        state: NowPlayingState = ledfx.now_playing.get_current()
         return cls(
             source=state.active_source_id,
             track=Track.of(state.metadata) if state.metadata else None,
             artwork=Artwork.of(state.artwork) if state.artwork else None,
             gradient=state.current_gradient,
             updated_at=state.updated_at,
-            config=NowPlayingSettings.model_validate(service.config),
+            local_players=ledfx.settings.stored.now_playing_enabled,
+            config=_settings_of(ledfx.now_playing),
         )

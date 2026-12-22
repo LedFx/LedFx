@@ -41,6 +41,8 @@ from ledfx.events import (
     Event,
     Events,
     LedFxShutdownEvent,
+    Resource,
+    ResourceChangedEvent,
 )
 from ledfx.frame_times import FrameTimer
 from ledfx.http_manager import HttpServer
@@ -230,6 +232,8 @@ class LedFxCore:
             self.audio_service.reconcile_snapcast_always_on()
         if "now_playing_enabled" in event.config:
             self.reconcile_now_playing_runtime("config_updated")
+            # v2 shows the switch there, as local_players.
+            self.events.fire_event(ResourceChangedEvent(Resource.NOW_PLAYING, None))
         if "crash_reports" in event.config:
             self.reconcile_crash_reports()
 

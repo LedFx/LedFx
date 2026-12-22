@@ -32,6 +32,12 @@ from ledfx.api.v2.models.config import (
     MelbanksSettingsUpdate,
 )
 from ledfx.api.v2.models.discovery import SEARCH_BODIES
+from ledfx.api.v2.models.now_playing import (
+    NowPlayingAlbumArtUpdate,
+    NowPlayingGradientUpdate,
+    NowPlayingSettings,
+    NowPlayingTrackTextUpdate,
+)
 from ledfx.api.v2.models.plugins import PluginKind, plugin_variant
 from ledfx.api.v2.models.schemas import ConfigSchema, DeviceSchema, SchemaKind
 from ledfx.api.v2.models.sendspin_servers import SendspinServerCreate
@@ -49,6 +55,7 @@ from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.models import (
     RESTART_FIELDS,
     MelbankConfig,
+    NowPlayingConfig,
     SilenceSceneConfig,
 )
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
@@ -233,14 +240,14 @@ def _with_the_address_required(type_id: str, schema: dict[str, object]) -> objec
 
 
 async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
-    """But for MQTT's topic (test_mqtt_needs_a_topic), and the audio servers, which
-    v1 has no schemas for. A keyword that SchemaNode doesn't have is a 500 here: add
+    """But for MQTT's topic (test_mqtt_needs_a_topic), and the audio servers and now
+    playing, which v1 has no schemas for. A keyword that SchemaNode doesn't have is a 500 here: add
     it."""
     v1 = build_schemas()
     listed = [
         item
         for item in await _get(v2_client, SCHEMAS)
-        if item["kind"] != "audio_server"
+        if item["kind"] not in ("audio_server", "now_playing")
     ]
     expected = {
         (kind, type_id): _as_v2_says(as_dict(entry)["schema"], _model(kind, type_id))
@@ -486,6 +493,12 @@ def _request_for(item: dict[str, object]) -> type[BaseModel]:
         return {"sendspin": SendspinServerCreate, "snapcast": SnapcastServerCreate}[
             type_id
         ]
+    if kind == "now_playing":
+        return {
+            "gradient": NowPlayingGradientUpdate,
+            "track_text": NowPlayingTrackTextUpdate,
+            "album_art": NowPlayingAlbumArtUpdate,
+        }[type_id]
     if kind == "config":
         return {
             "audio": AudioSettingsUpdate,
@@ -959,6 +972,56 @@ async def test_secret_names_the_passwords_and_tokens(v2_client: Client) -> None:
     }
 
 
+async def test_now_playing_has_a_form_for_each_part(v2_client: Client) -> None:
+    parts = {
+        item["type"]: item for item in await _get(v2_client, f"{SCHEMAS}/now_playing")
+    }
+    told = {
+        name: (item["name"], item["effect_type"], item["uses_rows"], item["advanced"])
+        for name, item in parts.items()
+    }
+    assert told == {
+        "gradient": ("Gradient", None, False, []),
+        "track_text": ("Track text", "texter2d", True, []),
+        "album_art": ("Album art", "imagespin", True, []),
+    }
+
+
+async def test_the_now_playing_forms_have_the_limits_and_defaults(
+    v2_client: Client,
+) -> None:
+    forms = {
+        str(item["type"]): as_dict(item["schema"])
+        for item in await _get(v2_client, f"{SCHEMAS}/now_playing")
+    }
+    settings = {name: as_dict(form["properties"]) for name, form in forms.items()}
+    defaults = {
+        name: {key: as_dict(setting)["default"] for key, setting in part.items()}
+        for name, part in settings.items()
+    }
+    shown = NowPlayingSettings.of(NowPlayingConfig())
+    assert defaults == shown.model_dump(mode="json")
+    assert not any("required" in form for form in forms.values())
+    for part in settings.values():
+        assert as_dict(part["enabled"])[X_LEADS] is True
+        assert all("description" in as_dict(setting) for setting in part.values())
+
+    for name in ("track_text", "album_art"):
+        duration = as_dict(settings[name]["duration"])
+        assert (duration["minimum"], duration["maximum"]) == (0, 60)
+        lights = as_dict(settings[name]["virtual_ids"])
+        assert (lights["type"], lights["maxItems"]) == ("array", 1024)
+    some, every = as_list(as_dict(settings["gradient"]["virtual_ids"])["anyOf"])
+    assert (as_dict(some)["minItems"], every) == (1, {"type": "null"})
+    assert set(as_dict(as_dict(settings["gradient"]["variant"])[X_LABELS])) == {
+        "led_safe",
+        "led_punchy",
+        "led_max",
+    }
+    preset_id = as_dict(settings["track_text"]["preset_id"])
+    assert preset_id["x-ledfx-enum-source"] == "presets"
+
+
 async def test_changeable_names_what_patch_config_takes(v2_client: Client) -> None:
     sections = {
         item["type"]: item for item in await _get(v2_client, f"{SCHEMAS}/config")
@@ -978,6 +1041,8 @@ async def test_changeable_names_what_patch_config_takes(v2_client: Client) -> No
         "melbanks",
         "silence_scene",
     } - set(V1_ONLY_SETTINGS)
+    core_settings = as_dict(as_dict(sections["core"]["schema"])["properties"])
+    assert "now_playing_enabled" not in core_settings  # local_players of /now-playing
     # Virtuals have routes of their own, and nothing reads the WLED preferences.
     assert changeable["virtuals"] == changeable["wled_preferences"] == set()
     for name, item in sections.items():

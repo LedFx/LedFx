@@ -18,6 +18,7 @@ import serial.tools.list_ports
 from ledfx.api.websocket import WebsocketConnection
 from ledfx.consts import PROJECT_VERSION
 from ledfx.events import GlobalPauseEvent
+from ledfx.nowplaying.local_players import can_read_local_players
 from ledfx.power import RESTART_EXIT_CODE, SHUTDOWN_EXIT_CODE
 from ledfx.silence_scene import ShownSilence, SilenceSceneController
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
@@ -72,7 +73,11 @@ async def test_get_answers_what_a_client_needs_at_its_start(v2_client: Client) -
         "config_error": None,
         "restart_required": False,
         "paused": False,
-        "features": {"sendspin": True, "snapcast_flac": True},
+        "features": {
+            "sendspin": True,
+            "snapcast_flac": True,
+            "local_players": can_read_local_players(),
+        },
         "silence_scene": {
             "state": "normal",
             "audio_silent": None,
@@ -81,6 +86,32 @@ async def test_get_answers_what_a_client_needs_at_its_start(v2_client: Client) -
             "lights_let_go": False,
         },
     }
+
+
+@pytest.mark.parametrize(
+    ("system", "sendspin_only", "reads_them"),
+    [
+        ("win32", False, True),
+        ("linux", False, True),
+        ("darwin", False, False),
+        ("linux", True, False),
+    ],
+)
+async def test_get_says_whether_it_can_read_the_players_of_its_computer(
+    v2_client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+    system: str,
+    sendspin_only: bool,
+    reads_them: bool,
+) -> None:
+    """Whether the switch, local_players of /now-playing, is on or not."""
+    local_players = "ledfx.nowplaying.local_players"
+    monkeypatch.setattr(f"{local_players}.sys", SimpleNamespace(platform=system))
+    monkeypatch.setattr(f"{local_players}.SENDSPIN_ONLY", sendspin_only)
+    for on in (False, True):
+        core_of(v2_client).config.now_playing_enabled = on
+        shown = await (await v2_client.get(SYSTEM)).json()
+        assert shown["features"]["local_players"] is reads_them
 
 
 async def test_get_of_a_release_in_safe_mode_that_is_still_starting(

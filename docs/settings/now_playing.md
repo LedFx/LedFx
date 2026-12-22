@@ -23,10 +23,10 @@ Now Playing receives track information from **providers**. Three are currently b
 ### The Now Playing switch
 
 SMTC and MPRIS tell LedFx what the media players on this computer play. That is
-off until you turn on **Now Playing** in the settings (`now_playing_enabled`),
-because the artist and title are sent to MusicBrainz to find a cover, and the
-cover is stored in the assets. Turning it off again clears the track and
-deletes the stored cover.
+off until you turn on **Now Playing** in the settings (`now_playing_enabled`, or
+`local_players` of `/now-playing` in the v2 API), because the artist and title
+are sent to MusicBrainz to find a cover, and the cover is stored in the assets.
+Turning it off again clears the track and deletes the stored cover.
 
 The switch covers these two only. A Sendspin server that you added sets the
 current track and its cover also when the switch is off.

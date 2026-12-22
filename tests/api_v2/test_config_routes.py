@@ -35,7 +35,10 @@ V1_PREVIEW_SETTINGS = {
     "visualisation_maxlen": 50,
     "ui_brightness_boost": 0.5,
 }
-CORE_SETTINGS = set(PERMITTED_KEYS["core"]) - set(V1_PREVIEW_SETTINGS)
+# Whether LedFx reads the players of this computer is a setting of /now-playing.
+CORE_SETTINGS = (
+    set(PERMITTED_KEYS["core"]) - set(V1_PREVIEW_SETTINGS) - {"now_playing_enabled"}
+)
 MIC, MONITOR = "ALSA: mic", "ALSA: monitor"
 
 
@@ -80,7 +83,10 @@ async def test_get_answers_only_the_settings_asked_for(v2_client: Client) -> Non
     assert set(await two.json()) == {"melbanks", "port"}
 
 
-@pytest.mark.parametrize("key", ["devices", "integrations", "wled_preferences", "x"])
+@pytest.mark.parametrize(
+    "key",
+    ["devices", "integrations", "wled_preferences", "now_playing_enabled", "x"],
+)
 async def test_get_refuses_a_key_that_is_no_setting(
     v2_client: Client, key: str
 ) -> None:
