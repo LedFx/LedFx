@@ -239,6 +239,16 @@ async def test_it_reports_each_device_and_adds_none(
     assert set(network.broadcasts) == {("127.0.0.255", 56700)}
 
 
+async def test_two_that_answer_with_one_serial_number_are_reported_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """v1 adds what it reports. Only the found list hears of the second."""
+    twin = Light(LAMP.serial, "127.0.0.9", "Lamp")
+    FakeLifxNetwork(by_broadcast=[LAMP, twin]).install(monkeypatch, lifx_discovery)
+    [scan] = await LifxSearch(MDNS, serial_of).run(("udp",), 1, "127.0.0.1")
+    assert scan.found == [LAMP.serial]
+
+
 async def test_a_device_found_by_an_ipv6_address_first_is_not_lost(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:

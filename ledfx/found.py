@@ -558,8 +558,8 @@ class FoundList:
                 and moved_device(self._ledfx, entry.type, seen) is device
             ):
                 self._moved.add(key)
-                if self._may_follow(entry.type, device):
-                    self._move(device, address)
+                if self._may_follow(entry.type, device) and self._move(device, address):
+                    self._moved.discard(key)
             else:
                 self._moved.discard(key)
             self._tell()
@@ -637,19 +637,21 @@ class FoundList:
         entry = self._entries.get(key)
         return key in answered and entry is not None and not is_at(device, entry.seen)
 
-    def _move(self, device: "Device", address: str) -> None:
+    def _move(self, device: "Device", address: str) -> bool:
+        """Whether LedFx uses the new address now."""
         before = _stored_address(device)
         try:
             self._ledfx.devices.follow_to(device, address)
         except (LedFxError, ValueError) as error:
             _LOGGER.warning("Can't use %s at %s: %s", device.name, address, error)
-            return
+            return False
         _LOGGER.info(
             "%s moved from %s to %s. LedFx uses the new address",
             device.name,
             before,
             address,
         )
+        return True
 
     # ---- who else has a say ------------------------------------------------
 
