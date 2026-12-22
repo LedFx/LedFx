@@ -2931,6 +2931,9 @@ class AudioReactiveEffect(Effect):
 
         size, int      : interpolate the melbank to the target size. value of 0 is no interpolation
         filtered, bool : melbank with smoothed attack and decay
+
+        The array is the effect's own: it may write to it, and keep it to
+        compare with the next block.
         """
         audio = self.audio
         if audio is not None:
@@ -2948,8 +2951,9 @@ class AudioReactiveEffect(Effect):
 
         if size and (self._input_mel_length != size):
             return np.interp(*self._melbank_interp_linspaces(size), melbank)
-        else:
-            return melbank
+        # Not the slice: it is the buffer that every effect reads and the next
+        # block of audio overwrites.
+        return melbank.copy()
 
     def melbank_thirds(self, **kwargs):
         """
