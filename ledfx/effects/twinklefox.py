@@ -84,6 +84,7 @@ class Twinklefox(AudioReactiveEffect, HSVEffect):
 
     @override
     def config_updated(self, config: PluginConfig) -> None:
+        super().config_updated(config)
         self._power = 0.0
         self._power_age = 0.0
         self._power_filter = self.create_filter(alpha_decay=0.05, alpha_rise=0.2)

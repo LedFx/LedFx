@@ -108,6 +108,7 @@ class SpotlightAudioEffect(AudioReactiveEffect, GradientEffect):
 
     def config_updated(self, config):
         """Cache validated config values and rebuild spot templates when needed."""
+        super().config_updated(config)
         old_template_signature = getattr(self, "_template_signature", None)
 
         self.spot_width = self.config.spot_width

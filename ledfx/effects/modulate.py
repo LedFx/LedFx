@@ -35,6 +35,7 @@ class ModulateEffect(Effect):
     config = TypedConfig(Config)
 
     def config_updated(self, config):
+        super().config_updated(config)
         self._counter: float = 0
 
         # temporal array for breathing cycle

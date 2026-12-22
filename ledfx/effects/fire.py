@@ -27,6 +27,7 @@ class Fire(AudioReactiveEffect, HSVEffect):
         self.v = np.zeros(pixel_count, dtype=np.float32)
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.speed = self.config.speed
         self.cooling = 0.95
         self.accel = 0.03

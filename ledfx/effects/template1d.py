@@ -72,6 +72,7 @@ class Template1d(AudioReactiveEffect):
     # things you want to happen when ever the config is updated
     # the first time through this function pixel_count is not known!
     def config_updated(self, config):
+        super().config_updated(config)
         # it's healthy to get config values out of the dictionary and into variables
         # do any other heavy lifting here that you want done once if the config changes
         self.float_range = self.config.float_range

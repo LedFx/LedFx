@@ -58,6 +58,7 @@ class PixelsEffect(TemporalEffect):
         self.last_cycle_time = 20
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.pixel_color = np.array(parse_color(self.config.pixel_color), dtype=float)
 
     def effect_loop(self):

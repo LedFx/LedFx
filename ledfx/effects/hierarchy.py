@@ -63,6 +63,7 @@ class Hierarchy(AudioReactiveEffect):
         self.color = np.array(parse_color("#000000"))
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.switch_time = self.config.switch_time
         self.switch_threshold_lows = self.config.threshold_lows
         self.switch_threshold_mids = self.config.threshold_mids

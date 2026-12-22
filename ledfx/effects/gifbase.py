@@ -44,4 +44,5 @@ class GifBase(Effect):
     config = TypedConfig(Config)
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.resize_method = self.RESIZE_METHOD_MAPPING[self.config.resize_method]

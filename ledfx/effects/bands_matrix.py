@@ -24,6 +24,7 @@ class BandsMatrixAudioEffect(AudioReactiveEffect, GradientEffect):
         self.r = np.zeros(pixel_count)
 
     def config_updated(self, config):
+        super().config_updated(config)
         # Create the filters used for the effect
         self.bkg_color = np.array((0, 0, 0), dtype=float)
         self.flip_gradient = self.config.flip_gradient

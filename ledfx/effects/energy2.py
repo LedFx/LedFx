@@ -22,6 +22,7 @@ class Energy2(AudioReactiveEffect, HSVEffect):
     config = TypedConfig(Config)
 
     def config_updated(self, config):
+        super().config_updated(config)
         self._lows_power = 0
         self._lows_filter = self.create_filter(alpha_decay=0.1, alpha_rise=0.1)
 

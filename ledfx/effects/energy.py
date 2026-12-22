@@ -47,6 +47,7 @@ class EnergyAudioEffect(AudioReactiveEffect):
             self._p_filter.value = None
 
     def config_updated(self, config):
+        super().config_updated(config)
         # scale decay value between 0.1 and 0.2
         decay_sensitivity = (self.config.sensitivity - 0.1) * 0.7
         self._p_filter = self.create_filter(

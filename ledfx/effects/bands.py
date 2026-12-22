@@ -26,6 +26,7 @@ class BandsAudioEffect(AudioReactiveEffect, GradientEffect):
         self.r = np.zeros(pixel_count)
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.bkg_color = np.array((0, 0, 0), dtype=float)
 
     def audio_data_updated(self, data):

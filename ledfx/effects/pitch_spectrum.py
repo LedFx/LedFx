@@ -33,6 +33,7 @@ class PitchSpectrumAudioEffect(AudioReactiveEffect, GradientEffect):
         self.filtered_melbank = None
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.avg_midi = None
         self.filtered_melbank = None
 

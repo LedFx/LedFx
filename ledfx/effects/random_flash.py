@@ -46,6 +46,7 @@ class RandomFlashEffect(TemporalEffect):
         self.last_hit_pixels = None
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.hit_color = np.array(parse_color(self.config.hit_color), dtype=float)
         self.hit_relative_size = self.config.hit_relative_size
         self.hit_duration = self.config.hit_duration

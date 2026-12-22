@@ -100,6 +100,7 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
         self.last_sparkle = 0
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.power_func = self.POWER_FUNCS_MAPPING[self.config.frequency_range]
         self.color_scan_cache = np.array(
             parse_color(self.config.color_scan), dtype=float

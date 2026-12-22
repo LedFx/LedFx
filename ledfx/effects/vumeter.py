@@ -45,6 +45,7 @@ class VuMeterAudioEffect(AudioReactiveEffect):
         pass
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.volume_peak_filter = self.create_filter(
             alpha_decay=self.config.peak_decay, alpha_rise=0.99
         )

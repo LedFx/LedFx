@@ -52,6 +52,7 @@ class Strobe(AudioReactiveEffect, GradientEffect):
         self.strobe_brightness = 0
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.freq = self.MAPPINGS[self.config.strobe_frequency]
         self.strobe_decay = self.config.strobe_decay
         self.beat_decay = self.config.beat_decay

@@ -26,6 +26,7 @@ class FadeEffect(TemporalEffect, GradientEffect):
     config = TypedConfig(Config)
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.idx = 0
         self.forward = True
 
