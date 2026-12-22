@@ -9,6 +9,10 @@ from ledfx.effects.temporal import TemporalEffect
 class RainbowEffect(TemporalEffect):
     NAME = "Rainbow"
     CATEGORY = "Non-Reactive"
+    SUMMARY = (
+        "All the colors of the rainbow run along the light, whatever the music does."
+    )
+    SEARCH_WORDS = ("spectrum", "colorful", "pride", "party", "cycle")
 
     class Config(TemporalEffect.Config):
         speed: CoercedFloat = Field(

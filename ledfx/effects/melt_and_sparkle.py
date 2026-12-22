@@ -13,6 +13,11 @@ from ledfx.effects.waiting import WaitingHits
 class MeltSparkle(AudioReactiveEffect, HSVEffect):
     NAME = "Melt and Sparkle"
     CATEGORY = "Atmospheric"
+    SUMMARY = (
+        "Colors that flow and swell with the bass, with flashes of white on "
+        "sharp, high sounds."
+    )
+    SEARCH_WORDS = ("glitter", "strobe", "twinkle", "liquid", "lava")
     USES_MELBANK_RANGE = True
 
     class Config(HSVEffect.Config):

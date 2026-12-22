@@ -114,6 +114,11 @@ STRETCH_FUNCS_MAPPING = {
 class Blender(AudioReactiveEffect):
     NAME = "Blender"
     CATEGORY = "Matrix"
+    SUMMARY = (
+        "Mixes what two other lights show, by the brightness of a third, and "
+        "follows the music only as they do."
+    )
+    SEARCH_WORDS = ("mask", "overlay", "layers", "combine")
     USES_ROWS = True
     HIDDEN_KEYS: ClassVar[list[str]] = [
         "background_color",

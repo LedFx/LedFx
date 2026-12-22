@@ -50,6 +50,11 @@ SCAN_MULTI_SOURCES: dict[str, str] = {
 class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Scan Multi"
     CATEGORY = "Classic"
+    SUMMARY = (
+        "Three short bars, for bass, mids and highs, that run to and fro, "
+        "faster as each gets louder."
+    )
+    SEARCH_WORDS = ("knight rider", "laser", "chase", "race")
     USES_MELBANK_RANGE = True
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
     ADVANCED_KEYS = AudioReactiveEffect.ADVANCED_KEYS + [

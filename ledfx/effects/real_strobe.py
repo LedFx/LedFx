@@ -43,6 +43,10 @@ TRIGGER_HELP = (
 class Strobe(AudioReactiveEffect, GradientEffect):
     NAME = "Strobe"
     CATEGORY = "Classic"
+    SUMMARY = (
+        "The whole light flashes on the beat, with small flashes on the other hits."
+    )
+    SEARCH_WORDS = ("club", "disco", "party", "rave", "lightning", "drums")
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(GradientEffect.Config):

@@ -26,6 +26,11 @@ epsilon = 1e-6
 class Radial2d(Twod):
     NAME = "Radial"
     CATEGORY = "Matrix"
+    SUMMARY = (
+        "Bends what another light shows into a circle, star or polygon, which "
+        "can spin with the bass."
+    )
+    SEARCH_WORDS = ("ring", "round", "spiral", "mandala", "kaleidoscope")
     # add keys you want hidden or in advanced here
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [
         "test",

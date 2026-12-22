@@ -69,6 +69,8 @@ def fills_the_matrix(force_fit: bool, loaded: LoadedImage) -> bool:
 class Keybeat2d(Twod, GifBase):
     NAME = "Keybeat2d"
     CATEGORY = "Matrix"
+    SUMMARY = "Plays an animated picture in time with the beat."
+    SEARCH_WORDS = ("gif", "animation", "image", "video", "dancing", "loop")
     # background colors make no sense with gifs, just hide them
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [
         "background_color",

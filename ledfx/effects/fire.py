@@ -11,6 +11,8 @@ from ledfx.effects.hsv_effect import HSVEffect
 class Fire(AudioReactiveEffect, HSVEffect):
     NAME = "Fire"
     CATEGORY = "Atmospheric"
+    SUMMARY = "Flames that burn by themselves and flare up with the bass."
+    SEARCH_WORDS = ("campfire", "candle", "fireplace", "cozy")
 
     class Config(HSVEffect.Config):
         speed: CoercedFloat = Field(0.04, ge=0.00001, le=0.5)

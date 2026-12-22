@@ -10,6 +10,8 @@ from ledfx.effects.hsv_effect import HSVEffect
 class Lavalamp(AudioReactiveEffect, HSVEffect):
     NAME = "Lava lamp"
     CATEGORY = "Atmospheric"
+    SUMMARY = "Soft blobs of color that drift slowly and glow with the bass."
+    SEARCH_WORDS = ("retro", "calm", "relax", "chill", "ambient", "liquid")
 
     class Config(HSVEffect.Config):
         speed: CoercedFloat = Field(

@@ -11,6 +11,10 @@ from ledfx.effects.hsv_effect import HSVEffect
 class Glitch(AudioReactiveEffect, HSVEffect):
     NAME = "Glitch"
     CATEGORY = "Atmospheric"
+    SUMMARY = (
+        "Stripes in hard colors that spread from the middle, faster with the bass."
+    )
+    SEARCH_WORDS = ("distortion", "broken", "psychedelic", "pattern")
 
     class Config(HSVEffect.Config):
         speed: CoercedFloat = Field(

@@ -11,6 +11,8 @@ from ledfx.effects.hsv_effect import HSVEffect
 class Melt(AudioReactiveEffect, HSVEffect):
     NAME = "Melt"
     CATEGORY = "Atmospheric"
+    SUMMARY = "Bands of color that flow into each other, faster with the bass."
+    SEARCH_WORDS = ("liquid", "waves", "psychedelic", "ambient")
 
     class Config(HSVEffect.Config):
         speed: CoercedFloat = Field(

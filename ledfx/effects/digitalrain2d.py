@@ -111,6 +111,8 @@ class Line:
 class DigitalRain2d(Twod, GradientEffect):
     NAME = "Digital Rain"
     CATEGORY = "Matrix"
+    SUMMARY = "Lines of code that fall down the matrix, faster with the music."
+    SEARCH_WORDS = ("film", "movie", "letters", "green", "hacker")
     # add keys you want hidden or in advanced here
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + ["gradient_roll", "gradient_roll_bass"]
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + ["tail_segments", "impulse_decay"]

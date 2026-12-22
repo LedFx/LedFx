@@ -10,6 +10,11 @@ from ledfx.effects.audio import AudioReactiveEffect
 class ScrollAudioEffect(AudioReactiveEffect):
     NAME = "Scroll"
     CATEGORY = "Classic"
+    SUMMARY = (
+        "Streaks that run along the light with every sound, in a color each for "
+        "bass, mids and highs."
+    )
+    SEARCH_WORDS = ("waves", "flow", "trail", "stream")
     USES_MELBANK_RANGE = True
 
     class Config(AudioReactiveEffect.Config):

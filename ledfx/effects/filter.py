@@ -17,6 +17,8 @@ _LOGGER = logging.getLogger(__name__)
 class Filter(AudioReactiveEffect, GradientEffect):
     NAME = "Filter"
     CATEGORY = "Simple"
+    SUMMARY = "The whole light in one color, which gets brighter with the bass."
+    SEARCH_WORDS = ("pulse", "flash", "throb", "solid")
     HIDDEN_KEYS: ClassVar[list[str]] = [
         "background_color",
         "background_brightness",

@@ -26,6 +26,11 @@ class HealthOptions(Enum):
 class GameOfLifeVisualiser(Twod):
     NAME = "Game of Life"
     CATEGORY = "Matrix"
+    SUMMARY = (
+        "Cells that live and die by simple rules, faster with the bass, with "
+        "new ones on the beat."
+    )
+    SEARCH_WORDS = ("conway", "simulation", "automaton", "pixels")
     # life stages are hard coded colors, dont allow pre fill background
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [
         "gradient",

@@ -11,6 +11,11 @@ from ledfx.effects.audio import AudioReactiveEffect
 class SpectrumAudioEffect(AudioReactiveEffect):
     NAME = "Spectrum"
     CATEGORY = "Classic"
+    SUMMARY = (
+        "Lights up where the sound is loud, from bass to treble, in red, green "
+        "and blue."
+    )
+    SEARCH_WORDS = ("equalizer", "frequency", "analyzer", "rgb", "pitch")
     USES_MELBANK_RANGE = True
 
     class Config(AudioReactiveEffect.Config):

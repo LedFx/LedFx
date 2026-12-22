@@ -298,6 +298,11 @@ class TemporalGradientEffect(TemporalEffect, GradientEffect, ModulateEffect):
 
     NAME = "Gradient"
     CATEGORY = "Non-Reactive"
+    SUMMARY = (
+        "The colors of a gradient along the light, still or moving, whatever "
+        "the music does."
+    )
+    SEARCH_WORDS = ("blend", "rainbow", "static", "background", "mood")
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll_bass"]
 
     def on_activate(self, pixel_count):

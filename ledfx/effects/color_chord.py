@@ -32,6 +32,11 @@ def wheel(position: float) -> np.ndarray:
 class ColorChord(AudioReactiveEffect):
     NAME = "Color Chord"
     CATEGORY = "Classic"
+    SUMMARY = (
+        "Shows each note that plays as a stretch in its own color, wider and "
+        "brighter as it gets stronger."
+    )
+    SEARCH_WORDS = ("pitch", "harmony", "melody", "key", "tone")
 
     class Config(AudioReactiveEffect.Config):
         floor: CoercedFloat = Field(

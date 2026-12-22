@@ -10,6 +10,8 @@ from ledfx.effects.gradient import GradientEffect
 class WavelengthAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Wavelength"
     CATEGORY = "Classic"
+    SUMMARY = "A gradient from bass to treble that lights up where the sound is loud."
+    SEARCH_WORDS = ("spectrum", "frequency", "equalizer", "pitch")
     USES_MELBANK_RANGE = True
 
     # There is no additional configuration here, but override the blur

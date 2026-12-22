@@ -37,6 +37,10 @@ class ShrunkToFit:
 class Imagespin(Twod):
     NAME = "Image"
     CATEGORY = "Matrix"
+    SUMMARY = (
+        "Shows a picture or photo of yours that grows with the bass, and can spin."
+    )
+    SEARCH_WORDS = ("photograph", "logo", "cover", "png", "jpg")
     # image spin supports alpha so allow background color
     HIDDEN_KEYS: ClassVar[list[str]] = ["speed", "mirror", "flip", "blur", "album_art"]
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + ["pattern", "bilinear"]

@@ -310,6 +310,11 @@ class Effect(BaseRegistry):
 
     NAME = ""
     CATEGORY: ClassVar[str]  # every registered effect sets it
+    # What it shows and what in the music it follows, in one sentence, and other
+    # words that people search for. Every effect type of LedFx sets both; one of
+    # an extension may not.
+    SUMMARY: ClassVar[str | None] = None
+    SEARCH_WORDS: ClassVar[tuple[str, ...]] = ()
     # over ride in effect children to hide existing keys from UI
     HIDDEN_KEYS: ClassVar[Sequence[str] | None] = None
     # extend in effect children

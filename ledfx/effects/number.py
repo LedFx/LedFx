@@ -36,6 +36,8 @@ class Number(Texter2d):
 
     NAME = "Number"
     CATEGORY = "Diagnostic"
+    SUMMARY = "Shows the tempo of the music in beats per minute, or the time."
+    SEARCH_WORDS = ("bpm", "clock", "counter", "digits", "text")
 
     VALUE_SOURCE_MAPPING: ClassVar[dict[str, str]] = NUMBER_VALUE_SOURCES
 

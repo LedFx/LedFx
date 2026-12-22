@@ -23,6 +23,11 @@ class SpotlightAudioEffect(AudioReactiveEffect, GradientEffect):
 
     NAME = "Spotlight"
     CATEGORY = "Classic"
+    SUMMARY = (
+        "Spots that light up at random places and fade, more of them the louder "
+        "the music."
+    )
+    SEARCH_WORDS = ("stage", "concert", "flash", "disco")
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
     ADVANCED_KEYS = AudioReactiveEffect.ADVANCED_KEYS + [
         "max_active_spots",

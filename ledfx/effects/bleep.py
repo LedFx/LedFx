@@ -207,6 +207,10 @@ class Bleeper:
 class Bleep(Twod, GradientEffect):
     NAME = "Bleep"
     CATEGORY = "Matrix"
+    SUMMARY = (
+        "A graph that scrolls across the matrix and shows how loud the bass just was."
+    )
+    SEARCH_WORDS = ("oscilloscope", "waveform", "chart", "heartbeat")
     # add keys you want hidden or in advanced here
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + ["gradient_roll", "gradient_roll_bass"]
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + []

@@ -19,6 +19,8 @@ _LOGGER = logging.getLogger(__name__)
 class BladePowerPlus(AudioReactiveEffect, HSVEffect):
     NAME = "Blade Power+"
     CATEGORY = "Classic"
+    SUMMARY = "A bar of many colors that jumps out with the bass, then fades."
+    SEARCH_WORDS = ("volume", "level", "meter", "kick")
 
     class Config(HSVEffect.Config):
         mirror: bool = Field(False, description="Mirror the effect")

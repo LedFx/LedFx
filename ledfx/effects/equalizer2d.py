@@ -22,6 +22,11 @@ def interpolate_point(p1, p2, t):
 class Equalizer2d(Twod, GradientEffect):
     NAME = "Equalizer2d"
     CATEGORY = "Matrix"
+    SUMMARY = (
+        "Upright bars, or a ring of them, that rise with the volume of each "
+        "range from bass to treble."
+    )
+    SEARCH_WORDS = ("spectrum", "analyzer", "frequency", "columns", "circle")
     USES_MELBANK_RANGE = True
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + []
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + [

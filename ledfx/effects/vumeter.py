@@ -12,6 +12,11 @@ from ledfx.effects.audio import AudioReactiveEffect
 class VuMeterAudioEffect(AudioReactiveEffect):
     NAME = "VuMeter"
     CATEGORY = "Diagnostic"
+    SUMMARY = (
+        "A bar that shows the volume of the music, with a warning color where "
+        "it is too loud."
+    )
+    SEARCH_WORDS = ("level", "loudness", "microphone")
     HIDDEN_KEYS: ClassVar[list[str]] = [
         "background_color",
         "background_brightness",
