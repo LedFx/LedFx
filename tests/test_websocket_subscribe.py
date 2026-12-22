@@ -29,6 +29,12 @@ from ledfx.api.websocket import (
 )
 from ledfx.events import Event, Events, LedFxShutdownEvent
 
+# How long a test waits for what comes at once: a busy CI machine can stand
+# still for more than a second. It stays under the 60 s for which
+# test_terminal_error_reply_cleanup_at_write_boundary lets a last reply wait,
+# so that a close which waits for that reply still fails.
+WAIT_LIMIT = 10
+
 
 def take_control(connection: WebsocketConnection) -> dict[str, object]:
     message = connection._control_queue.get_nowait()
@@ -501,7 +507,7 @@ async def test_wire_results_route_by_id_and_disconnect_releases_owner() -> None:
             "event_type": "never_fires",
         }
         await socket.close()
-        await asyncio.wait_for(finished.wait(), timeout=5)
+        await asyncio.wait_for(finished.wait(), timeout=WAIT_LIMIT)
     assert connection._listeners == {}
     assert core.events._listeners == {}
     assert connection.uid not in WebsocketConnection.ip_uid_map
@@ -549,7 +555,7 @@ async def test_wire_malformed_request_error_precedes_close(
                 "error": {"message": "Invalid message format."},
             }
         assert (await socket.receive()).type == WSMsgType.CLOSE
-        await asyncio.wait_for(finished.wait(), timeout=5)
+        await asyncio.wait_for(finished.wait(), timeout=WAIT_LIMIT)
     sender = connection._sender_task
     assert sender is not None and sender.done()
     if error_id is not None:
@@ -565,9 +571,11 @@ async def test_wire_broadcast_takes_half_an_emoji() -> None:
     core.events.add_listener(broadcasts.append, Event.CLIENT_BROADCAST)
     payload = {"name": "灯 \ud83d"}
     async with wire_client(connection) as (socket, _finished):
-        assert (await socket.receive_json(timeout=2))["event_type"] == "client_id"
+        assert (await socket.receive_json(timeout=WAIT_LIMIT))[
+            "event_type"
+        ] == "client_id"
         await socket.send_json({"id": 1, "type": "set_client_info", "data": {}})
-        await socket.receive_json(timeout=2)
+        await socket.receive_json(timeout=WAIT_LIMIT)
         await socket.send_json(
             {
                 "id": 2,
@@ -579,7 +587,7 @@ async def test_wire_broadcast_takes_half_an_emoji() -> None:
                 },
             }
         )
-        reply = await socket.receive_json(timeout=2)
+        reply = await socket.receive_json(timeout=WAIT_LIMIT)
         assert reply.get("event_type") == "broadcast_sent", reply
     (broadcast,) = broadcasts
     assert broadcast.to_dict()["payload"] == payload
@@ -594,8 +602,8 @@ async def test_wire_close_code_tells_a_client_ledfx_is_restarting() -> None:
         assert (await socket.receive_json())["event_type"] == "client_id"
         core.stopping = True
         core.events.fire_event(LedFxShutdownEvent())
-        closed = await socket.receive(timeout=5)
-        await asyncio.wait_for(finished.wait(), timeout=5)
+        closed = await socket.receive(timeout=WAIT_LIMIT)
+        await asyncio.wait_for(finished.wait(), timeout=WAIT_LIMIT)
 
     assert closed.type is WSMsgType.CLOSE
     assert closed.data == WSCloseCode.SERVICE_RESTART
@@ -624,8 +632,8 @@ async def test_a_websocket_that_was_opening_when_the_stop_began_is_closed() -> N
 
     async with wire_client(connection) as (socket, finished):
         assert (await socket.receive_json())["event_type"] == "client_id"
-        closed = await socket.receive(timeout=5)
-        await asyncio.wait_for(finished.wait(), timeout=5)
+        closed = await socket.receive(timeout=WAIT_LIMIT)
+        await asyncio.wait_for(finished.wait(), timeout=WAIT_LIMIT)
 
     assert closed.type is WSMsgType.CLOSE
     assert closed.data == WSCloseCode.SERVICE_RESTART
@@ -638,8 +646,8 @@ async def test_wire_close_code_is_normal_while_ledfx_keeps_running() -> None:
     async with wire_client(connection) as (socket, finished):
         assert (await socket.receive_json())["event_type"] == "client_id"
         await socket.send_str("not JSON")
-        closed = await socket.receive(timeout=5)
-        await asyncio.wait_for(finished.wait(), timeout=5)
+        closed = await socket.receive(timeout=WAIT_LIMIT)
+        await asyncio.wait_for(finished.wait(), timeout=WAIT_LIMIT)
 
     assert closed.type is WSMsgType.CLOSE
     assert closed.data == WSCloseCode.OK
@@ -736,14 +744,14 @@ async def test_terminal_error_reply_cleanup_at_write_boundary(
                 "success": False,
                 "error": {"message": "Unknown command type."},
             }
-        await asyncio.wait_for(error_started.wait(), timeout=1)
+        await asyncio.wait_for(error_started.wait(), timeout=WAIT_LIMIT)
         if boundary == "queued-error-overflow":
 
             async def wait_for_terminal_reply() -> None:
                 while connection._receiver_error_reply is None:
                     await asyncio.sleep(0)
 
-            await asyncio.wait_for(wait_for_terminal_reply(), timeout=1)
+            await asyncio.wait_for(wait_for_terminal_reply(), timeout=WAIT_LIMIT)
         assert connection._listeners == {}
         assert not core.events.has_listeners("never_fires")
         if boundary == "force-close":
@@ -763,9 +771,9 @@ async def test_terminal_error_reply_cleanup_at_write_boundary(
                 )
             connection.get_event_capabilities_handler({"id": 1000})
         assert (
-            await asyncio.wait_for(socket.receive(), timeout=1)
+            await asyncio.wait_for(socket.receive(), timeout=WAIT_LIMIT)
         ).type == WSMsgType.CLOSE
-        await asyncio.wait_for(finished.wait(), timeout=1)
+        await asyncio.wait_for(finished.wait(), timeout=WAIT_LIMIT)
     assert [message.get("id") for message in writes] == (
         [None, 1, 76] if boundary == "queued-error-overflow" else [None, 1, 76, 77]
     )
@@ -814,11 +822,11 @@ async def test_disconnect_cancels_and_awaits_pending_installation_close(
                 {"id": request_id, "type": "result", "success": True, "result": {}}
             )
         connection.get_event_capabilities_handler({"id": 2})
-        await asyncio.wait_for(close_started.wait(), timeout=5)
+        await asyncio.wait_for(close_started.wait(), timeout=WAIT_LIMIT)
         task = connection._installation_close_task
         assert task is not None
         await socket.close()
-        await asyncio.wait_for(finished.wait(), timeout=5)
+        await asyncio.wait_for(finished.wait(), timeout=WAIT_LIMIT)
     assert close_cancelled.is_set()
     assert task.done()
     assert task.cancelled()
@@ -898,7 +906,9 @@ async def test_ordinary_overflow_protects_pending_results_and_closes_once(
         if held_write:
             connection.send(first)
             sender = connection._sender_task = asyncio.create_task(connection._sender())
-            await asyncio.wait_for(socket.first_write_started.wait(), timeout=1)
+            await asyncio.wait_for(
+                socket.first_write_started.wait(), timeout=WAIT_LIMIT
+            )
         if capability:
             connection.get_event_capabilities_handler({"id": 2})
         else:
@@ -911,7 +921,7 @@ async def test_ordinary_overflow_protects_pending_results_and_closes_once(
         connection.send_event(99, Event(Event.GRAPH_UPDATE))
         if sender is None:
             sender = connection._sender_task = asyncio.create_task(connection._sender())
-        await asyncio.wait_for(socket.close_started.wait(), timeout=1)
+        await asyncio.wait_for(socket.close_started.wait(), timeout=WAIT_LIMIT)
         task = connection._installation_close_task
         assert task is not None
         assert connection._listeners == {}
@@ -923,11 +933,11 @@ async def test_ordinary_overflow_protects_pending_results_and_closes_once(
         assert connection._installation_close_task is task
         assert socket.close_calls == [(1013, b"control backlog; reconnect and resync")]
         socket.release_first_write.set()
-        await asyncio.wait_for(sender, timeout=1)
+        await asyncio.wait_for(sender, timeout=WAIT_LIMIT)
         assert socket.started == ([first] if held_write else [])
         assert socket.completed == socket.started
         socket.release_close.set()
-        await asyncio.wait_for(task, timeout=1)
+        await asyncio.wait_for(task, timeout=WAIT_LIMIT)
         assert task.done() and not task.cancelled() and task.exception() is None
         assert socket.closed and connection._closed
         assert connection._control_queue.full()
@@ -999,7 +1009,7 @@ async def test_pending_results_keep_fifo_before_capacity() -> None:
     connection.send(first)
     sender = connection._sender_task = asyncio.create_task(connection._sender())
     try:
-        await asyncio.wait_for(socket.first_write_started.wait(), timeout=1)
+        await asyncio.wait_for(socket.first_write_started.wait(), timeout=WAIT_LIMIT)
         connection.get_event_capabilities_handler({"id": 10})
         connection.subscribe_event_handler(
             {"id": 11, "event_type": "never_fires", "ack": True}
@@ -1058,7 +1068,7 @@ async def test_revoked_second_preview_never_starts_after_held_first_write(
     await asyncio.sleep(0)
     sender = asyncio.create_task(connection._sender())
     try:
-        await asyncio.wait_for(socket.first_write_started.wait(), timeout=5)
+        await asyncio.wait_for(socket.first_write_started.wait(), timeout=WAIT_LIMIT)
         assert socket.started == [
             {
                 "id": 1,
