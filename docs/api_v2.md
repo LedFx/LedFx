@@ -133,7 +133,7 @@ Playlists:
 | `POST /playlists` | Create a playlist (`{"name": "Evening", "items": [{"scene_id": "scn_5h2k9w7qxc", "duration_ms": 60000}]}`), or one of every scene (`{"name": "All", "every_scene": true}`) |
 | `PATCH /playlists/{playlist_id}` | Change only what you send; `items` is the whole list. A playlist that is playing goes on with the change at once |
 | `DELETE /playlists/{playlist_id}` | Delete a playlist, and stop it if it is playing; its scenes stay |
-| `POST /playlists/{playlist_id}/start` | Start a playlist. `{"mode": "shuffle"}` or a `timing` holds until it stops |
+| `POST /playlists/{playlist_id}/start` | Start a playlist. `{"mode": "shuffle"}` or a `timing` holds until it stops, or until that setting of the playlist is changed |
 | `GET /playlist-player` | What plays now: the playlist, the scenes in the order of this round, where it is and the time left |
 | `PATCH /playlist-player` | Pause, or go on: `{"paused": true}` |
 | `POST /playlist-player/stop`, `…/next`, `…/prev` | Stop, or go to the next or the previous scene |

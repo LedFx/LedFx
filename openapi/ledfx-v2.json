@@ -42593,7 +42593,7 @@
     },
     "/api/v2/playlists/{playlist_id}/start": {
       "post": {
-        "description": "It takes the place of the one that plays. A mode or timing in the body holds\nuntil it stops, and is not saved. With no scene to play it is a 409.",
+        "description": "It takes the place of the one that plays. A mode or timing in the body is not\nsaved. It holds until the playlist stops, or until that setting of the\nplaylist is changed. With no scene to play it is a 409.",
         "operationId": "start_playlist",
         "parameters": [
           {

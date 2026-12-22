@@ -43,8 +43,9 @@ async def start_playlist(
 ) -> PlaylistPlayer:
     """Start a playlist, from the beginning.
 
-    It takes the place of the one that plays. A mode or timing in the body holds
-    until it stops, and is not saved. With no scene to play it is a 409.
+    It takes the place of the one that plays. A mode or timing in the body is not
+    saved. It holds until the playlist stops, or until that setting of the
+    playlist is changed. With no scene to play it is a 409.
     """
     await ledfx.playlists.start_or_raise(
         playlist_id,
