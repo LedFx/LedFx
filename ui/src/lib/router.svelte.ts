@@ -124,11 +124,13 @@ class Router {
 	}
 
 	#arrive(): void {
-		// An entry without a place is new: it comes after the one we were on.
-		const place: number = history.state?.place ?? this.#place + 1;
+		const isSame = location.hash === this.#hash;
+		// An entry without a place is new, and comes after the one we were on. Or it is that one: a link
+		// to the page it is on takes the place away, in Firefox without telling.
+		const place: number = history.state?.place ?? this.#place + (isSame ? 0 : 1);
 		history.replaceState({ place }, '');
 		const step = place - this.#place;
-		if (location.hash === this.#hash) {
+		if (isSame) {
 			// The same page, as after a step was taken back.
 			this.#place = place;
 		} else if (!this.#allowed && step && hasUnsaved()) {

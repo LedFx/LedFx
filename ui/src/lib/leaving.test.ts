@@ -44,6 +44,25 @@ test('a step away from unsaved changes waits, and a refused one leaves the histo
 	forget();
 });
 
+test('a link to the page one is on changes nothing about the way back', async () => {
+	goTo({ name: 'devices' });
+	await shows('devices');
+	goTo({ name: 'settings' });
+	await shows('settings');
+	const forget = watchUnsaved(() => true);
+	history.replaceState(null, ''); // what such a link does in Firefox, and no event comes
+
+	for (const answer of [router.stay, router.leave]) {
+		history.back();
+		await asks();
+		expect(router.leaving).toBe(-1);
+		await at('#/settings');
+		answer.call(router);
+	}
+	await shows('devices');
+	forget();
+});
+
 test('a link asks, and a page that the app leaves by itself does not', async () => {
 	goTo({ name: 'devices' });
 	await shows('devices');

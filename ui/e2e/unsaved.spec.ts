@@ -52,6 +52,26 @@ test('asks before a link, Back or a reload loses what is typed', async ({ page, 
 	expect((await read(request, '/api/v2/devices'))[0].config.name).toBe('Shelf strip');
 });
 
+// In Firefox such a link takes away what the page keeps in the history.
+test('the menu’s link to the page one is on leaves the way back as it was', async ({ page }) => {
+	const menu = page.getByRole('navigation', { name: 'Main' });
+	const title = (name: string) => page.getByRole('heading', { name, level: 1 });
+	await page.goto('/#/devices');
+	for (const name of ['Scenes', 'Settings', 'Settings']) {
+		await menu.getByRole('link', { name }).click();
+		await expect(title(name)).toBeVisible();
+	}
+	const form = page.getByRole('form', { name: 'LedFx settings' });
+	await form.getByRole('button', { name: 'Advanced' }).click();
+	await form.getByRole('switch', { name: 'One transition for all lights' }).click();
+	for (const answer of ['Stay', 'Leave']) {
+		await page.goBack();
+		await question(page).getByRole('button', { name: answer }).click();
+	}
+	await expect(title('Scenes')).toBeVisible();
+	await expect(page).toHaveURL(/#\/scenes$/);
+});
+
 test('a new device counts once something is typed, and saving it asks nothing', async ({
 	page,
 	request
