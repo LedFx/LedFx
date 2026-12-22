@@ -50,7 +50,11 @@ from ledfx.silence_scene import (
 from ledfx.silence_scene import (
     _invalidate as invalidate,
 )
+from ledfx.silence_scene import (
+    _read_off_because as read_off_because,
+)
 from ledfx.temporary_effects import PreviousEffect
+from ledfx.virtuals import OffBecause
 from tests.test_scenes_api_integration import V1_DELETE_ROUTES, delete_scene_through_v1
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.palette import gradient_id, saved_gradients
@@ -149,7 +153,12 @@ class _VirtualManager:
     def check_and_deactivate_devices(self) -> None:
         pass
 
-    def set_runtime_active(self, virtual_id: str, active: bool) -> None:
+    def lasting_off_because(self, _virtual_id: str) -> None:
+        return None
+
+    def set_runtime_active(
+        self, virtual_id: str, active: bool, *, off_because: OffBecause | None = None
+    ) -> None:
         self._virtuals[virtual_id].active = active
 
     def bring_back_effect(
@@ -517,6 +526,7 @@ async def test_of_two_that_share_pixels_the_same_one_runs_after_the_silence(
     assert (ran.active_effect.type, ran.active) == ("rainbow", True)
     waited = ledfx.virtuals.get_or_raise(VirtualIdStr(waiting))
     assert (waited.active_effect.type, waited.active) == ("gradient", False)
+    assert waited.off_because == OffBecause(waiting, running, "same_leds")
     controller.stop_monitoring()
 
 
@@ -1267,6 +1277,41 @@ async def test_startup_recovery_clears_snapshot_after_restore(
     assert await controller.recover_startup() is StartupRecoveryOutcome.RECOVERED
     assert controller.state == "normal"
     assert not journal_path.exists()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("off_because", "is_read"),
+    [
+        (None, False),
+        ({"by_virtual_id": "mirror", "reason": "same_leds"}, True),
+        ({"by_virtual_id": "mirror", "reason": "same_leds", "since": 1}, True),
+        ({"by_virtual_id": "mirror", "reason": "no idea"}, False),
+        ({"by_virtual_id": "mirror"}, False),
+        ("mirror", False),
+    ],
+)
+async def test_a_journal_counts_whatever_it_says_of_why_a_light_was_off(
+    controller_core: tuple[SimpleNamespace, Path], off_because: object, is_read: bool
+) -> None:
+    """The reason is only shown: without it, the lights still come back."""
+    core, _ = controller_core
+    controller = SilenceSceneController(cast(LedFxCore, core))
+    virtual = {
+        "active": False,
+        "effect_type": None,
+        "effect_config": None,
+        "off_because": off_because,
+    }
+    snapshot = {
+        "version": 1,
+        "phase": "active",
+        "virtuals": {"bird": virtual},
+        "playlist": {"active": False},
+    }
+    assert controller._valid_snapshot(snapshot)
+    expected = OffBecause("bird", "mirror", "same_leds") if is_read else None
+    assert read_off_because("bird", off_because) == expected
 
 
 @pytest.mark.asyncio

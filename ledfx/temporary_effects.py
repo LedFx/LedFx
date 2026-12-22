@@ -26,7 +26,7 @@ from ledfx.loop_thread import assert_loop_thread
 if TYPE_CHECKING:
     from ledfx.effect_builder.saved_type import EffectChange
     from ledfx.events import Events
-    from ledfx.virtuals import Virtual, VirtualManager
+    from ledfx.virtuals import OffBecause, Virtual, VirtualManager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,6 +65,8 @@ class TemporaryEffect:
     # Whether the virtual runs or is paused once it ends: its state when
     # the first temporary effect started, or a pause change since.
     resume_active: bool
+    # For which other virtual it was off before, if it was.
+    off_because: OffBecause | None = None
     end_timer: asyncio.TimerHandle | None = None
 
 
@@ -119,6 +121,14 @@ class TemporaryEffects:
             self._virtuals.running_in_the_way_of(virtual)
         )
 
+    def lasting_in_the_way_of(self, virtual: Virtual) -> Virtual | None:
+        """One that has virtual's pixels for good, if any does. Loop only."""
+        assert_loop_thread(self._loop)
+        in_the_way = self._virtuals.running_in_the_way_of(virtual)
+        return next(
+            (other for other in in_the_way if not self._only_temporary([other])), None
+        )
+
     # ---- changes -------------------------------------------------------
 
     def start(
@@ -129,14 +139,15 @@ class TemporaryEffects:
         previous: PreviousEffect | None,
         resume_active: bool,
         displaced: Iterable[Virtual],
+        off_because: OffBecause | None = None,
     ) -> None:
         """effect has just replaced what ran on virtual: run it as a
         temporary effect, ending after seconds. previous is the effect it
         replaced (see effect_to_bring_back), resume_active whether the
-        virtual ran before, or was only displaced (is_displaced), and
-        displaced the virtuals paused to get their pixels; its end brings
-        all of it back. A renewal, while another temporary effect runs,
-        keeps what the first one brings back.
+        virtual ran before, or was only displaced (is_displaced), off_because
+        for which other one it was off, and displaced the virtuals paused to
+        get their pixels; its end brings all of it back. A renewal, while
+        another temporary effect runs, keeps what the first one brings back.
 
         Loop only."""
         assert_loop_thread(self._loop)
@@ -144,12 +155,14 @@ class TemporaryEffects:
         if running is not None:
             previous = running.previous
             resume_active = running.resume_active
+            off_because = running.off_because
             self._forget(running)
         temporary = TemporaryEffect(
             virtual=virtual,
             effect=effect,
             previous=previous,
             resume_active=resume_active,
+            off_because=off_because,
         )
         temporary.end_timer = self._loop.call_later(
             seconds, self._time_is_up, temporary
@@ -240,11 +253,13 @@ class TemporaryEffects:
 
     def set_resume_active(self, virtual: Virtual, active: bool) -> None:
         """virtual was paused or resumed while its temporary effect runs:
-        it ends in that state. Does nothing when none runs. Loop only."""
+        it ends in that state, and not for another virtual. Does nothing when
+        none runs. Loop only."""
         assert_loop_thread(self._loop)
         running = self._running_on(virtual)
         if running is not None:
             running.resume_active = active
+            running.off_because = None
 
     def end(self, virtual: Virtual) -> None:
         """End virtual's temporary effect now, if one runs: the effect it
@@ -293,7 +308,10 @@ class TemporaryEffects:
             self.no_longer_displaced(temporary.virtual)
         with self._virtuals.turning_devices_off_afterwards():
             self._virtuals.restore_after_temporary(
-                temporary.virtual, temporary.previous, temporary.resume_active
+                temporary.virtual,
+                temporary.previous,
+                temporary.resume_active,
+                temporary.off_because,
             )
             self.put_back_displaced_by(temporary.virtual)
 
@@ -306,6 +324,8 @@ class TemporaryEffects:
             self._virtuals.run_again(displaced)
         elif self._only_temporary(in_the_way):
             self.add_displaced(in_the_way[0], [displaced])
+        else:
+            self._virtuals.stays_off(displaced)
 
     def _only_temporary(self, virtuals: Iterable[Virtual]) -> bool:
         """Whether each of them, all running, does so for a temporary effect or
