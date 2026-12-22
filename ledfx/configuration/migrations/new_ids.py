@@ -483,11 +483,12 @@ class _References:
                 thing = _thing(
                     "user_preset", self._new.user_presets[effect_type], preset_id
                 )
-                thing["effect_type"] = id_in_path(effect_type)
+                shown_type = id_in_path(effect_type)
+                thing["effect_type"] = shown_type
                 place = _Place(
-                    f"user_presets.{id_in_path(effect_type)}"
-                    f".{id_in_path(preset_id)}.config",
-                    thing,
+                    f"user_presets.{shown_type}.{id_in_path(preset_id)}.config",
+                    # Without its effect type, the preset can't be found.
+                    thing if shown_type == effect_type else None,
                 )
                 self._effect_settings(preset.get("config"), place)
 

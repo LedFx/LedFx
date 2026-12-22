@@ -9,6 +9,7 @@ import threading
 from collections.abc import Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from enum import Enum, auto
 from functools import cached_property
 from typing import TYPE_CHECKING, NamedTuple, Protocol
 
@@ -28,7 +29,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-_Source = tuple[bool, str]  # is it a device, and its id
+_Source = tuple["PreviewKind", str]  # what it is, and its id
 _Frame = tuple[NDArray[np.generic], int]  # pixels and rows, as submitted
 
 
@@ -36,11 +37,20 @@ MAX_FPS = 120  # the most frames a second of a preview
 MAX_SIDE = 65535  # the most rows or columns a preview frame has
 
 
+class PreviewKind(Enum):
+    """What a preview shows."""
+
+    VIRTUAL = auto()
+    DEVICE = auto()  # the frames that it sent
+    DRAFT = auto()  # an effect that is being made, before it is on a light
+
+
 @dataclass(frozen=True)
 class PreviewStream:
-    """The frames of a virtual, or those a device sent, at one size and rate."""
+    """The frames of a virtual or a draft, or those a device sent, at one size
+    and rate."""
 
-    is_device: bool
+    kind: PreviewKind
     source_id: str
     max_pixels: int | None  # None for as many as the light has
     fps: int  # at most: see PreviewSampler.fps_of()
@@ -51,7 +61,7 @@ class _EventStream:
     """The ``visualisation_update`` events of one source, at the size and rate
     of the visualisation_* settings."""
 
-    is_device: bool
+    kind: PreviewKind
     source_id: str
 
 
@@ -85,8 +95,8 @@ class PreviewSampler:
     """Turn producer frames into previews: ``visualisation_update`` events, and
     the frames of each PreviewStream that is watched.
 
-    Producers ask ``wants_virtual`` or ``wants_device`` before copying a
-    frame and hand the copy to ``submit`` from any thread. Only the newest
+    Producers ask ``wants_virtual``, ``wants_device`` or ``wants_draft``
+    before copying a frame and hand the copy to ``submit`` from any thread. Only the newest
     frame per stream is kept. One tick of the loop takes the due frames, each
     stream at its own rate, reading the preview config live. Timer handles are
     created only on the loop.
@@ -122,7 +132,7 @@ class PreviewSampler:
         """Call on_frame, on the loop, with the frames of stream until the
         returned function is called. A light that is deleted and made again
         is still watched."""
-        source = (stream.is_device, stream.source_id)
+        source = (stream.kind, stream.source_id)
 
         def deliver(frame: PreviewFrame) -> None:  # one of its own for each watch()
             on_frame(frame)
@@ -152,11 +162,22 @@ class PreviewSampler:
 
     def wants_virtual(self, virtual_id: str) -> bool:
         """Whether a preview could want this virtual's frames."""
-        return self._wants((False, virtual_id))
+        return self._wants((PreviewKind.VIRTUAL, virtual_id))
 
     def wants_device(self, device_id: str) -> bool:
         """Whether a preview could want the frames this device sends."""
-        return self._wants((True, device_id))
+        return self._wants((PreviewKind.DEVICE, device_id))
+
+    def wants_draft(self, draft_id: str) -> bool:
+        """Whether anyone watches this draft."""
+        return self._wants((PreviewKind.DRAFT, draft_id))
+
+    def fps_wanted(self, kind: PreviewKind, source_id: str) -> int | None:
+        """The most frames a second that any PreviewStream of this source gets,
+        so that a draft is not drawn more often. None when nobody watches."""
+        with self._lock:
+            streams = [*self._watched.get((kind, source_id), ())]
+        return max((self.fps_of(stream) for stream in streams), default=None)
 
     def _wants(self, source: _Source) -> bool:
         return not self._closed and (
@@ -165,16 +186,23 @@ class PreviewSampler:
 
     def _wants_events(self, source: _Source) -> bool:
         """Whether a ``visualisation_update`` subscriber could match this source."""
-        is_device, source_id = source
+        kind, source_id = source
+        if kind is PreviewKind.DRAFT:  # the event can only name a virtual or a device
+            return False
         return self._ledfx.events.may_have_listeners(
-            Event.VISUALISATION_UPDATE, {"is_device": is_device, "vis_id": source_id}
+            Event.VISUALISATION_UPDATE,
+            {"is_device": kind is PreviewKind.DEVICE, "vis_id": source_id},
         )
 
     def submit(
-        self, is_device: bool, source_id: str, pixels: NDArray[np.generic], rows: int
+        self,
+        kind: PreviewKind,
+        source_id: str,
+        pixels: NDArray[np.generic],
+        rows: int,
     ) -> None:
         """Keep ``pixels`` (a private copy the caller gives up) as the newest frame."""
-        source = (is_device, source_id)
+        source = (kind, source_id)
         frame = (pixels, rows)
         wants_events = self._wants_events(source)
         with self._lock:
@@ -182,7 +210,7 @@ class PreviewSampler:
                 return
             streams: list[_Stream] = [*self._watched.get(source, ())]
             if wants_events:
-                streams.append(_EventStream(is_device, source_id))
+                streams.append(_EventStream(kind, source_id))
             wake = False
             for stream in streams:
                 self._pending[stream] = frame
@@ -201,15 +229,20 @@ class PreviewSampler:
         none. Safe from a render thread, as own_virtual is."""
         own_virtual = self._ledfx.virtuals.own_virtual(device_id)
         rows = own_virtual.rows if own_virtual is not None else 1
-        self.submit(True, device_id, pixels, rows)
+        self.submit(PreviewKind.DEVICE, device_id, pixels, rows)
 
-    def forget(self, is_device: bool, source_id: str) -> None:
-        """Drop a deleted source's pending frames and schedule."""
-        source = (is_device, source_id)
+    def forget(self, kind: PreviewKind, source_id: str) -> None:
+        """Drop a deleted source's pending frames and schedule.
+
+        A virtual or device can come back with its id, so its watchers stay. A
+        draft never does: they go, and a frame that comes late goes nowhere."""
+        source = (kind, source_id)
         with self._lock:
             for stream in (*self._watched.get(source, ()), _EventStream(*source)):
                 self._pending.pop(stream, None)
                 self._due.pop(stream, None)
+            if kind is PreviewKind.DRAFT:
+                self._watched.pop(source, None)
 
     def close(self) -> None:
         with self._lock:
@@ -252,7 +285,7 @@ class PreviewSampler:
                 self._send_event(stream, frame, now)
             else:
                 # They all wait for the newest frame of the source.
-                source = (stream.is_device, stream.source_id)
+                source = (stream.kind, stream.source_id)
                 due_streams.setdefault(source, (frame, []))[1].append(stream)
         for source, (frame, streams) in due_streams.items():
             self._in_the_making.add(source)
@@ -261,7 +294,7 @@ class PreviewSampler:
             )
 
     def _is_in_the_making(self, stream: _Stream) -> bool:
-        source = (stream.is_device, stream.source_id)
+        source = (stream.kind, stream.source_id)
         return isinstance(stream, PreviewStream) and source in self._in_the_making
 
     def _interval(self, stream: _Stream) -> float:
@@ -270,7 +303,7 @@ class PreviewSampler:
         return 1 / self._ledfx.config.visualisation_fps
 
     def _send_event(self, stream: _EventStream, frame: _Frame, now: float) -> None:
-        source = (stream.is_device, stream.source_id)
+        source = (stream.kind, stream.source_id)
         if self._closed or not self._wants_events(source):
             return
         try:
@@ -351,7 +384,11 @@ class PreviewSampler:
         )
 
     def _encode(
-        self, is_device: bool, source_id: str, pixels: NDArray[np.generic], rows: int
+        self,
+        kind: PreviewKind,
+        source_id: str,
+        pixels: NDArray[np.generic],
+        rows: int,
     ) -> VisualisationUpdateEvent:
         config = self._ledfx.config
         pixels_len = len(pixels)
@@ -376,6 +413,7 @@ class PreviewSampler:
         else:
             encoded = colours.T.tolist()
 
+        is_device = kind is PreviewKind.DEVICE
         return VisualisationUpdateEvent(is_device, source_id, encoded, shape, rgb)
 
 

@@ -466,9 +466,8 @@ class AudioInputSource:
         across core.py and audio.py.
 
         Returns whether the stream may open again: not when the device to
-        recover is unknown, or is a Sendspin server no longer listed. Run
-        it in turn with the other stream changes
-        (handle_device_list_change_in_turn).
+        recover is a network server no longer listed. Run it in turn with
+        the other stream changes (handle_device_list_change_in_turn).
         """
         chosen_before = self._find_chosen(self._config.audio_device_name)
         # Stop any active stream and refresh the device list
@@ -482,10 +481,11 @@ class AudioInputSource:
         preferred_name = self._config.audio_device_name or last_device_name
 
         if not preferred_name:
-            _LOGGER.warning(
-                "Cannot recover audio stream: previous device name not tracked"
-            )
-            return False
+            # None was chosen, and none has been open: LedFx had no input until
+            # now, say. An open takes the default one: an index without a name
+            # may belong to another input by now.
+            self._update_device_config(None)
+            return True
 
         _LOGGER.info(
             "Attempting to recover audio device '%s' (was at index %s)",
@@ -1975,6 +1975,23 @@ class AudioInputSource:
 AUBIO_DEFAULT_TEMPO_PRIOR_BPM = 120.0
 TEMPO_RANGE_BPM: dict[str, float] = {"slow": 90.0, "house": 128.0, "fast": 170.0}
 
+# Song sections, as aubio.sections reports them (SongSection.section).
+SECTION_OTHER, SECTION_BUILDUP, SECTION_DROP, SECTION_BREAKDOWN = 0, 1, 2, 3
+# aubio.sections' model is trained on 1024-point windows: built with LedFx's
+# fft_size (4096) instead, it misses breakdowns and drops it finds at 1024.
+# Its window stays 1024 whatever fft_size is; hop and rate are the analysis's.
+SECTIONS_WIN = 1024
+
+
+@dataclass(frozen=True)
+class SongSection:
+    """One audio block's reading of aubio-ledfx's section tracker."""
+
+    section: int  # SECTION_OTHER, SECTION_BUILDUP, SECTION_DROP or SECTION_BREAKDOWN
+    intensity: float  # 0 (breakdown) to 1 (drop)
+    riser: float  # 0 to 1: rises over the beats before an expected drop
+    drop_start: bool  # a drop starts on this block
+
 
 @cache
 def tempo_methods() -> list[str]:
@@ -2214,6 +2231,7 @@ class AudioAnalysisSource(AudioInputSource):
             self.bar_oscillator,
             self._volume_beat_tick,
             self.freq_power,
+            self._sections_tick,
             self._drums_frame,
         )
 
@@ -2283,6 +2301,10 @@ class AudioAnalysisSource(AudioInputSource):
         self._pitch_demand = Demand()
         self._volume_beat_demand = Demand()
         self._freq_power_demand = Demand()
+        # aubio's song-section tracker: built on the first read of sections()
+        # (with this analysis's window and hop), and only fed while read.
+        self._sections_demand = Demand()
+        self._sections: aubio.sections | None = None
 
         # freq power
         self.freq_power_raw = np.zeros(len(self.freq_max_mels))
@@ -2395,8 +2417,62 @@ class AudioAnalysisSource(AudioInputSource):
         self.volume_beat_now.cache_clear()
         self._volume_beat_compute.cache_clear()
         self.bar_oscillator.cache_clear()
+        self.block_time.cache_clear()
+        self.sections.cache_clear()
+        self._sections_compute.cache_clear()
         self.lows_clock.cache_clear()
         self.slow_lows_clock.cache_clear()
+
+    def _sections_tick(self) -> None:
+        """Keep aubio's section tracker fed while something reads sections()."""
+        if self._sections_demand.next_block():
+            self._sections_compute()
+
+    @cache  # noqa: B019
+    def _sections_compute(self) -> "SongSection | None":
+        finder = self._sections
+        if finder is None:
+            return None
+        self.bpm_beat_now()  # the tracker has run on this block: sections reads its beats
+        try:
+            finder(self.audio_sample(raw=True), self._tempo)
+        except (ValueError, TypeError) as e:
+            _LOGGER.warning("%s", e)
+            return None
+        drop_start = getattr(
+            finder, "get_drop_start", None
+        )  # not in every aubio-ledfx build
+        return SongSection(
+            section=int(finder.get_section()),
+            intensity=float(finder.get_intensity()),
+            riser=float(finder.get_riser()),
+            drop_start=bool(drop_start()) if drop_start is not None else False,
+        )
+
+    @cache  # noqa: B019
+    def block_time(self) -> float:
+        """When this block of audio came, on the clock Effect.now reads
+        (timeit.default_timer), as the lows clock hears it: an effect that times
+        what it hears by this and draws by Effect.now has one timeline."""
+        return timeit.default_timer()
+
+    @cache  # noqa: B019
+    def sections(self) -> "SongSection | None":
+        """Where the song is, from aubio-ledfx's section tracker (aubio.sections):
+        the section, its intensity, the riser before an expected drop, and
+        whether a drop starts on this block. None when the installed
+        aubio-ledfx has no section tracker, or when a block is longer than the
+        tracker's window, which it does not take (an audio sample_rate under
+        30). The tracker reads the beat tracker's beats; it is built on the
+        first read and only fed while something reads it."""
+        if self._sections is None:
+            make = getattr(aubio, "sections", None)
+            hop = MIC_RATE // self._config.sample_rate
+            if make is None or hop > SECTIONS_WIN:
+                return None
+            self._sections = make(SECTIONS_WIN, hop, MIC_RATE)
+        self._sections_demand.read()
+        return self._sections_compute()
 
     def _pitch_tick(self):
         """Keep aubio's pitch detector fed while something reads pitch()."""

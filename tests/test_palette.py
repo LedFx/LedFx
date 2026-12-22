@@ -180,7 +180,7 @@ def test_every_change_is_saved_and_announced_once(
 def test_an_entry_that_is_used_stays(ledfx: MagicMock) -> None:
     colors = with_colors(ledfx, {"mine": "#010203"})
     settings: dict[str, object] = {"color": MINE}
-    ledfx.scenes.using.return_value = ["Evening"]
+    ledfx.scenes.using.return_value = {"evening": "Evening"}
     ledfx.config.user_presets["singleColor"] = {
         "p": Preset(name="Calm", config=settings)
     }

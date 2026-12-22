@@ -1434,7 +1434,7 @@ async def test_a_light_whose_stored_effect_uses_a_gradient_is_counted_during_the
     assert controller.state == "silence_active"
     assert matrix.active_effect.type == "rainbow"
 
-    assert ledfx.virtuals.using(gradient_id(0)) == [matrix.name]
+    assert ledfx.virtuals.using(gradient_id(0)) == {matrix.id: matrix.name}
     controller.stop_monitoring()
 
 

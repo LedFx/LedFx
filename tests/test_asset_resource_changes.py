@@ -38,8 +38,8 @@ async def test_an_image_saved_or_replaced_changed(
 ) -> None:
     """Under the path the list gives it, however it was written."""
     assets = Assets(ledfx)
-    assert (await assets.save(path, png))[0]
-    assert (await assets.save(path, png, allow_overwrite=True))[0]
+    for _ in range(2):
+        assert (await assets.save(path, png))[0]
     [listed] = list_assets(ledfx.config_dir)
     assert resource_changes(ledfx) == [("asset", listed["path"], "changed")] * 2
 

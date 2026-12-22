@@ -6,8 +6,15 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.color import LEDFX_COLOR_IDS, LEDFX_COLORS, LEDFX_GRADIENTS
+from ledfx.color import (
+    LEDFX_COLOR_IDS,
+    LEDFX_COLORS,
+    LEDFX_GRADIENT_IDS,
+    LEDFX_GRADIENTS,
+)
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.models import Preset, Scene
+from ledfx.scenes import SceneManager
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_utilities.palette import color_id, saved_colors, saved_gradients
 from tests.test_utilities.virtuals_core import cfg, enter_safe_mode, running_core
@@ -176,6 +183,73 @@ async def test_an_entry_in_use(v2_client: Client) -> None:
     assert problem["detail"] == 'The gradient "Dawn" is used by virtual "dj bird"'
     await v2_client.patch(f"{GRADIENTS}/{dawn}", json={"value": DUSK})
     assert bird.active_effect.config.gradient == DUSK
+
+
+async def test_what_uses_an_entry(v2_client: Client) -> None:
+    core = core_of(v2_client)
+    core.scenes = SceneManager(core)
+    core.config.user_gradients.update(saved_gradients({"Dawn": DAWN, "Dusk": DUSK}))
+    dawn, dusk = core.config.user_gradients
+    linked = {"gradient": dawn}
+    for scene_id, gradient in (("evening", dawn), ("copied", DAWN), ("night", dusk)):
+        effect = {"type": "gradient", "config": {"gradient": gradient}}
+        core.config.scenes[scene_id] = Scene.model_validate(
+            {"name": f"The {scene_id}", "virtuals": {"dj bird": effect}}
+        )
+    # Two types can each have a preset with the same id.
+    core.config.user_presets.update(
+        {
+            "gradient": {
+                "soft": Preset(name="Soft", config=linked),
+                "copied": Preset(name="Copied", config={"gradient": DAWN}),
+            },
+            "melt": {"soft": Preset(name="Soft too", config=linked)},
+        }
+    )
+    core.virtuals.set_effect(VirtualIdStr("mirror"), "gradient", cfg(linked))
+    shown = {
+        path: await (await v2_client.get(f"{path}/usage")).json()
+        for path in (f"{GRADIENTS}/{dawn}", f"{COLORS}/{RED}")
+    }
+    assert shown == {
+        f"{GRADIENTS}/{dawn}": {
+            "virtual_ids": ["mirror"],
+            "scene_ids": ["evening"],
+            "presets": [
+                {"effect_type": "gradient", "preset_id": "soft"},
+                {"effect_type": "melt", "preset_id": "soft"},
+            ],
+            "definition_ids": [],
+        },
+        # A built-in that nothing uses.
+        f"{COLORS}/{RED}": {
+            "virtual_ids": [],
+            "scene_ids": [],
+            "presets": [],
+            "definition_ids": [],
+        },
+    }
+    problem = await expect_problem(
+        await v2_client.delete(f"{GRADIENTS}/{dawn}"), 409, "conflict"
+    )
+    assert problem["detail"] == (
+        'The gradient "Dawn" is used by virtual "Mirror", scene "The evening", '
+        'preset "Soft", preset "Soft too"'
+    )
+
+
+async def test_a_built_in_has_users_too(v2_client: Client) -> None:
+    rainbow = LEDFX_GRADIENT_IDS["Rainbow"]
+    core_of(v2_client).virtuals.set_effect(
+        VirtualIdStr("dj bird"), "gradient", cfg({"gradient": rainbow})
+    )
+    usage = await (await v2_client.get(f"{GRADIENTS}/{rainbow}/usage")).json()
+    assert usage["virtual_ids"] == ["dj bird"]
+
+
+@pytest.mark.parametrize("path", [COLORS, GRADIENTS])
+async def test_the_usage_of_nothing_is_not_found(v2_client: Client, path: str) -> None:
+    await expect_problem(await v2_client.get(f"{path}/gone/usage"), 404, "not-found")
 
 
 @KINDS

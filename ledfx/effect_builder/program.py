@@ -68,6 +68,8 @@ class Memory:
 
 @dataclass(frozen=True)
 class FollowingSetting:
+    # Its node and its name there.
+    place: tuple[str, str]
     setting: Follow
     response: Response
 
@@ -133,7 +135,9 @@ class Program:
                 images[node.id] = drawer.draw(node.params, moment, inputs)
             except Exception as error:
                 raise NodeFailed(node.id) from error
-        # Only now, so that after a failure another program can draw this frame.
+        # Only now, so that after a failure another program can draw this frame. A
+        # node that drew before the failure keeps its step of this one frame: to
+        # undo it would take a copy of every node in every frame.
         memory.seconds = seconds
         memory.hits_seen = signals.hits
         memory.levels = levels
@@ -157,16 +161,19 @@ class Program:
         return drawers
 
     def _levels_to_go_on(self, memory: Memory) -> Mapping[Response, FollowedLevel]:
-        """Each level as it was. One with new times goes on from another level of
-        the same source."""
+        """Each level as it was. If a setting has new times, its level goes on
+        from the one that the same setting had."""
         if memory.program is self:
             return memory.levels
-        of_source = {
-            response.source: level for response, level in memory.levels.items()
-        }
+        levels = dict(memory.levels)
+        before = memory.program.followed if memory.program else ()
+        responses_before = {followed.place: followed.response for followed in before}
+        for followed in self.followed:
+            old = responses_before.get(followed.place)
+            if old is not None and old.source == followed.response.source:
+                levels.setdefault(followed.response, memory.levels[old])
         return {
-            response: memory.levels.get(response)
-            or of_source.get(response.source, FollowedLevel())
+            response: levels.get(response, FollowedLevel())
             for response in self.responses
         }
 
@@ -236,9 +243,10 @@ def compile_program(
     followed: list[FollowingSetting] = []
     formulas: list[FormulaSetting] = []
     for node in nodes:
-        for number, setting in _numbers(node.params):
+        for name, number, setting in _numbers(node.params):
             if isinstance(setting, Follow):
-                followed.append(FollowingSetting(setting, Response.of(setting)))
+                place = (node.id, name)
+                followed.append(FollowingSetting(place, setting, Response.of(setting)))
             elif isinstance(setting, ByFormula):
                 formulas.append(FormulaSetting(setting, number.lowest, number.highest))
     names = {name for by_formula in formulas for name in by_formula.formula.names}
@@ -279,12 +287,12 @@ def _without_what_is_hidden(node: Node) -> Node:
     return replace(node, params=LayerParams(hidden=True), inputs=below)
 
 
-def _numbers(params: Params) -> Iterator[tuple[Number, object]]:
-    """Each number of params, with its setting."""
+def _numbers(params: Params) -> Iterator[tuple[str, Number, object]]:
+    """Each number of params: its name, what it can be, and its setting."""
     for name, model_field in type(params).model_fields.items():
         number = number_of(model_field)
         if number is not None:
-            yield number, getattr(params, name)
+            yield name, number, getattr(params, name)
 
 
 def _hits_of(params: Params) -> set[SourceName]:

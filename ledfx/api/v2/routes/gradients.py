@@ -10,6 +10,7 @@ from ledfx.api.v2.models.palette import (
     GradientUpdate,
     StoredEntry,
 )
+from ledfx.api.v2.models.usage import Usage
 from ledfx.errors import ensure_writable
 
 router = Router(tag="palette")
@@ -72,3 +73,13 @@ async def delete_gradient(gradient_id: GradientIdParam, ledfx: LedFxDep) -> None
     """
     ensure_writable(ledfx)
     ledfx.palette.gradients.delete(gradient_id)
+
+
+@router.get("/gradients/{gradient_id}/usage")
+async def get_gradient_usage(gradient_id: GradientIdParam, ledfx: LedFxDep) -> Usage:
+    """Get what uses a gradient.
+
+    A new value changes all of it, and none of it lets the gradient be deleted. Only
+    what holds the gradient's id counts, not a setting with the same value.
+    """
+    return Usage.of(ledfx.palette.gradients.usage(gradient_id))

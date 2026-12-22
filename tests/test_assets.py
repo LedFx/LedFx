@@ -14,6 +14,7 @@ from PIL import Image
 
 from ledfx.assets import (
     DEFAULT_MAX_ASSET_SIZE_BYTES,
+    asset_files_lock,
     delete_asset,
     ensure_assets_directory,
     get_asset_path,
@@ -27,7 +28,7 @@ from ledfx.assets import (
     validate_asset_extension,
     validate_asset_size,
 )
-from ledfx.errors import Conflict, Invalid
+from ledfx.errors import Invalid
 
 
 @pytest.fixture
@@ -483,18 +484,110 @@ class TestSaveAsset:
         [listed] = list_assets(temp_config_dir)
         assert listed["path"] == stored.listed.path
 
-    def test_of_two_uploads_at_once_one_is_refused(
+    def test_two_uploads_at_once_are_both_kept(
         self, temp_config_dir: str, sample_png_data: bytes
     ) -> None:
         """Both found the place free."""
         first, second = (
             stage_asset(temp_config_dir, "led.png", sample_png_data) for _ in range(2)
         )
-        first.publish()
-        with pytest.raises(Conflict):
-            second.publish()
-        second.discard()
-        assert [asset["path"] for asset in list_assets(temp_config_dir)] == ["led.png"]
+        paths = [first.publish(), second.publish()]
+        assert [os.path.basename(path) for path in paths] == ["led.png", "led (2).png"]
+        listed = [asset["path"] for asset in list_assets(temp_config_dir)]
+        assert listed == ["led (2).png", "led.png"]
+
+    @pytest.mark.parametrize(
+        ("taken", "path", "stored_as"),
+        [
+            (["a.png"], "a.png", "a (2).png"),
+            (["a.png", "a (2).png"], "a.png", "a (3).png"),
+            (["a.png", "a (3).png"], "a.png", "a (2).png"),
+            # The same file on Windows and macOS
+            (["A.PNG", "a (2).Png"], "a.png", "a (3).png"),
+            (["b.png"], "a.png", "a.png"),
+            (["icons/a.png"], "a.png", "a.png"),
+            (["icons/a.png"], "./icons\\a.png ", "icons/a (2).png"),
+            ([".a.png"], ".a.png", ".a (2).png"),
+        ],
+    )
+    def test_a_picture_gets_a_name_that_is_free(
+        self,
+        temp_config_dir: str,
+        sample_png_data: bytes,
+        taken: list[str],
+        path: str,
+        stored_as: str,
+    ) -> None:
+        for other in taken:
+            store_asset(temp_config_dir, other, sample_png_data, allow_overwrite=True)
+        stored = store_asset(temp_config_dir, path, sample_png_data)
+        # Windows gives a taken name the capitals of the file that has it
+        assert stored.listed.path.casefold() == stored_as
+        assert stored.listed.path in [a["path"] for a in list_assets(temp_config_dir)]
+        assert os.path.samefile(
+            stored.path, os.path.join(get_assets_directory(temp_config_dir), stored_as)
+        )
+        assert len(list_assets(temp_config_dir)) == len(taken) + 1
+
+    def test_a_name_that_the_system_takes_for_another_is_not_free(
+        self,
+        temp_config_dir: str,
+        sample_png_data: bytes,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """As macOS does with the two ways to write "ä"."""
+
+        def is_led(path: str) -> bool:
+            return os.path.basename(path) == "led.png"
+
+        monkeypatch.setattr(os.path, "lexists", is_led)
+        stored = store_asset(temp_config_dir, "led.png", sample_png_data)
+        assert stored.listed.path == "led (2).png"
+
+    def test_a_free_name_stays_free_until_the_picture_has_it(
+        self,
+        temp_config_dir: str,
+        sample_png_data: bytes,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """No other upload can take it between the look and the rename."""
+        steps: list[tuple[str, bool]] = []
+        listdir, replace = os.listdir, os.replace
+
+        def look(folder: str) -> list[str]:
+            steps.append(("look", asset_files_lock.locked()))
+            return listdir(folder)
+
+        def rename(source: str, target: str) -> None:
+            steps.append(("rename", asset_files_lock.locked()))
+            replace(source, target)
+
+        staged = stage_asset(temp_config_dir, "led.png", sample_png_data)
+        monkeypatch.setattr(os, "listdir", look)
+        monkeypatch.setattr(os, "replace", rename)
+        staged.publish()
+        assert steps == [("look", True), ("rename", True)]
+
+    def test_a_folder_with_the_name_is_not_free_either(
+        self, temp_config_dir: str, sample_png_data: bytes
+    ) -> None:
+        os.makedirs(os.path.join(get_assets_directory(temp_config_dir), "led.png"))
+        stored = store_asset(temp_config_dir, "led.png", sample_png_data)
+        assert stored.listed.path == "led (2).png"
+
+    def test_a_name_beside_a_link_is_told_as_the_list_shows_it(
+        self, temp_config_dir: str, sample_png_data: bytes
+    ) -> None:
+        """The picture goes where the link leads."""
+        store_asset(temp_config_dir, "icons/led.png", sample_png_data)
+        link = os.path.join(get_assets_directory(temp_config_dir), "link.png")
+        try:
+            os.symlink(os.path.join("icons", "led.png"), link)
+        except OSError:
+            pytest.skip("no links here")
+        stored = store_asset(temp_config_dir, "link.png", sample_png_data)
+        assert stored.listed.path in [a["path"] for a in list_assets(temp_config_dir)]
+        assert os.path.islink(link)
 
     def test_save_valid_png(self, temp_config_dir, sample_png_data):
         """Test saving a valid PNG asset."""
@@ -554,19 +647,19 @@ class TestSaveAsset:
         assert os.path.exists(abs_path)
         assert os.path.exists(os.path.dirname(abs_path))
 
-    def test_save_overwrite_rejected_by_default(self, temp_config_dir, sample_png_data):
-        """Test that overwriting existing file is rejected by default."""
-        # Save once
-        success1, _, _ = save_asset(temp_config_dir, "icon.png", sample_png_data)
-        assert success1 is True
-
-        # Try to save again without allow_overwrite
-        success2, abs_path2, error2 = save_asset(
+    def test_save_replaces_nothing_by_default(
+        self, temp_config_dir: str, sample_png_data: bytes
+    ) -> None:
+        """Test that a picture with a taken name gets another."""
+        _, first, _ = save_asset(temp_config_dir, "icon.png", sample_png_data)
+        success, second, error = save_asset(
             temp_config_dir, "icon.png", sample_png_data
         )
-        assert success2 is False
-        assert abs_path2 is None
-        assert "already exists" in error2.lower()
+        assert (success, error) == (True, None)
+        assert first is not None
+        assert second is not None
+        assert os.path.basename(first) == "icon.png"
+        assert os.path.basename(second) == "icon (2).png"
 
     def test_save_overwrite_allowed(
         self, temp_config_dir, sample_png_data, sample_jpeg_data

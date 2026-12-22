@@ -15023,13 +15023,6 @@
       "severity": "error"
     },
     {
-      "column": 72,
-      "path": "tests/test_assets.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_save_overwrite_rejected_by_default` is missing an annotation for parameter `sample_png_data`",
-      "severity": "error"
-    },
-    {
       "column": 36,
       "path": "tests/test_assets.py",
       "name": "missing-attribute",

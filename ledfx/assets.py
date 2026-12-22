@@ -19,6 +19,7 @@ import contextlib
 import errno
 import functools
 import io
+import itertools
 import json
 import logging
 import mimetypes
@@ -37,7 +38,7 @@ from uuid import uuid4
 from PIL import Image, UnidentifiedImageError
 
 from ledfx.consts import LEDFX_ASSETS_PATH
-from ledfx.errors import Conflict, Invalid, LedFxError, NotFound
+from ledfx.errors import Invalid, LedFxError, NotFound
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.fsutil import fsync_directory
 from ledfx.loop_thread import assert_loop_thread
@@ -77,6 +78,10 @@ ASSET_METADATA_CACHE_FILE = ".asset_metadata_cache.json"
 # The private file an asset is written to before it gets its name
 STAGED_PREFIX = ".asset_"
 STAGED_SUFFIX = ".tmp"
+
+# Where LedFx keeps the cover of the track that plays, with the ending of its type
+NOW_PLAYING_FOLDER = "now_playing"
+NOW_PLAYING_COVER = "now_playing"
 
 # Files to ignore when listing assets
 IGNORED_FILES = {
@@ -438,20 +443,21 @@ class StagedAsset:
     relative_path: str
     allow_overwrite: bool = True
 
-    def publish(self) -> None:
-        """Put the asset in its place. Raises Conflict when another is there and
-        may not be replaced, and OSError."""
+    def publish(self) -> str:
+        """Put the asset in its place, or beside it when that is taken and may not
+        be replaced. Returns where it is. Raises OSError."""
         with asset_files_lock:
-            if not self.allow_overwrite and os.path.exists(self.path):
-                raise _already_exists(self.relative_path)
+            path = self.path if self.allow_overwrite else _free_path(self.path)
             # Windows says only "access denied" when it is asked to replace a
             # folder, as it does for a file that LedFx may not write.
-            if os.path.isdir(self.path):
+            if os.path.isdir(path):
                 raise IsADirectoryError(
                     errno.EISDIR, os.strerror(errno.EISDIR), self.relative_path
                 )
-            os.replace(self.private_path, self.path)
-        invalidate_thumbnails(self.relative_path)
+            os.replace(self.private_path, path)
+        if path == self.path:
+            invalidate_thumbnails(self.relative_path)
+        return path
 
     def discard(self) -> None:
         """Delete the private file, unless the asset was published."""
@@ -463,10 +469,20 @@ class StagedAsset:
             _LOGGER.warning("Failed to clean up %s: %s", self.private_path, exc)
 
 
-def _already_exists(relative_path: str) -> Conflict:
-    return Conflict(
-        f"File already exists: {relative_path}. Send overwrite=true to replace it"
-    )
+def _free_path(path: str) -> str:
+    """The path, or the first free one of "led (2).png", "led (3).png" and so on.
+    Names that differ in capitals alone are the same: they are on Windows and macOS,
+    where the folder may be copied to. Hold asset_files_lock."""
+    folder, name = os.path.split(path)
+    stem, extension = os.path.splitext(name)
+    taken = {other.casefold() for other in os.listdir(folder)}
+    for number in itertools.count(2):
+        # The system may see more names as the same, such as two ways to write "ä"
+        if name.casefold() not in taken and not os.path.lexists(path):
+            break
+        name = f"{stem} ({number}){extension}"
+        path = os.path.join(folder, name)
+    return path
 
 
 def thumbnail_key(src: str) -> str:
@@ -524,7 +540,6 @@ def stage_asset(
         Invalid: for a path outside the folder, a name that LedFx or Windows
             uses for something else, a type LedFx doesn't take, and data that is
             too large or no picture of that type
-        Conflict: when there is a picture and allow_overwrite is False
         OSError: when it can't be written
     """
     _check_new_name(relative_path)
@@ -539,8 +554,6 @@ def stage_asset(
     is_valid, error = validate_asset_extension(absolute_path)
     if not is_valid:
         raise Invalid(error or "Invalid file extension", loc=("body", "path"))
-    if not allow_overwrite and os.path.exists(absolute_path):
-        raise _already_exists(relative_path)
     is_valid, error = validate_asset_size(data, max_size)
     if not is_valid:
         raise Invalid(error or "File too large", loc=("body", "file"))
@@ -581,24 +594,29 @@ def store_asset(
     max_size: int = DEFAULT_MAX_ASSET_SIZE_BYTES,
     allow_overwrite: bool = False,
 ) -> StoredAsset:
-    """Store a picture in the user's asset folder. Nobody reads half a picture,
-    and the cached thumbnails of one that it replaces go. Raises as stage_asset()
-    and publish() do."""
+    """Store a picture in the user's asset folder. When its name is taken and
+    allow_overwrite is False, it gets another. Nobody reads half a picture, and the
+    cached thumbnails of one that it replaces go. Raises as stage_asset() and
+    publish() do."""
     try:
         staged = stage_asset(config_dir, relative_path, data, max_size, allow_overwrite)
         try:
             # Now, for another request may replace or delete it at once.
             listed = _describe_asset(staged.private_path, listed_path(relative_path))
-            staged.publish()
+            path = staged.publish()
         finally:
             staged.discard()
     except OSError as e:
         if e.errno not in _NO_FILE_NAME:
             raise
         raise Invalid(f"Write failed: {e.strerror}", loc=("body", "path")) from e
-    fsync_directory(os.path.dirname(staged.path))  # persist the rename itself
-    _LOGGER.info("Saved asset: %s (%s bytes)", relative_path, len(data))
-    return StoredAsset(staged.path, listed)
+    fsync_directory(os.path.dirname(path))  # persist the rename itself
+    if path != staged.path:
+        root = os.path.realpath(get_assets_directory(config_dir))
+        listed = listed._replace(path=listed_path(os.path.relpath(path, root)))
+        invalidate_thumbnails(listed.path)
+    _LOGGER.info("Saved asset: %s (%s bytes)", listed.path, len(data))
+    return StoredAsset(path, listed)
 
 
 def v1_text(error: LedFxError) -> str:
@@ -881,10 +899,20 @@ def _asset_folder(config_dir: str, source: AssetSource) -> _AssetFolder:
     return _AssetFolder(BUILTIN_ASSETS_DIRECTORY, os.path.join(config_dir, "cache"))
 
 
+def is_now_playing_cover(path: str) -> bool:
+    """Whether LedFx keeps the cover of the track that plays at this path in the
+    user's folder. Windows and macOS don't tell capitals apart."""
+    without_ending, _ = os.path.splitext(listed_path(path))
+    return without_ending.casefold() == f"{NOW_PLAYING_FOLDER}/{NOW_PLAYING_COVER}"
+
+
 def describe_assets(config_dir: str, source: AssetSource) -> list[ListedAsset]:
-    """The pictures of a source, sorted by path."""
+    """The pictures of a source, sorted by path. The cover of the track that plays
+    is not one of the user's."""
     described = []
     for abs_path, path in _picture_files(_asset_folder(config_dir, source).pictures):
+        if source == "user" and is_now_playing_cover(path):
+            continue
         try:
             with asset_files_lock:
                 described.append(_describe_asset(abs_path, path))
@@ -1005,16 +1033,11 @@ class Assets:
     def __init__(self, ledfx: "LedFxCore") -> None:
         self._ledfx = ledfx
 
-    async def save(
-        self, path: str, data: bytes, *, allow_overwrite: bool = False
-    ) -> tuple[bool, str | None, str | None]:
-        """save_asset() in LedFx's folder, off the loop."""
+    async def save(self, path: str, data: bytes) -> tuple[bool, str | None, str | None]:
+        """save_asset() in LedFx's folder, off the loop. As in v1, it replaces the
+        picture that has this path."""
         saved = await asyncio.to_thread(
-            save_asset,
-            self._ledfx.config_dir,
-            path,
-            data,
-            allow_overwrite=allow_overwrite,
+            save_asset, self._ledfx.config_dir, path, data, allow_overwrite=True
         )
         if saved[0]:
             self.say_changed(path)
@@ -1024,7 +1047,13 @@ class Assets:
         self, path: str, data: bytes, *, allow_overwrite: bool = False
     ) -> ListedAsset:
         """store_asset() in LedFx's folder, off the loop. Returns the picture as
-        the list shows it."""
+        the list shows it. Raises Invalid for the place of the cover of the track
+        that plays, too: LedFx replaces and deletes what is there."""
+        if is_now_playing_cover(path):
+            raise Invalid(
+                "This path is for the cover of the track that plays",
+                loc=("body", "path"),
+            )
         stored = await asyncio.to_thread(
             store_asset,
             self._ledfx.config_dir,
@@ -1032,7 +1061,7 @@ class Assets:
             data,
             allow_overwrite=allow_overwrite,
         )
-        self.say_changed(path)
+        self.say_changed(stored.listed.path)
         return stored.listed
 
     async def delete(self, path: str) -> tuple[bool, str | None]:

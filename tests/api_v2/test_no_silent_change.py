@@ -73,6 +73,7 @@ SHOWS: Mapping[str, Resource] = {
 # These show nothing that changes while LedFx runs.
 NEVER_CHANGES = frozenset(
     {
+        "/assets/accepted",
         "/schemas",
         "/schemas/{kind}",
         "/schemas/{kind}/{type}",
@@ -87,9 +88,11 @@ NEVER_CHANGES = frozenset(
 # These change without a notice of their own.
 NO_NOTICE = frozenset(
     {
+        "/colors/{color_id}/usage",  # it follows virtuals, scenes and presets
         "/config/export",  # it holds everything
         "/devices/{device_id}/removal",  # it follows the device and the virtuals
         "/effects/{effect_type}/presets/{preset_id}",  # the notice has the type
+        "/gradients/{gradient_id}/usage",  # it follows virtuals, scenes and presets
         "/image-cache",  # LedFx changes it whenever it shows a picture
         "/images/content",  # it follows the asset, or the web
         "/images/frames",  # the same
