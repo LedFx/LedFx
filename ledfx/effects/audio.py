@@ -108,6 +108,9 @@ SHUTDOWN_CLOSE_SECONDS = 15.0
 
 _Args = TypeVarTuple("_Args")
 
+# Told when something asked for is done: the error if it failed, else None.
+OnDone = Callable[[Exception | None], None]
+
 # Lost input audio is warned about at most once in this time.
 OVERFLOW_WARNING_SECONDS = 60.0
 
@@ -1541,14 +1544,23 @@ class AudioInputSource:
         been added."""
         self._change_stream(self._open_if_chosen, device_name)
 
+    def take_up(self, device_name: str) -> None:
+        """open_stream_on, also when the stream is on another input, which was
+        opened while this device was away."""
+        self._change_stream(self._take_up_if_chosen, device_name)
+
     def close_stream(self, device_name: str) -> None:
         """Close the stream if it is on this device, as a stream change."""
         self._change_stream(self._close_if_on, device_name)
 
-    def handle_device_list_change_in_turn(self) -> None:
+    def handle_device_list_change_in_turn(self, on_done: OnDone | None = None) -> None:
         """recover_device_after_list_change, as a stream change, then open the
-        stream if something wants it, whether or not it was open before."""
-        self._change_stream(self._recover_after_device_list_change)
+        stream if something wants it, whether or not it was open before. on_done
+        is called after that, on any thread, with the error if it failed."""
+        if on_done is None:
+            self._change_stream(self._recover_after_device_list_change)
+        else:
+            self._change_stream(self._recover_and_tell, on_done)
 
     def _change_stream(self, change: Callable[[*_Args], None], *args: *_Args) -> None:
         """Make change(*args), in turn with the other stream changes. Safe
@@ -1635,9 +1647,23 @@ class AudioInputSource:
         """A stream change: _open_if_wanted, if this device is the chosen
         input. A newer choice wins, also one still waiting its turn: the
         shared config has it already, and its own change opens its stream."""
-        chosen = self._ledfx.config.audio.audio_device_name
-        if self._config.audio_device_name == device_name == chosen:
+        if self._is_chosen(device_name):
             self._open_if_wanted()
+
+    def _take_up_if_chosen(self, device_name: str) -> None:
+        """A stream change: _open_if_chosen, and leave another input for it."""
+        if not self._is_chosen(device_name):
+            return
+        if self.stream_active() and self.active_device_name() != device_name:
+            self._reopen()
+        else:
+            self._open_if_wanted()
+
+    def _is_chosen(self, device_name: str) -> bool:
+        """Whether this device is the chosen input, and no newer choice waits its
+        turn."""
+        chosen = self._ledfx.config.audio.audio_device_name
+        return self._config.audio_device_name == device_name == chosen
 
     def _reopen(self) -> None:
         """A stream change: close the stream, then open it if wanted."""
@@ -1654,6 +1680,15 @@ class AudioInputSource:
         self._ledfx.events.fire_event(AudioDeviceListChangedEvent())
         if may_open:
             self._open_if_wanted()
+
+    def _recover_and_tell(self, on_done: OnDone) -> None:
+        """A stream change: the same, for one who waits for its end."""
+        try:
+            self._recover_after_device_list_change()
+        except Exception as error:
+            on_done(error)
+            raise
+        on_done(None)
 
     def release_unused_stream(self) -> None:
         """Sendspin's always-on no longer holds the stream open: stop it now,

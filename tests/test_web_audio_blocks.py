@@ -10,6 +10,7 @@ import pytest
 
 from ledfx.api import websocket
 from ledfx.api.websocket import WebAudioStream, websocket_handlers
+from ledfx.events import AudioDeviceListChangedEvent, Event
 
 CLIENT = "browser-tab"
 
@@ -47,9 +48,11 @@ def blocks() -> Iterator[Blocks]:
         yield blocks
 
 
-def send(message_type: str, data: object = None) -> None:
+def send(
+    message_type: str, data: object = None, connection: MagicMock | None = None
+) -> None:
     message = {"type": message_type, "client": CLIENT, "data": data}
-    websocket_handlers[message_type](MagicMock(), message)
+    websocket_handlers[message_type](connection or MagicMock(), message)
 
 
 @pytest.mark.parametrize(
@@ -220,6 +223,37 @@ def test_text_messages_that_are_no_audio_are_logged_once(
     send("audio_stream_data", [0.5] * 1024)
     send(message_type, bad)
     assert len(caplog.records) == 2
+
+
+@pytest.mark.parametrize("first", ["audio_stream_start", "audio_stream_config"])
+def test_clients_hear_when_a_browser_becomes_an_input_and_when_it_goes(
+    first: str,
+) -> None:
+    fired: list[tuple[Event, bool]] = []
+
+    def heard(event: Event) -> None:
+        fired.append((event, CLIENT in websocket.WEB_AUDIO_CLIENTS))
+
+    def told() -> list[bool]:
+        """Whether the input was in the list, at each notice since last asked."""
+        assert all(isinstance(e, AudioDeviceListChangedEvent) for e, _ in fired)
+        listed = [was_listed for _, was_listed in fired]
+        fired.clear()
+        return listed
+
+    connection = MagicMock()
+    connection._ledfx.events.fire_event = heard
+    with web_audio():
+        send(first, connection=connection)
+        assert told() == [True]
+        # The same input, with another sample rate.
+        send("audio_stream_config", {"sampleRate": 48000}, connection)
+        send("audio_stream_start", connection=connection)
+        assert told() == []
+        send("audio_stream_stop", connection=connection)
+        assert told() == [False]
+        send("audio_stream_stop", connection=connection)
+        assert told() == []
 
 
 def test_a_stopped_client_is_not_listed() -> None:

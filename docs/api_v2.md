@@ -241,6 +241,7 @@ Discovery and jobs:
 | `POST /discovery/openrgb` | The same for the devices of an OpenRGB server, whose `ip_address` and `port` you can give |
 | `POST /discovery/sendspin` | Start a search for Sendspin servers |
 | `POST /discovery/mqtt` | Start a search for MQTT brokers and Home Assistant |
+| `POST /audio/devices/refresh` | Look for the sound inputs of LedFx's machine again, for one that LedFx didn't notice by itself. Its job has no result: read `GET /audio/devices` when it has ended |
 | `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far. The websocket tells of each change |
 | `POST /jobs/{job_id}/cancel` | End a job early; it keeps what it had found |
 
@@ -751,6 +752,9 @@ Behaviour worth knowing:
   `body.audio.audio_device_id`. The input that is chosen already stays valid while
   it is unplugged, so a client can send back what it read. v1's index,
   `audio_device`, is not in v2, nor are the settings of v1's previews.
+- `POST /audio/devices/refresh` stops the sound that LedFx hears for a moment, also
+  that of a Sendspin or Snapcast server. The chosen input stays chosen, also when
+  the system has given it another number.
 - A virtual's `config` has no `complex_segments` in v2. LedFx chooses by itself how
   it sends the segments; v1 still shows the setting, which changes nothing.
 - An export names the secrets it leaves out in the device or integration they

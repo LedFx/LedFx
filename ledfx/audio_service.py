@@ -16,6 +16,7 @@ API and MQTT both call.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import sys
 import threading
@@ -27,6 +28,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ledfx.audio_inputs import (
+    WEB_AUDIO,
     AudioInput,
     InputState,
     InputStatus,
@@ -39,17 +41,18 @@ from ledfx.effects.audio import (
     AudioAnalysisSource,
     AudioInputSource,
     NetworkSourceKind,
+    OnDone,
     SilenceObserver,
     is_snapcast_device,
     network_device_name,
 )
-from ledfx.errors import Invalid, ensure_writable
+from ledfx.errors import Invalid, Unavailable, ensure_writable
 from ledfx.events import (
     AudioDeviceListChangedEvent,
     Resource,
     ResourceChangedEvent,
 )
-from ledfx.loop_thread import assert_loop_thread, off_the_loop
+from ledfx.loop_thread import assert_loop_thread, call_on_loop, off_the_loop
 from ledfx.pipewire_watch import PipeWireWatch, pipewire_socket
 from ledfx.sound_watch import SoundWatch
 
@@ -58,6 +61,10 @@ if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
+
+# How long somebody who asks for the inputs waits for them. A Sendspin stream
+# takes up to 10 s to close before that.
+LOOK_LIMIT_SECONDS = 30.0
 
 
 class Spectrum(Protocol):
@@ -96,6 +103,7 @@ class AudioService:
         self._silence_observer: SilenceObserver | None = None
         self._sound = SoundWatch(self._say_running_or_silent)
         self._pipewire: PipeWireWatch | None = None
+        self._look: asyncio.Future[Exception | None] | None = None  # the latest
         self._source: AudioAnalysisSource | None = None
         # Effects subscribe from the loop and from render threads, so two
         # first subscribers must not both create a source. Creating one opens
@@ -246,19 +254,46 @@ class AudioService:
         except Exception as exc:  # noqa: BLE001 - startup goes on without it
             _LOGGER.warning("%s always-on could not start audio: %s", kind, exc)
 
-    def handle_device_list_change(self) -> None:
+    async def look_for_inputs(self) -> None:
+        """Do what handle_device_list_change does because someone asks for it, and
+        wait until it is done. Raises Unavailable when it fails, or takes longer
+        than LOOK_LIMIT_SECONDS: a driver can hang. Then the next caller waits
+        for the same look, as another would only queue behind it. Loop only."""
+        look = self._look
+        if look is None or look.done():
+            look = self._look = self._start_look()
+        await asyncio.wait([look], timeout=LOOK_LIMIT_SECONDS)
+        what = "The list of sound inputs"
+        if not look.done():
+            raise Unavailable(what, "this computer's sound system doesn't answer")
+        error = look.result()
+        if error is not None:
+            raise Unavailable(what, str(error) or type(error).__name__) from error
+
+    def _start_look(self) -> asyncio.Future[Exception | None]:
+        """Handle a device list change. The future gets the error, if it fails."""
+        look: asyncio.Future[Exception | None] = self._core.loop.create_future()
+
+        def tell(error: Exception | None) -> None:
+            call_on_loop(self._core.loop, look.set_result, error)
+
+        self.handle_device_list_change(on_done=tell)
+        return look
+
+    def handle_device_list_change(self, on_done: OnDone | None = None) -> None:
         """The system's audio devices changed: refresh the list and, with a
         source, find its device again and open its stream if something
         wants it, in turn with its other stream changes. Then it fires
         AudioDeviceListChangedEvent, so a listener that reads the device
         list gets the new one. Loop only: the core's audio-hotplug monitor
         calls it. The refresh can take seconds, so it runs off the loop, and
-        this returns before it is done."""
+        this returns before it is done. on_done is called then, on any thread,
+        with the error if it failed, but not once LedFx is stopping."""
         source = self._finished_source()
         if source is None:
-            off_the_loop(self._core.loop, self._refresh_without_a_source)
+            off_the_loop(self._core.loop, self._refresh_without_a_source, on_done)
             return
-        source.handle_device_list_change_in_turn()
+        source.handle_device_list_change_in_turn(on_done)
 
     def watch_pipewire(self) -> None:
         """Refresh the device list and open the stream again when PipeWire has
@@ -271,16 +306,23 @@ class AudioService:
         )
         self._pipewire.start()
 
-    def _refresh_without_a_source(self) -> None:
+    def _refresh_without_a_source(self, on_done: OnDone | None) -> None:
         """Refresh the device list. Off the loop."""
-        AudioInputSource.refresh_device_list(self._core)
+        try:
+            AudioInputSource.refresh_device_list(self._core)
+        except Exception as error:
+            if on_done is not None:
+                on_done(error)
+            raise
         if self._core.stopping:
             return
         self._core.events.fire_event(AudioDeviceListChangedEvent())
         # A source started meanwhile may know its device by its old index.
         source = self._finished_source()
         if source is not None:
-            source.handle_device_list_change_in_turn()
+            source.handle_device_list_change_in_turn(on_done)
+        elif on_done is not None:
+            on_done(None)
 
     def select_device(self, index: int) -> None:
         """Choose the audio input device: store its index and name, switch
@@ -416,6 +458,14 @@ class AudioService:
         source = self.source
         if source is not None:
             source.close_stream(network_device_name(kind, server_id))
+
+    def take_up_web_audio(self, client: str) -> None:
+        """Listen to this browser, which has just become an input, if it is the
+        chosen one and something wants sound. An input that was opened while it was
+        away is closed. Loop only."""
+        source = self.source
+        if source is not None:
+            source.take_up(f"{WEB_AUDIO}: {client}")
 
     @staticmethod
     def device_name(index: int) -> str:
