@@ -13,6 +13,7 @@
 		description: string;
 		/** What the button says. */
 		action?: string;
+		cancel?: string;
 		/** Red, unless it can be undone. */
 		variant?: 'destructive' | 'default';
 		canConfirm?: boolean;
@@ -27,6 +28,7 @@
 		title,
 		description,
 		action = m.action_remove(),
+		cancel = m.action_cancel(),
 		variant = 'destructive',
 		canConfirm = true,
 		confirm,
@@ -54,7 +56,7 @@
 		<ErrorText message={submission.problem} />
 		<Dialog.Footer>
 			<Button variant="outline" size="lg" onclick={() => (open = false)}>
-				{m.action_cancel()}
+				{cancel}
 			</Button>
 			<Button
 				{variant}

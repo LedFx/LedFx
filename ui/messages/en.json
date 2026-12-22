@@ -493,6 +493,10 @@
 	"layout_block_take_it_out": "Take it out",
 	"layout_block_take_out": "Take {name} out",
 	"layout_block_turn": "Turn a quarter to the right",
+	"leave_dialog_about": "Your changes on this page haven’t been saved, and will be lost.",
+	"leave_dialog_leave": "Leave",
+	"leave_dialog_stay": "Stay",
+	"leave_dialog_title": "Leave without saving?",
 	"led_pointer_failed": "The LEDs can't be shown",
 	"light_card_no_effect": "No effect",
 	"light_card_offline": [

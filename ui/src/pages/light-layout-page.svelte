@@ -32,7 +32,10 @@
 	const ledfx = useLedFx();
 	const light = $derived(ledfx.virtual(id));
 
-	const draft = new LayoutDraft(() => light!);
+	const draft = new LayoutDraft(
+		() => light!,
+		(device) => ledfx.pixelsOf(device)
+	);
 	const submission = new Submission();
 
 	const layout = $derived(light ? draft.current : { across: 1, down: 1, blocks: [] });
@@ -218,6 +221,7 @@
 		{submission}
 		{problem}
 		canSave={draft.isChanged && (!problem || problem === submission.problem)}
+		isUnsaved={draft.isChanged}
 		onsave={save}
 		ondiscard={() => {
 			draft.discard();

@@ -69,6 +69,7 @@
 		{submission}
 		{problem}
 		canSave={isNew || isChanged}
+		isUnsaved={isChanged}
 		onsave={submit}
 		ondiscard={isNew ? undefined : discard}
 	>
