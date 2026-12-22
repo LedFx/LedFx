@@ -90,6 +90,7 @@ import {
 import { getDeviceRemoval, getLightRemoval, getSceneRemoval } from './v2/removal';
 import {
 	dismissUpdateReport,
+	getCrashReportExample,
 	getSystem,
 	getUpdateReport,
 	getUpdates,
@@ -238,6 +239,7 @@ export const api = {
 	importConfig,
 	resetConfig,
 	system: getSystem,
+	crashReportExample: getCrashReportExample,
 	setPaused,
 	restart,
 	updates: getUpdates,
