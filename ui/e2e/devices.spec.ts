@@ -182,6 +182,8 @@ test.describe('what LedFx finds by itself', () => {
 		change({ items: [bulb, { ...pad, ...moved, device_id: device.id }] });
 		await expect(list(page).getByRole('listitem')).toHaveCount(2);
 		await expect(list(page)).toContainText('Has a new address: 192.0.2.99');
+		await page.getByRole('button', { name: `Ignore ${device.name}` }).click();
+		await expect(list(page).getByRole('listitem')).toHaveCount(1);
 	});
 
 	test('all can be added at once, and one that is refused says why', async ({ page, request }) => {

@@ -79,6 +79,7 @@
 
 	async function ignore({ key, name }: Offer) {
 		await ledfx.api.ignoreOffer(key, true);
+		kept.delete(key);
 		void focusTitle();
 		toast(m.found_list_ignored({ name }), {
 			action: {
@@ -102,8 +103,9 @@
 		addingAll = false;
 	}
 
-	async function move({ id, address, name }: Offer) {
+	async function move({ key, id, address, name }: Offer) {
 		await ledfx.api.updateDevice(id!, { ip_address: address });
+		kept.delete(key);
 		await ledfx.refresh('onNetwork');
 		void focusTitle();
 		toast.success(m.found_list_moved_done({ name }));
