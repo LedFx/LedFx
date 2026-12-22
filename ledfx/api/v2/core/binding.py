@@ -28,6 +28,7 @@ from pydantic import (
     ValidationError,
     create_model,
 )
+from typing_extensions import TypeForm
 
 from ledfx.api.v2.core.encode import (
     check_body,
@@ -312,7 +313,7 @@ def _check_not_a_model_attribute(where: str, param_name: str) -> None:
         )
 
 
-def _adapter(annotation: object, where: str) -> TypeAdapter[object]:
+def _adapter(annotation: TypeForm[object], where: str) -> TypeAdapter[object]:
     try:
         return TypeAdapter(annotation)
     except PydanticUserError as err:
