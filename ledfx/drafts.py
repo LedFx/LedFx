@@ -156,6 +156,12 @@ class Draft:
         self.set_by[thing] = number
         return True
 
+    @property
+    def is_drawn_as_it_is(self) -> bool:
+        """Not if its last change failed, though the version before it may be drawn."""
+        status = self.effect.status
+        return not status.is_dark and status.revision == self.revision
+
 
 class Drafts:
     """The effects that are being made. Runtime only, and loop only."""
@@ -295,10 +301,10 @@ class Drafts:
             if (
                 tried is not None
                 and tried[0].description is draft.description
-                and draft.effect.status.is_dark
+                and not draft.is_drawn_as_it_is
             ):
-                # It failed where it was, but has just passed the trial, so it
-                # doesn't wait to try again.
+                # It failed where it was, but has just passed the trial, so it is
+                # shown at once.
                 draft.effect.show_revision(draft.revision, *tried)
             self._show(draft, virtual_id)
         self._changed(draft)
@@ -323,8 +329,7 @@ class Drafts:
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         draft = self.get_or_raise(draft_id)
-        status = draft.effect.status
-        if status.is_dark or status.revision != draft.revision:
+        if not draft.is_drawn_as_it_is:
             raise Conflict("This effect can't be drawn as it is. Change it first")
         saved_effects = self._ledfx.saved_effects
         if effect_id is not None:

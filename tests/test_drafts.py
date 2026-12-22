@@ -734,6 +734,19 @@ async def test_so_is_the_version_before_that_it_goes_back_to(core: MagicMock) ->
     assert draft.virtual_id == MATRIX
 
 
+async def test_a_change_that_failed_is_drawn_on_another_light(core: MagicMock) -> None:
+    """The version before it was drawn meanwhile."""
+    draft = await _start(core)
+    _next_color(_light(core))
+    await core.drafts.change(draft.id, description=_solid("#0000ff"))
+    _break(draft.effect.running)
+    assert _next_color(_light(core)) == RED
+    await core.drafts.move(draft.id, MATRIX)
+    assert _next_color(_light(core, MATRIX)) == BLUE
+    assert draft.effect.status.failure is None
+    core.drafts.save(draft.id, name="Blue")
+
+
 async def test_nobody_sees_half_of_what_a_frame_changes(core: MagicMock) -> None:
     draft = await _start(core)
     working = draft.effect.running
