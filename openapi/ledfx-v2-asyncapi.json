@@ -712,7 +712,8 @@
           "sendspin_server",
           "snapcast_server",
           "venue",
-          "migration_report"
+          "migration_report",
+          "job"
         ],
         "title": "Resource",
         "type": "string"
@@ -810,7 +811,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Resource"
                 },
-                "maxItems": 21,
+                "maxItems": 22,
                 "minItems": 1,
                 "type": "array"
               },

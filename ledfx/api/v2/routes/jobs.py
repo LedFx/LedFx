@@ -12,7 +12,8 @@ router = Router(tag="jobs")
 async def get_job(job_id: JobIdParam, jobs: JobsDep) -> Job:
     """Get a job.
 
-    Ask again until its status is no longer running. The last 100 jobs that
+    Its status is running until it has ended. To follow it, ask again, or
+    subscribe to the changes of job over the websocket. The last 100 jobs that
     finished are kept, until LedFx stops; an older one is a 404.
     """
     return jobs.get_or_raise(job_id)

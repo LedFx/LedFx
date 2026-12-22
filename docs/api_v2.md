@@ -233,7 +233,7 @@ Discovery and jobs:
 | `POST /discovery/launchpad` | The same for a Launchpad attached to LedFx's machine |
 | `POST /discovery/openrgb` | The same for the devices of an OpenRGB server, whose `ip_address` and `port` you can give |
 | `POST /discovery/sendspin` | Start a search for Sendspin servers |
-| `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far |
+| `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far. The websocket tells of each change |
 
 LedFx itself:
 

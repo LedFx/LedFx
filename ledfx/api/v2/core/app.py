@@ -118,7 +118,7 @@ def mount_v2(app: web.Application, ledfx: "LedFxCore | None") -> None:
         app[LEDFX_KEY] = ledfx
     app[BOUND_ROUTES_KEY] = routes
     app[OPENAPI_KEY] = ApiDocument(partial(mounted_spec, routes, version=API_VERSION))
-    add_jobs(app)
+    add_jobs(app, ledfx.events if ledfx is not None else None)
     messages = LiveMessages(discover_live_routers())
     app[LIVE_KEY] = messages
     app[ASYNCAPI_KEY] = ApiDocument(

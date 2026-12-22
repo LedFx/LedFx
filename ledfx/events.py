@@ -731,6 +731,7 @@ class Resource(StrEnum):
     SNAPCAST_SERVER = "snapcast_server"
     VENUE = "venue"
     MIGRATION_REPORT = "migration_report"
+    JOB = "job"
 
 
 ResourceChange = Literal["changed", "removed"]
