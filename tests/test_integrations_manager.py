@@ -496,6 +496,32 @@ async def test_v1_integration_writes_are_refused_in_safe_mode(
 
 
 @pytest.mark.parametrize("kind", ["mqtt", "mqtt_hass"])
+async def test_v1_refuses_a_new_wildcard_in_the_topic_and_keeps_a_stored_one(
+    core: MagicMock, kind: str
+) -> None:
+    old = IntegrationEntry(
+        id="int_st0red0000", type=kind, config={"name": "Old", "topic": "home/#"}
+    )
+    core.config.integrations.append(old)
+    core.integrations.create_from_config([old])
+    endpoints = build_app(core, ENDPOINTS)
+
+    async def answer(id: str | None, topic: str) -> str:
+        config = {"name": "New name" if id else "New", "topic": topic}
+        body = {"id": id, "type": kind, "config": config}
+        return str(await replay(endpoints, [("POST", "/api/integrations", body)]))
+
+    count = len(core.config.integrations)
+    for id, topic in ((None, "home/#"), (old.id, "home/+")):
+        assert "have + or # in it" in await answer(id, topic)
+    assert len(core.config.integrations) == count
+    assert old.config["name"] == "Old"
+
+    assert "success" in await answer(old.id, "home/#")
+    assert (old.config["name"], old.config["topic"]) == ("New name", "home/#")
+
+
+@pytest.mark.parametrize("kind", ["mqtt", "mqtt_hass"])
 async def test_a_v1_client_that_does_not_know_tls_leaves_it_on(
     core: MagicMock, kind: str
 ) -> None:

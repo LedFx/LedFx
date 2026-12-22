@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, ClassVar, TypeVar
 
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.errors import Conflict, NotFound, ensure_writable
+from ledfx.errors import Conflict, Invalid, NotFound, ensure_writable
 from ledfx.events import Event, Resource, ResourceChange, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import (
@@ -95,6 +95,16 @@ class Integration(BaseRegistry):
         activation = self._activations.next()
         start_on_loop(self._ledfx.loop, self._connect_if_still_active(activation))
 
+    @classmethod
+    def unusable_settings(cls, config: Mapping[str, object]) -> dict[str, str]:
+        """Why some settings can never work, by their names: a sentence for
+        people each. config must be valid for the type.
+
+        The manager refuses them when somebody enters them. An integration that
+        config.json has with one still loads; it does not connect, and says why.
+        None by default."""
+        return {}
+
     async def _connect_if_still_active(self, activation: GenerationTicket) -> None:
         """What activate() starts. By the time it runs, the integration may
         have been switched off or deleted, or LedFx may be stopping, and it must
@@ -102,6 +112,13 @@ class Integration(BaseRegistry):
         activation connects."""
         await self.before_connecting()
         if not self._active or self._retired or not activation.is_current():
+            return
+        unusable = list(self.unusable_settings(self._config.as_dict()).values())
+        if unusable:
+            _LOGGER.warning(
+                "%s does not connect: %s", name_and_id(self.name, self.id), unusable[0]
+            )
+            self._give_up(TroubleCode.SETTINGS, unusable[0])
             return
         try:
             await self.connect()
@@ -400,6 +417,7 @@ class IntegrationManager(RegistryLoader[Integration]):
         ensure_writable(self._ledfx)
         integration_class = self._class_or_raise(integration_type)
         self._check_name(integration_class.name_in(config))
+        self._check_settings(integration_class, config)
         # Also one that LedFx could not load has an entry.
         taken_ids = [entry.id for entry in self._ledfx.config.integrations]
         integration = self._create_switched_off(
@@ -437,6 +455,9 @@ class IntegrationManager(RegistryLoader[Integration]):
         old_integration = self.get_or_raise(integration_id)
         new_name = old_integration.name_in(config)
         self._check_name(new_name, renamed=old_integration)
+        self._check_settings(
+            type(old_integration), config, stored=old_integration.config.as_dict()
+        )
         # Stop the old instance now rather than whenever it is collected.
         if old_integration.active:
             await old_integration.deactivate()
@@ -477,6 +498,18 @@ class IntegrationManager(RegistryLoader[Integration]):
         names = {integration.id: integration.name for integration in self.values()}
         renamed_id = None if renamed is None else renamed.id
         ensure_unique_name("integration", name, names, exclude_id=renamed_id)
+
+    def _check_settings(
+        self,
+        integration_class: type[Integration],
+        config: Mapping[str, object],
+        stored: Mapping[str, object] | None = None,
+    ) -> None:
+        """Raise Invalid (loc body.config.<name>) for a setting that can never
+        work. One that keeps its value from stored blocks no other change."""
+        for name, reason in integration_class.unusable_settings(config).items():
+            if stored is None or config[name] != stored[name]:
+                raise Invalid(reason, loc=("body", "config", name))
 
     async def remove(self, integration_id: str) -> None:
         """Delete an integration and its stored entry, also one that could not
