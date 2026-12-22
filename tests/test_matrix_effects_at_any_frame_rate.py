@@ -128,6 +128,8 @@ def _smears_in_a_second(
 
     monkeypatch.setattr(timeit, "default_timer", lambda: now)
     monkeypatch.setattr(effect, "_smear_axis_signed_oob", counted)
+    # Not what the first frame took on this machine.
+    effect._smear_seconds = seconds_each
     _draw_a_second(effect, frame_rate)
     return along_rows
 
@@ -156,9 +158,21 @@ def test_soap_catches_up_only_as_far_as_it_has_time(
     """On a busy machine, more smears made each frame later still."""
     effect = _effect(ledfx, "soap2d")
     assert isinstance(effect, Soap2D)
-    effect._smear_seconds = seconds_each
     smears = _smears_in_a_second(effect, 5, monkeypatch, seconds_each)
     assert smears == 5 * a_frame
+
+
+def test_a_late_first_frame_of_soap_smears_once(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """How long a smear takes is not known yet."""
+    effect = ledfx.virtuals.set_effect(MATRIX, "soap2d", cfg({})).active_effect
+    assert isinstance(effect, Soap2D)
+    smear = MagicMock(side_effect=effect._smear_axis_signed_oob)
+    monkeypatch.setattr(effect, "_smear_axis_signed_oob", smear)
+    effect.passed = 0.2
+    effect.render()
+    assert smear.call_count == 2  # along the rows, then the columns
 
 
 def test_the_noise_of_soap_follows_as_fast(
@@ -166,6 +180,7 @@ def test_the_noise_of_soap_follows_as_fast(
 ) -> None:
     effect = _effect(ledfx, "soap2d")
     assert isinstance(effect, Soap2D)
+    effect._smear_seconds = 0.0
     shape = (effect.r_height, effect.r_width)
     monkeypatch.setattr(
         effect, "_gen_noise_field01", MagicMock(return_value=np.ones(shape))

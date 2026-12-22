@@ -72,8 +72,9 @@ class Soap2D(Twod, GradientEffect):
 
         self._need_seed = True
         self.impulse = 0.0
-        # How long one smear took in the last frame that had one.
-        self._smear_seconds = 0.0
+        # How long one smear took in the last frame that had one. Until that is
+        # known, a frame does one.
+        self._smear_seconds = MOST_SMEAR_SECONDS
 
         # cached ramps (per resolution)
         self._x_ramp = None  # (W,) float32 0..W-1
