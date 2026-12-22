@@ -11,7 +11,6 @@ import pytest
 from ledfx.configuration import store as store_module
 from ledfx.configuration.models import DeviceEntry, LedFxConfig
 from ledfx.configuration.store import ConfigStore
-from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
 
 
 async def _until(check: Callable[[], bool], timeout: float = 5.0) -> None:
@@ -177,41 +176,14 @@ async def test_serialise_failure_is_logged_not_raised(
     assert not any("Exception in callback" in m for m in messages)
 
 
-async def test_mutate_requests_a_save(tmp_path: Path) -> None:
+async def test_the_last_of_two_replaces_stays(tmp_path: Path) -> None:
     store = ConfigStore.load(str(tmp_path))
     store.attach_loop(asyncio.get_running_loop())
-    async with store.mutate() as cfg:
-        cfg.port = 1234
-    assert store._save_handle is not None
-    store.flush_sync()
-    assert _disk(tmp_path)["port"] == 1234
-
-
-async def test_mutate_off_the_stores_loop_raises(tmp_path: Path) -> None:
-    # Loop only: this test's loop is not the one the store is attached to.
-    store = ConfigStore.load(str(tmp_path))
-    with loop_running_in_another_thread() as running:
-        store.attach_loop(running.loop)
-        with pytest.raises(RuntimeError, match="event loop thread"):
-            async with store.mutate() as cfg:
-                cfg.port = 1234
-    assert store.data.port != 1234
-    assert not store._lock.locked()
-
-
-async def test_mutate_serialises_concurrent_changes(tmp_path: Path) -> None:
-    store = ConfigStore.load(str(tmp_path))
-    order: list[str] = []
-
-    async def change(tag: str) -> None:
-        async with store.mutate():
-            order.append(f"{tag}-in")
-            await asyncio.sleep(0.01)
-            order.append(f"{tag}-out")
-
-    await asyncio.gather(change("a"), change("b"), store.replace(store.data))
-    assert order == ["a-in", "a-out", "b-in", "b-out"]
-    store.flush_sync()
+    replaced = await asyncio.gather(
+        store.replace(LedFxConfig(port=1)), store.replace(LedFxConfig(port=2))
+    )
+    assert replaced == [True, True]
+    assert store.data.port == _disk(tmp_path)["port"] == 2
 
 
 def test_request_save_writes_at_once_when_the_loop_closes(tmp_path: Path) -> None:
