@@ -566,6 +566,12 @@ class Device(BaseRegistry, Generic[OutputT]):
             frame = np.roll(frame, self.config.center_offset, axis=0)
         return frame
 
+    def shown_frame(self) -> NDArray[np.float64] | None:
+        """A copy of what the device shows now, for a preview that starts. None
+        while no output is wanted."""
+        frame = self.assemble_frame()
+        return None if frame is None else frame.copy()
+
     @property
     def shows_pattern(self) -> bool:
         """Whether a test pattern shows: the device is in use then, also when

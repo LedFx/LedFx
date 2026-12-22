@@ -562,6 +562,8 @@ def test_nothing_comes_after_close() -> None:
     frames, stop = watch(sampler)
     sampler.submit(VIRTUAL, "light", np.zeros((1, 3)), 1)
     sampler.close()
+    sampler.show(PreviewStream(VIRTUAL, "light", None, 60), np.zeros((1, 3)), 1)
+    assert sampler._pending == {}
     settle(host)
     assert frames == []
     assert not sampler.wants_virtual("light")
@@ -634,3 +636,27 @@ def test_fps_wanted_is_the_highest_rate_that_a_watcher_gets() -> None:
     assert sampler.fps_wanted(DRAFT, "draft") == 10
     stop_slow()
     assert sampler.fps_wanted(DRAFT, "draft") is None
+
+
+def test_what_a_light_shows_goes_to_that_stream_only() -> None:
+    sampler, host = make_sampler()
+    received, _ = listen(host)
+    frames, _ = watch(sampler, max_pixels=2)
+    others, _ = watch(sampler)
+
+    sampler.show(PreviewStream(VIRTUAL, "light", 2, 60), np.full((4, 3), 7.0), 1)
+    settle(host)
+
+    assert frames == [PreviewFrame(1, 2, bytes([7] * 6))]
+    assert (others, received) == ([], [])
+
+
+def test_what_a_light_shows_does_not_replace_a_newer_frame() -> None:
+    sampler, host = make_sampler()
+    frames, _ = watch(sampler)
+
+    sampler.submit(VIRTUAL, "light", np.full((1, 3), 2.0), 1)
+    sampler.show(PreviewStream(VIRTUAL, "light", None, 60), np.full((1, 3), 1.0), 1)
+    settle(host)
+
+    assert [frame.rgb for frame in frames] == [b"\2\2\2"]

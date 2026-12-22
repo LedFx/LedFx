@@ -13,6 +13,7 @@ from numpy.typing import NDArray
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.devices import Device, DeviceManager
+from ledfx.effects import Effect
 from ledfx.events import DeviceUpdateEvent, VirtualUpdateEvent
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core
@@ -60,7 +61,7 @@ def lit(pixel_count: int) -> NDArray[np.float64]:
     return np.full((pixel_count, 3), 200.0)
 
 
-def is_black(frame: NDArray[np.float64]) -> bool:
+def is_black(frame: NDArray[np.floating]) -> bool:
     return frame.shape == (4, 3) and not frame.any()
 
 
@@ -423,3 +424,71 @@ def test_a_light_whose_send_fails_leaves_the_others_black(
     ledfx.virtuals.set_paused(True)
 
     assert len(frames) == 1 and is_black(frames[0])
+
+
+def test_a_device_says_what_it_shows(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """For a preview that starts between two frames."""
+    lamp(ledfx, monkeypatch)
+    strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
+    device = ledfx.devices.get("lamp")
+    assert isinstance(device, Device)
+    strip.flush(lit(4))
+
+    shown = device.shown_frame()
+    assert shown is not None
+    assert shown.tolist() == lit(4).tolist()
+    shown[:] = 0  # a copy, which the next frame does not write to either
+    device.show_pattern(np.full((4, 3), 50.0))
+    pattern = device.shown_frame()
+    device.end_pattern()
+    after = device.shown_frame()
+    ledfx.virtuals.set_active(VirtualIdStr("strip"), False)
+
+    assert pattern is not None and pattern.tolist() == [[50.0] * 3] * 4
+    assert after is not None and after.tolist() == lit(4).tolist()
+    assert device.shown_frame() is None
+
+
+def test_a_pause_while_an_effect_fades_out_keeps_what_is_shown(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledfx.config.flush_on_deactivate = False
+    lamp(ledfx, monkeypatch)
+    strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
+    effect = strip.active_effect
+    assert isinstance(effect, Effect)
+    effect.pixels = lit(4)  # it draws in a time of its own
+    strip.clear_effect()
+    strip.assembled_frame = strip.assemble_frame()
+    strip._fire_update_event()
+    shown = strip.shown_frame()
+
+    ledfx.virtuals.set_paused(True)  # which goes on with the fade, unseen
+    for _ in range(5):
+        strip.assembled_frame = strip.assemble_frame()
+
+    assert shown is not None and shown.any()
+    after = strip.shown_frame()
+    assert after is not None and after.tolist() == shown.tolist()
+    after[:] = 0  # a copy: the caller may do with it what it likes
+    again = strip.shown_frame()
+    assert again is not None and again.any()
+
+
+def test_a_preview_that_starts_while_everything_is_paused_is_black(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lamp(ledfx, monkeypatch)
+    strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
+    strip.assembled_frame = lit(4)
+    strip.flush()
+    strip._fire_update_event()
+
+    ledfx.virtuals.set_paused(True)
+
+    device = ledfx.devices.get("lamp")
+    assert isinstance(device, Device)
+    for shown in (strip.shown_frame(), device.shown_frame()):
+        assert shown is not None and is_black(shown)

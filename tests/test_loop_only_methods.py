@@ -196,6 +196,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "get_effects_config",
         "is_dmx_paused",
         "shown_effects",
+        "shown_frame",
         "validate_segment",
     },
     VirtualManager: {
