@@ -3,7 +3,7 @@ them, and takes them back later. What runs goes on meanwhile, with its previews.
 
 import asyncio
 import time
-from collections.abc import Coroutine, Iterator, Mapping
+from collections.abc import Callable, Coroutine, Iterator, Mapping
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -54,6 +54,12 @@ async def open_strip(kind: type[SerialStrip]) -> SerialStrip:
     device.activate()
     await settle(device)
     return device
+
+
+async def until(condition: Callable[[], bool]) -> None:
+    async with asyncio.timeout(5):
+        while not condition():
+            await asyncio.sleep(0.005)
 
 
 def frame(number: float) -> NDArray[np.float64]:
@@ -136,6 +142,7 @@ async def test_letting_go_twice_sends_one_black_frame() -> None:
 
     device.take_back()
     await settle(device)
+    assert len(device.outputs) == 2
     device.deactivate()
     assert not device.is_active()
     await device.async_shutdown()
@@ -169,6 +176,64 @@ async def test_a_light_taken_back_is_sent_frames_again(
 
     assert device.outputs[1].sent() == ["sent 3"]
     await device.async_shutdown()
+
+
+async def let_go_with_a_send_that_hangs() -> SerialStrip:
+    """A strip that is let go while its output takes nothing."""
+    device = await open_strip(SerialStrip)
+    device.outputs[0].hold()
+    device.flush(frame(1))
+    device.outputs[0].wait_for("sending 1")
+    device.let_go()
+    return device
+
+
+async def test_taking_a_light_back_does_not_wait_for_a_send_that_hangs() -> None:
+    device = await let_go_with_a_send_that_hangs()
+
+    started = time.perf_counter()
+    device.take_back()
+    took = time.perf_counter() - started
+    device.outputs[0].release()
+    await until(lambda: device._supervisor.wanted)
+    await settle(device)
+    device.flush(frame(3))
+    wait_for_sends(device)
+
+    assert took < 1.0
+    assert device.outputs[0].sent() == ["sent 1", "sent 0"]
+    assert device.outputs[1].sent() == ["sent 3"]
+    await device.async_shutdown()
+
+
+async def test_a_light_let_go_again_meanwhile_stays_let_go() -> None:
+    device = await let_go_with_a_send_that_hangs()
+    device.take_back()
+
+    device.let_go()
+    device.outputs[0].release()
+    await asyncio.sleep(5 * device.TAKE_BACK_AGAIN_S)
+    await settle(device)
+
+    assert not device._supervisor.wanted
+    assert len(device.outputs) == 1
+    device.take_back()
+    await settle(device)
+    assert len(device.outputs) == 2
+    await device.async_shutdown()
+
+
+async def test_a_light_that_shuts_down_is_not_taken_back() -> None:
+    device = await let_go_with_a_send_that_hangs()
+    device.take_back()
+
+    device.outputs[0].release()
+    await device.async_shutdown()
+    await asyncio.sleep(5 * device.TAKE_BACK_AGAIN_S)
+
+    assert not device.is_active()
+    assert device._taking_back is None
+    assert len(device.outputs) == 1
 
 
 async def test_a_light_used_first_while_let_go_opens_once_taken_back() -> None:
@@ -294,6 +359,28 @@ def test_a_light_opened_for_a_test_pattern_is_sent_nothing_else(
     device.show_pattern(np.full((4, 3), 7.0))
     device.update_pixels(strip.id, [(np.full((4, 3), 200.0), 0, 3)])
     assert len(sent) == 1 and (sent[0] == 7).all()
+
+
+def test_a_frame_drawn_before_a_test_pattern_does_not_go_out_with_it(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    device = lamp(ledfx)
+    strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
+    ledfx.devices.let_go()
+    device.open_for_pattern()
+    sent: list[NDArray[np.float64]] = []
+    monkeypatch.setattr(device, "flush", sent.append)
+    assemble = device.assemble_frame
+
+    def pattern_begins_behind_it() -> NDArray[np.float64] | None:
+        drawn = assemble()
+        device.show_pattern(np.full((4, 3), 7.0))
+        return drawn
+
+    monkeypatch.setattr(device, "assemble_frame", pattern_begins_behind_it)
+    device.update_pixels(strip.id, [(np.full((4, 3), 200.0), 0, 3)])
+
+    assert sent == []
 
 
 def test_what_starts_while_the_lights_are_let_go_does_not_take_them(

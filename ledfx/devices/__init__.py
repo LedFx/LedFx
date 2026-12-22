@@ -271,6 +271,8 @@ class Device(BaseRegistry, Generic[OutputT]):
     # without waiting for it. A UDP send never waits. Every device class
     # says which it is (tests/test_frame_sender.py checks).
     SENDS_CAN_WAIT: ClassVar[bool] = False
+    # Seconds until take_back tries again, while a send holds device_lock.
+    TAKE_BACK_AGAIN_S: ClassVar[float] = 0.02
     # Seconds between two log lines about sends that fail with a bug.
     SEND_ERROR_LOG_INTERVAL_S: ClassVar[float] = 5.0
 
@@ -285,6 +287,8 @@ class Device(BaseRegistry, Generic[OutputT]):
         # or something has come to use it since. Changed under device_lock.
         self._is_let_go = False
         self._used_while_let_go = False
+        # The next try of a take_back that a send held up. Loop only.
+        self._taking_back: asyncio.TimerHandle | None = None
         self._silence_start = None
         self._device_type = ""
         # How many times clear_virtual_segments blacked out lit pixels, and
@@ -538,12 +542,15 @@ class Device(BaseRegistry, Generic[OutputT]):
                 # Read before the frame: a clear after this point may be
                 # missing from it, so it isn't counted as sent.
                 blackouts_in_frame = self._blackouts
+                # Read before the frame too: a pattern that starts after this
+                # point may be missing from it.
+                pattern_in_frame = self.shows_pattern
                 frame = self.assemble_frame()
                 if frame is None:  # deactivated by another thread meanwhile
                     return None
                 sent_frame = frame.copy() if copy_sent_frame else None
                 # A light that is let go may be open, for a test pattern alone.
-                if not self._is_let_go or self.shows_pattern:
+                if not self._is_let_go or pattern_in_frame:
                     self.flush(frame)
                 self._blackouts_sent = blackouts_in_frame
                 return sent_frame
@@ -688,6 +695,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         frame is sent. A light that would keep the last frame gets a black
         one first. Loop only."""
         assert_loop_thread(self._context.loop)
+        self._stop_taking_back()
         # A sender holds device_lock for as long as its send takes, and the
         # loop must not wait for that. What changes here changes on the loop
         # alone, and the sender lets no frame follow the black one
@@ -716,13 +724,27 @@ class Device(BaseRegistry, Generic[OutputT]):
     @final
     def take_back(self) -> None:
         """Open the output again after let_go, if anything uses the device.
-        Loop only."""
+        While a send holds device_lock, which can take a second on a serial
+        line, the light stays let go and this is tried again: the loop must
+        not wait for the send. Loop only."""
         assert_loop_thread(self._context.loop)
-        with self.device_lock:
+        self._stop_taking_back()
+        with try_lock(self.device_lock) as locked:
+            if not locked:
+                self._taking_back = self._context.loop.call_later(
+                    self.TAKE_BACK_AGAIN_S, self.take_back
+                )
+                return
             self._is_let_go = False
             if self._used_while_let_go:
                 self._want_output()
                 self._used_while_let_go = False
+
+    def _stop_taking_back(self) -> None:
+        """Drop the next try of take_back, if one is to come. Loop only."""
+        if self._taking_back is not None:
+            self._taking_back.cancel()
+            self._taking_back = None
 
     def _send_black_and_no_more(self) -> None:
         """Send a black frame that nothing drawn meanwhile comes after. The
@@ -854,6 +876,7 @@ class Device(BaseRegistry, Generic[OutputT]):
     async def _stop_output(self) -> None:
         """Stop wanting output, and wait for the supervisor to close it.
         Called by async_shutdown after _shutdown_begins. Loop only."""
+        self._stop_taking_back()
         with self.device_lock:
             self._used_while_let_go = False
             self._finish_frame_sender()
