@@ -61,6 +61,8 @@ export function unplug(service: string): () => number {
 
 type Settings = Record<string, unknown>;
 
+const BEHIND_HUBS = ['hue', 'openrgb'];
+
 /** LedFx through its API, for what a test needs but isn't about. */
 export class LedFx {
 	#request: APIRequestContext;
@@ -79,9 +81,28 @@ export class LedFx {
 		return body;
 	}
 
-	/** Adds a device, and gives the id of its light. */
-	async addDevice(type: string, config: Settings): Promise<string> {
-		return (await this.call('POST', '/api/v2/devices', { type, config })).own_virtual_id;
+	/**
+	 * Adds a device, and gives the id of its light. For one behind a bridge or a server, ip_address is
+	 * where that is, which is added first.
+	 */
+	async addDevice(type: string, { ip_address, ...config }: Settings): Promise<string> {
+		const body = BEHIND_HUBS.includes(type)
+			? { type, hub_id: await this.#addHub(type, ip_address), config }
+			: { type, config: { ...config, ip_address } };
+		return (await this.call('POST', '/api/v2/devices', body)).own_virtual_id;
+	}
+
+	async #addHub(type: string, address: unknown): Promise<string> {
+		if (type !== 'hue') return (await this.call('POST', '/api/v2/hubs', { type, address })).id;
+		const { id } = await this.call('POST', '/api/v2/pairing', { type, address });
+		return (await this.jobDone(id)).hub_id;
+	}
+
+	/** Waits until a job has succeeded, and gives its result. */
+	async jobDone(id: string) {
+		const job = () => this.call('GET', `/api/v2/jobs/${id}`);
+		await expect.poll(async () => (await job()).status, { timeout: 45_000 }).toBe('succeeded');
+		return (await job()).result;
 	}
 
 	/** A strip of 50 LEDs on the wall, over DDP: the plainest light there is. Gives its light. */

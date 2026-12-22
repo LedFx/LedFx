@@ -97,6 +97,9 @@ services:
     networks: [lan]
     # So that LedFx finds the WLED stand-in by name as well.
     hostname: wled-wall
+    # Nanoleaf's port is among those that Linux gives to anyone who asks for some port, as Docker's own
+    # name service does in here. The wall wouldn't start then.
+    sysctls: { net.ipv4.ip_local_reserved_ports: '60222' }
     user: node
     volumes:
       - ./wall:/srv/wall:ro

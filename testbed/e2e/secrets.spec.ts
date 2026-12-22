@@ -64,7 +64,14 @@ for (const paired of PAIRED)
 
 		const exported = await ledfx.call('GET', '/api/v2/config/export');
 		const places: Record<string, string> = { 'the export': JSON.stringify(exported) };
-		for (const path of ['config', 'devices', 'integrations', 'sendspin-servers', 'virtuals']) {
+		for (const path of [
+			'config',
+			'devices',
+			'hubs',
+			'integrations',
+			'sendspin-servers',
+			'virtuals'
+		]) {
 			places[path] = JSON.stringify(await ledfx.call('GET', `/api/v2/${path}`));
 		}
 		places['the log'] = logged('ledfx', start);

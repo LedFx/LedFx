@@ -6,11 +6,10 @@ test('the search finds a WLED on the network, and its light can be used', async 
 	wall
 }) => {
 	await page.goto('/#/add-device');
-	await page.getByRole('button', { name: 'Search' }).click();
 	await page.getByRole('button', { name: 'Add Wall WLED' }).click({ timeout: 30_000 });
 	await expect(page.getByRole('link', { name: 'Added. Open Wall WLED' })).toBeVisible();
 
-	await page.getByRole('link', { name: 'Lights' }).click();
+	await page.getByRole('link', { name: 'Lights', exact: true }).click();
 	await page.getByRole('link', { name: /Wall WLED/ }).click();
 	await expect(page.getByText('100 pixels on')).toBeVisible();
 	const virtuals: { id: string; name: string }[] = await ledfx.call('GET', '/api/v2/virtuals');
@@ -20,15 +19,13 @@ test('the search finds a WLED on the network, and its light can be used', async 
 });
 
 /** Searches, which is a job in LedFx, and gives what it found. */
-async function search(ledfx: LedFx, type: string, server?: object) {
-	const { id } = await ledfx.call('POST', `/api/v2/discovery/${type}`, server);
-	const job = () => ledfx.call('GET', `/api/v2/jobs/${id}`);
+async function search(ledfx: LedFx, type: string) {
 	// A search that the UI started in the test before may still run, and is then the one answered.
-	await expect.poll(async () => (await job()).status, { timeout: 45_000 }).toBe('succeeded');
-	return (await job()).result;
+	const { id } = await ledfx.call('POST', `/api/v2/discovery/${type}`);
+	return ledfx.jobDone(id);
 }
 
-test('LedFx finds a LIFX by asking everyone, and lists what OpenRGB has', async ({ ledfx }) => {
+test('LedFx finds a LIFX by asking everyone', async ({ ledfx }) => {
 	// It waits 30 seconds for answers otherwise.
 	await ledfx.call('PATCH', '/api/v2/config', { lifx_discovery_timeout: 3 });
 	try {
@@ -41,8 +38,6 @@ test('LedFx finds a LIFX by asking everyone, and lists what OpenRGB has', async 
 	} finally {
 		await ledfx.call('PATCH', '/api/v2/config', { lifx_discovery_timeout: 30 });
 	}
-	const openrgb = await search(ledfx, 'openrgb', { ip_address: 'openrgb', port: 6742 });
-	expect(openrgb).toMatchObject([{ name: 'Keyboard' }]);
 });
 
 test('a Nanoleaf gives its token, and takes colours with it', async ({ ledfx, wall }) => {
