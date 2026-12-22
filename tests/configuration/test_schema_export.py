@@ -598,10 +598,12 @@ def test_a_second_legacy_schema_leaves_no_reference_cycles() -> None:
     first = legacy_schema(Demo)
     gc.collect()
     gc.disable()
+    gc.freeze()  # what other tests and their threads leave isn't counted
     try:
         assert legacy_schema(Demo) == first
         assert gc.collect() == 0
     finally:
+        gc.unfreeze()
         gc.enable()
 
 

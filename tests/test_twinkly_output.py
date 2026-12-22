@@ -10,12 +10,14 @@ import requests
 import xled
 from ledfx_senders.encoders import RGBGather
 from numpy.typing import NDArray
+from requests.adapters import BaseAdapter
 from xled.control import REALTIME_UDP_PORT_NUMBER
 
 from ledfx.devices import MatrixShape
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.twinkly_squares import (
     FRAME_PORT,
+    REQUEST_TIMEOUT_S,
     FrameSocket,
     TwinklyOutput,
     TwinklySquaresDevice,
@@ -125,10 +127,22 @@ def twinkly() -> Iterator[FakeTwinkly]:
     fake.stop()
 
 
-def give_up_soon(monkeypatch: pytest.MonkeyPatch) -> None:
-    """From now on a request waits a short time for its answer. Only for a
-    controller that hangs: on a busy machine a good answer can take longer."""
-    monkeypatch.setattr("ledfx.devices.twinkly_squares.REQUEST_TIMEOUT_S", (0.2, 0.2))
+def hang_on(
+    monkeypatch: pytest.MonkeyPatch, twinkly: FakeTwinkly, hanging_path: str
+) -> None:
+    """The controller hangs on this path, and only a request to it waits a
+    short time: on a busy machine a good answer can take longer."""
+    twinkly.hangs_on = {hanging_path}
+    get_adapter = requests.Session.get_adapter
+
+    def set_the_time_limit(session: requests.Session, url: str) -> BaseAdapter:
+        """Called before each request."""
+        hangs = url.endswith(twinkly.API + hanging_path)
+        limit = (0.2, 0.2) if hangs else REQUEST_TIMEOUT_S
+        monkeypatch.setattr("ledfx.devices.twinkly_squares.REQUEST_TIMEOUT_S", limit)
+        return get_adapter(session, url)
+
+    monkeypatch.setattr(requests.Session, "get_adapter", set_the_time_limit)
 
 
 def test_a_twinkly_that_answers_is_read_and_started(twinkly: FakeTwinkly) -> None:
@@ -141,8 +155,7 @@ def test_a_twinkly_that_answers_is_read_and_started(twinkly: FakeTwinkly) -> Non
 def test_reading_the_layout_gives_up_on_a_controller_that_hangs(
     monkeypatch: pytest.MonkeyPatch, twinkly: FakeTwinkly, path: str
 ) -> None:
-    give_up_soon(monkeypatch)
-    twinkly.hangs_on = {path}
+    hang_on(monkeypatch, twinkly, path)
     with pytest.raises(requests.Timeout):
         read_led_coordinates(twinkly.address)
 
@@ -151,8 +164,7 @@ def test_reading_the_layout_gives_up_on_a_controller_that_hangs(
 def test_starting_real_time_gives_up_on_a_controller_that_hangs(
     monkeypatch: pytest.MonkeyPatch, twinkly: FakeTwinkly, path: str
 ) -> None:
-    give_up_soon(monkeypatch)
-    twinkly.hangs_on = {path}
+    hang_on(monkeypatch, twinkly, path)
     with pytest.raises(requests.Timeout):
         start_real_time(twinkly.address)
 
@@ -164,8 +176,7 @@ def test_closing_gives_up_on_a_controller_that_hangs(
 ) -> None:
     output = TwinklyOutput(start_real_time(twinkly.address), RGBGather((0, 1, 2, 3)))
     output.send(np.zeros((4, 3), dtype=np.uint8))
-    twinkly.hangs_on = {"led/mode"}
-    give_up_soon(monkeypatch)
+    hang_on(monkeypatch, twinkly, "led/mode")
     with pytest.raises(requests.Timeout):
         output.close()
     [client] = frame_sockets.made

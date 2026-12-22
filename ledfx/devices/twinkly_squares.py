@@ -117,7 +117,8 @@ class TwinklyController(xled.HighControlInterface):
 
 def controller(destination: str) -> TwinklyController:
     """The HTTP API of the device at destination. Every request made
-    through it can time out, raising requests.Timeout."""
+    through it can time out, raising requests.Timeout, or
+    requests.ConnectionError if the answer stops halfway: both OSErrors."""
     ctrl = TwinklyController(destination)
     ctrl.session.mount("http://", TimedAdapter())
     return ctrl
