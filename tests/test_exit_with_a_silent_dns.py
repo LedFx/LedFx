@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import aiohttp
 import pytest
+from typing_extensions import override
 
 from ledfx import updates
 from ledfx.core import LedFxCore
@@ -23,7 +24,11 @@ from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.snapcast.stream import SnapcastAudioStream
 from ledfx.utilities.security_utils import safe_urlopen, validate_url_safety
 from ledfx.utils import open_image
+from tests.test_audio_restart import StartedCore, config_dir, run
 from tests.test_core_shutdown import _core
+from tests.test_missing_own_virtuals import write_config
+
+__all__ = ["config_dir"]  # a fixture
 
 URL = "http://pictures.example/a.png"
 # Much longer than a stop takes that doesn't wait for the lookup.
@@ -125,6 +130,8 @@ def test_the_exit_does_not_wait_for_a_lookup(
         loop.run_until_complete(stop_while_it_is_looked_up())
     finally:
         loop.close()
+    # The process can end too.
+    assert not any(is_waited_for_at_the_end(thread) for thread in dns.threads)
 
 
 def test_ledfx_looks_names_up_on_threads_that_the_exit_leaves(
@@ -249,6 +256,35 @@ async def test_a_client_that_looks_for_updates_has_its_answer_in_time(
 def is_waited_for_at_the_end(looking_up: threading.Thread) -> bool:
     """Python waits for the threads of every executor as it ends, daemons too."""
     return not looking_up.daemon or looking_up in _threads_queues
+
+
+class ReleaseThatStarts(StartedCore):
+    dns: SilentDns
+    gave_up_before_the_lights = True
+
+    @override
+    async def _start_output(self, pause_all: bool) -> None:
+        self.gave_up_before_the_lights = self.dns.system_gave_up
+        await super()._start_output(pause_all)
+
+    @override
+    async def when_started(self) -> None:
+        await self.dns.asked()
+
+
+def test_neither_the_lights_nor_the_exit_wait_for_the_check_at_the_start(
+    dns: SilentDns, config_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("IS_RELEASE", "true")
+    write_config(config_dir, {"scan_on_startup": False, "check_for_updates": True})
+    core = ReleaseThatStarts(str(config_dir))
+    core.dns = dns
+
+    run(core)
+
+    assert not core.gave_up_before_the_lights
+    assert not dns.system_gave_up
+    assert not is_waited_for_at_the_end(dns.threads[0])
 
 
 def hear_nothing(*args: object) -> None:
