@@ -197,7 +197,9 @@ Effects that people build:
   `PUT …/output` with the same light shows the draft there again.
 - **A definition that fails while it is drawn** gives way to the one before:
   `running_revision` is lower than `revision`, and `problem` says why. If there is
-  none before, or it takes too long, the light shows its own effect again.
+  none before, or it takes too long, the light shows its own effect again. One that
+  had worked for a while first starts afresh: when that works, `problem` is set, and
+  `running_revision` stays the same.
 - **After saving,** the light runs the saved effect from where the draft was. If it
   has its own settings for that effect, it uses them: with a brightness of 0.2, it
   is darker than the draft was.

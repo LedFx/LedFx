@@ -292,9 +292,13 @@ class Drafts:
         self._leave_light(draft)
         draft.light_lost = None
         if virtual_id is not None:
-            if tried is not None and draft.effect.status.is_dark:
-                # It failed where it was, and nothing about it has changed since. It
-                # has just passed the trial, so it doesn't wait to try again.
+            if (
+                tried is not None
+                and tried[0].description is draft.description
+                and draft.effect.status.is_dark
+            ):
+                # It failed where it was, but has just passed the trial, so it
+                # doesn't wait to try again.
                 draft.effect.show_revision(draft.revision, *tried)
             self._show(draft, virtual_id)
         self._changed(draft)

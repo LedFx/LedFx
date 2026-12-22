@@ -21,7 +21,7 @@ from ledfx.effect_builder.frame import Grid
 from ledfx.effect_builder.pace import Pace
 from ledfx.effect_builder.program import NodeFailed, Program
 from ledfx.effect_builder.saved_type import SavedEffect
-from ledfx.effect_builder.version import TooHeavy, Version
+from ledfx.effect_builder.version import TooHeavy, Version, version_of
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import Events, Resource, ResourceChangedEvent, is_automated
 from ledfx.saved_effects import Holder
@@ -601,6 +601,28 @@ async def test_what_changes_while_a_failed_draft_is_checked_counts(
     await move
     assert _next_color(_light(core)) == BLUE
     assert draft.effect.status.revision == draft.revision
+
+
+async def test_a_change_that_fails_while_the_draft_moves_is_not_saved(
+    core: MagicMock, checking_takes_long: threading.Event
+) -> None:
+    """What was checked for the new light is the definition before it."""
+    draft = await _start(core, virtual_id=None)
+    core.virtuals.show_draft(BIRD, draft.effect, MagicMock())
+    draft.virtual_id = BIRD
+    move = asyncio.create_task(core.drafts.move(draft.id, MATRIX))
+    await asyncio.sleep(0)
+    draft.description = _solid("#0000ff")  # a change whose own check was quicker
+    draft.revision = 2
+    failing = version_of(draft.description, core.palette)
+    draft.effect.show_revision(2, failing, None)
+    _break(failing)
+    draw_frame(_light(core))
+    assert draft.effect.status.is_dark
+    checking_takes_long.set()
+    await move
+    with pytest.raises(Conflict, match="can't be drawn"):
+        core.drafts.save(draft.id, name="Broken")
 
 
 async def test_a_color_that_is_changed_after_it_failed(core: MagicMock) -> None:
