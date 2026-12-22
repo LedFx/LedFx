@@ -1,7 +1,7 @@
 """Partial[M] bodies and Patch.apply, including a null on a non-nullable field."""
 
 import json
-from typing import Annotated
+from typing import Annotated, Literal
 
 import pytest
 from pydantic import BaseModel, ConfigDict, Field
@@ -301,3 +301,65 @@ def test_partial_schema_item_only_def_keeps_its_name() -> None:
     assert isinstance(defs, dict) and isinstance(props, dict)
     assert props["many"]["items"] == {"$ref": "#/$defs/Item"}
     assert defs["Item"]["required"] == ["a"]
+
+
+class Paint(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["paint"]
+    colour: Annotated[str, FromSource("v2_patch_colours")]
+
+
+class Nothing(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["nothing"]
+
+
+class Chooser(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool
+    action: Annotated[Paint | Nothing, Field(discriminator="type")]
+
+
+class Choosers(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    chooser: Chooser
+
+
+def _choose(body: object, stored: Paint | Nothing) -> Chooser:
+    patch = Patch.parse(Choosers, json.dumps({"chooser": body}).encode())
+    return patch.apply(Choosers(chooser=Chooser(enabled=True, action=stored))).chooser
+
+
+def test_one_of_a_union_replaces_the_other_whole() -> None:
+    red = Paint(type="paint", colour="red")
+
+    chosen = _choose({"action": {"type": "nothing"}}, red)
+
+    assert chosen == Chooser(enabled=True, action=Nothing(type="nothing"))
+    assert _choose({"enabled": False}, red) == Chooser(enabled=False, action=red)
+
+
+def test_one_of_a_union_is_sent_whole() -> None:
+    with pytest.raises(PatchValidationError) as info:
+        _choose({"action": {"type": "paint"}}, Paint(type="paint", colour="red"))
+    assert info.value.errors is not None
+    assert [e.loc for e in info.value.errors] == [
+        ["body", "chooser", "action", "paint", "colour"]
+    ]
+
+
+def test_a_sourced_field_in_a_union_is_checked_only_when_sent() -> None:
+    gone = Paint.model_validate({"type": "paint", "colour": "mauve"})
+    assert _choose({"enabled": False}, gone).action == gone
+    with pytest.raises(PatchValidationError) as info:
+        _choose({"action": {"type": "paint", "colour": "mauve"}}, gone)
+    assert info.value.errors is not None
+    assert info.value.errors[0].msg.endswith("not a live colour")
+
+
+def test_partial_schema_keeps_required_in_a_union() -> None:
+    schema = partial_schema(Choosers)
+    defs = schema["$defs"]
+    assert isinstance(defs, dict)
+    assert "required" not in defs["Chooser"]
+    assert defs["Paint"]["required"] == ["type", "colour"]
