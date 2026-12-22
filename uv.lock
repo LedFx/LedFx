@@ -344,7 +344,7 @@ wheels = [
 
 [[package]]
 name = "audio-hotplug"
-version = "0.2.0"
+version = "0.2.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "comtypes", marker = "sys_platform == 'win32'" },
@@ -353,9 +353,9 @@ dependencies = [
     { name = "pyudev", marker = "sys_platform == 'linux'" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/19/4b/cbdceb48fb252000ddebfd33aa542ee4c5d87e2ca5bd82ea56d094ce78c8/audio_hotplug-0.2.0.tar.gz", hash = "sha256:a16a9d92b8ec3eec08d009f0ac1832b75795d16976911960c4c992cab53459e3", size = 13532, upload-time = "2026-10-06T04:55:01.94Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f9/b5/16ee2d0fef8567395f973fbd907d4e0dd36818d4541dafa919837438da74/audio_hotplug-0.2.1.tar.gz", hash = "sha256:1e0abfc283c319848cec3da3121d14023ca9e893dd55e9dbfc3fb13e826c39f3", size = 15372, upload-time = "2026-12-16T08:26:31.155Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/98/28/d8421c874590ae7452819f010e894cd25e4a6d19a47020df41cfbc45dd9a/audio_hotplug-0.2.0-py3-none-any.whl", hash = "sha256:e65129c69305e18a140dd37b3cffc61e0636c6d3c3681731291d55ab421cc35e", size = 16027, upload-time = "2026-10-06T04:55:00.488Z" },
+    { url = "https://files.pythonhosted.org/packages/74/f4/3cb6f6970df32d8ef34de0337e5f3c464983d94ba91e0c13885ef29a39ce/audio_hotplug-0.2.1-py3-none-any.whl", hash = "sha256:1db8d0b1a09815f63834c3c7234bef84b7455eb4b16bfeeb5b133c37d482a12d", size = 16431, upload-time = "2026-12-16T08:26:30.127Z" },
 ]
 
 [[package]]
@@ -1541,7 +1541,7 @@ requires-dist = [
     { name = "aiohttp", specifier = ">=3.14.1,<4.0.0" },
     { name = "aiosendspin", marker = "python_full_version >= '3.12'", specifier = ">=9.1.1,<9.2.0" },
     { name = "aubio-ledfx", specifier = ">=1.0.0" },
-    { name = "audio-hotplug", specifier = ">=0.2.0" },
+    { name = "audio-hotplug", specifier = ">=0.2.1" },
     { name = "certifi", specifier = ">=2023.11.17" },
     { name = "cffi", specifier = ">=0.16.0" },
     { name = "dbus-fast", marker = "sys_platform == 'linux'", specifier = ">=5.0.22,<6.0.0" },
