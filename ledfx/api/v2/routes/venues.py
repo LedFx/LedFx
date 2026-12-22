@@ -14,7 +14,7 @@ from ledfx.api.v2.models.venues import (
     VenueUpdateView,
 )
 from ledfx.configuration.models import VenueColorPads
-from ledfx.errors import ensure_writable
+from ledfx.errors import NotFound, ensure_writable
 from ledfx.integrations.dmx_input import compute_dmx_mapped
 
 if TYPE_CHECKING:
@@ -40,14 +40,23 @@ async def list_venues(ledfx: LedFxDep) -> list[Venue]:
     return [_shown(ledfx, venue_id) for venue_id in ledfx.venues.list_venues()]
 
 
-@router.post("/venues", status=201)
+@router.post("/venues", status=201, errors=[NotFound])
 async def create_venue(body: VenueCreate, ledfx: LedFxDep) -> Venue:
     """Create a venue.
 
-    It has no virtuals yet, and the hues of a rainbow on its pads. Its id is
-    made from the name, with a numeric suffix if another venue has it.
+    It has the virtuals sent, or none, and the hues of a rainbow on its pads.
+    Its id is made from the name, with a numeric suffix if another venue has it.
+    A virtual in another venue is a 409 that names that venue; with move, it
+    leaves that venue. All or nothing: a 4xx means no venue was made and no
+    virtual moved.
     """
-    venue_id, _ = ledfx.venues.create(body.name, rows=body.rows, cols=body.cols)
+    venue_id, _ = ledfx.venues.create(
+        body.name,
+        rows=body.rows,
+        cols=body.cols,
+        virtual_ids=body.virtual_ids,
+        move=body.move,
+    )
     return _shown(ledfx, venue_id)
 
 
@@ -65,10 +74,11 @@ async def update_venue(
 
     Only the fields sent change; virtual_ids and pads replace their list. All
     or nothing: a 4xx means nothing changed. A virtual in another venue is a
-    409 that names that venue. While a pad is on, a virtual that joins gets
-    its colour at once, and one that leaves loses it. A pads list that does
-    not have one pad for each cell is a 422, so new rows or cols need new pads
-    with them. Changed pads count from the next press.
+    409 that names that venue; with move, it leaves that venue in the same
+    step. While a pad is on, a virtual that joins gets its colour at once, and
+    one that leaves loses it. A pads list that does not have one pad for each
+    cell is a 422, so new rows or cols need new pads with them. Changed pads
+    count from the next press.
 
     dmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears
     the pad that is on.
@@ -87,6 +97,7 @@ async def update_venue(
             else None
         ),
         paused=update.dmx_paused if "dmx_paused" in changed else None,
+        move=update.move,
     )
     return _shown(ledfx, venue_id)
 
