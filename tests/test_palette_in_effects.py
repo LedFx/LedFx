@@ -250,8 +250,8 @@ def test_a_colour_given_beside_a_gradient_wins_over_the_sampled_one(
 def test_energys_colour_cycler_takes_the_users_own_colours(ledfx: MagicMock) -> None:
     bird = ledfx.virtuals.set_effect(BIRD, "energy", cfg({"color_cycler": True}))
     energy = bird.active_effect
-    energy.beat_now = True
     for _ in range(3):  # the lows, the mids and the highs in turn
+        energy.beat_now = True
         energy.render()
     for color in (energy.lows_color, energy.mids_color, energy.high_color):
         assert tuple(color) == (1, 2, 3)

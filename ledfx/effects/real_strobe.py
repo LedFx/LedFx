@@ -141,8 +141,8 @@ class Strobe(AudioReactiveEffect, GradientEffect):
 
         pixels += self.strobe_overlay
 
-        self.strobe_overlay *= self.strobe_decay_rate
-        self.bass_strobe_overlay *= self.bass_strobe_decay_rate
+        self.strobe_overlay *= self.still_there(self.strobe_decay_rate)
+        self.bass_strobe_overlay *= self.still_there(self.bass_strobe_decay_rate)
         self.pixels = pixels
 
     def audio_data_updated(self, data):
