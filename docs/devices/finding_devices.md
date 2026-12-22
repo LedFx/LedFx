@@ -39,7 +39,8 @@ do. Please tell us if yours isn't found.
   networks, or its firewall keeps the answers from LedFx.
 - A device that LedFx has already isn't listed. When LedFx finds one at another address,
   and doesn't take that by itself, the list says so. A Hue bridge is then listed as a
-  new one.
+  new one. So is a Nanoleaf that LedFx has from before 3.0.0 and hasn't connected to
+  since: change the address of its device by hand.
 - Apart from OpenRGB and a Launchpad, LedFx doesn't list what runs on its own
   computer. Add that by hand.
 

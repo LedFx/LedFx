@@ -156,6 +156,23 @@ async def test_one_stored_by_an_earlier_ledfx_is_known_after_the_start(
     assert await searched(core) == []
 
 
+async def test_one_that_ledfx_has_by_its_host_name_is_known(
+    core: MagicMock, mdns: FakeMdns
+) -> None:
+    """Also when that didn't resolve at the start."""
+    store_device(core, ip_address="canvas-adf9.local", auth_token="token")
+    assert await searched(core) == []
+    mdns.appear(replace(CANVAS, server="another.local."))
+    assert len(await searched(core)) == 1
+
+
+async def test_one_whose_host_name_can_not_be_used_is_listed(
+    core: MagicMock, mdns: FakeMdns
+) -> None:
+    mdns.appear(replace(CANVAS, server="a name with spaces .local."))
+    assert len(await searched(core)) == 1
+
+
 async def test_one_that_announces_its_old_address_too_has_not_moved(
     core: MagicMock, mdns: FakeMdns, monkeypatch: pytest.MonkeyPatch
 ) -> None:

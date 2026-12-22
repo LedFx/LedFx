@@ -2,6 +2,7 @@
 
 from zeroconf.asyncio import AsyncServiceInfo
 
+from ledfx.devices.addresses import normalise_host
 from ledfx.finding import (
     Announcement,
     Finder,
@@ -12,6 +13,15 @@ from ledfx.finding import (
 
 NANOLEAF_SERVICE = "_nanoleafapi._tcp.local."
 API_PORT = 16021
+
+
+def _host_name(info: AsyncServiceInfo) -> str | None:
+    """None for one that LedFx can't use. Only compared: LedFx may have the
+    controller by it."""
+    try:
+        return normalise_host(info.server) if info.server else None
+    except ValueError:
+        return None
 
 
 async def _read_announcement(info: AsyncServiceInfo) -> Seen | None:
@@ -33,6 +43,7 @@ async def _read_announcement(info: AsyncServiceInfo) -> Seen | None:
             "port": info.port or API_PORT,
         },
         addresses=addresses,
+        host_name=_host_name(info),
     )
 
 
