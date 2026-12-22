@@ -12,6 +12,7 @@ from PIL import Image
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.effects import USUAL_FRAME_RATE, Effect
 from ledfx.effects.equalizer2d import Equalizer2d
+from ledfx.effects.game_of_life import GameOfLifeVisualiser
 from ledfx.effects.imagespin import Imagespin
 from ledfx.effects.plasmawled import Plasmawled
 from ledfx.effects.soap2d import MOST_SMEAR_SECONDS, Soap2D
@@ -173,3 +174,33 @@ def test_the_noise_of_soap_follows_as_fast(
     effect.passed = 2 / USUAL_FRAME_RATE
     effect.render()
     np.testing.assert_allclose(effect._noise, 0.75)
+
+
+@pytest.mark.parametrize("impulse", [0.2, 1.0])
+def test_the_game_of_life_lives_as_fast(ledfx: MagicMock, impulse: float) -> None:
+    def steps_in_ten_seconds(frame_rate: int) -> int:
+        effect = _effect(ledfx, "game_of_life", base_game_speed=20)
+        assert isinstance(effect, GameOfLifeVisualiser)
+        effect.game = MagicMock()
+        effect.impulse = impulse
+        effect.last_game_step = 0.0
+        effect.passed = 1 / frame_rate
+        for frame in range(1, 10 * frame_rate + 1):
+            effect.step_board_if_time_elapsed(frame / frame_rate)
+        return effect.game.step_board.call_count
+
+    steps = [steps_in_ten_seconds(SLOW), steps_in_ten_seconds(FAST)]
+    assert steps == pytest.approx([200 * impulse] * 2, abs=1)
+
+
+def test_the_game_of_life_makes_up_for_no_silence(ledfx: MagicMock) -> None:
+    effect = _effect(ledfx, "game_of_life", base_game_speed=20)
+    assert isinstance(effect, GameOfLifeVisualiser)
+    effect.game = MagicMock()
+    effect.passed = 1 / FAST
+    effect.last_game_step = 0.0
+    effect.impulse = 1.0
+    for frame in range(10):
+        effect.step_board_if_time_elapsed(60.0 + frame / FAST)
+    # In 0.07 seconds, at 20 a second: one, and the one that was due.
+    assert effect.game.step_board.call_count == 2

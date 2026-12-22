@@ -214,13 +214,16 @@ class GameOfLifeVisualiser(Twod):
         Returns:
             None
         """
-        if (
-            self.impulse > 0
-            and current_time - self.last_game_step
-            >= 1 / self.impulse / self.base_game_speed
-        ):
+        if self.impulse <= 0:
+            return
+        late = (
+            current_time - self.last_game_step - 1 / self.impulse / self.base_game_speed
+        )
+        if late >= 0:
             self.game.step_board()
-            self.last_game_step = current_time
+            # What a step is late by because it waited for a frame counts for the
+            # next one, or the game would be slower at a low frame rate.
+            self.last_game_step = current_time - min(late, self.passed)
 
     def update_image_with_board(self):
         """
