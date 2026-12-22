@@ -51,7 +51,6 @@ from ledfx.events import (
 )
 from ledfx.loop_thread import assert_loop_thread, off_the_loop
 from ledfx.pipewire_watch import PipeWireWatch, pipewire_socket
-from ledfx.sendspin.config import is_always_on as is_sendspin_device
 from ledfx.sound_watch import SoundWatch
 
 if TYPE_CHECKING:
@@ -215,7 +214,7 @@ class AudioService:
             if source is not None:
                 source.release_unused_stream()
             return
-        if self._sendspin_device_chosen(config.audio):
+        if AudioInputSource.sendspin_chosen(config.audio):
             self._start_for_always_on("Sendspin")
 
     def reconcile_snapcast_always_on(self) -> None:
@@ -246,22 +245,6 @@ class AudioService:
                 source.update_config_in_turn(self._hand_over_audio_config())
         except Exception as exc:  # noqa: BLE001 - startup goes on without it
             _LOGGER.warning("%s always-on could not start audio: %s", kind, exc)
-
-    @staticmethod
-    def _sendspin_device_chosen(audio: AudioConfig) -> bool:
-        """Whether the chosen input device is a Sendspin server: by name,
-        or by index for configs from before the name was stored. A stored
-        name decides alone, as indexes move when the device list changes."""
-        if audio.audio_device_name:
-            return audio.audio_device_name.startswith("SENDSPIN:")
-        if SENDSPIN_ONLY:
-            # Indexes move with the servers listed: only a name selects one.
-            return False
-        return is_sendspin_device(
-            audio.audio_device,
-            AudioInputSource.query_devices,
-            AudioInputSource.query_hostapis,
-        )
 
     def handle_device_list_change(self) -> None:
         """The system's audio devices changed: refresh the list and, with a

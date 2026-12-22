@@ -43,6 +43,8 @@ except Exception as err:  # noqa: BLE001
 import ledfx.api.websocket
 from ledfx.api.websocket import WEB_AUDIO_CLIENTS, WebAudioStream
 from ledfx.audio_inputs import (
+    SENDSPIN,
+    WEB_AUDIO,
     AudioInput,
     find_again,
     find_input,
@@ -76,7 +78,7 @@ from ledfx.loop_thread import (
 )
 from ledfx.portaudio_retry import PortAudioRetry
 from ledfx.sendspin import SENDSPIN_AVAILABLE
-from ledfx.sendspin.config import is_always_on as is_sendspin_always_on
+from ledfx.sendspin.config import is_always_on as is_sendspin_device
 from ledfx.snapcast.config import HOSTAPI_NAME as SNAPCAST_HOSTAPI
 from ledfx.snapcast.stream import SnapcastAudioStream
 
@@ -93,7 +95,7 @@ SNAPCAST_SERVERS = {}
 # device when unavailable, since they may only be temporarily unreachable.
 NetworkSourceKind = Literal["Sendspin", "Snapcast"]
 NETWORK_AUDIO_SOURCES: Mapping[NetworkSourceKind, str] = {
-    "Sendspin": "SENDSPIN",
+    "Sendspin": SENDSPIN,
     "Snapcast": SNAPCAST_HOSTAPI,
 }
 
@@ -116,7 +118,7 @@ VOLUME_VALID_SECONDS = 1.0
 _LOGGER = logging.getLogger(__name__)
 
 # The inputs LedFx lists itself, beside PortAudio's.
-_OWN_HOST_APIS = {"WEB AUDIO", *NETWORK_AUDIO_SOURCES.values()}
+_OWN_HOST_APIS = {WEB_AUDIO, *NETWORK_AUDIO_SOURCES.values()}
 
 
 def network_audio_source(device_name: str) -> tuple[NetworkSourceKind, str] | None:
@@ -688,9 +690,9 @@ class AudioInputSource:
         # The devices of all sources share one loose type.
         # pyrefly: ignore[explicit-any]
         portaudio_apis: Any = portaudio.hostapis
-        apis = portaudio_apis + ({"name": "WEB AUDIO"},)
+        apis = portaudio_apis + ({"name": WEB_AUDIO},)
         if SENDSPIN_AVAILABLE:
-            apis = apis + ({"name": "SENDSPIN"},)
+            apis = apis + ({"name": SENDSPIN},)
         apis = apis + ({"name": SNAPCAST_HOSTAPI},)
         return apis
 
@@ -701,7 +703,7 @@ class AudioInputSource:
         portaudio = portaudio or AudioInputSource._portaudio_devices
         hostapis = AudioInputSource.query_hostapis(portaudio)
         web_audio_idx = next(
-            i for i, h in enumerate(hostapis) if h["name"] == "WEB AUDIO"
+            i for i, h in enumerate(hostapis) if h["name"] == WEB_AUDIO
         )
         # pyrefly: ignore[explicit-any]
         portaudio_devices: Any = portaudio.devices
@@ -716,7 +718,7 @@ class AudioInputSource:
         )
         if SENDSPIN_AVAILABLE:
             sendspin_idx = next(
-                i for i, h in enumerate(hostapis) if h["name"] == "SENDSPIN"
+                i for i, h in enumerate(hostapis) if h["name"] == SENDSPIN
             )
             sendspin_devices = tuple(
                 {
@@ -1145,7 +1147,7 @@ class AudioInputSource:
         )
 
         configured_name = self._config.audio_device_name
-        if SENDSPIN_ONLY and not configured_name.startswith("SENDSPIN:"):
+        if SENDSPIN_ONLY and not configured_name.startswith(f"{SENDSPIN}:"):
             _LOGGER.warning("Select a Sendspin input to replace %r", configured_name)
             self._note_problem(
                 "LedFx uses only Sendspin inputs here. Choose one of them."
@@ -1165,7 +1167,7 @@ class AudioInputSource:
                 None,
             )
         elif configured_name and (
-            portaudio_started or configured_name.startswith("WEB AUDIO:")
+            portaudio_started or configured_name.startswith(f"{WEB_AUDIO}:")
         ):
             # Web audio devices follow PortAudio's in the list, and any saved
             # index moves when PortAudio starts after LedFx: go by the name,
@@ -1283,15 +1285,13 @@ class AudioInputSource:
                 # this is similar to the long standing prior implementation
                 channels = 1
 
-            if hostapis[device["hostapi"]]["name"] == "WEB AUDIO":
+            if hostapis[device["hostapi"]]["name"] == WEB_AUDIO:
                 stream = ledfx.api.websocket.ACTIVE_AUDIO_STREAM = WebAudioStream(
                     device["client"],
                     self._audio_sample_callback,
                     self._config.sample_rate,
                 )
-            elif (
-                SENDSPIN_AVAILABLE and hostapis[device["hostapi"]]["name"] == "SENDSPIN"
-            ):
+            elif SENDSPIN_AVAILABLE and hostapis[device["hostapi"]]["name"] == SENDSPIN:
                 from ledfx.sendspin.stream import SendspinAudioStream
 
                 _LOGGER.debug(
@@ -1469,23 +1469,24 @@ class AudioInputSource:
         )
         if is_snapcast_device(configured_name):
             return self._ledfx.config.snapcast_always_on and not SENDSPIN_ONLY
-        return self._should_keep_sendspin_active(configured_name)
-
-    def _should_keep_sendspin_active(self, configured_name: str) -> bool:
-        sendspin_always_on = self._ledfx.config.sendspin_always_on
-        if not sendspin_always_on:
-            return False
-
-        if configured_name or SENDSPIN_ONLY:
-            return configured_name.startswith("SENDSPIN:")
-
-        device_idx = self._config.audio_device if hasattr(self, "_config") else None
-        result = is_sendspin_always_on(
-            device_idx,
-            self.query_devices,
-            self.query_hostapis,
+        return (
+            self._ledfx.config.sendspin_always_on
+            and hasattr(self, "_config")
+            and self.sendspin_chosen(self._config)
         )
-        return result
+
+    @staticmethod
+    def sendspin_chosen(audio: AudioConfig) -> bool:
+        """Whether the chosen input is a Sendspin server: by name, or by index
+        for configs from before the name was stored. A stored name decides
+        alone, as indexes move when the device list changes."""
+        if audio.audio_device_name or SENDSPIN_ONLY:
+            return audio.audio_device_name.startswith(f"{SENDSPIN}:")
+        return is_sendspin_device(
+            audio.audio_device,
+            AudioInputSource.query_devices,
+            AudioInputSource.query_hostapis,
+        )
 
     def subscribe(self, callback):
         """Registers a callback with the input source, and opens the stream
