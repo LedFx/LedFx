@@ -13,6 +13,7 @@ from ledfx.effects import USUAL_FRAME_RATE, Effect
 from ledfx.effects.equalizer2d import Equalizer2d
 from ledfx.effects.imagespin import Imagespin
 from ledfx.effects.plasmawled import Plasmawled
+from ledfx.effects.soap2d import MOST_STEPS_PER_FRAME, Soap2D
 from ledfx.effects.texter2d import Texter2d
 from tests.test_utilities.virtuals_core import cfg, running_core
 
@@ -102,3 +103,50 @@ def test_the_spokes_of_texter_spin_as_fast(ledfx: MagicMock) -> None:
         return effect.spoke_spin
 
     assert [spun(SLOW), spun(USUAL), spun(FAST)] == pytest.approx([0.62] * 3)
+
+
+def _smears(effect: Soap2D, frame_rate: int, monkeypatch: pytest.MonkeyPatch) -> int:
+    """How often a frame rate smears the picture along its rows in a second."""
+    smear = effect._smear_axis_signed_oob
+    along_rows = 0
+
+    def counted(*args: np.ndarray, axis: int) -> np.ndarray:
+        nonlocal along_rows
+        along_rows += axis == 1
+        return smear(*args, axis=axis)
+
+    monkeypatch.setattr(effect, "_smear_axis_signed_oob", counted)
+    _draw_a_second(effect, frame_rate)
+    return along_rows
+
+
+@pytest.mark.parametrize("frame_rate", [SLOW, USUAL, FAST])
+def test_soap_smears_as_often(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, frame_rate: int
+) -> None:
+    effect = _effect(ledfx, "soap2d")
+    assert isinstance(effect, Soap2D)
+    assert _smears(effect, frame_rate, monkeypatch) == pytest.approx(62, abs=1)
+
+
+def test_a_slow_soap_asks_for_no_more_than_a_few_smears_a_frame(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    effect = _effect(ledfx, "soap2d")
+    assert isinstance(effect, Soap2D)
+    assert _smears(effect, 5, monkeypatch) == 5 * MOST_STEPS_PER_FRAME
+
+
+def test_the_noise_of_soap_follows_as_fast(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    effect = _effect(ledfx, "soap2d")
+    assert isinstance(effect, Soap2D)
+    shape = (effect.r_height, effect.r_width)
+    monkeypatch.setattr(
+        effect, "_gen_noise_field01", MagicMock(return_value=np.ones(shape))
+    )
+    effect._noise = np.zeros(shape)
+    effect.passed = 2 / USUAL_FRAME_RATE
+    effect.render()
+    np.testing.assert_allclose(effect._noise, 0.75)
