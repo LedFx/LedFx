@@ -33,6 +33,7 @@ from ledfx.events import (
 )
 from ledfx.log_queue import LogQueue
 from tests.test_api_validation_responses import _call
+from tests.test_utilities import fake_sounddevice
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
 
@@ -68,6 +69,18 @@ def streams(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     for servers, before in zip((SENDSPIN_SERVERS, SNAPCAST_SERVERS), saved):
         servers.clear()
         servers.update(before)
+
+
+@pytest.fixture
+def local_inputs(streams: MagicMock, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """PortAudio runs after all, and lists its devices."""
+    monkeypatch.setattr(audio_module, "sd", fake_sounddevice)
+    monkeypatch.setattr(audio_module, "_load_sounddevice", lambda: fake_sounddevice)
+    monkeypatch.setattr(
+        AudioInputSource, "_portaudio_devices", audio_module._list_portaudio_devices()
+    )
+    yield
+    AudioInputSource.deactivate()
 
 
 def make_core(always_on: bool, audio: dict[str, object] | None = None) -> MagicMock:
@@ -567,3 +580,32 @@ async def test_a_new_host_opens_the_chosen_server_that_failed_to_open(
     assert hosts_opened(streams) == ["192.0.2.12", "192.0.2.20"]
     status = core.audio_service.input_status()
     assert (status.state, status.reason) == ("silent", None)
+
+
+@pytest.mark.usefixtures("local_inputs")
+async def test_no_local_input_replaces_the_chosen_server_that_failed_to_open(
+    streams: MagicMock,
+) -> None:
+    """An open local input would also keep the server closed when its address is
+    put right."""
+    streams.side_effect = OSError("no route to host")
+    core = make_core(always_on=False)
+    core.audio_service.subscribe(an_effect_callback)
+    assert AudioInputSource.active_device_name() is None
+    assert core.audio_service.input_status().state == "failed"
+    assert errors_told(core) == ["snapcast_device_unavailable"]
+
+    streams.side_effect = None
+    core.snapcast_servers.update("living-room", {"host": "192.0.2.20"})
+
+    assert hosts_opened(streams) == ["192.0.2.12", "192.0.2.20"]
+    status = core.audio_service.input_status()
+    assert (status.state, status.reason) == ("silent", None)
+    assert status.active_id == status.chosen_id
+
+
+def test_a_server_stream_that_fails_to_start_is_closed(streams: MagicMock) -> None:
+    streams.return_value.start.side_effect = OSError("no route to host")
+    make_core(always_on=True)
+    streams.return_value.close.assert_called_once_with()
+    assert not AudioInputSource.stream_active()

@@ -25,8 +25,11 @@ from ledfx.effects.audio import (
 )
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from tests.test_api_validation_responses import _call
+from tests.test_snapcast_server_change import local_inputs
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
+
+__all__ = ["local_inputs"]  # a fixture
 
 pytestmark = pytest.mark.skipif(
     not SENDSPIN_AVAILABLE, reason="Sendspin needs Python 3.12+ and aiosendspin"
@@ -399,3 +402,24 @@ async def test_choosing_another_server_while_the_chosen_one_is_added_wins(
     # Opened at the start, then by the effect that listens again
     assert opened_with(streams, "server_url") == [OLD_URL, OLD_URL, kitchen_url]
     assert AudioInputSource.active_device_name() == "SENDSPIN: kitchen"
+
+
+@pytest.mark.usefixtures("local_inputs")
+async def test_no_local_input_replaces_the_chosen_server_that_failed_to_open(
+    streams: MagicMock,
+) -> None:
+    """An open local input would also keep the server closed when its address is
+    put right."""
+    streams.side_effect = OSError("refused")
+    core = make_core(always_on=False)
+    core.audio_service.subscribe(an_effect_callback)
+    assert AudioInputSource.active_device_name() is None
+    assert core.audio_service.input_status().state == "failed"
+
+    streams.side_effect = None
+    core.sendspin_servers.update("living-room", {"server_url": NEW_URL})
+
+    assert opened_with(streams, "server_url") == [OLD_URL, NEW_URL]
+    status = core.audio_service.input_status()
+    assert status.reason is None
+    assert status.active_id == status.chosen_id

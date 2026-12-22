@@ -820,6 +820,28 @@ class AudioInputSource:
             )
         )
 
+    def _report_server_unavailable(
+        self, kind: NetworkSourceKind, server_id: str
+    ) -> None:
+        """The chosen server isn't there, or its stream didn't open. No local
+        device takes its place: LedFx tells the clients, so the user can act."""
+        device_name = network_device_name(kind, server_id)
+        _LOGGER.warning(
+            "%s audio device '%s' is not available. "
+            "Not falling back to default audio device.",
+            kind,
+            device_name,
+        )
+        self._report_problem(
+            f"{kind.lower()}_device_unavailable",
+            (
+                f"{kind} audio source '{server_id}' "
+                f"is not available. Check your {kind} server configuration "
+                "or select a different audio source."
+            ),
+            device_name,
+        )
+
     def input_problem(self) -> str | None:
         """Why LedFx can't read the open input, or why none could be opened when
         one was last needed, in a sentence for people, or None. Safe from any
@@ -1153,27 +1175,8 @@ class AudioInputSource:
         else:
             is_there = device_idx in valid_device_indexes
         if not is_there:
-            # For network audio sources, never fall back to a real audio
-            # device — notify the frontend so the user can take action.
             if network_source:
-                kind, server_id = network_source
-                _LOGGER.warning(
-                    "%s audio device '%s' (index %s) is not available. "
-                    "Not falling back to default audio device.",
-                    kind,
-                    configured_name,
-                    device_idx,
-                )
-
-                self._report_problem(
-                    f"{kind.lower()}_device_unavailable",
-                    (
-                        f"{kind} audio source '{server_id}' "
-                        f"is not available. Check your {kind} server configuration "
-                        "or select a different audio source."
-                    ),
-                    configured_name,
-                )
+                self._report_server_unavailable(*network_source)
                 return
 
             # Configured device is invalid — resolve the default now
@@ -1381,6 +1384,12 @@ class AudioInputSource:
         # Recovery: try configured → reinit + retry configured → reinit + fallback
         if try_open_device(device_idx):
             self._persist_active_device_config()
+            return
+
+        if network_source:
+            if not self._ledfx.stopping:
+                self.deactivate()
+                self._report_server_unavailable(*network_source)
             return
 
         _LOGGER.info("Reinitializing PortAudio and retrying device [%s]...", device_idx)
