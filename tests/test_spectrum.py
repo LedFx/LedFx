@@ -10,16 +10,9 @@ from numpy.typing import NDArray
 from ledfx import spectrum as spectrum_module
 from ledfx.configuration.models import LedFxConfig
 from ledfx.spectrum import Spectrum
+from tests.test_utilities.clock import HandClock
 
 FREQUENCIES = np.array([20, 400])
-
-
-class Clock:
-    def __init__(self) -> None:
-        self.now = 100.0
-
-    def __call__(self) -> float:
-        return self.now
 
 
 def make_spectrum() -> Spectrum:
@@ -29,8 +22,8 @@ def make_spectrum() -> Spectrum:
 
 
 @pytest.fixture
-def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
-    clock = Clock()
+def clock(monkeypatch: pytest.MonkeyPatch) -> HandClock:
+    clock = HandClock(100.0)
     monkeypatch.setattr(spectrum_module, "clock", clock)
     return clock
 
@@ -40,7 +33,7 @@ def ignore(levels: NDArray[np.floating], frequencies: NDArray[np.integer]) -> No
 
 
 @pytest.mark.parametrize("fps", [1, 10, 25, 30, 45, 60, 120])
-async def test_a_watcher_gets_the_rate_it_asked_for(clock: Clock, fps: int) -> None:
+async def test_a_watcher_gets_the_rate_it_asked_for(clock: HandClock, fps: int) -> None:
     spectrum = make_spectrum()
     spectrum.watch(fps, ignore)
     frames = 0
@@ -50,7 +43,7 @@ async def test_a_watcher_gets_the_rate_it_asked_for(clock: Clock, fps: int) -> N
     assert frames == pytest.approx(10 * min(fps, 60), abs=1)
 
 
-async def test_a_silence_is_not_caught_up_on(clock: Clock) -> None:
+async def test_a_silence_is_not_caught_up_on(clock: HandClock) -> None:
     spectrum = make_spectrum()
     spectrum.watch(10, ignore)
     assert len(spectrum.take_due()) == 1
@@ -62,7 +55,7 @@ async def test_a_silence_is_not_caught_up_on(clock: Clock) -> None:
     assert due == [1, 0, 0, 0, 0, 1]
 
 
-async def test_each_watcher_has_its_own_rate_and_gets_a_copy(clock: Clock) -> None:
+async def test_each_watcher_has_its_own_rate_and_gets_a_copy(clock: HandClock) -> None:
     spectrum = make_spectrum()
     heard: list[tuple[str, list[float]]] = []
     spectrum.watch(60, lambda levels, _: heard.append(("fast", levels.tolist())))

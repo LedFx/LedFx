@@ -11,6 +11,7 @@ from ledfx.effects.audio import AudioInputSource
 from ledfx.effects.melbank import MIC_RATE
 from ledfx.events import Events
 from tests.test_audio_idle_stop import FakeCore, keep_config
+from tests.test_utilities.clock import HandClock
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
 from tests.test_utilities.fake_sounddevice import CallbackFlags
@@ -21,19 +22,9 @@ INPUT_UNDERFLOW = CallbackFlags(0x1)
 INPUT_OVERFLOW = CallbackFlags(0x2)
 
 
-class FakeClock:
-    """Stands in for the time module: monotonic() moves when told to."""
-
-    def __init__(self) -> None:
-        self.now = 1000.0
-
-    def monotonic(self) -> float:
-        return self.now
-
-
 @pytest.fixture
-def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
-    clock = FakeClock()
+def clock(monkeypatch: pytest.MonkeyPatch) -> HandClock:
+    clock = HandClock()
     monkeypatch.setattr(audio_module, "time", clock)
     return clock
 
@@ -47,7 +38,7 @@ def core() -> FakeCore:
 
 @pytest.fixture
 def source(
-    monkeypatch: pytest.MonkeyPatch, core: FakeCore, clock: FakeClock
+    monkeypatch: pytest.MonkeyPatch, core: FakeCore, clock: HandClock
 ) -> AudioInputSource:
     monkeypatch.setattr(AudioInputSource, "update_config", keep_config)
     source = AudioInputSource(core, {}, fake_ledfx({}).audio_service)
@@ -76,7 +67,7 @@ def test_the_first_overflow_is_warned_about_on_the_loop(
 def test_a_run_of_overflows_is_one_warning_a_minute_with_the_count(
     source: AudioInputSource,
     core: FakeCore,
-    clock: FakeClock,
+    clock: HandClock,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     for _ in range(60):  # one overflow a second for a minute

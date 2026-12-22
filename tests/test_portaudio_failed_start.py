@@ -24,6 +24,7 @@ from tests.test_audio_config_change_stream import (
     wait_out_the_idle_window,
 )
 from tests.test_audio_restart import stop_audio
+from tests.test_utilities.clock import HandClock
 
 # Counts its imports, and fails until there is a file "up" beside it.
 SOUNDDEVICE = """
@@ -77,16 +78,6 @@ def _terminate():
 def _initialize():
     pass
 """
-
-
-class HandClock:
-    """Stands still until it is moved."""
-
-    def __init__(self) -> None:
-        self.now = 1000.0
-
-    def __call__(self) -> float:
-        return self.now
 
 
 class StandIn:
