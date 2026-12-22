@@ -8,7 +8,7 @@ import pytest
 from numpy.typing import NDArray
 
 from ledfx.api.v2.models.plugins import variants
-from ledfx.effects import Effect
+from ledfx.effects import USUAL_FRAME_RATE, Effect
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.lows_clock import LowsClock
@@ -35,6 +35,7 @@ def playing(
     core.audio_service = MagicMock(subscribe=MagicMock(return_value=audio))
     effect = effect_type(core, config)
     effect.activate(MagicMock(effective_pixel_count=PIXELS))
+    effect.passed = 1 / USUAL_FRAME_RATE
     return effect, audio
 
 

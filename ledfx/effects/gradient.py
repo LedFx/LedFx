@@ -222,6 +222,7 @@ class GradientEffect(Effect):
         self._assert_gradient()
 
         increment = self._roll_speed() / self.pixel_count * self.gradient_pixel_count
+        increment *= self.steps_passed
         self._gradient_roll_counter += increment
 
         if self._gradient_roll_counter >= 1.0:

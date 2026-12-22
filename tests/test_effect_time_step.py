@@ -6,11 +6,15 @@ from collections.abc import Callable
 from typing import TypeVar
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 
 from ledfx.effects import LONGEST_STEP_SECONDS, USUAL_FRAME_RATE, Effect
+from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.magnitude import MagnitudeAudioEffect
 from ledfx.effects.math import ExpFilter
+from ledfx.effects.scan import ScanAudioEffect
+from ledfx.effects.singleColor import SingleColorEffect
 from ledfx.utils import AVAILABLE_FPS
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -67,6 +71,65 @@ def test_the_first_frame_counts_from_the_activation(
     wait(0.01)
     effect._render()
     assert effect.passed == pytest.approx(0.01)
+
+
+@pytest.mark.parametrize("frame_rate", FRAME_RATES)
+def test_the_gradient_rolls_as_far_at_any_frame_rate(
+    wait: Callable[[float], None], frame_rate: float
+) -> None:
+    """One colour in each usual frame, at gradient_roll 1 on 256 pixels."""
+    effect = running(MagnitudeAudioEffect, gradient_roll=1)
+    start = gradient_of(effect)
+    for _ in range(round(frame_rate)):
+        wait(1 / frame_rate)
+        effect._render()
+    moved = gradient_of(effect)
+    [shift] = [
+        shift
+        for shift in range(256)
+        if np.array_equal(np.roll(start, shift, axis=1), moved)
+    ]
+    assert shift == pytest.approx(USUAL_FRAME_RATE, abs=1)
+
+
+def gradient_of(effect: GradientEffect) -> np.ndarray:
+    gradient = effect.get_gradient()
+    assert gradient is not None
+    return gradient.copy()
+
+
+@pytest.mark.parametrize("frame_rate", FRAME_RATES)
+@pytest.mark.parametrize(
+    ("modulation", "in_a_second"),
+    [
+        ("sine", 0.1 * 0.5 / np.pi * USUAL_FRAME_RATE),
+        ("breath", 0.5 * USUAL_FRAME_RATE),
+    ],
+)
+def test_the_modulation_is_as_fast_at_any_frame_rate(
+    wait: Callable[[float], None],
+    modulation: str,
+    in_a_second: float,
+    frame_rate: float,
+) -> None:
+    effect = running(
+        ScanAudioEffect, full_grad=True, modulate=True, modulation_effect=modulation
+    )
+    for _ in range(round(frame_rate)):
+        wait(1 / frame_rate)
+        effect._render()
+    assert effect._counter == pytest.approx(in_a_second)
+
+
+@pytest.mark.parametrize("frame_rate", FRAME_RATES)
+def test_the_modulation_of_a_time_based_effect_keeps_to_its_own_steps(
+    frame_rate: float,
+) -> None:
+    effect = SingleColorEffect(fake_ledfx(), {"modulate": True})
+    effect.pixels = np.zeros((256, 3))
+    effect.passed = 1 / frame_rate  # of the light that shows it
+    effect.effect_loop()
+    assert effect._counter == pytest.approx(0.1 * 0.5 / np.pi)
 
 
 @pytest.mark.parametrize("target", [0.0, 1.0], ids=["falls", "rises"])
