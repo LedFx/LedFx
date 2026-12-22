@@ -934,6 +934,28 @@ async def test_it_does_not_follow_a_hub(
     assert address_of(device) == "127.0.0.99"
 
 
+async def test_it_does_not_follow_a_nanoleaf(
+    core: MagicMock, network: Network, lost: Callable[..., Device]
+) -> None:
+    """LedFx would send its login to whatever has that name there."""
+    device = lost("nanoleaf")
+    device.hardware_id = "Canvas ADF9"
+    network.mdns.appear(
+        Advertised(
+            "Canvas ADF9._nanoleafapi._tcp.local.",
+            "Canvas-ADF9.local.",
+            IPv4Address("127.0.0.5"),
+            port=16021,
+        )
+    )
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    [item] = core.found.items()
+    assert (item.next_step, item.device_id) == ("change_address", device.id)
+    assert address_of(device) == "127.0.0.99"
+
+
 async def test_it_does_not_leave_an_address_that_the_light_still_announces(
     core: MagicMock, network: Network, lost: Callable[..., Device]
 ) -> None:

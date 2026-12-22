@@ -31,6 +31,7 @@ from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
 from ledfx.errors import RefusedConfig
 from ledfx.loop_thread import call_on_loop
+from ledfx.nanoleaf_discovery import NANOLEAF_FINDER
 
 _LOGGER = logging.getLogger(__name__)
 # Every HTTP call to the panel has a timeout: without one an unreachable
@@ -76,6 +77,9 @@ class NanoleafInfo(TypedDict):
     """The parts of the panel's device info that setup reads."""
 
     model: str
+    # The name it announces by mDNS, printed on the controller. Not checked: it
+    # works without one.
+    name: NotRequired[object]
     # Left out by the Matter WiFi Essentials devices.
     panelLayout: NotRequired[PanelLayout]
 
@@ -380,6 +384,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
 
     NAME = "Nanoleaf"
     SUMMARY = "Nanoleaf light panels."
+    FINDER = NANOLEAF_FINDER
     # UDP never waits; in TCP mode the loop sends.
     SENDS_CAN_WAIT = False
 
@@ -698,6 +703,15 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         self._check_target(target, "the device info")
 
         _LOGGER.debug("nanoleaf config response: %s", nanoleaf_config)
+
+        announced_name = nanoleaf_config.get("name")
+        if (
+            isinstance(announced_name, str)
+            and announced_name
+            and announced_name != self.hardware_id
+        ):
+            self.hardware_id = announced_name
+            self._context.save_hardware_id(self.id, announced_name)
 
         if "panelLayout" in nanoleaf_config:
             _LOGGER.info("parsing panel layout...")
