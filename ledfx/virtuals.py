@@ -501,8 +501,7 @@ class Virtual:
             "effective_pixel_count",
             "group_size",
         ]:
-            if hasattr(self, prop):
-                delattr(self, prop)
+            self.__dict__.pop(prop, None)
 
     def _reactivate_effect(self):
         self.clear_transition_effect()
@@ -591,9 +590,6 @@ class Virtual:
                         # The VirtualManager turns off devices only the new
                         # segments activated (check_and_deactivate_devices).
                         raise
-                    # Rebuild override frame if pixel count changed
-                    if self._color_override is not None:
-                        self._apply_color_override_to_effect()
 
                 mode = self._config.transition_mode
                 self.frame_transitions = self.transitions[mode]
