@@ -321,20 +321,26 @@ async def test_the_last_frame_is_black_while_calibrating(
     assert frames and not frames[-1].any(), "calibration replaced the black frame"
 
 
+@pytest.mark.parametrize("a_light_runs_there", [True, False])
 async def test_the_last_frame_is_black_during_a_test_pattern(
-    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, a_light_runs_there: bool
 ) -> None:
     core.loop = asyncio.get_running_loop()
     core.thread_executor = None  # the loop's own
     device, frames = recording_device(core, monkeypatch)
-    red_strip(core)
+    if a_light_runs_there:
+        red_strip(core).flush(np.full((10, 3), 255.0))
     white = PatternPart(0, 9, "#ffffff")
     await core.devices.show_pattern(DeviceIdStr("strip"), [white], 60)
+    await asyncio.sleep(0.05)
+    assert frames and frames[-1].all()
+    frames.clear()
 
     core.events.fire_event(LedFxShutdownEvent())
     await run_listeners()
 
-    assert frames and not frames[-1].any(), "the pattern replaced the black frame"
+    assert frames
+    assert not any(frame.any() for frame in frames), "something else showed first"
     assert not device.is_active()
 
 

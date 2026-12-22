@@ -633,11 +633,14 @@ class Device(BaseRegistry, Generic[OutputT]):
             if self._is_let_go and not self.shows_pattern:
                 self._close_let_go()
 
-    def end_pattern(self) -> None:
-        """Send what the virtuals drew last: they may not draw now. A light
-        that is let go closes again instead."""
+    def end_pattern(self, *, to_black: bool = False) -> None:
+        """Send what the virtuals drew last: they may not draw now. With to_black
+        send black instead, as LedFx stops. A light that is let go closes again
+        instead."""
         with self.device_lock:
             self._pattern = None
+            if to_black:
+                self._turn_pixels_black()
             if self._is_let_go:
                 self._close_let_go()
             else:
@@ -1871,6 +1874,7 @@ class DeviceManager(RegistryLoader[Device]):
         self._patterns.end(device_id)
 
     def end_patterns(self) -> None:
+        """End every test pattern, as LedFx stops: its device goes black."""
         assert_loop_thread(self._ledfx.loop)
         self._patterns.end_all()
 
