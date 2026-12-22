@@ -31,6 +31,7 @@ from ledfx.api.v2.models.config import (
     MelbankSettingsUpdate,
     MelbanksSettingsUpdate,
 )
+from ledfx.api.v2.models.discovery import SEARCH_BODIES
 from ledfx.api.v2.models.plugins import PluginKind, plugin_variant
 from ledfx.api.v2.models.schemas import ConfigSchema, DeviceSchema, SchemaKind
 from ledfx.api.v2.models.sendspin_servers import SendspinServerCreate
@@ -739,6 +740,55 @@ async def test_discoverable_is_true_of_the_devices_that_have_a_search(
     assert "e131" not in discoverable
 
 
+async def test_a_device_type_says_what_its_search_takes(v2_client: Client) -> None:
+    devices = await _get(v2_client, f"{SCHEMAS}/device")
+    takes = {d["type"]: d["search_schema"] for d in devices if d["search_schema"]}
+    assert list(takes) == ["openrgb"]
+    schema = as_dict(takes["openrgb"])
+    settings = as_dict(schema["properties"])
+    assert {name: as_dict(s)["default"] for name, s in settings.items()} == {
+        "ip_address": "127.0.0.1",
+        "port": 6742,
+    }
+    assert "required" not in schema
+    assert schema["additionalProperties"] is False
+
+
+def test_the_search_schemas_are_of_what_the_searches_take() -> None:
+    builtins, _extensions = discover_routers()
+    taken = {
+        spec.path.removeprefix("/discovery/"): signature.parameters["body"].annotation
+        for router in builtins
+        for spec in router.routes
+        if spec.path.startswith("/discovery/")
+        and "body" in (signature := inspect.signature(spec.handler)).parameters
+    }
+    assert taken == SEARCH_BODIES
+
+
+async def test_a_device_type_says_what_to_ask_when_adding_one(
+    v2_client: Client,
+) -> None:
+    devices = await _get(v2_client, f"{SCHEMAS}/device")
+    asks = {d["type"]: d["ask_when_adding"] for d in devices if d["ask_when_adding"]}
+    assert asks == {
+        "launchpad": ["create_segments"],
+        "openrgb": ["create_segments"],
+        "wled": ["create_segments"],
+    }
+
+
+def test_what_only_counts_when_a_device_is_added_is_a_setting_it_has() -> None:
+    """Every type that can make virtuals of its parts asks whether it should."""
+    for type_id, device in registered(Device).items():
+        settings = device.config_model().model_fields
+        has_the_setting = "create_segments" in settings
+        assert ("create_segments" in device.ONLY_COUNT_WHEN_ADDED) == has_the_setting, (
+            type_id
+        )
+        assert set(device.ONLY_COUNT_WHEN_ADDED) <= set(settings), type_id
+
+
 async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
     def named(item: dict[str, object]) -> dict[str, object]:
         return {key: value for key, value in item.items() if key != "schema"}
@@ -752,6 +802,8 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "hidden": [],
         "secret": [],
         "discoverable": False,
+        "search_schema": None,
+        "ask_when_adding": [],
     }
     integrations = await _get(v2_client, f"{SCHEMAS}/integration")
     [mqtt] = [item for item in integrations if item["type"] == "mqtt"]

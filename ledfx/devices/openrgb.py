@@ -159,6 +159,7 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
     """OpenRGB protocol device support"""
 
     NAME = "OpenRGB"
+    ONLY_COUNT_WHEN_ADDED = ("create_segments",)
     # A TCP send waits for the server.
     SENDS_CAN_WAIT = True
 

@@ -228,6 +228,8 @@ class Device(BaseRegistry, Generic[OutputT]):
     """
 
     NAME: ClassVar[str] = ""  # its type, for people; every registered device sets it
+    # Settings that only find_sub_virtuals reads, so a later change does nothing.
+    ONLY_COUNT_WHEN_ADDED: ClassVar[tuple[str, ...]] = ()
 
     class Config(PluginConfig):
         name: str = Field(

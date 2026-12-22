@@ -30,6 +30,7 @@ from ledfx.api.v2.models.config import (
     SilenceSceneSettings,
     silence_scene_view,
 )
+from ledfx.api.v2.models.discovery import SEARCH_BODIES
 from ledfx.api.v2.models.jobs import discoverable_types
 from ledfx.api.v2.models.plugins import PluginKind, plugin_variant
 from ledfx.api.v2.models.sendspin_servers import (
@@ -352,10 +353,20 @@ class DeviceSchema(_SettingsSchema):
         description="Whether a search built into LedFx finds these devices, with "
         "POST /discovery/{type}. The search of an extension doesn't count."
     )
+    search_schema: ObjectSchema | None = Field(
+        description="What POST /discovery/{type} takes, as JSON Schema (draft "
+        "2020-12): for OpenRGB, which server to ask. Null when it takes no body, "
+        "or when discoverable is false."
+    )
+    ask_when_adding: list[str] = Field(
+        description="Settings to ask for when adding a device: they only count "
+        "then. The config of a device that a search found leaves them out."
+    )
 
     @classmethod
     def of(cls, type_id: str, device: type[Device]) -> "DeviceSchema":
         model = device.config_model()
+        search_body = SEARCH_BODIES.get(type_id)
         return cls(
             kind="device",
             type=type_id,
@@ -364,6 +375,8 @@ class DeviceSchema(_SettingsSchema):
             hidden=_hidden(model),
             secret=sorted(secret_fields(model)),
             discoverable=type_id in discoverable_types(),
+            search_schema=None if search_body is None else schema_of(search_body),
+            ask_when_adding=list(device.ONLY_COUNT_WHEN_ADDED),
             schema=_schema_of_settings("device", type_id, model),
         )
 

@@ -268,6 +268,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     """
 
     NAME = "WLED"
+    ONLY_COUNT_WHEN_ADDED = ("create_segments",)
 
     class Config(NetworkedDevice.Config):
         sync_mode: Annotated[SyncModeName, OutputSetting()] = Field(
