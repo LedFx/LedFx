@@ -320,11 +320,12 @@ a name up (`ledfx/name_lookup.py`):
 ### Shutdown order
 
 `LedFxCore.async_stop` stops the running playlist and then sends
-`LedFxShutdownEvent`. `VirtualManager._on_shutdown` ends the temporary
-effects, sends every virtual a last black frame and retires it
-(`Virtual.retire`). The loop runs on for seconds after that, so a request, a
-message or a timer can still ask for an effect: a retired virtual refuses it
-with a RuntimeError, so nothing lights the devices again. Once the devices
+`LedFxShutdownEvent`. `VirtualManager._on_shutdown` retires every virtual
+(`Virtual.retire`) and forgets the temporary effects, takes the virtuals off
+the drawing, and sends each a last black frame. The loop runs on for seconds
+after that, so a request, a message or a timer can still ask for an effect: a
+retired virtual refuses it with a RuntimeError, so nothing lights the devices
+again. Once the devices
 are shut down, `async_stop` stops the drawing, and waits at most
 `DRAWING_STOP_SECONDS` for a frame that is drawn at that moment.
 

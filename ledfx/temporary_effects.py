@@ -4,7 +4,7 @@ number of seconds, after which the effect it replaced comes back.
 TemporaryEffects owns which temporary effect runs on which virtual, and
 the timer that ends it. It is loop only, as docs/developer/threading_model.md
 describes: its state is read and written on the event loop alone, so the
-end (the timer, an effect's finished cycle, the API's early end, shutdown)
+end (the timer, an effect's finished cycle, the API's early end)
 can never race a start, a pause change or a removal. Bringing the previous
 effect back goes through the VirtualManager (restore_after_temporary).
 """
@@ -254,13 +254,14 @@ class TemporaryEffects:
         if running is not None:
             self._end(running)
 
-    def end_all(self) -> None:
-        """End every temporary effect now (shutdown). The displaced virtuals
-        stay paused: LedFx blanks every virtual next. Loop only."""
+    def forget_all(self) -> None:
+        """Bring nothing back any more: LedFx stops, and blanks every virtual next.
+        Nothing is lost: what a temporary effect replaced or displaced is still
+        stored as it was. Loop only."""
         assert_loop_thread(self._loop)
         self._displaced.clear()
         for temporary in list(self._running.values()):
-            self._end(temporary)
+            self._forget(temporary)
 
     # ---- on the loop ---------------------------------------------------
 

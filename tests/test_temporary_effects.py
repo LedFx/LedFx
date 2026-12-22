@@ -241,16 +241,19 @@ def test_one_started_while_a_clear_fades_out_counts_nothing_as_running(
     assert running_type(ledfx, BIRD) is None
 
 
-def test_shutdown_ends_every_temporary_effect(ledfx: MagicMock) -> None:
+def test_shutdown_forgets_every_temporary_effect(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     ledfx.virtuals.set_effect(MIRROR, "scroll", cfg({}))
-    start_temporary(ledfx, BIRD, "rainbow")
-    start_temporary(ledfx, MIRROR, "rainbow")
+    temporary = [
+        start_temporary(ledfx, virtual_id, "rainbow") for virtual_id in (BIRD, MIRROR)
+    ]
 
-    ledfx.virtuals.fire_all_fallbacks()
+    temporary_effects_of(ledfx).forget_all()
 
-    assert running_type(ledfx, BIRD) == "single_color"
-    assert running_type(ledfx, MIRROR) == "scroll"
+    for effect in temporary:
+        end_timer_of(effect).cancel.assert_called_once()
+        run_end_timer(ledfx, effect)
+        assert effect.virtual.active_effect is effect.effect
 
 
 # ---- the virtuals a temporary effect displaces ------------------------------
@@ -498,8 +501,10 @@ def test_one_that_is_replaced_or_stopped_puts_nothing_back(
 
 def test_shutdown_puts_no_displaced_virtual_back(ledfx: MagicMock) -> None:
     bird_displaced_by(ledfx, MIRROR)
-    ledfx.virtuals.fire_all_fallbacks()
-    assert running(ledfx) == set()
+    effects = temporary_effects_of(ledfx)
+    effects.forget_all()
+    effects.put_back_displaced_by(ledfx.virtuals.get_or_raise(MIRROR))
+    assert running(ledfx) == {MIRROR}
 
 
 def test_its_finished_cycle_ends_a_temporary_effect(ledfx: MagicMock) -> None:
@@ -728,8 +733,8 @@ def end(core: MagicMock, virtual: Virtual) -> None:
     temporary_effects_of(core).end(virtual)
 
 
-def end_all(core: MagicMock, virtual: Virtual) -> None:
-    temporary_effects_of(core).end_all()
+def forget_all(core: MagicMock, virtual: Virtual) -> None:
+    temporary_effects_of(core).forget_all()
 
 
 def fire_fallback(core: MagicMock, virtual: Virtual) -> None:
@@ -778,7 +783,7 @@ def no_longer_displaced(core: MagicMock, virtual: Virtual) -> None:
         no_longer_displaced,
         drop,
         end,
-        end_all,
+        forget_all,
         fire_fallback,
     ],
 )

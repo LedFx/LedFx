@@ -2256,14 +2256,18 @@ class VirtualManager:
         deactivated here, after it, and not by a listener of their own.
         """
         try:
-            self._end_what_is_temporary_for_shutdown()
-            # Bringing an effect back, above, was the last start.
-            self._retired = True
-            self._frames_while_paused.stop()
             virtuals = list(self.values())
+            # First: a frame that began after _stop_drawing, for an effect that
+            # starts or comes back, would be one that nobody waits for.
+            self._retired = True  # for a virtual that is created later
             for virtual in virtuals:
                 virtual.retire()
+            self._temporary_effects.forget_all()
+            # Whatever takes the lock of a virtual whose frame hangs would wait for
+            # good.
             hanging = self._stop_drawing(virtuals)
+            self._end_test_patterns_for_shutdown()
+            self._frames_while_paused.stop()
             for virtual in virtuals:
                 self._blank_for_shutdown(virtual, frame_hangs=virtual in hanging)
             # Devices whose cleared segments were not flushed send black.
@@ -2273,13 +2277,12 @@ class VirtualManager:
             if devices is not None:
                 devices.deactivate_devices()
 
-    def _end_what_is_temporary_for_shutdown(self) -> None:
+    def _end_test_patterns_for_shutdown(self) -> None:
         """A test pattern would show in place of the black frame."""
-        for end_all in (self._ledfx.devices.end_patterns, self.fire_all_fallbacks):
-            try:
-                end_all()
-            except Exception:  # the lights must go dark all the same
-                _LOGGER.exception("Could not end what is temporary at shutdown")
+        try:
+            self._ledfx.devices.end_patterns()
+        except Exception:  # the lights must go dark all the same
+            _LOGGER.exception("Could not end the test patterns at shutdown")
 
     def _stop_drawing(self, virtuals: Sequence[Virtual]) -> list[Virtual]:
         """Draw no more frames of virtuals. Returns those whose frame hangs, and
@@ -2470,12 +2473,6 @@ class VirtualManager:
 
     def values(self):
         return self._virtuals.values()
-
-    def fire_all_fallbacks(self) -> None:
-        """End every temporary effect now: the effects they replaced come
-        back (shutdown)."""
-        assert_loop_thread(self._ledfx.loop)
-        self._temporary_effects.end_all()
 
     def own_virtual(self, device_id: str) -> Virtual | None:
         """The device's own virtual: the one whose is_device names the
