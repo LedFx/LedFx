@@ -718,6 +718,8 @@ class Resource(StrEnum):
     COLOR = "color"
     GRADIENT = "gradient"
     EFFECT_DEFINITION = "effect_definition"
+    # Only a saved effect's changes. Its id is "effect/<the effect's id>".
+    SCHEMA = "schema"
     INTEGRATION = "integration"
     CONFIG = "config"
     AUDIO_DEVICE = "audio_device"

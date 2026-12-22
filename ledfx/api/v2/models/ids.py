@@ -71,6 +71,9 @@ TriggerIdParam = Annotated[str, StringConstraints(min_length=1, max_length=300)]
 ListenerIdParam = Annotated[
     str, StringConstraints(pattern=id_pattern(IdKind.QLC_LISTENER))
 ]
+SavedEffectIdParam = Annotated[
+    str, StringConstraints(pattern=id_pattern(IdKind.SAVED_EFFECT))
+]
 MappingIdParam = Annotated[
     str, StringConstraints(pattern=id_pattern(IdKind.DMX_MAPPING))
 ]

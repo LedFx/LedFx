@@ -155,6 +155,32 @@ Playlists:
 - Starting a playlist with no scene to play is a 409, and so is pausing or
   skipping when nothing plays.
 
+Effects that people build:
+
+| Method and path | What it does |
+|---|---|
+| `GET`, `POST /effect-definitions` | List the saved effects, or save one (`{"name": "My bass wave", "definition": {…}}`) |
+| `GET`, `PUT`, `DELETE /effect-definitions/{effect_id}` | Read a saved effect, change it, or delete it with its presets |
+| `GET /effect-definitions/{effect_id}/usage` | What uses a saved effect, as for a colour |
+| `POST /effect-definitions/validate` | Check a definition without saving it |
+
+- **A saved effect is an effect type.** Its id (`eff_8k3q2m9xwz`) works wherever a
+  type does: on a virtual, in a scene and for presets. Its dials are its
+  settings, and `GET /schemas/effect` lists it after the built-in ones.
+- **A change shows at once** on every light and in every scene that uses it, and
+  what moves goes on moving. A dial that nobody turned takes its new default.
+- **A dial's id holds its value.** Under another label the value stays. If a dial
+  is gone, or a value is outside its new range, `PUT` mends the stored settings of
+  virtuals, scenes and presets in the same step: `"adjusted": [{"kind": "scene",
+  "id": "party"}]`.
+- **One that a virtual or a scene uses can't be deleted** (409). The answer says
+  which.
+- **A 422 names everything that is wrong** with a definition, each with its place:
+  `["body", "definition", "nodes", 2, "params", "speed"]`. In a formula, the last
+  part is the character, counted from 0.
+- **`"available": false`** means that no light can run it, as when a newer LedFx
+  made it. `problems` says why.
+
 System:
 
 | Method and path | What it does |

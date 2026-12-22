@@ -1141,6 +1141,35 @@
         "title": "AudioSettingsUpdate",
         "type": "object"
       },
+      "ByFormula": {
+        "description": "A number that a formula works out, as in \"0.5 + bass * wave(t)\".",
+        "properties": {
+          "formula": {
+            "maxLength": 500,
+            "title": "Formula",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maximum": 5000,
+                "minimum": -5,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plain value to go back to. Not drawn",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "formula"
+        ],
+        "title": "ByFormula",
+        "type": "object"
+      },
       "CachedPicture": {
         "description": "A picture from the web, as LedFx keeps it.",
         "properties": {
@@ -1247,6 +1276,48 @@
           "enabled"
         ],
         "title": "Calibration",
+        "type": "object"
+      },
+      "ChangedEffectDefinition": {
+        "description": "A saved effect after a change.",
+        "properties": {
+          "adjusted": {
+            "description": "The virtuals, scenes and presets that had a value for a dial that is gone, or one out of its new range. LedFx took it out or brought it into the range",
+            "items": {
+              "$ref": "#/components/schemas/SettingsHolder"
+            },
+            "title": "Adjusted",
+            "type": "array"
+          },
+          "available": {
+            "const": true,
+            "description": "Lights can run it",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/EffectDescription-Output",
+            "description": "As it was sent",
+            "title": "Definition"
+          },
+          "id": {
+            "description": "Its effect type, for lights, scenes and presets",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "definition",
+          "available",
+          "adjusted"
+        ],
+        "title": "ChangedEffectDefinition",
         "type": "object"
       },
       "ChangedIds": {
@@ -2512,6 +2583,55 @@
         "description": "A crash report, in Sentry's format.",
         "properties": {},
         "title": "CrashReport",
+        "type": "object"
+      },
+      "DefinitionProblem": {
+        "description": "What is wrong in a definition, and where in it.",
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Loc",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Msg",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "DefinitionProblem",
+        "type": "object"
+      },
+      "DefinitionToCheck": {
+        "additionalProperties": false,
+        "description": "POST /effect-definitions/validate.",
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/EffectDescription-Input",
+            "title": "Definition"
+          }
+        },
+        "required": [
+          "definition"
+        ],
+        "title": "DefinitionToCheck",
         "type": "object"
       },
       "DeviceConfigView_adalight": {
@@ -10019,6 +10139,60 @@
           "config"
         ],
         "title": "Device_zengee",
+        "type": "object"
+      },
+      "Dial": {
+        "description": "A setting of one node that the saved effect shows as its own setting.",
+        "properties": {
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "node": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Node",
+            "type": "string"
+          },
+          "param": {
+            "maxLength": 64,
+            "title": "Param",
+            "type": "string"
+          },
+          "part": {
+            "anyOf": [
+              {
+                "enum": [
+                  "from",
+                  "to"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part"
+          }
+        },
+        "required": [
+          "id",
+          "node",
+          "param"
+        ],
+        "title": "Dial",
         "type": "object"
       },
       "Discriminator": {
@@ -18900,6 +19074,2812 @@
         "title": "EffectConfig_wavelength",
         "type": "object"
       },
+      "EffectDefinition": {
+        "description": "An effect that somebody built and saved.",
+        "properties": {
+          "available": {
+            "const": true,
+            "description": "Lights can run it",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/EffectDescription-Output",
+            "description": "As it was sent",
+            "title": "Definition"
+          },
+          "id": {
+            "description": "Its effect type, for lights, scenes and presets",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "definition",
+          "available"
+        ],
+        "title": "EffectDefinition",
+        "type": "object"
+      },
+      "EffectDefinitionBody": {
+        "additionalProperties": false,
+        "description": "POST /effect-definitions and PUT /effect-definitions/{effect_id}.",
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/EffectDescription-Input",
+            "title": "Definition"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "definition"
+        ],
+        "title": "EffectDefinitionBody",
+        "type": "object"
+      },
+      "EffectDescription-Input": {
+        "additionalProperties": false,
+        "description": "What a built effect is made of: nodes that draw images and lay them over\neach other.",
+        "properties": {
+          "dials": {
+            "description": "The settings of nodes that the effect shows as its own",
+            "items": {
+              "$ref": "#/components/schemas/Dial",
+              "unevaluatedProperties": false
+            },
+            "maxItems": 24,
+            "title": "Dials",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "bars": "#/components/schemas/EffectNode_bars-Input",
+                  "gradient": "#/components/schemas/EffectNode_gradient-Input",
+                  "layer": "#/components/schemas/EffectNode_layer-Input",
+                  "noise": "#/components/schemas/EffectNode_noise-Input",
+                  "shape": "#/components/schemas/EffectNode_shape-Input",
+                  "solid": "#/components/schemas/EffectNode_solid-Input",
+                  "sparks": "#/components/schemas/EffectNode_sparks-Input",
+                  "spectrum": "#/components/schemas/EffectNode_spectrum-Input",
+                  "waves": "#/components/schemas/EffectNode_waves-Input"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/EffectNode_solid-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_gradient-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_waves-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_bars-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_sparks-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_noise-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_spectrum-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_shape-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_layer-Input"
+                }
+              ]
+            },
+            "maxItems": 64,
+            "title": "Nodes",
+            "type": "array"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The node whose image the lights show. null: they stay dark",
+            "title": "Output"
+          },
+          "version": {
+            "maximum": 1,
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "nodes",
+          "output"
+        ],
+        "title": "EffectDescription",
+        "type": "object"
+      },
+      "EffectDescription-Output": {
+        "description": "What a built effect is made of: nodes that draw images and lay them over\neach other.",
+        "properties": {
+          "dials": {
+            "description": "The settings of nodes that the effect shows as its own",
+            "items": {
+              "$ref": "#/components/schemas/Dial"
+            },
+            "maxItems": 24,
+            "title": "Dials",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "bars": "#/components/schemas/EffectNode_bars-Output",
+                  "gradient": "#/components/schemas/EffectNode_gradient-Output",
+                  "layer": "#/components/schemas/EffectNode_layer-Output",
+                  "noise": "#/components/schemas/EffectNode_noise-Output",
+                  "shape": "#/components/schemas/EffectNode_shape-Output",
+                  "solid": "#/components/schemas/EffectNode_solid-Output",
+                  "sparks": "#/components/schemas/EffectNode_sparks-Output",
+                  "spectrum": "#/components/schemas/EffectNode_spectrum-Output",
+                  "waves": "#/components/schemas/EffectNode_waves-Output"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/EffectNode_solid-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_gradient-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_waves-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_bars-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_sparks-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_noise-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_spectrum-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_shape-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_layer-Output"
+                }
+              ]
+            },
+            "maxItems": 64,
+            "title": "Nodes",
+            "type": "array"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The node whose image the lights show. null: they stay dark",
+            "title": "Output"
+          },
+          "version": {
+            "maximum": 1,
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "nodes",
+          "output"
+        ],
+        "title": "EffectDescription",
+        "type": "object"
+      },
+      "EffectNodeParams_bars-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "angle": {
+            "anyOf": [
+              {
+                "maximum": 360,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Where it goes on a matrix: 0 to the right, 90 down",
+            "title": "Angle",
+            "x-ledfx-varies": "time"
+          },
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "maximum": 32,
+                "minimum": 1,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How many bars fit on the light",
+            "title": "Bars",
+            "x-ledfx-varies": "time"
+          },
+          "fill": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How much of its place each bar takes",
+            "title": "Filled",
+            "x-ledfx-varies": "time"
+          },
+          "gradient": {
+            "description": "Along the light, from bar to bar",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "softness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How softly a bar ends",
+            "title": "Softness",
+            "x-ledfx-varies": "time"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": -5,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How often it passes in a second. Below 0, the other way",
+            "title": "Speed",
+            "x-ledfx-varies": "time"
+          }
+        },
+        "title": "EffectNodeParams_bars",
+        "type": "object"
+      },
+      "EffectNodeParams_bars-Output": {
+        "properties": {
+          "angle": {
+            "anyOf": [
+              {
+                "maximum": 360,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Where it goes on a matrix: 0 to the right, 90 down",
+            "title": "Angle",
+            "x-ledfx-varies": "time"
+          },
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "maximum": 32,
+                "minimum": 1,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How many bars fit on the light",
+            "title": "Bars",
+            "x-ledfx-varies": "time"
+          },
+          "fill": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How much of its place each bar takes",
+            "title": "Filled",
+            "x-ledfx-varies": "time"
+          },
+          "gradient": {
+            "description": "Along the light, from bar to bar",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "softness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How softly a bar ends",
+            "title": "Softness",
+            "x-ledfx-varies": "time"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": -5,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How often it passes in a second. Below 0, the other way",
+            "title": "Speed",
+            "x-ledfx-varies": "time"
+          }
+        },
+        "title": "EffectNodeParams_bars",
+        "type": "object"
+      },
+      "EffectNodeParams_gradient-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "angle": {
+            "anyOf": [
+              {
+                "maximum": 360,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Where it goes on a matrix: 0 to the right, 90 down",
+            "title": "Angle",
+            "x-ledfx-varies": "time"
+          },
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "gradient": {
+            "description": "The gradient",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "mirrored": {
+            "description": "Runs through the gradient and back, so there is no hard edge",
+            "title": "There and back",
+            "type": "boolean"
+          },
+          "offset": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": -1,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Moves the colours along the gradient",
+            "title": "Offset",
+            "x-ledfx-varies": "pixel"
+          },
+          "repeat": {
+            "anyOf": [
+              {
+                "maximum": 20,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How often the gradient fits on the light",
+            "title": "Repeat",
+            "x-ledfx-varies": "time"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": -5,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How often it passes in a second. Below 0, the other way",
+            "title": "Speed",
+            "x-ledfx-varies": "time"
+          }
+        },
+        "title": "EffectNodeParams_gradient",
+        "type": "object"
+      },
+      "EffectNodeParams_gradient-Output": {
+        "properties": {
+          "angle": {
+            "anyOf": [
+              {
+                "maximum": 360,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Where it goes on a matrix: 0 to the right, 90 down",
+            "title": "Angle",
+            "x-ledfx-varies": "time"
+          },
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "gradient": {
+            "description": "The gradient",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "mirrored": {
+            "description": "Runs through the gradient and back, so there is no hard edge",
+            "title": "There and back",
+            "type": "boolean"
+          },
+          "offset": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": -1,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Moves the colours along the gradient",
+            "title": "Offset",
+            "x-ledfx-varies": "pixel"
+          },
+          "repeat": {
+            "anyOf": [
+              {
+                "maximum": 20,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How often the gradient fits on the light",
+            "title": "Repeat",
+            "x-ledfx-varies": "time"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": -5,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How often it passes in a second. Below 0, the other way",
+            "title": "Speed",
+            "x-ledfx-varies": "time"
+          }
+        },
+        "title": "EffectNodeParams_gradient",
+        "type": "object"
+      },
+      "EffectNodeParams_layer-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "hidden": {
+            "description": "Leaves this layer out",
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "invert_mask": {
+            "description": "Shows where the mask is dark",
+            "title": "Invert the mask",
+            "type": "boolean"
+          },
+          "mode": {
+            "description": "How it mixes with what is below",
+            "enum": [
+              "normal",
+              "add",
+              "screen",
+              "multiply",
+              "lighten"
+            ],
+            "title": "Mix",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "add": "Adds its light, for sparks and flashes",
+              "lighten": "Shows whichever is brighter",
+              "multiply": "Darkens: only what both have stays",
+              "normal": "Covers what is below",
+              "screen": "Lightens, and never gets too bright"
+            },
+            "x-ledfx-labels": {
+              "add": "Add",
+              "lighten": "Lighten",
+              "multiply": "Multiply",
+              "normal": "Normal",
+              "screen": "Screen"
+            }
+          },
+          "opacity": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How much of it shows",
+            "title": "Opacity",
+            "x-ledfx-varies": "pixel"
+          }
+        },
+        "title": "EffectNodeParams_layer",
+        "type": "object"
+      },
+      "EffectNodeParams_layer-Output": {
+        "properties": {
+          "hidden": {
+            "description": "Leaves this layer out",
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "invert_mask": {
+            "description": "Shows where the mask is dark",
+            "title": "Invert the mask",
+            "type": "boolean"
+          },
+          "mode": {
+            "description": "How it mixes with what is below",
+            "enum": [
+              "normal",
+              "add",
+              "screen",
+              "multiply",
+              "lighten"
+            ],
+            "title": "Mix",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "add": "Adds its light, for sparks and flashes",
+              "lighten": "Shows whichever is brighter",
+              "multiply": "Darkens: only what both have stays",
+              "normal": "Covers what is below",
+              "screen": "Lightens, and never gets too bright"
+            },
+            "x-ledfx-labels": {
+              "add": "Add",
+              "lighten": "Lighten",
+              "multiply": "Multiply",
+              "normal": "Normal",
+              "screen": "Screen"
+            }
+          },
+          "opacity": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How much of it shows",
+            "title": "Opacity",
+            "x-ledfx-varies": "pixel"
+          }
+        },
+        "title": "EffectNodeParams_layer",
+        "type": "object"
+      },
+      "EffectNodeParams_noise-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "contrast": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How far low and high places are apart",
+            "title": "Contrast",
+            "x-ledfx-varies": "time"
+          },
+          "gradient": {
+            "description": "From the lowest to the highest places",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "maximum": 10,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How many patches fit on the light",
+            "title": "Detail",
+            "x-ledfx-varies": "time"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How fast it changes",
+            "title": "Speed",
+            "x-ledfx-varies": "time"
+          }
+        },
+        "title": "EffectNodeParams_noise",
+        "type": "object"
+      },
+      "EffectNodeParams_noise-Output": {
+        "properties": {
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "contrast": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How far low and high places are apart",
+            "title": "Contrast",
+            "x-ledfx-varies": "time"
+          },
+          "gradient": {
+            "description": "From the lowest to the highest places",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "maximum": 10,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How many patches fit on the light",
+            "title": "Detail",
+            "x-ledfx-varies": "time"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How fast it changes",
+            "title": "Speed",
+            "x-ledfx-varies": "time"
+          }
+        },
+        "title": "EffectNodeParams_noise",
+        "type": "object"
+      },
+      "EffectNodeParams_shape-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "angle": {
+            "anyOf": [
+              {
+                "maximum": 360,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Of a line: 0 is upright",
+            "title": "Angle",
+            "x-ledfx-varies": "time"
+          },
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "gradient": {
+            "description": "From the middle to the edge",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "shape": {
+            "description": "The shape",
+            "enum": [
+              "circle",
+              "square",
+              "diamond",
+              "ring",
+              "line"
+            ],
+            "title": "Shape",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "circle": "A filled circle. On a strip, a piece of it",
+              "diamond": "A square on its corner",
+              "line": "A line across the light, at the angle",
+              "ring": "The edge of a circle",
+              "square": "A filled square"
+            },
+            "x-ledfx-labels": {
+              "circle": "Circle",
+              "diamond": "Diamond",
+              "line": "Line",
+              "ring": "Ring",
+              "square": "Square"
+            }
+          },
+          "size": {
+            "anyOf": [
+              {
+                "maximum": 2,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How much of the light it takes",
+            "title": "Size",
+            "x-ledfx-varies": "time"
+          },
+          "softness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How softly its edge ends",
+            "title": "Softness",
+            "x-ledfx-varies": "time"
+          },
+          "thickness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0.01,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Of a ring or a line",
+            "title": "Thickness",
+            "x-ledfx-varies": "time"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Where its middle is: 0 left, 1 right",
+            "title": "Across",
+            "x-ledfx-varies": "time"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Where its middle is: 0 top, 1 bottom",
+            "title": "Down",
+            "x-ledfx-varies": "time"
+          }
+        },
+        "title": "EffectNodeParams_shape",
+        "type": "object"
+      },
+      "EffectNodeParams_shape-Output": {
+        "properties": {
+          "angle": {
+            "anyOf": [
+              {
+                "maximum": 360,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Of a line: 0 is upright",
+            "title": "Angle",
+            "x-ledfx-varies": "time"
+          },
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "gradient": {
+            "description": "From the middle to the edge",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "shape": {
+            "description": "The shape",
+            "enum": [
+              "circle",
+              "square",
+              "diamond",
+              "ring",
+              "line"
+            ],
+            "title": "Shape",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "circle": "A filled circle. On a strip, a piece of it",
+              "diamond": "A square on its corner",
+              "line": "A line across the light, at the angle",
+              "ring": "The edge of a circle",
+              "square": "A filled square"
+            },
+            "x-ledfx-labels": {
+              "circle": "Circle",
+              "diamond": "Diamond",
+              "line": "Line",
+              "ring": "Ring",
+              "square": "Square"
+            }
+          },
+          "size": {
+            "anyOf": [
+              {
+                "maximum": 2,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How much of the light it takes",
+            "title": "Size",
+            "x-ledfx-varies": "time"
+          },
+          "softness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How softly its edge ends",
+            "title": "Softness",
+            "x-ledfx-varies": "time"
+          },
+          "thickness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0.01,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Of a ring or a line",
+            "title": "Thickness",
+            "x-ledfx-varies": "time"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Where its middle is: 0 left, 1 right",
+            "title": "Across",
+            "x-ledfx-varies": "time"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Where its middle is: 0 top, 1 bottom",
+            "title": "Down",
+            "x-ledfx-varies": "time"
+          }
+        },
+        "title": "EffectNodeParams_shape",
+        "type": "object"
+      },
+      "EffectNodeParams_solid-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "color": {
+            "description": "The colour",
+            "format": "color",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Colour",
+            "type": "string"
+          }
+        },
+        "title": "EffectNodeParams_solid",
+        "type": "object"
+      },
+      "EffectNodeParams_solid-Output": {
+        "properties": {
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "color": {
+            "description": "The colour",
+            "format": "color",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Colour",
+            "type": "string"
+          }
+        },
+        "title": "EffectNodeParams_solid",
+        "type": "object"
+      },
+      "EffectNodeParams_sparks-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "burst": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How much of the light a burst takes",
+            "title": "Burst",
+            "x-ledfx-varies": "time"
+          },
+          "fade_ms": {
+            "anyOf": [
+              {
+                "maximum": 5000,
+                "minimum": 20,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How long a spark takes to go out, in ms",
+            "title": "Fade",
+            "x-ledfx-varies": "time"
+          },
+          "gradient": {
+            "description": "Each spark takes one of these",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "on": {
+            "description": "What sets off a burst of sparks",
+            "enum": [
+              "never",
+              "onset",
+              "kick",
+              "snare",
+              "hat"
+            ],
+            "title": "Burst on",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "hat": "When a hi-hat or cymbal is hit",
+              "kick": "When the bass drum is hit",
+              "never": "Only the steady sparks",
+              "onset": "When any new sound starts",
+              "snare": "When the snare drum is hit, or hands clap"
+            },
+            "x-ledfx-labels": {
+              "hat": "Hi-hat",
+              "kick": "Kick",
+              "never": "Nothing",
+              "onset": "Any hit",
+              "snare": "Snare"
+            }
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How often each place lights up in a second",
+            "title": "Steady sparks",
+            "x-ledfx-varies": "time"
+          },
+          "size": {
+            "description": "How much of the light a spark takes. 0: a pixel",
+            "maximum": 0.25,
+            "minimum": 0,
+            "title": "Size",
+            "type": "number",
+            "x-ledfx-varies": "never"
+          }
+        },
+        "title": "EffectNodeParams_sparks",
+        "type": "object"
+      },
+      "EffectNodeParams_sparks-Output": {
+        "properties": {
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "burst": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How much of the light a burst takes",
+            "title": "Burst",
+            "x-ledfx-varies": "time"
+          },
+          "fade_ms": {
+            "anyOf": [
+              {
+                "maximum": 5000,
+                "minimum": 20,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How long a spark takes to go out, in ms",
+            "title": "Fade",
+            "x-ledfx-varies": "time"
+          },
+          "gradient": {
+            "description": "Each spark takes one of these",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "on": {
+            "description": "What sets off a burst of sparks",
+            "enum": [
+              "never",
+              "onset",
+              "kick",
+              "snare",
+              "hat"
+            ],
+            "title": "Burst on",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "hat": "When a hi-hat or cymbal is hit",
+              "kick": "When the bass drum is hit",
+              "never": "Only the steady sparks",
+              "onset": "When any new sound starts",
+              "snare": "When the snare drum is hit, or hands clap"
+            },
+            "x-ledfx-labels": {
+              "hat": "Hi-hat",
+              "kick": "Kick",
+              "never": "Nothing",
+              "onset": "Any hit",
+              "snare": "Snare"
+            }
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How often each place lights up in a second",
+            "title": "Steady sparks",
+            "x-ledfx-varies": "time"
+          },
+          "size": {
+            "description": "How much of the light a spark takes. 0: a pixel",
+            "maximum": 0.25,
+            "minimum": 0,
+            "title": "Size",
+            "type": "number",
+            "x-ledfx-varies": "never"
+          }
+        },
+        "title": "EffectNodeParams_sparks",
+        "type": "object"
+      },
+      "EffectNodeParams_spectrum-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "bands": {
+            "description": "How many tones apart. 0: as many as fit",
+            "maximum": 128,
+            "minimum": 0,
+            "title": "Bands",
+            "type": "integer"
+          },
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "color_by": {
+            "description": "What chooses the colour",
+            "enum": [
+              "place",
+              "level"
+            ],
+            "title": "Colours by",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "level": "Quiet tones have the first colours, loud the last",
+              "place": "Low tones have the first colours, high tones the last"
+            },
+            "x-ledfx-labels": {
+              "level": "Loudness",
+              "place": "Place"
+            }
+          },
+          "fall_ms": {
+            "description": "How long a tone takes to go down, in ms",
+            "maximum": 5000,
+            "minimum": 0,
+            "title": "Fall",
+            "type": "number",
+            "x-ledfx-varies": "never"
+          },
+          "gradient": {
+            "description": "The gradient",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "mirrored": {
+            "description": "Low tones in the middle",
+            "title": "Mirrored",
+            "type": "boolean"
+          },
+          "rise_ms": {
+            "description": "How long a tone takes to come up, in ms",
+            "maximum": 5000,
+            "minimum": 0,
+            "title": "Rise",
+            "type": "number",
+            "x-ledfx-varies": "never"
+          }
+        },
+        "title": "EffectNodeParams_spectrum",
+        "type": "object"
+      },
+      "EffectNodeParams_spectrum-Output": {
+        "properties": {
+          "bands": {
+            "description": "How many tones apart. 0: as many as fit",
+            "maximum": 128,
+            "minimum": 0,
+            "title": "Bands",
+            "type": "integer"
+          },
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "color_by": {
+            "description": "What chooses the colour",
+            "enum": [
+              "place",
+              "level"
+            ],
+            "title": "Colours by",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "level": "Quiet tones have the first colours, loud the last",
+              "place": "Low tones have the first colours, high tones the last"
+            },
+            "x-ledfx-labels": {
+              "level": "Loudness",
+              "place": "Place"
+            }
+          },
+          "fall_ms": {
+            "description": "How long a tone takes to go down, in ms",
+            "maximum": 5000,
+            "minimum": 0,
+            "title": "Fall",
+            "type": "number",
+            "x-ledfx-varies": "never"
+          },
+          "gradient": {
+            "description": "The gradient",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "mirrored": {
+            "description": "Low tones in the middle",
+            "title": "Mirrored",
+            "type": "boolean"
+          },
+          "rise_ms": {
+            "description": "How long a tone takes to come up, in ms",
+            "maximum": 5000,
+            "minimum": 0,
+            "title": "Rise",
+            "type": "number",
+            "x-ledfx-varies": "never"
+          }
+        },
+        "title": "EffectNodeParams_spectrum",
+        "type": "object"
+      },
+      "EffectNodeParams_waves-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "angle": {
+            "anyOf": [
+              {
+                "maximum": 360,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Where it goes on a matrix: 0 to the right, 90 down",
+            "title": "Angle",
+            "x-ledfx-varies": "time"
+          },
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "depth": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How clear the light is between the waves",
+            "title": "Depth",
+            "x-ledfx-varies": "pixel"
+          },
+          "gradient": {
+            "description": "From between the waves to their crests",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": -5,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How often it passes in a second. Below 0, the other way",
+            "title": "Speed",
+            "x-ledfx-varies": "time"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "maximum": 4,
+                "minimum": 0.02,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How much of the light one wave takes",
+            "title": "Width",
+            "x-ledfx-varies": "time"
+          }
+        },
+        "title": "EffectNodeParams_waves",
+        "type": "object"
+      },
+      "EffectNodeParams_waves-Output": {
+        "properties": {
+          "angle": {
+            "anyOf": [
+              {
+                "maximum": 360,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Where it goes on a matrix: 0 to the right, 90 down",
+            "title": "Angle",
+            "x-ledfx-varies": "time"
+          },
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "depth": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How clear the light is between the waves",
+            "title": "Depth",
+            "x-ledfx-varies": "pixel"
+          },
+          "gradient": {
+            "description": "From between the waves to their crests",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": -5,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How often it passes in a second. Below 0, the other way",
+            "title": "Speed",
+            "x-ledfx-varies": "time"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "maximum": 4,
+                "minimum": 0.02,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How much of the light one wave takes",
+            "title": "Width",
+            "x-ledfx-varies": "time"
+          }
+        },
+        "title": "EffectNodeParams_waves",
+        "type": "object"
+      },
+      "EffectNode_bars-Input": {
+        "additionalProperties": false,
+        "description": "Bars side by side. One that fills is a meter",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs",
+            "unevaluatedProperties": false
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_bars-Input"
+          },
+          "type": {
+            "const": "bars",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_bars",
+        "type": "object"
+      },
+      "EffectNode_bars-Output": {
+        "description": "Bars side by side. One that fills is a meter",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_bars-Output"
+          },
+          "type": {
+            "const": "bars",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_bars",
+        "type": "object"
+      },
+      "EffectNode_gradient-Input": {
+        "additionalProperties": false,
+        "description": "Colours that move along the light",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs",
+            "unevaluatedProperties": false
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_gradient-Input"
+          },
+          "type": {
+            "const": "gradient",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_gradient",
+        "type": "object"
+      },
+      "EffectNode_gradient-Output": {
+        "description": "Colours that move along the light",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_gradient-Output"
+          },
+          "type": {
+            "const": "gradient",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_gradient",
+        "type": "object"
+      },
+      "EffectNode_layer-Input": {
+        "additionalProperties": false,
+        "description": "Lays an image over what is below",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/LayerInputs",
+            "unevaluatedProperties": false
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_layer-Input"
+          },
+          "type": {
+            "const": "layer",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "inputs"
+        ],
+        "title": "EffectNode_layer",
+        "type": "object"
+      },
+      "EffectNode_layer-Output": {
+        "description": "Lays an image over what is below",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/LayerInputs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_layer-Output"
+          },
+          "type": {
+            "const": "layer",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "inputs"
+        ],
+        "title": "EffectNode_layer",
+        "type": "object"
+      },
+      "EffectNode_noise-Input": {
+        "additionalProperties": false,
+        "description": "Slow patches, like clouds",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs",
+            "unevaluatedProperties": false
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_noise-Input"
+          },
+          "type": {
+            "const": "noise",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_noise",
+        "type": "object"
+      },
+      "EffectNode_noise-Output": {
+        "description": "Slow patches, like clouds",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_noise-Output"
+          },
+          "type": {
+            "const": "noise",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_noise",
+        "type": "object"
+      },
+      "EffectNode_shape-Input": {
+        "additionalProperties": false,
+        "description": "A circle, square, ring or line. Good as a mask",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs",
+            "unevaluatedProperties": false
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_shape-Input"
+          },
+          "type": {
+            "const": "shape",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_shape",
+        "type": "object"
+      },
+      "EffectNode_shape-Output": {
+        "description": "A circle, square, ring or line. Good as a mask",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_shape-Output"
+          },
+          "type": {
+            "const": "shape",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_shape",
+        "type": "object"
+      },
+      "EffectNode_solid-Input": {
+        "additionalProperties": false,
+        "description": "One colour",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs",
+            "unevaluatedProperties": false
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_solid-Input"
+          },
+          "type": {
+            "const": "solid",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_solid",
+        "type": "object"
+      },
+      "EffectNode_solid-Output": {
+        "description": "One colour",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_solid-Output"
+          },
+          "type": {
+            "const": "solid",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_solid",
+        "type": "object"
+      },
+      "EffectNode_sparks-Input": {
+        "additionalProperties": false,
+        "description": "Places that light up and fade",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs",
+            "unevaluatedProperties": false
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_sparks-Input"
+          },
+          "type": {
+            "const": "sparks",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_sparks",
+        "type": "object"
+      },
+      "EffectNode_sparks-Output": {
+        "description": "Places that light up and fade",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_sparks-Output"
+          },
+          "type": {
+            "const": "sparks",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_sparks",
+        "type": "object"
+      },
+      "EffectNode_spectrum-Input": {
+        "additionalProperties": false,
+        "description": "Every tone of the sound beside the next",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs",
+            "unevaluatedProperties": false
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_spectrum-Input"
+          },
+          "type": {
+            "const": "spectrum",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_spectrum",
+        "type": "object"
+      },
+      "EffectNode_spectrum-Output": {
+        "description": "Every tone of the sound beside the next",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_spectrum-Output"
+          },
+          "type": {
+            "const": "spectrum",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_spectrum",
+        "type": "object"
+      },
+      "EffectNode_waves-Input": {
+        "additionalProperties": false,
+        "description": "Soft waves, clear in between",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs",
+            "unevaluatedProperties": false
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_waves-Input"
+          },
+          "type": {
+            "const": "waves",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_waves",
+        "type": "object"
+      },
+      "EffectNode_waves-Output": {
+        "description": "Soft waves, clear in between",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_waves-Output"
+          },
+          "type": {
+            "const": "waves",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_waves",
+        "type": "object"
+      },
       "EffectPatch": {
         "additionalProperties": false,
         "description": "PATCH /virtuals/{virtual_id}/effect: change some settings of the\nrunning effect (checked against its type's settings).",
@@ -19169,6 +22149,9 @@
               {
                 "$ref": "#/components/schemas/EffectConfig_wavelength",
                 "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/SavedEffectSettings"
               }
             ],
             "title": "Config"
@@ -19463,6 +22446,9 @@
               {
                 "$ref": "#/components/schemas/EffectConfig_wavelength",
                 "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/SavedEffectSettings"
               },
               {
                 "type": "null"
@@ -19834,6 +22820,9 @@
               {
                 "$ref": "#/components/schemas/EffectConfig_wavelength",
                 "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/SavedEffectSettings"
               }
             ],
             "title": "Config"
@@ -22917,6 +25906,92 @@
         "title": "FixtureMappingBody",
         "type": "object"
       },
+      "FollowsSound": {
+        "description": "A number that follows the sound, both ends within the setting's range.",
+        "properties": {
+          "fall_ms": {
+            "anyOf": [
+              {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: suits the source",
+            "title": "Fall Ms"
+          },
+          "follow": {
+            "enum": [
+              "bass",
+              "lows",
+              "mids",
+              "highs",
+              "volume",
+              "pitch",
+              "beat",
+              "bar",
+              "onset",
+              "kick",
+              "snare",
+              "hat"
+            ],
+            "title": "Follow",
+            "type": "string"
+          },
+          "from": {
+            "description": "When there is no sound",
+            "maximum": 5000,
+            "minimum": -5,
+            "title": "From",
+            "type": "number"
+          },
+          "rise_ms": {
+            "anyOf": [
+              {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: suits the source",
+            "title": "Rise Ms"
+          },
+          "to": {
+            "description": "When it is loudest",
+            "maximum": 5000,
+            "minimum": -5,
+            "title": "To",
+            "type": "number"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maximum": 5000,
+                "minimum": -5,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plain value to go back to. Not drawn",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "follow",
+          "from",
+          "to"
+        ],
+        "title": "FollowsSound",
+        "type": "object"
+      },
       "ForceColor": {
         "additionalProperties": false,
         "properties": {
@@ -24804,6 +27879,44 @@
         "title": "LaunchpadConfigToAdd",
         "type": "object"
       },
+      "LayerInputs": {
+        "properties": {
+          "below": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Below"
+          },
+          "image": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Image",
+            "type": "string"
+          },
+          "mask": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mask"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "LayerInputs",
+        "type": "object"
+      },
       "LeftOutSecrets": {
         "description": "A device, integration or Sendspin server that needs its secrets entered\nagain. A Sendspin server's type is \"sendspin\".",
         "properties": {
@@ -25886,6 +28999,11 @@
           "acknowledged"
         ],
         "title": "MigrationReportUpdate",
+        "type": "object"
+      },
+      "NoInputs": {
+        "properties": {},
+        "title": "NoInputs",
         "type": "object"
       },
       "Notification": {
@@ -27249,275 +30367,282 @@
             "type": "boolean"
           },
           "effect": {
-            "discriminator": {
-              "mapping": {
-                "bands": "#/components/schemas/EffectState_bands",
-                "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
-                "bar": "#/components/schemas/EffectState_bar",
-                "blade_power_plus": "#/components/schemas/EffectState_blade_power_plus",
-                "bleep": "#/components/schemas/EffectState_bleep",
-                "blender": "#/components/schemas/EffectState_blender",
-                "block_reflections": "#/components/schemas/EffectState_block_reflections",
-                "blocks": "#/components/schemas/EffectState_blocks",
-                "clone": "#/components/schemas/EffectState_clone",
-                "color_chord": "#/components/schemas/EffectState_color_chord",
-                "concentric": "#/components/schemas/EffectState_concentric",
-                "crawler": "#/components/schemas/EffectState_crawler",
-                "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
-                "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
-                "energy": "#/components/schemas/EffectState_energy",
-                "energy2": "#/components/schemas/EffectState_energy2",
-                "equalizer": "#/components/schemas/EffectState_equalizer",
-                "equalizer2d": "#/components/schemas/EffectState_equalizer2d",
-                "fade": "#/components/schemas/EffectState_fade",
-                "filter": "#/components/schemas/EffectState_filter",
-                "fire": "#/components/schemas/EffectState_fire",
-                "flame2d": "#/components/schemas/EffectState_flame2d",
-                "frontend": "#/components/schemas/EffectState_frontend",
-                "game_of_life": "#/components/schemas/EffectState_game_of_life",
-                "gifplayer": "#/components/schemas/EffectState_gifplayer",
-                "glitch": "#/components/schemas/EffectState_glitch",
-                "gradient": "#/components/schemas/EffectState_gradient",
-                "hierarchy": "#/components/schemas/EffectState_hierarchy",
-                "imagespin": "#/components/schemas/EffectState_imagespin",
-                "keybeat2d": "#/components/schemas/EffectState_keybeat2d",
-                "lava_lamp": "#/components/schemas/EffectState_lava_lamp",
-                "magnitude": "#/components/schemas/EffectState_magnitude",
-                "marching": "#/components/schemas/EffectState_marching",
-                "melt": "#/components/schemas/EffectState_melt",
-                "melt_and_sparkle": "#/components/schemas/EffectState_melt_and_sparkle",
-                "metro": "#/components/schemas/EffectState_metro",
-                "multi_bar": "#/components/schemas/EffectState_multi_bar",
-                "noise2d": "#/components/schemas/EffectState_noise2d",
-                "number": "#/components/schemas/EffectState_number",
-                "pitch_spectrum": "#/components/schemas/EffectState_pitch_spectrum",
-                "pixels": "#/components/schemas/EffectState_pixels",
-                "plasma2d": "#/components/schemas/EffectState_plasma2d",
-                "plasmawled": "#/components/schemas/EffectState_plasmawled",
-                "power": "#/components/schemas/EffectState_power",
-                "radial": "#/components/schemas/EffectState_radial",
-                "rain": "#/components/schemas/EffectState_rain",
-                "rainbow": "#/components/schemas/EffectState_rainbow",
-                "random_flash": "#/components/schemas/EffectState_random_flash",
-                "real_strobe": "#/components/schemas/EffectState_real_strobe",
-                "scan": "#/components/schemas/EffectState_scan",
-                "scan_and_flare": "#/components/schemas/EffectState_scan_and_flare",
-                "scan_multi": "#/components/schemas/EffectState_scan_multi",
-                "scroll": "#/components/schemas/EffectState_scroll",
-                "scroll_plus": "#/components/schemas/EffectState_scroll_plus",
-                "single_color": "#/components/schemas/EffectState_single_color",
-                "smoke2d": "#/components/schemas/EffectState_smoke2d",
-                "soap2d": "#/components/schemas/EffectState_soap2d",
-                "spectrum": "#/components/schemas/EffectState_spectrum",
-                "spotlight": "#/components/schemas/EffectState_spotlight",
-                "strobe": "#/components/schemas/EffectState_strobe",
-                "texter2d": "#/components/schemas/EffectState_texter2d",
-                "twinklefox": "#/components/schemas/EffectState_twinklefox",
-                "vumeter": "#/components/schemas/EffectState_vumeter",
-                "water": "#/components/schemas/EffectState_water",
-                "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
-                "wavelength": "#/components/schemas/EffectState_wavelength"
-              },
-              "propertyName": "type"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/EffectState_bands"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_bands_matrix"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_bar"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_blade_power_plus"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_bleep"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_blender"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_block_reflections"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_blocks"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_clone"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_color_chord"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_concentric"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_crawler"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_digitalrain2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_drop_pulse"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_energy"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_energy2"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_equalizer"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_equalizer2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_fade"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_filter"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_fire"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_flame2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_frontend"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_game_of_life"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_gifplayer"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_glitch"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_gradient"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_hierarchy"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_imagespin"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_keybeat2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_lava_lamp"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_magnitude"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_marching"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_melt"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_melt_and_sparkle"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_metro"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_multi_bar"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_noise2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_number"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_pitch_spectrum"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_pixels"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_plasma2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_plasmawled"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_power"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_radial"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_rain"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_rainbow"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_random_flash"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_real_strobe"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_scan"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_scan_and_flare"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_scan_multi"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_scroll"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_scroll_plus"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_single_color"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_smoke2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_soap2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_spectrum"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_spotlight"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_strobe"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_texter2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_twinklefox"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_vumeter"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_water"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_waterfall2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_wavelength"
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "bands": "#/components/schemas/EffectState_bands",
+                    "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
+                    "bar": "#/components/schemas/EffectState_bar",
+                    "blade_power_plus": "#/components/schemas/EffectState_blade_power_plus",
+                    "bleep": "#/components/schemas/EffectState_bleep",
+                    "blender": "#/components/schemas/EffectState_blender",
+                    "block_reflections": "#/components/schemas/EffectState_block_reflections",
+                    "blocks": "#/components/schemas/EffectState_blocks",
+                    "clone": "#/components/schemas/EffectState_clone",
+                    "color_chord": "#/components/schemas/EffectState_color_chord",
+                    "concentric": "#/components/schemas/EffectState_concentric",
+                    "crawler": "#/components/schemas/EffectState_crawler",
+                    "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                    "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
+                    "energy": "#/components/schemas/EffectState_energy",
+                    "energy2": "#/components/schemas/EffectState_energy2",
+                    "equalizer": "#/components/schemas/EffectState_equalizer",
+                    "equalizer2d": "#/components/schemas/EffectState_equalizer2d",
+                    "fade": "#/components/schemas/EffectState_fade",
+                    "filter": "#/components/schemas/EffectState_filter",
+                    "fire": "#/components/schemas/EffectState_fire",
+                    "flame2d": "#/components/schemas/EffectState_flame2d",
+                    "frontend": "#/components/schemas/EffectState_frontend",
+                    "game_of_life": "#/components/schemas/EffectState_game_of_life",
+                    "gifplayer": "#/components/schemas/EffectState_gifplayer",
+                    "glitch": "#/components/schemas/EffectState_glitch",
+                    "gradient": "#/components/schemas/EffectState_gradient",
+                    "hierarchy": "#/components/schemas/EffectState_hierarchy",
+                    "imagespin": "#/components/schemas/EffectState_imagespin",
+                    "keybeat2d": "#/components/schemas/EffectState_keybeat2d",
+                    "lava_lamp": "#/components/schemas/EffectState_lava_lamp",
+                    "magnitude": "#/components/schemas/EffectState_magnitude",
+                    "marching": "#/components/schemas/EffectState_marching",
+                    "melt": "#/components/schemas/EffectState_melt",
+                    "melt_and_sparkle": "#/components/schemas/EffectState_melt_and_sparkle",
+                    "metro": "#/components/schemas/EffectState_metro",
+                    "multi_bar": "#/components/schemas/EffectState_multi_bar",
+                    "noise2d": "#/components/schemas/EffectState_noise2d",
+                    "number": "#/components/schemas/EffectState_number",
+                    "pitch_spectrum": "#/components/schemas/EffectState_pitch_spectrum",
+                    "pixels": "#/components/schemas/EffectState_pixels",
+                    "plasma2d": "#/components/schemas/EffectState_plasma2d",
+                    "plasmawled": "#/components/schemas/EffectState_plasmawled",
+                    "power": "#/components/schemas/EffectState_power",
+                    "radial": "#/components/schemas/EffectState_radial",
+                    "rain": "#/components/schemas/EffectState_rain",
+                    "rainbow": "#/components/schemas/EffectState_rainbow",
+                    "random_flash": "#/components/schemas/EffectState_random_flash",
+                    "real_strobe": "#/components/schemas/EffectState_real_strobe",
+                    "scan": "#/components/schemas/EffectState_scan",
+                    "scan_and_flare": "#/components/schemas/EffectState_scan_and_flare",
+                    "scan_multi": "#/components/schemas/EffectState_scan_multi",
+                    "scroll": "#/components/schemas/EffectState_scroll",
+                    "scroll_plus": "#/components/schemas/EffectState_scroll_plus",
+                    "single_color": "#/components/schemas/EffectState_single_color",
+                    "smoke2d": "#/components/schemas/EffectState_smoke2d",
+                    "soap2d": "#/components/schemas/EffectState_soap2d",
+                    "spectrum": "#/components/schemas/EffectState_spectrum",
+                    "spotlight": "#/components/schemas/EffectState_spotlight",
+                    "strobe": "#/components/schemas/EffectState_strobe",
+                    "texter2d": "#/components/schemas/EffectState_texter2d",
+                    "twinklefox": "#/components/schemas/EffectState_twinklefox",
+                    "vumeter": "#/components/schemas/EffectState_vumeter",
+                    "water": "#/components/schemas/EffectState_water",
+                    "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
+                    "wavelength": "#/components/schemas/EffectState_wavelength"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectState_bands"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_bands_matrix"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_bar"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_blade_power_plus"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_bleep"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_blender"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_block_reflections"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_blocks"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_clone"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_color_chord"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_concentric"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_crawler"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_digitalrain2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_drop_pulse"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_energy"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_energy2"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_equalizer"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_equalizer2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_fade"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_filter"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_fire"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_flame2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_frontend"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_game_of_life"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_gifplayer"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_glitch"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_gradient"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_hierarchy"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_imagespin"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_keybeat2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_lava_lamp"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_magnitude"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_marching"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_melt"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_melt_and_sparkle"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_metro"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_multi_bar"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_noise2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_number"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_pitch_spectrum"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_pixels"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_plasma2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_plasmawled"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_power"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_radial"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_rain"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_rainbow"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_random_flash"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_real_strobe"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scan"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scan_and_flare"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scan_multi"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scroll"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scroll_plus"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_single_color"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_smoke2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_soap2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_spectrum"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_spotlight"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_strobe"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_texter2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_twinklefox"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_vumeter"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_water"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_waterfall2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_wavelength"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/components/schemas/SavedEffectState"
               }
             ],
             "title": "Effect"
@@ -27809,6 +30934,9 @@
               {
                 "$ref": "#/components/schemas/EffectConfig_wavelength",
                 "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/SavedEffectSettings"
               }
             ],
             "title": "Config"
@@ -29747,6 +32875,9 @@
                   "blur"
                 ],
                 "type": "object"
+              },
+              {
+                "$ref": "#/components/schemas/SavedEffectSettings"
               }
             ],
             "title": "Config"
@@ -30034,6 +33165,9 @@
               {
                 "$ref": "#/components/schemas/EffectConfig_wavelength",
                 "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/SavedEffectSettings"
               }
             ],
             "title": "Config"
@@ -30462,6 +33596,32 @@
           "name"
         ],
         "title": "SavePreset",
+        "type": "object"
+      },
+      "SavedEffectSettings": {
+        "additionalProperties": true,
+        "description": "The settings of a saved effect: brightness, flip, mirror and its dials.\nGET /schemas/effect/{its id} says which.",
+        "properties": {},
+        "title": "SavedEffectSettings",
+        "type": "object"
+      },
+      "SavedEffectState": {
+        "description": "An effect that people built, by the id it is saved under.",
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/SavedEffectSettings"
+          },
+          "type": {
+            "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "config"
+        ],
+        "title": "SavedEffectState",
         "type": "object"
       },
       "Scene": {
@@ -30915,6 +34075,9 @@
                     "$ref": "#/components/schemas/EffectState_wavelength"
                   }
                 ]
+              },
+              {
+                "$ref": "#/components/schemas/SavedEffectState"
               },
               {
                 "$ref": "#/components/schemas/UnknownPlugin"
@@ -31882,6 +35045,9 @@
                 "unevaluatedProperties": false
               },
               {
+                "$ref": "#/components/schemas/SavedEffectSettings"
+              },
+              {
                 "type": "null"
               }
             ],
@@ -31953,6 +35119,30 @@
           "failed"
         ],
         "title": "SetEffectAllCounts",
+        "type": "object"
+      },
+      "SettingsHolder": {
+        "description": "Something with settings for a saved effect.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "virtual",
+              "scene",
+              "preset"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "SettingsHolder",
         "type": "object"
       },
       "ShownFilter": {
@@ -32992,6 +36182,48 @@
         "title": "TroubleCode",
         "type": "string"
       },
+      "UnavailableEffectDefinition": {
+        "description": "A saved effect that no light can run: a newer LedFx made it, say.",
+        "properties": {
+          "available": {
+            "const": false,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "definition": {
+            "additionalProperties": true,
+            "description": "As it was stored",
+            "title": "Definition",
+            "type": "object"
+          },
+          "id": {
+            "description": "Its effect type, for lights, scenes and presets",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "problems": {
+            "description": "Why it is not available",
+            "items": {
+              "$ref": "#/components/schemas/DefinitionProblem"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "definition",
+          "available",
+          "problems"
+        ],
+        "title": "UnavailableEffectDefinition",
+        "type": "object"
+      },
       "Universe": {
         "description": "The DMX that LedFx heard last in one universe.",
         "properties": {
@@ -33839,6 +37071,9 @@
                 ]
               },
               {
+                "$ref": "#/components/schemas/SavedEffectState"
+              },
+              {
                 "$ref": "#/components/schemas/UnknownPlugin"
               },
               {
@@ -34369,275 +37604,282 @@
             "type": "boolean"
           },
           "effect": {
-            "discriminator": {
-              "mapping": {
-                "bands": "#/components/schemas/EffectState_bands",
-                "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
-                "bar": "#/components/schemas/EffectState_bar",
-                "blade_power_plus": "#/components/schemas/EffectState_blade_power_plus",
-                "bleep": "#/components/schemas/EffectState_bleep",
-                "blender": "#/components/schemas/EffectState_blender",
-                "block_reflections": "#/components/schemas/EffectState_block_reflections",
-                "blocks": "#/components/schemas/EffectState_blocks",
-                "clone": "#/components/schemas/EffectState_clone",
-                "color_chord": "#/components/schemas/EffectState_color_chord",
-                "concentric": "#/components/schemas/EffectState_concentric",
-                "crawler": "#/components/schemas/EffectState_crawler",
-                "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
-                "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
-                "energy": "#/components/schemas/EffectState_energy",
-                "energy2": "#/components/schemas/EffectState_energy2",
-                "equalizer": "#/components/schemas/EffectState_equalizer",
-                "equalizer2d": "#/components/schemas/EffectState_equalizer2d",
-                "fade": "#/components/schemas/EffectState_fade",
-                "filter": "#/components/schemas/EffectState_filter",
-                "fire": "#/components/schemas/EffectState_fire",
-                "flame2d": "#/components/schemas/EffectState_flame2d",
-                "frontend": "#/components/schemas/EffectState_frontend",
-                "game_of_life": "#/components/schemas/EffectState_game_of_life",
-                "gifplayer": "#/components/schemas/EffectState_gifplayer",
-                "glitch": "#/components/schemas/EffectState_glitch",
-                "gradient": "#/components/schemas/EffectState_gradient",
-                "hierarchy": "#/components/schemas/EffectState_hierarchy",
-                "imagespin": "#/components/schemas/EffectState_imagespin",
-                "keybeat2d": "#/components/schemas/EffectState_keybeat2d",
-                "lava_lamp": "#/components/schemas/EffectState_lava_lamp",
-                "magnitude": "#/components/schemas/EffectState_magnitude",
-                "marching": "#/components/schemas/EffectState_marching",
-                "melt": "#/components/schemas/EffectState_melt",
-                "melt_and_sparkle": "#/components/schemas/EffectState_melt_and_sparkle",
-                "metro": "#/components/schemas/EffectState_metro",
-                "multi_bar": "#/components/schemas/EffectState_multi_bar",
-                "noise2d": "#/components/schemas/EffectState_noise2d",
-                "number": "#/components/schemas/EffectState_number",
-                "pitch_spectrum": "#/components/schemas/EffectState_pitch_spectrum",
-                "pixels": "#/components/schemas/EffectState_pixels",
-                "plasma2d": "#/components/schemas/EffectState_plasma2d",
-                "plasmawled": "#/components/schemas/EffectState_plasmawled",
-                "power": "#/components/schemas/EffectState_power",
-                "radial": "#/components/schemas/EffectState_radial",
-                "rain": "#/components/schemas/EffectState_rain",
-                "rainbow": "#/components/schemas/EffectState_rainbow",
-                "random_flash": "#/components/schemas/EffectState_random_flash",
-                "real_strobe": "#/components/schemas/EffectState_real_strobe",
-                "scan": "#/components/schemas/EffectState_scan",
-                "scan_and_flare": "#/components/schemas/EffectState_scan_and_flare",
-                "scan_multi": "#/components/schemas/EffectState_scan_multi",
-                "scroll": "#/components/schemas/EffectState_scroll",
-                "scroll_plus": "#/components/schemas/EffectState_scroll_plus",
-                "single_color": "#/components/schemas/EffectState_single_color",
-                "smoke2d": "#/components/schemas/EffectState_smoke2d",
-                "soap2d": "#/components/schemas/EffectState_soap2d",
-                "spectrum": "#/components/schemas/EffectState_spectrum",
-                "spotlight": "#/components/schemas/EffectState_spotlight",
-                "strobe": "#/components/schemas/EffectState_strobe",
-                "texter2d": "#/components/schemas/EffectState_texter2d",
-                "twinklefox": "#/components/schemas/EffectState_twinklefox",
-                "vumeter": "#/components/schemas/EffectState_vumeter",
-                "water": "#/components/schemas/EffectState_water",
-                "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
-                "wavelength": "#/components/schemas/EffectState_wavelength"
-              },
-              "propertyName": "type"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/EffectState_bands"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_bands_matrix"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_bar"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_blade_power_plus"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_bleep"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_blender"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_block_reflections"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_blocks"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_clone"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_color_chord"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_concentric"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_crawler"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_digitalrain2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_drop_pulse"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_energy"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_energy2"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_equalizer"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_equalizer2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_fade"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_filter"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_fire"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_flame2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_frontend"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_game_of_life"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_gifplayer"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_glitch"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_gradient"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_hierarchy"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_imagespin"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_keybeat2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_lava_lamp"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_magnitude"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_marching"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_melt"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_melt_and_sparkle"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_metro"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_multi_bar"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_noise2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_number"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_pitch_spectrum"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_pixels"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_plasma2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_plasmawled"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_power"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_radial"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_rain"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_rainbow"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_random_flash"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_real_strobe"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_scan"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_scan_and_flare"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_scan_multi"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_scroll"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_scroll_plus"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_single_color"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_smoke2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_soap2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_spectrum"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_spotlight"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_strobe"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_texter2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_twinklefox"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_vumeter"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_water"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_waterfall2d"
-              },
-              {
-                "$ref": "#/components/schemas/EffectState_wavelength"
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "bands": "#/components/schemas/EffectState_bands",
+                    "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
+                    "bar": "#/components/schemas/EffectState_bar",
+                    "blade_power_plus": "#/components/schemas/EffectState_blade_power_plus",
+                    "bleep": "#/components/schemas/EffectState_bleep",
+                    "blender": "#/components/schemas/EffectState_blender",
+                    "block_reflections": "#/components/schemas/EffectState_block_reflections",
+                    "blocks": "#/components/schemas/EffectState_blocks",
+                    "clone": "#/components/schemas/EffectState_clone",
+                    "color_chord": "#/components/schemas/EffectState_color_chord",
+                    "concentric": "#/components/schemas/EffectState_concentric",
+                    "crawler": "#/components/schemas/EffectState_crawler",
+                    "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                    "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
+                    "energy": "#/components/schemas/EffectState_energy",
+                    "energy2": "#/components/schemas/EffectState_energy2",
+                    "equalizer": "#/components/schemas/EffectState_equalizer",
+                    "equalizer2d": "#/components/schemas/EffectState_equalizer2d",
+                    "fade": "#/components/schemas/EffectState_fade",
+                    "filter": "#/components/schemas/EffectState_filter",
+                    "fire": "#/components/schemas/EffectState_fire",
+                    "flame2d": "#/components/schemas/EffectState_flame2d",
+                    "frontend": "#/components/schemas/EffectState_frontend",
+                    "game_of_life": "#/components/schemas/EffectState_game_of_life",
+                    "gifplayer": "#/components/schemas/EffectState_gifplayer",
+                    "glitch": "#/components/schemas/EffectState_glitch",
+                    "gradient": "#/components/schemas/EffectState_gradient",
+                    "hierarchy": "#/components/schemas/EffectState_hierarchy",
+                    "imagespin": "#/components/schemas/EffectState_imagespin",
+                    "keybeat2d": "#/components/schemas/EffectState_keybeat2d",
+                    "lava_lamp": "#/components/schemas/EffectState_lava_lamp",
+                    "magnitude": "#/components/schemas/EffectState_magnitude",
+                    "marching": "#/components/schemas/EffectState_marching",
+                    "melt": "#/components/schemas/EffectState_melt",
+                    "melt_and_sparkle": "#/components/schemas/EffectState_melt_and_sparkle",
+                    "metro": "#/components/schemas/EffectState_metro",
+                    "multi_bar": "#/components/schemas/EffectState_multi_bar",
+                    "noise2d": "#/components/schemas/EffectState_noise2d",
+                    "number": "#/components/schemas/EffectState_number",
+                    "pitch_spectrum": "#/components/schemas/EffectState_pitch_spectrum",
+                    "pixels": "#/components/schemas/EffectState_pixels",
+                    "plasma2d": "#/components/schemas/EffectState_plasma2d",
+                    "plasmawled": "#/components/schemas/EffectState_plasmawled",
+                    "power": "#/components/schemas/EffectState_power",
+                    "radial": "#/components/schemas/EffectState_radial",
+                    "rain": "#/components/schemas/EffectState_rain",
+                    "rainbow": "#/components/schemas/EffectState_rainbow",
+                    "random_flash": "#/components/schemas/EffectState_random_flash",
+                    "real_strobe": "#/components/schemas/EffectState_real_strobe",
+                    "scan": "#/components/schemas/EffectState_scan",
+                    "scan_and_flare": "#/components/schemas/EffectState_scan_and_flare",
+                    "scan_multi": "#/components/schemas/EffectState_scan_multi",
+                    "scroll": "#/components/schemas/EffectState_scroll",
+                    "scroll_plus": "#/components/schemas/EffectState_scroll_plus",
+                    "single_color": "#/components/schemas/EffectState_single_color",
+                    "smoke2d": "#/components/schemas/EffectState_smoke2d",
+                    "soap2d": "#/components/schemas/EffectState_soap2d",
+                    "spectrum": "#/components/schemas/EffectState_spectrum",
+                    "spotlight": "#/components/schemas/EffectState_spotlight",
+                    "strobe": "#/components/schemas/EffectState_strobe",
+                    "texter2d": "#/components/schemas/EffectState_texter2d",
+                    "twinklefox": "#/components/schemas/EffectState_twinklefox",
+                    "vumeter": "#/components/schemas/EffectState_vumeter",
+                    "water": "#/components/schemas/EffectState_water",
+                    "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
+                    "wavelength": "#/components/schemas/EffectState_wavelength"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectState_bands"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_bands_matrix"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_bar"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_blade_power_plus"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_bleep"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_blender"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_block_reflections"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_blocks"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_clone"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_color_chord"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_concentric"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_crawler"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_digitalrain2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_drop_pulse"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_energy"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_energy2"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_equalizer"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_equalizer2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_fade"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_filter"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_fire"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_flame2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_frontend"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_game_of_life"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_gifplayer"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_glitch"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_gradient"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_hierarchy"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_imagespin"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_keybeat2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_lava_lamp"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_magnitude"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_marching"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_melt"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_melt_and_sparkle"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_metro"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_multi_bar"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_noise2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_number"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_pitch_spectrum"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_pixels"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_plasma2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_plasmawled"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_power"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_radial"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_rain"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_rainbow"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_random_flash"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_real_strobe"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scan"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scan_and_flare"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scan_multi"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scroll"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scroll_plus"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_single_color"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_smoke2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_soap2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_spectrum"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_spotlight"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_strobe"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_texter2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_twinklefox"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_vumeter"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_water"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_waterfall2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_wavelength"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/components/schemas/SavedEffectState"
               }
             ],
             "title": "Effect"
@@ -38037,6 +41279,623 @@
         "summary": "Search the network for WLEDs.",
         "tags": [
           "discovery"
+        ]
+      }
+    },
+    "/api/v2/effect-definitions": {
+      "get": {
+        "description": "Each is an effect type too: its id works wherever a type does, and its dials\nare its settings (GET /schemas/effect/{effect_id}).",
+        "operationId": "list_effect_definitions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/EffectDefinition"
+                      },
+                      {
+                        "$ref": "#/components/schemas/UnavailableEffectDefinition"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the effects that people built and saved.",
+        "tags": [
+          "effects"
+        ]
+      },
+      "post": {
+        "description": "A 422 names everything that is wrong with the definition at once; in a\nformula, down to the character. A name that another effect has, a built-in\none too, ignoring case and surrounding spaces, is a 409.",
+        "operationId": "create_effect_definition",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EffectDefinitionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/EffectDefinition"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnavailableEffectDefinition"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Save an effect.",
+        "tags": [
+          "effects"
+        ]
+      }
+    },
+    "/api/v2/effect-definitions/validate": {
+      "post": {
+        "operationId": "validate_effect_definition",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefinitionToCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Check a definition without saving it: 204, or a 422 as when saving.",
+        "tags": [
+          "effects"
+        ]
+      }
+    },
+    "/api/v2/effect-definitions/{effect_id}": {
+      "delete": {
+        "description": "409 while a light or a scene uses it. The answer says which.",
+        "operationId": "delete_effect_definition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "effect_id",
+            "required": true,
+            "schema": {
+              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete a saved effect, with its presets.",
+        "tags": [
+          "effects"
+        ]
+      },
+      "get": {
+        "operationId": "get_effect_definition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "effect_id",
+            "required": true,
+            "schema": {
+              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/EffectDefinition"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnavailableEffectDefinition"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get a saved effect. Its definition is as it was sent.",
+        "tags": [
+          "effects"
+        ]
+      },
+      "put": {
+        "description": "What moves on a light goes on moving. A dial's id holds its value: under\nanother label it keeps it, and a dial that was never turned takes the new\ndefault on lights and in scenes. Where a dial is gone, or a value is out of its\nnew range, LedFx mends the stored settings of virtuals, scenes and presets in\nthe same step, and adjusted names them.\n\nRefused as when saving. A definition that stays as it is stored is not checked\nagain, so an effect that is not available can be renamed.",
+        "operationId": "replace_effect_definition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "effect_id",
+            "required": true,
+            "schema": {
+              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EffectDefinitionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ChangedEffectDefinition"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnavailableEffectDefinition"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change a saved effect, on every light and in every scene at once.",
+        "tags": [
+          "effects"
+        ]
+      }
+    },
+    "/api/v2/effect-definitions/{effect_id}/usage": {
+      "get": {
+        "description": "A change reaches all of it. While a virtual or a scene uses the effect, it can't\nbe deleted. Its presets are deleted with it.",
+        "operationId": "get_effect_definition_usage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "effect_id",
+            "required": true,
+            "schema": {
+              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get what uses a saved effect, before it is changed or deleted.",
+        "tags": [
+          "effects"
         ]
       }
     },
@@ -44242,7 +48101,7 @@
     },
     "/api/v2/schemas": {
       "get": {
-        "description": "They change only when LedFx or its plugins do, so send the ETag back in\nIf-None-Match to get a 304.",
+        "description": "The effects that people saved come after the built-in ones. A schema changes\nonly when LedFx, its plugins or a saved effect do, so send the ETag back in\nIf-None-Match to get a 304.",
         "operationId": "list_schemas",
         "responses": {
           "200": {
@@ -48002,6 +51861,9 @@
                       ]
                     },
                     {
+                      "$ref": "#/components/schemas/SavedEffectState"
+                    },
+                    {
                       "$ref": "#/components/schemas/UnknownPlugin"
                     }
                   ]
@@ -48842,6 +52704,9 @@
                       ]
                     },
                     {
+                      "$ref": "#/components/schemas/SavedEffectState"
+                    },
+                    {
                       "$ref": "#/components/schemas/UnknownPlugin"
                     },
                     {
@@ -49202,6 +53067,9 @@
                           "$ref": "#/components/schemas/EffectState_wavelength"
                         }
                       ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/SavedEffectState"
                     },
                     {
                       "$ref": "#/components/schemas/UnknownPlugin"
@@ -49603,6 +53471,9 @@
                       ]
                     },
                     {
+                      "$ref": "#/components/schemas/SavedEffectState"
+                    },
+                    {
                       "$ref": "#/components/schemas/UnknownPlugin"
                     }
                   ]
@@ -49993,6 +53864,9 @@
                       ]
                     },
                     {
+                      "$ref": "#/components/schemas/SavedEffectState"
+                    },
+                    {
                       "$ref": "#/components/schemas/UnknownPlugin"
                     }
                   ]
@@ -50364,6 +54238,9 @@
                       ]
                     },
                     {
+                      "$ref": "#/components/schemas/SavedEffectState"
+                    },
+                    {
                       "$ref": "#/components/schemas/UnknownPlugin"
                     }
                   ]
@@ -50733,6 +54610,9 @@
                             "$ref": "#/components/schemas/EffectState_wavelength"
                           }
                         ]
+                      },
+                      {
+                        "$ref": "#/components/schemas/SavedEffectState"
                       },
                       {
                         "$ref": "#/components/schemas/UnknownPlugin"
@@ -51781,6 +55661,9 @@
     },
     {
       "name": "discovery"
+    },
+    {
+      "name": "effects"
     },
     {
       "name": "images"

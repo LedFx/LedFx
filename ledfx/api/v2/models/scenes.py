@@ -16,7 +16,7 @@ from ledfx.api.v2.models.plugins import (
     EffectConfigBody,
     checked_config,
     effect_state,
-    registered_variant,
+    effect_variant,
 )
 from ledfx.api.v2.models.virtuals import (
     MAX_TARGETS,
@@ -142,7 +142,7 @@ def _shown_entry(
     return SceneEffect.model_construct(
         virtual_id=virtual_id,
         action="activate",
-        effect=effect_state(entry.type, settings),
+        effect=effect_state(entry.type, settings, ledfx.effects),
         preset=(
             EntryPreset.model_construct(type=entry.type, preset_id=entry.preset)
             if entry.preset
@@ -179,7 +179,7 @@ def _new_entry(
         )
     if sent.effect is None:
         raise Invalid("Send effect, or a preset to follow", loc=at)
-    variant = registered_variant("effect", sent.effect.type, at=(*at, "effect"))
+    variant = effect_variant(sent.effect.type, ledfx.effects, at=(*at, "effect"))
     config = checked_config(
         variant, sent.effect.config, sent.effect.config, at=(*at, "effect", "config")
     )

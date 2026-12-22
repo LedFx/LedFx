@@ -46,6 +46,7 @@ from ledfx.errors import Conflict
 from ledfx.ids import IdKind
 
 if TYPE_CHECKING:
+    from ledfx.effects import EffectRegistry
     from ledfx.virtuals import Virtual as VirtualObject
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
@@ -273,24 +274,28 @@ class VirtualUpdateView(BaseModel):
     dmx_paused: bool
 
 
-def current_effect(virtual: "VirtualObject") -> BaseModel | None:
+def current_effect(
+    virtual: "VirtualObject", effects: "EffectRegistry"
+) -> BaseModel | None:
     """The running effect; else a stored effect whose type is not registered
     (which cannot run, so only the config shows it); else None."""
     effect = virtual.active_effect
     if effect is not None and not isinstance(effect, DummyEffect):
-        return effect_state(effect.type, effect.stored_config.as_dict(mode="json"))
+        return effect_state(
+            effect.type, effect.stored_config.as_dict(mode="json"), effects
+        )
     entry = virtual.entry
     if entry is not None and entry.effect is not None:
-        state = effect_state(entry.effect.type, entry.effect.config)
+        state = effect_state(entry.effect.type, entry.effect.config, effects)
         if isinstance(state, UnknownPlugin):
             return state
     return None
 
 
-def shown_effect(virtual: "VirtualObject") -> BaseModel:
+def shown_effect(virtual: "VirtualObject", effects: "EffectRegistry") -> BaseModel:
     """current_effect for a virtual that just got one: Conflict when it has
     none."""
-    state = current_effect(virtual)
+    state = current_effect(virtual, effects)
     if state is None:
         raise Conflict(f'"{virtual.name}" has no active effect')
     return state
@@ -344,6 +349,7 @@ class Virtual(BaseModel):
     def of(
         cls,
         virtual: "VirtualObject",
+        effects: "EffectRegistry",
         *,
         dmx_mapped: bool,
         matching_preset_id: str | None,
@@ -362,7 +368,7 @@ class Virtual(BaseModel):
             active=virtual.active,
             streaming=virtual.streaming,
             last_effect=entry.last_effect if entry is not None else None,
-            effect=current_effect(virtual),
+            effect=current_effect(virtual, effects),
             matching_preset_id=matching_preset_id,
             color_override=virtual.color_override,
             dmx_mapped=dmx_mapped,

@@ -29,8 +29,9 @@ from ledfx.api.v2.models.plugins import (
 from ledfx.configuration.fields import secret_fields
 from ledfx.configuration.jsonshape import as_dict
 from ledfx.devices import Device
-from ledfx.effects import Effect
+from ledfx.effects import Effect, EffectRegistry
 from ledfx.integrations import Integration
+from tests.test_utilities.fake_ledfx import fake_ledfx
 
 KINDS: tuple[PluginKind, ...] = ("effect", "device", "integration")
 PREFIX = {"effect": "Effect", "device": "Device", "integration": "Integration"}
@@ -47,6 +48,7 @@ REQUIRED = {
     "topic": "ledfx",  # by default empty in MQTT, which v2 refuses
 }
 SPEC = build_standalone_spec()
+EFFECTS = EffectRegistry(fake_ledfx())
 CASES = [(kind, type_id) for kind in KINDS for type_id in variants(kind)]
 
 
@@ -198,14 +200,14 @@ def test_the_partial_union_reuses_variants_with_nothing_required() -> None:
 
 
 def test_effect_state_of_a_registered_type_keeps_declared_keys() -> None:
-    state = effect_state("rainbow", {"speed": 2.0, "gone_setting": 1})
+    state = effect_state("rainbow", {"speed": 2.0, "gone_setting": 1}, EFFECTS)
     config = state.model_dump(mode="json")["config"]
     assert config["speed"] == 2.0
     assert "gone_setting" not in config
 
 
 def test_an_unregistered_stored_type_is_an_unknown_plugin() -> None:
-    state = effect_state("gone", {"x": 1})
+    state = effect_state("gone", {"x": 1}, EFFECTS)
     assert isinstance(state, UnknownPlugin)
     assert state.model_dump(mode="json") == {
         "type": "gone",

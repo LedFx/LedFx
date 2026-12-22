@@ -31,6 +31,7 @@ from ledfx.api.v2.core.router import RouteSpec, discover_routers
 from ledfx.color import LEDFX_COLOR_IDS, LEDFX_GRADIENT_IDS
 from ledfx.configuration.models import (
     DeviceEntry,
+    EffectDefinition,
     IntegrationEntry,
     Playlist,
     Scene,
@@ -70,6 +71,7 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "color_id": LEDFX_COLOR_IDS["red"],
     "gradient_id": LEDFX_GRADIENT_IDS["Rainbow"],
     "mapping_id": "dmx_0123456789",
+    "effect_id": "eff_0000000001",
 }
 # Routes that only one type of integration has, and the id of one.
 _INTEGRATION_WITH: dict[str, str] = {
@@ -147,6 +149,9 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     core = app[LEDFX_KEY]
     assert isinstance(core, MagicMock)
     monkeypatch.setattr(Virtual, "draw_frame", no_render)
+    core.config.effect_definitions["eff_0000000001"] = EffectDefinition(
+        name="Mine", definition={"version": 1, "nodes": [], "output": None}
+    )
     install_virtuals(core)
     core.config.devices = [
         DeviceEntry(

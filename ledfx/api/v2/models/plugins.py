@@ -42,11 +42,12 @@ from pydantic import (
     ConfigDict,
     Field,
     GetCoreSchemaHandler,
+    GetJsonSchemaHandler,
     ValidationError,
     create_model,
 )
 from pydantic.fields import FieldInfo
-from pydantic.json_schema import SkipJsonSchema
+from pydantic.json_schema import JsonSchemaValue, SkipJsonSchema
 from pydantic_core import (
     CoreSchema,
     PydanticCustomError,
@@ -70,8 +71,12 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices.addresses import empty_text_as_no_host
 from ledfx.errors import Invalid
+from ledfx.ids import IdKind, id_pattern
 from ledfx.utilities.security_utils import address_without_login, is_host
 from ledfx.utils import BaseRegistry
+
+if TYPE_CHECKING:
+    from ledfx.effects import EffectRegistry
 
 PluginKind = Literal["effect", "device", "integration"]
 
@@ -286,6 +291,22 @@ class UnknownPlugin(BaseModel):
     available: Literal[False] = False
 
 
+class SavedEffectSettings(BaseModel):
+    """The settings of a saved effect: brightness, flip, mirror and its dials.
+    GET /schemas/effect/{its id} says which."""
+
+    model_config = ConfigDict(extra="allow", frozen=True)
+
+
+class SavedEffectState(BaseModel):
+    """An effect that people built, by the id it is saved under."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    type: Annotated[str, Field(pattern=id_pattern(IdKind.SAVED_EFFECT))]
+    config: SavedEffectSettings
+
+
 def _registry(kind: PluginKind) -> Mapping[str, type[BaseRegistry]]:
     from ledfx.api.v2.core.registry import load_plugin_registries
     from ledfx.devices import Device
@@ -334,13 +355,24 @@ def registered_variant(
     return variant
 
 
+def effect_variant(
+    type_id: str, effects: "EffectRegistry", *, at: tuple[str | int, ...] = ("body",)
+) -> type[BaseModel]:
+    """registered_variant for an effect type, also a saved one."""
+    saved = effects.saved_type(type_id)
+    if saved is None:
+        return registered_variant("effect", type_id, at=at)
+    # Not kept: a saved effect can change at any time.
+    return strict_variant(saved.config_model(), f"EffectConfig_{type_id}")
+
+
 def _subscript(form: object, key: object) -> TypeForm[object]:
     """form[key] for a typing form: Literal[value] with a runtime value is not
     a static type, so the checker is told it is a plain subscript."""
     return cast("Mapping[object, TypeForm[object]]", form)[key]
 
 
-def _literal(value: str) -> TypeForm[object]:
+def literal_of(value: str) -> TypeForm[object]:
     return _subscript(Literal, value)
 
 
@@ -355,7 +387,7 @@ def state_models(kind: PluginKind) -> Mapping[str, type[BaseModel]]:
     return {
         type_id: _model(
             f"{_PREFIX[kind]}State_{type_id}",
-            {"type": (_literal(type_id), ...), "config": (view, ...)},
+            {"type": (literal_of(type_id), ...), "config": (view, ...)},
         )
         for type_id, view in _views(kind).items()
     }
@@ -420,6 +452,18 @@ def state_union(kind: PluginKind) -> TypeForm[object]:
     return _subscript(Annotated, (union, Field(discriminator="type")))
 
 
+def _effect_state_union() -> TypeForm[object]:
+    return _subscript(Union, (state_union("effect"), SavedEffectState))
+
+
+def _effect_config_union() -> TypeForm[object]:
+    return _subscript(Union, (config_union("effect"), SavedEffectSettings))
+
+
+def _effect_config_partial_union() -> TypeForm[object]:
+    return _subscript(Union, (config_partial_union("effect"), SavedEffectSettings))
+
+
 @cache
 def config_union(kind: PluginKind) -> TypeForm[object]:
     """Any <Kind>Config_<type> (no discriminator: configs have no type)."""
@@ -465,9 +509,20 @@ def shown_config(
     return view.model_construct(_fields_set=None, **declared)
 
 
-def effect_state(type_id: str, config: Mapping[str, object]) -> BaseModel:
-    """A stored or running effect as v2 shows it: EffectState_<type>, or
-    UnknownPlugin when the type is not registered (see shown_config)."""
+def effect_state(
+    type_id: str, config: Mapping[str, object], effects: "EffectRegistry"
+) -> BaseModel:
+    """A stored or running effect as v2 shows it: EffectState_<type>,
+    SavedEffectState, or UnknownPlugin when there is no such type (see
+    shown_config)."""
+    saved = effects.saved_type(type_id)
+    if saved is not None:
+        settings = effects.fitting(type_id, config)
+        fields = saved.config_model().model_fields
+        shown = {name: settings[name] for name in fields if name in settings}
+        return SavedEffectState(
+            type=type_id, config=SavedEffectSettings.model_validate(shown)
+        )
     model = state_models("effect").get(type_id)
     if model is None:
         return UnknownPlugin(type=type_id, config=dict(config))
@@ -601,7 +656,7 @@ def _json_object(value: object) -> object:
 
 
 @dataclass(frozen=True)
-class _ObjectDocumentedAs:
+class ObjectDocumentedAs:
     """Annotated metadata: accept any JSON object, document build()'s schema.
 
     For a config whose model depends on a sibling field (the effect type): the
@@ -617,6 +672,21 @@ class _ObjectDocumentedAs:
             json_schema_input_schema=handler.generate_schema(self.build()),
         )
 
+    def __get_pydantic_json_schema__(
+        self, schema: CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        """The same in an answer as in a request."""
+        assert schema["type"] == "function-plain"
+        documented = schema["json_schema_input_schema"]
+        shown = core_schema.plain_serializer_function_ser_schema(
+            _json_object, return_schema=documented
+        )
+        return handler(
+            core_schema.no_info_plain_validator_function(
+                _json_object, json_schema_input_schema=documented, serialization=shown
+            )
+        )
+
 
 if TYPE_CHECKING:
     EffectState = BaseModel
@@ -626,22 +696,22 @@ if TYPE_CHECKING:
     IntegrationConfigBody = dict[str, object]
     IntegrationConfigPatchBody = dict[str, object]
 else:
-    EffectState = Annotated[object, Lazy(partial(state_union, "effect"))]
+    EffectState = Annotated[object, Lazy(_effect_state_union)]
     EffectConfigBody = Annotated[
-        dict[str, object], _ObjectDocumentedAs(partial(config_union, "effect"))
+        dict[str, object], ObjectDocumentedAs(_effect_config_union)
     ]
     EffectConfigPatchBody = Annotated[
-        dict[str, object], _ObjectDocumentedAs(partial(config_partial_union, "effect"))
+        dict[str, object], ObjectDocumentedAs(_effect_config_partial_union)
     ]
     # Also when adding a device: which settings it needs then depends on what
     # the device tells LedFx itself (a WLED needs an address only).
     DeviceConfigBody = Annotated[
-        dict[str, object], _ObjectDocumentedAs(partial(config_partial_union, "device"))
+        dict[str, object], ObjectDocumentedAs(partial(config_partial_union, "device"))
     ]
     IntegrationConfigBody = Annotated[
-        dict[str, object], _ObjectDocumentedAs(partial(config_union, "integration"))
+        dict[str, object], ObjectDocumentedAs(partial(config_union, "integration"))
     ]
     IntegrationConfigPatchBody = Annotated[
         dict[str, object],
-        _ObjectDocumentedAs(partial(config_partial_union, "integration")),
+        ObjectDocumentedAs(partial(config_partial_union, "integration")),
     ]

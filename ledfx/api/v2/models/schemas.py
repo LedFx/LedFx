@@ -51,11 +51,12 @@ from ledfx.configuration.schema import (
     CONFIG_SECTIONS,
     V1_ONLY_SETTINGS,
     ConfigSection,
+    export_changing_schema,
     export_schema,
     registered,
 )
 from ledfx.devices import Device
-from ledfx.effects import Effect
+from ledfx.effects import Effect, EffectRegistry
 from ledfx.errors import NotFound
 from ledfx.integrations import Integration
 from ledfx.utils import BaseRegistry, RegistryObject
@@ -307,6 +308,18 @@ class EffectSchema(_SettingsSchema):
 
     @classmethod
     def of(cls, type_id: str, effect: type[Effect]) -> "EffectSchema":
+        schema = _schema_of_settings("effect", type_id, effect.config_model())
+        return cls._with(type_id, effect, schema)
+
+    @classmethod
+    def of_saved(cls, type_id: str, effect: type[Effect]) -> "EffectSchema":
+        exported = export_changing_schema(effect.config_model())
+        return cls._with(type_id, effect, _OBJECT_SCHEMA.validate_python(exported))
+
+    @classmethod
+    def _with(
+        cls, type_id: str, effect: type[Effect], schema: ObjectSchema
+    ) -> "EffectSchema":
         return cls(
             kind="effect",
             type=type_id,
@@ -316,7 +329,7 @@ class EffectSchema(_SettingsSchema):
             uses_rows=effect.USES_ROWS,
             advanced=[*effect.ADVANCED_KEYS, *_advanced(effect.config_model())],
             hidden=[*(effect.HIDDEN_KEYS or ()), *_UI_STATE_KEYS],
-            schema=_schema_of_settings("effect", type_id, effect.config_model()),
+            schema=schema,
         )
 
 
@@ -494,11 +507,18 @@ def _plugin_schemas(
     return schemas
 
 
-def schemas_of(kind: SchemaKind) -> list[SettingsSchema]:
-    """The schemas of one kind, sorted by type (config: in v1's order)."""
+def schemas_of(kind: SchemaKind, effects: EffectRegistry) -> list[SettingsSchema]:
+    """The schemas of one kind, sorted by type (config: in v1's order). The
+    saved effects come after the built-in ones, in stored order."""
     match kind:
         case "effect":
-            return _plugin_schemas(Effect, EffectSchema.of)
+            return [
+                *_plugin_schemas(Effect, EffectSchema.of),
+                *(
+                    EffectSchema.of_saved(type_id, effect)
+                    for type_id, effect in effects.saved_types().items()
+                ),
+            ]
         case "device":
             return _plugin_schemas(Device, DeviceSchema.of)
         case "integration":
@@ -509,18 +529,22 @@ def schemas_of(kind: SchemaKind) -> list[SettingsSchema]:
             return [ConfigSchema.of(s, m) for s, m in CONFIG_SECTIONS.items()]
 
 
-def all_schemas() -> list[SettingsSchema]:
+def all_schemas(effects: EffectRegistry) -> list[SettingsSchema]:
     return [
-        *schemas_of("effect"),
-        *schemas_of("device"),
-        *schemas_of("integration"),
-        *schemas_of("audio_server"),
-        *schemas_of("config"),
+        *schemas_of("effect", effects),
+        *schemas_of("device", effects),
+        *schemas_of("integration", effects),
+        *schemas_of("audio_server", effects),
+        *schemas_of("config", effects),
     ]
 
 
-def get_schema_or_raise(kind: SchemaKind, type_id: str) -> SettingsSchema:
-    for schema in schemas_of(kind):
+def get_schema_or_raise(
+    kind: SchemaKind, type_id: str, effects: EffectRegistry
+) -> SettingsSchema:
+    if kind == "effect" and (saved := effects.saved_type(type_id)) is not None:
+        return EffectSchema.of_saved(type_id, saved)
+    for schema in schemas_of(kind, effects):
         if schema.type == type_id:
             return schema
     raise NotFound("Schema", f"{kind}/{type_id}")

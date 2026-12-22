@@ -214,7 +214,17 @@ def export_schema(
     Fields holding a live instance carry x-ledfx-enum-source, and the frontend
     reads their options from that instance's endpoint.
     """
-    schema: object = _generated_schema(model)
+    return _exported(_generated_schema(model), api)
+
+
+def export_changing_schema(model: type[BaseModel]) -> JsonSchemaValue:
+    """export_schema for v2, of a model that is not there for good (a saved
+    effect's): nothing is kept, or every change of the effect would stay in
+    memory."""
+    return _exported(TypeAdapter(model).json_schema(), "v2")
+
+
+def _exported(schema: object, api: Literal["v1", "v2"]) -> JsonSchemaValue:
     if api == "v1":
         hidden = (*BACKEND_ONLY_KEYS, *V2_ONLY_SETTINGS)
         schema = _with_v1_descriptions(schema)
