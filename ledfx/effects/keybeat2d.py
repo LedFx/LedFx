@@ -163,12 +163,6 @@ class Keybeat2d(Twod, GifBase):
         loaded_frames: list[Image.Image] = (
             self.loaded.frames if self.loaded is not None else []
         )
-        # Read afresh each time: do_once swaps them for a rotated matrix,
-        # and a forced fit centres the image.
-        self.stretch_h = self.config.stretch_horizontal / 100.0
-        self.stretch_v = self.config.stretch_vertical / 100.0
-        self.center_h = self.config.center_horizontal / 100.0
-        self.center_v = self.config.center_vertical / 100.0
         # The default skull always fills the matrix.
         showing_the_default = self.loaded is not None and self.loaded.is_fallback
         self.force_fit = self.config.force_fit or showing_the_default
@@ -339,18 +333,25 @@ class Keybeat2d(Twod, GifBase):
             return  # the GIF has not arrived yet: draw leaves the matrix blank
         # defer things that can't be done when pixel_count is not known
 
+        stretch_h = self.config.stretch_horizontal / 100.0
+        stretch_v = self.config.stretch_vertical / 100.0
+        center_h = self.config.center_horizontal / 100.0
+        center_v = self.config.center_vertical / 100.0
         if self.rotate == 1 or self.rotate == 3:
-            self.stretch_v, self.stretch_h = self.stretch_h, self.stretch_v
-            self.center_v, self.center_h = self.center_h, self.center_v
+            stretch_v, stretch_h = stretch_h, stretch_v
+            center_v, center_h = center_h, center_v
+        if self.force_fit:
+            center_h = 0
+            center_v = 0
 
+        # A new layout (rows or rotation) resizes them again.
+        _close_frames(self.frames)
+        self.frames = []
         for frame in self.post_frames:
             if not self.force_fit:
-                stretch_height = int(self.stretch_v * frame.height)
-                stretch_width = int(self.stretch_h * frame.width)
+                stretch_height = int(stretch_v * frame.height)
+                stretch_width = int(stretch_h * frame.width)
             else:
-                self.center_h = 0
-                self.center_v = 0
-
                 if not self.force_aspect:
                     stretch_height = self.r_height
                     stretch_width = self.r_width
@@ -372,10 +373,10 @@ class Keybeat2d(Twod, GifBase):
             )
 
         self.offset_x = int(
-            ((self.r_width - stretch_width) / 2) + (self.center_h * self.r_width)
+            ((self.r_width - stretch_width) / 2) + (center_h * self.r_width)
         )
         self.offset_y = int(
-            ((self.r_height - stretch_height) / 2) + (self.center_v * self.r_height)
+            ((self.r_height - stretch_height) / 2) + (center_v * self.r_height)
         )
 
         if self.deep_diag:

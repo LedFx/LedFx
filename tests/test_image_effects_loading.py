@@ -146,6 +146,13 @@ class Rendering:
         self.started.append(effect)
         return effect
 
+    def change_matrix(self, effect: ImageEffect, **changes: int) -> None:
+        """Change the virtual's rows or rotation, as its settings do."""
+        matrix = effect._virtual
+        assert isinstance(matrix, MatrixVirtual)
+        matrix.config = matrix.config.model_copy(update=changes)
+        effect.set_init()
+
     def stop(self) -> None:
         """Deactivate the effects started, while the loop still runs, as
         their virtual would. One left active is deactivated when a later
@@ -539,3 +546,39 @@ def test_image_comes_back_to_full_size_after_a_quiet_spell(
 
     _hear_lows(effect, 0.7)
     np.testing.assert_array_equal(rendering.frame(effect), loud)
+
+
+def test_keybeat2d_fits_its_frames_to_a_matrix_with_new_rows(
+    rendering: Rendering, config_dir: Path
+) -> None:
+    _three_frame_gif(config_dir / "assets" / "frames.gif")
+    effect = rendering.start(_keybeat2d("frames.gif"))
+    assert isinstance(effect, Keybeat2d)
+    rendering.frame_once_it_shows(effect, RED)
+
+    rendering.change_matrix(effect, rows=4)
+
+    assert np.all(rendering.frame(effect) == RED)  # 16 columns of 4 rows, filled
+    assert [frame.size for frame in effect.frames] == [(16, 4)] * 3
+
+
+def test_keybeat2d_keeps_its_stretch_on_a_turned_matrix(
+    rendering: Rendering,
+) -> None:
+    """Each new layout works the stretch out again; it does not turn it back."""
+
+    def make(ledfx: MagicMock) -> ImageEffect:
+        settings = {
+            "image_location": "red.gif",
+            "stretch_horizontal": 200,
+            "center_vertical": 25,
+        }
+        return Keybeat2d(ledfx, settings)
+
+    effect = rendering.start(make)
+    rendering.change_matrix(effect, rotate=1)
+    turned = rendering.frame_once_it_shows(effect, RED)
+
+    effect.set_init()
+
+    np.testing.assert_array_equal(rendering.frame(effect), turned)
