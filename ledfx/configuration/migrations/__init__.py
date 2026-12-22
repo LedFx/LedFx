@@ -53,7 +53,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     Step(4, v3_to_v4),
     Step(5, v4_to_v5),
     Step(6, keep_real_strobe_trigger),
-    Step(7, fit_govee_segments),
+    ReportingStep(7, fit_govee_segments),
     ReportingStep(8, give_the_palette_ids),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to

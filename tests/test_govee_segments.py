@@ -12,6 +12,7 @@ from ledfx.configuration.migrations.govee_segments import (
     MOST_SEGMENTS,
     fit_govee_segments,
 )
+from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.store import ConfigStore
 from ledfx.devices.govee import MAX_SEGMENTS, Govee
 
@@ -38,35 +39,54 @@ def test_the_migration_keeps_the_limit_the_setting_has() -> None:
     assert MOST_SEGMENTS == MAX_SEGMENTS
 
 
+@pytest.mark.parametrize("segments", [300, "300", 300.0])
 def test_a_stored_light_with_more_segments_loads_with_the_most(
-    tmp_path: Path,
+    tmp_path: Path, segments: object
 ) -> None:
     """Such a light never streamed. The most a frame holds keeps more of the
     effect than the default of 1, one colour on the whole lamp."""
     (tmp_path / "config.json").write_text(
-        json.dumps({"schema_version": 6, "devices": [_govee(300)]})
+        json.dumps({"schema_version": 6, "devices": [_govee(segments)]})
     )
-    device = ConfigStore.load(str(tmp_path)).data.devices[0]
+    config = ConfigStore.load(str(tmp_path)).data
+    (device,) = config.devices
     assert device.config["pixel_count"] == MAX_SEGMENTS
     Govee.Config.model_validate(device.config)
+    assert config.migration_report is not None
+    report = json.loads((tmp_path / config.migration_report.file).read_text())
+    assert report["removed"] == [
+        {
+            "path": "devices.lamp.config.pixel_count",
+            "reason": "a Govee light has at most 255 segments: "
+            "it had 300, and has 255 now",
+        }
+    ]
 
 
-@pytest.mark.parametrize("segments", [1, MAX_SEGMENTS, "300", True, None])
+@pytest.mark.parametrize(
+    "segments", [1, MAX_SEGMENTS, "255", 300.5, "many", True, None]
+)
 def test_the_migration_leaves_what_fits_or_is_not_a_count_alone(
     segments: object,
 ) -> None:
     raw: dict[str, object] = {"devices": [_govee(segments)]}
-    assert fit_govee_segments(raw) == raw
+    report = MigrationReport()
+    assert fit_govee_segments(raw, report) == raw
+    assert report.is_empty
 
 
 def test_the_migration_leaves_other_devices_and_malformed_entries_alone() -> None:
     wled = {"id": "w", "type": "wled", "config": {"pixel_count": 300}}
     no_config = {"id": "g", "type": "govee"}
     raw: dict[str, object] = {"devices": ["junk", wled, no_config], "port": 1}
-    assert fit_govee_segments(raw) == raw
+    report = MigrationReport()
+    assert fit_govee_segments(raw, report) == raw
+    assert report.is_empty
 
 
 def test_the_migration_twice_is_the_migration_once() -> None:
-    once = fit_govee_segments({"devices": [_govee(300)]})
+    once = fit_govee_segments({"devices": [_govee(300)]}, MigrationReport())
     assert once == {"devices": [_govee(MAX_SEGMENTS)]}
-    assert fit_govee_segments(once) == once
+    second_report = MigrationReport()
+    assert fit_govee_segments(once, second_report) == once
+    assert second_report.is_empty

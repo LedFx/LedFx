@@ -24029,7 +24029,7 @@
         "type": "object"
       },
       "RemovedReference": {
-        "description": "An entry or a reference that is gone.",
+        "description": "An entry, a reference or a value that is gone.",
         "properties": {
           "path": {
             "description": "Where it was in the old config.json.",

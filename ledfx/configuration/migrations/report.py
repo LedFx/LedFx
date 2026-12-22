@@ -49,7 +49,7 @@ Renamed = TypedDict(
 
 
 class Removed(TypedDict):
-    """An entry or a reference that is gone."""
+    """An entry, a reference or a value that is gone."""
 
     path: str
     reason: str
