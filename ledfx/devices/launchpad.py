@@ -171,6 +171,7 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
     """Launchpad device support"""
 
     NAME = "Launchpad"
+    ONLY_COUNT_WHEN_ADDED = ("create_segments",)
     # A MIDI message waits for the USB port.
     SENDS_CAN_WAIT = True
 

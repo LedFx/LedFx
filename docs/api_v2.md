@@ -389,7 +389,13 @@ Settings schemas, for making forms:
   reason.
 - A device type's `discoverable` is true when a search built into LedFx finds such
   devices, with `POST /discovery/{type}`. An extension can bring a search of its
-  own, which doesn't count here.
+  own, which doesn't count here. `search_schema` is what that search takes, for
+  a form: for OpenRGB, which server to ask. It is null for the searches that need
+  nothing.
+- A device type's `ask_when_adding` names the settings that only count while a
+  device is added, so offer them then, also beside a device that a search found:
+  its `config` leaves them out. `create_segments` makes a virtual for each part
+  of a WLED, an OpenRGB device or a Launchpad.
 - An `audio_server` is a type of server that LedFx can take its audio from:
   `sendspin` or `snapcast`. Its `schema` is what `POST /sendspin-servers` or
   `POST /snapcast-servers` takes, and `changeable` names what `PATCH` takes.

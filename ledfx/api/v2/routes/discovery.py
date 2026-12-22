@@ -79,7 +79,8 @@ async def discover_launchpad(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     cancelled; read it with GET /jobs/{job_id}. Its result has one Launchpad at
     most, the one that a Launchpad device uses, and none if LedFx can't drive
     that model. It adds no device: to add it, create a device with its type and
-    config, and with create_segments for a virtual per group of pads. device_id
+    config, and with create_segments for a virtual per group of pads (one of the
+    settings that the device schema lists in ask_when_adding). device_id
     names the Launchpad device that LedFx already had, or is null. While a
     search runs, another request gets the same job.
     """

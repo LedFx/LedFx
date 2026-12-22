@@ -7432,6 +7432,14 @@
             "title": "Advanced",
             "type": "array"
           },
+          "ask_when_adding": {
+            "description": "Settings to ask for when adding a device: they only count then. The config of a device that a search found leaves them out.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Ask When Adding",
+            "type": "array"
+          },
           "discoverable": {
             "description": "Whether a search built into LedFx finds these devices, with POST /discovery/{type}. The search of an extension doesn't count.",
             "title": "Discoverable",
@@ -7458,6 +7466,17 @@
             "$ref": "#/components/schemas/ObjectSchema",
             "description": "The settings, as JSON Schema (draft 2020-12)."
           },
+          "search_schema": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObjectSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What POST /discovery/{type} takes, as JSON Schema (draft 2020-12): for OpenRGB, which server to ask. Null when it takes no body, or when discoverable is false."
+          },
           "secret": {
             "description": "Settings that hold a password or token. Answers leave them out, and name in secrets_set those that have a value. One that the schema doesn't have is one LedFx gets from the device.",
             "items": {
@@ -7479,7 +7498,9 @@
           "advanced",
           "hidden",
           "secret",
-          "discoverable"
+          "discoverable",
+          "search_schema",
+          "ask_when_adding"
         ],
         "title": "DeviceSchema",
         "type": "object"
@@ -38883,7 +38904,7 @@
     },
     "/api/v2/discovery/launchpad": {
       "post": {
-        "description": "Answers at once with a job, which usually ends within a second and can't be\ncancelled; read it with GET /jobs/{job_id}. Its result has one Launchpad at\nmost, the one that a Launchpad device uses, and none if LedFx can't drive\nthat model. It adds no device: to add it, create a device with its type and\nconfig, and with create_segments for a virtual per group of pads. device_id\nnames the Launchpad device that LedFx already had, or is null. While a\nsearch runs, another request gets the same job.",
+        "description": "Answers at once with a job, which usually ends within a second and can't be\ncancelled; read it with GET /jobs/{job_id}. Its result has one Launchpad at\nmost, the one that a Launchpad device uses, and none if LedFx can't drive\nthat model. It adds no device: to add it, create a device with its type and\nconfig, and with create_segments for a virtual per group of pads (one of the\nsettings that the device schema lists in ask_when_adding). device_id\nnames the Launchpad device that LedFx already had, or is null. While a\nsearch runs, another request gets the same job.",
         "operationId": "discover_launchpad",
         "responses": {
           "202": {
