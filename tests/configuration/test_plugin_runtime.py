@@ -346,7 +346,7 @@ def test_apply_config_sets_flags_on_a_real_effect() -> None:
         ledfx=ledfx, type="rainbow", config={"flip": True}
     )
     assert effect is not None
-    virtual = MagicMock(id="v", active_effect=effect)
+    virtual = MagicMock(id="v", running_effect=effect)
     updates: dict[str, object] = {"flip": False, "mirror": True}
     assert _apply_to_running_effects([virtual], updates) == (1, 0, 0)
     assert effect.config.flip is False and effect.config.mirror is True

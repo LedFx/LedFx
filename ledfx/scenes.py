@@ -15,7 +15,6 @@ from ledfx.configuration.presets import (
     filter_config_for_comparison,
     resolve_preset,
 )
-from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode, ensure_writable
 from ledfx.events import (
     BaseConfigUpdateEvent,
@@ -107,13 +106,9 @@ def _on_as_started(
 
 def shows_an_effect(virtual: "Virtual") -> bool:
     """False when virtual has no effect, when it is switched off (it keeps its
-    effect then), and while its last effect fades out (a DummyEffect holds the
-    effect's place until the fade is over). A global pause freezes virtuals
-    but switches none off."""
-    effect = virtual.active_effect
-    if effect is None or isinstance(effect, DummyEffect):
-        return False
-    return virtual.active
+    effect then), and while its last effect fades out. A global pause freezes
+    virtuals but switches none off."""
+    return virtual.running_effect is not None and virtual.active
 
 
 @dataclass(frozen=True)
@@ -281,13 +276,8 @@ class SceneManager:
         self.replace(scene_id, replace_model(scene, name=new_name, virtuals=virtuals))
 
     def _running_effect_entry(self, virtual: "Virtual") -> SceneVirtual:
-        effect = virtual.active_effect
+        effect = virtual.running_effect
         if effect is None:
-            return SceneVirtual()
-        if isinstance(effect, DummyEffect):
-            # The placeholder of a copy or span transition looks active even
-            # when the virtual is not; it has no type or config to keep.
-            _LOGGER.debug("Skipping DummyEffect for virtual %s", virtual.log_name)
             return SceneVirtual()
         return SceneVirtual(type=effect.type, config=effect.stored_config.as_dict())
 

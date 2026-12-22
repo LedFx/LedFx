@@ -41,7 +41,6 @@ from ledfx.color import validate_color
 from ledfx.configuration.fields import PaletteSetting
 from ledfx.configuration.models import VirtualConfig as StoredVirtualConfig
 from ledfx.configuration.schema import V1_ONLY_SETTINGS
-from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict
 from ledfx.ids import IdKind
 
@@ -279,8 +278,8 @@ def current_effect(
 ) -> BaseModel | None:
     """The running effect; else a stored effect whose type is not registered
     (which cannot run, so only the config shows it); else None."""
-    effect = virtual.active_effect
-    if effect is not None and not isinstance(effect, DummyEffect):
+    effect = virtual.running_effect
+    if effect is not None:
         return effect_state(
             effect.type, effect.stored_config.as_dict(mode="json"), effects
         )

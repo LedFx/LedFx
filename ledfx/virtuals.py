@@ -901,7 +901,7 @@ class Virtual:
         assembled_frame = None
         with self.lock:
             # Not a DummyEffect: clear_effect has told of the one it faded out.
-            had_effect = isinstance(self._active_effect, Effect)
+            had_effect = self.running_effect is not None
             self.clear_active_effect()
             self.clear_transition_effect()
             if self._active:
@@ -1210,6 +1210,13 @@ class Virtual:
     @property
     def active_effect(self):
         return self._active_effect
+
+    @property
+    def running_effect(self) -> Effect | None:
+        """The effect that runs. None also while the last one fades out: a
+        DummyEffect is the active effect then."""
+        effect = self._active_effect
+        return None if isinstance(effect, DummyEffect) else effect
 
     def draw_frame(self) -> float | None:
         """Draw one frame and send it: Drawn.draw, on the drawing thread
@@ -3325,8 +3332,8 @@ class VirtualManager:
     ) -> Iterator[tuple[str, Mapping[str, object]]]:
         """The type and settings of each."""
         # The effect that fades out goes on with the values it draws.
-        running = virtual.active_effect
-        if isinstance(running, Effect):
+        running = virtual.running_effect
+        if running is not None:
             yield running.type, running.stored_config.as_dict()
         if virtual.entry is not None and virtual.entry.effect is not None:
             yield virtual.entry.effect.type, virtual.entry.effect.config
@@ -3424,17 +3431,8 @@ class VirtualManager:
         return {
             virtual.id: virtual.name
             for virtual in self.values()
-            if type_id in self._types_in_use(virtual)
+            if any(used == type_id for used, _ in self._effects_in_use(virtual))
         }
-
-    def _types_in_use(self, virtual: Virtual) -> Iterator[str]:
-        if isinstance(virtual.active_effect, Effect):
-            yield virtual.active_effect.type
-        if virtual.entry is not None and virtual.entry.effect is not None:
-            yield virtual.entry.effect.type
-        previous = self._temporary_effects.brings_back(virtual)
-        if previous is not None:
-            yield previous.type
 
     def forget_type(self, type_id: str) -> None:
         """A saved effect is about to be deleted, and none of the virtuals uses
@@ -3699,9 +3697,7 @@ class VirtualManager:
 
     def _set_active(self, virtual: Virtual, active: bool) -> None:
         effect = None
-        if active and (
-            not virtual._active_effect or isinstance(virtual.active_effect, DummyEffect)
-        ):
+        if active and virtual.running_effect is None:
             # Restore the last effect; a stale stored config refuses here too.
             entry = virtual.entry
             last_effect = entry.last_effect if entry is not None else None
@@ -3973,12 +3969,8 @@ class VirtualManager:
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         entry = virtual.entry
-        effect = virtual.active_effect
-        running = (
-            effect is not None
-            and not isinstance(effect, DummyEffect)
-            and effect.type == type_id
-        )
+        effect = virtual.running_effect
+        running = effect is not None and effect.type == type_id
         if not running and (entry is None or type_id not in entry.effects):
             raise NotFound("Effect", type_id)
         _LOGGER.info(
@@ -4189,8 +4181,8 @@ class VirtualManager:
         """The effect that a change of settings changes: while a temporary
         effect runs, that one. Raises Conflict when none runs, and with
         of_type when one of another type runs."""
-        effect = virtual.active_effect
-        if not effect or isinstance(effect, DummyEffect):
+        effect = virtual.running_effect
+        if effect is None:
             raise _runs_nothing(virtual)
         if of_type is not None and effect.type != of_type:
             raise Conflict(f'"{virtual.name}" runs {effect.type}, not {of_type}')
@@ -4426,9 +4418,9 @@ class VirtualManager:
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
-        source = virtual.active_effect
+        source = virtual.running_effect
         self.ensure_known(targets)
-        if source is None or isinstance(source, DummyEffect):
+        if source is None:
             raise _runs_nothing(virtual)
         not_set: dict[str, str] = {}
         target_ids = list(dict.fromkeys(targets))  # a repeated target once
@@ -4528,7 +4520,7 @@ class VirtualManager:
         effect was cleared meanwhile stays off. Runtime only: its stored pause
         state never changed."""
         assert_loop_thread(self._ledfx.loop)
-        if not isinstance(virtual.active_effect, Effect):
+        if virtual.running_effect is None:
             return
         try:
             virtual.active = True
@@ -4745,7 +4737,7 @@ def _apply_to_running_effects(
 
     For each virtual the function:
     1. Skips virtuals not in *target_ids* (when provided).
-    2. Skips virtuals without an active effect or with a ``DummyEffect``.
+    2. Skips virtuals that run no effect.
     3. Filters *config_updates* against the effect's schema and
        ``HIDDEN_KEYS``.
     4. Calls ``update_config``, and ``update_effect_config`` unless the
@@ -4773,8 +4765,8 @@ def _apply_to_running_effects(
         if target_ids is not None and virtual.id not in target_ids:
             continue
 
-        eff = virtual.active_effect
-        if eff is None or isinstance(eff, DummyEffect):
+        eff = virtual.running_effect
+        if eff is None:
             continue
 
         normalized_keys = set(type(eff).config_model().model_fields)

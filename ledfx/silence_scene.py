@@ -16,7 +16,7 @@ from pydantic import ValidationError
 
 from ledfx.configuration.fields import SceneIdStr, VirtualIdStr
 from ledfx.consts import SILENCE_RECOVERY_FILE_NAME
-from ledfx.effects import Effect, without_missing_virtuals
+from ledfx.effects import without_missing_virtuals
 from ledfx.events import (
     AudioSourceErrorEvent,
     BaseConfigUpdateEvent,
@@ -583,7 +583,7 @@ class SilenceSceneController:
             if virtual.id not in virtuals
             and virtual.active
             # One that was just cleared still fades out, and wants no pixels.
-            and isinstance(virtual.active_effect, Effect)
+            and virtual.running_effect is not None
         ]
         with self._ledfx.events.automated():
             for stored_id, saved in virtuals.items():
@@ -865,7 +865,7 @@ class SilenceSceneController:
         virtual = self._ledfx.virtuals.get(virtual_id)
         return (
             virtual is not None
-            and isinstance(virtual.active_effect, Effect)
+            and virtual.running_effect is not None
             and self._ledfx.virtuals.lasting_effect(virtual_id) is None
         )
 

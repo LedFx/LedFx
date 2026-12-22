@@ -6,7 +6,6 @@ from aiohttp import web
 from ledfx.api import RestEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Segment
-from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, Invalid
 from ledfx.integrations.dmx_input import compute_dmx_mapped
 from ledfx.utils import GAP
@@ -38,14 +37,13 @@ def make_virtual_response(
         "dmx_paused": virtual.is_dmx_paused(),
         "effect": {},
     }
-    # Protect from DummyEffect
-    if virtual.active_effect and not isinstance(virtual.active_effect, DummyEffect):
-        effect_response = {
-            "config": virtual.active_effect.config,
-            "name": virtual.active_effect.name,
-            "type": virtual.active_effect.type,
+    effect = virtual.running_effect
+    if effect is not None:
+        virtual_response["effect"] = {
+            "config": effect.config,
+            "name": effect.name,
+            "type": effect.type,
         }
-        virtual_response["effect"] = effect_response
 
     return virtual_response
 

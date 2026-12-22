@@ -8,7 +8,6 @@ from ledfx.api import RestEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
-from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, Invalid, ensure_writable
 from ledfx.old_effect_types import current_effect_type
 from ledfx.virtuals import EffectRejected, Virtual, restarts_effect
@@ -72,14 +71,14 @@ class EffectsEndpoint(RestEndpoint):
         if virtual is None:
             return await self.invalid_request(f"Virtual with ID {virtual_id} not found")
 
-        # Protect from DummyEffect
         response: dict[str, object]
-        if virtual.active_effect and not isinstance(virtual.active_effect, DummyEffect):
+        effect = virtual.running_effect
+        if effect is not None:
             response = {
                 "effect": {
-                    "config": virtual.active_effect.config,
-                    "name": virtual.active_effect.name,
-                    "type": virtual.active_effect.type,
+                    "config": effect.config,
+                    "name": effect.name,
+                    "type": effect.type,
                 }
             }
         else:
@@ -102,7 +101,7 @@ class EffectsEndpoint(RestEndpoint):
         if virtual is None:
             return await self.invalid_request(f"Virtual with ID {virtual_id} not found")
 
-        if not virtual.active_effect or isinstance(virtual.active_effect, DummyEffect):
+        if virtual.running_effect is None:
             return await self.invalid_request(
                 f"Virtual {virtual_id} has no active effect"
             )
