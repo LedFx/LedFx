@@ -53,6 +53,7 @@ from pydantic_core import (
     PydanticUndefined,
     core_schema,
 )
+from typing_extensions import TypeForm
 
 from ledfx.api.v2.core.partial import PatchValidationError
 from ledfx.api.v2.core.problem import validation_errors, validation_problem
@@ -333,17 +334,17 @@ def registered_variant(
     return variant
 
 
-def _subscript(form: object, key: object) -> object:
+def _subscript(form: object, key: object) -> TypeForm[object]:
     """form[key] for a typing form: Literal[value] with a runtime value is not
     a static type, so the checker is told it is a plain subscript."""
-    return cast("Mapping[object, object]", form)[key]
+    return cast("Mapping[object, TypeForm[object]]", form)[key]
 
 
-def _literal(value: str) -> object:
+def _literal(value: str) -> TypeForm[object]:
     return _subscript(Literal, value)
 
 
-def _union(members: Sequence[type[BaseModel]]) -> object:
+def _union(members: Sequence[type[BaseModel]]) -> TypeForm[object]:
     return reduce(operator.or_, members)
 
 
@@ -402,7 +403,7 @@ def loaded_models(
 
 def loaded_or_not(
     kind: PluginKind, shared: type[BaseModel], not_loaded: type[PluginNotLoaded]
-) -> object:
+) -> TypeForm[object]:
     """Any of loaded_models(kind, shared), discriminated by type, or
     not_loaded."""
     loaded = _union(list(loaded_models(kind, shared).values()))
@@ -411,14 +412,14 @@ def loaded_or_not(
 
 
 @cache
-def state_union(kind: PluginKind) -> object:
+def state_union(kind: PluginKind) -> TypeForm[object]:
     """The <Kind>State_<type> models as one union, discriminated by type."""
     union = _union(list(state_models(kind).values()))
     return _subscript(Annotated, (union, Field(discriminator="type")))
 
 
 @cache
-def config_union(kind: PluginKind) -> object:
+def config_union(kind: PluginKind) -> TypeForm[object]:
     """Any <Kind>Config_<type> (no discriminator: configs have no type)."""
     return _union(list(variants(kind).values()))
 
@@ -441,7 +442,7 @@ def partial_variant(variant: type[BaseModel]) -> type[BaseModel]:
 
 
 @cache
-def config_partial_union(kind: PluginKind) -> object:
+def config_partial_union(kind: PluginKind) -> TypeForm[object]:
     """Any subset of the settings of any plugin of this kind (documents a
     PATCH)."""
     return _union([partial_variant(v) for v in variants(kind).values()])

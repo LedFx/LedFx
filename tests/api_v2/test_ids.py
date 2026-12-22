@@ -5,6 +5,7 @@ import uuid
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
+from typing_extensions import TypeForm
 
 from ledfx.api.v2.models.ids import (
     DeviceIdParam,
@@ -33,7 +34,7 @@ UNUSUAL_IDS = ["dj bird", "Rainbow-lr", "bass_only", "Küche", "x" * 128]
 
 @pytest.mark.parametrize("param", ID_PARAMS)
 @pytest.mark.parametrize("value", UNUSUAL_IDS)
-def test_v2_ids_accept_opaque_strings(param: object, value: str) -> None:
+def test_v2_ids_accept_opaque_strings(param: TypeForm[str], value: str) -> None:
     adapter = TypeAdapter[str](param)
     assert adapter.validate_python(value) == value
     assert adapter.validate_json(json.dumps(value), strict=True) == value
@@ -41,7 +42,7 @@ def test_v2_ids_accept_opaque_strings(param: object, value: str) -> None:
 
 @pytest.mark.parametrize("param", ID_PARAMS)
 @pytest.mark.parametrize("value", ["", "x" * 129])
-def test_v2_ids_reject_empty_and_overlong(param: object, value: str) -> None:
+def test_v2_ids_reject_empty_and_overlong(param: TypeForm[str], value: str) -> None:
     with pytest.raises(ValidationError):
         TypeAdapter[str](param).validate_python(value)
 
@@ -53,7 +54,7 @@ def test_v2_ids_reject_empty_and_overlong(param: object, value: str) -> None:
         (DeviceIdParam, "devices"),
     ],
 )
-def test_v2_ids_keep_the_enum_source_marker(param: object, source: str) -> None:
+def test_v2_ids_keep_the_enum_source_marker(param: TypeForm[str], source: str) -> None:
     schema = TypeAdapter[str](param).json_schema()
     assert schema[X_ENUM_SOURCE] == source
     assert (schema["minLength"], schema["maxLength"]) == (1, 128)
@@ -61,7 +62,7 @@ def test_v2_ids_keep_the_enum_source_marker(param: object, source: str) -> None:
 
 
 @pytest.mark.parametrize("alias", [VirtualId, DeviceId, SceneId, PlaylistId])
-def test_shared_aliases_stay_unconstrained(alias: object) -> None:
+def test_shared_aliases_stay_unconstrained(alias: TypeForm[str]) -> None:
     adapter = TypeAdapter[str](alias)
     assert adapter.validate_python("") == ""  # stored configs keep "" defaults
     schema = adapter.json_schema()
