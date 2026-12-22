@@ -49,9 +49,7 @@ def _check_lights(ledfx: "LedFxCore", body: MappingBody) -> None:
             ColorMappingBody(virtual_id=str(virtual_id))
             | FixtureMappingBody(virtual_id=str(virtual_id))
         ) if ledfx.virtuals.get(virtual_id) is None:
-            raise Invalid(
-                f"There is no virtual {virtual_id}", loc=("body", "virtual_id")
-            )
+            raise Invalid(f"There is no light {virtual_id}", loc=("body", "virtual_id"))
         case TriggerMappingBody(venue_id=None, pad_index=int()):
             # v1 stores one, which does nothing.
             raise Invalid("A pad needs a venue_id", loc=("body", "pad_index"))

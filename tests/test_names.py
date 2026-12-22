@@ -35,7 +35,7 @@ def test_a_taken_name_is_a_conflict_naming_the_holder() -> None:
     with pytest.raises(Conflict) as clash:
         ensure_unique_name("virtual", " kitchen", existing)
     # v2 answers the detail, for people. v1 answers the text with the id.
-    assert clash.value.detail == 'A virtual called "Kitchen" already exists'
+    assert clash.value.detail == 'A light called "Kitchen" already exists'
     assert str(clash.value) == 'A virtual called "Kitchen" already exists (kitchen)'
     assert clash.value.loc == ("body", "config", "name")
 
@@ -61,8 +61,10 @@ def test_a_stored_duplicate_may_keep_its_name_or_change_its_case() -> None:
 @pytest.mark.parametrize("blank", ["", "  ", "\t\n"])
 def test_a_blank_name_is_invalid(blank: str) -> None:
     existing = {"kitchen": "Kitchen"}
+    # The text that v1 answers, and the detail, which v2 does.
     with pytest.raises(Invalid, match="A virtual needs a name") as refusal:
         ensure_unique_name("virtual", blank, existing)
+    assert refusal.value.detail == "A light needs a name"
     assert refusal.value.loc == ("body", "config", "name")
     with pytest.raises(Invalid):
         ensure_unique_name("virtual", blank, existing, exclude_id="kitchen")

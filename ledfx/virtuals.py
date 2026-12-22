@@ -3602,8 +3602,9 @@ class VirtualManager:
             != (current.frequency_min, current.frequency_max)
         ) and config.frequency_min >= config.frequency_max:
             raise Invalid(
-                "frequency_min must be below frequency_max",
+                "The lowest frequency must be below the highest",
                 loc=("body", "config", "frequency_min"),
+                with_ids="frequency_min must be below frequency_max",
             )
 
     def _apply_config(self, virtual: Virtual, config: VirtualConfig) -> None:
@@ -3653,9 +3654,11 @@ class VirtualManager:
                 if segment.start > segment.end:
                     problem = "start", "start must not be after end"
                 elif gap_pixels > MAX_GAP_PIXELS:
-                    problem = (
-                        "end",
-                        f"a virtual's gaps take at most {MAX_GAP_PIXELS} pixels",
+                    limit = f"gaps take at most {MAX_GAP_PIXELS} pixels"
+                    raise Invalid(
+                        f"a light's {limit}",
+                        loc=("body", "segments", index, "end"),
+                        with_ids=f"a virtual's {limit}",
                     )
             if problem is not None:
                 field, reason = problem

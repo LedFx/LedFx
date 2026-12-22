@@ -51,7 +51,7 @@ def _validation_error() -> ValidationError:
             NotFound("Virtual", "kitchen"),
             404,
             "not-found",
-            "Virtual 'kitchen' not found",
+            "Light 'kitchen' not found",
         ),
         (Conflict("Preset is built in"), 409, "conflict", "Preset is built in"),
         (Invalid("Bad segment"), 422, "validation", "Bad segment"),
@@ -80,10 +80,10 @@ def test_many_missing_ids_are_capped_in_the_detail_and_listed_in_errors() -> Non
     ids = [f"v{i}" for i in range(150)]
     problem = problem_for(NotFound("Virtual", *ids), "req-1")
     named = ", ".join(f"'v{i}'" for i in range(10))
-    assert problem.detail == f"Virtuals not found: {named} and 140 more"
+    assert problem.detail == f"Lights not found: {named} and 140 more"
     assert problem.errors is not None
     assert [e.msg for e in problem.errors] == [
-        f"Virtual 'v{i}' not found" for i in range(MAX_PROBLEM_ERRORS)
+        f"Light 'v{i}' not found" for i in range(MAX_PROBLEM_ERRORS)
     ]
 
 

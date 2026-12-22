@@ -8,12 +8,22 @@ if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 
+# People call a virtual a light. v2 says so to them; v1 and the log don't.
+_FOR_PEOPLE = {"virtual": "light", "Virtual": "Light"}
+
+
+def for_people(kind: str) -> str:
+    """What people call a thing of this kind."""
+    return _FOR_PEOPLE.get(kind, kind)
+
+
 class LedFxError(Exception):
     """Base domain error: an HTTP status, a Problem type suffix and a title.
 
     detail is for people, and what v2 answers: it calls a thing by its name.
     str() is what v1 answers and the log shows. with_ids is that text, where
-    it is another one than detail: it calls things by their ids."""
+    it is another one than detail: it calls things by their ids, and a light a
+    virtual."""
 
     status: ClassVar[int] = 500
     problem: ClassVar[str] = "internal"
@@ -44,9 +54,10 @@ class NotFound(LedFxError):
             names = ", ".join(f"'{i}'" for i in ids[: self.named])
             if len(ids) > self.named:
                 names += f" and {len(ids) - self.named} more"
-            super().__init__(f"{kind}s not found: {names}")
+            missing = f"s not found: {names}"
         else:
-            super().__init__(f"{kind} '{id}' not found")
+            missing = f" '{id}' not found"
+        super().__init__(for_people(kind) + missing, with_ids=kind + missing)
         self.kind = kind
         self.id = id
         self.ids = (id, *more)

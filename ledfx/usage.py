@@ -4,6 +4,7 @@ from being deleted."""
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from ledfx.errors import for_people
 from ledfx.preset_manager import PresetKey
 
 
@@ -18,12 +19,19 @@ class UsedBy:
     effects: Mapping[str, str] = field(default_factory=dict[str, str])
 
     def in_words(self) -> str:
-        """Each by its name, as in 'virtual "Shelf", scene "Party"'. Empty when
+        """Each by its name, as in 'light "Shelf", scene "Party"'. Empty when
         nothing uses it."""
+        return self._listed(for_people("virtual"))
+
+    def in_words_of_v1(self) -> str:
+        """in_words, but v1 and the log call a light a virtual."""
+        return self._listed("virtual")
+
+    def _listed(self, virtual: str) -> str:
         return ", ".join(
             f'{kind} "{name}"'
             for kind, names in (
-                ("virtual", self.virtuals),
+                (virtual, self.virtuals),
                 ("scene", self.scenes),
                 ("preset", self.presets),
                 ("effect", self.effects),

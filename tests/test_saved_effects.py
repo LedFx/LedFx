@@ -273,7 +273,7 @@ def test_one_that_a_light_or_a_scene_uses_stays(
     with pytest.raises(Conflict) as refused:
         core.saved_effects.delete(effect_id)
     assert refused.value.detail == (
-        'The effect "Mine" is used by virtual "dj bird", scene "Party"'
+        'The effect "Mine" is used by light "dj bird", scene "Party"'
     )
     assert isinstance(refused.value, InUse)
     assert (refused.value.kind, refused.value.holder_id) == ("virtual", STRIP)

@@ -151,7 +151,7 @@ class VirtualEndpoint(RestEndpoint):
                 VirtualIdStr(virtual_id), _v1_segments(virtual, virtual_segments)
             )
         except (ValueError, Invalid) as err:
-            detail = err.detail if isinstance(err, Invalid) else str(err)
+            detail = str(err)
             if isinstance(err, Invalid) and err.loc[-1] == "device_id":
                 # v1-compat: v1's own wording for an unknown device.
                 device_id = virtual_segments[err.loc[-2]][0]

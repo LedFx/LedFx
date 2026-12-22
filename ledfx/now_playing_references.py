@@ -37,7 +37,7 @@ def ensure_references_exist(
         for index, virtual_id in enumerate(new_ids):
             if virtual_id not in stored_ids and ledfx.virtuals.get(virtual_id) is None:
                 raise Invalid(
-                    f"No virtual has the id {virtual_id!r}",
+                    f"No light has the id {virtual_id!r}",
                     loc=(*loc, section, "virtual_ids", index),
                 )
     preset = settings.track_text.preset

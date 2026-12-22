@@ -162,12 +162,12 @@ async def test_a_name_in_use_is_a_409(v2_client: Client) -> None:
     before = core.config.model_dump()
     resp = await v2_client.post(V, json={"config": {"name": "MIRROR"}})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == 'A virtual called "Mirror" already exists'
+    assert body["detail"] == 'A light called "Mirror" already exists'
     resp = await v2_client.patch(
         f"{V}/{IDS.mirror}", json={"config": {"name": "empty"}}
     )
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == 'A virtual called "Empty" already exists'
+    assert body["detail"] == 'A light called "Empty" already exists'
     assert core.config.model_dump() == before
 
 
@@ -215,7 +215,7 @@ async def test_an_unknown_id_is_a_404_problem(v2_client: Client) -> None:
     for method in ("GET", "PATCH", "DELETE"):
         resp = await v2_client.request(method, f"{V}/{NO_VIRTUAL}", json={})
         body = await expect_problem(resp, 404, "not-found")
-        assert body["detail"] == f"Virtual '{NO_VIRTUAL}' not found"
+        assert body["detail"] == f"Light '{NO_VIRTUAL}' not found"
 
 
 async def test_create_refuses_unknown_and_bad_fields(v2_client: Client) -> None:
@@ -471,6 +471,7 @@ async def test_a_rule_has_one_error_shape(
         resp = await v2_client.patch(BIRD, json={"config": config})
         found.append((await expect_problem(resp, 422, "validation"))["errors"][0])
     assert found[0] == found[1]
+    assert "_" not in found[0]["msg"]  # it names no setting by its key
 
 
 async def test_fewer_rows_under_a_stored_rotate_blames_rows(
