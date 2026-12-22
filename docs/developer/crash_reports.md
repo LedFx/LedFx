@@ -1,0 +1,44 @@
+# Crash reports
+
+LedFx sends crash reports to its developers' projects at [Sentry](https://sentry.io), and only when the user agrees: the setting `crash_reports` is `null` until somebody chooses, and only `true` sends. `--offline` stops them whatever the setting says. Releases report to the project `ledfx-v2-rel`, development builds to another one.
+
+## What is in a report
+
+`clean_report` in `ledfx/crash_reports.py` makes a report from a list of what may be in it. To see one, open `GET /api/v2/system/crash-report-example`.
+
+- the version of LedFx, and the commit of a development build
+- the version of Python, and whether the system is Linux, macOS or Windows
+- the type of the error, and the functions and lines of code it went through
+- the code of an error of the operating system, such as `ENOSPC`
+- where in the code the last lines of the log came from: `ledfx.devices, add_device, line 412`
+
+No text is in it, neither an error's nor a log line's, as any of them can hold the name of a device, an address, a path or a password. To read a line of the log, look up its place in the code of that release. The place starts with the name of the logger if that is a module, and with the name of the file if not, as a library can name a logger after a device.
+
+This has a consequence for errors that are logged without an exception: a report shows only the place. Where that doesn't say enough, log them with `exc_info`, or with `stack_info=True` for the way there.
+
+## Where the answer comes from
+
+- a client, through `PATCH /api/v2/config`
+- `--crash-reports yes` or `no`, or `"crash_reports": true` in `config.json` while LedFx is stopped
+- LedFx's setup, which leaves `yes` or `no` in `crash-reports-answer.txt` in the config folder. LedFx deletes the file when it starts, and counts the answer once. While `config.json` can't be saved, a yes in it doesn't count, and a no waits in the file until it can be stored
+
+An imported config never changes the answer, and a reset forgets it.
+
+## Try it
+
+```console
+ledfx -c a_test_config --crash-reports yes --sentry-crash-test
+```
+
+LedFx crashes while it starts, and the report goes to Sentry. Without a `yes` it crashes too, and nothing goes out.
+
+## Check list for the maintainers
+
+Check these in Sentry before a release that changes what is sent, and once a year. They hold for both projects.
+
+- **Where:** the address that LedFx sends to belongs to an organization in Sentry's United States region. Sentry [can't move an organization](https://docs.sentry.io/organization/data-storage-location/) to another region.
+- **How long:** Sentry deletes errors after [30 or 90 days](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/), depending on the plan. Look up which plan LedFx has.
+- **IP addresses:** Sentry sees the address a report comes from, as every server does. "Prevent Storing of IP Addresses" is on in Settings > Security & Privacy.
+- **Places:** Sentry can derive a place from an address [also with that switch on](https://docs.sentry.io/security-legal-pii/scrubbing/server-side-scrubbing/#geographic-information). The rule `[Remove] [Anything] from [$user.geo.**]` under Advanced Data Scrubbing removes it.
+- **Who:** only people who work on LedFx's errors are members.
+- **What:** open a few new reports. Is there a name, an address or a path in one? Then `clean_report` lets something through.

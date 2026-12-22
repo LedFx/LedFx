@@ -208,12 +208,19 @@ LedFx itself:
 |---|---|
 | `GET /system` | The version and build, the Python version, the platform and whether LedFx runs as an app or in a container (for a report), the address, what this LedFx can do, why it is in safe mode, whether it is paused, and what the silence scene is doing |
 | `PATCH /system` | Pause every virtual, or let them go on: `{"paused": true}`. LedFx does not save it |
-| `GET /system/updates` | Whether there is a newer release |
+| `GET /system/updates` | Whether there is a newer release. `status` is `turned_off` when the setting `check_for_updates` is off |
+| `GET /system/crash-report-example` | A crash report as LedFx would send it, for an error that did not happen, to show before you ask |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
 | `GET /clients` | The clients with an open websocket |
 | `GET /serial-ports` | The serial ports of LedFx's computer; a device's `com_port` takes the `id` |
 | `POST /notifications` | Show a notification in the tray: `{"title": "Hello", "text": "world"}` |
 | `POST /logs` | Write a line to LedFx's log: `{"text": "…"}`, one a second for each address |
+
+LedFx sends crash reports to its developers only when the user agrees. The
+setting `crash_reports` in `GET /config` is `null` until somebody chooses: ask
+then, once, and store the answer with `PATCH /config`, as `true` or `false`. It
+holds at once. While `offline` in `GET /system` is true, LedFx sends none
+whatever the setting says, so asking can wait.
 
 Now playing:
 

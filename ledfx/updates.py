@@ -15,7 +15,7 @@ _LOGGER = logging.getLogger(__name__)
 _LATEST_RELEASE = "https://api.github.com/repos/LedFx/LedFx/releases/latest"
 
 UpdateStatus = Literal[
-    "offline", "not_a_release", "check_failed", "up_to_date", "available"
+    "offline", "turned_off", "not_a_release", "check_failed", "up_to_date", "available"
 ]
 
 
@@ -36,12 +36,16 @@ def is_release() -> bool:
     return os.getenv("IS_RELEASE", "false").lower() != "false"
 
 
-def check_for_update(*, offline: bool) -> UpdateCheck:
-    """Ask GitHub for the latest release, unless LedFx runs with --offline, or
-    is not a release. Blocks for up to half a second: never on the loop."""
+def check_for_update(*, offline: bool, turned_on: bool) -> UpdateCheck:
+    """Ask GitHub for the latest release, unless LedFx runs with --offline, is
+    not a release, or the setting check_for_updates is not turned_on. Blocks for
+    up to half a second: never on the loop."""
     if offline:
         _LOGGER.info("Not checking for updates: LedFx runs with --offline.")
         return UpdateCheck("offline", None)
+    if not turned_on:
+        _LOGGER.info("Not checking for updates: it is turned off in the settings.")
+        return UpdateCheck("turned_off", None)
     if not is_release():
         _LOGGER.info("Not checking for updates - not a release.")
         return UpdateCheck("not_a_release", None)

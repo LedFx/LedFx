@@ -16,6 +16,7 @@ import requests
 from ledfx import __main__ as cli
 from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
+from ledfx.configuration.models import LedFxConfig
 from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
@@ -41,6 +42,7 @@ def cli_args(monkeypatch: pytest.MonkeyPatch) -> argparse.Namespace:
         dump_asyncapi=None,
         dump_openapi=None,
         loglevel=0,
+        crash_reports=None,
         sentry_test=False,
         tray=False,
         no_tray=True,
@@ -82,6 +84,55 @@ def test_entry_point_preserves_shutdown_and_restart(
         call.start(open_ui=False, pause_all=False),
         call.loop.close(),
     ] * len(codes)
+
+
+@pytest.mark.parametrize(
+    ("option", "answer"), [(None, None), ("yes", True), ("no", False)]
+)
+def test_the_answer_about_crash_reports_counts_for_the_first_start_only(
+    cli_args: argparse.Namespace,
+    monkeypatch: pytest.MonkeyPatch,
+    option: str | None,
+    answer: bool | None,
+) -> None:
+    """A client that changes it and restarts LedFx has the last word."""
+    cli_args.crash_reports = option
+    core = Mock()
+    core.start.side_effect = [4, 4, 2]
+    factory = Mock(return_value=core)
+    monkeypatch.setattr(cli, "LedFxCore", factory)
+    cli.entry_point()
+    answers = [made.kwargs["crash_reports"] for made in factory.call_args_list]
+    assert answers == [answer, None, None]
+
+
+def test_the_crash_test_crashes_once_the_answer_is_known(
+    cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cli_args.sentry_test = True
+    factory = Mock()
+    monkeypatch.setattr(cli, "LedFxCore", factory)
+    with pytest.raises(ZeroDivisionError):
+        cli.entry_point()
+    factory.assert_called_once()
+    factory.return_value.start.assert_not_called()
+
+
+def test_the_crash_test_shows_no_tray_icon(
+    cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its icon would stay after the crash."""
+    cli_args.tray, cli_args.no_tray, cli_args.sentry_test = True, False, True
+    for name in ("ensure_config_directory", "load_logger"):
+        monkeypatch.setattr(cli.config_helpers, name, Mock())
+    for name in ("setup_logging", "read_ledfx_dotenv", "check_optional_dependencies"):
+        monkeypatch.setattr(cli, name, Mock())
+    monkeypatch.setattr(cli, "have_psutil", False)
+    monkeypatch.setattr(cli, "_LOGGER", Mock(isEnabledFor=Mock(return_value=False)))
+    entry_point = Mock(return_value=1)
+    monkeypatch.setattr(cli, "entry_point", entry_point)
+    cli.main()
+    entry_point.assert_called_once_with()
 
 
 def test_console_main_returns_startup_failure(
@@ -270,6 +321,8 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core.icon = icon
     core.exit_code = None
     core.offline_mode = False
+    # What core.config reads.
+    core.config_store = MagicMock(data=LedFxConfig())
     # What async_stop shuts down: nothing is running, so stand-ins will do.
     core.audio_device_monitor = None
     core._smtc_now_playing = None
@@ -281,7 +334,6 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
     core.asset_work = MagicMock(spec=AssetWork)
-    core.config_store = MagicMock()
     core.log_queue = MagicMock(spec=LogQueue)
     core.setup_icon_menu()
     return core
@@ -419,6 +471,24 @@ def test_with_offline_the_tray_asks_nobody_and_opens_nothing(
     get.assert_not_called()
     browser.open.assert_not_called()
     assert icon.notifications == ["LedFx runs with --offline: it doesn't check"]
+
+
+@pytest.mark.parametrize("from_tray", [False, True])
+def test_with_the_check_turned_off_only_the_tray_menu_checks(
+    monkeypatch: pytest.MonkeyPatch,
+    tray_without_display: FakeTrayIcon,
+    from_tray: bool,
+) -> None:
+    monkeypatch.setenv("IS_RELEASE", "true")
+    get = Mock(side_effect=requests.ConnectionError("no network"))
+    monkeypatch.setattr(requests, "get", get)
+    core = _core_with_tray_menu(tray_without_display)
+    core.config.check_for_updates = False
+    try:
+        core.check_and_notify_updates(asked_by_user=from_tray)
+    finally:
+        core.loop.close()
+    assert get.call_count == from_tray
 
 
 def test_tray_check_for_update_says_that_this_is_no_release(

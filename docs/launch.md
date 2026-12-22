@@ -12,8 +12,9 @@ When launching LedFx from the command line, or by editing properties of a deskto
 - `--host <address>`: Specify the address to host the LedFx web interface. Default localhost, 127.0.0.1
 - `--tray`: Force LedFx system tray icon.
 - `--no-tray`: Force no LedFx system tray icon.
-- `--offline`: Disable crash logger and auto update checks.
-- `--sentry-crash-test`: Crash LedFx to test the sentry crash logger.
+- `--offline`: Send no crash reports and don't check for updates, whatever the settings say.
+- `--crash-reports yes|no`: Whether LedFx sends crash reports to its developers. LedFx stores the answer, so once is enough. An option that stays in a shortcut or a service file counts again at each start, also after you changed the setting in a client.
+- `--sentry-crash-test`: Crash LedFx, to test the crash reports of a LedFx that sends them.
 - `--ci-smoke-test`: Launch LedFx and then exit after 5 seconds to sanity check the install.
 - `--clear-config`: Launch LedFx, backup the config, clear the config, and continue with a clean startup.
 - `--clear-effects`: Launch LedFx, load the config, clear all active effects on all virtuals. Effect configurations are persisted, just turned off.

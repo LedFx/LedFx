@@ -1578,6 +1578,23 @@
           "audio": {
             "$ref": "#/components/schemas/AudioSettings"
           },
+          "check_for_updates": {
+            "description": "Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates",
+            "title": "Check For Updates",
+            "type": "boolean"
+          },
+          "crash_reports": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. null: nobody has chosen yet, and LedFx sends nothing",
+            "title": "Crash Reports"
+          },
           "create_segments": {
             "description": "Adds a light for each segment of a WLED, when the WLED is added.",
             "title": "Create WLED segments",
@@ -1861,6 +1878,25 @@
           "audio": {
             "$ref": "#/components/schemas/AudioSettingsUpdate"
           },
+          "check_for_updates": {
+            "default": true,
+            "description": "Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates",
+            "title": "Check For Updates",
+            "type": "boolean"
+          },
+          "crash_reports": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. null: nobody has chosen yet, and LedFx sends nothing",
+            "title": "Crash Reports"
+          },
           "create_segments": {
             "default": false,
             "description": "Adds a light for each segment of a WLED, when the WLED is added.",
@@ -2082,6 +2118,23 @@
           },
           "audio": {
             "$ref": "#/components/schemas/AudioSettingsUpdatePartial"
+          },
+          "check_for_updates": {
+            "description": "Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates",
+            "title": "Check For Updates",
+            "type": "boolean"
+          },
+          "crash_reports": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. null: nobody has chosen yet, and LedFx sends nothing",
+            "title": "Crash Reports"
           },
           "create_segments": {
             "description": "Adds a light for each segment of a WLED, when the WLED is added.",
@@ -2374,6 +2427,13 @@
           "not_set"
         ],
         "title": "CopyEffectResult",
+        "type": "object"
+      },
+      "CrashReport": {
+        "additionalProperties": true,
+        "description": "A crash report, in Sentry's format.",
+        "properties": {},
+        "title": "CrashReport",
         "type": "object"
       },
       "DeviceConfigView_adalight": {
@@ -31900,6 +31960,11 @@
             "title": "Name",
             "type": "string"
           },
+          "offline": {
+            "description": "Whether LedFx runs with --offline: it sends no crash reports and doesn't check for updates, whatever the settings say",
+            "title": "Offline",
+            "type": "boolean"
+          },
           "paused": {
             "description": "Whether every virtual is paused",
             "title": "Paused",
@@ -31946,6 +32011,7 @@
           "api_versions",
           "github_sha",
           "is_release",
+          "offline",
           "dev_mode",
           "python_version",
           "platform",
@@ -32512,6 +32578,7 @@
           "status": {
             "enum": [
               "offline",
+              "turned_off",
               "not_a_release",
               "check_failed",
               "up_to_date",
@@ -35346,6 +35413,8 @@
                       "sendspin_always_on",
                       "snapcast_always_on",
                       "now_playing_enabled",
+                      "crash_reports",
+                      "check_for_updates",
                       "allowed_origins",
                       "allowed_hosts",
                       "allow_null_origin",
@@ -35355,7 +35424,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 29,
+                  "maxItems": 31,
                   "type": "array"
                 },
                 {
@@ -44911,6 +44980,48 @@
         ]
       }
     },
+    "/api/v2/system/crash-report-example": {
+      "get": {
+        "description": "A client can show it when it asks whether LedFx may send crash reports (the\nsetting crash_reports). It is made as a real report is, for an error that\ndid not happen, and LedFx does not send it.",
+        "operationId": "get_crash_report_example",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashReport"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get an example of a crash report.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/api/v2/system/migration-report": {
       "get": {
         "description": "It has the new id of each thing by its old one, the names that changed,\nand the references that were removed, or kept although they name nothing,\neach with the thing that has it by its id and name of today.\nA client that stores ids, such as a browser with its own order of the\nvirtuals, changes them to the new ones once per report.",
@@ -45270,7 +45381,7 @@
     },
     "/api/v2/system/updates": {
       "get": {
-        "description": "LedFx asks GitHub each time, unless it runs with --offline or is not a\nrelease itself.",
+        "description": "LedFx asks GitHub each time, unless it runs with --offline, the setting\ncheck_for_updates is off, or it is not a release itself.",
         "operationId": "get_updates",
         "responses": {
           "200": {

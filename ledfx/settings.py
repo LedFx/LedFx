@@ -263,7 +263,7 @@ class Settings:
         """Replace the whole config with raw, a config LedFx exported, and
         restart LedFx. A config of an older version is migrated; a value that
         is not valid takes its default. What the migration changed is in a
-        report of its own. Leaves safe mode.
+        report of its own. Leaves safe mode. LedFx keeps its own crash_reports.
 
         LedFx keeps its own ACCESS_SETTINGS, and gets the secrets back that the
         export left out and it still has. When its own config did not load, it
@@ -313,6 +313,8 @@ class Settings:
         if config is None:
             raise Invalid(NOT_A_CONFIG)
         config.migration_report = report_file
+        # A file, maybe someone else's, is no answer to whether to send them.
+        config.crash_reports = own.crash_reports
         kept: list[AccessSetting] = []
         if not take_access_settings:
             # When config.json did not load, LedFx's own host is the default,

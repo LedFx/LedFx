@@ -61,6 +61,7 @@ async def test_get_answers_what_a_client_needs_at_its_start(v2_client: Client) -
         "api_versions": ["v1", "v2"],
         "github_sha": None,
         "is_release": False,
+        "offline": False,
         "dev_mode": False,
         "python_version": platform.python_version(),
         "platform": platform.platform(),
@@ -272,6 +273,51 @@ async def test_updates_asks_nobody_with_offline(
     body = await (await v2_client.get(f"{SYSTEM}/updates")).json()
     assert (body["status"], body["latest"]) == ("offline", None)
     get.assert_not_called()
+
+
+async def test_updates_asks_nobody_with_the_check_turned_off(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    get = github_answers(monkeypatch, "99.0.0")
+    resp = await v2_client.patch("/api/v2/config", json={"check_for_updates": False})
+    assert resp.status == 200
+    body = await (await v2_client.get(f"{SYSTEM}/updates")).json()
+    assert (body["status"], body["latest"]) == ("turned_off", None)
+    get.assert_not_called()
+
+
+# --- crash reports ------------------------------------------------------------
+
+
+async def test_a_client_sees_that_nobody_has_chosen_yet_and_stores_the_answer(
+    v2_client: Client,
+) -> None:
+    config = "/api/v2/config"
+    before = await (await v2_client.get(config)).json()
+    assert before["crash_reports"] is None
+    for answer in (True, False):
+        resp = await v2_client.patch(config, json={"crash_reports": answer})
+        assert resp.status == 200
+        changed = await resp.json()
+        assert changed["config"]["crash_reports"] is answer
+        assert changed["restart_required"] is False
+        assert core_of(v2_client).config.crash_reports is answer
+    refused = await v2_client.patch(config, json={"crash_reports": "yes"})
+    assert refused.status == 422
+
+
+async def test_the_example_shows_a_report(v2_client: Client) -> None:
+    resp = await v2_client.get(f"{SYSTEM}/crash-report-example")
+    assert resp.status == 200
+    report = await resp.json()
+    [error] = report["exception"]["values"]
+    assert error["type"] == "OSError"
+    assert report["contexts"]["os"] == {"name": platform.system()}
+
+
+async def test_get_says_when_ledfx_is_offline(v2_client: Client) -> None:
+    core_of(v2_client).offline_mode = True
+    assert (await (await v2_client.get(SYSTEM)).json())["offline"] is True
 
 
 # --- shutdown and restart -----------------------------------------------------

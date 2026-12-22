@@ -73,6 +73,13 @@ class SystemInfo(BaseModel):
         str | None, Field(description="The commit of this build, or null if unknown")
     ]
     is_release: bool
+    offline: Annotated[
+        bool,
+        Field(
+            description="Whether LedFx runs with --offline: it sends no crash reports "
+            "and doesn't check for updates, whatever the settings say"
+        ),
+    ]
     dev_mode: bool
     python_version: str
     platform: Annotated[
@@ -115,6 +122,7 @@ class SystemInfo(BaseModel):
             api_versions=["v1", "v2"],
             github_sha=os.getenv("GITHUB_SHA"),
             is_release=is_release(),
+            offline=ledfx.offline_mode,
             dev_mode=ledfx.settings.stored.dev_mode,
             python_version=python_version(),
             platform=platform,
@@ -172,6 +180,12 @@ class Updates(BaseModel):
             current_version=PROJECT_VERSION,
             latest=None if latest is None else Release(**latest._asdict()),
         )
+
+
+class CrashReport(BaseModel):
+    """A crash report, in Sentry's format."""
+
+    model_config = ConfigDict(extra="allow", frozen=True)
 
 
 class StopRequest(BaseModel):

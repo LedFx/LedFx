@@ -60,5 +60,7 @@ PERMITTED_KEYS = {
         "allow_null_origin",
         "snapcast_always_on",
         "now_playing_enabled",
+        "crash_reports",
+        "check_for_updates",
     ),
 }
