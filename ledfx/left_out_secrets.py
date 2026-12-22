@@ -1,4 +1,5 @@
 """Exported configs without their secrets, and what an import does about them.
+A change of an address asks for them again by the same rule (secrets_to_send_again).
 
 leave_out_secrets takes the secrets out of a config about to be exported, and
 marks each device and integration it took some from:
@@ -88,8 +89,8 @@ def put_back_secrets(
     secrets that stored has for it. Returns what is still to be entered.
 
     A stored secret only comes back to the destination it was stored for: the
-    same id, type and address. A file from someone else can't make LedFx send
-    it anywhere else."""
+    same id, type and address, and over TLS where it went over TLS. A file from
+    someone else can't make LedFx send it anywhere else."""
     to_enter: list[SecretsToEnter] = []
     for section in _SECTIONS:
         for entry in _entries(config, section):
@@ -214,12 +215,49 @@ def _same_destination(
     settings: Mapping[str, object],
     stored: Mapping[str, object],
 ) -> bool:
-    """Whether both name the same destination, compared as they are written.
-    False for a type without one that LedFx knows."""
-    destination = destination_settings(model)
-    return bool(destination) and all(
-        settings.get(name) == stored.get(name) for name in destination
+    """Whether both name the same destination. False for a type without one that
+    LedFx knows."""
+    return (
+        bool(destination_settings(model))
+        and why_secrets_stay(model, settings, stored) is None
     )
+
+
+def why_secrets_stay(
+    model: type[PluginConfig],
+    settings: Mapping[str, object],
+    stored: Mapping[str, object],
+) -> str | None:
+    """Why the secrets of stored are not for settings, in words for people:
+    these name another destination, compared as it is written, or switch TLS off.
+    None when neither is so."""
+    if stored.get("tls") is True and settings.get("tls") is not True:
+        return "TLS is off now"
+    if any(
+        settings.get(name) != stored.get(name) for name in destination_settings(model)
+    ):
+        return "the address has changed"
+    return None
+
+
+def secrets_to_send_again(
+    stored: PluginConfig, changes: Mapping[str, object]
+) -> dict[str, str]:
+    """The secrets of stored that such a change of its settings has to bring along,
+    each with a sentence for people that says why. A stored secret goes only to
+    the address it was entered for. One that changes has, also an empty one, is
+    the one to use."""
+    settings = stored.as_dict(mode="json")
+    # A client is shown the host of an address with a login, and may send that.
+    settings |= _hosts_of_logins(settings)
+    reason = why_secrets_stay(type(stored), {**settings, **changes}, settings)
+    if reason is None:
+        return {}
+    return {
+        name: f"Enter the {name.replace('_', ' ')} again: {reason}"
+        for name in sorted(secret_fields(type(stored)))
+        if name not in changes and _is_set(settings, name)
+    }
 
 
 def destination_settings(model: type[PluginConfig]) -> set[str]:

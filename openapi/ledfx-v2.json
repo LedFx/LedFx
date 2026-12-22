@@ -42713,7 +42713,7 @@
         ]
       },
       "patch": {
-        "description": "Only what is sent changes, all or nothing. The settings are checked against\nthe integration's type; one the change leaves alone is kept even if it lies\noutside the bounds v2 accepts in a request. A secret that is not sent keeps\nits value; null clears it. A change of settings closes the connection of one\nthat is on, and opens it again with the new ones. The answer does not wait\nfor the connection: its status is then connecting.\n\ndmx_paused lets go of the lights of a DMX input, which goes on listening. For\nan integration of another type it is a 422.",
+        "description": "Only what is sent changes, all or nothing. The settings are checked against\nthe integration's type; one the change leaves alone is kept even if it lies\noutside the bounds v2 accepts in a request. A secret that is not sent keeps\nits value; null clears it. A stored secret goes only to the address it was\nentered for: with another ip_address or port, or with tls switched off, send\nit too, or null. Without it, the answer is a 422. A change of settings closes\nthe connection of one that is on, and opens it again with the new ones. The\nanswer does not wait for the connection: its status is then connecting.\n\ndmx_paused lets go of the lights of a DMX input, which goes on listening. For\nan integration of another type it is a 422.",
         "operationId": "update_integration",
         "parameters": [
           {

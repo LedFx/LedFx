@@ -57,7 +57,11 @@ from pydantic_core import (
 from typing_extensions import TypeForm
 
 from ledfx.api.v2.core.partial import PatchValidationError
-from ledfx.api.v2.core.problem import validation_errors, validation_problem
+from ledfx.api.v2.core.problem import (
+    ProblemDetailError,
+    validation_errors,
+    validation_problem,
+)
 from ledfx.api.v2.core.stored import validate_stored
 from ledfx.configuration.fields import (
     REQUIRED_WHEN_ERROR,
@@ -72,6 +76,7 @@ from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices.addresses import empty_text_as_no_host
 from ledfx.errors import Invalid
 from ledfx.ids import IdKind, id_pattern
+from ledfx.left_out_secrets import secrets_to_send_again
 from ledfx.utilities.security_utils import address_without_login, is_host
 from ledfx.utils import BaseRegistry
 
@@ -654,6 +659,20 @@ def checked_change(
         if name in variant.model_fields
     }
     return checked_config(variant, {**declared, **sent}, sent)
+
+
+def check_secrets_came_along(
+    stored: PluginConfig, changes: Mapping[str, object]
+) -> None:
+    """Refuse a change of an integration's address, or one that switches TLS off,
+    without its secrets: a 422 at each. Not for devices: a Hue bridge gets new
+    addresses from the router, and would have to be paired again each time."""
+    errors = [
+        ProblemDetailError(loc=["body", "config", name], msg=why, type="secret_needed")
+        for name, why in secrets_to_send_again(stored, changes).items()
+    ]
+    if errors:
+        raise validation_problem(errors)
 
 
 @contextmanager

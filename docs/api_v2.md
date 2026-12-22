@@ -499,6 +499,12 @@ Behaviour worth knowing:
   bridge's `username` and `clientkey`, an MQTT `password`). `secrets_set` on a
   device or an integration names those that have a value. A `PATCH` without the
   setting keeps its value; `null` or `""` clears it.
+- An integration's stored secret goes only to the address it was entered for. A
+  `PATCH` that changes the `ip_address` or `port`, or switches `tls` off, has to
+  bring it along, or `null`. Without it, it is a 422 of type `secret_needed` at
+  the secret (`body.config.password`), and nothing changes. Ask the user for it,
+  and send both. A device keeps its secrets, as its address can come from the
+  router.
 - An integration's `ip_address` is a host name or an IP address, and nothing
   else: one with a port, a scheme or a login is a 422. v1 stores such an address;
   v2 shows its host, or `""` when LedFx can't tell the host from a login. It
@@ -703,7 +709,8 @@ Behaviour worth knowing:
 - An export names the secrets it leaves out in the device or integration they
   belong to: `"secrets_left_out": ["password"]`. An import puts such a secret back
   when LedFx still has it for the same id, type and address (`ip_address` and
-  ports). It lists the others in `secrets_to_enter`, for the user to enter again.
+  ports), unless the file switches `tls` off. It lists the others in
+  `secrets_to_enter`, for the user to enter again.
   An `ip_address` with a login in it is left out the same way: the file has its
   host alone, or `""` when LedFx can't tell the host from the login. So is one
   with a path, a query, a fragment or a scheme other than `mqtt`, `mqtts`,
