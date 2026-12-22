@@ -359,32 +359,37 @@ def test_the_default_input_comes_from_one_device_list(
     assert AudioInputSource.default_device_index() == 1
 
 
+class _ReplacedAtEveryRead:
+    """Device lists that take turns: a refresh replaces the list each time
+    it is read."""
+
+    def __init__(self, *lists: PortAudioDevices) -> None:
+        self._lists = list(lists)
+
+    def __get__(self, instance: object, owner: type) -> PortAudioDevices:
+        current = self._lists[0]
+        self._lists.reverse()
+        return current
+
+
 def test_an_activation_reads_one_device_list(
     portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A refresh lands after every read of the devices, and moves the host
-    APIs: the input is still found by its host API's name."""
+    """A refresh off the loop replaces the device list at every read, and
+    moves the host APIs: the input is still found by its host API's name."""
     mic: PortAudioDevice = {
         "name": "mic",
         "hostapi": 1,
         "max_input_channels": 1,
         "default_samplerate": 48000.0,
     }
-    lists = [
-        PortAudioDevices(({"name": "ALSA"}, {"name": "JACK"}), (mic,)),
-        PortAudioDevices(({"name": "JACK"},), ({**mic, "hostapi": 0},)),
-    ]
-    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", lists[0])
-    query_devices = AudioInputSource.query_devices
-
-    def refreshed_after(given: PortAudioDevices | None = None):
-        devices = query_devices(given)
-        lists.reverse()
-        AudioInputSource._portaudio_devices = lists[0]
-        return devices
-
     monkeypatch.setattr(
-        AudioInputSource, "query_devices", staticmethod(refreshed_after)
+        AudioInputSource,
+        "_portaudio_devices",
+        _ReplacedAtEveryRead(
+            PortAudioDevices(({"name": "ALSA"}, {"name": "JACK"}), (mic,)),
+            PortAudioDevices(({"name": "JACK"},), ({**mic, "hostapi": 0},)),
+        ),
     )
     chosen = AudioConfig(
         audio_device=0,

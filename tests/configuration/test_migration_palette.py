@@ -6,6 +6,7 @@ import copy
 from ledfx.color import LEDFX_GRADIENT_IDS
 from ledfx.configuration.fields import VirtualIdStr, palette_settings
 from ledfx.configuration.lenient import lenient_validate
+from ledfx.configuration.migrations import run_migrations
 from ledfx.configuration.migrations.palette import give_the_palette_ids
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.models import LedFxConfig
@@ -198,3 +199,20 @@ def test_the_one_setting_that_holds_a_gradient_is_called_gradient() -> None:
             if setting.id_kind is IdKind.GRADIENT
         }
         assert holds_a_gradient <= {"gradient"}, effect_type
+
+
+def test_a_config_from_just_before_the_palette_gets_its_ids() -> None:
+    """Schema 7 is what LedFx wrote before the palette: the step to the
+    palette comes after it, and runs on it."""
+    raw = run_migrations(
+        {
+            "schema_version": 7,
+            "user_gradients": {"Dawn": DAWN},
+            "virtuals": [light(DAWN)],
+        }
+    )
+    config = lenient_validate(LedFxConfig, raw, "", lambda *_: None)
+    assert config is not None
+    (virtual,) = config.virtuals
+    assert virtual.effect is not None
+    assert virtual.effect.config["gradient"] == id_of(config, "Dawn")
