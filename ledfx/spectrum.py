@@ -22,6 +22,19 @@ def clock() -> float:
     return time.monotonic()
 
 
+def next_turn(due_at: float, interval_s: float, now: float) -> float | None:
+    """When something that is due at due_at, and then every interval_s, is due
+    after now. None if now is too early for it. Asked once for each block of sound."""
+    # A block that comes a little early counts, or a watcher that wants each
+    # block would miss some.
+    if due_at > now + interval_s / 4:
+        return None
+    # On a grid, so that the rate is right on average, but without catching up on
+    # what was missed while there was no sound.
+    following = due_at + interval_s
+    return following if following >= now else now + interval_s
+
+
 @dataclass(eq=False)
 class Watcher:
     interval_s: float
@@ -73,16 +86,13 @@ class Spectrum:
         if not self._watchers:
             return []
         now = clock()
+        due: list[Watcher] = []
         with self._lock:
-            # A block that comes a little early counts, or a watcher that wants
-            # each block would miss some.
-            due = [w for w in self._watchers if w.due_at <= now + w.interval_s / 4]
-            for watcher in due:
-                # On a grid, so that the rate is right on average, but without
-                # catching up on what was missed while there was no sound.
-                watcher.due_at += watcher.interval_s
-                if watcher.due_at < now:
-                    watcher.due_at = now + watcher.interval_s
+            for watcher in self._watchers:
+                following = next_turn(watcher.due_at, watcher.interval_s, now)
+                if following is not None:
+                    watcher.due_at = following
+                    due.append(watcher)
         return due
 
     def send(

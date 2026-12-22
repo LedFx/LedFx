@@ -2284,7 +2284,11 @@ class AudioAnalysisSource(AudioInputSource):
             self._held_notes_tick,
             self._sections_tick,
             self._drums_frame,
+            self._tell_signals,
         )
+
+    def _tell_signals(self) -> None:
+        self._ledfx.signals.hear(self)
 
     def initialise_analysis(self):
         # melbanks
