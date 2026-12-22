@@ -43,7 +43,7 @@ config. It is `null` when none did:
 }
 ```
 
-The changes themselves are in [/api/migration_report](#api-migration-report).
+The changes themselves are in [/api/migration_report](#apimigration_report).
 
 ### Features
 
@@ -96,8 +96,9 @@ the reports apart.
 }
 ```
 
-- *ids*: the new id of each thing by its old one. One that isn't there kept its
-  id. The ids of the user's presets are grouped by effect type.
+- *ids*: the new id of each thing by its old one. An id that isn't there was
+  kept, or what it named is gone: compare it with what LedFx lists now. The ids
+  of the user's presets are grouped by effect type.
 - *renamed*: what got another name, with its new id.
 - *removed*: entries and references that are gone, each with its `path` in the
   old config and the `reason`.
