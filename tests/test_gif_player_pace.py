@@ -15,9 +15,6 @@ def _playing(frame_count: int, **settings: object) -> GifPlayer:
     number, counted from 1."""
     effect = GifPlayer(MagicMock(), settings)
     effect.frames = [Image.new("RGB", (n + 1, 1)) for n in range(frame_count)]
-    effect.steps_played = 0
-    effect.frame_data = effect.frames[0]
-    effect.gif_frame_duration = 1 / effect.gif_fps
     effect.now = effect.last_frame_time = 1000.0
     return effect
 

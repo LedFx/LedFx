@@ -20,28 +20,47 @@ from ledfx.utils import (
 _LOGGER = logging.getLogger(__name__)
 
 
-def _close_frames(frames: list[Image.Image]) -> None:
-    """Release the image memory of frames no longer drawn."""
-    for frame in frames:
-        frame.close()
-
-
 @dataclass(frozen=True)
-class BrightenedFrames:
+class SizedFrames:
     """Keybeat2d's FrameRecipe: every frame of the GIF in RGB, at a
-    brightness. It runs in the executor, as part of the load. Recipes
-    with the same brightness compare equal, so a config change that keeps
-    the brightness loads nothing."""
+    brightness, and stretched or fitted to the matrix. It runs in the
+    executor, as part of the load. Recipes with the same values compare
+    equal, so a config change that keeps them makes no frames."""
 
     brightness: float
+    matrix_width: int
+    matrix_height: int
+    stretch_width: float  # of the GIF's own size, 1.0 being the same
+    stretch_height: float
+    force_fit: bool
+    keep_aspect_ratio: bool
+    resample: int
 
-    def __call__(self, image: Image.Image) -> list[Image.Image]:
-        brightened: list[Image.Image] = []
-        for frame in ImageSequence.Iterator(image):
+    def __call__(self, loaded: LoadedImage) -> list[Image.Image]:
+        size = self._size_for(loaded)
+        frames: list[Image.Image] = []
+        for frame in ImageSequence.Iterator(loaded.image):
             in_rgb = frame.convert("RGB")
-            brightened.append(ImageEnhance.Brightness(in_rgb).enhance(self.brightness))
-            in_rgb.close()
-        return brightened
+            brightened = ImageEnhance.Brightness(in_rgb).enhance(self.brightness)
+            frames.append(brightened.resize(size, self.resample))
+        return frames
+
+    def _size_for(self, loaded: LoadedImage) -> tuple[int, int]:
+        gif = loaded.image
+        if not fills_the_matrix(self.force_fit, loaded):
+            width = int(self.stretch_width * gif.width)
+            height = int(self.stretch_height * gif.height)
+        elif self.keep_aspect_ratio:
+            scale = min(self.matrix_width / gif.width, self.matrix_height / gif.height)
+            width, height = int(scale * gif.width), int(scale * gif.height)
+        else:
+            width, height = self.matrix_width, self.matrix_height
+        return max(1, width), max(1, height)
+
+
+def fills_the_matrix(force_fit: bool, loaded: LoadedImage) -> bool:
+    """Whether the GIF is fitted to the matrix. The default skull always is."""
+    return force_fit or loaded.is_fallback
 
 
 class Keybeat2d(Twod, GifBase):
@@ -116,23 +135,11 @@ class Keybeat2d(Twod, GifBase):
         self.image = ImageAsset(ledfx, self, self.DEFAULT_GIF_PATH)
         self.loaded: LoadedImage | None = None  # none until the GIF arrives
         # The loaded frames to play, in order: references, not copies.
-        self.post_frames: list[Image.Image] = []
-        # post_frames resized to the matrix.
         self.frames: list[Image.Image] = []
         super().__init__(ledfx, config)
         self.min_vol = 0
         self.min_vol_found_in_last_beat = False
         self.above_min_vol = False
-
-    def deactivate(self):
-        """Clean up PIL Images when effect is deactivated. The loaded GIF
-        stays: the virtual reactivates this effect when its pixel count
-        changes, and do_once then resizes the frames again."""
-        _close_frames(self.frames)
-        self.frames = []
-
-        # CRITICAL: Call parent deactivate to unsubscribe from audio callbacks and cleanup parent resources
-        super().deactivate()
 
     def config_updated(self, config):
         super().config_updated(config)
@@ -140,7 +147,6 @@ class Keybeat2d(Twod, GifBase):
 
         self.ping_pong = self.config.ping_pong
         self.ping_pong_skip = self.config.ping_pong_skip
-        self.force_aspect = self.config.keep_aspect_ratio
         self.fake_beat = self.config.fake_beat
         self.deep_diag = self.config.deep_diag
         self.half_beat = self.config.half_beat
@@ -149,7 +155,8 @@ class Keybeat2d(Twod, GifBase):
         self._prepare_frames()
 
     def image_loaded(self, loaded: LoadedImage) -> None:
-        """Loop, holding self.lock: animate the new GIF from the next frame."""
+        """Loop, holding self.lock: animate the new GIF, or the GIF at its new
+        size, from the next frame."""
         previous = self.loaded
         self.loaded = loaded
         self._prepare_frames()  # stops referring to the previous frames
@@ -163,12 +170,6 @@ class Keybeat2d(Twod, GifBase):
         loaded_frames: list[Image.Image] = (
             self.loaded.frames if self.loaded is not None else []
         )
-        # The default skull always fills the matrix.
-        showing_the_default = self.loaded is not None and self.loaded.is_fallback
-        self.force_fit = self.config.force_fit or showing_the_default
-
-        _close_frames(self.frames)
-        self.frames = []
         self.reverse = False
 
         self.beat = 0.0  # beat oscillator
@@ -199,8 +200,8 @@ class Keybeat2d(Twod, GifBase):
             )
 
         # Working list from the loaded frames (just references, already
-        # brightened in the load), without the skip_frames
-        self.post_frames = [
+        # brightened and resized in the load), without the skip_frames
+        self.frames = [
             frame
             for frame_index, frame in enumerate(loaded_frames)
             if frame_index not in self.skip_frames
@@ -242,7 +243,7 @@ class Keybeat2d(Twod, GifBase):
                     if self.logsec.diag:
                         _LOGGER.info("delete %s from %s", beat_index, self.beat_frames)
 
-        self.framecount = len(self.post_frames)
+        self.framecount = len(self.frames)
 
         if self.logsec.diag:
             _LOGGER.info(
@@ -255,7 +256,7 @@ class Keybeat2d(Twod, GifBase):
         # then we need to add the beat frame indexs in reverse order, while accounting that they are now reversed and offset
         if self.ping_pong:
             # remove first and last frames from the copy, so we don't repeat them
-            self.post_frames.extend(reversed(self.post_frames[1:-1]))
+            self.frames.extend(reversed(self.frames[1:-1]))
             # ensure we don't have beat indexes into the removed frames
             self.mirror_beats = [
                 x
@@ -272,7 +273,7 @@ class Keybeat2d(Twod, GifBase):
                 self.beat_frames = self.beat_frames[:-1]
 
             self.beat_frames.extend(beat_frames_ext)
-            self.framecount = len(self.post_frames)
+            self.framecount = len(self.frames)
 
             if self.logsec.diag:
                 _LOGGER.info(
@@ -325,14 +326,6 @@ class Keybeat2d(Twod, GifBase):
 
     def do_once(self):
         super().do_once()
-        # Blank or empty, or if it cannot be opened: the skull.
-        self.image.request(
-            self.config.image_location, BrightenedFrames(self.config.image_brightness)
-        )
-        if not self.post_frames:
-            return  # the GIF has not arrived yet: draw leaves the matrix blank
-        # defer things that can't be done when pixel_count is not known
-
         stretch_h = self.config.stretch_horizontal / 100.0
         stretch_v = self.config.stretch_vertical / 100.0
         center_h = self.config.center_horizontal / 100.0
@@ -340,44 +333,30 @@ class Keybeat2d(Twod, GifBase):
         if self.rotate == 1 or self.rotate == 3:
             stretch_v, stretch_h = stretch_h, stretch_v
             center_v, center_h = center_h, center_v
-        if self.force_fit:
+
+        # Blank or empty, or if it cannot be opened: the skull.
+        self.image.request(
+            self.config.image_location,
+            SizedFrames(
+                brightness=self.config.image_brightness,
+                matrix_width=self.r_width,
+                matrix_height=self.r_height,
+                stretch_width=stretch_h,
+                stretch_height=stretch_v,
+                force_fit=self.config.force_fit,
+                keep_aspect_ratio=self.config.keep_aspect_ratio,
+                resample=self.resize_method,
+            ),
+        )
+        if self.loaded is None:
+            return  # the GIF has not arrived yet: draw leaves the matrix blank
+
+        if fills_the_matrix(self.config.force_fit, self.loaded):
             center_h = 0
             center_v = 0
-
-        # A new layout (rows or rotation) resizes them again.
-        _close_frames(self.frames)
-        self.frames = []
-        for frame in self.post_frames:
-            if not self.force_fit:
-                stretch_height = int(stretch_v * frame.height)
-                stretch_width = int(stretch_h * frame.width)
-            else:
-                if not self.force_aspect:
-                    stretch_height = self.r_height
-                    stretch_width = self.r_width
-                else:
-                    # preserve aspect ratio
-                    # find the larger scale factor
-                    scale = min(
-                        float(self.r_width) / frame.width,
-                        float(self.r_height) / frame.height,
-                    )
-                    stretch_height = int(scale * frame.height)
-                    stretch_width = int(scale * frame.width)
-
-            stretch_width = max(1, stretch_width)
-            stretch_height = max(1, stretch_height)
-
-            self.frames.append(
-                frame.resize((stretch_width, stretch_height), self.resize_method)
-            )
-
-        self.offset_x = int(
-            ((self.r_width - stretch_width) / 2) + (center_h * self.r_width)
-        )
-        self.offset_y = int(
-            ((self.r_height - stretch_height) / 2) + (center_v * self.r_height)
-        )
+        width, height = self.loaded.frames[0].size
+        self.offset_x = int((self.r_width - width) / 2 + center_h * self.r_width)
+        self.offset_y = int((self.r_height - height) / 2 + center_v * self.r_height)
 
         if self.deep_diag:
             self.font = get_mono_font(10)

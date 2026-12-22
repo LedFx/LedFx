@@ -14,6 +14,7 @@ from ledfx.effects.game_of_life import GameOfLifeVisualiser
 from ledfx.effects.noise2d import Noise2d
 from ledfx.effects.plasmawled import Plasmawled
 from ledfx.effects.smoke2d import Smoke2d
+from ledfx.effects.waterfall2d import Waterfall
 from tests.test_utilities.matrix import MatrixEffects, drawn, matrix_effects
 
 
@@ -194,3 +195,36 @@ def test_bass_zooms_the_noise_on_a_strip(
     effect.audio_data_updated(SimpleNamespace(lows_power=_some_lows))
 
     assert np.abs(drawn(effect) - quiet).max() > 10
+
+
+# Waterfall
+
+
+@pytest.mark.parametrize("center", [False, True])
+def test_waterfall_scrolls_no_further_than_its_rows_after_a_pause(
+    effects: MatrixEffects, monkeypatch: pytest.MonkeyPatch, center: bool
+) -> None:
+    effect = effects.start(Waterfall, 8, 8, center=center)
+    drawn(effect)
+    scrolls = 0
+    scroll_name = (
+        "scroll_center_history_one_row" if center else "scroll_history_one_row"
+    )
+    scroll = getattr(effect, scroll_name)
+
+    def count_and_scroll() -> None:
+        nonlocal scrolls
+        scrolls += 1
+        scroll()
+
+    monkeypatch.setattr(effect, scroll_name, count_and_scroll)
+    # A picture with something to scroll away
+    assert effect.history is not None
+    effect.history.paste((255, 0, 0), (0, 0, 8, 8))
+    effect.history.paste((0, 0, 255), (0, 3 if center else 0, 8, 5 if center else 1))
+    effect.passed = 3600.0
+
+    effect.process_history()
+
+    assert np.all(np.array(effect.history) == (0, 0, 255))
+    assert scrolls <= 8

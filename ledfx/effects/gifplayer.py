@@ -1,5 +1,6 @@
 import logging
 import os
+from dataclasses import dataclass
 
 from PIL import Image, ImageSequence
 from pydantic import Field
@@ -22,6 +23,26 @@ def frame_after(steps: int, frame_count: int, bounce: bool) -> int:
     there_and_back = 2 * (frame_count - 1)
     step = steps % there_and_back
     return min(step, there_and_back - step)
+
+
+@dataclass(frozen=True)
+class FramesOfMatrixSize:
+    """GifPlayer's FrameRecipe: every frame of the GIF on black, resized to
+    the matrix. It runs in the executor, as part of the load."""
+
+    width: int
+    height: int
+    resample: int
+
+    def __call__(self, loaded: LoadedImage) -> list[Image.Image]:
+        black_background = Image.new("RGBA", loaded.image.size, (0, 0, 0))
+        frames: list[Image.Image] = []
+        for frame in ImageSequence.Iterator(loaded.image):
+            # Composited, so that transparent pixels are black, not white.
+            on_black = Image.alpha_composite(black_background, frame.convert("RGBA"))
+            resized = on_black.resize((self.width, self.height), self.resample)
+            frames.append(resized.convert("RGB"))
+        return frames
 
 
 class GifPlayer(Twod, GifBase):
@@ -53,21 +74,26 @@ class GifPlayer(Twod, GifBase):
         self.image = ImageAsset(ledfx, self, self.DEFAULT_GIF_PATH)
         self.loaded: LoadedImage | None = None
         self.frames: list[Image.Image] = []  # none until the GIF arrives
+        self.steps_played = 0
+        self.last_frame_time = 0.0
         super().__init__(ledfx, config)
 
     def config_updated(self, config):
         super().config_updated(config)
-        self.gif_fps = self.config.gif_fps
+        self.gif_frame_duration = 1 / self.config.gif_fps
         self.bounce = self.config.bounce
-        self.init = True
         self.image.try_a_failed_location_again()
 
     def image_loaded(self, loaded: LoadedImage) -> None:
-        """Loop, holding self.lock: play the new GIF from the next frame."""
-        if self.loaded is not None:
-            self.loaded.close()
+        """Loop, holding self.lock: play the new GIF, or the GIF at its new
+        size, from the next frame."""
+        previous = self.loaded
         self.loaded = loaded
-        self.init = True
+        self.frames = loaded.frames
+        self.steps_played = 0
+        self.last_frame_time = self.now
+        if previous is not None:
+            previous.close()
 
     def audio_data_updated(self, data):
         # Non-reactive by design - do nothing
@@ -76,13 +102,10 @@ class GifPlayer(Twod, GifBase):
     def do_once(self):
         super().do_once()
         # Blank or empty: the animated LedFx logo.
-        self.image.request(self.config.image_location)
-        if self.loaded is not None:  # until the GIF arrives, draw nothing
-            self.process_gif(self.loaded.image)
-            # Seed the frame data with the first frame
-            self.frame_data = self.frames[0]
-        self.gif_frame_duration = 1 / self.gif_fps
-        self.last_frame_time = self.now
+        self.image.request(
+            self.config.image_location,
+            FramesOfMatrixSize(self.r_width, self.r_height, self.resize_method),
+        )
 
     def draw(self):
         if not self.frames:
@@ -103,33 +126,3 @@ class GifPlayer(Twod, GifBase):
         self.frame_data = self.frames[
             frame_after(self.steps_played, len(self.frames), self.bounce)
         ]
-
-    def process_gif(self, gif: Image.Image) -> None:
-        """
-        Process the GIF frames and store them in the frames object.
-
-        This method iterates over each frame of the GIF, applies necessary transformations,
-        and stores the processed frames. The GIF stays open: do_once re-runs
-        on matrix/rotation changes and processes it again.
-
-        Returns:
-            None
-        """
-        # do_once re-runs on matrix/rotation changes; start from an empty frame list.
-        self.frames = []
-        self.steps_played = 0
-        black_background = Image.new("RGBA", gif.size, (0, 0, 0))
-        # For every frame
-        for frame in ImageSequence.Iterator(gif):
-            raw_frame_data = frame.convert("RGBA")
-            # We need to alpha composite to change the white to black for transparent pixels
-            composite_frame_data = Image.alpha_composite(
-                black_background, raw_frame_data
-            )
-            # Resize the gif to the matrix size
-
-            final_frame_data = composite_frame_data.resize(
-                (self.r_width, self.r_height), resample=self.resize_method
-            )
-            # Add the frame to our frames object
-            self.frames.append(final_frame_data)

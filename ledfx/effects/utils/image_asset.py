@@ -4,15 +4,16 @@ The image effects (GIF Player, Image, Keybeat2d) used to open their image
 on the render thread, under Virtual.lock, or on the loop: a download, a
 cache read or a file read held up every frame of the virtual meanwhile.
 An ImageAsset reads the image in the executor and hands it to its effect
-on the loop. An effect that has a FrameRecipe gets its frames made there
-too, as part of the load.
+on the loop. Its frames, decoded and resized to the matrix by its
+FrameRecipe, are made there too, as part of the load. For other frames of an
+image it already has (new rows, say) nothing is read again.
 
 An effect asks for its image when it first renders (in do_once), as it
 did when it opened the image itself: startup makes an effect for every
 stored virtual, paused ones too, and only an effect that renders fetches
 anything. Until the first image arrives the effect draws nothing (a blank
 frame); when its image changes, it keeps drawing the previous one until
-the new one arrives.
+the new one arrives, and its previous frames until the new ones are made.
 """
 
 import asyncio
@@ -42,14 +43,15 @@ _LOGGER = logging.getLogger(__name__)
 # Makes an effect's frames from its image, in the executor. Two recipes
 # that compare equal make the same frames: a request with the same
 # location and an equal recipe loads nothing.
-FrameRecipe = Callable[[Image.Image], list[Image.Image]]
+FrameRecipe = Callable[["LoadedImage"], list[Image.Image]]
 
 
 class LoadedImage:
     """An image read into memory: decoding its frames reads no file."""
 
-    def __init__(self, image: Image.Image, is_fallback: bool) -> None:
-        self.image = image
+    def __init__(self, encoded: bytes, is_fallback: bool) -> None:
+        self.encoded = encoded
+        self.image: Image.Image = Image.open(io.BytesIO(encoded))
         # The location was empty or could not be opened, so this is the
         # effect's default.
         self.is_fallback = is_fallback
@@ -84,10 +86,22 @@ def load_image(
     empty or cannot be opened or read, read the image into memory, and
     make its frames with ``frame_recipe``, when given."""
     loaded = _load_location_or_fallback(location, fallback_path, config_dir)
+    return _with_frames(loaded, frame_recipe)
+
+
+def remake_frames(
+    encoded: bytes, is_fallback: bool, frame_recipe: FrameRecipe | None
+) -> LoadedImage:
+    """Executor only: an image that load_image read before, with the frames
+    of another recipe."""
+    return _with_frames(LoadedImage(encoded, is_fallback), frame_recipe)
+
+
+def _with_frames(loaded: LoadedImage, frame_recipe: FrameRecipe | None) -> LoadedImage:
     if frame_recipe is None:
         return loaded
     try:
-        loaded.frames = frame_recipe(loaded.image)
+        loaded.frames = frame_recipe(loaded)
     except BaseException:
         loaded.close()
         raise
@@ -100,21 +114,19 @@ def _load_location_or_fallback(
     opened = open_gif(location, config_dir=config_dir) if location else None
     if opened is not None:
         try:
-            return LoadedImage(_read_into_memory(opened), is_fallback=False)
+            return LoadedImage(_read_and_close(opened), is_fallback=False)
         except OSError as error:
             _LOGGER.warning(
                 "Could not read the image %r: %s", url_for_log(location), error
             )
-    return LoadedImage(_read_into_memory(Image.open(fallback_path)), is_fallback=True)
+    return LoadedImage(_read_and_close(Image.open(fallback_path)), is_fallback=True)
 
 
-def _read_into_memory(opened: ImageFile.ImageFile) -> Image.Image:
-    """The image read from the bytes ``opened`` came from, which is then
-    closed: decoding its frames later reads no file, so a cache eviction
-    or a deleted asset cannot break it."""
+def _read_and_close(opened: ImageFile.ImageFile) -> bytes:
+    """The bytes ``opened`` came from: decoding its frames from them later
+    reads no file, so a cache eviction or a deleted asset cannot break it."""
     with opened:
-        encoded = _encoded_bytes(opened)
-    return Image.open(io.BytesIO(encoded))
+        return _encoded_bytes(opened)
 
 
 def _encoded_bytes(image: ImageFile.ImageFile) -> bytes:
@@ -145,13 +157,17 @@ class ImageAsset:
         # What was asked for last, loading or loaded.
         self._requested_location: str | None = None
         self._requested_recipe: FrameRecipe | None = None
+        # The image the effect has, and the location it was asked for with.
+        self._held: LoadedImage | None = None
+        self._held_location: str | None = None
         # Its location could not be opened, so the effect got its default.
         self._location_failed = False
 
     def request(self, location: str, frame_recipe: FrameRecipe | None = None) -> None:
         """Load the image at ``location`` and make its frames with
-        ``frame_recipe``, unless that was the last thing asked for. Call
-        it from do_once, so only an effect that renders loads anything."""
+        ``frame_recipe``, unless that was the last thing asked for. An image
+        the effect already has is not loaded again, only its frames are made.
+        Call it from do_once, so only an effect that renders loads anything."""
         if (
             location == self._requested_location
             and frame_recipe == self._requested_recipe
@@ -159,10 +175,21 @@ class ImageAsset:
             return
         self._requested_location = location
         self._requested_recipe = frame_recipe
-        self._location_failed = False
+        if self._held is not None and location == self._held_location:
+            load = functools.partial(
+                remake_frames, self._held.encoded, self._held.is_fallback, frame_recipe
+            )
+        else:
+            self._location_failed = False
+            load = functools.partial(
+                load_image,
+                location,
+                self._fallback_path,
+                self._ledfx.config_dir,
+                frame_recipe,
+            )
         start_on_loop(
-            self._ledfx.loop,
-            self._load(location, frame_recipe, self._requests.next()),
+            self._ledfx.loop, self._load(location, load, self._requests.next())
         )
 
     def try_a_failed_location_again(self) -> None:
@@ -172,23 +199,18 @@ class ImageAsset:
         arrives."""
         if self._location_failed:
             self._requested_location = None
+            self._held_location = None
 
     async def _load(
         self,
         location: str,
-        frame_recipe: FrameRecipe | None,
+        load: Callable[[], LoadedImage],
         request: GenerationTicket,
     ) -> None:
         # asyncio.to_thread runs it in the loop's default executor, which
         # is LedFx's thread_executor.
         await apply_if_current(
-            asyncio.to_thread(
-                load_image,
-                location,
-                self._fallback_path,
-                self._ledfx.config_dir,
-                frame_recipe,
-            ),
+            asyncio.to_thread(load),
             lock=self._owner.lock,
             is_current=request.is_current,
             apply=functools.partial(self._hand_over, location),
@@ -200,6 +222,8 @@ class ImageAsset:
     def _hand_over(self, location: str, loaded: LoadedImage) -> None:
         # An empty location asks for the default: getting it is no failure.
         self._location_failed = loaded.is_fallback and location != ""
+        self._held = loaded
+        self._held_location = location
         self._owner.image_loaded(loaded)
 
     def _report_failure(self, location: str, error: OSError) -> None:
