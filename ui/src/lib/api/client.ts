@@ -10,6 +10,7 @@ import {
 import type { Effect, NotSet, Segment, Settings, Virtual, VirtualId } from './types';
 import {
 	addIntegration,
+	findBrokers,
 	getIntegrations,
 	removeIntegration,
 	setDeskPaused,
@@ -18,8 +19,16 @@ import {
 } from './v2/integrations';
 import { addVirtual, addVirtuals, removeVirtual } from './v2/virtuals';
 import {
+	addSavedEffect,
+	getEffectNodes,
+	getEffectRecipes,
+	getSavedEffects,
+	getSavedEffectUse,
+	removeSavedEffect,
+	renameSavedEffect
+} from './v2/effect-definitions';
+import {
 	getDmxLinks,
-	getDmxValues,
 	removeDmxLink,
 	saveDmxLink,
 	setDmxLinkActive
@@ -66,7 +75,7 @@ import {
 	retakeScene,
 	startScene
 } from './v2/scenes';
-import { getSchemas } from './v2/schemas';
+import { getEffectType, getSchemas } from './v2/schemas';
 import {
 	addVenue,
 	getVenues,
@@ -89,6 +98,7 @@ import {
 import { getDeviceRemoval, getLightRemoval, getSceneRemoval } from './v2/removal';
 import {
 	dismissUpdateReport,
+	getCrashReportExample,
 	getSystem,
 	getUpdateReport,
 	getUpdates,
@@ -197,7 +207,6 @@ export const api = {
 	qlcLinks: getQlcLinks,
 	qlcWidgets: getQlcWidgets,
 	dmxLinks: getDmxLinks,
-	dmxValues: getDmxValues,
 	saveDmxLink,
 	setDmxLinkActive,
 	removeDmxLink,
@@ -220,6 +229,7 @@ export const api = {
 	updateSoundServer,
 	removeSoundServer,
 	findSoundServers,
+	findBrokers,
 	pictures: getPictures,
 	acceptedPictures: getAcceptedPictures,
 	addPicture,
@@ -236,10 +246,20 @@ export const api = {
 	importConfig,
 	resetConfig,
 	system: getSystem,
+	crashReportExample: getCrashReportExample,
 	setPaused,
 	restart,
 	updates: getUpdates,
 	schemas: getSchemas,
+	effectType: getEffectType,
+
+	savedEffects: getSavedEffects,
+	addSavedEffect,
+	renameSavedEffect,
+	removeSavedEffect,
+	savedEffectUse: getSavedEffectUse,
+	effectRecipes: getEffectRecipes,
+	effectNodes: getEffectNodes,
 	updateReport: getUpdateReport,
 	dismissUpdateReport
 };

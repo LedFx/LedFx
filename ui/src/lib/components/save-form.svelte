@@ -1,9 +1,10 @@
 <!-- A panel whose changes are saved together. Shows why LedFx refused them. -->
 <script lang="ts">
-	import { tick, type Snippet } from 'svelte';
+	import { onMount, tick, type Snippet } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Submission } from '$lib/state/submission.svelte';
+	import { watchUnsaved } from '$lib/state/unsaved';
 	import ErrorText from './error-text.svelte';
 
 	interface Props {
@@ -15,6 +16,10 @@
 		problem?: string;
 		/** There is something to save. */
 		canSave: boolean;
+		/** Something that leaving would lose, also when it can't be saved as it is. */
+		isUnsaved?: boolean;
+		/** What LedFx has changed under it. */
+		isStale?: boolean;
 		onsave: () => Promise<void>;
 		/** Without it there is nothing to go back to. */
 		ondiscard?: () => void;
@@ -26,10 +31,14 @@
 		submission,
 		problem,
 		canSave,
+		isUnsaved = canSave,
+		isStale = false,
 		onsave,
 		ondiscard,
 		children
 	}: Props = $props();
+
+	onMount(() => watchUnsaved(() => isUnsaved));
 
 	let content: HTMLElement;
 	/** Nothing can be changed meanwhile: it would be neither saved nor shown afterwards. */
@@ -46,11 +55,14 @@
 <form onsubmit={submit} novalidate aria-label={label} class="panel">
 	<div bind:this={content} inert={submission.busy} class="p-4 md:p-5">{@render children()}</div>
 	<div class="flex flex-wrap items-center gap-2 border-t p-4 md:px-5">
+		<p role="status" class="w-full text-sm empty:hidden">
+			{#if isStale}{m.save_form_changed_elsewhere()}{/if}
+		</p>
 		<ErrorText message={problem} class="w-full" />
 		<Button type="submit" size="lg" disabled={submission.busy || !canSave}>
 			{submission.busy ? m.action_saving() : action}
 		</Button>
-		{#if ondiscard && canSave}
+		{#if ondiscard && isUnsaved}
 			<Button variant="ghost" size="lg" disabled={submission.busy} onclick={ondiscard}>
 				{m.save_form_discard()}
 			</Button>

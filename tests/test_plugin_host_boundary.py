@@ -35,19 +35,10 @@ no other component owns: a plugin's own helpers and sub-devices, library
 objects, and the effect a helper serves (LogSecHelper reads
 ``self.effect._ledfx`` and ``self.effect._virtual``).
 
-tests/plugin_host_boundary_allowlist.txt holds today's counts as
-``path:rule:count  # step N (#issue): why``. It may only shrink, and every
-entry names the step that removes it: 5 (#2200, one owner for the audio
-source) or 6 (#2201, presets and effect settings in one place). Step 3
-(#2198, devices report geometry) removed all of its entries. After
-removing a violation, print the new counts with
-    uv run python -m tests.test_plugin_host_boundary
-and delete or lower the matching lines, keeping their comments.
+There is no allowlist: a new violation fails.
 """
 
 import ast
-import functools
-import re
 from pathlib import Path
 
 import pytest
@@ -63,14 +54,10 @@ from tests.test_utilities.boundary_scan import (
     is_private,
     is_virtual,
     last_name,
-    load_allowlist,
-    new_violations,
     python_files,
     reached_from_core,
-    stale_entries,
 )
 
-ALLOWLIST = Path(__file__).with_name("plugin_host_boundary_allowlist.txt")
 # Directory -> the host its plugins receive.
 HOSTS: dict[str, type] = {
     "ledfx/effects/": EffectHost,
@@ -79,15 +66,13 @@ HOSTS: dict[str, type] = {
 NOT_PLUGINS = {
     "ledfx/effects/__init__.py": {"EffectRegistry": "the EffectRegistry"},
     "ledfx/effects/audio.py": {
-        "AudioInputSource": "the audio source (step 5 gives it one owner)",
+        "AudioInputSource": "the audio source",
         "AudioAnalysisSource": "the audio source's analysis",
     },
     "ledfx/effects/melbank.py": {"Melbanks": "the audio source's filter banks"},
 }
 # The names effects give the audio source.
 AUDIO_NAMES = frozenset({"audio", "_audio", "data"})
-# The comment every allowlist entry carries: the step that removes it.
-STEP_COMMENT = re.compile(r"# step (5 \(#2200\)|6 \(#2201\)): \S")
 
 
 def host_members(host: type) -> frozenset[str]:
@@ -192,7 +177,6 @@ def violations_in_file(path: str, source: str) -> dict[str, int]:
     return violations(_plugin_code(source, path), _host_for(path))
 
 
-@functools.cache  # the tree does not change during a run
 def scan() -> dict[str, int]:
     """``path:rule`` -> count for every violation in plugin code."""
     files: list[Path] = []
@@ -287,27 +271,8 @@ def test_not_plugins_exist() -> None:
         assert set(classes) - defined == set(), rel
 
 
-def test_no_new_violations() -> None:
-    assert new_violations(scan(), load_allowlist(ALLOWLIST)) == {}, (
-        "A device or effect used the core beyond its host "
-        "(ledfx/plugin_host.py); ask the owning manager instead"
+def test_effects_use_only_what_their_host_offers() -> None:
+    assert scan() == {}, (
+        "An effect used the core beyond its host (ledfx/plugin_host.py); ask "
+        "the owning manager instead"
     )
-
-
-def test_allowlist_is_not_stale() -> None:
-    assert stale_entries(scan(), load_allowlist(ALLOWLIST)) == {}, (
-        "Violations were removed: lower or delete their lines in "
-        "tests/plugin_host_boundary_allowlist.txt (see "
-        "`uv run python -m tests.test_plugin_host_boundary`)"
-    )
-
-
-def test_every_entry_names_the_step_that_removes_it() -> None:
-    lines = ALLOWLIST.read_text("utf-8").splitlines()
-    unnamed = [line for line in lines if line.strip() and not STEP_COMMENT.search(line)]
-    assert unnamed == []
-
-
-if __name__ == "__main__":
-    for key, count in scan().items():
-        print(f"{key}:{count}")

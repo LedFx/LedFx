@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 import requests
 
-from tests.test_utilities.consts import PortPicker
+from tests.test_utilities.ports import port_of_its_own
 
 START_TIMEOUT = 60.0
 # What LedFx logs once its port is its own.
@@ -43,7 +43,7 @@ class RunningLedFx:
                     "-p",
                     str(self.port),
                     "--port_secure",
-                    str(PortPicker.pick_port()),
+                    str(port_of_its_own()),
                     "-c",
                     str(folder / "config"),
                     log_level,
@@ -94,9 +94,7 @@ def start_ledfx(
     that lost its port is started again on another."""
     last_log = ""
     for attempt in range(max_tries):
-        ledfx = RunningLedFx(
-            folder / f"ledfx-{attempt}", PortPicker.pick_port(), log_level
-        )
+        ledfx = RunningLedFx(folder / f"ledfx-{attempt}", port_of_its_own(), log_level)
         try:
             if ledfx.wait_for_its_port():
                 ledfx.wait_until_it_answers()

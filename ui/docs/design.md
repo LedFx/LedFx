@@ -39,7 +39,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
 
 - **Set an effect:** Lights → a light → choose an effect by its picture (search, or filter by category). It starts at once, with the settings this light
   last used for that effect. The settings appear beside the preview and apply as they change.
-- **Add a device:** Devices → Add. *Search* comes first, and nothing searches until it is pressed: it looks for every type that needs nothing typed (WLED and LIFX on the network, a Launchpad on LedFx's computer) and shows each as a row with its type and *Add* while the others still run. A type whose search fails is named in one line. OpenRGB asks a server, so its page has its own search, with an address that can be left empty. Which types can be searched for is in LedFx's schemas (`discoverable`); what a search needs is in `src/lib/device-searches.ts`. Below that,
+- **Add a device:** Devices → Add. *Search* comes first, and nothing searches until it is pressed: it looks for every type that needs nothing typed (WLED and LIFX on the network, a Launchpad on LedFx's computer) and shows each as a row with its type and *Add* while the others still run. A type whose search fails is named in one line. A type whose search takes something, such as OpenRGB's server address, has its own search on its page. Which types can be searched for, what a search takes (`search_schema`) and which settings are offered beside a result (`ask_when_adding`) are in LedFx's schemas, so a new searchable type needs no change here. Below that,
   *choose a type* (a list you can filter) → a form from that type's schema, required settings first, the rest under *Advanced* → LedFx makes the
   device and its light → the light's page opens. The id comes from the answer. A device's settings are saved together,
   not one by one as an effect's: half an address would send to the wrong place.
@@ -50,7 +50,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   each time where you see it: three answers cover all 16 wirings of a panel. *Check* lights the LED you press. *Around a screen or window* makes the four sides from their counts.
   LedFx stores segments only, so `src/lib/layout/layout.ts` finds the blocks in them again. What no wiring explains stays as it is, and can still be moved. The words segment, matrix
   rows, virtual and calibration don't appear.
-- **Integrations:** Settings → *Add an integration* → what it is good for, as cards → a page that says what you get and what has to be there first, with the maker's own steps, beside a short form → its
+- **Integrations:** Settings → *Add an integration* → what it is good for, as cards → a page that says what you get and what has to be there first, with the maker's own steps, beside a short form. For MQTT and Home Assistant a search above the form finds brokers and fills in the address and port → its
   page, which says how the connection goes, what to look at when there is none, and what to do next. The texts are in `src/lib/integration-guides.ts`.
 - **A second light like one:** *Light settings* → *Duplicate* → a name → the copy opens, with the same parts and settings and running the same effect. Starting it turns off the lights on the same LEDs, and the dialog says so.
   LedFx has no request for this, so the UI makes the light and copies the effect to it, and removes the light again when that fails.
@@ -140,9 +140,10 @@ v2 websocket ──► notices ──► which part of the store is stale → re
                  and the log: to the page that shows them
 ```
 
-- **Notices say what changed; REST says what it is now.** A notice never patches the store. That keeps one source for each value. Nothing polls, except what a lighting desk sends: LedFx has no notice for it.
+- **Notices say what changed; REST says what it is now.** A notice never patches the store. That keeps one source for each value. Nothing polls. What a lighting desk sends comes over the websocket while something shows it (`subscribe_dmx`). A search's job is read at its notice, and every 5 s in case one is missed.
 - **After each connect:** subscribe to the changes, wait for LedFx's `ok`, then read everything. Nothing can fall between (`docs/api_v2.md`,
   "The websocket"). It is the same after a restart (1012) and an overflow (1013).
+- **A connection that died without a close**, as when a phone slept, is noticed: after 30 s without a message, and at once when the page shows again or the browser says it is online, `live-socket.ts` asks for something, and drops the connection without an answer in 5 s. A hidden page runs no timer for it.
 - **Reconnect** after 0.5 s, doubling to 10 s, without end. The UI stays, marked *Reconnecting*, with its controls off.
 - **Edits** go into a draft at once, so a slider never jumps back. One request runs at a time; changes made meanwhile merge into the next.
   Only changed keys are sent (`PATCH`), because v2 refuses a whole config with an old out-of-range value in it. When a request is
@@ -150,6 +151,8 @@ v2 websocket ──► notices ──► which part of the store is stale → re
 - **Two ways to change something**, which differ only in when the change goes to LedFx:
   - **On a button** (`Submission`): a settings form or a dialog. For what must not be half applied, such as an address and its port. A refusal shows beside each setting, or in the dialog, which stays open; a form that worked says *Saved*.
   - **At once** (`Draft`): a slider, a field of an effect, a switch. It shows the new value at once, sends one request at a time, merges what changes meanwhile, and goes back to LedFx's value when refused. The reason shows beside the setting; a switch has no such place, so `QuickSwitch` passes it to a toast.
+
+- **What isn't saved** isn't lost quietly. `SaveForm` tells `src/lib/state/unsaved.ts` while it holds changes, and the router asks before a link or Back leaves them, as the browser does before the tab closes. A list that is saved whole (a playlist's scenes, a light's parts and layout) also says when LedFx has got another one meanwhile: saving replaces it.
 
   A command that sets no value, such as starting a scene or applying a preset, isn't a change of a setting: `attempt()` runs it and toasts a failure. Every component calls LedFx through `ledfx.api` (lint refuses the bare client in a component). A change in it reads what it changed before it resolves, so the page shows it before LedFx's notice comes. What each call changes is one table, `src/lib/state/changes.ts`: a new call that changes something gets a row there, and no component names what to read again. A removal resolves before that reading, so its page can be left before the store forgets what it shows. Presets and the links of QLC+ and a desk are not in the store: what shows them reads them. A desk's links are read again when their integration is, which LedFx's notice about a change of them causes.
 - **What only one page needs** stays out of the store, but is read the same way: `ledfx.presetsOf(type)` reads presets while something shows them (`createSubscriber`), and again on LedFx's notice.

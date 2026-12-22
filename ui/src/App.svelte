@@ -3,6 +3,7 @@
 	import { onMount, type Component } from 'svelte';
 	import { focusTitle } from '$lib/focus';
 	import AppShell from '$lib/components/app-shell.svelte';
+	import LeaveDialog from '$lib/components/leave-dialog.svelte';
 	import { Toaster } from '$lib/components/ui/sonner';
 	import { router, type Route } from '$lib/router.svelte';
 	import { LedFx, provideLedFx } from '$lib/state/ledfx.svelte';
@@ -74,6 +75,7 @@
 
 <ModeWatcher />
 <Toaster position="top-center" />
+<LeaveDialog />
 <AppShell>
 	<!-- A new page for each address, so none keeps the state of another light or device. -->
 	{#key router.current}

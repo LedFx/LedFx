@@ -260,6 +260,31 @@ def test_steady_power_is_no_beat_while_the_history_fills(
     assert len(source.beat_power_history) == source.beat_power_history_len
 
 
+def test_beats_go_on_when_the_clock_is_set_back(
+    player: Player,
+    beat_band: Callable[[float], bool],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    wall = [1_700_000_000.0]
+    running = [500.0]
+    monkeypatch.setattr("time.time", lambda: wall[0])
+    monkeypatch.setattr("timeit.default_timer", lambda: running[0])
+    source = player.source
+    source.beat_prev_time = running[0]
+    source.beat_min_time_since = 0.1
+
+    def beat_after_quiet() -> bool:
+        for _ in range(source.beat_power_history_len):
+            beat_band(1.0)
+        running[0] += 1.0
+        wall[0] += 1.0
+        return beat_band(2.0)
+
+    assert beat_after_quiet()
+    wall[0] -= 3600.0
+    assert beat_after_quiet()
+
+
 def test_a_jump_in_power_is_a_beat_once_the_history_is_full(
     player: Player, beat_band: Callable[[float], bool]
 ) -> None:

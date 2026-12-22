@@ -46,6 +46,7 @@ for (const [name, source] of Object.entries(SOURCES)) {
 	const ast = await openapiTS(specOf(source), { defaultNonNullable: false });
 	save(`${name}.d.ts`, source, astToString(ast));
 }
+save('limits.ts', SOURCES.v2, limitsOf(readSpec(SOURCES.v2)));
 save('live-messages.ts', SOURCES.live, messagesOf(readSpec<AsyncApi>(SOURCES.live)));
 process.exit(stale ? 1 : 0);
 
@@ -126,6 +127,18 @@ export const OPENS = {
 ${values(openings)}
 } as const;
 `;
+}
+
+/** The limits that a form says by itself, where LedFx's sentence about them would be in another unit. */
+function limitsOf(spec: { components: { schemas: Record<string, { properties: object }> } }) {
+	const { properties } = spec.components.schemas.PlaylistCreate!;
+	const { minimum, maximum } = (
+		properties as Record<string, { minimum?: number; maximum?: number }>
+	).default_duration_ms!;
+	if (minimum === undefined || maximum === undefined) {
+		throw new Error(`${SOURCES.v2} has no limits for default_duration_ms`);
+	}
+	return `export const DEFAULT_DURATION_MS = { min: ${minimum}, max: ${maximum} } as const;\n`;
 }
 
 function nameOf($ref: string) {

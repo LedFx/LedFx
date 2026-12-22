@@ -2,6 +2,7 @@
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 import type { IntegrationId, Settings } from '../types';
+import { runJob, type Found } from './jobs';
 import { loaded, type NotLoaded } from './not-loaded';
 import { STARTS } from './schemas';
 
@@ -49,6 +50,24 @@ export async function getIntegrations(): Promise<Integration[]> {
 	// One type for each kind of integration: this app reads what they have in common.
 	return ((await answer(v2.GET('/api/v2/integrations'))) as (Shown | NotLoaded)[]).map(
 		readIntegration
+	);
+}
+
+/** An MQTT broker, or a Home Assistant, which doesn't say which broker it uses. */
+export type FoundBroker = components['schemas'][
+	| 'FoundBroker'
+	| 'FoundHomeAssistant'];
+
+/** Searches the network, and adds nothing. tell: gets all that were found so far. */
+export async function findBrokers(
+	tell: (found: FoundBroker[]) => void,
+	signal: AbortSignal
+): Promise<void> {
+	await runJob(
+		(signal) => answer(v2.POST('/api/v2/discovery/mqtt', { signal })),
+		(each: Found): each is FoundBroker => 'found' in each,
+		tell,
+		signal
 	);
 }
 

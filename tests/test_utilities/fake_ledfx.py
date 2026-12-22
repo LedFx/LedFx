@@ -48,6 +48,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.config = ledfx.config_store.data
     ledfx.config_store.quarantine_failed = False
     ledfx.config_store.on_defaults = False
+    ledfx.config_store.replaced = False
     # Not in safe mode; set config_store.error to enter it. Mock classes are
     # per instance, so the real read_only property reads this mock's error.
     ledfx.config_store.error = None

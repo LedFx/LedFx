@@ -1,4 +1,4 @@
-from tests.test_utilities.test_utils import APITestCase, SystemInfo
+from tests.test_utilities.test_utils import APITestCase, default_refresh_rate
 
 test_count = 1
 
@@ -14,7 +14,7 @@ virtual_fallback_tests = {
             "config": {
                 "icon_name": "mdi:led-strip",
                 "center_offset": 0,
-                "refresh_rate": SystemInfo.default_fps(),
+                "refresh_rate": default_refresh_rate(),
                 "pixel_count": 128,
                 "name": "test dummy 2",
             },
@@ -28,7 +28,7 @@ virtual_fallback_tests = {
                     "config": {
                         "icon_name": "mdi:led-strip",
                         "center_offset": 0,
-                        "refresh_rate": SystemInfo.default_fps(),
+                        "refresh_rate": default_refresh_rate(),
                         "pixel_count": 128,
                         "name": "test dummy 2",
                     },

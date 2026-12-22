@@ -1035,6 +1035,63 @@ async def test_an_unresolved_bridge_address_is_logged(
     assert "bridge.local does not resolve" in caplog.text
 
 
+async def test_no_bridge_request_looks_the_bridge_up_again(
+    bridge: FakeBridge, senders: FakeSenders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The exit waits for the thread that a request runs in, and nothing can
+    interrupt a lookup there."""
+
+    async def found(host: str) -> IPv4Address:
+        assert host == "bridge.local"
+        return IPv4Address("127.0.0.2")
+
+    monkeypatch.setattr("ledfx.devices.context.look_up", found)
+    device = HueDevice(device_context(), unpaired_config())
+    device.update_config({"ip_address": "bridge.local"})
+    await device.async_initialize()
+    device.activate()
+    await settle(device)
+    await device.async_shutdown()
+    # Pairing, discovery and the zone's start and stop.
+    assert {request.method for request in bridge.requests} == {"POST", "GET", "PUT"}
+    assert bridge.actions() == ["start", "stop"]
+    hosts = {request.url.split("/")[2] for request in bridge.requests}
+    assert hosts == {"127.0.0.2"}
+
+
+async def test_a_zone_is_stopped_where_its_bridge_is_now(
+    bridge: FakeBridge, senders: FakeSenders, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The router gave the bridge a new address: a stop that goes to the old one
+    fails for good, and no zone starts before it."""
+    addresses = {"bridge.local": IPv4Address("127.0.0.2")}
+
+    async def found(host: str) -> IPv4Address:
+        return addresses[host]
+
+    monkeypatch.setattr("ledfx.devices.context.look_up", found)
+    device = HueDevice(device_context(), config(ip_address="bridge.local"))
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 1
+    device.deactivate()
+    await settle(device)
+
+    addresses["bridge.local"] = IPv4Address("127.0.0.3")
+    device.activate()
+    await settle(device)
+    await device.async_shutdown()
+
+    went_to = [(action.action, action.bridge) for action in bridge.zone_actions]
+    assert went_to == [
+        ("start", "127.0.0.2"),
+        ("stop", "127.0.0.2"),
+        ("stop", "127.0.0.3"),
+        ("start", "127.0.0.3"),
+        ("stop", "127.0.0.3"),
+    ]
+
+
 async def test_every_bridge_request_is_bounded_https(
     bridge: FakeBridge, senders: FakeSenders
 ) -> None:

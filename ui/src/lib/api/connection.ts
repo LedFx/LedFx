@@ -46,6 +46,16 @@ export class Connection<Sent extends object> {
 		this.#socket?.close();
 	};
 
+	/** Gives up on a connection that seems dead. Its close could take long to be told, so nobody waits. */
+	drop(): void {
+		const socket = this.#socket;
+		if (!socket || !this.isOpen) return;
+		socket.onmessage = null;
+		this.#socket = undefined;
+		socket.close();
+		this.#lost();
+	}
+
 	/** Does nothing while there is no connection. */
 	send(message: Sent): void {
 		if (this.isOpen) this.#socket?.send(JSON.stringify(message));

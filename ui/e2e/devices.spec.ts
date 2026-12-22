@@ -139,7 +139,10 @@ test.describe('the search for devices', () => {
 		);
 		expect(Object.keys(asked).sort()).toEqual(['launchpad', 'lifx', 'wled']);
 
-		await page.getByRole('checkbox', { name: 'Also make a light for each group of pads' }).click();
+		await found
+			.filter({ hasText: 'Launchpad X' })
+			.getByRole('switch', { name: 'Create segments' })
+			.click();
 		await page.getByRole('button', { name: 'Add Launchpad X' }).click();
 		await expect(page.getByRole('link', { name: 'Added. Open Launchpad X' })).toBeVisible();
 		await page.getByRole('button', { name: 'Add Bulb' }).click();
@@ -183,11 +186,63 @@ test.describe('the search for devices', () => {
 		await page.getByRole('link', { name: 'Find them with OpenRGB' }).click();
 		await page.getByRole('button', { name: 'Search' }).click();
 		await expect(page.getByRole('button', { name: 'Add Keyboard' })).toBeVisible();
-		await page.getByRole('textbox', { name: 'Address of the computer' }).fill(' desk.local ');
-		await page.getByRole('spinbutton', { name: 'Port', exact: true }).first().fill('6800');
+		const search = page.getByRole('region', { name: 'Find what OpenRGB sees' });
+		await search.getByRole('textbox', { name: 'IP address' }).fill(' desk.local ');
+		await search.getByRole('spinbutton', { name: 'Port', exact: true }).fill('6800');
 		await page.keyboard.press('Enter');
 		await expect.poll(() => asked.openrgb).toEqual([{}, { ip_address: 'desk.local', port: 6800 }]);
 		await expect(page.getByRole('button', { name: 'Add Case fan' })).toBeVisible();
+	});
+
+	test('a type that LedFx newly says it can search for needs nothing here', async ({ page }) => {
+		// As a later LedFx would say it, of a type that this one can't search for.
+		await page.route('**/api/v2/schemas', async (route) => {
+			const answer = await route.fetch();
+			const all: { kind: string; type: string; schema: { properties: object } }[] =
+				await answer.json();
+			const json = all.map((each) =>
+				each.kind === 'device' && each.type === 'nanoleaf'
+					? {
+							...each,
+							discoverable: true,
+							search_schema: {
+								type: 'object',
+								description: 'Which hub to ask.',
+								properties: { hub: { type: 'string', title: 'Hub' } }
+							},
+							ask_when_adding: ['spread'],
+							schema: {
+								...each.schema,
+								properties: {
+									...each.schema.properties,
+									spread: { type: 'boolean', title: 'Spread out', default: false }
+								}
+							}
+						}
+					: each
+			);
+			await route.fulfill({ response: answer, json });
+		});
+		const panel = { type: 'nanoleaf', name: 'Wall', config: { name: 'Wall' }, device_id: null };
+		const asked = await answerSearches(page, { nanoleaf: { result: [panel] } });
+		const sent: unknown[] = [];
+		await page.route('**/api/v2/devices', async (route) => {
+			if (route.request().method() !== 'POST') return route.fallback();
+			sent.push(route.request().postDataJSON());
+			await route.fulfill({ status: 201, json: { id: 'dev_new', own_virtual_id: null } });
+		});
+		await page.goto('/#/add-device');
+		await page.getByRole('link', { name: 'Find them with Nanoleaf' }).click();
+		const search = page.getByRole('region', { name: 'Find what Nanoleaf sees' });
+		await expect(search).toContainText('Which hub to ask.');
+		await search.getByRole('textbox', { name: 'Hub' }).fill('attic');
+		await search.getByRole('button', { name: 'Search' }).click();
+		await search.getByRole('switch', { name: 'Spread out' }).click();
+		await search.getByRole('button', { name: 'Add Wall' }).click();
+		await expect
+			.poll(() => sent)
+			.toEqual([{ type: 'nanoleaf', config: { name: 'Wall', spread: true } }]);
+		expect(asked).toEqual({ nanoleaf: [{ hub: 'attic' }] });
 	});
 
 	test.describe('on a phone', () => {
@@ -209,7 +264,7 @@ test.describe('the search for devices', () => {
 				expect(await wider()).toBeLessThanOrEqual(0);
 				expect(await faults(page)).toEqual([]);
 				await page.goto('/#/add-device/openrgb');
-				await expect(page.getByRole('textbox', { name: 'Address of the computer' })).toBeVisible();
+				await expect(page.getByRole('region', { name: 'Find what OpenRGB sees' })).toBeVisible();
 				expect(await wider()).toBeLessThanOrEqual(0);
 				expect(await faults(page)).toEqual([]);
 			});

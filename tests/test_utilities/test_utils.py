@@ -2,16 +2,16 @@ import json
 import os
 import re
 import tempfile
-import time
 from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Literal
 
-import numpy as np
 import pytest
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+
+from ledfx.utils import AVAILABLE_FPS
 
 # Config dir of the live LedFx; its ledfx.log and ledfx-stdout.log land here.
 # CI sets LEDFX_TEST_CONFIG_DIR so it can upload them; each worker of
@@ -43,7 +43,7 @@ class APITestCase:
         expected_return_code (int): The expected return code of the API response.
         payload_to_send (Dict[str, Any], optional): The payload to be sent with the API request.
         expected_response_keys (List[str], optional): The expected keys in the API response payload. You don't need to specify the entire payload, just the keys you want to check.
-        expected_payload_values (List[Dict[str, Any]], optional): The expected values in the API response payload. You don't need to specify the entire payload, just the key:values you want to check.
+        expected_response_values (List[Dict[str, Any]], optional): The expected values in the API response payload. You don't need to specify the entire payload, just the key:values you want to check.
         sleep_after_test (float, optional): The number of seconds to sleep after the test is complete. Defaults to 0.0. This is useful for tests that require a delay before the next test can be run.
     """
 
@@ -52,7 +52,7 @@ class APITestCase:
     api_endpoint: str
     expected_return_code: int
     payload_to_send: dict[str, object] | None = None
-    expected_response_keys: list[str] = None
+    expected_response_keys: list[str] | None = None
     expected_response_values: list[dict[str, object]] | None = None
     sleep_after_test: float = 0
 
@@ -175,34 +175,7 @@ class HTTPSession:
         return response
 
 
-class SystemInfo:
-    @staticmethod
-    def calc_available_fps():
-        """
-        Calculate the available frames per second (fps) based on the system's clock resolution.
-        Note: This comes from the ledfx/utils.py file
-
-        Returns:
-            dict: A dictionary where the keys represent the fps and the values represent the corresponding tick value.
-        """
-        # LedFx needs Python 3.11+, where ledfx.utils always uses perf_counter.
-        clock_source = "perf_counter"
-        sleep_res = time.get_clock_info(clock_source).resolution
-        if sleep_res < 0.001:
-            mult = int(0.001 / sleep_res)
-        else:
-            mult = 1
-        max_fps_target = 126
-        min_fps_target = 10
-        max_fps_ticks = np.ceil((1 / max_fps_target) / (sleep_res * mult)).astype(int)
-        min_fps_ticks = np.ceil((1 / min_fps_target) / (sleep_res * mult)).astype(int)
-        tick_range = reversed(range(max_fps_ticks, min_fps_ticks))
-        return {int(1 / (sleep_res * mult * i)): i * mult for i in tick_range}
-
-    @staticmethod
-    def default_fps():
-        available_fps = SystemInfo.calc_available_fps()
-        default_fps = next(
-            (f for f in available_fps if f >= 60), list(available_fps)[-1]
-        )
-        return default_fps
+def default_refresh_rate(wanted: int = 60) -> int:
+    """The refresh rate of a device for which nobody sets one: the lowest of this
+    machine that is not under wanted."""
+    return next((fps for fps in AVAILABLE_FPS if fps >= wanted), max(AVAILABLE_FPS))

@@ -6,6 +6,7 @@ import type { LiveOptions } from '$lib/api/live';
 import { LedFx } from './ledfx.svelte';
 
 let live: LiveOptions;
+let schemaChanged: (type: string | null) => void;
 const listeners: Record<string, () => void> = {};
 vi.mock('$lib/api/live', async (original) => ({
 	...(await original<object>()),
@@ -15,6 +16,7 @@ vi.mock('$lib/api/live', async (original) => ({
 		}
 		onChanged = (topic: string, listener: () => void) => (listeners[topic] = listener);
 		onPresetsChanged = () => () => {};
+		onEffectSchemaChanged = (listener: (type: string | null) => void) => (schemaChanged = listener);
 	}
 }));
 vi.mock('$lib/api/client', () => {
@@ -29,6 +31,7 @@ vi.mock('$lib/api/client', () => {
 	const reads = { schemas, updateReport: vi.fn(async () => null), presets: vi.fn(async () => []) };
 	const names = ['virtuals', 'devices', 'system', 'scenes', 'playlists', 'player', 'venues'];
 	names.push('integrations', 'palette', 'audio', 'soundServers', 'nowPlaying', 'config');
+	names.push('savedEffects', 'effectType');
 	return {
 		api: { ...Object.fromEntries(names.map((name) => [name, vi.fn(async () => [])])), ...reads }
 	};
@@ -117,4 +120,32 @@ test('presets that something shows are read again after a reconnect', async () =
 	await settle();
 	await connect();
 	expect(api.presets).toHaveBeenCalledTimes(2);
+});
+
+test('the schema of one effect is read again, and dropped when the effect is gone', async () => {
+	await connect();
+	vi.mocked(api.schemas).mockClear();
+	vi.mocked(api.effectType).mockResolvedValue({ id: 'eff_1', name: 'Mine' } as never);
+	schemaChanged('eff_1');
+	await settle();
+	expect(ledfx.effectName('eff_1')).toBe('Mine');
+	expect(api.effectType).toHaveBeenLastCalledWith('eff_1');
+
+	vi.mocked(api.effectType).mockResolvedValue(undefined);
+	schemaChanged('eff_1');
+	await settle();
+	expect(ledfx.effectType('eff_1')).toBeUndefined();
+	expect(ledfx.effectType('rainbow')).toBeDefined();
+	expect(api.schemas).not.toHaveBeenCalled();
+});
+
+test('a schema that could not be read is read again', async () => {
+	await connect();
+	vi.mocked(api.effectType)
+		.mockRejectedValueOnce(down)
+		.mockResolvedValue({ id: 'eff_1' } as never);
+	schemaChanged('eff_1');
+	await vi.advanceTimersByTimeAsync(5000);
+	expect(ledfx.effectType('eff_1')).toBeDefined();
+	expect(ledfx.error).toBeUndefined();
 });

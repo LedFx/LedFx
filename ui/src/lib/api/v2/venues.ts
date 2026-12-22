@@ -1,5 +1,6 @@
 import type { Grid } from '$lib/pads';
 import { isGradient } from '$lib/schema/gradient';
+import { renaming } from '../errors';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 import type { VenueId, VirtualId } from '../types';
@@ -37,7 +38,8 @@ async function change(
 	id: VenueId,
 	body: components['schemas']['VenueUpdatePartial']
 ): Promise<void> {
-	await answer(v2.PATCH('/api/v2/venues/{venue_id}', { ...at(id), body }));
+	const names = { 'color_pads.rows': 'rows', 'color_pads.cols': 'columns' };
+	await renaming(names, answer(v2.PATCH('/api/v2/venues/{venue_id}', { ...at(id), body })));
 }
 
 export const setVenueDeskPaused = (id: VenueId, dmx_paused: boolean) => change(id, { dmx_paused });
@@ -49,11 +51,21 @@ export async function addVenue(name: string, lights: VirtualId[]): Promise<Venue
 	return venue.id as VenueId;
 }
 
-export async function updateVenue(id: VenueId, name: string, grid: Grid): Promise<void> {
-	const pads = grid.pads.map((pad) =>
-		isGradient(pad) ? { gradient: pad } : { color: pad }
-	);
-	await change(id, { name, color_pads: { rows: grid.rows, cols: grid.columns, pads } });
+/** Only what is given changes. Another size needs its pads with it. */
+export async function updateVenue(
+	id: VenueId,
+	{ name, rows, columns, pads }: Partial<Grid & { name: string }>
+): Promise<void> {
+	await change(id, {
+		name,
+		...(pads && {
+			color_pads: {
+				rows,
+				cols: columns,
+				pads: pads.map((pad) => (isGradient(pad) ? { gradient: pad } : { color: pad }))
+			}
+		})
+	});
 }
 
 /** Exactly these. One that is in another venue leaves that one. */

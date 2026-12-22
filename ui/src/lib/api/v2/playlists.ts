@@ -1,9 +1,27 @@
 // Playlists, and the one that plays.
+import { renaming } from '../errors';
+import { DEFAULT_DURATION_MS } from '../generated/limits';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 import type { PlaylistId, SceneId } from '../types';
 
 type Shown = components['schemas']['Playlist'];
+
+/** How long a scene can play, in seconds. */
+export const SECONDS_LIMITS = {
+	min: DEFAULT_DURATION_MS.min / 1000,
+	max: DEFAULT_DURATION_MS.max / 1000
+};
+
+/** LedFx's names for what `write` sends under another, for its refusals. */
+const NAMES = {
+	default_duration_ms: 'seconds',
+	'items.*': 'items.*',
+	every_scene: 'every',
+	mode: 'shuffle',
+	'timing.jitter.factor_min': 'shortest',
+	'timing.jitter.factor_max': 'longest'
+};
 
 export interface PlaylistItem {
 	scene: SceneId;
@@ -100,7 +118,7 @@ export async function savePlaylist(changes: Changes, id?: PlaylistId): Promise<P
 	const saved = id
 		? v2.PATCH('/api/v2/playlists/{playlist_id}', { ...at(id), body })
 		: v2.POST('/api/v2/playlists', { body: { ...body, name: changes.name ?? '' } });
-	return (await answer(saved)).id as PlaylistId;
+	return (await renaming(NAMES, answer(saved))).id as PlaylistId;
 }
 
 export async function removePlaylist(id: PlaylistId): Promise<void> {

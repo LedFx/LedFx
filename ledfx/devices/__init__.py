@@ -1960,7 +1960,6 @@ class DeviceManager(RegistryLoader[Device]):
         """
         if not isinstance(device_config, dict):
             raise ValueError("Device config must be an object")  # noqa: TRY004 - callers catch ValueError
-        stored_config = self._ledfx.config
         try:
             device_class = self.get_class(device_type)
         except (KeyError, TypeError):
@@ -2106,9 +2105,6 @@ class DeviceManager(RegistryLoader[Device]):
             if hasattr(device, "async_initialize"):
                 await device.async_initialize()
             sub_virtuals = await device.find_sub_virtuals()
-            if self._ledfx.config is not stored_config:
-                # A reset or an import, after which LedFx restarts.
-                raise ValueError("LedFx's config was replaced meanwhile")
             self._store_new_device(device, wled_matrix_rows, sub_virtuals)
         except BaseException:
             start_on_loop(self._ledfx.loop, shut_down(device))
@@ -2129,9 +2125,13 @@ class DeviceManager(RegistryLoader[Device]):
         """Register and store a device that is set up, with its virtuals, in
         one step: nothing awaits, so nobody sees a part of it. When any of it
         fails, the device and its entry go again. Raises ValueError once
-        LedFx is stopping: nothing would shut the device down any more."""
+        LedFx is stopping: nothing would shut the device down any more. And
+        once a reset or an import has replaced the config: the device would
+        go into the new one."""
         if self._ledfx.stopping:
             raise ValueError("LedFx is stopping")
+        if self._ledfx.config_store.replaced:
+            raise ValueError("LedFx restarts with another config")
         config = self._ledfx.config
         entries_before = list(config.devices)
         with self._ledfx.config_store.transaction(virtuals=()):

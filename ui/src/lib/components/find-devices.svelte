@@ -1,36 +1,35 @@
-<!-- The devices that a search finds: of every kind that needs nothing typed, or of one that asks a
-     server. Each is added when somebody says so. -->
+<!-- The devices that a search finds: of every kind whose search takes nothing, or of one that takes
+     something, such as the address of a server. Each is added when somebody says so. -->
 <script lang="ts">
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import { onDestroy } from 'svelte';
-	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { searchEach } from '$lib/api/v2/jobs';
-	import type { DeviceId, FoundDevice, ServerAddress } from '$lib/api/types';
-	import { Checkbox } from '$lib/components/ui/checkbox';
-	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
-	import { searchable, type Searchable } from '$lib/device-searches';
+	import type { DeviceType } from '$lib/api/v2/schemas';
+	import type { DeviceId, FoundDevice, Settings } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { inWords } from '$lib/text';
 	import FindPanel from './find-panel.svelte';
 	import FoundRow from './found-row.svelte';
+	import SchemaForm from './schema-form/schema-form.svelte';
 
-	/** A type that asks a server. Without one, all kinds that don't. */
-	let { server }: { server?: Searchable } = $props();
+	/** A type whose search takes something. Without one, all kinds whose search takes nothing. */
+	let { only }: { only?: DeviceType } = $props();
 	const ledfx = useLedFx();
-	const uid = $props.id();
 
-	const types = $derived(searchable(ledfx.deviceTypes));
-	const typeOf = ({ type }: FoundDevice) => types.find(({ id }) => id === type);
-	const openRgb = $derived(types.find((type) => type.server));
+	const discoverable = $derived(ledfx.deviceTypes.filter((type) => type.discoverable));
+	const together = $derived(discoverable.filter((type) => !type.search));
+	const ownSearch = $derived(discoverable.filter((type) => type.search));
+	const typeOf = ({ type }: FoundDevice) => discoverable.find(({ id }) => id === type);
 
 	/** In the order they were found. */
 	const results = new SvelteMap<string, FoundDevice>();
 	let searched = $state(false);
 	let failures = $state.raw<string[]>([]);
-	let address = $state('');
-	let port = $state<number | null>(null);
+	/** What was typed for the search. */
+	let takes = $state<Settings>({});
 	const page = new AbortController();
 	onDestroy(() => page.abort());
 
@@ -38,19 +37,20 @@
 		for (const each of found) results.set(each.key, each);
 	};
 
+	function type(key: string, value: unknown) {
+		const entered = typeof value === 'string' ? value.trim() : value;
+		// Left empty, LedFx takes its default.
+		if (entered === undefined || entered === '') delete takes[key];
+		else takes[key] = entered;
+	}
+
 	async function search() {
 		results.clear();
 		failures = [];
 		searched = true;
-		if (server) {
-			const where: ServerAddress = {
-				...(address.trim() && { ip_address: address.trim() }),
-				...(port && { port })
-			};
-			return ledfx.api.findDevices(server.id, show, page.signal, where);
-		}
+		if (only) return ledfx.api.findDevices(only.id, show, page.signal, $state.snapshot(takes));
 		await searchEach(
-			types.filter((type) => !type.server),
+			together,
 			({ id }) => ledfx.api.findDevices(id, show, page.signal),
 			({ name }, reason) => (failures = [...failures, `${name}: ${reason}`])
 		);
@@ -59,85 +59,81 @@
 	/** Those that were added here: a search says what LedFx had while it ran. */
 	const added = new SvelteMap<string, DeviceId>();
 	const idOf = ({ key, id }: FoundDevice) => ledfx.device((added.get(key) ?? id)!)?.id;
-	/** Results whose extra choice is ticked. */
-	const ticked = new SvelteSet<string>();
+	/** What was chosen beside a result, by its key. */
+	const chosen = new SvelteMap<string, Settings>();
+	function askedOf(found: FoundDevice) {
+		const type = typeOf(found);
+		return ledfx.fieldsOf(type).filter(({ key }) => type?.askWhenAdding.includes(key));
+	}
 
 	async function add(found: FoundDevice) {
-		const option = typeOf(found)?.option;
-		const config =
-			option && ticked.has(found.key) ? { ...found.config, [option.key]: true } : found.config;
+		const config = { ...found.config, ...chosen.get(found.key) };
 		const { id } = await ledfx.api.addDevice(found.type, config);
 		added.set(found.key, id);
 	}
 </script>
 
 {#snippet fields()}
-	<div class="grid gap-3 sm:grid-cols-[1fr_7rem]">
-		<div class="grid content-start gap-1.5">
-			<Label for="{uid}-address">{m.find_devices_address()}</Label>
-			<Input
-				id="{uid}-address"
-				bind:value={address}
-				aria-describedby="{uid}-hint"
-				autocomplete="off"
-				autocapitalize="off"
-				spellcheck="false"
-			/>
-			<p id="{uid}-hint" class="text-sm text-muted-foreground">
-				{m.find_devices_address_hint()}
-			</p>
-		</div>
-		<div class="grid content-start gap-1.5">
-			<Label for="{uid}-port">{m.find_devices_port()}</Label>
-			<Input id="{uid}-port" type="number" placeholder="6742" bind:value={port} />
-		</div>
-	</div>
+	<SchemaForm
+		fields={ledfx.fieldsOf(only!.search)}
+		sources={ledfx.sources}
+		values={takes}
+		onchange={type}
+	/>
 {/snippet}
 
 <div class="grid min-w-0 gap-3">
-	<FindPanel
-		title={server ? m.find_devices_server_title({ name: server.name }) : m.find_devices_all_title()}
-		about={server ? m.find_devices_openrgb_about() : m.find_devices_all_about()}
-		nothing={server ? m.find_devices_openrgb_nothing() : m.find_devices_all_nothing()}
-		found={searched ? [...results.values()] : undefined}
-		{failures}
-		keyOf={({ key }) => key}
-		{search}
-		children={server ? fields : undefined}
-	>
-		{#snippet row(device)}
-			{const id = $derived(idOf(device))}
-			{const option = $derived(typeOf(device)?.option)}
-			<FoundRow
-				name={device.name}
-				kind={server ? undefined : typeOf(device)?.name}
-				address={device.address ?? m.find_devices_plugged_in()}
-				to={id && href({ name: 'device', id })}
-				add={() => add(device)}
-			>
-				{#if option}
-					<Label class="flex min-h-10 items-center gap-2 font-normal">
-						<Checkbox
-							bind:checked={
-								() => ticked.has(device.key),
-								(on) => (on ? ticked.add(device.key) : ticked.delete(device.key))
-							}
-						/>
-						{option.label()}
-					</Label>
-				{/if}
-			</FoundRow>
-		{/snippet}
-	</FindPanel>
-	{#if !server && openRgb}
-		<p class="text-sm text-muted-foreground">
-			<ParaglideMessage message={m.find_devices_inside} inputs={{ name: openRgb.name }}>
-				{#snippet link({ children })}
-					<a href={href({ name: 'add-device', type: openRgb.id })} class="text-link">
-						{@render children?.()}
-					</a>
-				{/snippet}
-			</ParaglideMessage>
-		</p>
+	{#if only || together.length > 0}
+		<FindPanel
+			title={only ? m.find_devices_one_title({ name: only.name }) : m.find_devices_all_title()}
+			about={only
+				? (only.search?.about ?? m.find_devices_one_about({ name: only.name }))
+				: m.find_devices_all_about({ names: inWords(together.map(({ name }) => name)) })}
+			nothing={only
+				? m.find_devices_one_nothing({ name: only.name })
+				: m.find_devices_all_nothing()}
+			found={searched ? [...results.values()] : undefined}
+			{failures}
+			keyOf={({ key }) => key}
+			{search}
+			children={only ? fields : undefined}
+		>
+			{#snippet row(device)}
+				{const id = $derived(idOf(device))}
+				{const asked = $derived(askedOf(device))}
+				<FoundRow
+					name={device.name}
+					kind={only ? undefined : typeOf(device)?.name}
+					address={device.address ?? m.find_devices_plugged_in()}
+					to={id && href({ name: 'device', id })}
+					add={() => add(device)}
+				>
+					{#if asked.length > 0}
+						<div class="mt-2">
+							<SchemaForm
+								fields={asked}
+								sources={ledfx.sources}
+								values={chosen.get(device.key) ?? {}}
+								onchange={(key, value) =>
+									chosen.set(device.key, { ...chosen.get(device.key), [key]: value })}
+							/>
+						</div>
+					{/if}
+				</FoundRow>
+			{/snippet}
+		</FindPanel>
+	{/if}
+	{#if !only}
+		{#each ownSearch as { id, name } (id)}
+			<p class="text-sm text-muted-foreground">
+				<ParaglideMessage message={m.find_devices_own} inputs={{ name }}>
+					{#snippet link({ children })}
+						<a href={href({ name: 'add-device', type: id })} class="text-link">
+							{@render children?.()}
+						</a>
+					{/snippet}
+				</ParaglideMessage>
+			</p>
+		{/each}
 	{/if}
 </div>

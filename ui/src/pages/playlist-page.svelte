@@ -3,6 +3,7 @@
 	import PauseIcon from '@lucide/svelte/icons/pause';
 	import PlayIcon from '@lucide/svelte/icons/play';
 	import type { PlaylistId, Settings } from '$lib/api/types';
+	import { SECONDS_LIMITS } from '$lib/api/v2/playlists';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import Player from '$lib/components/player.svelte';
 	import PlaylistScenes from '$lib/components/playlist-scenes.svelte';
@@ -26,7 +27,8 @@
 					type: 'number',
 					title: m.playlist_page_seconds(),
 					description: m.playlist_page_seconds_about(),
-					minimum: 0.5,
+					minimum: SECONDS_LIMITS.min,
+					maximum: SECONDS_LIMITS.max,
 					default: 30
 				},
 				shuffle: {

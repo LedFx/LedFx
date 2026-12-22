@@ -7,6 +7,7 @@
 	import type { Settings } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Field } from '$lib/schema/fields';
+	import { outsideLimits } from '$lib/schema/limits';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
 	import SaveForm from './save-form.svelte';
@@ -36,14 +37,27 @@
 	// button that is still disabled. So typing counts too.
 	let typed = $state(false);
 	const isChanged = $derived(typed || Object.keys(changes).length > 0);
-	// A reason that belongs to no setting on this form has to show somewhere.
-	const problem = $derived(
-		shown.some(({ key }) => key in submission.fields) ? undefined : submission.problem
+	/** What was entered and can't be saved, said here because LedFx may count in another unit. */
+	const outside = $derived(
+		Object.fromEntries(
+			shown.flatMap((field) => {
+				if (field.kind !== 'number' && field.kind !== 'slider') return [];
+				const reason = outsideLimits(changes[field.key], field);
+				return reason ? [[field.key, reason]] : [];
+			})
+		)
 	);
+	// A reason that belongs to no setting on this form has to show somewhere.
+	const problem = $derived(submission.unplaced((name) => shown.some(({ key }) => key === name)));
 
 	function change(key: string, value: unknown) {
 		changes[key] = value;
 		if (value === undefined || (config && config[key] === value)) delete changes[key];
+	}
+
+	/** Puts values in the form, as if typed. Nothing is saved. */
+	export function fill(values: Settings) {
+		for (const [key, value] of Object.entries(values)) change(key, value);
 	}
 
 	function discard() {
@@ -53,6 +67,7 @@
 	}
 
 	async function submit() {
+		if (Object.keys(outside).length > 0) return;
 		const nothing = config && Object.keys(changes).length === 0;
 		if (nothing) return discard();
 		if (await submission.run(() => save($state.snapshot(changes)))) {
@@ -68,7 +83,8 @@
 		{action}
 		{submission}
 		{problem}
-		canSave={isNew || isChanged}
+		canSave={(isNew || isChanged) && Object.keys(outside).length === 0}
+		isUnsaved={isChanged}
 		onsave={submit}
 		ondiscard={isNew ? undefined : discard}
 	>
@@ -76,7 +92,7 @@
 			fields={shown}
 			sources={ledfx.sources}
 			{secrets}
-			errors={submission.fields}
+			errors={{ ...submission.fields, ...outside }}
 			values={{ ...config, ...changes }}
 			onchange={change}
 		/>

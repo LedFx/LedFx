@@ -4,6 +4,10 @@ import { m } from './paraglide/messages.js';
 /** The values of each universe, channel 1 first. */
 export type DmxValues = Record<string, number[]>;
 
+/** As LedFx sends them: a list of universes. */
+export const valuesOf = (universes: readonly { universe: number; values: number[] }[]): DmxValues =>
+	Object.fromEntries(universes.map(({ universe, values }) => [universe, values]));
+
 /** What a part of a desk can do with lights, and the channels that it takes for that, in LedFx's order. */
 export const PARTS = {
 	press: [m.dmx_channel],

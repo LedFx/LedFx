@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_utilities.consts import PortPicker
+from tests.test_utilities import running_ledfx
 from tests.test_utilities.running_ledfx import (
     RunningLedFx,
     lost_its_port,
@@ -20,16 +20,6 @@ starts_ledfx = pytest.mark.skipif(
 PRIVILEGED_PORT = 80
 STOPS = "Shutting down - Failed to create HTTP server at port 8888: "
 BIND = "error while attempting to bind on address ('0.0.0.0', 8888)"
-
-
-class TakenPort:
-    """Stands in for PortPicker.pick_port: always picks the same port."""
-
-    def __init__(self, port: int) -> None:
-        self.port = port
-
-    def pick(self, max_tries: int = 10) -> int:
-        return self.port
 
 
 def binding_is_denied(port: int) -> bool:
@@ -94,8 +84,8 @@ def test_a_port_lost_on_every_try_fails_with_the_last_log(
     with socket.socket() as other_process:
         other_process.bind(("0.0.0.0", 0))
         other_process.listen()
-        taken = TakenPort(other_process.getsockname()[1])
-        monkeypatch.setattr(PortPicker, "pick_port", taken.pick)
+        taken_port = other_process.getsockname()[1]
+        monkeypatch.setattr(running_ledfx, "port_of_its_own", lambda: taken_port)
 
         with pytest.raises(pytest.fail.Exception, match="address already in use"):
             start_ledfx(tmp_path, max_tries=1)

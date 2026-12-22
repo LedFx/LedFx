@@ -19,3 +19,12 @@ test('keeps the reasons until the next answer', async () => {
 	expect(submission.problem).toBeUndefined();
 	expect(submission.fields).toEqual({});
 });
+
+test('gives the reasons that no setting shows, and not those that one does', async () => {
+	const submission = new Submission();
+	const fields = { name: 'Required', hidden: 'Too low' };
+	await submission.run(() => Promise.reject(new ApiError(422, 'Required. Too low', fields)));
+	expect(submission.unplaced((key) => key === 'name')).toBe('Too low');
+	expect(submission.unplaced(() => true)).toBeUndefined();
+	expect(submission.unplaced(() => false)).toBe('Required. Too low');
+});

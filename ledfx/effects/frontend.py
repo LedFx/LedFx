@@ -50,7 +50,7 @@ class FrontendEffect(Twod):
         # If no data has been received from the cached client within the timeout,
         # treat it as gone and accept the new client (handles page refresh).
         if hasattr(event, "client_id") and event.client_id:
-            current_time = time.time()
+            current_time = time.monotonic()
             cached_client_timed_out = (
                 self._cached_client_id is not None
                 and self._cached_client_id != event.client_id

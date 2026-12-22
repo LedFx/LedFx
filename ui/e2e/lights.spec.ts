@@ -22,6 +22,29 @@ test('the start page shows every light, live', async ({ page }) => {
 	await expect(page.locator('main')).not.toContainText(/(vrt|dev)_/);
 });
 
+test('an effect that somebody builds, renames or removes meanwhile', async ({ page, request }) => {
+	await page.goto(`/#/lights/${DESK}`);
+	const own = page.getByRole('region', { name: 'My effects' });
+	await expect(page.getByRole('button', { name: 'Rainbow', exact: true })).toBeVisible();
+	await expect(own).toHaveCount(0);
+
+	const effects = '/api/v2/effect-definitions';
+	const [{ definition }] = await (await request.get('/api/v2/effect-recipes')).json();
+	const made = await request.post(effects, { data: { name: 'Lagoon', definition } });
+	const { id } = await made.json();
+	await expect(own.getByRole('button', { name: 'Lagoon' })).toBeVisible();
+	// Another client starts it: it has its name here, not its id.
+	expect(await request.put(`/api/v2/virtuals/${DESK}/effect`, { data: { type: id } })).toBeOK();
+	await expect(own.getByRole('button', { name: 'Lagoon' })).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('main')).not.toContainText(id);
+
+	await request.put(`${effects}/${id}`, { data: { name: 'Reef', definition } });
+	await expect(own.getByRole('button', { name: 'Reef' })).toBeVisible();
+	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
+	expect(await request.delete(`${effects}/${id}`)).toBeOK();
+	await expect(own).toHaveCount(0);
+});
+
 test('asks LedFx for no more of a picture than shows, and only while it shows', async ({
 	page
 }) => {
@@ -224,4 +247,27 @@ test('it says when LedFx is gone, and carries on when it is back', async ({ page
 	await expect(page.getByText('Connection to LedFx lost')).toBeHidden({ timeout: 20_000 });
 	await expect.poll(() => isLit(page.getByLabel('Live preview of Shelf strip'))).toBe(true);
 	await second.stop();
+});
+
+test('says when LedFx has let go of the lights in silence', async ({ page, request }) => {
+	// Real silence takes a sound input and a wait, so LedFx's answer is changed on its way.
+	let letGo = false;
+	await page.route('**/api/v2/system', async (route) => {
+		const system = await (await route.fetch()).json();
+		system.silence_scene.lights_let_go = letGo;
+		await route.fulfill({ json: system });
+	});
+	await page.goto('/#/');
+	const line = page.getByText('LedFx has let go of your lights');
+	await expect(page.getByRole('link', { name: 'Shelf strip' }).first()).toBeVisible();
+	await expect(line).toBeHidden();
+
+	// A change of anything about LedFx makes the page read it again, as silence does.
+	letGo = true;
+	await request.patch('/api/v2/system', { data: { paused: true } });
+	await expect(line).toBeVisible();
+	letGo = false;
+	await request.patch('/api/v2/system', { data: { paused: false } });
+	await expect(line).toBeHidden();
+	await page.unrouteAll({ behavior: 'wait' });
 });
