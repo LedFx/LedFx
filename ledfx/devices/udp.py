@@ -26,6 +26,10 @@ UDPPacketType = Literal[
 SUPPORTED_PACKETS: list[str] = list(get_args(UDPPacketType))
 
 
+# The timeout that stands for none: the receiver waits for frames for ever.
+NO_TIMEOUT = 255
+
+
 class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
     """Generic UDP Realtime device support"""
 
@@ -64,6 +68,12 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
         )
 
     config = TypedConfig(Config)
+
+    @property
+    @override
+    def keeps_last_frame(self) -> bool:
+        # Without a timeout, the receiver never goes back to its own.
+        return self.config.timeout == NO_TIMEOUT
 
     @override
     def _output_setting_names(self) -> frozenset[str]:

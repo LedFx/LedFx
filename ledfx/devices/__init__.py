@@ -4,7 +4,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
 from functools import cached_property
 from ipaddress import IPv4Address
@@ -282,6 +282,10 @@ class Device(BaseRegistry, Generic[OutputT]):
         self._pixels = None
         # Sent in place of _pixels while a test pattern shows (DevicePatterns).
         self._pattern: NDArray[np.float64] | None = None
+        # Whether the light is let go (let_go), and whether it was in use then,
+        # or something has come to use it since. Changed under device_lock.
+        self._is_let_go = False
+        self._used_while_let_go = False
         self._silence_start = None
         self._device_type = ""
         # How many times clear_virtual_segments blacked out lit pixels, and
@@ -475,8 +479,9 @@ class Device(BaseRegistry, Generic[OutputT]):
     @final
     def is_active(self) -> bool:
         """Whether output is wanted (activate), whether or not it has
-        opened yet: frames are rendered for the device meanwhile."""
-        return self._supervisor.wanted
+        opened yet: frames are rendered for the device meanwhile. So they are
+        while the light is let go: the previews show them."""
+        return self._supervisor.wanted or self._used_while_let_go
 
     def update_pixels(
         self,
@@ -538,7 +543,9 @@ class Device(BaseRegistry, Generic[OutputT]):
                 if frame is None:  # deactivated by another thread meanwhile
                     return None
                 sent_frame = frame.copy() if copy_sent_frame else None
-                self.flush(frame)
+                # A light that is let go may be open, for a test pattern alone.
+                if not self._is_let_go or self.shows_pattern:
+                    self.flush(frame)
                 self._blackouts_sent = blackouts_in_frame
                 return sent_frame
         else:
@@ -578,6 +585,17 @@ class Device(BaseRegistry, Generic[OutputT]):
         no virtual runs on it."""
         return self._pattern is not None
 
+    @final
+    def open_for_pattern(self) -> None:
+        """Want output for a test pattern, which also a light that is let go
+        shows, until end_pattern. Loop only."""
+        assert_loop_thread(self._context.loop)
+        with self.device_lock:
+            if not self.is_active():
+                self.activate()
+            if self._is_let_go:
+                self._want_output()
+
     def show_pattern(self, frame: NDArray[np.float64]) -> None:
         """Send frame in place of what the virtuals draw, from the next frame
         on, until end_pattern."""
@@ -593,11 +611,23 @@ class Device(BaseRegistry, Generic[OutputT]):
             if self.shows_pattern:
                 self._send_assembled_frame()
 
+    @final
+    def close_unless_pattern(self) -> None:
+        """Close a light that is let go again, when no test pattern came after
+        open_for_pattern."""
+        with self.device_lock:
+            if self._is_let_go and not self.shows_pattern:
+                self._close_let_go()
+
     def end_pattern(self) -> None:
-        """Send what the virtuals drew last: they may not draw now."""
+        """Send what the virtuals drew last: they may not draw now. A light
+        that is let go closes again instead."""
         with self.device_lock:
             self._pattern = None
-            self._send_assembled_frame()
+            if self._is_let_go:
+                self._close_let_go()
+            else:
+                self._send_assembled_frame()
 
     def _send_assembled_frame(self) -> None:
         frame = self.assemble_frame()
@@ -607,33 +637,111 @@ class Device(BaseRegistry, Generic[OutputT]):
     @final
     def activate(self) -> None:
         """Want output. The supervisor opens it on the loop: frames sent
-        before it opens are dropped. Safe from any thread."""
+        before it opens are dropped. While the light is let go, it opens
+        when the light is taken back. Safe from any thread."""
         # The buffer frames are assembled in exists while output is wanted:
         # both change under device_lock, so a deactivate on another thread
         # cannot come between them. want only queues work on the loop.
         with self.device_lock:
             self._pixels = np.zeros((self.pixel_count, 3))
-            if not self._supervisor.wanted and self._probe_period() is not None:
-                # A device probed while it streams may have changed while
-                # it was not wanted (a reflashed WLED): probe it again
-                # before, or behind, its next output.
-                self._prepare_again()
-            self._supervisor.want()
-            # want does nothing once the device is shutting down: a sender
-            # made then would never be told to end.
-            wanted = self._supervisor.wanted
-            if wanted and self.SENDS_CAN_WAIT and self._frame_sender is None:
-                self._frame_sender = FrameSender(
-                    self._name_for_log(), self._send_waiting, self._drop_waiting
-                )
+            if self._is_let_go:
+                self._used_while_let_go = True
+            else:
+                self._want_output()
+
+    def _want_output(self) -> None:
+        """Have the supervisor open the output. The caller holds
+        device_lock."""
+        if not self._supervisor.wanted and self._probe_period() is not None:
+            # A device probed while it streams may have changed while
+            # it was not wanted (a reflashed WLED): probe it again
+            # before, or behind, its next output.
+            self._prepare_again()
+        self._supervisor.want()
+        # want does nothing once the device is shutting down: a sender
+        # made then would never be told to end.
+        wanted = self._supervisor.wanted
+        if wanted and self.SENDS_CAN_WAIT and self._frame_sender is None:
+            self._frame_sender = FrameSender(
+                self._name_for_log(), self._send_waiting, self._drop_waiting
+            )
 
     @final
     def deactivate(self) -> None:
         """Close the output, on the loop. Safe from any thread."""
         with self.device_lock:
+            self._used_while_let_go = False
             self._supervisor.unwant()
             self._pixels = None
             self._finish_frame_sender()
+
+    @property
+    def keeps_last_frame(self) -> bool:
+        """Whether the light may go on showing the last frame it got, once
+        its output has closed. False for one that then goes back to what it
+        does by itself, or that closing the output turns off."""
+        return True
+
+    @final
+    def let_go(self) -> None:
+        """Close the output, for something else to light the device, until
+        take_back. What runs on the device goes on, and its previews; no
+        frame is sent. A light that would keep the last frame gets a black
+        one first. Loop only."""
+        assert_loop_thread(self._context.loop)
+        # A sender holds device_lock for as long as its send takes, and the
+        # loop must not wait for that. What changes here changes on the loop
+        # alone, and the sender lets no frame follow the black one
+        # (FrameSender.finish). Without a sender, device_lock sees to that.
+        lock: AbstractContextManager[object] = (
+            nullcontext() if self.SENDS_CAN_WAIT else self.device_lock
+        )
+        with lock:
+            if self._is_let_go:
+                return
+            self._is_let_go = True
+            self._used_while_let_go = self._supervisor.wanted
+            if not self.shows_pattern:
+                self._close_let_go()
+
+    def _close_let_go(self) -> None:
+        """Close the output of a light that is let go. The caller holds
+        device_lock, or is let_go."""
+        if not self._supervisor.wanted:
+            return
+        if self.keeps_last_frame:
+            self._send_black_and_no_more()
+        self._supervisor.unwant()
+        self._finish_frame_sender()
+
+    @final
+    def take_back(self) -> None:
+        """Open the output again after let_go, if anything uses the device.
+        Loop only."""
+        assert_loop_thread(self._context.loop)
+        with self.device_lock:
+            self._is_let_go = False
+            if self._used_while_let_go:
+                self._want_output()
+                self._used_while_let_go = False
+
+    def _send_black_and_no_more(self) -> None:
+        """Send a black frame that nothing drawn meanwhile comes after. The
+        caller is _close_let_go, which then stops wanting output."""
+        black = np.zeros((self.pixel_count, 3))
+        if self._frame_sender is not None:
+            opened = self._supervisor.start_send()
+            if opened is not None:
+                self._frame_sender.finish(WaitingFrame(black, opened))
+            return
+        try:
+            self.flush(black)
+        except Exception:
+            _LOGGER.warning(
+                "Device %s: could not send black before letting it go",
+                self.log_name,
+                exc_info=True,
+            )
 
     def _finish_frame_sender(self) -> None:
         """Let the sender send the frame that waits, the black one when the
@@ -748,6 +856,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         """Stop wanting output, and wait for the supervisor to close it.
         Called by async_shutdown after _shutdown_begins. Loop only."""
         with self.device_lock:
+            self._used_while_let_go = False
             self._finish_frame_sender()
         await self._supervisor.shutdown(self.OUTPUT_CLOSE_TIMEOUT_S)
 
@@ -1573,6 +1682,7 @@ class DeviceManager(RegistryLoader[Device]):
         # address, but is not registered until it is ready (add_new_device).
         self._being_added: dict[str, _DeviceBeingAdded] = {}
         self._patterns = DevicePatterns(ledfx)
+        self._lights_let_go = False
         # The VirtualManager deactivates the devices on shutdown, after the
         # virtuals' black frame: a listener here would run first and drop it.
 
@@ -1601,6 +1711,25 @@ class DeviceManager(RegistryLoader[Device]):
             if isinstance(created, Device):
                 store_host_as_loaded(device, created)
         self._log_shared_multicast_universes()
+
+    @property
+    def lights_let_go(self) -> bool:
+        return self._lights_let_go
+
+    def let_go(self) -> None:
+        """Stop sending to every light, for something else to light them,
+        until take_back; also to one that is added meanwhile. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        self._lights_let_go = True
+        for device in self._known_devices():
+            device.let_go()
+
+    def take_back(self) -> None:
+        """Light the lights again after let_go. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        self._lights_let_go = False
+        for device in self._known_devices():
+            device.take_back()
 
     @override
     def destroy(self, id: str) -> None:
@@ -1868,6 +1997,8 @@ class DeviceManager(RegistryLoader[Device]):
         taken_ids = [known.id for known in self._known_devices()]
         device.identify(new_id(IdKind.DEVICE, taken_ids), device_type)
         self._being_added[device.id] = _DeviceBeingAdded(device, resolved_dest)
+        if self._lights_let_go:
+            device.let_go()
         try:
             # All the waiting: nothing is registered or stored before it ends.
             if hasattr(device, "async_initialize"):

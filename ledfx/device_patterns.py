@@ -53,14 +53,14 @@ class DevicePatterns:
         pattern it shows. Turns the device on. Raises NotReady when it is
         offline, and Invalid for a part past its last pixel."""
         device = self._ledfx.devices.get_or_raise(device_id)
-        if not device.is_active():
-            device.activate()
+        device.open_for_pattern()
         try:
             await _wait_until_online(device)
             # It can have been deleted meanwhile.
             device = self._ledfx.devices.get_or_raise(device_id)
             _ensure_on_device(parts, device.pixel_count)
         except LedFxError:
+            device.close_unless_pattern()
             self._ledfx.virtuals.check_and_deactivate_devices()
             raise
         shown = self._shown.get(device.id)

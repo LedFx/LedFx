@@ -497,6 +497,12 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
 
     config = TypedConfig(Config)
 
+    @property
+    @override
+    def keeps_last_frame(self) -> bool:
+        # Closing turns it off.
+        return False
+
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
         self._device_type = "LIFX"

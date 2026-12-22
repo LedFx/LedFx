@@ -72,13 +72,22 @@ class FrameSender(Generic[OutputT]):
         if dropped is not None:
             self._drop(dropped)
 
-    def finish(self) -> None:
-        """Send the frame that waits, often the black one, then end. Safe
+    def finish(self, last: WaitingFrame[OutputT] | None = None) -> None:
+        """Send the frame that waits, often the black one, then end; or last
+        in place of it: no frame handed over can come after last. Safe
         from any thread, and returns at once: the output does not close
         before that frame has been sent (start_send)."""
+        dropped = None
         with self._changed:
+            if last is not None:
+                if self._finishing:
+                    dropped = last
+                else:
+                    dropped, self._waiting = self._waiting, last
             self._finishing = True
             self._changed.notify()
+        if dropped is not None:
+            self._drop(dropped)
 
     def wait_until_sent(self, timeout: float) -> bool:
         """Wait, at most timeout seconds, until every frame handed over has

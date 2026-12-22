@@ -274,6 +274,13 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
 
     config = TypedConfig(Config)
 
+    @property
+    @override
+    def keeps_last_frame(self) -> bool:
+        # Closing sets the mode "movie", its own effects, also if it was off before:
+        # LedFx doesn't ask.
+        return False
+
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
         self._device_type = "TwinklySquares"

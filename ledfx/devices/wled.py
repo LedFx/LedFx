@@ -299,6 +299,13 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
 
     config = TypedConfig(Config)
 
+    @property
+    @override
+    def keeps_last_frame(self) -> bool:
+        # It goes back to its own effect. Also over UDP: LedFx tells it to wait 1 s
+        # (UDPRealtimeMode), whatever the timeout setting says.
+        return False
+
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
         self.sync_modes = SyncModes()
