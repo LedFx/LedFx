@@ -28,6 +28,14 @@ CONFIG = "/api/v2/config"
 SECTIONS = {"audio", "melbanks", "silence_scene"}
 # v2 chooses the audio input by its id, where v1 takes its index.
 AUDIO_SETTINGS = {*PERMITTED_KEYS["audio"], "audio_device_id"} - {"audio_device"}
+# Nothing in v2 heeds them.
+V1_PREVIEW_SETTINGS = {
+    "transmission_mode": "uncompressed",
+    "visualisation_fps": 20,
+    "visualisation_maxlen": 50,
+    "ui_brightness_boost": 0.5,
+}
+CORE_SETTINGS = set(PERMITTED_KEYS["core"]) - set(V1_PREVIEW_SETTINGS)
 MIC, MONITOR = "ALSA: mic", "ALSA: monitor"
 
 
@@ -52,7 +60,7 @@ async def test_get_answers_ledfx_own_settings(v2_client: Client) -> None:
 
     assert resp.status == 200
     body = await resp.json()
-    assert set(body) == set(PERMITTED_KEYS["core"]) | SECTIONS
+    assert set(body) == CORE_SETTINGS | SECTIONS
     assert body["port"] == 8888
     assert body["audio"]["audio_device_id"] is None
     assert set(body["audio"]) == {
@@ -358,6 +366,24 @@ async def test_patch_refuses_a_bad_change_whole(
     assert core_of(v2_client).config.model_dump() == before
 
 
+@pytest.mark.parametrize("name", V1_PREVIEW_SETTINGS)
+async def test_the_settings_of_v1s_previews_are_v1s_alone(
+    v2_client: Client, name: str
+) -> None:
+    value = V1_PREVIEW_SETTINGS[name]
+    core_of(v2_client).settings.update({name: value})  # as v1 does
+
+    read = await v2_client.get(f"{CONFIG}?key={name}")
+    changed = await v2_client.patch(CONFIG, json={name: value})
+    other = await v2_client.patch(CONFIG, json={"global_brightness": 0.5})
+
+    await expect_problem(read, 422, "validation")
+    [error] = (await expect_problem(changed, 422, "validation"))["errors"]
+    assert error["loc"] == ["body", name]
+    assert name not in (await other.json())["config"]
+    assert getattr(stored(v2_client), name) == value
+
+
 async def test_a_tempo_method_that_aubio_does_not_know(v2_client: Client) -> None:
     """A stored one stays, and is in no way of another change. Sent, it is refused
     with the ones to choose from."""
@@ -521,7 +547,7 @@ async def test_patch_is_refused_in_safe_mode(v2_client: Client) -> None:
 def test_patch_takes_exactly_the_settings_that_can_be_changed() -> None:
     fields = ConfigUpdate.model_fields
 
-    assert set(fields) == set(PERMITTED_KEYS["core"]) | SECTIONS
+    assert set(fields) == CORE_SETTINGS | SECTIONS
     settings_of = {
         "audio": AUDIO_SETTINGS,
         "melbanks": set(PERMITTED_KEYS["melbanks"]),

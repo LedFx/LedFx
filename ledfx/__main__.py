@@ -196,6 +196,14 @@ def parse_args():
     )
 
     parser.add_argument(
+        "--dump-v2-schemas",
+        dest="dump_v2_schemas",
+        metavar="PATH",
+        help="Write every settings schema of /api/v2 (as served by /api/v2/schemas) to PATH and exit",
+        default=None,
+    )
+
+    parser.add_argument(
         "--dump-asyncapi",
         dest="dump_asyncapi",
         metavar="PATH",
@@ -235,7 +243,7 @@ def parse_args():
     return parser.parse_args()
 
 
-def _dump_document(document: dict[str, object], path: str) -> None:
+def _dump_document(document: object, path: str, *, sort_keys: bool = True) -> None:
     """Write an API document as it is committed. The file is replaced in one
     step, so a failure never truncates it. newline="\n": the same bytes on
     every OS."""
@@ -245,7 +253,7 @@ def _dump_document(document: dict[str, object], path: str) -> None:
     out = Path(path)
     tmp = out.with_name(out.name + ".tmp")
     try:
-        text = json.dumps(document, indent=2, sort_keys=True)
+        text = json.dumps(document, indent=2, sort_keys=sort_keys)
         tmp.write_text(text + "\n", encoding="utf-8", newline="\n")
         tmp.replace(out)
     finally:
@@ -272,6 +280,14 @@ def main():
         from ledfx.api.v2.core.registry import build_standalone_spec
 
         _dump_document(build_standalone_spec(), args.dump_openapi)
+        return 0
+    if args.dump_v2_schemas:
+        from ledfx.api.v2.core.registry import build_standalone_schemas
+
+        # Not sorted: forms show the settings in the order of the schema.
+        _dump_document(
+            build_standalone_schemas(), args.dump_v2_schemas, sort_keys=False
+        )
         return 0
     if args.dump_asyncapi:
         from ledfx.api.v2.core.registry import build_standalone_asyncapi

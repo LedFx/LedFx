@@ -39,6 +39,7 @@ def cli_args(monkeypatch: pytest.MonkeyPatch) -> argparse.Namespace:
         open_ui=False,
         pause_all=False,
         dump_schemas=None,
+        dump_v2_schemas=None,
         dump_asyncapi=None,
         dump_openapi=None,
         loglevel=0,

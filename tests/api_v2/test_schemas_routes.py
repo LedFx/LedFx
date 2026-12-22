@@ -19,7 +19,11 @@ from ledfx.__main__ import main
 from ledfx.api.schema import SchemaEndpoint
 from ledfx.api.schemas import SchemasEndpoint, build_schemas
 from ledfx.api.schemas_kind import SchemasKindEndpoint
-from ledfx.api.v2.core.registry import build_standalone_spec, load_plugin_registries
+from ledfx.api.v2.core.registry import (
+    build_standalone_schemas,
+    build_standalone_spec,
+    load_plugin_registries,
+)
 from ledfx.api.v2.core.router import discover_routers
 from ledfx.api.v2.models.config import (
     AudioSettingsUpdate,
@@ -47,7 +51,13 @@ from ledfx.configuration.models import (
     SilenceSceneConfig,
 )
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
-from ledfx.configuration.schema import CONFIG_SECTIONS, export_schema, registered
+from ledfx.configuration.schema import (
+    CONFIG_SECTIONS,
+    V1_ONLY_SETTINGS,
+    V2_ONLY_SETTINGS,
+    export_schema,
+    registered,
+)
 from ledfx.devices import Device
 from ledfx.effects import Effect
 from ledfx.effects.scan_multi import ScanMultiAudioEffect
@@ -259,7 +269,7 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
         assert list(as_dict(sent["properties"])) == list(settings), key
 
 
-def _without_complex_segments(section: str, schema: object) -> object:
+def _without_complex_segments(section: str, schema: object) -> dict[str, object]:
     """A copy of v1's schema of a section, without the setting that only v1 has."""
     copy = as_dict(json.loads(json.dumps(schema)))
     if section == "virtuals":
@@ -273,8 +283,8 @@ def _without_complex_segments(section: str, schema: object) -> object:
 async def test_a_form_chooses_the_audio_input_as_patch_config_takes_it(
     v2_client: Client,
 ) -> None:
-    """By its id. The rest of the config's schemas is v1's, but for the texts
-    and complex_segments."""
+    """By its id. The rest of the config's schemas is v1's, but for the texts and the
+    settings that only one of them has."""
     for section, model in CONFIG_SECTIONS.items():
         [item] = [
             item
@@ -299,6 +309,51 @@ async def test_a_form_chooses_the_audio_input_as_patch_config_takes_it(
         assert by_id["anyOf"] == [{"type": "string"}, {"type": "null"}]
         del v1_audio["audio_device"]
         assert audio == v1_audio
+
+        settings = as_dict(as_dict(schema)["properties"])
+        v1_settings = as_dict(v1_schema["properties"])
+        assert set(v1_settings) - set(settings) <= set(V1_ONLY_SETTINGS)
+        assert set(settings) - set(v1_settings) <= set(V2_ONLY_SETTINGS)
+        # v2 has the silence scene in a shape of its own.
+        for name in set(settings) & set(v1_settings) - {"audio", "silence_scene"}:
+            assert settings[name] == v1_settings[name], name
+
+
+async def test_v2s_forms_leave_out_what_only_v1_heeds(v2_client: Client) -> None:
+    core = await _get_one(v2_client, "config/core")
+    preview = {
+        "transmission_mode",
+        "visualisation_fps",
+        "visualisation_maxlen",
+        "ui_brightness_boost",
+    }
+    settings = as_dict(as_dict(core["schema"])["properties"])
+    assert not preview & set(settings)
+    for names in ("advanced", "hidden", "changeable"):
+        assert not preview & set(as_list(core[names]))
+    assert "preview_max_fps" in settings
+
+
+async def test_the_dump_is_what_the_route_answers(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """In the order that forms show the settings in."""
+    dump = tmp_path / "v2-schemas.json"
+    monkeypatch.setattr(sys, "argv", ["ledfx", "--dump-v2-schemas", str(dump)])
+    assert main() == 0
+
+    dumped = json.loads(dump.read_text(encoding="utf-8"))
+    assert dumped == build_standalone_schemas()
+    assert json.dumps(dumped) == json.dumps(await _get(v2_client, SCHEMAS))
+
+
+async def test_a_config_schema_names_what_not_to_show(v2_client: Client) -> None:
+    """Nothing uses mic_rate."""
+    sections = await _get(v2_client, f"{SCHEMAS}/config")
+    hidden = {str(section["type"]): section["hidden"] for section in sections}
+    assert {type_id: names for type_id, names in hidden.items() if names} == {
+        "audio": ["mic_rate"]
+    }
 
 
 def _audio_settings(item: dict[str, object]) -> dict[str, object] | None:
@@ -870,7 +925,7 @@ async def test_changeable_names_what_patch_config_takes(v2_client: Client) -> No
         "audio",
         "melbanks",
         "silence_scene",
-    }
+    } - set(V1_ONLY_SETTINGS)
     # Virtuals have routes of their own, and nothing reads the WLED preferences.
     assert changeable["virtuals"] == changeable["wled_preferences"] == set()
     for name, item in sections.items():

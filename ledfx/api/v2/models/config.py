@@ -34,7 +34,7 @@ from ledfx.configuration.models import (
     SilenceSceneConfig,
 )
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
-from ledfx.configuration.schema import ConfigSection
+from ledfx.configuration.schema import V1_ONLY_SETTINGS, ConfigSection
 from ledfx.effects.audio import known_tempo_method
 from ledfx.left_out_secrets import SecretsToEnter, Section
 from ledfx.settings import AccessSetting
@@ -52,8 +52,9 @@ MAX_ID = 128
 # input's id in place of its index.
 _AUDIO = (
     "audio_device_id",
-    *(k for k in PERMITTED_KEYS["audio"] if k != "audio_device"),
+    *(k for k in PERMITTED_KEYS["audio"] if k not in V1_ONLY_SETTINGS),
 )
+_CORE = tuple(k for k in PERMITTED_KEYS["core"] if k not in V1_ONLY_SETTINGS)
 # scene_id and let_go of the stored silence_scene are one action in v2.
 _SILENCE_SCENE = [
     k for k in PERMITTED_KEYS["silence_scene"] if k not in ("scene_id", "let_go")
@@ -225,7 +226,7 @@ else:
     _ConfigFields = _update(
         LedFxConfig,
         "ConfigFields",
-        PERMITTED_KEYS["core"],
+        _CORE,
         limits={"host": (MinLen(1), MaxLen(255)), "port": _PORT, "port_s": _PORT},
         instead={
             "melbank_collection": Annotated[
@@ -268,7 +269,7 @@ else:
     _ConfigView = _with_only(
         LedFxConfig,
         "ConfigView",
-        PERMITTED_KEYS["core"],
+        _CORE,
         instead={"melbank_collection": list[MelbankEntry], **_SECTION_VIEWS},
     )
     _StoredFields = _with_only(
@@ -369,7 +370,7 @@ def config_view(config: LedFxConfig, keys: Collection[str] | None = None) -> Con
     return validate_stored_dict(_CONFIG, _shown(config, include))
 
 
-SETTING_NAMES = (*SECTIONS, *PERMITTED_KEYS["core"])
+SETTING_NAMES = (*SECTIONS, *_CORE)
 _CONFIG = TypeAdapter[Config](Config)
 
 

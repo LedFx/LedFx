@@ -171,7 +171,7 @@ class DeviceJson(TypedDict):
     active_virtuals: NotRequired[list[str]]
     own_virtual_id: NotRequired[str | None]
     secrets_set: NotRequired[list[str]]
-    available: NotRequired[bool]
+    available: bool
 
 
 @pytest.fixture
@@ -226,6 +226,7 @@ async def test_a_device(v2_client: Client) -> None:
         "id": DESK,
         "name": "Desk",
         "type": "dummy",
+        "available": True,
         "online": True,
         "trouble": None,
         "address": None,

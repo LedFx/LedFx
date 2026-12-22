@@ -58,13 +58,16 @@ class IntegrationUpdate(BaseModel):
     )
 
 
-class _LoadedIntegration(BaseModel):
+class IntegrationBase(BaseModel):
     """What every loaded integration has, besides its type and its config."""
 
     model_config = _CLOSED
 
     id: str
     name: str
+    available: Literal[True] = Field(
+        description="False for one that LedFx could not load (IntegrationNotLoaded)"
+    )
     active: bool = Field(description="Whether the integration is switched on")
     status: IntegrationStatus = Field(
         description="off: active is false. connecting: it goes on trying, also "
@@ -99,9 +102,7 @@ else:
     Integration = Annotated[
         object,
         Lazy(
-            partial(
-                loaded_or_not, "integration", _LoadedIntegration, IntegrationNotLoaded
-            )
+            partial(loaded_or_not, "integration", IntegrationBase, IntegrationNotLoaded)
         ),
     ]
 
@@ -119,11 +120,12 @@ def _status_of(integration: "IntegrationObject") -> IntegrationStatus:
 
 def shown_integration(integration: "IntegrationObject") -> Integration:
     config = integration.config.as_dict(mode="json")
-    return loaded_models("integration", _LoadedIntegration)[
+    return loaded_models("integration", IntegrationBase)[
         integration.type
     ].model_construct(
         id=integration.id,
         name=integration.name,
+        available=True,
         type=integration.type,
         config=shown_config("integration", integration.type, config),
         active=integration.active,
