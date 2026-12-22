@@ -75,7 +75,7 @@ exe = EXE(pyz,
           debug=False,
           bootloader_ignore_signals=False,
           strip=False,
-          upx=True,
+          upx=False,
           console=SHOW_CONSOLE,
           icon=f'{spec_root}/ledfx_assets/discord.ico')
 

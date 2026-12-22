@@ -100,7 +100,7 @@ exe = EXE(pyz,
           debug=False,
           bootloader_ignore_signals=False,
           strip=False,
-          upx=True,
+          upx=False,  # it breaks the signatures of the files it packs
           console=SHOW_CONSOLE,
           version=version_info,
           icon=f'{spec_root}\\ledfx_assets\\discord.ico')
@@ -109,8 +109,7 @@ coll = COLLECT(exe,
                a.zipfiles,
                a.datas,
                strip=False,
-               upx=True,
-               upx_exclude=[],
+               upx=False,
                name='LedFx')
 
 # ledfx.nsi gives the setup and the uninstaller the same version
