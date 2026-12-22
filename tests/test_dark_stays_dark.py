@@ -218,6 +218,20 @@ async def test_a_light_that_is_cleared_again_goes_dark_again(
     controller.stop_monitoring()
 
 
+async def test_a_light_that_is_cleared_in_the_dark_stays_cleared(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    _, _, controller = await two_dark_lights(ledfx, lamps)
+
+    ledfx.virtuals.clear_effect(STRIP)
+    await settle()
+
+    await sound(controller)
+    assert effect_on(ledfx, STRIP) is None
+    assert effect_on(ledfx, OTHER) == "rainbow"
+    controller.stop_monitoring()
+
+
 async def test_a_light_that_was_off_goes_dark_once_it_was_lit(
     ledfx: MagicMock, lamps: Callable[..., Lamp]
 ) -> None:
