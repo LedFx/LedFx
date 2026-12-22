@@ -15,26 +15,27 @@ class SceneEndpoint(RestEndpoint):
 
     async def get(self, scene_id: str) -> web.Response:
         """
-        Get a single scene by ID.
+        Get a single scene by ID or name.
 
         Args:
-            scene_id (str): The scene ID from the URL path.
+            scene_id (str): The scene's ID or name, from the URL path.
 
         Returns:
             web.Response: The response containing the scene.
         """
-        scene = self._ledfx.scenes.get(scene_id)
-        if scene is None:
+        found_id = self._ledfx.scenes.id_of_typed(scene_id)
+        if found_id is None:
             return await self.invalid_request(f"Scene {scene_id} does not exist")
 
+        scene = self._ledfx.scenes.get_or_raise(found_id)
         payload = scene_payload(
-            self._ledfx, scene, active=self._ledfx.scenes.is_active(scene_id)
+            self._ledfx, scene, active=self._ledfx.scenes.is_active(found_id)
         )
 
         response = {
             "status": "success",
             "scene": {
-                "id": scene_id,
+                "id": found_id,
                 "config": payload,
             },
         }

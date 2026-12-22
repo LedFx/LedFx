@@ -20,7 +20,7 @@ from ledfx.configuration.fields import (
     Secret,
 )
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.errors import SafeMode
+from ledfx.errors import Conflict, SafeMode
 
 # from ledfx.events import Event
 from ledfx.integrations import HOST_NOT_SHOWN, Integration, check_host_name
@@ -463,7 +463,11 @@ class MQTT(Integration):
             if wanted is None:
                 return
             # SET SCENE not_matt plz do a callable function like set_scene(scene_id)
-            scene_id = self._ledfx.scenes.id_of_typed(wanted)
+            try:
+                scene_id = self._ledfx.scenes.id_of_typed(wanted)
+            except Conflict as exc:
+                _LOGGER.warning("No scene activated: %.500s", exc.detail)
+                return
             if scene_id is None:
                 _LOGGER.warning('Scene "%.200s" does not exist', wanted)
                 return

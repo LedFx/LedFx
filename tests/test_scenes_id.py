@@ -1,22 +1,18 @@
 import json
 
 import pytest
+from typing_extensions import override
 
 from ledfx.api.scenes_id import SceneEndpoint
-from ledfx.configuration.models import Scene
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.preset_manager import PresetManager
+from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
-class _DummySceneManager:
-    def __init__(self, scenes: dict[str, Scene]) -> None:
-        self._scenes = scenes
-
-    def get(self, scene_id: str) -> Scene | None:
-        return self._scenes.get(scene_id)
-
-    def is_active(self, scene_id):
+class _DummySceneManager(SceneManager):
+    @override
+    def is_active(self, scene_id: str) -> bool:
         return scene_id == "active-scene"
 
 
@@ -48,7 +44,7 @@ class _DummyLedFx:
         )
         self.config = fake.config
         self.config_store = fake.config_store
-        self.scenes = _DummySceneManager(self.config.scenes)
+        self.scenes = _DummySceneManager(fake)
         self.effects = fake.effects = _DummyEffectRegistry()
         self.palette = fake.palette
         self.presets = PresetManager(fake)
@@ -137,20 +133,3 @@ async def test_get_scene_handles_scene_with_no_virtuals():
 
     assert data["status"] == "success"
     assert data["scene"]["config"]["virtuals"] == {}  # the model always has it
-
-
-@pytest.mark.asyncio
-async def test_get_scene_takes_the_id_as_given():
-    scene_config = {
-        "name": "Test Scene",
-        "virtuals": {},
-    }
-    ledfx = _DummyLedFx({"test-scene": scene_config})
-    endpoint = SceneEndpoint(ledfx)
-
-    # The scene's name is not its id, though its id was made from it.
-    response = await endpoint.get("Test Scene")
-    data = json.loads(response.body.decode())
-
-    assert data["status"] == "failed"
-    assert data["payload"]["reason"] == "Scene Test Scene does not exist"

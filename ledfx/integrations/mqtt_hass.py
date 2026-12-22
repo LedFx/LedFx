@@ -360,14 +360,14 @@ class MQTT_HASS(Integration):
 
     def _chosen_scene_id(self, choice: str, payload: object) -> str:
         """The id of the scene chosen in the selector: the one with that name,
-        else the choice itself, which is an id when a script sends one. A
-        script may send either as a JSON string, in quotes: payload is then
-        what stands in them."""
+        else what a script means with it: an id, or a name in another
+        spelling. A script may send it as a JSON string, in quotes: payload is
+        then what stands in them."""
         scene_id = self._ledfx.scenes.id_of_name(choice)
         if scene_id is None and isinstance(payload, str):
             choice = payload
             scene_id = self._ledfx.scenes.id_of_name(choice)
-        return choice if scene_id is None else scene_id
+        return scene_id or self._ledfx.scenes.id_of_typed(choice) or choice
 
     def _handle_connect(self, client: mqtt.Client) -> None:
         """Loop only: the client connected to the broker."""
@@ -839,6 +839,8 @@ class MQTT_HASS(Integration):
                 self._ledfx.scenes.activate(self._chosen_scene_id(text, payload))
             except SafeMode:
                 _LOGGER.debug("Scene %s not activated: safe mode", payload)
+            except Conflict as exc:
+                _LOGGER.warning("No scene activated: %.500s", exc.detail)
 
         # React to Audio-Selector
         elif virtualid == "ledfxaudio":

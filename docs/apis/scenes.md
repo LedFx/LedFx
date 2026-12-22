@@ -168,7 +168,7 @@ More than one scene can be active.
   - Error: `{"status":"failed", "payload":{"type":"error", "reason":"message"}}`
 - Status codes: `200 OK` for success and for other failures (to ensure snackbar functionality works). Pydantic validation failures on POST and PUT are `400 Bad Request` with `{"status":"failed", "payload":{"type":"error", "reason":"N invalid value(s)"}, "errors":[...]}`, where each error has pydantic's `type`, `loc`, `msg` and the rejected `input`.
 - LedFx makes a scene's ID (`scn_` and ten random characters) when it is created. It never changes, and says nothing about the name.
-- Every request that names a scene must give its ID exactly as `GET /api/scenes` returns it. A scene's name, or another spelling of its ID, finds no scene.
+- Showing, starting, stopping and renaming a scene take its ID, its name, or its name in another spelling: `movie-night` finds "Movie Night". A name that fits more than one scene is refused, and the answer names them. Replacing and deleting a scene take only the ID, exactly as `GET /api/scenes` returns it.
 
 ---
 

@@ -126,15 +126,16 @@ class ScenesEndpoint(RestEndpoint):
         if action not in ["activate", "activate_in", "deactivate", "rename"]:
             return await self.invalid_request(f'Invalid action "{action}"')
 
-        scene_id = data.get("id")
-        if not isinstance(scene_id, str):
+        sent_id = data.get("id")
+        if not isinstance(sent_id, str):
             return await self.invalid_request(
                 'Required attribute "id" was not provided'
             )
 
-        scene = self._ledfx.scenes.get(scene_id)
-        if scene is None:
-            return await self.invalid_request(f"Scene {scene_id} does not exist")
+        scene_id = self._ledfx.scenes.id_of_typed(sent_id)
+        if scene_id is None:
+            return await self.invalid_request(f"Scene {sent_id} does not exist")
+        scene = self._ledfx.scenes.get_or_raise(scene_id)
 
         if action == "activate_in":
             ms = data.get("ms")

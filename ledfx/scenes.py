@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import unicodedata
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
@@ -39,6 +40,24 @@ if TYPE_CHECKING:
     from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _is_other_letter(char: str) -> bool:
+    """Whether char is a letter, a digit or an accent beyond ASCII."""
+    return not char.isascii() and unicodedata.category(char)[0] in "LMN"
+
+
+def _spelling(text: str, *, other_letters: bool) -> str:
+    """The words of text, of the letters a to z and digits and maybe the other
+    letters: "movie-night" for "Movie Night!"."""
+    counted = [
+        char
+        if (char.isascii() and char.isalnum())
+        or (other_letters and _is_other_letter(char))
+        else " "
+        for char in text.lower()
+    ]
+    return "-".join("".join(counted).split())
 
 
 def _refused_settings(err: ValidationError) -> str:
@@ -768,18 +787,39 @@ class SceneManager:
         return None
 
     def id_of_typed(self, id_or_name: str) -> str | None:
-        """The id of the scene that a person means with its id or its name,
-        or None when there is none. An id comes first. Case and surrounding
-        spaces of a name don't matter, unless only they tell two old scenes
-        apart."""
+        """The id of the scene that a person or a script means, or None when
+        there is none. An id comes first, then the exact name, then a name in
+        another spelling, as LedFx up to 2.2.1 took it. Raises Conflict, which
+        names them, when two scenes fit."""
         if id_or_name in self._scenes:
             return id_or_name
         if is_blank(id_or_name):
             return None
-        exact = self.id_of_name(id_or_name)
-        if exact is not None:
-            return exact
-        for scene_id, scene in self._scenes.items():
-            if is_same_name(scene.name, id_or_name):
-                return scene_id
-        return None
+        fitting = [
+            scene_id
+            for scene_id, scene in self._scenes.items()
+            if scene.name == id_or_name
+        ] or self._ids_spelled_like(id_or_name)
+        if len(fitting) > 1:
+            shown = ", ".join(map(self.log_name, fitting))
+            raise Conflict(f'"{id_or_name}" fits more than one scene: {shown}')
+        return fitting[0] if fitting else None
+
+    def _ids_spelled_like(self, text: str) -> list[str]:
+        """The ids of the scenes whose name has the same letters a to z and
+        digits as text, in any case and with anything between the words: "Movie
+        Night" for "movie-night". LedFx up to 2.2.1 made a scene's id so. Text
+        with other letters has to have the name's others too: "朝 1" is not
+        "夜 1". A name without any of them fits in another case or with spaces
+        around it."""
+        other_letters = any(map(_is_other_letter, text))
+        spelling = _spelling(text, other_letters=other_letters)
+        return [
+            scene_id
+            for scene_id, scene in self._scenes.items()
+            if is_same_name(scene.name, text)
+            or (
+                spelling != ""
+                and _spelling(scene.name, other_letters=other_letters) == spelling
+            )
+        ]

@@ -6,7 +6,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene Plain does not exist\"}}"
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}, \"active\": false}}}"
   },
   {
     "request": [
@@ -18,7 +18,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene Plain does not exist\"}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"info\", \"reason\": \"Activated Plain\"}}"
   },
   {
     "request": [
@@ -30,7 +30,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene Plain does not exist\"}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"info\", \"reason\": \"Deactivated Plain\"}}"
   },
   {
     "request": [
@@ -43,7 +43,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene Plain does not exist\"}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"info\", \"reason\": \"Scene Plain will activate in 5s\"}}"
   },
   {
     "request": [
@@ -56,35 +56,35 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene Plain does not exist\"}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"info\", \"reason\": \"Renamed Plain to Renamed\"}}"
   },
   {
     "request": [
       "POST",
       "/api/scenes",
       {
-        "id": "Plain",
-        "name": "Renamed"
+        "id": "Renamed",
+        "name": "Again"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene with id 'Plain' does not exist. To create a new scene, omit the 'id' field.\"}}"
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene with id 'Renamed' does not exist. To create a new scene, omit the 'id' field.\"}}"
   },
   {
     "request": [
       "DELETE",
       "/api/scenes",
       {
-        "id": "Plain"
+        "id": "Renamed"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene Plain does not exist\"}}"
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Scene Renamed does not exist\"}}"
   },
   {
     "request": [
       "DELETE",
-      "/api/scenes/Plain",
+      "/api/scenes/Renamed",
       null
     ],
     "status": 200,
@@ -97,6 +97,6 @@
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}, \"active\": false}}}"
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Renamed\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}, \"active\": false}}}"
   }
 ]

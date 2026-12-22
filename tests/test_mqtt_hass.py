@@ -57,6 +57,7 @@ def test_scene_select_in_safe_mode_is_logged_at_debug(
 ) -> None:
     integration = _integration()
     integration._ledfx.scenes.id_of_name.return_value = None
+    integration._ledfx.scenes.id_of_typed.return_value = None
     integration._ledfx.scenes.activate.side_effect = SafeMode("read-only")
     msg = mqtt_message("ha/select/ledfxsceneselect/set", b"party")
     integration._config = SimpleNamespace(topic="ha")
@@ -181,6 +182,7 @@ def test_json_that_python_refuses_is_text(payload: bytes) -> None:
     integration, client = _playing_integration()
     scenes = integration._ledfx.scenes
     scenes.id_of_name.return_value = None
+    scenes.id_of_typed.return_value = None
     integration._handle_message(
         client, mqtt_message("ha/select/ledfxsceneselect/set", payload)
     )
