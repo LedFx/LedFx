@@ -526,22 +526,7 @@ class AudioInputSource:
             network_source = network_audio_source(preferred_name)
             if network_source:
                 kind, server_id = network_source
-                _LOGGER.warning(
-                    "%s audio device '%s' not found after device list "
-                    "change. Not falling back to default audio device.",
-                    kind,
-                    preferred_name,
-                )
-
-                self._report_problem(
-                    f"{kind.lower()}_device_not_found",
-                    (
-                        f"{kind} audio source '{server_id}' "
-                        f"is no longer available. Check your {kind} server "
-                        "or select a different audio source."
-                    ),
-                    preferred_name,
-                )
+                self._report_server_missing(kind, server_id)
                 return False
 
             _LOGGER.warning(
@@ -841,24 +826,38 @@ class AudioInputSource:
             )
         )
 
+    def _report_server_missing(self, kind: NetworkSourceKind, server_id: str) -> None:
+        """The chosen server isn't in the list: it was removed, or isn't loaded
+        yet."""
+        self._report_server(
+            kind, server_id, f"{kind.lower()}_device_not_found", "was not found"
+        )
+
     def _report_server_unavailable(
         self, kind: NetworkSourceKind, server_id: str
     ) -> None:
-        """The chosen server isn't there, or its stream didn't open. No local
-        device takes its place: LedFx tells the clients, so the user can act."""
+        """The chosen server isn't there, or its stream didn't open."""
+        self._report_server(
+            kind, server_id, f"{kind.lower()}_device_unavailable", "is not available"
+        )
+
+    def _report_server(
+        self, kind: NetworkSourceKind, server_id: str, error_type: str, trouble: str
+    ) -> None:
+        """No local device takes the server's place: LedFx tells the clients, so
+        the user can act."""
         device_name = network_device_name(kind, server_id)
         _LOGGER.warning(
-            "%s audio device '%s' is not available. "
-            "Not falling back to default audio device.",
+            "%s audio device '%s' %s. Not falling back to default audio device.",
             kind,
             device_name,
+            trouble,
         )
         self._report_problem(
-            f"{kind.lower()}_device_unavailable",
+            error_type,
             (
-                f"{kind} audio source '{server_id}' "
-                f"is not available. Check your {kind} server configuration "
-                "or select a different audio source."
+                f"{kind} audio source '{server_id}' {trouble}. Check your {kind} "
+                "server configuration or select a different audio source."
             ),
             device_name,
         )
@@ -969,23 +968,7 @@ class AudioInputSource:
         network_source = network_audio_source(saved_name)
         if network_source:
             kind, server_id = network_source
-            _LOGGER.warning(
-                "%s audio device '%s' not found in current device list "
-                "(server may be removed or not yet loaded). "
-                "Not falling back to default audio device.",
-                kind,
-                saved_name,
-            )
-
-            self._report_problem(
-                f"{kind.lower()}_device_not_found",
-                (
-                    f"{kind} audio source '{server_id}' "
-                    f"not found. Check your {kind} server configuration "
-                    "or select a different audio source."
-                ),
-                saved_name,
-            )
+            self._report_server_missing(kind, server_id)
             return
 
         # Do not discard the preferred name or persist the fallback as identity.
