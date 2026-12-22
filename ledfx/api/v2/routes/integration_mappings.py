@@ -1,6 +1,7 @@
 """v2 mappings of a DMX input: which DMX channels control which lights, and
 the DMX that it hears."""
 
+from collections.abc import Collection
 from typing import TYPE_CHECKING
 
 from ledfx.api.v2.core.binding import LedFxDep
@@ -32,21 +33,29 @@ if TYPE_CHECKING:
 router = Router(tag="integrations")
 
 
-def _check_lights(ledfx: "LedFxCore", body: MappingBody) -> None:
-    """Raises Invalid for a venue, a virtual or a pad that is not there."""
-    venues = ledfx.venues.list_venues()
-    if body.venue_id is not None and body.venue_id not in venues:
+_LIGHTS = frozenset({"venue_id", "virtual_id", "pad_index"})
+
+
+def _check_lights(
+    ledfx: "LedFxCore", body: MappingBody, changed: Collection[str] = _LIGHTS
+) -> None:
+    """Raises Invalid for a venue, a virtual or a pad that is not there, of those
+    that changed names. The others may be gone: they were stored before."""
+    has_venue = body.venue_id in ledfx.venues.list_venues()
+    if "venue_id" in changed and body.venue_id is not None and not has_venue:
         raise UnknownId("venue", body.venue_id, loc=("body", "venue_id"))
     match body:
         case (
             ColorMappingBody(virtual_id=str(virtual_id))
             | FixtureMappingBody(virtual_id=str(virtual_id))
-        ) if ledfx.virtuals.get(virtual_id) is None:
+        ) if "virtual_id" in changed and ledfx.virtuals.get(virtual_id) is None:
             raise UnknownId("virtual", virtual_id, loc=("body", "virtual_id"))
         case TriggerMappingBody(venue_id=None, pad_index=int()):
             # v1 stores one, which does nothing.
             raise Invalid("A pad needs a venue_id", loc=("body", "pad_index"))
         case TriggerMappingBody(venue_id=str(venue_id), pad_index=int(pad_index)):
+            if not has_venue:
+                raise UnknownId("venue", venue_id, loc=("body", "pad_index"))
             ledfx.venues.pad_or_raise(venue_id, pad_index)
 
 
@@ -158,8 +167,8 @@ async def update_mapping(
     changes = {
         name: value for name, value in _stored(update).items() if value != was[name]
     }
-    if changes.keys() & {"venue_id", "virtual_id", "pad_index"}:
-        _check_lights(ledfx, update)
+    if changes.keys() & _LIGHTS:
+        _check_lights(ledfx, update, changes.keys())
     if changes:
         integration.update_mapping(
             mapping_id, _without_nulls({**mapping.stored, **changes})
