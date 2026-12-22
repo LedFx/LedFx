@@ -16,7 +16,7 @@ const PANEL_LEDS = 'dev_q4r6y1bj8d';
 
 async function open(page: Page, id: string) {
 	await page.goto(`/#/light-settings/${id}`);
-	await page.getByRole('button', { name: 'Split into parts' }).click();
+	await page.getByRole('button', { name: 'Split into several lights' }).click();
 	return page.getByRole('dialog');
 }
 const nameOf = (dialog: Locator, part: number) =>

@@ -223,7 +223,7 @@ test('an effect that measures itself shows its frame rate', async ({ page }) => 
 	const settings = page.getByRole('region', { name: 'Settings' });
 	await settings.getByRole('button', { name: 'Advanced' }).click();
 	await settings.getByRole('switch', { name: 'Show the frame rate' }).click();
-	const rate = page.getByLabel('Frame rate', { exact: true });
+	const rate = page.getByLabel('Frames per second', { exact: true });
 	await expect(rate).toContainText(/LedFx draws\s*[1-9]\d* a second/);
 	await expect(rate).toContainText(/Each takes\s*\d+\.\d ms/);
 	await settings.getByRole('switch', { name: 'Show the frame rate' }).click();

@@ -46,10 +46,10 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   *choose a type* (a list you can filter) → a form from that type's schema, required settings first, the rest under *Advanced* → LedFx makes the
   device and its light → the light's page opens. The id comes from the answer. A device's settings are saved together,
   not one by one as an effect's: half an address would send to the wrong place.
-- **A light of several devices:** Lights → *New light* → pick the devices → how should they play: *in a line*, *as a picture*, or *each on its own*, as three small pictures.
-  *As a picture* goes on to the page below.
+- **A light of several devices:** Lights → *New light* → pick the devices → how should they play: *as one long strip*, *as one picture*, or *the same on each*, as three small pictures.
+  *As one picture* goes on to the page below.
 - **Where the LEDs are:** one picture, seen from the front. Each device is a block that you drag to its place. Nobody makes gaps: a place without an LED is one. A device that says its rows and columns starts in that shape.
-  *No LED here* marks a place that the wire skips, *Keep dark* an LED that isn't to shine. *Find the wiring on the LEDs* lights one LED, then a line, then one LED again, with the rest dark, and asks
+  *No LED here* marks a place that the wire skips, *Leave an LED dark* an LED that isn't to shine. *Find the order of the LEDs* lights one LED, then a line, then one LED again, with the rest dark, and asks
   each time where you see it: three answers cover all 16 wirings of a panel. *Check* lights the LED you press. *Around a screen or window* makes the four sides from their counts.
   LedFx stores segments only, so `src/lib/layout/layout.ts` finds the blocks in them again. What no wiring explains stays as it is, and can still be moved. The words segment, matrix
   rows, virtual and calibration don't appear.
@@ -57,7 +57,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   page, which says how the connection goes, what to look at when there is none, and what to do next. The texts are in `src/lib/integration-guides.ts`.
 - **A second light like one:** *Light settings* → *Duplicate* → a name → the copy opens, with the same parts, settings and effect, and off. Starting it turns off the lights on the same LEDs, and the dialog says so.
   LedFx makes the copy in one request.
-- **One strip, several effects:** *Light settings* → *Split into parts* → how many, on a picture of the light in its order, with borders to move and names → one new light for each, with the same settings and its slice of the segments, off and without an effect. A matrix is cut between rows. The original stays. LedFx has no request for this, so the UI makes them one by one and removes them again when one is refused. A light with a device that LedFx doesn't have can't be split, as LedFx takes no new light with one.
+- **One strip, several effects:** *Light settings* → *Split into several lights* → how many, on a picture of the light in its order, with borders to move and names → one new light for each, with the same settings and its slice of the segments, off and without an effect. A matrix is cut between rows. The original stays. LedFx has no request for this, so the UI makes them one by one and removes them again when one is refused. A light with a device that LedFx doesn't have can't be split, as LedFx takes no new light with one.
 - **QLC+:** what can start something is what LedFx offers (`GET …/event-types`), with its scenes and effects. `src/lib/happenings.ts` only has clearer words for the events it knows; a new one shows with LedFx's.
 - **Lighting desk:** *Add* → what it does (press a pad, give a colour, be a lamp) → which lights → press that button or move that fader on the desk, and its numbers fill in. The channel that rises most counts; of a lamp the others are the ones after it.
   Above the list: which universes come in, and one switch that gives the lights back to LedFx.
