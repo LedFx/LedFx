@@ -48,6 +48,13 @@ class Say(ClientMessage):
     type: Literal["say"]
 
 
+class ListenAndSay(ClientMessage):
+    """Opens a stream that starts at once."""
+
+    type: Literal["listen_and_say"]
+    fail: bool = False
+
+
 class Crash(ClientMessage):
     type: Literal["crash"]
 
@@ -77,6 +84,16 @@ def listen(message: Listen, connection: Connection) -> Ok:
 def listen_to_nothing(message: ListenToNothing, connection: Connection) -> Ok:
     connection.on_close(lambda: CLOSED.append(message.id))
     raise NotFound("Thing", "gone")
+
+
+@live.on()
+def listen_and_say(message: ListenAndSay, connection: Connection) -> Ok:
+    connection.on_close(lambda: None)
+    connection.send_changes(message.id, [notice("first")])
+    connection.send_newest(message.id, b"first")
+    if message.fail:
+        raise NotFound("Thing", "gone")
+    return Ok(id=message.id)
 
 
 @live.on()
@@ -508,3 +525,51 @@ async def test_a_stalled_client_does_not_hold_up_the_stop() -> None:
         await stalled(server)
         stop(core)
         await asyncio.wait_for(server.served.finished.wait(), timeout=4)
+
+
+async def test_a_handler_can_start_its_stream_at_once() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        for _ in range(2):  # also in the place of another
+            assert (await client.ask("listen_and_say", 7))["type"] == "ok"
+            assert (await client.receive())["type"] == "changes"
+            assert (await client.socket.receive(timeout=5)).data == b"first"
+
+
+async def test_a_refused_message_leaves_what_waits_for_its_id() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await stalled(server)
+        connection = server.connections[-1]
+        connection.send_changes(7, [notice("old")])
+        connection.send_newest(7, b"old")
+        await client.send("listen_and_say", 7, fail=True)
+        await until(lambda: len(connection._ordered) > 0)
+        connection.send_newest(1, b"last")
+        received = await drained(client)
+
+    assert json.loads(received[1])["type"] == "error"
+    [change] = json.loads(received[2])["changes"]
+    assert change["id"] == "old"
+    assert received[3:] == [b"old", b"last"]
+
+
+async def test_nothing_that_a_refused_message_began_is_sent() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        answer = await client.ask("listen_and_say", 7, fail=True)
+        assert answer["type"] == "error"
+        await client.expect_nothing_more()
+
+
+async def test_text_can_be_made_when_its_turn_comes() -> None:
+    words: list[str] = []
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await stalled(server)
+        connection = server.connections[-1]
+        for word in ("one", "two"):
+            words.append(word)
+            connection.send_newest(7, lambda: " ".join(words))
+        connection.send_newest(1, b"last")
+        received = await drained(client)
+
+    assert received[1:] == ["one two", b"last"]

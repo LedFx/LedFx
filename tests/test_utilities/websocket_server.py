@@ -7,10 +7,13 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from socket import SO_RCVBUF, SO_SNDBUF, SOL_SOCKET, create_server
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 from aiohttp import ClientSession, ClientWebSocketResponse, web
 
+from ledfx.api.v2.core.binding import LEDFX_KEY
+from ledfx.core import LedFxCore
 from ledfx.events import Events, LedFxShutdownEvent
 from ledfx.log_queue import LogQueue
 
@@ -60,9 +63,12 @@ class Served:
 
 
 @asynccontextmanager
-async def serve(handler: Handler) -> AsyncIterator[Served]:
-    """Serve ``handler`` at /. Like LedFx, and unlike aiohttp's TestServer,
-    the server does not cancel a handler when its client goes."""
+async def serve(
+    handler: Handler, core: SimpleNamespace | None = None
+) -> AsyncIterator[Served]:
+    """Serve ``handler`` at /, to requests that depend on core. Like LedFx, and
+    unlike aiohttp's TestServer, the server does not cancel a handler when its
+    client goes."""
     listening = create_server(("127.0.0.1", 0))
     # Each connection that it accepts gets this too.
     listening.setsockopt(SOL_SOCKET, SO_SNDBUF, SOCKET_BUFFER_BYTES)
@@ -70,6 +76,8 @@ async def serve(handler: Handler) -> AsyncIterator[Served]:
     async with ClientSession(f"http://{host}:{port}") as client:
         served = Served(handler, client)
         app = web.Application()
+        if core is not None:
+            app[LEDFX_KEY] = cast(LedFxCore, core)
         app.router.add_get("/", served.handle)
         runner = web.AppRunner(app)
         await runner.setup()

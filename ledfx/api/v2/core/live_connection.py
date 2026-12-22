@@ -74,7 +74,7 @@ class Connection:
         # The three lanes; the last two by the id they belong to.
         self._ordered: deque[str] = deque()
         self._changes: dict[int, dict[tuple[str, str | None], ResourceNotice]] = {}
-        self._newest: dict[int, bytes | str] = {}
+        self._newest: dict[int, bytes | str | Callable[[], str]] = {}
         self._work = asyncio.Event()
         # Clear while so many answers wait that LedFx reads no more messages.
         self._read_on = asyncio.Event()
@@ -114,8 +114,9 @@ class Connection:
             waiting[notice.resource, notice.id] = notice
         self._work.set()
 
-    def send_newest(self, id: int, data: bytes | str) -> None:
-        """Send data to the stream id, instead of what still waits for it."""
+    def send_newest(self, id: int, data: bytes | str | Callable[[], str]) -> None:
+        """Send data to the stream id, instead of what still waits for it. A
+        function is called for the text when its turn comes."""
         if self._end.done():
             return
         self._newest[id] = data
@@ -142,7 +143,7 @@ class Connection:
             self._end_with(WSCloseCode.OK)
             cancel_stop()
             for id in list(self._open):
-                self._close(id)
+                _call_each(self._open.pop(id))
             reader.cancel()
             writer.cancel()
             await asyncio.gather(reader, writer, return_exceptions=True)
@@ -219,23 +220,25 @@ class Connection:
         place of what id named. When it is refused, that stays as it was."""
         opened: list[Callable[[], None]] = []
         self._opened = opened
+        # Set aside: what waits for id from now on is the new message's.
+        changes, newest = self._changes.pop(id, None), self._newest.pop(id, None)
         try:
             answer = self._messages.handle(message, self)
             if opened and id not in self._open and len(self._open) >= MAX_OPEN_IDS:
                 raise Conflict(f"A connection can have {MAX_OPEN_IDS} ids open")
         except Exception:
             _call_each(opened)
+            self._changes.pop(id, None)
+            self._newest.pop(id, None)
+            if changes is not None:
+                self._changes[id] = changes
+            if newest is not None:
+                self._newest[id] = newest
             raise
-        self._close(id)
+        _call_each(self._open.pop(id, []))
         if opened:
             self._open[id] = opened
         return answer
-
-    def _close(self, id: int) -> None:
-        """End what id names, and drop what still waits to be sent for it."""
-        _call_each(self._open.pop(id, []))
-        self._changes.pop(id, None)
-        self._newest.pop(id, None)
 
     async def _write(self) -> None:
         while True:
@@ -260,7 +263,8 @@ class Connection:
             return Changes(id=id, changes=notices).as_json()
         if self._newest:
             # The stream that waits longest: one sent goes to the back.
-            return self._newest.pop(next(iter(self._newest)))
+            data = self._newest.pop(next(iter(self._newest)))
+            return data() if callable(data) else data
         return None
 
 
