@@ -31,7 +31,8 @@ Here is a list of tested ESP8266 firmware that works with LedFx:
 ## Windows Installation
 
 To get started on Windows the easiest option is to [download the latest
-release](https://download.ledfx.app).
+release](https://download.ledfx.app). Who builds it, and how it will be signed, is in our
+[Code signing policy](code-signing-policy.md).
 
 There is no installation required, the application is portable. From within the unzipped folder, navigate up into the folder containing LedFx.exe
 
