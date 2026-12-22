@@ -361,6 +361,28 @@ def test_a_light_opened_for_a_test_pattern_is_sent_nothing_else(
     assert len(sent) == 1 and (sent[0] == 7).all()
 
 
+def test_a_frame_drawn_before_a_test_pattern_does_not_go_out_with_it(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    device = lamp(ledfx)
+    strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
+    ledfx.devices.let_go()
+    device.open_for_pattern()
+    sent: list[NDArray[np.float64]] = []
+    monkeypatch.setattr(device, "flush", sent.append)
+    assemble = device.assemble_frame
+
+    def pattern_begins_behind_it() -> NDArray[np.float64] | None:
+        drawn = assemble()
+        device.show_pattern(np.full((4, 3), 7.0))
+        return drawn
+
+    monkeypatch.setattr(device, "assemble_frame", pattern_begins_behind_it)
+    device.update_pixels(strip.id, [(np.full((4, 3), 200.0), 0, 3)])
+
+    assert sent == []
+
+
 def test_what_starts_while_the_lights_are_let_go_does_not_take_them(
     ledfx: MagicMock,
 ) -> None:

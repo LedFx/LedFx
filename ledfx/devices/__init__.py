@@ -543,12 +543,15 @@ class Device(BaseRegistry, Generic[OutputT]):
                 # Read before the frame: a clear after this point may be
                 # missing from it, so it isn't counted as sent.
                 blackouts_in_frame = self._blackouts
+                # Read before the frame too: a pattern that starts after this
+                # point may be missing from it.
+                pattern_in_frame = self.shows_pattern
                 frame = self.assemble_frame()
                 if frame is None:  # deactivated by another thread meanwhile
                     return None
                 sent_frame = frame.copy() if copy_sent_frame else None
                 # A light that is let go may be open, for a test pattern alone.
-                if not self._is_let_go or self.shows_pattern:
+                if not self._is_let_go or pattern_in_frame:
                     self.flush(frame)
                 self._blackouts_sent = blackouts_in_frame
                 return sent_frame
