@@ -31,6 +31,7 @@ from ledfx.crash_reports import (
 )
 from ledfx.devices import DeviceManager
 from ledfx.devices.context import CoreSettings, DeviceContext
+from ledfx.devices.wled_reports import WledReports
 from ledfx.drawing import SWITCH_INTERVAL_S, Drawing
 from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import SENDSPIN_ONLY, SNAPCAST_SERVERS, AudioInputSource
@@ -41,6 +42,7 @@ from ledfx.events import (
     Events,
     LedFxShutdownEvent,
 )
+from ledfx.frame_times import FrameTimer
 from ledfx.http_manager import HttpServer
 from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
@@ -436,8 +438,11 @@ class LedFxCore:
         self.stop(3)
 
     def setup_visualisation_events(self) -> None:
-        """Create the sampler that turns frames into visualisation updates."""
+        """Create the sampler that turns frames into visualisation updates, and
+        what measures the frames."""
         self.preview_sampler = PreviewSampler(self)
+        self.frame_timer = FrameTimer(self.loop)
+        self.wled_reports = WledReports(self.loop)
 
     def check_for_updates_from_tray(self) -> None:
         """Check for updates because the user chose it in the tray menu.

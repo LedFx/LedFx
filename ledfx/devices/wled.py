@@ -320,6 +320,12 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         return WLED(address_text(destination))
 
     @property
+    def open_output(self) -> ConnectionlessOutput[WLEDSender] | None:
+        """What its frames go out through now. None while it is offline or
+        not in use."""
+        return self._supervisor.output
+
+    @property
     @override
     def pixel_count(self) -> int:
         return self.config.led_count()

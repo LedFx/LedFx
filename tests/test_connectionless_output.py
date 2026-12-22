@@ -184,6 +184,23 @@ def test_a_send_that_succeeds_starts_the_failing_spell_again() -> None:
     assert sender.sent == 2
 
 
+def test_a_frame_that_a_pacing_sender_may_leave_out_does_not_count_as_sent() -> None:
+    output = paced_output_with(FlakyPacingSender(), RecordedReports(), FakeClock())
+    for frame in (FRAME, FRAME, FRAME + 1, FRAME + 1, FRAME):
+        output.send(frame)
+    assert output.frames_sent == 5
+    assert output.frames_on_the_wire == 3
+
+
+def test_a_failed_send_does_not_count_as_sent() -> None:
+    sender = FlakySender()
+    output = output_with(sender, RecordedReports(), FakeClock())
+    sender.failures = [OSError(errno.ECONNREFUSED, "refused")]
+    for _ in range(3):
+        output.send(FRAME)
+    assert output.frames_on_the_wire == 2
+
+
 def paced_output_with(
     sender: FlakyPacingSender, reports: RecordedReports, clock: FakeClock
 ) -> ConnectionlessOutput[PacedOutput[FlakyPacingSender]]:

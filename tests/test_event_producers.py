@@ -125,6 +125,32 @@ def test_virtual_diag_gated_and_phy_snapshotted(monkeypatch: pytest.MonkeyPatch)
     assert received[0].phy["fps"] == 42
 
 
+def test_virtual_diag_counts_every_frame_of_a_second(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ten frames a second, each drawn in 4 ms."""
+    now = 100.0
+    monkeypatch.setattr(
+        logsec_module, "timeit", SimpleNamespace(default_timer=lambda: now)
+    )
+    monkeypatch.setattr(logsec_module.Teleplot, "send", MagicMock())
+    events, loop = make_events()
+    helper = make_logsec(events)
+    received: list[VirtualDiagEvent] = []
+    events.add_listener(received.append, Event.VIRTUAL_DIAG)
+
+    for frame in range(1, 31):
+        now = 100.0 + frame / 10
+        helper.log_sec(now)
+        now += 0.004
+        helper.try_log()
+    loop.run_ready()
+
+    # LedFx did not see the start of the first second.
+    assert [event.fps for event in received[1:]] == [10, 10]
+    assert [event.r_avg for event in received[1:]] == pytest.approx([0.004, 0.004])
+
+
 def test_noise2d_diag_skipped_without_listener(monkeypatch: pytest.MonkeyPatch):
     spy = MagicMock(wraps=noise2d_module.GeneralDiagEvent)
     monkeypatch.setattr(noise2d_module, "GeneralDiagEvent", spy)

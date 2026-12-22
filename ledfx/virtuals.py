@@ -1286,8 +1286,16 @@ class Virtual:
         effect = self._active_effect
         if effect is None:
             return None
+        began = time.perf_counter()
         effect._render()
-        return effect.get_pixels()
+        pixels = effect.get_pixels()
+        self._ledfx.frame_timer.drew(
+            self.id,
+            began,
+            target_fps=self.refresh_rate,
+            sends_frames=not self._paused and not self._config.preview_only,
+        )
+        return pixels
 
     def assemble_frame(self):
         """

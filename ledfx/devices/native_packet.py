@@ -132,6 +132,9 @@ class ConnectionlessOutput(Generic[NativeSenderT]):
         # How many frames it was given, whether they arrived or not
         # (SessionWatch).
         self.frames_sent = 0
+        # How many of them certainly went out: without those that a sender may
+        # have left out because they repeat the one before.
+        self.frames_on_the_wire = 0
         # Whether the peer was reported unreachable, and not reachable
         # since.
         self.failing = False
@@ -169,6 +172,7 @@ class ConnectionlessOutput(Generic[NativeSenderT]):
             self._forget_repeat_that_failed(frame)
             return
         if self._remember_frame_sent(frame):
+            self.frames_on_the_wire += 1
             self._every_send_failing_since = None
         if not self.failing:
             return

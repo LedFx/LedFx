@@ -110,9 +110,19 @@ class ResourceNotice(ServerMessage):
     change: ResourceChange
 
 
-class LightDiagnostics(ServerMessage):
-    """What a light says of itself. Null for what it does not say."""
+class DeviceDiagnostics(ServerMessage):
+    """A WLED that a virtual sends to. All but its device_id and sent_fps is what
+    it says of itself, and null while it has not answered or no longer does:
+    never the last known value."""
 
+    device_id: str
+    sent_fps: float | None = Field(
+        description="Frames a second that LedFx sent to it, from all virtuals."
+        " Lower than fps of the virtual for a still picture: the sync mode UDP"
+        " leaves out a frame that repeats the one before, but for a few that keep"
+        " the light listening, which don't count here. Null until it is counted"
+        " for a second, and while the device is offline."
+    )
     fps: int | None = Field(description="Frames a second that it shows")
     firmware_version: str | None
     pixel_count: int | None
@@ -122,19 +132,31 @@ class LightDiagnostics(ServerMessage):
 
 
 class VirtualDiagnostics(ServerMessage):
-    """How fast a virtual rendered in the last second."""
+    """How fast a virtual was drawn in the last second."""
 
     type: Literal["virtual_diagnostics"] = "virtual_diagnostics"
     id: StreamId
-    fps: int
-    render_ms_average: float
+    fps: float = Field(description="Frames a second that were drawn")
+    target_fps: int = Field(
+        description="Frames a second that it aims for: the lowest refresh rate of"
+        " its devices"
+    )
+    sends_frames: bool = Field(
+        description="False while it is drawn for its preview only: LedFx is paused,"
+        " or preview_only is on"
+    )
+    render_ms_average: float = Field(
+        description="What its effect took for a frame, with its blur and mirror"
+    )
     render_ms_min: float
     render_ms_max: float
-    cycle_ms: float = Field(description="The last frame, with the wait before it")
-    sleep_ms: float = Field(description="The wait before the last frame")
-    light: LightDiagnostics | None = Field(
-        description="Null when the light says nothing of itself. Only WLED does,"
-        " for a virtual that is a device's own."
+    longest_gap_ms: float = Field(
+        description="The longest time from the start of a frame to the start of"
+        " the next"
+    )
+    devices: list[DeviceDiagnostics] = Field(
+        description="Each WLED that it has a segment on. Other devices say nothing"
+        " of themselves and are not in the list."
     )
 
 

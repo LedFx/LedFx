@@ -310,6 +310,11 @@ class WLED:
 
         return wled_config
 
+    async def get_info(self) -> object:
+        """What the WLED says of itself, as it sent it. Raises ValueError if it
+        does not answer, or not with JSON."""
+        return await self._read_json("json/info", timeout=WLED_INFO_TIMEOUT_S)
+
     async def get_nodes(self):
         """
             Uses a JSON API call to pull WLED nodes from the known WLED instance
