@@ -1,11 +1,14 @@
 """What uses something that people made: what changes with it, and what keeps it
 from being deleted."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from ledfx.errors import for_people
 from ledfx.preset_manager import PresetKey
+
+# Whether an effect of this type, with these settings, uses the thing.
+UsesIt = Callable[[str, Mapping[str, object]], bool]
 
 
 @dataclass(frozen=True)
