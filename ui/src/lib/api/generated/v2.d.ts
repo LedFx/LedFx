@@ -17386,9 +17386,9 @@ export interface components {
         KeptReference: {
             /**
              * Code
-             * @description Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. became_device: pixels of a virtual that may have been a gap are on a device now. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.
+             * @description Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. became_device: pixels of a virtual that may have been a gap are on a device now. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. unreadable_hub: LedFx can't read where a device's bridge or server is. A later version can have more codes: show the reason for one you don't know.
              */
-            code: ("missing_reference" | "became_gap" | "became_device" | "gap_device" | "second_own_virtual" | "too_many_segments" | "equal_gradient") | null;
+            code: ("missing_reference" | "became_gap" | "became_device" | "gap_device" | "second_own_virtual" | "too_many_segments" | "equal_gradient" | "unreadable_hub") | null;
             /**
              * Missing
              * @description For missing_reference: the kind of the thing that isn't there.
@@ -18882,9 +18882,9 @@ export interface components {
         RemovedReference: {
             /**
              * Code
-             * @description Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. became_device: pixels of a virtual that may have been a gap are on a device now. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.
+             * @description Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. became_device: pixels of a virtual that may have been a gap are on a device now. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. unreadable_hub: LedFx can't read where a device's bridge or server is. A later version can have more codes: show the reason for one you don't know.
              */
-            code: ("missing_reference" | "became_gap" | "became_device" | "gap_device" | "second_own_virtual" | "too_many_segments" | "equal_gradient") | null;
+            code: ("missing_reference" | "became_gap" | "became_device" | "gap_device" | "second_own_virtual" | "too_many_segments" | "equal_gradient" | "unreadable_hub") | null;
             /**
              * Missing
              * @description For missing_reference: the kind of the thing that isn't there.

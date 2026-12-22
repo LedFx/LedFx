@@ -57,6 +57,11 @@ V2_ONLY_SETTINGS = (
     "let_go",
     "effect_definitions",
     "EffectDefinition",
+    # v1 shows a device with the settings that its hub has.
+    "hubs",
+    "hub_id",
+    "HubEntry",
+    "HubLogin",
 )
 # v2 has if and then in place of X_REQUIRED_WHEN (_with_conditions).
 _NOT_IN_V2 = (*BACKEND_ONLY_KEYS, X_REQUIRED_WHEN)

@@ -57,7 +57,9 @@ class RemovedReference(BaseModel):
             "second_own_virtual: another virtual is the device's own already. "
             "too_many_segments: a Govee light can't have as many. "
             "equal_gradient: another saved gradient has the same value, and "
-            "lights refer to that one. A later version can have more codes: "
+            "lights refer to that one. "
+            "unreadable_hub: LedFx can't read where a device's bridge or server is. "
+            "A later version can have more codes: "
             "show the reason for one you don't know."
         )
     )

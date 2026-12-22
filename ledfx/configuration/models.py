@@ -1,6 +1,7 @@
 """pydantic models for LedFx configuration."""
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Annotated, Literal, NamedTuple, TypeVar
 
@@ -47,6 +48,7 @@ from ledfx.configuration.fields import (
     PlaylistIdStr,
     SceneId,
     SceneIdStr,
+    Secret,
     VirtualId,
     VirtualIdStr,
     coerce,
@@ -705,11 +707,66 @@ class HoldsSecrets(LedFxModel):
     model_config = ConfigDict(hide_input_in_errors=True)
 
 
+HubType = Literal["hue", "openrgb"]
+# The settings in a device's config that are its hub's, by the type of both.
+HUB_SETTINGS: Mapping[str, frozenset[str]] = {
+    "hue": frozenset({"ip_address", "username", "clientkey"}),
+    "openrgb": frozenset({"ip_address", "port"}),
+}
+
+
+class HubLogin(HoldsSecrets):
+    """What a Hue bridge gave LedFx when its button was pressed."""
+
+    username: Annotated[str | None, Secret()] = Field(
+        None, json_schema_extra={X_OMIT_DEFAULT: True}
+    )
+    clientkey: Annotated[str | None, Secret()] = Field(
+        None, json_schema_extra={X_OMIT_DEFAULT: True}
+    )
+
+
+class HubEntry(HoldsSecrets):
+    """A bridge or a server with devices behind it (ledfx.configuration.hubs)."""
+
+    id: str
+    type: HubType
+    name: str
+    # A host as the devices' ip_address has it, which their config checks.
+    address: str
+    port: int = Field(ge=1, le=65535)
+    # Not in the entry's text, which goes to the log.
+    login: HubLogin | None = Field(None, repr=False)
+
+
 class DeviceEntry(HoldsSecrets):
     id: DeviceIdStr
     type: str
+    # The hub that has the device's address and login. None: they are in config.
+    hub_id: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
     # Not in the entry's text, which goes to the log.
     config: dict[str, object] = Field(repr=False)
+
+    @field_validator("config")
+    @classmethod
+    def _without_what_its_hub_has(
+        cls, config: dict[str, object], info: ValidationInfo
+    ) -> dict[str, object]:
+        """A device behind a hub has no address or login of its own: a file could
+        name another address there, for the login that the hub has."""
+        if info.data.get("hub_id") is None:
+            return config
+        from_hub = HUB_SETTINGS.get(info.data.get("type", ""), frozenset())
+        dropped = sorted(config.keys() & from_hub)
+        if not dropped:
+            return config
+        _LOGGER.warning(
+            "Device %r: its bridge or server has its %s, so what the device's own"
+            " config says is dropped",
+            info.data.get("id"),
+            ", ".join(dropped),
+        )
+        return {name: config[name] for name in config if name not in from_hub}
 
 
 class DevicePart(LedFxModel):
@@ -1079,6 +1136,9 @@ class LedFxConfig(HoldsSecrets):
             advanced=True,
         ),
     ] = Field(False, json_schema_extra={X_RESTART: True})
+    hubs: list[HubEntry] = Field(
+        list[HubEntry](), json_schema_extra={X_LEGACY: {"omit": True}}
+    )
     devices: list[DeviceEntry] = Field(
         list[DeviceEntry](), json_schema_extra=_legacy_type("array", [])
     )

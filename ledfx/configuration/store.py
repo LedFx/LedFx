@@ -11,10 +11,11 @@ import shutil
 import stat
 import tempfile
 import threading
-from collections.abc import AsyncIterator, Iterable, Iterator
+from collections.abc import AsyncIterator, Iterable, Iterator, Mapping
 from pathlib import Path
 
 from ledfx.configuration.half_emoji import json_dump
+from ledfx.configuration.hubs import remove_device, store_settings
 from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations import (
@@ -635,12 +636,32 @@ class ConfigStore:
 
     # ---- adding entries --------------------------------------------------
     def add_device(self, entry: DeviceEntry) -> None:
-        """Store a new device's entry, and ask for a save. The save is
+        """Store a new device's entry, which has all its settings, and ask for a
+        save. What a hub has of them goes to its hub. The save is
         debounced, so the entries one add makes are written together.
         Loop only (with no loop running, the thread that owns the store)."""
         assert_loop_thread(self._loop)
         self.data.devices.append(entry)
+        store_settings(self.data, entry, entry.config)
         self.request_save()
+
+    def store_device_settings(
+        self, device_id: str, settings: Mapping[str, object]
+    ) -> None:
+        """Store all settings of a device that has an entry, and ask for a save.
+        With another address or login it gets another hub. Nothing once the config
+        was replaced: what runs now has no say in the new one. Loop only."""
+        assert_loop_thread(self._loop)
+        entry = self.device_entry(device_id)
+        if entry is not None and not self.replaced:
+            store_settings(self.data, entry, settings)
+            self.request_save()
+
+    def remove_device(self, device_id: str) -> None:
+        """Remove a device's entry, and its hub with the last device behind it.
+        The caller asks for a save. Loop only."""
+        assert_loop_thread(self._loop)
+        remove_device(self.data, device_id)
 
     def add_virtual(self, entry: VirtualEntry) -> None:
         """Store a new virtual's entry, and ask for a save, as add_device.

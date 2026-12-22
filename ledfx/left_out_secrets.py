@@ -17,6 +17,8 @@ of a Sendspin server, which keeps its path:
 
     "sendspin_servers": {"kitchen": {"server_url": "ws://music.local/sendspin",
                                      "secrets_left_out": ["server_url"], ...}}
+
+And so does the hub that has a Hue bridge's login (ledfx.configuration.hubs).
 """
 
 import copy
@@ -27,7 +29,12 @@ from typing import Literal, NamedTuple
 from pydantic import TypeAdapter, ValidationError
 
 from ledfx.configuration.fields import secret_fields
-from ledfx.configuration.models import DeviceEntry, IntegrationEntry, LedFxConfig
+from ledfx.configuration.models import (
+    DeviceEntry,
+    HubLogin,
+    IntegrationEntry,
+    LedFxConfig,
+)
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import Device
 from ledfx.integrations import Integration
@@ -77,6 +84,11 @@ def leave_out_secrets(config: dict[str, object]) -> None:
                     if model is not None and name not in left_out
                 }
                 entry[MARK] = sorted([*left_out, *hosts])
+    for hub in _hubs(config):
+        left_out = _login_settings(hub)
+        if left_out:
+            hub["login"] = None
+            hub[MARK] = left_out
     for server in _servers(config).values():
         url = server.get("server_url")
         if isinstance(url, str) and ws_url_has_login_or_token(url):
@@ -92,8 +104,10 @@ def put_back_secrets(
 
     A stored secret only comes back to the destination it was stored for: the
     same id, type and address, and over TLS where it went over TLS. A file from
-    someone else can't make LedFx send it anywhere else."""
-    to_enter: list[SecretsToEnter] = []
+    someone else can't make LedFx send it anywhere else. A hub counts as the same
+    too when a device of the same id is behind it: a file from before the hubs has
+    only the devices' ids."""
+    to_enter = _put_back_logins(config, stored)
     for section in _SECTIONS:
         for entry in _entries(config, section):
             left_out = _take_mark(entry)
@@ -144,6 +158,79 @@ def put_back_secrets(
 
 
 _SECTIONS: tuple[PluginSection, ...] = ("devices", "integrations")
+
+
+def _put_back_logins(
+    config: dict[str, object], stored: LedFxConfig
+) -> list[SecretsToEnter]:
+    """Give the marked hubs their logins back. For a login that LedFx doesn't
+    have, each device behind the hub is named."""
+    to_enter: list[SecretsToEnter] = []
+    for hub in _hubs(config):
+        left_out = _take_mark(hub)
+        if not left_out:
+            continue
+        behind = [
+            str(device["id"])
+            for device in _entries(config, "devices")
+            if device.get("hub_id") == hub["id"]
+        ]
+        if not _login_settings(hub):
+            stored_login = _stored_login(stored, hub, behind)
+            hub["login"] = None if stored_login is None else stored_login.model_dump()
+        has = _login_settings(hub)
+        missing = tuple(name for name in left_out if name not in has)
+        if missing:
+            to_enter += [
+                SecretsToEnter("devices", device_id, str(hub["type"]), missing)
+                for device_id in behind
+            ]
+            _LOGGER.warning(
+                "The imported config has no login for the bridge at %r: pair it again.",
+                hub.get("address"),
+            )
+    return to_enter
+
+
+def _stored_login(
+    stored: LedFxConfig, hub: RawEntry, behind: list[str]
+) -> HubLogin | None:
+    """The login that LedFx has for hub, at the place where the file has it. None
+    when its devices have several there: one can't have the login of another."""
+    there = {
+        own.id: own
+        for own in stored.hubs
+        if (own.type, own.address, own.port)
+        == (hub["type"], hub.get("address"), hub.get("port"))
+    }
+    same = there.get(str(hub["id"]))
+    if same is not None:
+        return same.login
+    behind_hubs = {device.hub_id for device in stored.devices if device.id in behind}
+    owners = [own for hub_id, own in there.items() if hub_id in behind_hubs]
+    return owners[0].login if len(owners) == 1 else None
+
+
+def _hubs(config: Mapping[str, object]) -> list[RawEntry]:
+    """The hubs of config that have an id and a type."""
+    hubs = config.get("hubs")
+    if not isinstance(hubs, list):
+        return []
+    return [
+        hub
+        for hub in hubs
+        if isinstance(hub, dict)
+        and isinstance(hub.get("id"), str)
+        and isinstance(hub.get("type"), str)
+    ]
+
+
+def _login_settings(hub: RawEntry) -> list[str]:
+    """The names of what a hub's login has."""
+    login = hub.get("login")
+    if not isinstance(login, dict):
+        return []
+    return sorted(name for name in login if _is_set(login, name))
 
 
 def _servers(config: Mapping[str, object]) -> dict[str, RawEntry]:
