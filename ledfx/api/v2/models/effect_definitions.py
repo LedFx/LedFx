@@ -44,8 +44,9 @@ class _Saved(BaseModel):
 MissingPictures = Annotated[
     list[str],
     Field(
-        description="The pictures in the definition that LedFx doesn't have, such as "
-        "one that was deleted. Lights show nothing in their place"
+        description="The pictures in the definition that LedFx doesn't have now, such "
+        "as one that was deleted. Lights show nothing in their place. One that is "
+        "uploaded shows when the effect is set, or the draft sent, again"
     ),
 ]
 

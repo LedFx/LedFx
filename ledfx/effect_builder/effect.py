@@ -175,18 +175,14 @@ class BuiltEffect(AudioReactiveEffect):
         self._failure = None
         self._dark = False
         self._started_afresh_at = float("-inf")
-        # Without those that could not be read, which it tries again.
-        self._memory.pictures = {
-            src: picture
-            for src, picture in self._pictures_in_use().items()
-            if picture is not None
-        }
+        self._memory.pictures = _without_missing(self._pictures_in_use())
 
     def go_on_from(self, other: "BuiltEffect") -> None:
         """Draw on from where other is, so that nothing jumps when this one takes
         its place: its time, what its nodes remember and what it hears."""
         with other.lock:
             memory, pace = other._memory.copy(), other._pace.pace
+            memory.pictures = _without_missing(memory.pictures)
             listener, signals = other._listener.copy(), other._signals
             heard_at, hit_at = other._heard_at, dict(other._hit_at)
         with self.lock:
@@ -350,6 +346,11 @@ class BuiltEffect(AudioReactiveEffect):
         colors = np.rot90(frame, quarter_turns).reshape(-1, 3)[: len(pixels)]
         np.multiply(colors, 255, out=pixels[: len(colors)])
         pixels[len(colors) :] = 0
+
+
+def _without_missing(pictures: Pictures) -> Pictures:
+    """Without those that could not be read, so that the effect tries them again."""
+    return {src: picture for src, picture in pictures.items() if picture is not None}
 
 
 def _enlarged(frame: Floats, grid: Grid) -> Floats:

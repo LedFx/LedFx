@@ -252,6 +252,25 @@ async def test_the_saved_effect_goes_on_with_the_pictures(
     assert _next_color(_light(core)) == RED
 
 
+@pytest.mark.parametrize("change", ["move", "save"])
+async def test_a_picture_that_was_uploaded_shows_after_a_move_and_a_save(
+    core: MagicMock, assets: Path, change: str
+) -> None:
+    draft = await core.drafts.create(
+        _node("picture", image="a.png"), duration_s=60, virtual_id=BIRD
+    )
+    assert _next_color(_light(core)) == BLACK
+    _paint(assets / "a.png", "#ff0000")
+    light = _light(core, MATRIX if change == "move" else BIRD)
+    if change == "move":
+        await core.drafts.move(draft.id, MATRIX)
+    else:
+        core.drafts.save(draft.id, name="Logo")
+    async with asyncio.timeout(5):
+        while _next_color(light) != RED:
+            await asyncio.sleep(0.001)
+
+
 async def test_a_draft_takes_its_pictures_to_another_light(
     core: MagicMock, assets: Path, drawn_with: list[set[str]]
 ) -> None:
@@ -676,6 +695,51 @@ async def test_a_color_that_is_deleted(core: MagicMock) -> None:
     assert draft.description.document == _solid("#ff0000").document
     assert _next_color(_light(core)) == RED
     core.drafts.save(draft.id, name="Mine")
+    assert _next_color(_light(core)) == RED
+
+
+@pytest.mark.parametrize("shown_on", [BIRD, None])
+@pytest.mark.parametrize("is_new", [True, False])
+async def test_a_color_that_is_deleted_while_a_picture_is_read(
+    core: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    shown_on: VirtualIdStr | None,
+    is_new: bool,
+) -> None:
+    """The draft keeps it, as one that is there already does. Also in a node that
+    isn't drawn."""
+    color = core.palette.colors.create("Mine", "#ff0000")
+    description = read_description(
+        {
+            "version": 1,
+            "nodes": [
+                {"id": "a", "type": "solid", "params": {"color": color.id}},
+                {"id": "b", "type": "solid", "params": {"color": color.id}},
+            ],
+            "output": "a",
+        }
+    )
+    draft = None if is_new else await _start(core, "#00ff00", shown_on)
+    has_read = asyncio.Event()
+
+    async def load(_srcs: object) -> dict[str, None]:
+        await has_read.wait()
+        return {}
+
+    monkeypatch.setattr(core.pictures, "load", load)
+    sent = asyncio.create_task(
+        core.drafts.create(description, duration_s=60, virtual_id=shown_on)
+        if draft is None
+        else core.drafts.change(draft.id, description=description)
+    )
+    await asyncio.sleep(0)
+    core.palette.colors.delete(color.id)
+    has_read.set()
+    draft = await sent
+    colors = [node.params.color for node in draft.description.nodes]
+    assert colors == ["#ff0000", "#ff0000"]
+    if shown_on is None:
+        await core.drafts.move(draft.id, BIRD)
     assert _next_color(_light(core)) == RED
 
 

@@ -3471,7 +3471,7 @@ export interface components {
             id: string;
             /**
              * Missing Pictures
-             * @description The pictures in the definition that LedFx doesn't have, such as one that was deleted. Lights show nothing in their place
+             * @description The pictures in the definition that LedFx doesn't have now, such as one that was deleted. Lights show nothing in their place. One that is uploaded shows when the effect is set, or the draft sent, again
              */
             missing_pictures: string[];
             /** Name */
@@ -14692,7 +14692,7 @@ export interface components {
             id: string;
             /**
              * Missing Pictures
-             * @description The pictures in the definition that LedFx doesn't have, such as one that was deleted. Lights show nothing in their place
+             * @description The pictures in the definition that LedFx doesn't have now, such as one that was deleted. Lights show nothing in their place. One that is uploaded shows when the effect is set, or the draft sent, again
              */
             missing_pictures: string[];
             /** Name */
@@ -14776,7 +14776,7 @@ export interface components {
             light_lost: components["schemas"]["LightLost"] | null;
             /**
              * Missing Pictures
-             * @description The pictures in the definition that LedFx doesn't have, such as one that was deleted. Lights show nothing in their place
+             * @description The pictures in the definition that LedFx doesn't have now, such as one that was deleted. Lights show nothing in their place. One that is uploaded shows when the effect is set, or the draft sent, again
              */
             missing_pictures: string[];
             /** Name */
