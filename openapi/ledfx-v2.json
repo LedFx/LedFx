@@ -23500,17 +23500,24 @@
         "description": "A reference that names nothing, and stays.",
         "properties": {
           "code": {
-            "description": "Why. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
-            "enum": [
-              "missing_reference",
-              "became_gap",
-              "gap_device",
-              "second_own_virtual",
-              "too_many_segments",
-              "equal_gradient"
+            "anyOf": [
+              {
+                "enum": [
+                  "missing_reference",
+                  "became_gap",
+                  "gap_device",
+                  "second_own_virtual",
+                  "too_many_segments",
+                  "equal_gradient"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Code",
-            "type": "string"
+            "description": "Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
+            "title": "Code"
           },
           "missing": {
             "anyOf": [
@@ -27829,17 +27836,24 @@
         "description": "An entry, a reference or a value that is gone.",
         "properties": {
           "code": {
-            "description": "Why. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
-            "enum": [
-              "missing_reference",
-              "became_gap",
-              "gap_device",
-              "second_own_virtual",
-              "too_many_segments",
-              "equal_gradient"
+            "anyOf": [
+              {
+                "enum": [
+                  "missing_reference",
+                  "became_gap",
+                  "gap_device",
+                  "second_own_virtual",
+                  "too_many_segments",
+                  "equal_gradient"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Code",
-            "type": "string"
+            "description": "Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
+            "title": "Code"
           },
           "missing": {
             "anyOf": [

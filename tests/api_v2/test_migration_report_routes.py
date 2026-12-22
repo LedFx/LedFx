@@ -184,6 +184,69 @@ async def test_an_entry_has_the_name_its_thing_has_now(
     assert removed["thing"] == {"effect_type": None, **thing, "name": "Now"}
 
 
+# As main wrote it at e763f4cdb, for a Govee light with 300 segments and two
+# equal gradients. No release wrote one like it, but people run main.
+BEFORE_THE_CODES = """{
+    "from": 6,
+    "to": 9,
+    "created": "2026-12-22T12:38:39+11:00",
+    "backup": "config_backup_VERSION_20261222-123839.json",
+    "ids": {
+        "devices": {},
+        "virtuals": {},
+        "scenes": {},
+        "playlists": {},
+        "integrations": {},
+        "venues": {},
+        "user_presets": {}
+    },
+    "renamed": [],
+    "removed": [
+        {
+            "path": "devices.lamp.config.pixel_count",
+            "reason": "a Govee light has at most 255 segments: it had 300, and has 255 now"
+        }
+    ],
+    "kept": [
+        {
+            "path": "user_gradients.Second",
+            "reason": "It equals another saved gradient, which lights refer to now",
+            "value": "First"
+        }
+    ]
+}"""
+
+
+async def test_a_report_from_before_the_codes_is_served(
+    v2_client: Client, v2_ledfx: MagicMock
+) -> None:
+    report_file(v2_ledfx).write_text(BEFORE_THE_CODES, encoding="utf-8")
+    resp = await v2_client.get(REPORT)
+    assert resp.status == 200
+    report = await resp.json()
+    assert report["removed"] == [
+        {
+            "path": "devices.lamp.config.pixel_count",
+            "code": None,
+            "reason": "a Govee light has at most 255 segments: "
+            "it had 300, and has 255 now",
+            "missing": None,
+            "thing": None,
+        }
+    ]
+    assert report["kept"] == [
+        {
+            "path": "user_gradients.Second",
+            "code": None,
+            "reason": "It equals another saved gradient, which lights refer to now",
+            "missing": None,
+            "thing": None,
+            "value": "First",
+        }
+    ]
+    assert (await v2_client.patch(REPORT, json=SEEN)).status == 200
+
+
 async def test_a_patch_says_that_the_user_has_seen_it(
     v2_client: Client, v2_ledfx: MagicMock
 ) -> None:
