@@ -10,7 +10,7 @@ from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, Invalid, ensure_writable
-from ledfx.virtuals import EffectRejected, restarts_effect
+from ledfx.virtuals import EffectRejected, Virtual, restarts_effect
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +43,20 @@ class EffectsEndpoint(RestEndpoint):
         return (
             isinstance(effect_type, str) and effect_type in self._ledfx.effects.types()
         )
+
+    def _checked_config(
+        self, virtual: Virtual, effect_type: str, sent: dict[str, object]
+    ) -> PluginConfig:
+        """The settings a client sent for an effect. One that has the value of
+        the saved colour or gradient the virtual last used there stays linked to
+        it. Raises ValidationError."""
+        checked = self._ledfx.effects.validate_plain_config(effect_type, sent)
+        values = checked.as_dict()
+        kept = self._ledfx.palette.with_ids_kept(
+            virtual.get_effects_config(effect_type),
+            {name: values.get(name, value) for name, value in sent.items()},
+        )
+        return checked.with_values(**kept)
 
     async def get(self, virtual_id: str) -> web.Response:
         """
@@ -136,20 +150,26 @@ class EffectsEndpoint(RestEndpoint):
             if running.type == effect_type:
                 # v1-compat: check the merged settings first, for pydantic's
                 # error list; the manager is handed typed values.
-                merged = self._ledfx.effects.validate_config(
+                checked = self._ledfx.effects.validate_plain_config(
                     effect_type,
                     {**running.config.as_dict(), **effect_config},
-                )
+                ).as_dict()
+                stored = running.stored_config
                 # v1-compat: the patch holds the checked values of the keys sent.
-                checked = merged.as_dict()
                 patch = PluginConfig.model_validate(
-                    {k: checked.get(k, v) for k, v in effect_config.items()}
+                    self._ledfx.palette.with_ids_kept(
+                        stored.as_dict(),
+                        {k: checked.get(k, v) for k, v in effect_config.items()},
+                    )
                 )
                 if fallback is not None and restarts_effect(running, patch):
                     # v1-compat: a colour change with a fallback restarts the
                     # effect as a fallback; the manager's patch has no fallback.
                     virtual = virtuals.set_effect(
-                        vid, effect_type, merged, fallback=fallback
+                        vid,
+                        effect_type,
+                        stored.with_values(**patch.as_dict()),
+                        fallback=fallback,
                     )
                 else:
                     # v1-compat: any fallback is dropped when nothing restarts.
@@ -159,7 +179,7 @@ class EffectsEndpoint(RestEndpoint):
                     vid,
                     effect_type,
                     # v1-compat: check the raw settings for pydantic's error list.
-                    self._ledfx.effects.validate_config(effect_type, effect_config),
+                    self._checked_config(virtual, effect_type, effect_config),
                     fallback=fallback,
                 )
         except ValidationError as err:
@@ -226,11 +246,10 @@ class EffectsEndpoint(RestEndpoint):
                 vid,
                 effect_type,
                 self._ledfx.effects.validate_config(
-                    effect_type,
-                    virtual.get_effects_config(effect_type)
-                    if effect_config is None
-                    else effect_config,
-                ),
+                    effect_type, virtual.get_effects_config(effect_type)
+                )
+                if effect_config is None
+                else self._checked_config(virtual, effect_type, effect_config),
                 fallback=fallback,
             )
         except ValidationError as err:

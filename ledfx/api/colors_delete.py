@@ -28,7 +28,7 @@ class ColorDeleteEndpoint(RestEndpoint):
             if color_id not in entries:
                 continue
             try:
-                entries.delete(color_id)
+                entries.delete_by_name(color_id)
             except Conflict as err:
                 error_message = f"Failed to delete {entries.kind} {color_id}: {err}"
                 _LOGGER.warning(error_message)

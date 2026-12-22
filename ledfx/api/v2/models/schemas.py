@@ -1,9 +1,9 @@
 """Settings schemas: what a client needs to make a form for a plugin or for a
 section of LedFx's own config.
 
-The schemas are v1's (ledfx/configuration/schema.py exports them once for
-both). They describe the stored settings, which may hold keys no schema names;
-v2 requests refuse such keys.
+The schemas are v1's (ledfx/configuration/schema.py exports them for both), but
+for the audio input, which v2 chooses by its id. They describe the stored
+settings, which may hold keys no schema names; v2 requests refuse such keys.
 """
 
 from typing import Annotated, Literal, Required
@@ -11,7 +11,9 @@ from typing import Annotated, Literal, Required
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, with_config
 from typing_extensions import TypeAliasType, TypedDict
 
+from ledfx.api.v2.models.config import CHANGEABLE
 from ledfx.api.v2.models.plugins import PluginKind
+from ledfx.configuration.fields import secret_fields
 from ledfx.configuration.models import RESTART_FIELDS
 from ledfx.configuration.schema import (
     CONFIG_SECTIONS,
@@ -108,7 +110,7 @@ _OBJECT_SCHEMA = TypeAdapter(ObjectSchema)
 
 
 def _schema_of(model: type[BaseModel]) -> ObjectSchema:
-    return _OBJECT_SCHEMA.validate_python(export_schema(model))
+    return _OBJECT_SCHEMA.validate_python(export_schema(model, api="v2"))
 
 
 class _SettingsSchema(BaseModel):
@@ -117,6 +119,16 @@ class _SettingsSchema(BaseModel):
     json_schema: ObjectSchema = Field(
         alias="schema", description="The settings, as JSON Schema (draft 2020-12)."
     )
+
+
+_SecretSettings = Annotated[
+    list[str],
+    Field(
+        description="Settings that hold a password or token. Answers leave them "
+        "out, and name in secrets_set those that have a value. One that the schema "
+        "doesn't have is one LedFx gets from the device."
+    ),
+]
 
 
 class EffectSchema(_SettingsSchema):
@@ -159,6 +171,7 @@ class DeviceSchema(_SettingsSchema):
     kind: Literal["device"]
     type: str
     name: str
+    secret: _SecretSettings
 
     @classmethod
     def of(cls, type_id: str, device: type[Device]) -> "DeviceSchema":
@@ -166,6 +179,7 @@ class DeviceSchema(_SettingsSchema):
             kind="device",
             type=type_id,
             name=device.NAME or type_id,
+            secret=sorted(secret_fields(device.config_model())),
             schema=_schema_of(device.config_model()),
         )
 
@@ -176,6 +190,7 @@ class IntegrationSchema(_SettingsSchema):
     name: str
     description: str
     beta: bool
+    secret: _SecretSettings
 
     @classmethod
     def of(cls, type_id: str, integration: type[Integration]) -> "IntegrationSchema":
@@ -185,6 +200,7 @@ class IntegrationSchema(_SettingsSchema):
             name=integration.NAME,
             description=integration.DESCRIPTION,
             beta=integration.beta,
+            secret=sorted(secret_fields(integration.config_model())),
             schema=_schema_of(integration.config_model()),
         )
 
@@ -192,6 +208,7 @@ class IntegrationSchema(_SettingsSchema):
 class ConfigSchema(_SettingsSchema):
     kind: Literal["config"]
     type: ConfigSection
+    changeable: list[str] = Field(description="Settings that PATCH /config takes.")
     restart: list[str] = Field(
         description="Settings that need a restart of LedFx to take effect."
     )
@@ -206,6 +223,7 @@ class ConfigSchema(_SettingsSchema):
         return cls(
             kind="config",
             type=section,
+            changeable=sorted(CHANGEABLE[section]),
             restart=restart,
             schema=_schema_of(model),
         )

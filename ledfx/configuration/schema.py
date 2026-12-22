@@ -30,7 +30,9 @@ from ledfx.utils import RegistryObject, generate_title
 
 _LOGGER = logging.getLogger(__name__)
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
-# Stored settings that v1 doesn't show: its answers and schemas stay as they are.
+# v1 chooses the audio input by its index, and v2 by its id, which stays the same
+# when the input is plugged in again. Each shows only its own.
+V1_ONLY_SETTINGS = ("audio_device",)
 V2_ONLY_SETTINGS = ("audio_device_id",)
 
 ConfigSection = Literal[
@@ -113,16 +115,19 @@ def generate_schemas(models: Iterable[type[BaseModel]]) -> None:
 
 
 @cache
-def export_schema(model: type[BaseModel]) -> JsonSchemaValue:
+def export_schema(
+    model: type[BaseModel], *, api: Literal["v1", "v2"] = "v1"
+) -> JsonSchemaValue:
     """model.model_json_schema() as draft 2020-12, minus the legacy-only markers
-    and the V2_ONLY_SETTINGS.
+    and the settings that only the other api shows.
 
     Shape only: no runtime lookups, so the dump and the live response match, and
     each model is exported once. Callers must not change the result.
     Fields holding a live instance carry x-ledfx-enum-source, and the frontend
     reads their options from that instance's endpoint.
     """
-    hidden = (*BACKEND_ONLY_KEYS, *V2_ONLY_SETTINGS)
+    others = V2_ONLY_SETTINGS if api == "v1" else V1_ONLY_SETTINGS
+    hidden = (*BACKEND_ONLY_KEYS, *others)
     return {"$schema": DRAFT, **_obj(_without_keys(_generated_schema(model), hidden))}
 
 

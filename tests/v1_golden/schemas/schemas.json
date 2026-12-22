@@ -30,7 +30,7 @@
       },
       {
         "core": {
-          "schema": "106e8a10451cefc6ec84fa749442d596235d89b60684b3a08c8428cb574eb90a"
+          "schema": "7800036c9d8d2969e69b9ae857120068596a1cbb0154b774bc027183cf315ef8"
         }
       },
       {
@@ -1088,7 +1088,7 @@
           },
           {
             "real_strobe": {
-              "schema": "c89a48a773f1e71d76ce02235392f7dac47ecaca17db2f87be1157556aa523e2",
+              "schema": "c1db9c39aa029e7805b025103a5196142be71e5f1a5beffb1728afb563cb7b84",
               "id": "real_strobe",
               "name": "Strobe",
               "category": "Classic",

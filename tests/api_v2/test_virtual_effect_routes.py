@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from ledfx.api.v2.core.partial import PatchValidationError
 from ledfx.api.v2.models.plugins import checked_config, registered_variant
 from ledfx.api.v2.routes import virtual_effect
+from ledfx.color import LEDFX_COLOR_IDS, LEDFX_GRADIENT_IDS
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import EffectEntry, Segment
 from ledfx.configuration.plugin import PluginConfig
@@ -28,6 +29,7 @@ from tests.test_utilities.virtuals_core import (
 )
 
 EFFECT = f"{BIRD}/effect"
+DAWN = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
 
 
 @pytest.fixture
@@ -425,6 +427,17 @@ async def test_a_patch_leaves_a_stored_reference_to_nothing_alone(
     assert body["errors"][0]["loc"] == ["body", "config", "mask"]
 
 
+async def test_a_patch_is_checked_with_the_stored_settings(v2_client: Client) -> None:
+    virtuals = core_of(v2_client).virtuals
+    bird = virtuals.set_effect(VirtualIdStr("dj bird"), "rainbow", PluginConfig())
+    effect = bird.active_effect
+    # No config can store a number here, so only this check can meet it.
+    effect._stored_config = effect.config.model_copy(update={"background_color": 5})
+    resp = await v2_client.patch(f"{BIRD}/effect", json={"config": {"brightness": 0.5}})
+    body = await expect_problem(resp, 409, "conflict")
+    assert "background_color" in body["detail"]
+
+
 async def test_put_takes_a_setting_naming_a_live_virtual(v2_client: Client) -> None:
     resp = await v2_client.put(
         f"{V}/matrix/effect", json={"type": "blender", "config": {"mask": "dj bird"}}
@@ -432,3 +445,43 @@ async def test_put_takes_a_setting_naming_a_live_virtual(v2_client: Client) -> N
     assert resp.status == 200, await resp.text()
     body = await resp.json()
     assert body["config"]["mask"] == "dj bird"
+
+
+async def test_a_setting_can_be_the_id_of_a_saved_gradient(v2_client: Client) -> None:
+    """The answer holds the id, so a client knows what the light follows."""
+    core = core_of(v2_client)
+    dawn = core.palette.gradients.create("Dawn", DAWN)
+    body = await _put(v2_client, {"type": "gradient", "config": {"gradient": dawn.id}})
+    assert body["config"]["gradient"] == dawn.id
+    # Another setting is changed, and the id stays.
+    resp = await v2_client.patch(EFFECT, json={"config": {"brightness": 0.5}})
+    assert (await resp.json())["config"]["gradient"] == dawn.id
+    virtual = core.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    assert virtual.active_effect.config.gradient == DAWN
+
+
+async def test_a_built_in_gradients_name_is_answered_as_its_id(
+    v2_client: Client,
+) -> None:
+    config = {"gradient": "Dancefloor"}
+    body = await _put(v2_client, {"type": "gradient", "config": config})
+    assert body["config"]["gradient"] == LEDFX_GRADIENT_IDS["Dancefloor"]
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [
+        ("gradient", "grd_zzzzzzzzzz"),  # no such entry
+        ("gradient", LEDFX_COLOR_IDS["red"]),  # a colour
+        ("background_color", "col_zzzzzzzzzz"),
+        ("background_color", LEDFX_GRADIENT_IDS["Dancefloor"]),
+    ],
+)
+async def test_an_id_that_fits_no_entry_is_refused(
+    v2_client: Client, setting: str, value: str
+) -> None:
+    resp = await v2_client.put(
+        EFFECT, json={"type": "gradient", "config": {setting: value}}
+    )
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "config", setting]

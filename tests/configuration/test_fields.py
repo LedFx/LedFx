@@ -212,12 +212,17 @@ def test_a_stored_out_of_range_list_colour_is_dropped_with_a_record() -> None:
     dropped: list[str] = []
     config = lenient_validate(
         LedFxConfig,
-        {"user_colors": {"ok": "#010203", "wide": [1, 2, 300]}},
+        {
+            "user_colors": {
+                "ok": {"name": "Ok", "value": "#010203"},
+                "wide": {"name": "Wide", "value": [1, 2, 300]},
+            }
+        },
         "",
         lambda path, _value, _errors: dropped.append(path),
     )
     assert config is not None
-    assert config.user_colors == {"ok": "#010203"}
+    assert list(config.user_colors) == ["ok"]
     assert dropped == ["user_colors.wide"]
     with pytest.raises(ValidationError, match="channels must be integers"):
         Sample.model_validate({"color": [1, 2, 300]})

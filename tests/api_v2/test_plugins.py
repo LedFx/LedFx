@@ -12,7 +12,6 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from ledfx.api.v2.models.plugins import (
     MAX_TEXT,
-    UI_ONLY_KEYS,
     EffectConfigBody,
     PluginKind,
     UnknownPlugin,
@@ -70,14 +69,13 @@ def test_variant_is_strict_closed_and_complete(kind: PluginKind, type_id: str) -
     variant = plugin_variant(kind, type_id, model)
     assert variant is variants(kind)[type_id]
     assert variant.__name__ == f"{PREFIX[kind]}Config_{type_id}"
-    ui_keys = set(UI_ONLY_KEYS) if kind == "effect" else set()
     # A setting that LedFx finds out itself is no setting in v2, but a secret is.
     found_out = {
         name
         for name in model.model_fields
         if name not in model.model_json_schema()["properties"]
     } - secret_fields(model)
-    assert set(variant.model_fields) == (set(model.model_fields) | ui_keys) - found_out
+    assert set(variant.model_fields) == set(model.model_fields) - found_out
 
     defaults = {
         name: value
@@ -95,16 +93,6 @@ def test_variant_is_strict_closed_and_complete(kind: PluginKind, type_id: str) -
         with pytest.raises(ValidationError) as text:
             variant.model_validate_json(json.dumps({**defaults, floats[0]: "0.5"}))
         assert text.value.errors()[0]["loc"] == (floats[0],)
-
-
-def test_ui_only_keys_are_accepted_on_effects() -> None:
-    rainbow = variants("effect")["rainbow"]
-    config = rainbow.model_validate_json('{"gradient_name": "Rainbow"}', strict=True)
-    assert config.model_dump()["gradient_name"] == "Rainbow"
-    assert (
-        "gradient_name"
-        not in variants("device")[next(iter(variants("device")))].model_fields
-    )
 
 
 def test_type_coercions_are_dropped_and_checks_kept() -> None:

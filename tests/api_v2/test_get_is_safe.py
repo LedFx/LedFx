@@ -26,6 +26,7 @@ from ledfx.api.v2.core.binding import LEDFX_KEY
 from ledfx.api.v2.core.jobs import JOBS_KEY
 from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.api.v2.core.router import RouteSpec, discover_routers
+from ledfx.color import LEDFX_COLOR_IDS, LEDFX_GRADIENT_IDS
 from ledfx.configuration.models import (
     DeviceEntry,
     IntegrationEntry,
@@ -59,6 +60,9 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "server_id": "kitchen",
     "venue_id": "stage",
     "integration_id": "broker",
+    # Built in, so they need no seeding.
+    "color_id": LEDFX_COLOR_IDS["red"],
+    "gradient_id": LEDFX_GRADIENT_IDS["Rainbow"],
 }
 # Routes that only one type of integration has, and the id of one.
 _INTEGRATION_WITH: dict[str, str] = {

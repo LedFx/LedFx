@@ -1,6 +1,6 @@
 """v2 config: LedFx's own settings, and the config as a whole."""
 
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 from pydantic import Field, ValidationError
 
@@ -20,10 +20,52 @@ from ledfx.api.v2.models.config import (
     StoredSettings,
     config_view,
 )
-from ledfx.errors import ensure_writable
+from ledfx.audio_inputs import AudioInput
+from ledfx.configuration.jsonshape import as_dict
+from ledfx.configuration.models import LedFxConfig
+from ledfx.errors import Invalid, ensure_writable
 from ledfx.settings import ConfigNotLoaded, ConfigNotWritten
 
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
+
 router = Router(tag="config")
+
+
+def _stored(ledfx: "LedFxCore") -> LedFxConfig:
+    """The stored settings, with the id of the chosen audio input. A config from
+    before the ids has only its name."""
+    config = ledfx.settings.stored
+    chosen = {"audio_device_id": ledfx.audio_service.chosen_input_id()}
+    return config.model_copy(update={"audio": config.audio.model_copy(update=chosen)})
+
+
+def _with_input_index(
+    changes: dict[str, object], input_id: str | None, ledfx: "LedFxCore"
+) -> tuple[dict[str, object], AudioInput | None]:
+    """changes with the index of the audio input in place of its id, as
+    Settings.update takes it, and the input found, whose name and id it stores:
+    the list can change before it reads the index again."""
+    audio = {**as_dict(changes["audio"])}
+    del audio["audio_device_id"]
+    found: AudioInput | None = None
+    if input_id is None:
+        audio["audio_device"] = None
+    else:
+        try:
+            audio_input = ledfx.audio_service.input_by_id(
+                input_id, loc=("body", "audio", "audio_device_id")
+            )
+        except Invalid:
+            if input_id != ledfx.audio_service.chosen_input_id():
+                raise
+            # It is unplugged, and stays chosen.
+        else:
+            # Also when it is chosen already: LedFx then tries again to open an
+            # input that failed.
+            audio["audio_device"] = audio_input.index
+            found = audio_input
+    return {**changes, "audio": audio}, found
 
 
 @router.get("/config")
@@ -39,7 +81,7 @@ async def get_config(
     audio section. The settings are as they are stored. Devices, virtuals,
     scenes and the like have routes of their own.
     """
-    return config_view(ledfx.settings.stored, key)
+    return config_view(_stored(ledfx), key)
 
 
 @router.patch("/config")
@@ -48,28 +90,30 @@ async def update_config(body: Partial[ConfigUpdate], ledfx: LedFxDep) -> ConfigU
 
     Only the settings sent change; a section (audio, melbanks, silence_scene)
     keeps the ones that are not sent, and an array replaces the stored one.
-    All or nothing: a 4xx means nothing changed. An audio_device that does not
-    exist is a 422.
+    All or nothing: a 4xx means nothing changed. audio_device_id takes an id of
+    GET /audio/devices, or null for the default input. An unknown one is a 422;
+    the one that is chosen already can be sent while the input is unplugged.
+    Sending it again also tries again to open an input that failed.
 
     LedFx never restarts by itself: restart_required says when a changed
     setting waits for a restart.
     """
     ensure_writable(ledfx)  # safe mode answers before a 422
-    update = body.apply(StoredSettings.of(ledfx.settings.stored), view=StoredSettings)
-    if ("audio", "audio_device") in body.changed and (
-        (audio_device := update.audio.audio_device) is not None
-    ):
-        ledfx.audio_service.ensure_input_device(
-            audio_device, loc=("body", "audio", "audio_device")
+    update = body.apply(StoredSettings.of(_stored(ledfx)), view=StoredSettings)
+    changes = body.data
+    audio_input = None
+    if ("audio", "audio_device_id") in body.changed:
+        changes, audio_input = _with_input_index(
+            changes, update.audio.audio_device_id, ledfx
         )
     try:
-        ledfx.settings.update(body.data)
+        ledfx.settings.update(changes, audio_input=audio_input)
     except ValidationError as error:
         # A rule about several values, such as the two ends of a melbank. The
         # models of the body check each value on its own.
         raise validation_problem(validation_errors(error, ("body",))) from error
     return ConfigUpdated(
-        config=config_view(ledfx.settings.stored),
+        config=config_view(_stored(ledfx)),
         restart_required=ledfx.settings.restart_required,
     )
 

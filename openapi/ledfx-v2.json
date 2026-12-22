@@ -3,7 +3,7 @@
     "schemas": {
       "ApplyConfig": {
         "additionalProperties": false,
-        "description": "POST /virtuals/apply-config: write these settings into every running\neffect that has them (default: on all virtuals). flip and mirror are\nexplicit booleans: v2 has no \"toggle\".",
+        "description": "POST /virtuals/apply-config: write these settings into every running\neffect that has them (default: on all virtuals). gradient is a gradient,\nor the id or name of a saved or built-in one; background_color a colour or\nthe id of one. flip and mirror are explicit booleans: v2 has no\n\"toggle\".",
         "properties": {
           "background_brightness": {
             "anyOf": [
@@ -374,17 +374,18 @@
       },
       "AudioSettings": {
         "properties": {
-          "audio_device": {
+          "audio_device_id": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
             "default": null,
-            "title": "Audio Device",
+            "description": "The id of an audio input in GET /audio/devices, or null for the default one",
+            "title": "Audio Device Id",
             "x-ledfx-enum-source": "audio_devices"
           },
           "audio_device_name": {
@@ -531,19 +532,19 @@
       "AudioSettingsUpdate": {
         "additionalProperties": false,
         "properties": {
-          "audio_device": {
+          "audio_device_id": {
             "anyOf": [
               {
-                "maximum": 100000,
-                "minimum": 0,
-                "type": "integer"
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The index of an audio input device, or null for the default one",
-            "title": "Audio Device",
+            "description": "The id of an audio input in GET /audio/devices, or null for the default one",
+            "title": "Audio Device Id",
             "x-ledfx-enum-source": "audio_devices"
           },
           "beat_advance_ms": {
@@ -663,7 +664,7 @@
           }
         },
         "required": [
-          "audio_device"
+          "audio_device_id"
         ],
         "title": "AudioSettingsUpdate",
         "type": "object"
@@ -671,19 +672,19 @@
       "AudioSettingsUpdatePartial": {
         "additionalProperties": false,
         "properties": {
-          "audio_device": {
+          "audio_device_id": {
             "anyOf": [
               {
-                "maximum": 100000,
-                "minimum": 0,
-                "type": "integer"
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The index of an audio input device, or null for the default one",
-            "title": "Audio Device",
+            "description": "The id of an audio input in GET /audio/devices, or null for the default one",
+            "title": "Audio Device Id",
             "x-ledfx-enum-source": "audio_devices"
           },
           "beat_advance_ms": {
@@ -924,6 +925,105 @@
         "title": "ClearEffects",
         "type": "object"
       },
+      "Color": {
+        "description": "A colour, as hex.",
+        "properties": {
+          "builtin": {
+            "description": "Whether it comes with LedFx: it can't change.",
+            "title": "Builtin",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "What the settings of an effect refer to.",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "value",
+          "builtin"
+        ],
+        "title": "Color",
+        "type": "object"
+      },
+      "ColorCreate": {
+        "additionalProperties": false,
+        "description": "POST /colors.",
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "ColorCreate",
+        "type": "object"
+      },
+      "ColorUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /colors/{color_id} (as Partial[ColorUpdate]): any of these.",
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "ColorUpdate",
+        "type": "object"
+      },
+      "ColorUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /colors/{color_id} (as Partial[ColorUpdate]): any of these.",
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "title": "ColorUpdate",
+        "type": "object"
+      },
       "Config": {
         "properties": {
           "allow_null_origin": {
@@ -1112,6 +1212,14 @@
       },
       "ConfigSchema": {
         "properties": {
+          "changeable": {
+            "description": "Settings that PATCH /config takes.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Changeable",
+            "type": "array"
+          },
           "kind": {
             "const": "config",
             "title": "Kind",
@@ -1146,6 +1254,7 @@
           "schema",
           "kind",
           "type",
+          "changeable",
           "restart"
         ],
         "title": "ConfigSchema",
@@ -6413,6 +6522,14 @@
             "$ref": "#/components/schemas/ObjectSchema",
             "description": "The settings, as JSON Schema (draft 2020-12)."
           },
+          "secret": {
+            "description": "Settings that hold a password or token. Answers leave them out, and name in secrets_set those that have a value. One that the schema doesn't have is one LedFx gets from the device.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Secret",
+            "type": "array"
+          },
           "type": {
             "title": "Type",
             "type": "string"
@@ -6422,7 +6539,8 @@
           "schema",
           "kind",
           "type",
-          "name"
+          "name",
+          "secret"
         ],
         "title": "DeviceSchema",
         "type": "object"
@@ -8712,19 +8830,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -8845,19 +8950,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -8998,19 +9090,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -9166,19 +9245,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -9345,19 +9411,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -9533,19 +9586,6 @@
             "title": "Foreground Stretch",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "invert_mask": {
             "default": false,
             "description": "Switch Foreground and Background",
@@ -9657,19 +9697,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -9795,19 +9822,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -9945,19 +9959,6 @@
             "description": "flip the image vertically",
             "title": "Flip Vertical",
             "type": "boolean"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "height": {
             "default": 128,
@@ -10118,19 +10119,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -10298,19 +10286,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -10487,19 +10462,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -10804,19 +10766,6 @@
             "title": "Flip",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": true,
             "description": "Mirror the effect",
@@ -10914,19 +10863,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -11056,19 +10992,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_repeat": {
             "default": 6,
@@ -11238,19 +11161,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -11442,19 +11352,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -11592,19 +11489,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -11739,19 +11623,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -11895,19 +11766,6 @@
             "description": "flip the image vertically",
             "title": "Flip Vertical",
             "type": "boolean"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "high_band": {
             "default": "#0000FF",
@@ -12062,19 +11920,6 @@
             "title": "Flip Vertical",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -12209,19 +12054,6 @@
             ],
             "title": "Frequency Range",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "health_check_interval": {
             "default": 5,
@@ -12373,19 +12205,6 @@
             "title": "Gif Fps",
             "type": "integer"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "image_location": {
             "default": "",
             "description": "Load GIF from URL/local file",
@@ -12498,19 +12317,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -12636,19 +12442,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -12805,19 +12598,6 @@
             "title": "Flip",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -12966,19 +12746,6 @@
             ],
             "title": "Frequency Range",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "image_source": {
             "default": "",
@@ -13164,19 +12931,6 @@
             "title": "Force Fit",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "half_beat": {
             "default": false,
             "description": "half the beat input impulse, slow things down",
@@ -13353,19 +13107,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -13496,19 +13237,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -13615,19 +13343,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -13751,19 +13466,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -13895,19 +13597,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -14088,19 +13777,6 @@
             "title": "Flip",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -14218,19 +13894,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -14369,19 +14032,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -14608,19 +14258,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -14878,19 +14515,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -15004,19 +14628,6 @@
             "description": "Flip the effect",
             "title": "Flip",
             "type": "boolean"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "mirror": {
             "default": false,
@@ -15178,19 +14789,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -15371,19 +14969,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -15547,19 +15132,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -15717,19 +15289,6 @@
             "title": "Frequency Range",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -15872,19 +15431,6 @@
             "description": "Flip the effect",
             "title": "Flip",
             "type": "boolean"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "high_color": {
             "default": "blue",
@@ -16029,19 +15575,6 @@
             "title": "Frequency",
             "type": "number"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -16116,19 +15649,6 @@
             "description": "Flip the effect",
             "title": "Flip",
             "type": "boolean"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "hit_color": {
             "default": "#FFFFFF",
@@ -16276,24 +15796,11 @@
             "type": "boolean"
           },
           "gradient": {
-            "default": "Dancefloor",
+            "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 0, 178) 50%, rgb(0, 0, 255) 100%)",
             "description": "Color scheme for bass strobe to cycle through",
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -16479,19 +15986,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -16679,19 +16173,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -16911,19 +16392,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -17087,19 +16555,6 @@
             "title": "Flip",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": true,
             "description": "Mirror the effect",
@@ -17212,19 +16667,6 @@
             "title": "Flip",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": true,
             "description": "Mirror the effect",
@@ -17314,19 +16756,6 @@
             "description": "Flip the effect",
             "title": "Flip",
             "type": "boolean"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "mirror": {
             "default": false,
@@ -17460,19 +16889,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -17677,19 +17093,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -17814,19 +17217,6 @@
             "title": "Flip",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "mirror": {
             "default": false,
             "description": "Mirror the effect",
@@ -17930,19 +17320,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -18090,19 +17467,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -18294,19 +17658,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -18565,19 +17916,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -18724,19 +18062,6 @@
             "title": "Flip",
             "type": "boolean"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "max_volume": {
             "default": 0.8,
             "description": "Cut off limit for max volume warning",
@@ -18848,19 +18173,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -19060,19 +18372,6 @@
             "title": "Gradient",
             "type": "string"
           },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
-          },
           "gradient_roll": {
             "default": 0,
             "description": "Amount to shift the gradient",
@@ -19193,19 +18492,6 @@
             "format": "gradient",
             "title": "Gradient",
             "type": "string"
-          },
-          "gradient_name": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient Name"
           },
           "gradient_roll": {
             "default": 0,
@@ -21460,6 +20746,105 @@
         "title": "FoundWLED",
         "type": "object"
       },
+      "Gradient": {
+        "description": "A gradient, as CSS.",
+        "properties": {
+          "builtin": {
+            "description": "Whether it comes with LedFx: it can't change.",
+            "title": "Builtin",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "What the settings of an effect refer to.",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "value",
+          "builtin"
+        ],
+        "title": "Gradient",
+        "type": "object"
+      },
+      "GradientCreate": {
+        "additionalProperties": false,
+        "description": "POST /gradients.",
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "GradientCreate",
+        "type": "object"
+      },
+      "GradientUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /gradients/{gradient_id} (as Partial[GradientUpdate]): any of\nthese.",
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "GradientUpdate",
+        "type": "object"
+      },
+      "GradientUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /gradients/{gradient_id} (as Partial[GradientUpdate]): any of\nthese.",
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "title": "GradientUpdate",
+        "type": "object"
+      },
       "Highlight": {
         "additionalProperties": false,
         "description": "Light a device's pixels start..end (inclusive) on a calibrating virtual.",
@@ -22101,6 +21486,14 @@
             "$ref": "#/components/schemas/ObjectSchema",
             "description": "The settings, as JSON Schema (draft 2020-12)."
           },
+          "secret": {
+            "description": "Settings that hold a password or token. Answers leave them out, and name in secrets_set those that have a value. One that the schema doesn't have is one LedFx gets from the device.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Secret",
+            "type": "array"
+          },
           "type": {
             "title": "Type",
             "type": "string"
@@ -22112,7 +21505,8 @@
           "type",
           "name",
           "description",
-          "beta"
+          "beta",
+          "secret"
         ],
         "title": "IntegrationSchema",
         "type": "object"
@@ -26651,12 +26045,22 @@
             "description": "Why LedFx is in safe mode, or null when it is not",
             "title": "Config Error"
           },
+          "container": {
+            "description": "Whether LedFx runs in Docker, Podman or Kubernetes",
+            "title": "Container",
+            "type": "boolean"
+          },
           "dev_mode": {
             "title": "Dev Mode",
             "type": "boolean"
           },
           "features": {
             "$ref": "#/components/schemas/Features"
+          },
+          "frozen": {
+            "description": "Whether this is the app, with a Python of its own",
+            "title": "Frozen",
+            "type": "boolean"
           },
           "github_sha": {
             "anyOf": [
@@ -26691,6 +26095,15 @@
             "title": "Paused",
             "type": "boolean"
           },
+          "platform": {
+            "description": "The operating system, its version and the processor's kind, such as Windows-11-10.0.26100-SP0",
+            "title": "Platform",
+            "type": "string"
+          },
+          "python_version": {
+            "title": "Python Version",
+            "type": "string"
+          },
           "restart_required": {
             "description": "Whether a changed setting waits for a restart",
             "title": "Restart Required",
@@ -26724,6 +26137,10 @@
           "github_sha",
           "is_release",
           "dev_mode",
+          "python_version",
+          "platform",
+          "frozen",
+          "container",
           "url",
           "hosts",
           "config_error",
@@ -28851,6 +28268,433 @@
         ]
       }
     },
+    "/api/v2/colors": {
+      "get": {
+        "operationId": "list_colors",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Color"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the colors: the built-in ones first, then the user's own.",
+        "tags": [
+          "palette"
+        ]
+      },
+      "post": {
+        "description": "A name that another color has, a built-in one too, ignoring case and\nsurrounding spaces, is a 409.",
+        "operationId": "create_color",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ColorCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Color"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Save a color.",
+        "tags": [
+          "palette"
+        ]
+      }
+    },
+    "/api/v2/colors/{color_id}": {
+      "delete": {
+        "description": "409 while a light, a scene or a preset uses it, and for a built-in one.",
+        "operationId": "delete_color",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "color_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "colors"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete a saved color.",
+        "tags": [
+          "palette"
+        ]
+      },
+      "get": {
+        "operationId": "get_color",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "color_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "colors"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Color"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get a color.",
+        "tags": [
+          "palette"
+        ]
+      },
+      "patch": {
+        "description": "A new value shows at once on every light that uses the color. A new name\nanother color has, ignoring case and surrounding spaces, is a 409. So is a\nchange of a built-in color.",
+        "operationId": "update_color",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "color_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "colors"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ColorUpdatePartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Color"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change the name or the value of a saved color.",
+        "tags": [
+          "palette"
+        ]
+      }
+    },
     "/api/v2/config": {
       "get": {
         "description": "With key, which can be repeated, only those settings: key=audio is the\naudio section. The settings are as they are stored. Devices, virtuals,\nscenes and the like have routes of their own.",
@@ -28957,7 +28801,7 @@
         ]
       },
       "patch": {
-        "description": "Only the settings sent change; a section (audio, melbanks, silence_scene)\nkeeps the ones that are not sent, and an array replaces the stored one.\nAll or nothing: a 4xx means nothing changed. An audio_device that does not\nexist is a 422.\n\nLedFx never restarts by itself: restart_required says when a changed\nsetting waits for a restart.",
+        "description": "Only the settings sent change; a section (audio, melbanks, silence_scene)\nkeeps the ones that are not sent, and an array replaces the stored one.\nAll or nothing: a 4xx means nothing changed. audio_device_id takes an id of\nGET /audio/devices, or null for the default input. An unknown one is a 422;\nthe one that is chosen already can be sent while the input is unplugged.\nSending it again also tries again to open an input that failed.\n\nLedFx never restarts by itself: restart_required says when a changed\nsetting waits for a restart.",
         "operationId": "update_config",
         "requestBody": {
           "content": {
@@ -31225,6 +31069,433 @@
         "summary": "Rename a preset. Its id stays the same.",
         "tags": [
           "presets"
+        ]
+      }
+    },
+    "/api/v2/gradients": {
+      "get": {
+        "operationId": "list_gradients",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Gradient"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the gradients: the built-in ones first, then the user's own.",
+        "tags": [
+          "palette"
+        ]
+      },
+      "post": {
+        "description": "A name that another gradient has, a built-in one too, ignoring case and\nsurrounding spaces, is a 409.",
+        "operationId": "create_gradient",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradientCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Gradient"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Save a gradient.",
+        "tags": [
+          "palette"
+        ]
+      }
+    },
+    "/api/v2/gradients/{gradient_id}": {
+      "delete": {
+        "description": "409 while a light, a scene or a preset uses it, and for a built-in one.",
+        "operationId": "delete_gradient",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gradient_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "gradients"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete a saved gradient.",
+        "tags": [
+          "palette"
+        ]
+      },
+      "get": {
+        "operationId": "get_gradient",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gradient_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "gradients"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Gradient"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get a gradient.",
+        "tags": [
+          "palette"
+        ]
+      },
+      "patch": {
+        "description": "A new value shows at once on every light that uses the gradient. A new name\nanother gradient has, ignoring case and surrounding spaces, is a 409. So is a\nchange of a built-in gradient.",
+        "operationId": "update_gradient",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gradient_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "gradients"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradientUpdatePartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Gradient"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change the name or the value of a saved gradient.",
+        "tags": [
+          "palette"
         ]
       }
     },
@@ -41283,6 +41554,9 @@
     },
     {
       "name": "now-playing"
+    },
+    {
+      "name": "palette"
     },
     {
       "name": "presets"

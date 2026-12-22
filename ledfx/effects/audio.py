@@ -619,7 +619,7 @@ class AudioInputSource:
         # PortAudio's devices come first. Without any there is no loopback or
         # system default to prefer, so the first valid (web audio or Sendspin)
         # device below is the default.
-        device_list = AudioInputSource.query_devices()
+        device_list = AudioInputSource.query_devices(portaudio)
         default_output_device_idx = portaudio.default_output
         default_input_device_idx = portaudio.default_input
         if len(device_list) == 0 or default_output_device_idx == -1:
@@ -648,7 +648,8 @@ class AudioInputSource:
                     return device_index
 
         # The default input device index is not always valid (i.e no default input devices)
-        valid_device_indexes = AudioInputSource.valid_device_indexes()
+        # From the same list: the default indexes are into it.
+        valid_device_indexes = tuple(AudioInputSource.input_devices(portaudio))
         if len(valid_device_indexes) == 0:
             _LOGGER.warning(
                 "No valid audio input devices found. Unable to use audio reactive effects."
@@ -674,10 +675,13 @@ class AudioInputSource:
                     return first_valid_idx
 
     @staticmethod
-    def query_hostapis():
+    def query_hostapis(portaudio: PortAudioDevices | None = None):
+        """The host APIs of portaudio, a list from PortAudio, or by default of
+        the current one, then those of LedFx's own sources."""
+        portaudio = portaudio or AudioInputSource._portaudio_devices
         # The devices of all sources share one loose type.
         # pyrefly: ignore[explicit-any]
-        portaudio_apis: Any = AudioInputSource._portaudio_devices.hostapis
+        portaudio_apis: Any = portaudio.hostapis
         apis = portaudio_apis + ({"name": "WEB AUDIO"},)
         if SENDSPIN_AVAILABLE:
             apis = apis + ({"name": "SENDSPIN"},)
@@ -685,13 +689,16 @@ class AudioInputSource:
         return apis
 
     @staticmethod
-    def query_devices():
-        hostapis = AudioInputSource.query_hostapis()
+    def query_devices(portaudio: PortAudioDevices | None = None):
+        """The devices of portaudio, or by default of the current list, then
+        those of LedFx's own sources."""
+        portaudio = portaudio or AudioInputSource._portaudio_devices
+        hostapis = AudioInputSource.query_hostapis(portaudio)
         web_audio_idx = next(
             i for i, h in enumerate(hostapis) if h["name"] == "WEB AUDIO"
         )
         # pyrefly: ignore[explicit-any]
-        portaudio_devices: Any = AudioInputSource._portaudio_devices.devices
+        portaudio_devices: Any = portaudio.devices
         devices = portaudio_devices + tuple(
             {
                 "hostapi": web_audio_idx,
@@ -730,9 +737,14 @@ class AudioInputSource:
         return devices
 
     @staticmethod
-    def input_devices():
-        hostapis = AudioInputSource.query_hostapis()
-        devices = AudioInputSource.query_devices()
+    def input_devices(portaudio: PortAudioDevices | None = None):
+        """The input devices by index, from portaudio, a list from PortAudio,
+        or by default from the current one."""
+        # One list for both: a refresh off the loop can replace it meanwhile,
+        # and a device's hostapi is an index into the list it came with.
+        portaudio = portaudio or AudioInputSource._portaudio_devices
+        hostapis = AudioInputSource.query_hostapis(portaudio)
+        devices = AudioInputSource.query_devices(portaudio)
         return {
             idx: f"{hostapis[device['hostapi']]['name']}: {device['name']}"
             for idx, device in enumerate(devices)
@@ -1064,9 +1076,11 @@ class AudioInputSource:
 
         # Enumerate all of the input devices and find the one matching the
         # configured host api and device name
-        input_devices = self.query_devices()
+        # One list for both: a device's hostapi is an index into its own.
+        portaudio = AudioInputSource._portaudio_devices
+        input_devices = self.query_devices(portaudio)
 
-        hostapis = self.query_hostapis()
+        hostapis = self.query_hostapis(portaudio)
         # An input added since the list above was read isn't in it yet.
         valid_device_indexes = tuple(
             index for index in self.valid_device_indexes() if index < len(input_devices)

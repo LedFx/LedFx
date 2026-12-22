@@ -56,7 +56,6 @@ _NOTICES: Mapping[str, tuple[_About, ...]] = {
     Event.PLAYLIST_STOPPED: (_PLAYLIST_PLAYER,),
     Event.PLAYLIST_PAUSED: (_PLAYLIST_PLAYER,),
     Event.PLAYLIST_RESUMED: (_PLAYLIST_PLAYER,),
-    Event.COLORS_UPDATED: (_About(Resource.COLOR), _About(Resource.GRADIENT)),
     Event.BASE_CONFIG_UPDATE: (_CONFIG, _SYSTEM),  # restart_required
     Event.AUDIO_INPUT_DEVICE_CHANGED: (_CONFIG, _AUDIO_DEVICE),
     Event.AUDIO_DEVICE_LIST_CHANGED: (_AUDIO_DEVICE,),
@@ -83,6 +82,8 @@ NOT_A_CHANGE = frozenset(
         # It has the device's name, not its id: DEVICE_GEOMETRY_CHANGED comes
         # right after it, with the id.
         Event.DEVICE_CREATED,
+        # The palette sends a ResourceChangedEvent with the id beside it.
+        Event.COLORS_UPDATED,
         Event.DEVICE_UPDATE,
         Event.VIRTUAL_UPDATE,
         Event.VISUALISATION_UPDATE,

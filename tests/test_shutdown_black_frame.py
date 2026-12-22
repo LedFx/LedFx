@@ -19,7 +19,6 @@ from ledfx.devices import Device, DeviceManager
 from ledfx.effects import EffectRegistry
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, LedFxShutdownEvent
-from ledfx.palette import Palette
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
@@ -41,7 +40,6 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     # The order LedFxCore.async_start builds them in.
     ledfx.devices = DeviceManager(ledfx, context_of_core(ledfx))
     ledfx.effects = EffectRegistry(ledfx)
-    ledfx.palette = Palette(ledfx)
     ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     yield ledfx
     stop_virtuals(ledfx)

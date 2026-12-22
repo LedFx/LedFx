@@ -33,9 +33,11 @@ from ledfx.api.v2.models.plugins import (
     strict_variant,
 )
 from ledfx.color import validate_color
+from ledfx.configuration.fields import PaletteSetting
 from ledfx.configuration.models import VirtualConfig as StoredVirtualConfig
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict
+from ledfx.ids import IdKind
 
 if TYPE_CHECKING:
     from ledfx.virtuals import Virtual as VirtualObject
@@ -110,6 +112,12 @@ if not TYPE_CHECKING:
 
 ColorStr = Annotated[
     str, Field(min_length=1, max_length=256), AfterValidator(validate_color)
+]
+# A colour, or the id of a saved or built-in one.
+ColorSetting = Annotated[
+    str,
+    Field(min_length=1, max_length=256),
+    AfterValidator(PaletteSetting(IdKind.COLOR, "colors", validate_color)),
 ]
 Seconds = Annotated[float, Field(gt=0, le=86400)]
 # How long a tool runs unless the client asks again: one that is gone doesn't.
@@ -357,14 +365,16 @@ _GLOBAL_SETTINGS = (
 
 class ApplyConfig(BaseModel):
     """POST /virtuals/apply-config: write these settings into every running
-    effect that has them (default: on all virtuals). flip and mirror are
-    explicit booleans: v2 has no "toggle"."""
+    effect that has them (default: on all virtuals). gradient is a gradient,
+    or the id or name of a saved or built-in one; background_color a colour or
+    the id of one. flip and mirror are explicit booleans: v2 has no
+    "toggle"."""
 
     model_config = _CLOSED
 
     virtual_ids: VirtualIds | None = None
     gradient: Annotated[str, Field(min_length=1, max_length=4096)] | None = None
-    background_color: ColorStr | None = None
+    background_color: ColorSetting | None = None
     background_brightness: Fraction | None = None
     brightness: Fraction | None = None
     flip: bool | None = None

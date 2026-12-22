@@ -22,19 +22,21 @@ def v1_category(preset: ListedPreset) -> PresetCategory:
 
 
 def v1_presets(
-    presets: Iterable[ListedPreset],
+    ledfx: "LedFxCore", effect_type: str, presets: Iterable[ListedPreset]
 ) -> dict[PresetCategory, dict[str, dict[str, object]]]:
-    """Presets as v1 shows them: by category, then by id."""
+    """Presets of an effect type as v1 shows them: by category, then by id,
+    with the value of each saved colour and gradient."""
     shown: dict[PresetCategory, dict[str, dict[str, object]]] = {
         "ledfx_presets": {},
         "user_presets": {},
     }
     for preset in presets:
+        config = ledfx.palette.plain_settings(effect_type, preset.config)
         # v1-compat: the order of the keys differs between the two.
         if preset.builtin:
-            entry: dict[str, object] = {"config": preset.config, "name": preset.name}
+            entry: dict[str, object] = {"config": config, "name": preset.name}
         else:
-            entry = {"name": preset.name, "config": preset.config}
+            entry = {"name": preset.name, "config": config}
         shown[v1_category(preset)][preset.id] = entry
     return shown
 
@@ -49,11 +51,13 @@ def v1_builtin_presets(ledfx: "LedFxCore") -> dict[str, dict[str, object]]:
         if effect_type not in registered:
             shown[effect_type] = dict(stored)
             continue
-        presets = ledfx.presets.presets_of(effect_type)
+        built_in = [
+            preset
+            for preset in ledfx.presets.presets_of(effect_type)
+            if preset.builtin and preset.id != RESET_PRESET_ID
+        ]
         shown[effect_type] = dict(
-            v1_presets(p for p in presets if p.builtin and p.id != RESET_PRESET_ID)[
-                "ledfx_presets"
-            ]
+            v1_presets(ledfx, effect_type, built_in)["ledfx_presets"]
         )
     return shown
 
@@ -96,7 +100,9 @@ class PresetsEndpoint(RestEndpoint):
         response = {
             "status": "success",
             "effect": effect_id,
-            **v1_presets(self._ledfx.presets.presets_of(effect_id)),
+            **v1_presets(
+                self._ledfx, effect_id, self._ledfx.presets.presets_of(effect_id)
+            ),
         }
         return await self.bare_request_success(response)
 

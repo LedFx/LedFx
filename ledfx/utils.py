@@ -22,6 +22,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from functools import lru_cache
 from importlib import metadata
+from pathlib import Path
 from platform import (
     processor,
     python_build,
@@ -40,7 +41,6 @@ import psutil
 from dotenv import load_dotenv
 from PIL import Image, ImageFile, ImageFont
 
-from ledfx.color import LEDFX_GRADIENTS
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import RefusedConfig
 from ledfx.libraries.cache import ImageCache
@@ -406,6 +406,17 @@ def currently_frozen():
         boolean
     """
     return getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS")
+
+
+# The files that Docker and Podman put into each container.
+CONTAINER_MARKERS = (Path("/.dockerenv"), Path("/run/.containerenv"))
+
+
+def runs_in_container() -> bool:
+    """Whether LedFx runs in a container of Docker, Podman or Kubernetes."""
+    return "KUBERNETES_SERVICE_HOST" in os.environ or any(
+        marker.exists() for marker in CONTAINER_MARKERS
+    )
 
 
 def get_icon_path(icon_filename) -> str:
@@ -1627,18 +1638,8 @@ def get_font(font_list, size):
 
 
 def generate_default_config(ledfx_effects, effect_id):
-    """
-    Generate config out of the schema for an effect to use as a defualt
-
-    Any manipulations must be made in here, such as expanding gradient strings to fully defined gradients
-    """
-    config = ledfx_effects.get_class(effect_id).get_combined_default_schema()
-    gradient = config.get("gradient", None)
-    gradient_str = LEDFX_GRADIENTS.get(gradient, None)
-    if gradient_str:
-        config["gradient"] = gradient_str
-        config["gradient_name"] = gradient
-    return config
+    """The default settings of an effect."""
+    return ledfx_effects.get_class(effect_id).get_combined_default_schema()
 
 
 def log_packages():

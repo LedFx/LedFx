@@ -91,6 +91,25 @@ Scenes:
 | `POST /scenes/{scene_id}/activate` | Give the virtuals what the scene has for them; `not_set` names those that could not be set, and why |
 | `POST /scenes/{scene_id}/deactivate` | Clear the effects of the virtuals that the scene sets |
 
+Colours and gradients:
+
+| Method and path | What it does |
+|---|---|
+| `GET`, `POST /colors` | List the colours, built-in ones first, or save one (`{"name": "Dusk", "value": "#4b0082"}`) |
+| `GET`, `PATCH`, `DELETE /colors/{color_id}` | Read a colour, change its name or value, or delete it |
+| `GET`, `POST /gradients`, and `GET`, `PATCH`, `DELETE /gradients/{gradient_id}` | The same for gradients |
+
+An entry is `{"id", "name", "value", "builtin"}`. A built-in one can't be changed
+or deleted (409), and neither can one be deleted that a light, a scene or a
+preset uses. The answer says what uses it.
+
+A setting of an effect that holds a colour or a gradient takes a value (`#ff8800`,
+`linear-gradient(90deg, …)`) or the id of a saved or built-in one
+(`"gradient": "grd_7k2m9q4xwz"`). With an id the light follows the entry: when
+that changes, the light changes too. Reads answer what is stored, so an id stays
+an id. An id that names nothing is a 422. The name of a built-in gradient is
+stored as its id.
+
 System:
 
 | Method and path | What it does |
@@ -120,7 +139,7 @@ LedFx itself:
 
 | Method and path | What it does |
 |---|---|
-| `GET /system` | The version and build, the address, what this LedFx can do, why it is in safe mode, whether it is paused, and what the silence scene is doing |
+| `GET /system` | The version and build, the Python version, the platform and whether LedFx runs as an app or in a container (for a report), the address, what this LedFx can do, why it is in safe mode, whether it is paused, and what the silence scene is doing |
 | `PATCH /system` | Pause every virtual, or let them go on: `{"paused": true}`. LedFx does not save it |
 | `GET /system/updates` | Whether there is a newer release |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
@@ -215,7 +234,8 @@ Settings schemas, for making forms:
 | `GET /schemas/{kind}/{type}` | Read one, for example `/schemas/effect/rainbow` or `/schemas/config/audio` |
 
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
-  shows them. It is the schema v1 has at `/api/schemas`; what
+  shows them. It is the schema v1 has at `/api/schemas`, but for the audio input,
+  which has `audio_device_id` in place of `audio_device`. What
   `x-ledfx-enum-source`, `readOnly` and the frame rate `examples` mean is the
   same too. `writeOnly` marks a secret, such as a password: `secrets_set` on the
   device or integration says whether it has a value.
@@ -223,6 +243,8 @@ Settings schemas, for making forms:
   not to show, `advanced` those to show on request, and `restart` those that need
   a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the
   effect doesn't have.
+- For LedFx's own config, `changeable` names the settings that `PATCH /config`
+  takes. For a device or integration, `secret` names its passwords and tokens.
 - An effect's `uses_rows` is true when it draws on the virtual's rows, so is made
   for a matrix. The `category` doesn't say that.
 - Plugin schemas say `additionalProperties: true`, because a stored config may
@@ -378,8 +400,7 @@ Behaviour worth knowing:
   `apply-preset` takes the type too. A built-in preset cannot be renamed or
   deleted: that is a 409.
 - A preset is `active` when the running effect has all its settings, so several
-  can be, or none. `diag`, `advanced` and `gradient_name` do not count: only the
-  UI uses them.
+  can be, or none. `diag` and `advanced` do not count: only the UI uses them.
 - Applying a preset with a stored setting that its effect type no longer takes
   is a 409 naming the setting, and nothing starts.
 - An entry of a scene has an `action`: `activate`, `stop` (clear the effect),
@@ -415,8 +436,11 @@ Behaviour worth knowing:
   later changes too, until LedFx restarts or the setting is back at the value
   LedFx runs with. Import and reset do restart LedFx by themselves: they answer
   202 first.
-- `audio.audio_device` takes the index of an input device there is, or `null` for
-  the default one. Any other index is a 422 at `body.audio.audio_device`.
+- `audio.audio_device_id` takes the `id` of an input in `GET /audio/devices`, or
+  `null` for the default one. An unknown id is a 422 at
+  `body.audio.audio_device_id`. The input that is chosen already stays valid while
+  it is unplugged, so a client can send back what it read. v1's index,
+  `audio_device`, is not in v2.
 - An export names the secrets it leaves out in the device or integration they
   belong to: `"secrets_left_out": ["password"]`. An import puts such a secret back
   when LedFx still has it for the same id, type and address (`ip_address` and
@@ -526,10 +550,6 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
-| `GET /api/colors` | `GET /colors`, `GET /gradients` |
-| `POST /api/colors` | `PUT /colors/{color_id}`, `PUT /gradients/{gradient_id}` |
-| `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `GET /api/integrations/dmx_input/{integration_id}` | `GET /integrations/{integration_id}/mappings`, `GET /integrations/{integration_id}/dmx` |
 | `POST /api/integrations/dmx_input/{integration_id}` | `POST /integrations/{integration_id}/mappings`, `PATCH /integrations/{integration_id}/mappings/{mapping_id}` |
 | `DELETE /api/integrations/dmx_input/{integration_id}` | `DELETE /integrations/{integration_id}/mappings/{mapping_id}` |
@@ -603,6 +623,10 @@ than one call. The options of a call can differ.
 | `POST /api/venues/{venue_id}/override` | `PUT /venues/{venue_id}/override` |
 | `DELETE /api/venues/{venue_id}/override` | `DELETE /venues/{venue_id}/override` |
 | `PUT /api/venues/{venue_id}/pause` | `PATCH /venues/{venue_id}` |
+| `GET /api/colors` | `GET /colors`, `GET /gradients` |
+| `POST /api/colors` | `POST /colors`, `PATCH /colors/{color_id}`, `POST /gradients`, `PATCH /gradients/{gradient_id}` |
+| `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
+| `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `GET /api/config` | `GET /config`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `POST /api/config` | `POST /config/import` |

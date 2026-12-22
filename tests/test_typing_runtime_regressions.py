@@ -29,6 +29,7 @@ from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.devices import Device, DeviceManager
 from ledfx.effects import EffectRegistry
 from ledfx.integrations.qlc import QLC
+from ledfx.palette import Palette
 from ledfx.utils import WLED, get_local_ip
 
 
@@ -85,7 +86,7 @@ async def test_randomize_skips_unsupported_schema_without_reusing_values(
     effect = MagicMock()
     effect.type = "test-effect"
     effect.name = "Test Effect"
-    effect.config = DemoEffectConfig()
+    effect.config = effect.stored_config = DemoEffectConfig()
     virtual.active_effect = effect
     ledfx.config_store.read_only = False
     ledfx.virtuals.patch_effect.return_value = virtual
@@ -93,9 +94,10 @@ async def test_randomize_skips_unsupported_schema_without_reusing_values(
     ledfx.effects.types.return_value = ["test-effect"]
     ledfx.effects.get_class.return_value.config_model.return_value = DemoEffectConfig
     # The real conversion, over the mocked effect class.
-    ledfx.effects.validate_config.side_effect = partial(
-        EffectRegistry.validate_config, ledfx.effects
+    ledfx.effects.validate_plain_config.side_effect = partial(
+        EffectRegistry.validate_plain_config, ledfx.effects
     )
+    ledfx.palette = Palette(ledfx)
     request = MagicMock()
     request.json = AsyncMock(
         return_value={"config": "RANDOMIZE", "type": "test-effect"}

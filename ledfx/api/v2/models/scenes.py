@@ -195,8 +195,8 @@ def _check_preset(
         raise Invalid(err.detail, loc=(*at, "preset")) from None
     if effect is None:
         return
-    if effect.type != ref.type or not preset.is_shown_by(
-        ledfx.presets.every_setting(effect.type, effect.config)
+    if effect.type != ref.type or not ledfx.presets.is_shown_by(
+        preset, ledfx.presets.every_setting(effect.type, effect.config)
     ):
         raise Invalid(
             f"These are not the settings of preset '{ref.preset_id}': "

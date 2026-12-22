@@ -15,6 +15,7 @@ from pydantic import Field
 
 from ledfx.color import LEDFX_COLORS, hsv_to_rgb, parse_color
 from ledfx.configuration.fields import (
+    PLAIN_COLORS_ONLY,
     X_LEGACY,
     X_OMIT_DEFAULT,
     CoercedFloat,
@@ -24,6 +25,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.effects.utils.logsec_helper import LogSecHelper
 from ledfx.events import EffectUpdatedEvent
+from ledfx.palette import palette_ids_in
 from ledfx.utils import BaseRegistry, RegistryLoader
 
 if TYPE_CHECKING:
@@ -391,8 +393,9 @@ class Effect(BaseRegistry):
 
     @property
     def stored_config(self) -> PluginConfig:
-        """config as it is stored. Whoever stores or copies the effect takes
-        this; whoever draws, compares or answers v1 takes config."""
+        """config as it is stored: a colour or gradient may be the id of a
+        palette entry, where config has its value. Whoever stores or copies the
+        effect takes this; whoever draws, compares or answers v1 takes config."""
         return self._stored_config
 
     def __init__(self, ledfx, config):
@@ -469,7 +472,12 @@ class Effect(BaseRegistry):
 
             # A failing config_updated hook restores this, derived state included.
             old_state, old_diag = dict(vars(self)), self.logsec.diag
-            self._config = self._stored_config = validated_config
+            self._stored_config = validated_config
+            self._config = (
+                self._ledfx.palette.drawn(validated_config)
+                if palette_ids_in(validated_config)
+                else validated_config
+            )
 
             bg_color = parse_color(self.config.background_color)
             # if bg color is black then flag we don't need to run at render time
@@ -627,6 +635,14 @@ class EffectRegistry(RegistryLoader[Effect]):
         raw settings to an effect's config goes through here. Raises
         ValidationError for a bad value and KeyError for an unknown type."""
         return self.get_class(type_id).config_model().model_validate(settings)
+
+    def validate_plain_config(
+        self, type_id: str, settings: Mapping[str, object]
+    ) -> PluginConfig:
+        """validate_config for an API v1 client, which knows no palette ids: a
+        colour or gradient must be a value."""
+        model = self.get_class(type_id).config_model()
+        return model.model_validate(settings, context=PLAIN_COLORS_ONLY)
 
     def stored_settings_without_virtual(
         self, type_id: str, settings: Mapping[str, object], virtual_id: str

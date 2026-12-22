@@ -601,7 +601,13 @@ class SceneManager:
                 default_config = generate_default_config(
                     self._ledfx.effects, expected_type
                 )
-                normalized_expected = {**default_config, **expected_config}
+                # A saved colour or gradient is compared by its value.
+                normalized_expected = {
+                    **default_config,
+                    **self._ledfx.palette.plain_settings(
+                        expected_type, expected_config
+                    ),
+                }
 
                 if not configs_match(current_config, normalized_expected):
                     return False
@@ -617,6 +623,18 @@ class SceneManager:
             other.id in scene.virtuals and sets_its_virtual(scene.virtuals[other.id])
             for other in self._ledfx.virtuals.running_in_the_way_of(virtual)
         )
+
+    def using(self, palette_id: str) -> list[str]:
+        """The names of the scenes with an effect that uses a colour or
+        gradient."""
+        return [
+            scene.name
+            for scene in self._scenes.values()
+            if any(
+                palette_id in (effect.config or {}).values()
+                for effect in scene.virtuals.values()
+            )
+        ]
 
     def ids(self) -> list[str]:
         """The id of every scene, in stored order."""

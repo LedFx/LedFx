@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from ledfx.configuration.migrations.palette import give_the_palette_ids
+from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.store import QUARANTINE_FILE_NAME, ConfigStore
 
 HERE = os.path.dirname(__file__)
@@ -38,9 +40,11 @@ EVERY_PLUGIN = os.path.join(HERE, "..", "configs", "v2_3_6_every_plugin.json")
 
 def test_every_plugin_2_3_6_config_keeps_every_entry(tmp_path: Path) -> None:
     # Written by 2.3.6's own schemas: every device, effect and integration type.
-    # The round trip is pinned by the corpus test above.
+    # The round trip is pinned by the corpus test above, and what the step to
+    # the palette changes by test_migration_palette.py.
     with open(EVERY_PLUGIN, encoding="utf-8") as file:
-        raw = json.load(file)
+        written = give_the_palette_ids(json.load(file), MigrationReport())
+    raw = json.loads(json.dumps(written))
     shutil.copy(EVERY_PLUGIN, tmp_path / "config.json")
     store = ConfigStore.load(str(tmp_path))
     assert store.error is None and store.quarantined == 0
