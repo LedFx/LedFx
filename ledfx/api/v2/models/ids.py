@@ -22,6 +22,7 @@ from ledfx.configuration.fields import (
     SceneIdStr,
     VirtualIdStr,
 )
+from ledfx.ids import IdKind, id_pattern
 
 _ID = StringConstraints(min_length=1, max_length=128)
 
@@ -36,6 +37,9 @@ IntegrationIdParam = Annotated[str, _ID]
 # <song id>-<position>, with room for the longest song id v2 takes.
 TriggerIdParam = Annotated[str, StringConstraints(min_length=1, max_length=300)]
 ListenerIdParam = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
+MappingIdParam = Annotated[
+    str, StringConstraints(pattern=id_pattern(IdKind.DMX_MAPPING))
+]
 JobIdParam = Annotated[
     JobId,
     StringConstraints(

@@ -980,6 +980,173 @@
         "title": "ColorCreate",
         "type": "object"
       },
+      "ColorMapping": {
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channels": {
+            "default": [
+              1,
+              2,
+              3
+            ],
+            "items": {
+              "maximum": 512,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "minItems": 3,
+            "title": "Channels",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "type": {
+            "const": "color",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "default": 0,
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          },
+          "venue_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Venue Id"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Virtual Id"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "ColorMapping",
+        "type": "object"
+      },
+      "ColorMappingBody": {
+        "additionalProperties": false,
+        "description": "Three channels (red, green, blue) that colour a virtual, or every\nvirtual of a venue.",
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channels": {
+            "default": [
+              1,
+              2,
+              3
+            ],
+            "items": {
+              "maximum": 512,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 512,
+            "minItems": 3,
+            "title": "Channels",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "type": {
+            "const": "color",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "default": 0,
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          },
+          "venue_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Venue Id"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Virtual Id"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ColorMappingBody",
+        "type": "object"
+      },
       "ColorUpdate": {
         "additionalProperties": false,
         "description": "PATCH /colors/{color_id} (as Partial[ColorUpdate]): any of these.",
@@ -20539,6 +20706,244 @@
         "title": "FilterChoice",
         "type": "object"
       },
+      "FixtureChannels": {
+        "properties": {
+          "b": {
+            "default": 4,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "B",
+            "type": "integer"
+          },
+          "dimmer": {
+            "default": 1,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "Dimmer",
+            "type": "integer"
+          },
+          "g": {
+            "default": 3,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "G",
+            "type": "integer"
+          },
+          "r": {
+            "default": 2,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "R",
+            "type": "integer"
+          }
+        },
+        "title": "FixtureChannels",
+        "type": "object"
+      },
+      "FixtureChannelsBody": {
+        "additionalProperties": false,
+        "description": "The channel of the dimmer, and of red, green and blue.",
+        "properties": {
+          "b": {
+            "default": 4,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "B",
+            "type": "integer"
+          },
+          "dimmer": {
+            "default": 1,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "Dimmer",
+            "type": "integer"
+          },
+          "g": {
+            "default": 3,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "G",
+            "type": "integer"
+          },
+          "r": {
+            "default": 2,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "R",
+            "type": "integer"
+          }
+        },
+        "title": "FixtureChannelsBody",
+        "type": "object"
+      },
+      "FixtureMapping": {
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channels": {
+            "$ref": "#/components/schemas/FixtureChannels",
+            "default": {
+              "b": 4,
+              "dimmer": 1,
+              "g": 3,
+              "r": 2
+            }
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "strobe_probability": {
+            "default": 1.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Strobe Probability",
+            "type": "number"
+          },
+          "type": {
+            "const": "fixture",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "default": 0,
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          },
+          "venue_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Venue Id"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Virtual Id"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "FixtureMapping",
+        "type": "object"
+      },
+      "FixtureMappingBody": {
+        "additionalProperties": false,
+        "description": "A virtual, or every virtual of a venue, as a wash light: a dimmer and\nred, green and blue channels. FixtureSettings, closed: its channels are\nan object of their own.",
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channels": {
+            "$ref": "#/components/schemas/FixtureChannelsBody",
+            "default": {
+              "b": 4,
+              "dimmer": 1,
+              "g": 3,
+              "r": 2
+            }
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "strobe_probability": {
+            "default": 1.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Strobe Probability",
+            "type": "number"
+          },
+          "type": {
+            "const": "fixture",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "default": 0,
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          },
+          "venue_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Venue Id"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Virtual Id"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "FixtureMappingBody",
+        "type": "object"
+      },
       "ForceColor": {
         "additionalProperties": false,
         "properties": {
@@ -22238,6 +22643,24 @@
           }
         },
         "title": "ListenerUpdate",
+        "type": "object"
+      },
+      "LiveDmx": {
+        "description": "GET /integrations/{integration_id}/dmx.",
+        "properties": {
+          "universes": {
+            "description": "Each universe that LedFx has heard since the DMX input was switched on, by number",
+            "items": {
+              "$ref": "#/components/schemas/Universe"
+            },
+            "title": "Universes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "universes"
+        ],
+        "title": "LiveDmx",
         "type": "object"
       },
       "LogLine": {
@@ -26155,6 +26578,197 @@
         "title": "TriggerCreate",
         "type": "object"
       },
+      "TriggerMapping": {
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channels": {
+            "default": [
+              1
+            ],
+            "items": {
+              "maximum": 512,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "minItems": 1,
+            "title": "Channels",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "off_threshold": {
+            "default": 96,
+            "maximum": 255,
+            "minimum": 0,
+            "title": "Off Threshold",
+            "type": "integer"
+          },
+          "on_threshold": {
+            "default": 128,
+            "maximum": 255,
+            "minimum": 0,
+            "title": "On Threshold",
+            "type": "integer"
+          },
+          "pad_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pad Index"
+          },
+          "type": {
+            "const": "trigger",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "default": 0,
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          },
+          "venue_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Venue Id"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "TriggerMapping",
+        "type": "object"
+      },
+      "TriggerMappingBody": {
+        "additionalProperties": false,
+        "description": "Channels that press a venue's colour pad while one of them is at or over\non_threshold, and release it below off_threshold.",
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channels": {
+            "default": [
+              1
+            ],
+            "items": {
+              "maximum": 512,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 512,
+            "minItems": 1,
+            "title": "Channels",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "off_threshold": {
+            "default": 96,
+            "maximum": 255,
+            "minimum": 0,
+            "title": "Off Threshold",
+            "type": "integer"
+          },
+          "on_threshold": {
+            "default": 128,
+            "maximum": 255,
+            "minimum": 0,
+            "title": "On Threshold",
+            "type": "integer"
+          },
+          "pad_index": {
+            "anyOf": [
+              {
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pad Index"
+          },
+          "type": {
+            "const": "trigger",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "default": 0,
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          },
+          "venue_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Venue Id"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "TriggerMappingBody",
+        "type": "object"
+      },
       "TriggerUpdate": {
         "additionalProperties": false,
         "description": "PATCH /integrations/{integration_id}/triggers/{trigger_id}: any of these.\nThe song and the moment stay: another moment is another trigger.",
@@ -26252,6 +26866,30 @@
         "title": "TroubleCode",
         "type": "string"
       },
+      "Universe": {
+        "description": "The DMX that LedFx heard last in one universe.",
+        "properties": {
+          "universe": {
+            "title": "Universe",
+            "type": "integer"
+          },
+          "values": {
+            "description": "The channels that the sender sent, from channel 1",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 512,
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "universe",
+          "values"
+        ],
+        "title": "Universe",
+        "type": "object"
+      },
       "UnknownPlugin": {
         "description": "A stored plugin whose type is not registered (its module is gone or\nfailed to load). Shown as stored; it cannot run.",
         "properties": {
@@ -26276,6 +26914,32 @@
           "config"
         ],
         "title": "UnknownPlugin",
+        "type": "object"
+      },
+      "UnusableMapping": {
+        "description": "A stored mapping that LedFx can't use, as v1 stored it. It does\nnothing; PUT a usable one in its place, or delete it.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "stored": {
+            "additionalProperties": true,
+            "title": "Stored",
+            "type": "object"
+          },
+          "usable": {
+            "const": false,
+            "default": false,
+            "title": "Usable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "stored"
+        ],
+        "title": "UnusableMapping",
         "type": "object"
       },
       "Updates": {
@@ -31882,6 +32546,80 @@
         ]
       }
     },
+    "/api/v2/integrations/{integration_id}/dmx": {
+      "get": {
+        "description": "It shows the channels of a light while it is set up. Read it again to\nfollow it; no notice tells of it, as it changes many times a second.",
+        "operationId": "get_live_dmx",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveDmx"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read the DMX that a DMX input heard last, in each universe.",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
     "/api/v2/integrations/{integration_id}/event-types": {
       "get": {
         "description": "Each comes with the filters that a listener to it can have, and their values.",
@@ -32379,6 +33117,647 @@
           }
         },
         "summary": "Change the values that a listener sends, or switch it on or off.",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v2/integrations/{integration_id}/mappings": {
+      "get": {
+        "description": "A mapping that LedFx can't use, which v1 may have stored, is shown as\nstored, with usable false. An integration of another type has none: a 404.",
+        "operationId": "list_mappings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "discriminator": {
+                          "mapping": {
+                            "color": "#/components/schemas/ColorMapping",
+                            "fixture": "#/components/schemas/FixtureMapping",
+                            "trigger": "#/components/schemas/TriggerMapping"
+                          },
+                          "propertyName": "type"
+                        },
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/TriggerMapping"
+                          },
+                          {
+                            "$ref": "#/components/schemas/ColorMapping"
+                          },
+                          {
+                            "$ref": "#/components/schemas/FixtureMapping"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/components/schemas/UnusableMapping"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the mappings of a DMX input.",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "post": {
+        "description": "A trigger presses a venue's colour pad, a color mapping colours lights, and\na fixture makes them a wash light. A venue_id or virtual_id names the\nlights, and must be there.",
+        "operationId": "create_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "color": "#/components/schemas/ColorMappingBody",
+                    "fixture": "#/components/schemas/FixtureMappingBody",
+                    "trigger": "#/components/schemas/TriggerMappingBody"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/TriggerMappingBody"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ColorMappingBody"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FixtureMappingBody"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "discriminator": {
+                        "mapping": {
+                          "color": "#/components/schemas/ColorMapping",
+                          "fixture": "#/components/schemas/FixtureMapping",
+                          "trigger": "#/components/schemas/TriggerMapping"
+                        },
+                        "propertyName": "type"
+                      },
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/TriggerMapping"
+                        },
+                        {
+                          "$ref": "#/components/schemas/ColorMapping"
+                        },
+                        {
+                          "$ref": "#/components/schemas/FixtureMapping"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnusableMapping"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Let DMX channels control lights.",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v2/integrations/{integration_id}/mappings/{mapping_id}": {
+      "delete": {
+        "operationId": "delete_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^dmx_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete a mapping. Its lights go back to their effects.",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "get": {
+        "operationId": "get_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^dmx_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "discriminator": {
+                        "mapping": {
+                          "color": "#/components/schemas/ColorMapping",
+                          "fixture": "#/components/schemas/FixtureMapping",
+                          "trigger": "#/components/schemas/TriggerMapping"
+                        },
+                        "propertyName": "type"
+                      },
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/TriggerMapping"
+                        },
+                        {
+                          "$ref": "#/components/schemas/ColorMapping"
+                        },
+                        {
+                          "$ref": "#/components/schemas/FixtureMapping"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnusableMapping"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read one mapping of a DMX input.",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "put": {
+        "description": "The lights that the old one held go back to their effects.",
+        "operationId": "replace_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^dmx_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "color": "#/components/schemas/ColorMappingBody",
+                    "fixture": "#/components/schemas/FixtureMappingBody",
+                    "trigger": "#/components/schemas/TriggerMappingBody"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/TriggerMappingBody"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ColorMappingBody"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FixtureMappingBody"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "discriminator": {
+                        "mapping": {
+                          "color": "#/components/schemas/ColorMapping",
+                          "fixture": "#/components/schemas/FixtureMapping",
+                          "trigger": "#/components/schemas/TriggerMapping"
+                        },
+                        "propertyName": "type"
+                      },
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/TriggerMapping"
+                        },
+                        {
+                          "$ref": "#/components/schemas/ColorMapping"
+                        },
+                        {
+                          "$ref": "#/components/schemas/FixtureMapping"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnusableMapping"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Put another mapping in the place of one, under its id.",
         "tags": [
           "integrations"
         ]

@@ -63,6 +63,7 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     # Built in, so they need no seeding.
     "color_id": LEDFX_COLOR_IDS["red"],
     "gradient_id": LEDFX_GRADIENT_IDS["Rainbow"],
+    "mapping_id": "dmx_0123456789",
 }
 # Routes that only one type of integration has, and the id of one.
 _INTEGRATION_WITH: dict[str, str] = {
@@ -70,6 +71,9 @@ _INTEGRATION_WITH: dict[str, str] = {
     "/integrations/{integration_id}/listeners": "desk",
     "/integrations/{integration_id}/event-types": "desk",
     "/integrations/{integration_id}/widgets": "desk",
+    "/integrations/{integration_id}/mappings": "lights",
+    "/integrations/{integration_id}/mappings/{mapping_id}": "lights",
+    "/integrations/{integration_id}/dmx": "lights",
 }
 
 # The only calls a GET may make on the fake core (the last name of each
@@ -149,6 +153,12 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
         IntegrationEntry(id="gone", type="gone", config={"name": "Gone"}),
         IntegrationEntry(id="music", type="spotify", config={"name": "Music"}),
         IntegrationEntry(id="desk", type="qlc", config={"name": "Desk"}),
+        IntegrationEntry(
+            id="lights",
+            type="dmx_input",
+            config={"name": "Lights"},
+            data={"mappings": [{"type": "trigger", "id": "dmx_0123456789"}]},
+        ),
     ]
     core.integrations = IntegrationManager(core)
     core.integrations.create_from_config(core.config.integrations)

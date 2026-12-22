@@ -10,6 +10,7 @@ import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from ledfx.configuration.migrations.dmx_mapping_ids import give_dmx_mappings_ids
 from ledfx.configuration.migrations.govee_segments import fit_govee_segments
 from ledfx.configuration.migrations.legacy import legacy_to_v1
 from ledfx.configuration.migrations.palette import give_the_palette_ids
@@ -55,6 +56,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     Step(6, keep_real_strobe_trigger),
     ReportingStep(7, fit_govee_segments),
     ReportingStep(8, give_the_palette_ids),
+    Step(9, give_dmx_mappings_ids),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 
