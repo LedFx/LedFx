@@ -4253,6 +4253,9 @@ class VirtualManager:
         user's, which a temporary effect leaves alone."""
         assert_loop_thread(self._ledfx.loop)
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
+            if previous is None or not resume_active:
+                # It would be off without the virtual that took its pixels too.
+                self._forget_why_off(virtual)
             if previous is None:
                 virtual.clear_effect(transition=False)
                 # At once: the virtuals it displaced get their pixels back.
@@ -4268,6 +4271,7 @@ class VirtualManager:
                 )
             except Exception as err:
                 # The temporary effect still runs, and nothing else ends it.
+                self._forget_why_off(virtual)
                 virtual.clear_effect(transition=False)
                 self._pause_after_fade(virtual)
                 refused = isinstance(err, EffectRejected)

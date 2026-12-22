@@ -525,7 +525,7 @@ class PlaylistManager:
         self._order, self._active_index = change.order, change.position
         self._skip_scene_on_resume = False
         if not (change.goes_on and has_begun):
-            self._forget_time_left()
+            self._forget_current_item()
             return False
         self._remaining_for_order_pos = change.position
         duration_ms = _base_duration_ms(items[change.order[change.position]], stored)
@@ -533,7 +533,7 @@ class PlaylistManager:
             self._change_duration(duration_ms)
             if self._remaining_ms == 0:
                 self._move_to_next()
-                self._forget_time_left()
+                self._forget_current_item()
                 return False
         return True
 
@@ -546,8 +546,9 @@ class PlaylistManager:
         )
         self._remaining_ms = max(0, self._item_effective_duration_ms - elapsed_ms)
 
-    def _forget_time_left(self) -> None:
+    def _forget_current_item(self) -> None:
         """The item that is up has yet to begin."""
+        self._switched_off = []
         self._item_effective_duration_ms = None
         self._remaining_ms = None
         self._remaining_for_order_pos = None
@@ -880,14 +881,13 @@ class PlaylistManager:
         remaining_ms = self._remaining_ms
 
         self._item_start_ts = None
-        self._forget_time_left()
+        self._forget_current_item()
         # clear any runtime-only overrides and resolved items
         self._mode_override = None
         self._timing_override = None
         self._runtime_items = None
         self._playing = None
         self._skip_scene_on_resume = False
-        self._switched_off = []
 
         if pid:
             self._fire(

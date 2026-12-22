@@ -209,6 +209,24 @@ async def test_a_playlist_that_starts_again_has_switched_nothing_off_yet(
         await core.playlists.stop()
 
 
+async def test_a_paused_playlist_moved_to_another_scene_has_not_begun_it(
+    v2_client: Client,
+) -> None:
+    core = core_of(v2_client)
+    core.loop = asyncio.get_running_loop()
+    await ask(v2_client, "POST", f"/api/v2/playlists/{PLAYLIST}/start")
+    try:
+        await core.playlists.set_paused(True)
+        items = [{"scene_id": STOPS}]
+        await core.playlists.create_or_replace(
+            {"id": PLAYLIST, "name": "Evening", "items": items}
+        )
+        player = core.playlists.player()
+        assert (player.scene_id, player.switched_off) == (STOPS, [])
+    finally:
+        await core.playlists.stop()
+
+
 @pytest.mark.parametrize(
     ("method", "path", "body"),
     [
@@ -239,6 +257,40 @@ async def test_a_temporary_effect_gives_the_light_back(v2_client: Client) -> Non
 
     assert isinstance(bird, dict)
     assert (bird["active"], bird["off_because"]) == (True, None)
+
+
+async def test_a_light_that_only_ran_for_a_temporary_effect_goes_off_with_it(
+    v2_client: Client,
+) -> None:
+    """Another light took its place meanwhile, but it would be off without that."""
+    await ask(v2_client, "PUT", f"{MIRROR}/effect", {**RED, "fallback_s": 60})
+    await ask(v2_client, "PATCH", BIRD, {"active": True})
+    assert await off_because(v2_client, MIRROR) == MIRROR_FOR_BIRD
+    core_of(v2_client).events.fire_event.reset_mock()
+
+    assert (await v2_client.post(f"{MIRROR}/fallback")).status == 204
+
+    mirror = await ask(v2_client, "GET", MIRROR)
+    assert isinstance(mirror, dict)
+    assert (mirror["effect"], mirror["off_because"]) == (None, None)
+    assert (Resource.VIRTUAL, IDS.mirror, "changed") in told(v2_client)
+
+
+async def test_a_light_that_was_off_before_a_temporary_effect_is_off_again(
+    v2_client: Client,
+) -> None:
+    await ask(v2_client, "PUT", f"{MIRROR}/effect", RED)
+    await ask(v2_client, "PATCH", MIRROR, {"active": False})
+    await ask(v2_client, "PUT", f"{MIRROR}/effect", {**RED, "fallback_s": 60})
+    await ask(v2_client, "PATCH", BIRD, {"active": True})
+    assert await off_because(v2_client, MIRROR) == MIRROR_FOR_BIRD
+
+    assert (await v2_client.post(f"{MIRROR}/fallback")).status == 204
+
+    mirror = await ask(v2_client, "GET", MIRROR)
+    assert isinstance(mirror, dict)
+    assert mirror["effect"]["type"] == "single_color"
+    assert (mirror["active"], mirror["off_because"]) == (False, None)
 
 
 async def test_a_refused_start_switches_nothing_off(
