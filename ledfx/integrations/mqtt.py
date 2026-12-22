@@ -286,6 +286,10 @@ class MqttClient:
             if started.is_current():
                 self._stop_in_background()
             return None
+        except asyncio.CancelledError:
+            if started is not None and started.is_current():
+                self._stop_in_background()
+            raise
         if not started.is_current():
             return None
         return started.client

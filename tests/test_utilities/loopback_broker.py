@@ -85,6 +85,8 @@ class LoopbackBroker:
             pass  # the client or the test closed the connection
         finally:
             writer.close()
+            if writer in self._connections:
+                self._connections.remove(writer)
 
 
 async def _read_packet(reader: asyncio.StreamReader) -> tuple[int, bytes]:

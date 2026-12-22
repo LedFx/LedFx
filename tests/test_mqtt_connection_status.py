@@ -140,6 +140,34 @@ async def test_a_clean_up_that_the_broker_does_not_confirm_names_what_is_left(
     ) in caplog.text
 
 
+@pytest.mark.parametrize("waits_for", ["the connection", "the confirmation"])
+async def test_a_clean_up_that_is_cancelled_leaves_no_client(
+    broker: LoopbackBroker, waits_for: str
+) -> None:
+    """As LedFx does with every task when it stops."""
+    integration = _integration("mqtt_hass", broker)
+    integration._mqtt.has_connected = True
+    broker.confirms = False
+    if waits_for == "the connection":
+        broker.answers.clear()
+        waits = broker.has_connections
+    else:
+
+        def waits() -> bool:
+            return bool(broker.published_topics)
+
+    deleting = asyncio.create_task(integration.on_delete())
+    await _until(waits)
+
+    deleting.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await deleting
+
+    assert integration._mqtt._current is None
+    broker.answers.set()
+    await _until(lambda: not broker.has_connections())
+
+
 async def test_a_clean_up_is_sent_again_after_a_lost_connection(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:

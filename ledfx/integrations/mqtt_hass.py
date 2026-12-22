@@ -1116,7 +1116,10 @@ class MQTT_HASS(Integration):
         virtual_ids = {virtual.id for virtual in self._ledfx.virtuals.values()}
         for virtual_id in sorted(virtual_ids | self._virtuals_with_states):
             removals += self._removal_of_light(virtual_id)
-        unconfirmed = await self._mqtt.publish_confirmed(client, removals)
+        try:
+            unconfirmed = await self._mqtt.publish_confirmed(client, removals)
+        finally:  # also when LedFx stops meanwhile and cancels this
+            await self._mqtt.stop()
         if unconfirmed:
             prefix = f"{self.config.topic}/"
             entities = {
@@ -1129,7 +1132,6 @@ class MQTT_HASS(Integration):
                 self._shown_address(),
                 ", ".join(sorted(entities)),
             )
-        await self._mqtt.stop()
 
     def _answer_after_a_wait(self, client: mqtt.Client) -> None:
         """Loop only: announce everything to Home Assistant after a random
