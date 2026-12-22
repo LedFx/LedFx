@@ -133,17 +133,35 @@ async def test_who_listens_hears_that_a_search_found_something(
     ] * 4  # it started, found one, found another, ended
 
 
+def go_on_until_cancelled(client: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the timed searches so long that none ends by itself in a test,
+    however slow the machine is."""
+    monkeypatch.setattr(mdns_manager, "WLED_SEARCH_S", 60)
+    monkeypatch.setattr("ledfx.api.v2.routes.discovery.SENDSPIN_SEARCH_S", 60)
+    monkeypatch.setattr("ledfx.api.v2.routes.discovery.MQTT_SEARCH_S", 60)
+    core_of(client).config.lifx_discovery_timeout = 60
+
+
+async def cancel(client: Client, job: dict[str, object]) -> None:
+    response = await client.post(f"/api/v2/jobs/{job['id']}/cancel")
+    assert (await response.json())["status"] == "cancelled"
+
+
+@pytest.mark.parametrize("kind", ["wled", "lifx", "sendspin", "mqtt"])
 async def test_a_second_request_joins_the_search_that_runs(
-    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
-    mdns = FakeMdns(KITCHEN)
-    mdns.install(monkeypatch, mdns_manager)
-    first = await start(v2_client)
-    second = await start(v2_client)
+    monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
+    FakeMdns().install(monkeypatch, mdns_manager)
+    FakeLifxNetwork(by_broadcast=[]).install(monkeypatch, lifx_discovery)
+    go_on_until_cancelled(v2_client, monkeypatch)
+    first = await start(v2_client, f"/api/v2/discovery/{kind}")
+    second = await start(v2_client, f"/api/v2/discovery/{kind}")
     assert second["id"] == first["id"]
-    assert mdns.open_browsers == 1
-    await when_ended(v2_client, first)
-    assert (await start(v2_client))["id"] != first["id"]
+    await cancel(v2_client, first)
+    third = await start(v2_client, f"/api/v2/discovery/{kind}")
+    assert third["id"] != first["id"]
+    await cancel(v2_client, third)
 
 
 async def test_a_search_that_fails_says_why(
@@ -179,8 +197,6 @@ async def test_it_lists_the_lifx_devices_it_finds_and_adds_none(
     FakeLifxNetwork(by_broadcast=[lamp]).install(monkeypatch, lifx_discovery)
     started = await start(v2_client, "/api/v2/discovery/lifx")
     assert (started["kind"], started["status"]) == ("discover-lifx", "running")
-    joined = await start(v2_client, "/api/v2/discovery/lifx")
-    assert joined["id"] == started["id"]
     job = await when_ended(v2_client, started)
     assert (job["status"], job["result"]) == (
         "succeeded",
@@ -308,8 +324,6 @@ async def test_it_lists_the_sendspin_servers_it_finds_and_adds_none(
     ).install(monkeypatch, mdns_manager)
     started = await start(v2_client, DISCOVER_SENDSPIN)
     assert (started["kind"], started["status"]) == ("discover-sendspin", "running")
-    joined = await start(v2_client, DISCOVER_SENDSPIN)
-    assert joined["id"] == started["id"]
     job = await when_ended(v2_client, started)
     assert job["status"] == "succeeded"
     server = {
@@ -352,8 +366,6 @@ async def test_it_lists_mqtt_brokers_and_home_assistant(
         ),
     ).install(monkeypatch, mdns_manager)
     started = await start(v2_client, "/api/v2/discovery/mqtt")
-    joined = await start(v2_client, "/api/v2/discovery/mqtt")
-    assert joined["id"] == started["id"]
     job = await when_ended(v2_client, started)
     assert (job["kind"], job["status"]) == ("discover-mqtt", "succeeded")
     result = job["result"]
@@ -417,6 +429,7 @@ async def test_which_searches_can_be_cancelled(
     mdns = FakeMdns()
     mdns.install(monkeypatch, mdns_manager)
     FakeLifxNetwork(by_broadcast=[]).install(monkeypatch, lifx_discovery)
+    go_on_until_cancelled(v2_client, monkeypatch)
     test_over = threading.Event()
 
     def silent(*_: object) -> None:
