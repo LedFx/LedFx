@@ -1014,6 +1014,49 @@ async def test_a_new_integration_switched_off_while_it_waits_never_connects() ->
     assert replacement.status == Status.DISCONNECTED
 
 
+async def test_switched_off_and_on_while_it_waits_it_connects_once() -> None:
+    managed = Managed("mqtt_hass", ListenerCount())
+    removing, cleanup_client, replacement = await _replaced_during_its_deletion(managed)
+    await asyncio.sleep(0.05)  # it waits
+    await managed.manager.set_active(replacement.id, False)
+    await managed.manager.set_active(replacement.id, True)
+
+    _report_connection(managed.integration, cleanup_client)
+    await removing
+    await asyncio.sleep(0.05)
+
+    assert len(made_clients) == 3
+
+
+async def test_a_cancelled_clean_up_does_not_wait_for_a_stuck_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LedFx's exit waits for each task it cancels."""
+    managed = Managed("mqtt_hass", ListenerCount())
+    client = await managed.activate()
+    await _paho_reports_a_connection(managed.integration, client)
+    confirming = asyncio.Event()
+
+    async def never_confirmed(*_: object) -> None:
+        confirming.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(managed.integration._mqtt, "publish_confirmed", never_confirmed)
+    removing = asyncio.create_task(managed.remove())
+    cleanup_client = await _wait_for_client_number(2)
+    cleanup_client.stop_may_finish.clear()
+    _report_connection(managed.integration, cleanup_client)
+    await confirming.wait()
+
+    removing.cancel()
+    await asyncio.wait({removing}, timeout=1)
+    ended_at_once = removing.cancelled()
+    cleanup_client.stop_may_finish.set()
+
+    assert ended_at_once
+    await _wait_until_stopped(cleanup_client)
+
+
 async def test_a_new_integration_that_waits_as_ledfx_stops_never_connects() -> None:
     managed = Managed("mqtt_hass", ListenerCount())
     removing, cleanup_client, replacement = await _replaced_during_its_deletion(managed)

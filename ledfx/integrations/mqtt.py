@@ -284,11 +284,11 @@ class MqttClient:
             if started.latest_failure is not None:
                 _LOGGER.warning("%s", started.latest_failure)
             if started.is_current():
-                self._stop_in_background()
+                self.stop_in_background()
             return None
         except asyncio.CancelledError:
             if started is not None and started.is_current():
-                self._stop_in_background()
+                self.stop_in_background()
             raise
         if not started.is_current():
             return None
@@ -391,7 +391,7 @@ class MqttClient:
             await _stop_on_a_thread_of_its_own(stopping)
         return this_stop.is_current()
 
-    def _stop_in_background(self) -> None:
+    def stop_in_background(self) -> None:
         """Loop only: stop as stop() does, without waiting; a task keeps
         the stop until it ends."""
         stopping = self._let_go_of_the_client()

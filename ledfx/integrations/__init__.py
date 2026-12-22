@@ -98,9 +98,10 @@ class Integration(BaseRegistry):
     async def _connect_if_still_active(self, activation: GenerationTicket) -> None:
         """What activate() starts. By the time it runs, the integration may
         have been switched off or deleted, or LedFx may be stopping, and it must
-        not connect after that."""
+        not connect after that. Switched off and on again, only the newest
+        activation connects."""
         await self.before_connecting()
-        if not self._active or self._retired:
+        if not self._active or self._retired or not activation.is_current():
             return
         try:
             await self.connect()
