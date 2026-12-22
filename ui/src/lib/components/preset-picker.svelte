@@ -148,6 +148,7 @@
 	bind:open={renaming}
 	title={m.preset_picker_rename_title()}
 	initial={own?.name}
+	taken={presets.filter((each) => !each.builtin && each !== own).map(({ name }) => name)}
 	save={rename}
 />
 <ConfirmDialog

@@ -43,6 +43,20 @@ test('use a preset, change it, save it, rename it, remove it', async ({ page, re
 	await page.getByRole('textbox', { name: 'Name' }).fill('Quicker');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 
+	// One of your own can't be renamed to another's name.
+	await presets.getByRole('button', { name: 'Save as preset' }).click();
+	await page.getByRole('textbox', { name: 'Name' }).fill('Slower');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await presets.getByRole('button', { name: 'Rename Slower' }).click();
+	await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+	await page.getByRole('textbox', { name: 'Name' }).fill('quicker');
+	await expect(page.getByText('This name is taken.')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+	await page.getByRole('button', { name: 'Cancel' }).click();
+	await presets.getByRole('button', { name: 'Remove Slower' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+	await preset('Quicker').click();
+
 	// Renamed elsewhere.
 	const { type } = (await read(request, `/api/v2/virtuals/${SHELF}`)).effect;
 	const all: { id: string; name: string }[] = await (

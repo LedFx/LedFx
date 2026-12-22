@@ -53,9 +53,20 @@ test('save the lights as a scene, get them back, change it, remove it', async ({
 	// A second one can't have the same name.
 	await page.getByRole('button', { name: 'Save as scene' }).click();
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('night');
-	await dialog.getByRole('button', { name: 'Save' }).click();
-	await expect(dialog.getByRole('status')).toContainText('already exists');
+	await expect(dialog.getByRole('status')).toHaveText('This name is taken.');
+	await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+	// Nor can another be renamed to it, and one can keep its own.
+	const other = await addScene(request, 'Dawn', SHELF, 'rain');
+	await page.getByRole('button', { name: 'More for Dawn' }).click();
+	await page.getByRole('menuitem', { name: 'Rename' }).click();
+	await expect(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('NIGHT');
+	await expect(dialog.getByRole('status')).toHaveText('This name is taken.');
+	await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await removeScene(request, other);
 
 	await page.getByRole('button', { name: 'More for Night' }).click();
 	await page.getByRole('menuitem', { name: 'Remove' }).click();
