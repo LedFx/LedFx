@@ -19,7 +19,11 @@ from ledfx.__main__ import main
 from ledfx.api.schema import SchemaEndpoint
 from ledfx.api.schemas import SchemasEndpoint, build_schemas
 from ledfx.api.schemas_kind import SchemasKindEndpoint
-from ledfx.api.v2.core.registry import build_standalone_spec, load_plugin_registries
+from ledfx.api.v2.core.registry import (
+    build_standalone_schemas,
+    build_standalone_spec,
+    load_plugin_registries,
+)
 from ledfx.api.v2.core.router import discover_routers
 from ledfx.api.v2.models.config import (
     AudioSettingsUpdate,
@@ -328,6 +332,19 @@ async def test_v2s_forms_leave_out_what_only_v1_heeds(v2_client: Client) -> None
     for names in ("advanced", "hidden", "changeable"):
         assert not preview & set(as_list(core[names]))
     assert "preview_max_fps" in settings
+
+
+async def test_the_dump_is_what_the_route_answers(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """In the order that forms show the settings in."""
+    dump = tmp_path / "v2-schemas.json"
+    monkeypatch.setattr(sys, "argv", ["ledfx", "--dump-v2-schemas", str(dump)])
+    assert main() == 0
+
+    dumped = json.loads(dump.read_text(encoding="utf-8"))
+    assert dumped == build_standalone_schemas()
+    assert json.dumps(dumped) == json.dumps(await _get(v2_client, SCHEMAS))
 
 
 async def test_a_config_schema_names_what_not_to_show(v2_client: Client) -> None:

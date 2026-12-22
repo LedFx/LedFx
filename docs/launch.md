@@ -19,6 +19,7 @@ When launching LedFx from the command line, or by editing properties of a deskto
 - `--clear-config`: Launch LedFx, backup the config, clear the config, and continue with a clean startup.
 - `--clear-effects`: Launch LedFx, load the config, clear all active effects on all virtuals. Effect configurations are persisted, just turned off.
 - `--dump-schemas PATH`: Write every config JSON Schema (as served by /api/schemas) to PATH and exit.
+- `--dump-v2-schemas PATH`: Write every settings schema of API v2 (as served by /api/v2/schemas) to PATH and exit.
 - `--pause-all`: Start LedFx with all virtuals paused. This is a global pause and can be toggled via the UI, or via a rest PUT to /api/virtuals
 
 
