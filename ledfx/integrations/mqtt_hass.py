@@ -814,7 +814,7 @@ class MQTT_HASS(Integration):
         # React to SET commands
         if segs[3] != "set":
             return
-        virtualid = segs[2]
+        virtualid = VirtualIdStr(segs[2])
 
         # React to Global-PlayPause
         if virtualid == "ledfxplay":
@@ -896,7 +896,7 @@ class MQTT_HASS(Integration):
                     if settings is not None:
                         with self._refusals(what):
                             self._ledfx.virtuals.set_effect(
-                                VirtualIdStr(virtualid), "single_color", settings
+                                virtualid, "single_color", settings
                             )
                 else:
                     _LOGGER.debug("COLOR: %s", color)
@@ -935,7 +935,7 @@ class MQTT_HASS(Integration):
                         if settings is not None:
                             with self._refusals(what):
                                 self._ledfx.virtuals.set_effect(
-                                    VirtualIdStr(virtualid),
+                                    virtualid,
                                     selected_effect_or_preset,
                                     settings,
                                 )
@@ -951,7 +951,7 @@ class MQTT_HASS(Integration):
                             if settings is not None:
                                 with self._refusals(what):
                                     self._ledfx.virtuals.set_effect(
-                                        VirtualIdStr(virtualid), effect_type, settings
+                                        virtualid, effect_type, settings
                                     )
 
                 # SET VIRTUAL ACTIVE. Only a command with a state changes it,
@@ -961,7 +961,7 @@ class MQTT_HASS(Integration):
                 if "state" in payload:
                     with self._refusals(f"state of virtual {virtualid}"):
                         self._ledfx.virtuals.set_active(
-                            VirtualIdStr(virtualid), payload["state"] == "on"
+                            virtualid, payload["state"] == "on"
                         )
 
                 if effect_list is None:

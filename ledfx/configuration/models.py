@@ -36,6 +36,7 @@ from ledfx.configuration.fields import (
     CoercedInt,
     ColorValue,
     DeviceId,
+    DeviceIdStr,
     GradientValue,
     InForms,
     IPv4,
@@ -46,6 +47,7 @@ from ledfx.configuration.fields import (
     SceneId,
     SceneIdStr,
     VirtualId,
+    VirtualIdStr,
     coerce,
 )
 from ledfx.configuration.lenient import MALFORMED_ENTRY
@@ -667,7 +669,7 @@ class HoldsSecrets(LedFxModel):
 
 
 class DeviceEntry(HoldsSecrets):
-    id: str
+    id: DeviceIdStr
     type: str
     # Not in the entry's text, which goes to the log.
     config: dict[str, object] = Field(repr=False)
@@ -708,7 +710,7 @@ def _well_formed_segment(segment: object) -> object:
 
 
 class VirtualEntry(LedFxModel):
-    id: str
+    id: VirtualIdStr
     config: VirtualConfig
     segments: list[Annotated[list[object], BeforeValidator(_well_formed_segment)]] = []
     is_device: DeviceId | Literal[False] = False
@@ -877,7 +879,7 @@ class PlaylistTiming(LedFxModel):
 class Playlist(LedFxModel):
     model_config = ConfigDict(extra="allow")
 
-    id: str
+    id: PlaylistIdStr
     name: str
     items: list[PlaylistItem]
     default_duration_ms: int = Field(500, ge=500)

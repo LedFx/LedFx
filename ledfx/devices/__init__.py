@@ -38,7 +38,6 @@ from ledfx.configuration.fields import (
     FromSource,
     LiveIds,
     OutputSetting,
-    VirtualIdStr,
     output_setting_fields,
     register_enum_source,
 )
@@ -1013,6 +1012,11 @@ class Device(BaseRegistry, Generic[OutputT]):
         is connecting. By default the open finishes, and its output is
         closed unpublished. Called once per open that goes stale, on the
         loop."""
+
+    @property
+    @override
+    def id(self) -> DeviceIdStr:
+        return DeviceIdStr(super().id)
 
     @property
     def name(self):
@@ -2221,7 +2225,7 @@ class DeviceManager(RegistryLoader[Device]):
     def _rename_own_virtual(self, device: Device) -> None:
         own_virtual = self._ledfx.virtuals.own_virtual(device.id)
         if own_virtual is not None:
-            self._ledfx.virtuals.rename(VirtualIdStr(own_virtual.id), device.name)
+            self._ledfx.virtuals.rename(own_virtual.id, device.name)
 
     def check_name(self, name: str, renamed: Device | None = None) -> None:
         """Conflict when another device is called name, or a virtual other

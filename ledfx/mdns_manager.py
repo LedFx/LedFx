@@ -225,7 +225,7 @@ class ZeroConfRunner:
             name=name,
             address=host.reachable_at,
             config=config,
-            device_id=None if existing is None else DeviceIdStr(existing.id),
+            device_id=None if existing is None else existing.id,
         )
 
     @staticmethod

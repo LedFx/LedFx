@@ -105,6 +105,6 @@ async def find_openrgb_devices(
                     "openrgb_id": device.id,
                     "pixel_count": len(device.leds),
                 },
-                device_id=None if existing is None else DeviceIdStr(existing.id),
+                device_id=None if existing is None else existing.id,
             )
         )

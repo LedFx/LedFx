@@ -237,7 +237,7 @@ class SceneManager:
         Raises NotFound naming every unknown id."""
         self._ledfx.virtuals.ensure_known(virtual_ids)
         return {
-            VirtualIdStr(virtual.id): self._look_entry(VirtualIdStr(virtual.id))
+            virtual.id: self._look_entry(virtual.id)
             for virtual in self._ledfx.virtuals.values()
             if virtual_ids is None or virtual.id in virtual_ids
         }
@@ -359,7 +359,7 @@ class SceneManager:
                 not_set[virtual_id] = "It does not exist any more"
                 continue
             try:
-                self._apply(VirtualIdStr(virtual_id), virtual_config, persist=persist)
+                self._apply(virtual_id, virtual_config, persist=persist)
             except (Invalid, NotFound, Conflict) as exc:
                 not_set[virtual_id] = exc.detail
                 _LOGGER.warning(
@@ -496,7 +496,7 @@ class SceneManager:
 
             if sets_its_virtual(virtual_config):
                 try:
-                    self._ledfx.virtuals.clear_effect(VirtualIdStr(virtual_id))
+                    self._ledfx.virtuals.clear_effect(virtual_id)
                 except (Invalid, NotFound, Conflict) as exc:
                     _LOGGER.warning("Scene %s: %s", self.log_name(scene_id), exc)
                 except Exception:

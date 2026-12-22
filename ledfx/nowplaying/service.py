@@ -172,7 +172,7 @@ class NowPlayingService:
         # Apply gradient settings from config
         grad_cfg = self._config["gradient"]
         self._gradient_enabled = grad_cfg["enabled"]
-        self._gradient_virtual_ids: list[str] = list(grad_cfg["virtual_ids"])
+        self._gradient_virtual_ids: list[VirtualIdStr] = list(grad_cfg["virtual_ids"])
         self._state.selected_gradient_variant = grad_cfg["variant"]
 
         # Album-art resolver (async, non-blocking)
@@ -641,12 +641,12 @@ class NowPlayingService:
         self._gradient_enabled = bool(value)
 
     @property
-    def gradient_virtual_ids(self) -> list[str]:
+    def gradient_virtual_ids(self) -> list[VirtualIdStr]:
         """Virtual IDs to target. Empty list means all virtuals."""
         return list(self._gradient_virtual_ids)
 
     @gradient_virtual_ids.setter
-    def gradient_virtual_ids(self, value: list[str]) -> None:
+    def gradient_virtual_ids(self, value: list[VirtualIdStr]) -> None:
         assert_loop_thread(self._ledfx.loop)
         self._gradient_virtual_ids = list(value)
 
@@ -738,7 +738,7 @@ class NowPlayingService:
         # Explicit picker choices override global automation. Album effects
         # sample current_gradient directly, preserving the manual fallback.
         targets = {
-            VirtualIdStr(v.id): v.active_effect
+            v.id: v.active_effect
             for v in virtuals.values()
             if (not self._gradient_virtual_ids or v.id in self._gradient_virtual_ids)
         }
@@ -884,7 +884,7 @@ class NowPlayingService:
 
     def _set_effect_on_virtuals(
         self,
-        virtual_ids: list[str],
+        virtual_ids: list[VirtualIdStr],
         type_id: str,
         effect_config: dict[str, object],
         duration: float,
@@ -914,7 +914,7 @@ class NowPlayingService:
             try:
                 with self._ledfx.events.automated():
                     virtuals.set_effect(
-                        VirtualIdStr(virtual_id),
+                        virtual_id,
                         type_id,
                         config,
                         fallback=None if duration == 0 else float(duration),

@@ -85,7 +85,7 @@ class DevicePatterns:
 
     def end_all(self) -> None:
         for shown in list(self._shown.values()):
-            self.end(DeviceIdStr(shown.device.id))
+            self.end(shown.device.id)
 
     async def _keep_sending(
         self, device: "Device", parts: Sequence[PatternPart]

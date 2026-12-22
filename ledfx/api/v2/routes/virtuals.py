@@ -15,7 +15,6 @@ from ledfx.api.v2.models.virtuals import (
     VirtualUpdate,
     VirtualUpdateView,
 )
-from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Segment, VirtualConfig
 from ledfx.errors import ensure_writable
 from ledfx.integrations.dmx_input import compute_dmx_mapped
@@ -30,7 +29,7 @@ router = Router(tag="virtuals")
 
 def _shown(ledfx: "LedFxCore", virtual: "VirtualObject") -> Virtual:
     mapped_virtuals, _ = compute_dmx_mapped(ledfx)
-    preset = ledfx.presets.matching_running_effect(VirtualIdStr(virtual.id))
+    preset = ledfx.presets.matching_running_effect(virtual.id)
     return Virtual.of(
         virtual,
         matching_preset_id=preset.id if preset else None,

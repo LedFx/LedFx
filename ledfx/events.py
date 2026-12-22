@@ -7,12 +7,15 @@ from collections.abc import Callable, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from enum import StrEnum
-from typing import Literal, TypedDict
+from typing import TYPE_CHECKING, Literal, TypedDict
 
 import numpy as np
 from typing_extensions import override
 
 from ledfx.loop_thread import call_on_loop
+
+if TYPE_CHECKING:
+    from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 
 _LOGGER = logging.getLogger(__name__)
 _EVENT_AUTOMATED: ContextVar[bool] = ContextVar("ledfx_event_automated", default=False)
@@ -289,7 +292,7 @@ class DeviceGeometryChangedEvent(Event):
     measured matrix height, or None when the device does not measure one.
     """
 
-    def __init__(self, device_id: str, rows: int | None = None) -> None:
+    def __init__(self, device_id: DeviceIdStr, rows: int | None = None) -> None:
         super().__init__(Event.DEVICE_GEOMETRY_CHANGED)
         self.device_id = device_id
         self.rows = rows
@@ -308,7 +311,7 @@ class VirtualUpdateEvent(Event):
 class VirtualRemovedEvent(Event):
     """Event emitted after a virtual is removed and the change is saved"""
 
-    def __init__(self, virtual_id: str) -> None:
+    def __init__(self, virtual_id: VirtualIdStr) -> None:
         super().__init__(Event.VIRTUAL_REMOVED)
         self.virtual_id = virtual_id
 
@@ -466,7 +469,7 @@ class EffectCycleCompleteEvent(Event):
     (texter2d: its text has scrolled past). The effect only reports it;
     whoever listens decides what it means."""
 
-    def __init__(self, virtual_id: str, effect_id: str, effect_instance: int):
+    def __init__(self, virtual_id: VirtualIdStr, effect_id: str, effect_instance: int):
         super().__init__(Event.EFFECT_CYCLE_COMPLETE)
         self.virtual_id = virtual_id
         self.effect_id = effect_id
