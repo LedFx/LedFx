@@ -16,6 +16,7 @@ from typing_extensions import override
 from ledfx.configuration.models import DeviceEntry
 from ledfx.devices.context import CoreSettings, DeviceContext
 from ledfx.events import Event, Events
+from ledfx.found import FoundList
 from ledfx.virtuals import Virtual
 
 
@@ -94,6 +95,28 @@ class TestDeviceContext:
     entries: DeviceEntriesById
 
 
+class _LightsOf:
+    """The core's found list: a test can put another one there later."""
+
+    def __init__(self, core: MagicMock) -> None:
+        self._core = core
+
+    async def is_another_light(
+        self, type_id: str, device_id: str, hardware_id: str, answers: str
+    ) -> bool:
+        found: FoundList = self._core.found
+        return await found.is_another_light(type_id, device_id, hardware_id, answers)
+
+
+class NoOtherLights:
+    """KnownLights that knows none: what answers is the device's light."""
+
+    async def is_another_light(
+        self, type_id: str, device_id: str, hardware_id: str, answers: str
+    ) -> bool:
+        return False
+
+
 def context_of_core(core: MagicMock) -> DeviceContext:
     """The context LedFxCore builds for its devices, from a fake core's
     parts: its events, loop, executor, config, virtuals and store. The
@@ -105,6 +128,7 @@ def context_of_core(core: MagicMock) -> DeviceContext:
         settings=CoreSettings(core),
         virtuals=core.virtuals,
         entries=core.config_store,
+        lights=_LightsOf(core),
     )
 
 
@@ -129,6 +153,7 @@ def device_context_parts(
         settings=chosen_settings,
         virtuals=virtuals,
         entries=entries,
+        lights=NoOtherLights(),
     )
     return TestDeviceContext(context, events, chosen_settings, virtuals, entries)
 

@@ -614,6 +614,7 @@ class LedFxCore:
         self.virtuals = VirtualManager(
             self, CoreDeviceFrames(self.preview_sampler, self.events)
         )
+        self.found = FoundList(self)
         self.devices = DeviceManager(
             self,
             DeviceContext(
@@ -623,11 +624,20 @@ class LedFxCore:
                 settings=CoreSettings(self),
                 virtuals=self.virtuals,
                 entries=self.config_store,
+                lights=self.found,
             ),
         )
         self.hubs = HubManager(self)
         # An effect setting that names a virtual lists this core's virtuals.
         register_enum_source("virtuals", self.virtuals.enum_source())
+        self.mdns = Mdns(
+            (
+                *announced_by_devices(self.devices.classes()),
+                SENDSPIN_SERVICE,
+                BROKER_SERVICE,
+                HOME_ASSISTANT_SERVICE,
+            )
+        )
         self.integrations = IntegrationManager(self)
         self.presets = PresetManager(self)
         self.scenes = SceneManager(self)
@@ -676,15 +686,6 @@ class LedFxCore:
         self.sendspin_servers.load()
         self.snapcast_servers.load()
 
-        self.mdns = Mdns(
-            (
-                *announced_by_devices(self.devices.classes()),
-                SENDSPIN_SERVICE,
-                BROKER_SERVICE,
-                HOME_ASSISTANT_SERVICE,
-            )
-        )
-        self.found = FoundList(self)
         self.wled_discovery = WLEDDiscovery(self)
         self.virtuals.keep_own_virtuals_whole(pixel_counts_before)
         self.virtuals.create_from_config(self.config.virtuals, pause_all=pause_all)

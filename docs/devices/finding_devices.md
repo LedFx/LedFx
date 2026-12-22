@@ -36,20 +36,39 @@ if yours isn't found.
   its host (`network_mode: host`).
 - Windows may ask once whether LedFx may use the network. Allow it in private
   networks, or its firewall keeps the answers from LedFx.
-- A device that LedFx has already isn't listed. When a WLED or a LIFX device doesn't
-  answer any more, and LedFx finds it at another address, the list says so. A Hue bridge
-  is listed again as a new one when its address has changed.
+- A device that LedFx has already isn't listed. When LedFx finds a WLED or a LIFX
+  device at another address, and doesn't take that by itself, the list says so. A Hue
+  bridge is listed again as a new one when its address has changed.
 - Apart from OpenRGB and a Launchpad, LedFx doesn't list what runs on its own
   computer. Add that by hand.
 
-## When a WLED gets another address
+## When a light gets another address
 
-LedFx stores a new WLED by its IP address. When your router gives it another, the WLED
-goes offline in LedFx, and the list shows its new address: put that into the device's
-settings. To keep it from happening, give it a fixed address in the router, or type
-its name, such as `wled-kitchen.local`, as its address in LedFx, if your computer
-knows such names. LedFx doesn't try that by itself: a computer that doesn't know them
-asks its name server, which may be your internet provider's.
+Your router can give a WLED or a LIFX device another IP address. LedFx finds that out
+when it searches, which is every ten minutes, or when the light announces itself. It
+looks a second time, and asks the old address too. If the light answers only at the new
+one, LedFx takes that into the device's settings and connects again. The log says so.
+
+When another WLED got the old address, LedFx doesn't send it what was meant for the
+first. The device is offline until its own WLED is found. If that is nowhere on the
+network, LedFx takes the other one for its replacement: a WLED with a new board, say.
+So when a WLED is switched off, and one that LedFx doesn't have gets its address, LedFx
+uses that one, and lists the first as new once it is back: change the device by hand.
+
+LedFx leaves the address alone, and only lists the new one, when:
+
+- somebody typed a name in place of the address,
+- two devices on the network answer as the same one,
+- the light announces the old address too, by cable and by Wi-Fi, say, or
+- a Hue bridge moved: pair with it again.
+
+When LedFx has two devices for the same light, it does neither. It also does nothing
+while the setting `find_devices` is off, and with `--offline`. Give the light a fixed
+address in the router then.
+
+A name such as `wled-kitchen.local` works as an address only if your computer knows
+such names. LedFx never looks one up by itself: a computer that doesn't know them asks
+its name server, which may be your internet provider's.
 
 ## Turning it off
 

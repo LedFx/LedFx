@@ -335,6 +335,8 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         # it answered at. Guarded by device_lock.
         self._matrix_shape: MatrixShape | None = None
         self._matrix_read_at: IPv4Address | None = None
+        # Whether the last probe found another light at its address.
+        self._is_another_light = False
 
     @property
     def wled(self) -> WLED:
@@ -441,6 +443,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
                 f"probing it failed: it reported {led_count!r} LEDs",
                 told="The WLED reports no LEDs",
             )
+        has_new_board = await self._has_new_board(mac)
         with self.device_lock:
             if not preparation.is_current():
                 raise OutputNotReady("superseded while probing")
@@ -454,11 +457,36 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             if mac is not None and mac != self.hardware_id:
                 self.hardware_id = mac
                 self._context.save_hardware_id(self.id, mac)
+        if has_new_board:
+            _LOGGER.info(
+                "%s has another MAC address than before, and LedFx doesn't find the one "
+                "from before. It takes this one as the replacement",
+                self.name,
+            )
         if led_count_changed:
             # Outside device_lock: the virtuals take their own locks.
             self._context.events.fire_event(DeviceGeometryChangedEvent(self.id))
         if matrix_changed:
             self._context.events.fire_event(DevicesUpdatedEvent(self.id))
+
+    async def _has_new_board(self, mac: str | None) -> bool:
+        """Whether the WLED that answers with this MAC address replaces the one the
+        device had. Raises OutputNotReady when it is another light: a router can
+        give one the address that another had."""
+        its_own = self.hardware_id
+        if mac is None or its_own is None or mac == its_own:
+            self._is_another_light = False
+            return False
+        self._is_another_light = await self._context.lights.is_another_light(
+            self.type, self.id, its_own, mac
+        )
+        if self._is_another_light:
+            told = "Another WLED answers at this address"
+            output = self.open_output
+            if output is not None:  # which sends to the other one
+                self._supervisor.report_lost(output, "another WLED answers", told=told)
+            raise OutputNotReady("probing it failed: another WLED answers", told=told)
+        return True
 
     @override
     def _probe_period(self) -> float | None:
@@ -471,8 +499,8 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     def _can_connect_before_preparing(self) -> bool:
         """A device whose LED count is stored streams from it at once, and
         is probed behind its output; one never probed waits for its
-        probe."""
-        return self.config.pixel_count is not None
+        probe. So does one where another light answered: that gets no frames."""
+        return self.config.pixel_count is not None and not self._is_another_light
 
     @override
     async def async_initialize(self) -> None:

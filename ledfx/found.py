@@ -8,13 +8,14 @@ from collections.abc import Mapping
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, replace
 from functools import partial
+from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, Literal
 
 from zeroconf import BadTypeInNameException
 from zeroconf.asyncio import AsyncServiceInfo
 
 from ledfx.configuration.models import IgnoredFind
-from ledfx.errors import NotFound, Unavailable, ensure_writable
+from ledfx.errors import LedFxError, NotFound, Unavailable, ensure_writable
 from ledfx.events import Event, Resource, ResourceChangedEvent
 from ledfx.finding import (
     Announcement,
@@ -23,6 +24,8 @@ from ledfx.finding import (
     NextStep,
     Seen,
     can_be_a_device,
+    devices_for,
+    is_at,
     moved_device,
 )
 from ledfx.loop_thread import assert_loop_thread, log_failure_of
@@ -47,6 +50,8 @@ TRY_AGAIN_AFTER_S = 60.0
 LOOK_AT_NETWORKS_EVERY_S = 60.0
 # How long each question by mDNS listens for answers.
 MDNS_SEARCH_S = 3.0
+# How often a light's old address is asked before LedFx takes the new one.
+QUESTIONS_TO_OLD_ADDRESS = 3
 # After so many searches in a row that it didn't answer, it leaves the list.
 SEARCHES_UNTIL_GONE = 3
 # Anybody on the network can announce things, as many and as long as they like.
@@ -105,20 +110,36 @@ class _Entry:
     missed: int = 0
 
 
+@dataclass(frozen=True)
+class _Announced:
+    said: object
+    # Its entry, and what was read.
+    key: str
+    seen: Seen
+
+
 class FoundList:
     """Loop only."""
 
     def __init__(self, ledfx: "LedFxCore") -> None:
         self._ledfx = ledfx
         self._entries: dict[str, _Entry] = {}
-        # What each announced service said last, and its entry.
-        self._announced: dict[str, tuple[object, str]] = {}
+        # What each announced service said last, by its name.
+        self._announced: dict[str, _Announced] = {}
         self._reading: set[asyncio.Task[None]] = set()
         # What said goodbye since the last search began: a look-up of it can still
         # be running.
         self._gone: set[str] = set()
-        # The keys that answered the search that runs.
-        self._answered: set[str] = set()
+        # Who answered the search that runs, by key, and at which addresses.
+        self._answered: dict[str, set[str]] = {}
+        # One search at a time: they share _answered.
+        self._search_lock = asyncio.Lock()
+        # The search for lights that got another address.
+        self._following: asyncio.Task[None] | None = None
+        # Those it has looked for since the last search of all.
+        self._looked_for: set[str] = set()
+        # The lights that then answered only at another address than LedFx has.
+        self._moved: set[str] = set()
         self._has_heard = False
         self._listening: asyncio.Task[None] | None = None
         self._state: ListState = "starting"
@@ -177,7 +198,7 @@ class FoundList:
         names: list[str] = []
         for key, entry in self._entries.items():
             finder = finders[entry.type]
-            moved = moved_device(self._ledfx, entry.type, entry.seen)
+            moved = self._moved_device(key, entry)
             if moved is None and finder.is_in_use(self._ledfx, entry.seen):
                 continue
             to_add = None if moved is not None else dict(entry.seen.to_add)
@@ -219,6 +240,14 @@ class FoundList:
         ]
         return sorted(items, key=lambda item: (item.name.casefold(), item.key))
 
+    def _moved_device(self, key: str, entry: _Entry) -> "Device | None":
+        """The device whose light got another address. LedFx knows that of a device
+        that is offline, and of one that it has looked for."""
+        device = moved_device(self._ledfx, entry.type, entry.seen)
+        if device is None or (device.online and key not in self._moved):
+            return None
+        return device
+
     def get_or_raise(self, key: str) -> Found:
         for item in self.items():
             if item.key == key:
@@ -258,10 +287,17 @@ class FoundList:
             seen = replace(seen, name=known.seen.name, said_its_name=True)
         else:
             seen = replace(seen, name=name)
-        self._answered.add(key)
+        self._has_answered(key, seen)
         self._entries[key] = _Entry(type_id, seen)
         self._tell()
+        self._follow_lights()
         return key
+
+    def _has_answered(self, key: str, seen: Seen) -> None:
+        addresses = self._answered.setdefault(key, set())
+        addresses.update(seen.addresses)
+        if seen.address is not None:
+            addresses.add(seen.address)
 
     def _can_be_there(self, type_id: str, address: str | None) -> bool:
         if address is None or self._finders()[type_id].is_on_this_computer:
@@ -271,6 +307,7 @@ class FoundList:
     def _forget(self, key: str) -> None:
         """It leaves the list, and comes back as soon as it announces itself."""
         entry = self._entries.pop(key)
+        self._moved.discard(key)
         hearer = self._hearers.get(entry.type)
         for name in self._names_of(key):
             del self._announced[name]
@@ -279,7 +316,7 @@ class FoundList:
 
     def _names_of(self, key: str) -> list[str]:
         """The services it announced: more than one after it got a new name."""
-        return [name for name, (_, its) in self._announced.items() if its == key]
+        return [name for name, one in self._announced.items() if one.key == key]
 
     # ---- listening and searching -------------------------------------------
 
@@ -297,6 +334,9 @@ class FoundList:
         if self._listening is not None:
             self._listening.cancel()
             self._listening = None
+        if self._following is not None:
+            self._following.cancel()
+            self._following = None
         for task in self._reading:
             task.cancel()
         self._searching = False
@@ -369,15 +409,15 @@ class FoundList:
         leaves the list. With on_this_computer, only for the types that need no
         network: OpenRGB, and what is attached."""
         self._searching = True
+        self._looked_for.clear()
         self._tell()
         try:
             for type_id, finder in self._finders().items():
                 if on_this_computer and finder.needs_the_network:
                     continue
                 name = self._ledfx.devices.classes()[type_id].NAME
-                self._answered.clear()
                 try:
-                    await self._search_for(type_id, finder)
+                    await self._who_answers(type_id, finder)
                     self._failed.pop(name, None)
                 except Unavailable as error:
                     self._failed[name] = error.reason or str(error)
@@ -390,6 +430,14 @@ class FoundList:
         finally:
             self._searching = False
             self._tell()
+        self._follow_lights()
+
+    async def _who_answers(self, type_id: str, finder: Finder) -> dict[str, set[str]]:
+        """The addresses of each that answers a search for this type, by key."""
+        async with self._search_lock:
+            self._answered = {}
+            await self._search_for(type_id, finder)
+            return self._answered
 
     async def _search_for(self, type_id: str, finder: Finder) -> None:
         announcement = finder.announcement
@@ -449,27 +497,159 @@ class FoundList:
             info.port,
             info.decoded_properties,
         )
-        said_before, key = self._announced.get(info.name, (None, None))
-        if key is not None and said == said_before and key in self._entries:
-            self._answered.add(key)
+        before = self._announced.get(info.name)
+        if before is not None and before.said == said and before.key in self._entries:
+            self._has_answered(before.key, before.seen)
             return
         seen = await announcement.read(info)
         key = None if seen is None else self.note(type_id, seen)
-        if key is not None:
+        if seen is not None and key is not None:
             if len(self._announced) >= MOST_ANNOUNCED:
                 # One light can have two names, not hundreds: the oldest goes.
                 del self._announced[next(iter(self._announced))]
-            self._announced[info.name] = (said, key)
+            self._announced[info.name] = _Announced(said, key, seen)
 
     def _on_gone(self, name: str) -> None:
         """A service said that it goes."""
         if len(self._gone) < MOST_ANNOUNCED:
             self._gone.add(name)
-        _, key = self._announced.pop(name, (None, None))
+        gone = self._announced.pop(name, None)
         # One that got a new name says goodbye to the old one.
-        if key in self._entries and not self._names_of(key):
-            self._forget(key)
+        if (
+            gone is not None
+            and gone.key in self._entries
+            and not self._names_of(gone.key)
+        ):
+            self._forget(gone.key)
             self._tell()
+
+    # ---- lights that got another address -----------------------------------
+
+    def _follow_lights(self) -> None:
+        """Look again for each light that turned up at another address than LedFx
+        has for it, and give its device the new one."""
+        if self._listening is None or self._next_to_look_for() is None:
+            return
+        if self._following is None or self._following.done():
+            self._following = asyncio.create_task(self._look_again_and_follow())
+            log_failure_of(self._following)
+
+    def _next_to_look_for(self) -> tuple[str, _Entry, "Device"] | None:
+        for key, entry in self._entries.items():
+            if key not in self._looked_for:
+                device = moved_device(self._ledfx, entry.type, entry.seen)
+                if device is not None:
+                    return key, entry, device
+        return None
+
+    async def _look_again_and_follow(self) -> None:
+        """Whether LedFx shows the device as online doesn't count: it only sends to
+        some lights, and doesn't notice that they are gone."""
+        while (found := self._next_to_look_for()) is not None:
+            key, entry, device = found
+            self._looked_for.add(key)
+            before = _stored_address(device)
+            address = await self._new_address(key, entry, device)
+            seen = replace(entry.seen, address=address, addresses=())
+            # Somebody may have changed or deleted the device meanwhile.
+            if (
+                address
+                and _stored_address(device) == before
+                and moved_device(self._ledfx, entry.type, seen) is device
+            ):
+                self._moved.add(key)
+                if self._may_follow(entry.type, device):
+                    self._move(device, address)
+            else:
+                self._moved.discard(key)
+            self._tell()
+
+    async def _new_address(
+        self, key: str, entry: _Entry, device: "Device"
+    ) -> str | None:
+        """Where the light is now. None if it still answers at the address that LedFx
+        has, or doesn't answer, or if two answer as this light. An announcement can
+        be old, or a lie, and an answer can get lost: so ask all again, and then the
+        old address by itself."""
+        who_is_at = self._finders()[entry.type].who_is_at
+        addresses: set[str] = set()
+        try:
+            for _ in range(2 if who_is_at is None else 1):
+                answered = await self._who_answers(
+                    entry.type, self._finders()[entry.type]
+                )
+                addresses |= answered.get(key, set())
+        except Unavailable as error:
+            _LOGGER.debug("Can't look for %s again: %s", key, error)
+            return None
+        old = _address_in_use(device)
+        if old in addresses:
+            return None
+        if len(addresses) > 1:
+            self._log_once(
+                f"{entry.seen.name} answers at more than one address "
+                f"({', '.join(sorted(addresses))}), so LedFx follows none"
+            )
+        if len(addresses) != 1:
+            return None
+        if who_is_at is not None:
+            for _ in range(QUESTIONS_TO_OLD_ADDRESS):
+                answers = await who_is_at(self._ledfx, old)
+                if answers == entry.seen.id:
+                    return None
+                if answers is not None:  # another light has that address now
+                    break
+        return addresses.pop()
+
+    def _may_follow(self, type_id: str, device: "Device") -> bool:
+        """Not a device that somebody gave a name in place of the address: only the
+        look-up of that may have failed."""
+        return (
+            self._finders()[type_id].is_followed
+            and _is_ip_address(_stored_address(device))
+            and not self._ledfx.config_store.read_only
+        )
+
+    async def is_another_light(
+        self, type_id: str, device_id: str, hardware_id: str, answers: str
+    ) -> bool:
+        """See KnownLights. It is another one when LedFx has a device for that, or
+        when the device's own light is at another address."""
+        assert_loop_thread(self._ledfx.loop)
+        if any(
+            device.id != device_id
+            for device in devices_for(self._ledfx, type_id, answers)
+        ):
+            return True
+        device = self._ledfx.devices.get(device_id)
+        key = _key_of(type_id, hardware_id)
+        if device is None:
+            return False
+        entry = self._entries.get(key)
+        if entry is not None and not is_at(device, entry.seen):
+            return True
+        if self._ledfx.offline_mode or not self._ledfx.config.find_devices:
+            return False
+        try:
+            answered = await self._who_answers(type_id, self._finders()[type_id])
+        except Unavailable:
+            return False
+        entry = self._entries.get(key)
+        return key in answered and entry is not None and not is_at(device, entry.seen)
+
+    def _move(self, device: "Device", address: str) -> None:
+        before = _stored_address(device)
+        try:
+            self._ledfx.devices.follow_to(device, address)
+        except (LedFxError, ValueError) as error:
+            _LOGGER.warning("Can't use %s at %s: %s", device.name, address, error)
+            return
+        _LOGGER.info(
+            "%s moved from %s to %s. LedFx uses the new address",
+            device.name,
+            before,
+            address,
+        )
 
     # ---- who else has a say ------------------------------------------------
 
@@ -485,6 +665,7 @@ class FoundList:
 
     def _on_devices_changed(self, event: Event) -> None:
         self._tell()
+        self._follow_lights()
 
     def _on_settings_changed(self, event: Event) -> None:
         if self._ledfx.config.find_devices:
@@ -493,6 +674,7 @@ class FoundList:
             self.stop()
             self._entries.clear()
             self._announced.clear()
+            self._moved.clear()
             self._failed.clear()
         self._tell()
 
@@ -519,6 +701,25 @@ def _key_of(type_id: str, id: str) -> str:
         return key
     digest = hashlib.sha256(id.encode()).hexdigest()[:16]
     return f"{key[: MOST_ID_LENGTH - 17]}_{digest}"
+
+
+def _stored_address(device: "Device") -> str:
+    """Its IP address or host name, as somebody gave it."""
+    return str(getattr(device.config, "ip_address", ""))
+
+
+def _address_in_use(device: "Device") -> str:
+    """Where LedFx sends to: what its host name resolved to, if it has one."""
+    destination = getattr(device, "destination", None)
+    return _stored_address(device) if destination is None else str(destination)
+
+
+def _is_ip_address(host: str) -> bool:
+    try:
+        IPv4Address(host)
+    except ValueError:
+        return False
+    return True
 
 
 def finders_of(classes: Mapping[str, type["Device"]]) -> dict[str, Finder]:

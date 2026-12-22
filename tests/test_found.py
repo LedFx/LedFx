@@ -9,6 +9,7 @@ from ipaddress import IPv4Address, IPv4Network
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
+import numpy as np
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from openrgb.utils import DeviceType
@@ -20,6 +21,8 @@ from ledfx import launchpad_discovery, lifx_discovery, openrgb_discovery, utils
 from ledfx.api.config import ConfigEndpoint
 from ledfx.configuration.models import DeviceEntry
 from ledfx.core import LedFxCore
+from ledfx.devices import Device
+from ledfx.devices.wled import WLEDDevice
 from ledfx.errors import NotFound, Unavailable
 from ledfx.events import (
     BaseConfigUpdateEvent,
@@ -28,11 +31,11 @@ from ledfx.events import (
     Resource,
     ResourceChangedEvent,
 )
-from ledfx.finding import Seen
+from ledfx.finding import Finder, Seen
 from ledfx.found import Found, FoundList, FoundState
 from ledfx.log_queue import LogQueue
-from ledfx.utils import WLED
-from ledfx.wled_discovery import WLEDDiscovery
+from ledfx.utils import WLED, WLEDNoAnswer
+from ledfx.wled_discovery import WLED_FINDER, WLEDDiscovery
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.device_core import core_with_devices
 from tests.test_utilities.fake_lifx_network import FakeLifxNetwork, Light, announced
@@ -562,6 +565,596 @@ async def test_a_device_that_moves_to_another_address_frees_the_one_it_had(
     assert Resource.FOUND in [
         event.resource for event in told if isinstance(event, ResourceChangedEvent)
     ]
+
+
+# ---- lights that got another address ----------------------------------------
+
+
+@pytest.fixture
+def lost(core: MagicMock, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Device]:
+    """Give LedFx a device that doesn't answer at 127.0.0.99."""
+
+    def make(type: str = "wled", ip_address: str = "127.0.0.99") -> Device:
+        config: dict[str, object] = {"ip_address": ip_address}
+        if type == "lifx":
+            config["serial"] = LAMP.serial
+        elif type == "hue":
+            config["group_name"] = "Hall"
+        add_device(core, type, config)
+        device = core.devices.get(f"dev-{type}")
+        core.config.devices.append(
+            DeviceEntry(id=device.id, type=type, config=device.config.as_dict())
+        )
+        if type == "wled":
+            device.hardware_id = "aabbccddeeff"
+            device._context.save_hardware_id(device.id, "aabbccddeeff")
+        monkeypatch.setattr(device.__class__, "online", False)
+        nobody_answers = AsyncMock(side_effect=WLEDNoAnswer("timed out"))
+        monkeypatch.setattr(WLED, "get_config", nobody_answers)
+        return device
+
+    return make
+
+
+def address_of(device: Device) -> object:
+    return device.config.as_dict()["ip_address"]
+
+
+async def followed(core: MagicMock) -> None:
+    """Wait until LedFx has looked again for each light that moved."""
+    await until(lambda: not core.found.state().searching)
+    await until(lambda: core.found._following is None or core.found._following.done())
+
+
+@pytest.mark.parametrize(
+    ("type", "service", "address"),
+    [("wled", KITCHEN, "127.0.0.2"), ("lifx", announced(LAMP), "127.0.0.4")],
+)
+async def test_a_device_follows_its_light_to_another_address(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    caplog: pytest.LogCaptureFixture,
+    type: str,
+    service: Advertised,
+    address: str,
+) -> None:
+    device = lost(type)
+    [stored] = core.config.devices
+    hardware_id = stored.hardware_id
+    told: list[Event] = []
+    core.events.add_listener(told.append, Event.DEVICE_GEOMETRY_CHANGED)
+    core.found.start()
+    await until(lambda: core.found.state().state == "listening")
+    with caplog.at_level(logging.INFO, logger="ledfx.found"):
+        network.mdns.appear(service)
+        await until(lambda: address_of(device) == address)
+    assert stored.config["ip_address"] == address
+    assert (device.hardware_id, stored.hardware_id) == (hardware_id, hardware_id)
+    assert getattr(device.config, "serial", None) == stored.config.get("serial")
+    await until(lambda: told)
+    assert len(told) == 1
+    assert [r.getMessage() for r in caplog.records if r.name == "ledfx.found"] == [
+        f"My {type} moved from 127.0.0.99 to {address}. LedFx uses the new address"
+    ]
+    assert core.found.items() == []
+
+
+@pytest.mark.parametrize("type", ["wled", "lifx"])
+async def test_it_follows_a_light_that_it_does_not_notice_is_gone(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    monkeypatch: pytest.MonkeyPatch,
+    type: str,
+) -> None:
+    """LedFx only sends to some, a LIFX with an effect on it, say."""
+    device = lost(type)
+    monkeypatch.setattr(device.__class__, "online", True)
+    network.mdns.appear(KITCHEN if type == "wled" else announced(LAMP))
+    core.found.start()
+    await until(lambda: address_of(device) != "127.0.0.99")
+
+
+@pytest.mark.parametrize("type", ["wled", "lifx"])
+@pytest.mark.parametrize("online", [True, False])
+async def test_it_stays_while_the_old_address_answers_too(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    monkeypatch: pytest.MonkeyPatch,
+    type: str,
+    online: bool,
+) -> None:
+    """Its answer to a search can get lost, so LedFx asks that address by itself."""
+    device = lost(type)
+    monkeypatch.setattr(device.__class__, "online", online)
+    if type == "wled":
+        there = AsyncMock(return_value={"mac": "AABBCCDDEEFF"})
+        monkeypatch.setattr(WLED, "get_config", there)
+    else:
+        there = AsyncMock(return_value=Light(LAMP.serial, "127.0.0.99", "Desk lamp"))
+        monkeypatch.setattr(lifx_discovery, "find_by_ip", there)
+    network.mdns.appear(KITCHEN if type == "wled" else announced(LAMP))
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    assert address_of(device) == "127.0.0.99"
+    # A device that is offline is listed all the same: people may know better.
+    assert [item.next_step for item in core.found.items()] == (
+        [] if online else ["change_address"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("answers", "stays", "questions"),
+    [
+        (["lost", "lost", "AABBCCDDEEFF"], True, 3),
+        (["lost", "lost", "lost"], False, 3),
+        (["0011223344AA"], False, 1),  # another one has the address now
+    ],
+)
+async def test_the_old_address_is_asked_three_times_before_it_counts_as_gone(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    monkeypatch: pytest.MonkeyPatch,
+    answers: list[str],
+    stays: bool,
+    questions: int,
+) -> None:
+    device = lost()
+    asked = AsyncMock(
+        side_effect=[
+            WLEDNoAnswer("timed out") if mac == "lost" else {"mac": mac}
+            for mac in answers
+        ]
+    )
+    monkeypatch.setattr(WLED, "get_config", asked)
+    monkeypatch.setattr(core.devices, "follow_to", MagicMock())
+    network.mdns.appear(KITCHEN)
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    assert core.devices.follow_to.called is not stays
+    assert asked.await_count == questions
+    assert address_of(device) == "127.0.0.99"
+
+
+@pytest.mark.parametrize("answers_the_third_search", [True, False])
+async def test_a_light_that_can_not_be_asked_by_itself_is_searched_for_once_more(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    monkeypatch: pytest.MonkeyPatch,
+    answers_the_third_search: bool,
+) -> None:
+    device = lost()
+    searches: list[str] = []
+
+    async def search(ledfx: LedFxCore) -> None:
+        searches.append("wled")
+        addresses = ["127.0.0.2"]
+        if len(searches) == 3 and answers_the_third_search:
+            addresses.append("127.0.0.99")
+        for address in addresses:
+            ledfx.found.note(
+                "wled", Seen("aabbccddeeff", "x", address, {"ip_address": address})
+            )
+
+    finder = Finder(
+        kind="device",
+        next_step="add",
+        is_in_use=WLED_FINDER.is_in_use,
+        search=search,
+        is_followed=True,
+    )
+    monkeypatch.setattr(device.__class__, "FINDER", finder)
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    assert len(searches) == 3
+    expected = "127.0.0.99" if answers_the_third_search else "127.0.0.2"
+    assert address_of(device) == expected
+
+
+async def test_it_follows_none_of_two_that_answer_as_one_light(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = lost()
+    twin = replace(
+        KITCHEN, name="twin._wled._tcp.local.", address=IPv4Address("127.0.0.7")
+    )
+    network.mdns.services = {KITCHEN.name: KITCHEN, twin.name: twin}
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    assert address_of(device) == "127.0.0.99"
+    assert "answers at more than one address (127.0.0.2, 127.0.0.7)" in caplog.text
+    # One of them goes. The next search finds the other alone.
+    network.mdns.leave(twin.name)
+    await core.found._search()
+    await until(lambda: address_of(device) == "127.0.0.2")
+
+
+async def test_it_follows_none_of_two_lifx_that_answer_a_broadcast_as_one(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = lost("lifx")
+    twin = Light(LAMP.serial, "127.0.0.7", "Desk lamp")
+    network.lifx.by_broadcast = [LAMP, twin, LAMP]
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    assert address_of(device) == "127.0.0.99"
+    assert "answers at more than one address (127.0.0.4, 127.0.0.7)" in caplog.text
+
+
+async def test_it_follows_none_that_does_not_answer_when_asked_again(
+    core: MagicMock, network: Network, lost: Callable[..., Device]
+) -> None:
+    device = lost()
+    core.found.start()
+    await until(lambda: core.found.state().state == "listening")
+    await until(lambda: not core.found.state().searching)
+    core.found.note(
+        "wled",
+        Seen("aabbccddeeff", "Kitchen", "127.0.0.2", {"ip_address": "127.0.0.2"}),
+    )
+    await followed(core)
+    assert address_of(device) == "127.0.0.99"
+
+
+async def test_a_name_that_somebody_typed_stays(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only the look-up may have failed. The list offers the address."""
+    device = lost(ip_address="lamp.test")
+    monkeypatch.setattr(device.__class__, "online", True)
+    network.mdns.appear(KITCHEN)
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    assert address_of(device) == "lamp.test"
+    [item] = core.found.items()
+    assert (item.next_step, item.device_id) == ("change_address", device.id)
+
+
+@pytest.mark.parametrize("why", ["switched off", "offline", "safe mode"])
+async def test_it_follows_nothing(
+    core: MagicMock, network: Network, lost: Callable[..., Device], why: str
+) -> None:
+    """Also not to what a search by hand finds."""
+    device = lost()
+    if why == "switched off":
+        core.config.find_devices = False
+    elif why == "offline":
+        core.offline_mode = True
+    else:
+        core.config_store.error = "config.json is not valid JSON"
+    network.mdns.appear(KITCHEN)
+    core.found.start()
+    await searched(core)
+    await followed(core)
+    assert core.found.items() != []
+    assert address_of(device) == "127.0.0.99"
+
+
+async def test_it_does_not_follow_a_hub(
+    core: MagicMock, network: Network, lost: Callable[..., Device]
+) -> None:
+    """LedFx would send the login that it has for the bridge."""
+    device = lost("hue")
+    device.hardware_id = "001788fffe123456"
+    network.mdns.appear(BRIDGE)
+    core.found.start()
+    await until(lambda: core.found._entries)
+    await followed(core)
+    assert core.found.get_or_raise(THE_BRIDGE).device_id == device.id
+    assert address_of(device) == "127.0.0.99"
+
+
+async def test_it_does_not_leave_an_address_that_the_light_still_announces(
+    core: MagicMock, network: Network, lost: Callable[..., Device]
+) -> None:
+    """One by cable and one by Wi-Fi, say. LedFx may not reach the other."""
+    device = lost()
+    for first, second in (("2", "99"), ("99", "2")):
+        network.mdns.appear(
+            replace(
+                KITCHEN,
+                address=IPv4Address(f"127.0.0.{first}"),
+                second_address=IPv4Address(f"127.0.0.{second}"),
+            )
+        )
+        core.found.start()
+        assert await searched(core) == {}
+        await followed(core)
+        assert address_of(device) == "127.0.0.99"
+
+
+async def test_it_does_not_choose_between_two_new_addresses(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = lost()
+    network.mdns.appear(replace(KITCHEN, second_address=IPv4Address("127.0.0.7")))
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    assert address_of(device) == "127.0.0.99"
+    assert "answers at more than one address (127.0.0.2, 127.0.0.7)" in caplog.text
+
+
+@pytest.fixture
+async def looking(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    monkeypatch: pytest.MonkeyPatch,
+) -> Device:
+    """A device whose light LedFx found elsewhere, and looks for once more."""
+    device = lost()
+    monkeypatch.setattr(found_module, "MDNS_SEARCH_S", 0.1)
+    network.mdns.appear(KITCHEN)
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    return device
+
+
+async def test_an_address_that_somebody_changes_meanwhile_stays(
+    core: MagicMock, looking: Device
+) -> None:
+    core.devices.update_device_config(looking, {"ip_address": "127.0.0.50"})
+    await followed(core)
+    assert address_of(looking) == "127.0.0.50"
+
+
+async def test_an_address_that_somebody_gives_a_lifx_meanwhile_stays(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its serial number stays in its config, so it is still that light's device."""
+    device = lost("lifx")
+
+    async def change_it_meanwhile(ledfx: MagicMock, address: str) -> None:
+        core.devices.update_device_config(device, {"ip_address": "127.0.0.50"})
+
+    asking = replace(lifx_discovery.LIFX_FINDER, who_is_at=change_it_meanwhile)
+    monkeypatch.setattr(core.found, "_finders", lambda: {"lifx": asking})
+    network.mdns.appear(announced(LAMP))
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    assert address_of(device) == "127.0.0.50"
+
+
+async def test_a_stop_ends_the_second_look(core: MagicMock, looking: Device) -> None:
+    following = core.found._following
+    core.events.fire_event(LedFxShutdownEvent())
+    await until(following.done)
+    assert following.cancelled()
+    assert address_of(looking) == "127.0.0.99"
+
+
+async def test_a_network_that_goes_meanwhile_is_no_fault(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = lost("lifx")
+    network.lifx.broadcast_error = OSError("Network is unreachable")
+    network.mdns.appear(announced(LAMP))
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    assert address_of(device) == "127.0.0.99"
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
+
+
+async def test_an_address_that_ledfx_refuses_is_a_warning(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = lost()
+    refuse = MagicMock(side_effect=ValueError("no"))
+    monkeypatch.setattr(core.devices, "update_device_config", refuse)
+    network.mdns.appear(KITCHEN)
+    core.found.start()
+    await until(lambda: refuse.called)
+    await followed(core)
+    assert "Can't use My wled at 127.0.0.2: no" in caplog.text
+    assert (address_of(device), device.hardware_id) == ("127.0.0.99", "aabbccddeeff")
+
+
+# ---- another light at a device's address -----------------------------------
+
+HALL = replace(
+    KITCHEN,
+    name="hall._wled._tcp.local.",
+    server="wled-hall.local.",
+    address=IPv4Address("127.0.0.3"),
+    properties={"mac": "0011223344AA"},
+)
+
+
+@pytest.fixture
+def macs(core: MagicMock, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    """The WLED that answers at each address, by its MAC address."""
+    macs: dict[str, str] = {}
+    # LedFx lets go of a device that no virtual uses, and there are none.
+    monkeypatch.setattr(core.devices, "is_kept_dark", MagicMock(return_value=True))
+    monkeypatch.setattr("ledfx.devices.output_supervisor.RETRY_DELAYS", (0.01,))
+
+    async def get_config(wled: WLED) -> dict[str, object]:
+        if wled.ip_address not in macs:
+            raise WLEDNoAnswer("timed out")
+        leds = {"count": 30, "rgbw": False}
+        return {"name": "x", "mac": macs[wled.ip_address], "vid": 1, "leds": leds}
+
+    monkeypatch.setattr(WLED, "get_config", get_config)
+    # Nothing listens on this computer, which refuses a frame after the first.
+    monkeypatch.setattr(WLEDDevice, "_make_sender", MagicMock())
+    return macs
+
+
+def connected(device: Device) -> bool:
+    """Whether a frame goes through: after a loss, that is what counts."""
+    device.flush(np.zeros((30, 3)))
+    return device.online
+
+
+def stored_wled(core: MagicMock, id: str, address: str, mac: str) -> DeviceEntry:
+    config = {"name": id.title(), "ip_address": address, "pixel_count": 30}
+    entry = DeviceEntry(id=id, type="wled", config=config, hardware_id=mac)
+    core.config.devices.append(entry)
+    return entry
+
+
+async def test_two_wleds_that_swapped_their_addresses_are_followed(
+    core: MagicMock, network: Network, macs: dict[str, str]
+) -> None:
+    """Their router did, after a power cut."""
+    kitchen = stored_wled(core, "kitchen", "127.0.0.3", "aabbccddeeff")
+    hall = stored_wled(core, "hall", "127.0.0.2", "0011223344aa")
+    macs |= {"127.0.0.2": "AABBCCDDEEFF", "127.0.0.3": "0011223344AA"}
+    network.mdns.services = {KITCHEN.name: KITCHEN, HALL.name: HALL}
+    core.devices.create_from_config(core.config.devices)
+    for device in core.devices.values():
+        device.activate()
+    await until(lambda: not any(d.online for d in core.devices.values()))
+    trouble = core.devices.get("kitchen").trouble
+    assert trouble is not None
+    assert "Another WLED answers at this address" in str(trouble)
+    core.found.start()
+    await until(lambda: kitchen.config["ip_address"] == "127.0.0.2")
+    await until(lambda: hall.config["ip_address"] == "127.0.0.3")
+    await until(lambda: all(connected(d) for d in core.devices.values()))
+    assert (kitchen.hardware_id, hall.hardware_id) == ("aabbccddeeff", "0011223344aa")
+
+
+async def test_a_new_wled_at_the_address_of_one_that_moved_is_not_taken_for_it(
+    core: MagicMock, network: Network, macs: dict[str, str]
+) -> None:
+    """Also when LedFx hears of the new address only as it asks."""
+    kitchen = stored_wled(core, "kitchen", "127.0.0.3", "aabbccddeeff")
+    macs["127.0.0.3"] = "0011223344AA"
+    network.mdns.services = {KITCHEN.name: KITCHEN}
+    core.devices.create_from_config(core.config.devices)
+    [device] = core.devices.values()
+    device.activate()
+    await until(lambda: not device.online)
+    assert kitchen.hardware_id == "aabbccddeeff"
+
+
+@pytest.mark.parametrize("known_by", ["the device LedFx has for it", "the list"])
+async def test_it_knows_another_light_without_a_search(
+    core: MagicMock, network: Network, macs: dict[str, str], known_by: str
+) -> None:
+    """As find_devices is off."""
+    core.config.find_devices = False
+    kitchen = stored_wled(core, "kitchen", "127.0.0.3", "aabbccddeeff")
+    macs["127.0.0.3"] = "0011223344AA"
+    if known_by == "the list":
+        to_add = {"ip_address": "127.0.0.2"}
+        core.found.note("wled", Seen("aabbccddeeff", "x", "127.0.0.2", to_add))
+    else:
+        stored_wled(core, "hall", "127.0.0.50", "0011223344aa")
+    core.devices.create_from_config(core.config.devices)
+    device = core.devices.get("kitchen")
+    device.activate()
+    await until(lambda: not device.online)
+    assert kitchen.hardware_id == "aabbccddeeff"
+
+
+async def test_another_light_at_its_address_gets_no_frames(
+    core: MagicMock,
+    network: Network,
+    macs: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LedFx tries again and again whether its own is back."""
+    stored_wled(core, "kitchen", "127.0.0.3", "aabbccddeeff")
+    stored_wled(core, "hall", "127.0.0.50", "0011223344aa")
+    macs["127.0.0.3"] = "0011223344AA"
+    core.devices.create_from_config(core.config.devices)
+    device = core.devices.get("kitchen")
+    make_sender = MagicMock(wraps=device._make_sender)
+    monkeypatch.setattr(device, "_make_sender", make_sender)
+    device.activate()
+    await until(lambda: not device.online)
+    await until(lambda: device.open_output is None)
+    await asyncio.sleep(0.1)
+    # The first time LedFx didn't know yet.
+    make_sender.assert_called_once()
+
+    macs["127.0.0.3"] = "AABBCCDDEEFF"
+    await until(lambda: connected(device))
+
+
+@pytest.mark.parametrize("find_devices", [True, False])
+async def test_a_replaced_board_is_taken_with_one_line_in_the_log(
+    core: MagicMock,
+    network: Network,
+    macs: dict[str, str],
+    caplog: pytest.LogCaptureFixture,
+    find_devices: bool,
+) -> None:
+    core.config.find_devices = find_devices
+    kitchen = stored_wled(core, "kitchen", "127.0.0.3", "aabbccddeeff")
+    macs["127.0.0.3"] = "0011223344AA"
+    network.mdns.services = {HALL.name: HALL}
+    core.devices.create_from_config(core.config.devices)
+    [device] = core.devices.values()
+    with caplog.at_level(logging.INFO, logger="ledfx.devices.wled"):
+        device.activate()
+        await until(lambda: kitchen.hardware_id == "0011223344aa")
+    assert device.online
+    assert caplog.text.count("Kitchen has another MAC address than before") == 1
+
+
+@pytest.mark.parametrize("why", [None, "switched off", "offline"])
+async def test_another_mac_starts_a_search_only_when_ledfx_may_search(
+    core: MagicMock,
+    network: Network,
+    macs: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    why: str | None,
+) -> None:
+    core.config.find_devices = why != "switched off"
+    core.offline_mode = why == "offline"
+    kitchen = stored_wled(core, "kitchen", "127.0.0.3", "aabbccddeeff")
+    macs["127.0.0.3"] = "0011223344AA"
+    network.mdns.services = {KITCHEN.name: KITCHEN}
+    search = AsyncMock(wraps=core.mdns.search)
+    monkeypatch.setattr(core.mdns, "search", search)
+    core.devices.create_from_config(core.config.devices)
+    [device] = core.devices.values()
+    device.activate()
+    if why is None:
+        await until(lambda: search.await_count)
+        await until(lambda: not device.online)
+        assert kitchen.hardware_id == "aabbccddeeff"
+    else:
+        await until(lambda: kitchen.hardware_id == "0011223344aa")
+        search.assert_not_called()
 
 
 # ---- what leaves the list --------------------------------------------------

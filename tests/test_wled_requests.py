@@ -14,6 +14,7 @@ import requests
 from ledfx.devices import DeviceManager
 from ledfx.devices.wled import WLEDDevice
 from ledfx.utils import WLED
+from ledfx.wled_discovery import WLED_FINDER
 from tests.test_utilities.device_context import context_of_core, device_context
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_wled_http import http_answered_by
@@ -373,3 +374,18 @@ async def test_a_wled_that_was_never_probed_still_answers_for_its_nodes() -> Non
     assert nodes == {"nodes": []}
     assert requested == ["http://wled-kitchen.local/json/nodes"]
     await device.async_shutdown()
+
+
+@pytest.mark.parametrize("body", [b"null", b"[]", b'["brand"]', b"<html>"])
+async def test_nobody_is_at_an_address_where_something_else_answers(
+    body: bytes,
+) -> None:
+    async def answer(writer: asyncio.StreamWriter) -> None:
+        writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % len(body))
+        writer.write(body)
+        await writer.drain()
+
+    who_is_at = WLED_FINDER.who_is_at
+    assert who_is_at is not None
+    async with wled_that(answer) as wled:
+        assert await who_is_at(fake_ledfx(), wled.ip_address) is None

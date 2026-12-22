@@ -22,6 +22,7 @@ from ledfx.finding import (
     Finder,
     Seen,
     announced_address,
+    announced_addresses,
     devices_for,
     has_device,
 )
@@ -159,9 +160,17 @@ def _seen(
         name=announced_name if its_name is None else its_name,
         address=address,
         to_add={"ip_address": config["ip_address"]},
+        addresses=announced_addresses(info),
         host_name=host.name,
         said_its_name=its_name is not None,
     )
+
+
+async def _who_is_at(ledfx: "LedFxCore", address: str) -> str | None:
+    try:
+        return mac_or_none((await WLED(address).get_config()).get("mac"))
+    except (ValueError, TypeError):  # no answer, or not a WLED's
+        return None
 
 
 WLED_FINDER = Finder(
@@ -169,6 +178,8 @@ WLED_FINDER = Finder(
     next_step="add",
     is_in_use=lambda ledfx, seen: has_device(ledfx, "wled", seen),
     announcement=Announcement(WLED_SERVICE, read_announcement),
+    who_is_at=_who_is_at,
+    is_followed=True,
 )
 
 
