@@ -45,9 +45,11 @@ The bundled frontend reports its own version. Release-please does not rewrite th
 python3 tools/bump_frontend_version.py 2.2.0 2.2.1
 ```
 
-The helper changes the one frontend version export, gives the main JavaScript bundle a new filename derived from its executable content, renames its license file, and updates `index.html`, `asset-manifest.json`, and `service-worker.js`. It also refreshes the service worker's index revision. New filenames matter for returning browsers and cached Workbox clients: the bundled `service-worker.js` lists the main bundle with `revision: null`, so changing bytes under the old URL can leave cached clients on old code. The current HTML registers the separate lightweight `serviceWorker.js`, which does not precache assets; keep both the HTML references and the bundled Workbox manifest consistent.
+Use it when the UI itself does not change. For a UI with other changes, push the patch branch, run the **Frontend update** workflow from that branch, and give its `label` input the new version. It builds the UI from its source and opens a pull request into the branch it ran from. Merge that one before the patch, and bring your checkout up to date with `git pull --ff-only` before you go on.
 
-Inspect the diff and confirm that the old bundle name has no remaining references and every manifest entry points to a real file. Load the UI in a browser, check the header version, and exercise an upgrade with an existing service worker. If the helper cannot identify the version export or precache entry, inspect the changed bundle format before proceeding. This relabeling is for shipping an unchanged bundled UI; rebuild from frontend source when UI behavior changes.
+The helper changes the checkout it lies in, or the one that `--root` names. It changes the one frontend version export and, from 3.0.0 on, the `label` in `BUILD_INFO.json`; `tools/update_frontend.py check` fails when the two differ. The helper gives the main JavaScript bundle a new filename derived from its executable content, renames its license file, and updates `index.html`, `asset-manifest.json`, and `service-worker.js`. It also refreshes the service worker's index revision. New filenames matter for returning browsers and cached Workbox clients: the bundled `service-worker.js` lists the main bundle with `revision: null`, so changing bytes under the old URL can leave cached clients on old code. The current HTML registers the separate lightweight `serviceWorker.js`, which does not precache assets; keep both the HTML references and the bundled Workbox manifest consistent.
+
+Inspect the diff and confirm that the old bundle name has no remaining references and every manifest entry points to a real file. Load the UI in a browser, check the header version, and exercise an upgrade with an existing service worker. If the helper cannot identify the version export or precache entry, inspect the changed bundle format before proceeding.
 
 ## Validate the maintenance branch
 
@@ -76,7 +78,7 @@ Wait for the hosted test matrix, frozen builds, package and Docker builds, and s
 gh workflow run ci.yml --ref release/2.2
 ```
 
-CI already runs on PRs and manual dispatches. Adding maintenance branches to `push.branches` is not necessary for this process. If you add automatic branch builds later, also restrict Docker's `PUBLISH` expression to main and release tags; its current push condition assumes those are the only push triggers.
+CI already runs on PRs and manual dispatches. Adding maintenance branches to `push.branches` is not necessary for this process. If you add automatic branch builds later, also restrict the `docker-publish` job in `ci.yml` to main and release tags: it runs on every push. `docker-edge` already runs for main alone.
 
 ## Merge the release please PR
 

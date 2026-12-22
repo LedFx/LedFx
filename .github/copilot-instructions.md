@@ -18,7 +18,9 @@ LedFx is a real-time LED visualization system syncing audio input to networked L
 
 ```
 ledfx/
-├── api/          # REST endpoints (one RestEndpoint class per file)
+├── api/          # API v1: REST endpoints (one RestEndpoint class per file)
+│   └── v2/       # API v2: typed routes and models. New work goes here
+├── configuration/ # The config models, their store and migrations
 ├── devices/      # Device drivers (WLED, E1.31, DDP, ArtNet, Serial, OpenRGB)
 ├── effects/      # 50+ effect implementations
 ├── integrations/ # External service integrations
@@ -28,11 +30,18 @@ ledfx/
 └── virtuals.py   # Virtual LED strip management
 ```
 
+Read before you change these parts:
+
+- The event loop, threads, locks, or blocking work: [threading_model.md](../docs/developer/threading_model.md)
+- API v2 and its committed OpenAPI spec: [developer.md](../docs/developer/developer.md#the-v2-openapi-spec) and [api_v2.md](../docs/api_v2.md)
+
+The `tests/test_*_boundary.py` tests keep the parts of LedFx apart. They say which code may write the config, start effects or use the core. If one fails, ask the manager that owns the state instead.
+
 ## Effect Pattern
 
 All effects inherit from `Effect` (extends `BaseRegistry`). Modify `self.pixels` in `render()`.
 
-Config is a nested pydantic model that extends the parent's `Config`, bound with `TypedConfig`; read values as `self.config.<field>`.
+Config is a nested pydantic model that extends the parent's `Config`, bound with `TypedConfig`; read values as `self.config.<field>`. Of the core (`self._ledfx`), an effect uses only what `EffectHost` in `ledfx/plugin_host.py` offers.
 
 ```python
 from pydantic import Field
@@ -55,13 +64,15 @@ class MyEffect(Effect):
 
 ## Device Pattern
 
-All devices inherit from `BaseRegistry`. Implement `flush()` for data transmission. Base classes: `Device`, `NetworkedDevice`, `NativePacketDevice`, `SerialDevice`.
+All devices inherit from `BaseRegistry`. Implement `flush()` for data transmission. Base classes: `Device`, `NetworkedDevice`, `NativePacketDevice`, `SerialDevice`. A device doesn't get the core but a `DeviceContext` (`ledfx/devices/context.py`).
 
 ## REST API Standards
 
-**CRITICAL**: Each file in `ledfx/api/` must have exactly ONE `RestEndpoint` class (RegistryLoader auto-discovery). For multiple related endpoints, create separate files (e.g., `cache_images.py` + `cache_images_refresh.py`).
+New routes go into API v2: a typed handler in `ledfx/api/v2/routes/`, its models in `ledfx/api/v2/models/`. The rest of this section is about v1.
 
-**Never use `web.json_response()` directly.** Use helper methods:
+**CRITICAL**: Each file directly in `ledfx/api/` must have at most ONE `RestEndpoint` class (RegistryLoader auto-discovery). For multiple related endpoints, create separate files (e.g., `cache_images.py` + `cache_images_refresh.py`).
+
+Answer with the helper methods, not with `web.json_response()` (a few older handlers still do):
 - `await self.request_success(type, message, data=None)` — with snackbar feedback
 - `await self.bare_request_success(data)` — no snackbar
 - `await self.invalid_request(message, type="error")` — returns HTTP 200 with `status:"failed"`
@@ -70,7 +81,7 @@ All devices inherit from `BaseRegistry`. Implement `flush()` for data transmissi
 ## Code Standards
 
 - **Imports**: Always at top of file; no inline/local imports except for circular dependency avoidance.
-- **Paths**: Use `os.path` only — `os.path.join()`, `os.path.exists()`, `os.makedirs()`, `os.remove()`. **Never use `pathlib`.**
+- **Paths**: Use what the module already uses. That is `os.path` in most of `ledfx/`, and `pathlib` in some modules, the tests and the tools. Don't change one to the other in passing.
 - **Logging**: `_LOGGER.warning()` for client errors; `_LOGGER.error()` for system errors only (avoid Sentry noise).
 - **NumPy**: Vectorized operations for pixel manipulation; protect shared state with `self.lock`.
 - **Formatting**: ruff defaults (format + default rule set, 88 columns) plus G004, run through prek. Existing violations carry `# noqa`; PRs from forks and from Renovate are auto-fixed by autofix.ci.

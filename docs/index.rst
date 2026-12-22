@@ -12,6 +12,7 @@
    /code-signing-policy
    /developer/developer
    /developer/releasing_a_patch
+   /developer/release_automation
    /developer/crash_reports
    /developer/architecture
    /developer/guides

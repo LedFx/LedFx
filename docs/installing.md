@@ -34,9 +34,12 @@ To get started on Windows the easiest option is to [download the latest
 release](https://download.ledfx.app). Who builds it, and how it will be signed, is in our
 [Code signing policy](code-signing-policy.md).
 
-There is no installation required, the application is portable. From within the unzipped folder, navigate up into the folder containing LedFx.exe
+Each release has two downloads for Windows, with its version in their names:
 
-Launch LedFx with the `--open-ui` option to launch the back end and automatically open the front end in the browser:
+-   `LedFx-…-win-x64-setup.zip` has a setup, which installs LedFx and an uninstaller.
+-   `LedFx-…-win-x64.zip` is portable: unzip it, and open the folder that has LedFx.exe.
+
+Launch LedFx with the `--open-ui` option to launch the back end and automatically open the front end in the browser. Open a terminal in the folder that has LedFx.exe first: for the setup that is `C:\Program Files\LedFx`, unless you chose another.
 
 ``` console
 $ .\LedFx.exe --open-ui
@@ -46,7 +49,7 @@ $ .\LedFx.exe --open-ui
 
 To install on Linux first ensure you have Python 3.11 through 3.14 installed.
 
-1.  Install LedFx and all the dependencies using pipx:
+1.  Install LedFx and all the dependencies using pip:
 
     ``` console
     $ python -m pip install ledfx

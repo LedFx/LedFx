@@ -98,30 +98,14 @@ Note
 This assumes an apt based system such as ubuntu. If your system uses another package manager you should be able use it to get the required packages.
 ::::
 
-1. Install system dependencies via `apt install`:
+Install system dependencies via `apt install`:
 
-    ```console
-    $ sudo apt install libatlas3-base \
-          portaudio19-dev \
-          pulseaudio \
-          cmake
-    ```
-
-2. The libavformat dependancy either need the specific lib according to your OS and release version or just install ffmpeg
-
-    ```console
-    $ apt-cache search libavformat
-    ```
-
-    Look for the relevant lib of the format libavformatXX, for example
-
-    libavformat60 - FFmpeg library with (de)muxers for multimedia containers - runtime files
-
-    Install that specific generation
-
-    ```console
-    $ sudo apt install libavformatXX
-    ```
+```console
+$ sudo apt install libatlas3-base \
+      portaudio19-dev \
+      pulseaudio \
+      cmake
+```
 
 ### macOS Specific Steps {#macos-dev}
 

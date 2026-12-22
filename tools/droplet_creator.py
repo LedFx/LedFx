@@ -1,3 +1,8 @@
+"""Make a drop for LedFx's rain effect: an animation in ledfx/effects/droplets.
+
+Write its shape in droplet_maths, and start this file with uv run python.
+"""
+
 import os
 
 import numpy as np
@@ -35,8 +40,8 @@ for frame_counter, x in enumerate(droplet):
     droplet[frame_counter, :] = frame
 
 # automatically generate filename and save
-dir_path = os.path.dirname(os.path.realpath(__file__))
-droplets_location = os.path.join(dir_path, "ledfx", "effects", "droplets")
+checkout = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+droplets_location = os.path.join(checkout, "ledfx", "effects", "droplets")
 assert os.path.isdir(droplets_location)
 
 path = os.path.join(droplets_location, f"{NAME}.npy")

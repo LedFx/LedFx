@@ -1,10 +1,21 @@
-"""Relabel the bundled UI for a backend patch without rebuilding its features."""
+"""Relabel the bundled UI for a backend patch without rebuilding its features.
+
+It changes the version in the bundle and, where there is one, in BUILD_INFO.json.
+"""
 
 import argparse
 import hashlib
 import json
 import re
 from pathlib import Path
+
+from update_frontend import (
+    BUILD_INFO,
+    ROOT,
+    VENDORED,
+    read_build_info,
+    write_build_info,
+)
 
 
 def bump_frontend(root: Path, old_version: str, new_version: str) -> str:
@@ -56,12 +67,19 @@ def bump_frontend(root: Path, old_version: str, new_version: str) -> str:
     if count != 1:
         raise ValueError("Expected exactly one index.html precache revision")
 
+    build_info_path = root / BUILD_INFO
+    build_info = read_build_info(build_info_path) if build_info_path.is_file() else None
+
+    # Everything is read and checked: from here on the files change.
     new_bundle.write_text(text.replace(old_name, new_name))
     license_path.rename(new_license)
     bundle.unlink()
     index_path.write_text(index_text)
     manifest_path.write_text(manifest_text.replace(old_name, new_name))
     worker_path.write_text(worker_text)
+    if build_info is not None:
+        build_info["label"] = new_version
+        write_build_info(build_info_path, build_info)
     return new_name
 
 
@@ -69,9 +87,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("old_version")
     parser.add_argument("new_version")
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=ROOT,
+        help="the LedFx checkout to change; without it, the one this tool is in",
+    )
     args = parser.parse_args()
-    root = Path(__file__).resolve().parents[1] / "ledfx_frontend"
-    print(bump_frontend(root, args.old_version, args.new_version))
+    bundle = args.root / VENDORED
+    print(bump_frontend(bundle, args.old_version, args.new_version))
 
 
 if __name__ == "__main__":
