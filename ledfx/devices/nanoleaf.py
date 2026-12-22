@@ -18,13 +18,12 @@ from typing_extensions import TypedDict, override
 
 from ledfx.configuration.fields import (
     X_OMIT_DEFAULT,
-    X_REQUIRED,
     OutputSetting,
     Secret,
 )
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice, NotPaired, OddReply
-from ledfx.devices.addresses import Host, address_text
+from ledfx.devices.addresses import address_text
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
@@ -52,7 +51,6 @@ EXTERNAL_CONTROL = "*ExtControl*"
 MOST_PANELS = {1: 255, 2: 8188}
 
 LightPanelModel = "NL22"
-CanvasModel = "NL29"
 
 
 class TokenReply(TypedDict):
@@ -360,10 +358,6 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
     SENDS_CAN_WAIT = False
 
     class Config(NetworkedDevice.Config):
-        ip_address: Annotated[Host, OutputSetting()] = Field(
-            description="Hostname or IP address of the device",
-            json_schema_extra={X_REQUIRED: True},
-        )
         port: Annotated[int, OutputSetting()] = Field(16021, description="port")
         udp_port: Annotated[int, OutputSetting()] = Field(60222, description="port")
         auth_token: Annotated[str | None, Secret(), OutputSetting()] = Field(
@@ -425,9 +419,6 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             self.config.ip_address if destination is None else address_text(destination)
         )
         return f"http://{host}:{self.config.port}/api/v1/{token}"
-
-    def setup_subdevice(self):
-        self.activate()
 
     def _panel_ids(self) -> tuple[int, ...]:
         # Empty until setup reads the layout from the device.
@@ -716,4 +707,4 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         except ValidationError as error:
             raise OddReply(f"{self.name} reported an unusable layout") from error
 
-        self.setup_subdevice()
+        self.activate()

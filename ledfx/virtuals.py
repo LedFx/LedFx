@@ -331,7 +331,6 @@ class Virtual:
     black_is_due = False
     _active = False
     _retired = False  # set by retire
-    _output_thread = None
     _active_effect = None
     _transition_effect = None
 
@@ -1464,27 +1463,6 @@ class Virtual:
             self.log_name,
             FRAME_STOP_SECONDS,
         )
-
-    # @lru_cache(maxsize=32)
-    # def _normalized_linspace(self, size):
-    #     return np.linspace(0, 1, size)
-
-    # def interp_channel(self, channel, x_new, x_old):
-    #     return np.interp(x_new, x_old, channel)
-
-    # # TODO cache this!
-    # # need to be able to access pixels but not through args
-    # # @lru_cache(maxsize=8)
-    # def interpolate(self, pixels, new_length):
-    #     """Resizes the array by linearly interpolating the values"""
-    #     if len(pixels) == new_length:
-    #         return pixels
-
-    #     x_old = self._normalized_linspace(len(pixels))
-    #     x_new = self._normalized_linspace(new_length)
-
-    #     z = np.apply_along_axis(self.interp_channel, 0, pixels, x_new, x_old)
-    #     return z
 
     def flush(self, pixels=None):
         """

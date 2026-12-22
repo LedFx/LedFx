@@ -671,10 +671,6 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         return sub_virtuals
 
     @property
-    def is_matrix(self):
-        return self.running_type == "matrix"
-
-    @property
     @override
     def matrix_shape(self) -> MatrixShape | None:
         """A LIFX matrix's tiles, once detected, and while the device is at

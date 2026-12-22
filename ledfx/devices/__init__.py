@@ -1261,10 +1261,6 @@ class Device(BaseRegistry, Generic[OutputT]):
             return None
         return frame
 
-    def clear_segments(self):
-        self._segments = []
-        self.invalidate_cached_props()
-
     def invalidate_cached_props(self):
         # invalidate cached properties
         for prop in ["priority_virtual", "_virtuals_objs", "virtuals"]:
