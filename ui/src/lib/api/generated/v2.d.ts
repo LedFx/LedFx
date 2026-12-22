@@ -538,10 +538,11 @@ export interface paths {
          *     grows as they answer; found says which of the two each one is. The search
          *     adds nothing. To connect to a broker, create an integration of type mqtt or
          *     mqtt_hass with its address as ip_address, and its port; one of type mqtt
-         *     needs a topic too. Home Assistant does not say which broker it uses: that is
-         *     often one on the same address, at port 1883. Many brokers don't announce
-         *     themselves, so an empty result does not mean that there is none. While a
-         *     search runs, another request gets the same job.
+         *     needs a topic too. One at port 8883 usually needs tls as well, and as its
+         *     ip_address the name in its certificate. Home Assistant does not say which
+         *     broker it uses: that is often one on the same address, at port 1883. Many
+         *     brokers don't announce themselves, so an empty result does not mean that
+         *     there is none. While a search runs, another request gets the same job.
          */
         post: operations["discover_mqtt"];
         delete?: never;
@@ -1071,9 +1072,11 @@ export interface paths {
          * @description Only what is sent changes, all or nothing. The settings are checked against
          *     the integration's type; one the change leaves alone is kept even if it lies
          *     outside the bounds v2 accepts in a request. A secret that is not sent keeps
-         *     its value; null clears it. A change of settings closes the connection of one
-         *     that is on, and opens it again with the new ones. The answer does not wait
-         *     for the connection: its status is then connecting.
+         *     its value; null clears it. A stored secret goes only to the address it was
+         *     entered for: with another ip_address or port, or with tls switched off, send
+         *     it too, or null. Without it, the answer is a 422. A change of settings closes
+         *     the connection of one that is on, and opens it again with the new ones. The
+         *     answer does not wait for the connection: its status is then connecting.
          *
          *     dmx_paused lets go of the lights of a DMX input, which goes on listening. For
          *     an integration of another type it is a 422.
