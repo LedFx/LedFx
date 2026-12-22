@@ -25,10 +25,13 @@ from ledfx.api.v2.core.registry import build_standalone_asyncapi
 from ledfx.api.v2.models.live import ClientMessage, Ok
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.jsonshape import as_dict, as_list
+from ledfx.configuration.models import IntegrationEntry
 from ledfx.devices.wled import WLEDDevice
 from ledfx.devices.wled_reports import WledReports
 from ledfx.events import LedFxShutdownEvent, Resource, ResourceChangedEvent
 from ledfx.frame_times import FrameTimer
+from ledfx.integrations import IntegrationManager
+from ledfx.integrations.dmx_input import DMXInput
 from ledfx.log_queue import LogQueue
 from ledfx.preview import PreviewKind, PreviewSampler
 from ledfx.spectrum import Spectrum
@@ -43,6 +46,7 @@ from tests.test_utilities.virtuals_core import (
     running_core,
 )
 
+DESK = "int_desk000000"
 DOCUMENT = build_standalone_asyncapi()
 MESSAGES = as_dict(as_dict(DOCUMENT["components"])["messages"])
 OPERATIONS = as_dict(DOCUMENT["operations"])
@@ -99,6 +103,7 @@ CASES = {
     "subscribe_device_preview": Case(
         {"device_id": IDS.matrix_device}, a_device_is_sent_to
     ),
+    "subscribe_dmx": Case({"integration_id": DESK}),  # LedFx answers at once
     "subscribe_log": Case({}, something_is_logged),
     "subscribe_spectrum": Case({"fps": 60}, the_sound_is_read),
     "subscribe_virtual_diagnostics": Case({"virtual_id": ROOM}, a_second_is_drawn),
@@ -135,6 +140,11 @@ async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
         wall._id = WALL
         core.devices._objects[WALL] = wall
         add_virtual(core, ROOM, "Room", [[WALL, 0, 9, False]])
+        core.config.integrations.append(IntegrationEntry(id=DESK, type="dmx_input"))
+        core.integrations = IntegrationManager(core)
+        core.integrations.create_from_config(core.config.integrations)
+        desk = core.integrations.get_of_type(DESK, DMXInput)
+        desk._on_dmx("192.0.2.9", 1, bytes([10, 20]))
         yield core
 
 

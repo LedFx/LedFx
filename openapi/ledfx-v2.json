@@ -44416,7 +44416,7 @@
     },
     "/api/v2/integrations/{integration_id}/dmx": {
       "get": {
-        "description": "It shows the channels of a light while it is set up. Read it again to\nfollow it; no notice tells of it, as it changes many times a second.",
+        "description": "It shows the channels of a light while it is set up. It changes many times a\nsecond: to follow it, send subscribe_dmx over the websocket.",
         "operationId": "get_live_dmx",
         "parameters": [
           {

@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.core.problem import Problem
+from ledfx.api.v2.models.dmx_input import Universe
 from ledfx.events import Resource, ResourceChange
 
 LogLevel = Literal["info", "warning", "error", "critical"]
@@ -198,6 +199,17 @@ class VirtualDiagnostics(ServerMessage):
     devices: list[DeviceDiagnostics] = Field(
         description="Each WLED that it has a segment on. Other devices say nothing"
         " of themselves and are not in the list."
+    )
+
+
+class Dmx(ServerMessage):
+    """The DMX that a DMX input hears."""
+
+    type: Literal["dmx"] = "dmx"
+    id: StreamId
+    universes: list[Universe] = Field(
+        description="Each universe that LedFx has heard since the DMX input was"
+        " switched on, by number. Empty once it is off"
     )
 
 

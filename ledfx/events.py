@@ -73,6 +73,7 @@ class Event:
     SILENCE_SCENE_ENTERED = "silence_scene_entered"
     SILENCE_SCENE_EXITED = "silence_scene_exited"
     RESOURCE_CHANGED = "resource_changed"
+    DMX_HEARD = "dmx_heard"
 
     def __init__(self, type: str):
         """
@@ -754,6 +755,16 @@ class ResourceChangedEvent(Event):
         self.resource = resource
         self.id = id
         self.change: ResourceChange = change
+
+
+class DmxHeardEvent(Event):
+    """Event emitted many times a second while someone listens: the DMX that a
+    DMX input hears now, by universe. It may be the same as before."""
+
+    def __init__(self, integration_id: str, universes: dict[str, list[int]]) -> None:
+        super().__init__(Event.DMX_HEARD)
+        self.integration_id = integration_id
+        self.universes = universes
 
 
 class LedFxShutdownEvent(Event):

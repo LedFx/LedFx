@@ -485,7 +485,7 @@ Behaviour worth knowing:
   names the field. A `PATCH` checks only what it changes.
 - A change of the mappings tells of the integration, and of each venue and virtual
   whose `dmx_mapped` changes. No notice tells of `GET …/dmx`, which changes many
-  times a second: read it again to follow it.
+  times a second: `subscribe_dmx` over the websocket follows it.
 - An MQTT integration needs a `topic`: v1 also stores an empty one, which stays
   until it is changed.
 - An integration that is switched on and can't connect has a `trouble`: a `reason`
@@ -785,6 +785,11 @@ while LedFx listens to sound, which it does while an effect needs it.
 `info` up, without the login and query of any URL. `missed` says how many lines
 were left out for a client that was too slow.
 
+**A lighting desk** (`subscribe_dmx`): what a DMX input hears, so that a
+client can show which channels move. The first `dmx` comes at once. After
+that, all universes come again whenever a value changes, at most as often as the
+input's setting `update_fps` says.
+
 The messages and their fields are in an AsyncAPI 3.1 document, at
 `/api/v2/asyncapi.json` and in the repository at
 `openapi/ledfx-v2-asyncapi.json`. Every client message also has its `type` and
@@ -797,6 +802,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `close` | - | End what the message with this id opened. | - |
 | `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
 | `subscribe_device_preview` | `max_pixels`, `fps`, `device_id` | Watch what a device is sent. | `PreviewFrame` |
+| `subscribe_dmx` | `integration_id` | Follow the DMX that a DMX input hears. | `dmx` |
 | `subscribe_log` | - | Hear what LedFx logs, from the level info up. | `log` |
 | `subscribe_spectrum` | `fps` | Hear how loud each band of the sound is. | `spectrum_bands`, `SpectrumFrame` |
 | `subscribe_virtual_diagnostics` | `virtual_id` | Hear about once a second how fast a virtual is drawn. | `virtual_diagnostics` |
@@ -807,6 +813,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `PreviewFrame` | binary | What a light shows now. |
 | `SpectrumFrame` | binary | How loud each band of the sound is now. |
 | `changes` | `changes` | What changed since the last one of these, each thing once. |
+| `dmx` | `universes` | The DMX that a DMX input hears. |
 | `error` | `problem` | A message was refused, and changed nothing. The connection stays open. |
 | `hello` | `client_id`, `api_version` | Always the first message. |
 | `log` | `lines`, `missed` | New lines of LedFx's log, oldest first. |
