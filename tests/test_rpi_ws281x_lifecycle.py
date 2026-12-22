@@ -8,12 +8,13 @@ import logging
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from functools import partial
 from unittest.mock import patch
 
 import numpy as np
 import pytest
 
-from ledfx.devices.rpi_ws281x import RPI_WS281X
+from ledfx.devices.rpi_ws281x import RPI_WS281X, _warn_that_frames_hold_up_ledfx
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import (
     flush_and_wait,
@@ -33,6 +34,7 @@ class StripRecord:
         self.events: list[str] = []
         self.colours: list[int] = []
         self.begun_on: list[threading.Thread] = []
+        self.freed_on: list[threading.Thread] = []
         # Raised by each begin, and each show, if set.
         self.begin_error: RuntimeError | None = None
         self.show_error: RuntimeError | None = None
@@ -50,15 +52,17 @@ class ExitCalls:
     def __init__(self) -> None:
         self.waiting: list[Callable[[], None]] = []
 
-    def register(self, function: Callable[[], None]) -> None:
-        self.waiting.append(function)
+    def register(self, function: Callable[..., None], *args: object) -> None:
+        self.waiting.append(partial(function, *args) if args else function)
 
     def unregister(self, function: Callable[[], None]) -> None:
         self.waiting.remove(function)
 
 
 class FakeStrip:
-    """Stands in for rpi_ws281x.PixelStrip: records into STRIPS."""
+    """Stands in for rpi_ws281x.PixelStrip: records into STRIPS. It has no
+    memory to write colours into, as a version of the library that LedFx
+    doesn't know: frames go through its methods."""
 
     def __init__(
         self,
@@ -92,6 +96,7 @@ class FakeStrip:
         STRIPS.events.append("show")
 
     def _cleanup(self) -> None:
+        STRIPS.freed_on.append(threading.current_thread())
         STRIPS.events.append(f"cleanup pin {self.pin}")
 
 
@@ -169,6 +174,27 @@ async def test_a_new_pin_frees_the_old_strip_before_the_new_one_begins() -> None
         ]
         await device.async_shutdown()
         assert STRIPS.events[-1] == "cleanup pin 13"
+        # Freeing a strip waits for the frame being shown.
+        assert threading.current_thread() not in STRIPS.freed_on
+
+
+async def test_a_library_without_a_way_to_its_memory_is_logged_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _warn_that_frames_hold_up_ledfx.cache_clear()
+    with (
+        a_raspberry_pi(),
+        caplog.at_level(logging.WARNING, logger="ledfx.devices.rpi_ws281x"),
+    ):
+        device = strip_device()
+        device.activate()
+        await settle(device)
+        device.update_config({"gpio_pin": 13})
+        await settle(device)
+        assert STRIPS.events.count("begin pin 13") == 1
+        await device.async_shutdown()
+    [warning] = caplog.messages
+    assert "without holding up the rest of LedFx" in warning
 
 
 async def test_without_the_ws281x_module_the_strip_is_offline() -> None:
@@ -246,7 +272,9 @@ async def test_a_strip_that_began_is_freed_at_exit() -> None:
         device = strip_device()
         device.activate()
         await settle(device)
-        assert len(exit_calls.waiting) == 1
+        [free_at_exit] = exit_calls.waiting
+        free_at_exit()
+        assert STRIPS.events[-1] == "cleanup pin 18"
         await device.async_shutdown()
 
 

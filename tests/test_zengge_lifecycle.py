@@ -18,7 +18,12 @@ import pytest
 
 from ledfx.devices.zengee import ZenggeDevice
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import flush_and_wait, settle, use_fast_retries
+from tests.test_utilities.device_output import (
+    flush_and_wait,
+    settle,
+    use_fast_retries,
+    wait_until,
+)
 
 
 class FakeBulb:
@@ -51,7 +56,9 @@ class FakeBulb:
         self.connected_on.append(threading.current_thread())
         self.connected = True
 
-    def setRgb(self, red: int, green: int, blue: int, retry: int) -> None:
+    def setRgb(
+        self, red: int, green: int, blue: int, persist: bool, retry: int
+    ) -> None:
         if self.send_error is not None:
             raise self.send_error
         if not self.connected:
@@ -137,6 +144,7 @@ class LoopbackBulb:
     def __init__(self) -> None:
         self.has_power = asyncio.Event()
         self.has_power.set()
+        self.messages: list[bytes] = []
 
     async def serve(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
@@ -155,11 +163,31 @@ class LoopbackBulb:
             if not self.has_power.is_set():
                 await self.has_power.wait()
                 return
+            self.messages.append(message)
             if message[0] == 0x81:  # what state are you in?
                 state = bytes([0x81, 0x35, 0x23, 0x61, 1, 0x10, 1, 2, 3, 0, 6, 0, 0x0F])
                 writer.write(with_checksum(state))
             elif message[0] == 0x71:  # turn on, or off
                 writer.write(with_checksum(bytes([0x0F, 0x71, message[1]])))
+
+
+async def test_a_bulb_is_not_asked_to_store_the_colour_of_a_frame() -> None:
+    bulb = LoopbackBulb()
+    server = await asyncio.start_server(bulb.serve, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    connect = partial(flux_led.WifiLedBulb, port=port)
+    with patch("ledfx.devices.zengee.flux_led.WifiLedBulb", connect):
+        device = zengge_device()
+        device.activate()
+        await settle(device)
+        flush_and_wait(device, np.array([[10.0, 20.0, 30.0]]))
+        # 0x41 shows a colour, 0x31 also stores it. Then red, green, blue, two
+        # whites, 0xF0 for the colours alone, and the end.
+        show_colour = with_checksum(bytes([0x41, 10, 20, 30, 0, 0, 0xF0, 0x0F]))
+        await wait_until(lambda: show_colour in bulb.messages)
+        await device.async_shutdown()
+    server.close()
+    assert not [message for message in bulb.messages if message[0] == 0x31]
 
 
 async def test_a_bulb_that_loses_its_power_holds_a_frame_up_only_briefly() -> None:

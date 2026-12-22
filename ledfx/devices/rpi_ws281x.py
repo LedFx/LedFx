@@ -1,5 +1,8 @@
 import atexit
+import ctypes
 import logging
+import threading
+from functools import cache
 from typing import Annotated, Literal
 
 import numpy as np
@@ -12,6 +15,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import Device
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
+    FrameDropped,
     OpenAttempt,
     OutputLost,
     OutputUnsupported,
@@ -44,31 +48,87 @@ LED_BRIGHTNESS = 255
 LED_INVERT = False
 
 
-def rgb_colour(colour: NDArray[np.generic]) -> int:
-    """A 24-bit colour: R, G, B."""
-    return (round(colour[0]) << 16) | (round(colour[1]) << 8) | round(colour[2])
+# Held for each call into the library that begins, shows or frees a strip,
+# whichever strip it is. The library isn't made for two threads at once: it
+# keeps the time of the last frame in one place for all strips, and freeing a
+# strip frees what a frame is read from. Python's interpreter lock saw to that
+# as long as every call held it.
+_LIBRARY_LOCK = threading.Lock()
 
 
-def rgbw_colour(colour: NDArray[np.generic]) -> int:
-    """A 32-bit colour: W, R, G, B."""
-    return (
-        (round(colour[3]) << 24)
-        | (round(colour[0]) << 16)
-        | (round(colour[1]) << 8)
-        | round(colour[2])
+def strip_colours(data: NDArray[np.generic]) -> NDArray[np.uint32]:
+    """Each LED's colour as the library takes it, from its 3 or 4 values:
+    0xRRGGBB, or 0xWWRRGGBB."""
+    values = np.clip(np.rint(data), 0, 255).astype(np.uint32)
+    colours = np.zeros(len(values), dtype=np.uint32)
+    red_green_blue_white = (16, 8, 0, 24)
+    for channel, shift in zip(values.T, red_green_blue_white):
+        colours |= channel << np.uint32(shift)
+    return colours
+
+
+class StripMemory:
+    """A begun strip's colours in the library's own memory, and the library's
+    function that shows them, called through ctypes.
+
+    PixelStrip.show calls the same function, but keeps Python's interpreter
+    lock while the function waits for the strip, so all of LedFx stands still:
+    at least 9 ms for each frame of 300 LEDs, 30 ms with 1000. ctypes lets go
+    of the lock."""
+
+    def __init__(self, strip: "PixelStrip") -> None:
+        """Raises ImportError, OSError, AttributeError or TypeError if this
+        version of the library lacks something that is needed here. The caller
+        holds _LIBRARY_LOCK."""
+        import _rpi_ws281x
+
+        self._strip = strip
+        self._library = _rpi_ws281x
+        self._render = ctypes.CDLL(_rpi_ws281x.__file__).ws2811_render
+        self._render.argtypes = [ctypes.c_void_p]
+        self._render.restype = ctypes.c_int
+        address = int(_rpi_ws281x.ws2811_channel_t_leds_get(strip._channel))
+        leds = (ctypes.c_uint32 * strip.numPixels()).from_address(address)
+        self._colours = np.ctypeslib.as_array(leds)
+
+    def show(self, colours: NDArray[np.uint32]) -> None:
+        """Show the colours, on a strip that isn't freed. Raises RuntimeError
+        as PixelStrip.show does. The caller holds _LIBRARY_LOCK."""
+        count = min(len(colours), len(self._colours))
+        self._colours[:count] = colours[:count]
+        code = self._render(int(self._strip._leds))
+        if code != 0:
+            reason = self._library.ws2811_get_return_t_str(code)
+            raise RuntimeError(f"ws2811_render failed with code {code} ({reason})")
+
+
+@cache
+def _warn_that_frames_hold_up_ledfx() -> None:
+    """Say it once, however many strips begin."""
+    _LOGGER.warning(
+        "This version of the rpi-ws281x library can't show a frame without "
+        "holding up the rest of LedFx. Long strips may slow down other lights"
     )
 
 
-def begin_strip(strip: "PixelStrip") -> None:
-    """Begin the strip, and have it freed at exit once it has begun.
+def begin_strip(strip: "PixelStrip") -> StripMemory | None:
+    """Begin the strip, and have it freed at exit once it has begun. Returns
+    its memory, or None if this version of the library has no way to it.
     Blocks: run it off the loop."""
-    strip.begin()
-    atexit.register(strip._cleanup)
+    with _LIBRARY_LOCK:
+        strip.begin()
+        atexit.register(free_strip, strip)
+        try:
+            return StripMemory(strip)
+        except (ImportError, OSError, AttributeError, TypeError) as error:
+            _LOGGER.debug("No way to the strip's memory: %r", error)
+    _warn_that_frames_hold_up_ledfx()
+    return None
 
 
 def free_strip(strip: "PixelStrip") -> None:
     """Free a begun strip's DMA channel and its memory now, rather than
-    at exit.
+    at exit, once the frame being shown is done. Blocks: run it off the loop.
 
     rpi-ws281x has no public close: from 4.3.0 (the pinned minimum) to
     5.0.0 (the locked version), PixelStrip registers its private _cleanup
@@ -76,29 +136,43 @@ def free_strip(strip: "PixelStrip") -> None:
     after a failed ws2811_init, ws2811_fini dereferences NULL on every
     path. Check this call, and _connect's use of _cleanup, again when the
     library is upgraded."""
-    strip._cleanup()
+    with _LIBRARY_LOCK:
+        strip._cleanup()
+
+
+def is_freed(strip: "PixelStrip") -> bool:
+    """Whether _cleanup has freed the strip: showing a frame would then crash
+    Python. False for a version of the library that doesn't tell. The caller
+    holds _LIBRARY_LOCK."""
+    return getattr(strip, "_leds", strip) is None
 
 
 class Ws281xOutput:
     """A begun PixelStrip: each frame is mapped to its colour order and
-    white mode, and shown."""
+    white mode, and shown. Without memory, frames go through PixelStrip's own
+    methods, and hold up LedFx (StripMemory)."""
 
     def __init__(
-        self, strip: "PixelStrip", output_mode: OutputMode, rgbw: bool
+        self,
+        strip: "PixelStrip",
+        memory: StripMemory | None,
+        output_mode: OutputMode,
     ) -> None:
         self.strip = strip
+        self.memory = memory
         self.output_mode = output_mode
-        self.rgbw = rgbw
 
     def send(self, frame: NDArray[np.generic]) -> None:
-        data = self.output_mode.apply(frame)
-        for index, colour in enumerate(data):
-            if self.rgbw:
-                self.strip.setPixelColor(index, rgbw_colour(colour))
-            else:
-                self.strip.setPixelColor(index, rgb_colour(colour))
+        colours = strip_colours(self.output_mode.apply(frame))
         try:
-            self.strip.show()
+            with _LIBRARY_LOCK:
+                if is_freed(self.strip):
+                    # At exit, while the device still sends.
+                    raise FrameDropped("the strip has been freed")
+                if self.memory is not None:
+                    self.memory.show(colours)
+                else:
+                    self._show_through_the_strip(colours)
         except RuntimeError as error:
             # ws2811_render failed: the supervisor frees the strip and
             # begins a new one, with backoff.
@@ -106,8 +180,14 @@ class Ws281xOutput:
                 str(error), told="The LED strip stopped taking frames"
             ) from error
 
+    def _show_through_the_strip(self, colours: NDArray[np.uint32]) -> None:
+        for index, colour in enumerate(colours.tolist()):
+            self.strip.setPixelColor(index, colour)
+        self.strip.show()
+
     def close(self) -> None:
-        """Free the strip's DMA channel, so the next strip can begin."""
+        """Free the strip's DMA channel, so the next strip can begin. Blocks:
+        run it off the loop."""
         free_strip(self.strip)
 
 
@@ -177,7 +257,7 @@ class RPI_WS281X(Device[Ws281xOutput]):
         # Python if it never begins: begin_strip registers it again.
         atexit.unregister(strip._cleanup)
         try:
-            await self._run_blocking(begin_strip, strip)
+            memory = await self._run_blocking(begin_strip, strip)
         except RuntimeError as error:
             # ws2811_init failed: no root, a pin the board cannot drive,
             # the onboard audio holding the PWM, or not a Raspberry Pi it
@@ -191,4 +271,10 @@ class RPI_WS281X(Device[Ws281xOutput]):
                 "root, on a pin that nothing else uses",
             ) from error
         output_mode = OutputMode(self.config.color_order, white_mode)
-        return Ws281xOutput(strip, output_mode, rgbw)
+        return Ws281xOutput(strip, memory, output_mode)
+
+    @override
+    async def _disconnect(self, output: Ws281xOutput) -> None:
+        """Free the strip in the executor: that waits for a frame being
+        shown, on this strip or on another."""
+        await self._run_blocking(output.close)
