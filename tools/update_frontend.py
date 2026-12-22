@@ -78,7 +78,7 @@ CONTROL_CHARACTER = re.compile(r"[\x00-\x1f\x7f]")
 RELEASE_VERSION = re.compile(r"\d+\.\d+\.\d+")
 # How the built UI exports the version it shows (package.json's). Every bundle so
 # far has the short name rE for it.
-SHOWN_VERSION = re.compile(r'rE:"([^"]*)"')
+SHOWN_VERSION = re.compile(r'rE:"([^"\s]*)"')
 # The name has no slash, so it stays inside the bundle.
 MAIN_SCRIPT = re.compile(r'src="/static/js/(main\.[^"/\\]+\.js)"')
 BETA_SUFFIX = re.compile(r"(\d+\.\d+\.\d+)-b.*")
