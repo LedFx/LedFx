@@ -75,7 +75,7 @@ from ledfx.names import (
     keeps_its_name,
     name_and_id,
 )
-from ledfx.preview import DeviceFrames
+from ledfx.preview import DeviceFrames, PreviewKind
 from ledfx.temporary_effects import (
     PreviousEffect,
     TemporaryEffects,
@@ -1071,7 +1071,7 @@ class Virtual:
         sampler = self._ledfx.preview_sampler
         if sampler.wants_virtual(self.id):
             # The renderer reuses its buffer, so the sampler gets its own copy.
-            sampler.submit(False, self.id, physical.copy(), self.rows)
+            sampler.submit(PreviewKind.VIRTUAL, self.id, physical.copy(), self.rows)
         if self._ledfx.events.has_listeners(Event.VIRTUAL_UPDATE):
             self._ledfx.events.fire_event(
                 VirtualUpdateEvent(self.id, physical, rows=self.rows)
@@ -2248,7 +2248,7 @@ class VirtualManager:
         # Its temporary effect's timer must not run once it is gone.
         self._temporary_effects.drop(self._virtuals[id])
         self._temporary_effects.no_longer_displaced(self._virtuals[id])
-        self._ledfx.preview_sampler.forget(False, id)
+        self._ledfx.preview_sampler.forget(PreviewKind.VIRTUAL, id)
         del self._virtuals[id]
 
     def __iter__(self):

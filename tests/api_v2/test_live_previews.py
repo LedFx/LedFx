@@ -11,7 +11,7 @@ from aiohttp import WSMsgType
 
 from ledfx.configuration.fields import DeviceIdStr
 from ledfx.events import LedFxShutdownEvent
-from ledfx.preview import PreviewSampler
+from ledfx.preview import PreviewKind, PreviewSampler
 from tests.api_v2.live_client import LiveClient, greeted, until
 from tests.api_v2.virtuals_client import Client
 from tests.test_utilities.virtuals_core import deliver_events, running_core
@@ -38,7 +38,7 @@ async def live(v2_client: Client, v2_ledfx: MagicMock) -> AsyncIterator[LiveClie
 def render(ledfx: MagicMock, colour: int, rows: int = 1, count: int = 50) -> None:
     """What dj bird's render thread does with a frame it made."""
     ledfx.preview_sampler.submit(
-        False, "dj bird", np.full((count, 3), colour, float), rows
+        PreviewKind.VIRTUAL, "dj bird", np.full((count, 3), colour, float), rows
     )
 
 
