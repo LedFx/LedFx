@@ -209,20 +209,25 @@ Pictures:
 | `GET /assets/accepted` | The file types and the size that an upload may have |
 | `POST /assets` | Store a picture: a form (`multipart/form-data`) with the parts `path` (`icons/led.png`) and `file`, up to 10 MB. When the path is taken it gets a free one, such as `icons/led (2).png`: use the `src` of the answer. The part `overwrite=true` replaces the picture instead |
 | `DELETE /assets?path=` | Delete a picture of the user's. Effects that use it lose it |
+| `GET /assets/usage?path=` | What uses a picture of the user's, as for a colour, and the playlists that have it as their image |
 | `GET /images/content?src=` | The picture as it is stored |
 | `GET /images/thumbnail?src=` | A small copy, `size_px` (128) at its longer side; `dimension` and `animated` change that |
 | `GET /images/frames?src=` | The frames of an animated picture as JPEGs in base64, at most `max_frames`, made smaller than `size_px` (128) |
 | `GET /images/gradients?src=` | Gradients made of the picture's colours |
 | `GET /image-cache` | What LedFx keeps of pictures from the web, and of thumbnails |
 | `DELETE /image-cache` | Empty the cache, or with `?url=` drop one picture and its thumbnails |
-| `POST /image-cache/refresh` | Download a picture again (`{"url": "https://…"}`) |
+| `POST /image-cache/refresh` | Download a picture, for the first time or again (`{"url": "https://…"}`) |
 
 A `src` is a path in the user's assets (`icons/led.png`), a built-in picture
 (`builtin://skull.gif`) or an http(s) URL. Listed pictures have one, and the
 effect settings for pictures take the same. The cover of the track that plays is
-not in the list: `GET /now-playing` has its `src`. LedFx downloads a URL once and
-keeps the picture. It answers 503 when that, or making what was asked for, takes
-longer than 10 seconds.
+not in the list: `GET /now-playing` has its `src`. A listed picture also has a
+`name` for people, such as `Burning skull`.
+
+Looking at a picture downloads nothing. LedFx fetches a URL when an effect shows it,
+or when you ask with `POST /image-cache/refresh`, and keeps the picture. Until then
+`GET /images/…` answers 404 for it. LedFx answers 503 when a download, or making
+what was asked for, takes longer than 10 seconds.
 
 Discovery and jobs:
 

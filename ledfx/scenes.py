@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from ledfx.core import LedFxCore
     from ledfx.effect_builder.saved_type import EffectChange
     from ledfx.preset_manager import DrawnPresets
+    from ledfx.usage import UsesIt
     from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
@@ -769,14 +770,14 @@ class SceneManager:
         started = self.started_effect(scene_id, virtual.id, now.presets_of)
         return started is not None and started.drawn == now.settings_on(virtual)
 
-    def using(self, palette_id: str) -> dict[str, str]:
-        """The names, by id, of the scenes with an effect that uses a colour or
-        gradient."""
+    def using(self, uses_it: "UsesIt") -> dict[str, str]:
+        """The names, by id, of the scenes with an effect that uses something,
+        such as a colour."""
         return {
             scene_id: scene.name
             for scene_id, scene in self._scenes.items()
             if any(
-                palette_id in (effect.config or {}).values()
+                uses_it(effect.type or "", effect.config or {})
                 for effect in scene.virtuals.values()
             )
         }

@@ -24,6 +24,7 @@ from ledfx.api.v2.models.images import (
     RefreshPicture,
     SizePx,
 )
+from ledfx.api.v2.models.usage import Usage
 from ledfx.errors import NotFound, NotReady
 from ledfx.utilities.security_utils import ALLOWED_IMAGE_EXTENSIONS, MAX_IMAGE_FRAMES
 
@@ -88,11 +89,18 @@ async def upload_asset(body: AssetUpload, ledfx: LedFxDep) -> Asset:
 async def delete_asset(path: AssetPath, ledfx: LedFxDep) -> None:
     """Delete a picture of the user's.
 
-    LedFx doesn't check whether something uses it: effects that show the picture
-    lose it, and so do presets and scenes with such an effect. A folder that this
-    leaves empty goes too. The built-in pictures can't be deleted.
+    LedFx doesn't check whether something uses it, which GET /assets/usage tells:
+    effects that show the picture lose it, and so do presets and scenes with such
+    an effect. A folder that this leaves empty goes too. The built-in pictures
+    can't be deleted.
     """
     await images.delete_asset(ledfx, path)
+
+
+@router.get("/assets/usage", errors=[NotFound])
+async def get_asset_usage(path: AssetPath, ledfx: LedFxDep) -> Usage:
+    """Get what uses a picture of the user's: what loses it when it is deleted."""
+    return Usage.of(await images.asset_usage(ledfx, path))
 
 
 @router.get(
@@ -103,7 +111,9 @@ async def delete_asset(path: AssetPath, ledfx: LedFxDep) -> None:
 async def get_image(src: PictureSrc, ledfx: LedFxDep) -> web.Response:
     """Get a picture as it is stored.
 
-    503 when it is on the web and isn't there within 10 seconds.
+    Looking at a picture downloads nothing, here and in the other GET /images/…
+    routes: one from the web is a 404 until an effect has shown it, or POST
+    /image-cache/refresh has fetched it.
     """
     return _response(await images.picture(ledfx, src))
 
@@ -169,8 +179,8 @@ async def get_image_cache() -> ImageCacheState:
 async def clear_image_cache(url: PictureUrl | None = None) -> None:
     """Empty the cache, or with url drop that picture and its thumbnails.
 
-    204 whether or not it was cached. LedFx downloads a picture again when
-    something needs it.
+    204 whether or not it was cached. LedFx downloads a picture again when an
+    effect shows it.
     """
     cache = images.image_cache()
     if url is None:
@@ -181,12 +191,13 @@ async def clear_image_cache(url: PictureUrl | None = None) -> None:
 
 @router.post("/image-cache/refresh", errors=[NotReady])
 async def refresh_cached_image(body: RefreshPicture) -> CachedPicture:
-    """Download a picture again, because it has changed on the web.
+    """Download a picture from the web, for the first time or because it changed.
 
-    Its thumbnails are made again when they are asked for. 503 when the download
-    fails; the picture that LedFx had stays then.
+    LedFx keeps it, and makes its thumbnails when they are asked for. 503 when the
+    download fails; a picture that LedFx had stays then. 503 also when it takes
+    longer than 10 seconds: it can still finish after that, and replace the picture.
     """
-    return CachedPicture.of(await images.download_again(body.url))
+    return CachedPicture.of(await images.download(body.url))
 
 
 def _response(picture: images.PictureFile) -> web.Response:

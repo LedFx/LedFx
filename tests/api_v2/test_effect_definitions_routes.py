@@ -181,6 +181,7 @@ async def test_what_uses_it(v2_client: Client) -> None:
         "scene_ids": list[str](),
         "presets": list[Json](),
         "definition_ids": list[str](),
+        "playlist_ids": list[str](),
     }
     assert await (await v2_client.get(where)).json() == unused
     body: Json = {"type": effect_id}

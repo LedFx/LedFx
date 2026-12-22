@@ -1,11 +1,14 @@
 """What uses something that people made: what changes with it, and what keeps it
 from being deleted."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from ledfx.errors import for_people
 from ledfx.preset_manager import PresetKey
+
+# Whether an effect of this type, with these settings, uses the thing.
+UsesIt = Callable[[str, Mapping[str, object]], bool]
 
 
 @dataclass(frozen=True)
@@ -17,6 +20,7 @@ class UsedBy:
     presets: Mapping[PresetKey, str] = field(default_factory=dict[PresetKey, str])
     # Saved effects.
     effects: Mapping[str, str] = field(default_factory=dict[str, str])
+    playlists: Mapping[str, str] = field(default_factory=dict[str, str])
 
     def in_words(self) -> str:
         """Each by its name, as in 'light "Shelf", scene "Party"'. Empty when
@@ -35,6 +39,7 @@ class UsedBy:
                 ("scene", self.scenes),
                 ("preset", self.presets),
                 ("effect", self.effects),
+                ("playlist", self.playlists),
             )
             for name in names.values()
         )

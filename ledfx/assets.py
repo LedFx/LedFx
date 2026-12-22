@@ -69,6 +69,29 @@ ASSETS_DIRECTORY = "assets"  # Directory name under .ledfx/
 # LedFx's own pictures: their folder, and what their address starts with
 BUILTIN_ASSETS_DIRECTORY = os.path.join(LEDFX_ASSETS_PATH, "gifs")
 BUILTIN_PREFIX = "builtin://"
+# What people call them, by path in that folder
+BUILTIN_NAMES = {
+    "TVTestPattern.png": "Test card",
+    "blade.webp": "Sword fight",
+    "bruces1.gif": "Kung fu",
+    "bumble.gif": "Robot",
+    "caddy.gif": "Dancing gopher",
+    "cat-space.gif": "Rainbow cat",
+    "catfixed.gif": "Nodding cat",
+    "dancing.gif": "Dancer",
+    "moonman.gif": "Moon landing",
+    "phoebe.gif": "Kitchen dance",
+    "pixelart/akemi_resized.gif": "Akemi",
+    "pixelart/chicken.gif": "Chicken",
+    "pixelart/dj_bird.gif": "DJ bird",
+    "pixelart/fireworks.gif": "Fireworks",
+    "pixelart/moon_rainbow.gif": "Rainbow moon",
+    "saturday.webp": "Disco",
+    "skull.gif": "Burning skull",
+    "snoopy.gif": "Dancing dog",
+    "sponge.gif": "Dancing sponge",
+    "zilla1.gif": "Monster",
+}
 
 # Maximum file size for uploaded assets (10MB default)
 # Accounts for animated GIFs and WebP which can be larger
@@ -479,6 +502,21 @@ def validate_asset_size(
 def listed_path(path: str) -> str:
     """A path in an asset folder as the list shows it."""
     return posixpath.normpath(path.strip().replace("\\", "/"))
+
+
+def is_same_asset(config_dir: str, src: str, path: str) -> bool:
+    """Whether src, as a setting has it, is the user's picture at path. It can be
+    the whole path of the file, in old configs, and a link to it."""
+    folder = get_assets_directory(config_dir)
+
+    def file_of(name: str) -> str:
+        file = os.path.normpath(os.path.join(folder, listed_path(name)))
+        # Only there: to ask for a link in a network path calls that computer.
+        if file.startswith(folder + os.sep):
+            file = os.path.realpath(file)
+        return os.path.normcase(file)
+
+    return file_of(src) == file_of(path)
 
 
 def listed_src(src: str) -> str:

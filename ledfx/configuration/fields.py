@@ -469,6 +469,18 @@ Gradient = Annotated[
 IPv4 = Annotated[str, AfterValidator(validate_ipv4), JsonExtra({"format": "ipv4"})]
 # As ledfx.images finds it: in the user's assets, "builtin://…" or a URL
 PictureSrc = Annotated[str, Field(json_schema_extra={X_PICTURE: True})]
+
+
+def picture_settings(model: type[BaseModel]) -> list[str]:
+    """The names of the fields of model that hold a PictureSrc."""
+    return [
+        name
+        for name, field in model.model_fields.items()
+        if isinstance(field.json_schema_extra, dict)
+        and field.json_schema_extra.get(X_PICTURE)
+    ]
+
+
 # A platform constant, not an instance: any int is accepted and clamped up, so
 # the rates are examples (slider marks), not an enum.
 Fps = Annotated[

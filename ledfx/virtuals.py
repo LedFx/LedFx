@@ -107,6 +107,7 @@ from ledfx.utils import (
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
     from ledfx.effect_builder.saved_type import EffectChange
+    from ledfx.usage import UsesIt
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -3326,16 +3327,16 @@ class VirtualManager:
         config = self._ledfx.config
         config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
 
-    def using(self, palette_id: str) -> dict[str, str]:
-        """The names, by id, of the virtuals whose effect uses a colour or
-        gradient: the running one, the stored one, or one that comes back
+    def using(self, uses_it: "UsesIt") -> dict[str, str]:
+        """The names, by id, of the virtuals whose effect uses something, such
+        as a colour: the running one, the stored one, or one that comes back
         later. The effect history doesn't count."""
         return {
             virtual.id: virtual.name
             for virtual in self.values()
             if any(
-                palette_id in settings.values()
-                for _effect_type, settings in self._effects_in_use(virtual)
+                uses_it(effect_type, settings)
+                for effect_type, settings in self._effects_in_use(virtual)
             )
         }
 

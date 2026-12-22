@@ -34,9 +34,10 @@ export interface paths {
         post: operations["upload_asset"];
         /**
          * Delete a picture of the user's.
-         * @description LedFx doesn't check whether something uses it: effects that show the picture
-         *     lose it, and so do presets and scenes with such an effect. A folder that this
-         *     leaves empty goes too. The built-in pictures can't be deleted.
+         * @description LedFx doesn't check whether something uses it, which GET /assets/usage tells:
+         *     effects that show the picture lose it, and so do presets and scenes with such
+         *     an effect. A folder that this leaves empty goes too. The built-in pictures
+         *     can't be deleted.
          */
         delete: operations["delete_asset"];
         options?: never;
@@ -53,6 +54,23 @@ export interface paths {
         };
         /** Get what POST /assets takes, for a file picker. */
         get: operations["get_accepted_pictures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/assets/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get what uses a picture of the user's: what loses it when it is deleted. */
+        get: operations["get_asset_usage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -918,8 +936,8 @@ export interface paths {
         post?: never;
         /**
          * Empty the cache, or with url drop that picture and its thumbnails.
-         * @description 204 whether or not it was cached. LedFx downloads a picture again when
-         *     something needs it.
+         * @description 204 whether or not it was cached. LedFx downloads a picture again when an
+         *     effect shows it.
          */
         delete: operations["clear_image_cache"];
         options?: never;
@@ -937,9 +955,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Download a picture again, because it has changed on the web.
-         * @description Its thumbnails are made again when they are asked for. 503 when the download
-         *     fails; the picture that LedFx had stays then.
+         * Download a picture from the web, for the first time or because it changed.
+         * @description LedFx keeps it, and makes its thumbnails when they are asked for. 503 when the
+         *     download fails; a picture that LedFx had stays then. 503 also when it takes
+         *     longer than 10 seconds: it can still finish after that, and replace the picture.
          */
         post: operations["refresh_cached_image"];
         delete?: never;
@@ -957,7 +976,9 @@ export interface paths {
         };
         /**
          * Get a picture as it is stored.
-         * @description 503 when it is on the web and isn't there within 10 seconds.
+         * @description Looking at a picture downloads nothing, here and in the other GET /images/…
+         *     routes: one from the web is a 404 until an effect has shown it, or POST
+         *     /image-cache/refresh has fetched it.
          */
         get: operations["get_image"];
         put?: never;
@@ -2789,6 +2810,11 @@ export interface components {
              * Format: date-time
              */
             modified_at: string;
+            /**
+             * Name
+             * @description For people: `Burning skull`, or the file name of one of the user's.
+             */
+            name: string;
             /** Path */
             path: string;
             /** Size Bytes */
@@ -18815,7 +18841,7 @@ export interface components {
         };
         /**
          * RefreshPicture
-         * @description POST /image-cache/refresh: the picture to download again.
+         * @description POST /image-cache/refresh: the picture to download.
          */
         RefreshPicture: {
             /** Url */
@@ -20050,13 +20076,18 @@ export interface components {
              */
             definition_ids: string[];
             /**
+             * Playlist Ids
+             * @description The playlists that have a picture as their image. Nothing else is used by a playlist
+             */
+            playlist_ids: string[];
+            /**
              * Presets
              * @description The user's presets that use it
              */
             presets: components["schemas"]["PresetInUsage"][];
             /**
              * Scene Ids
-             * @description The scenes with an effect that uses it
+             * @description The scenes with an effect that uses it. For a picture also those that have it as their image. A scene that takes an effect's settings from a preset isn't here: the preset is
              */
             scene_ids: string[];
             /**
@@ -20919,6 +20950,64 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_asset_usage: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

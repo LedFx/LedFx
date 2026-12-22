@@ -116,9 +116,11 @@ class AssetsDownloadEndpoint(RestEndpoint):
 
 
 async def picture_path(config_dir: str, asset_path: str) -> str:
-    """images.find_picture(), off the loop. Raises Invalid with v1's answer."""
+    """images.find_or_download_picture(), off the loop. Raises Invalid with v1's answer."""
     try:
-        return await asyncio.to_thread(images.find_picture, config_dir, asset_path)
+        return await asyncio.to_thread(
+            images.find_or_download_picture, config_dir, asset_path
+        )
     except Unavailable:
         raise Invalid("Image cache not initialized") from None
     except Exception as e:

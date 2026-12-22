@@ -177,10 +177,14 @@ class PaletteEntries(ABC, Generic[Saved]):
         """What uses an entry, a built-in one too: what a new value changes, and
         what keeps an entry from being deleted. NotFound for an unknown id."""
         self.get_or_raise(entry_id)
+
+        def uses_it(_effect_type: str, settings: Mapping[str, object]) -> bool:
+            return entry_id in settings.values()
+
         return UsedBy(
-            virtuals=self._ledfx.virtuals.using(entry_id),
-            scenes=self._ledfx.scenes.using(entry_id),
-            presets=self._ledfx.presets.using(entry_id),
+            virtuals=self._ledfx.virtuals.using(uses_it),
+            scenes=self._ledfx.scenes.using(uses_it),
+            presets=self._ledfx.presets.using(uses_it),
             effects=self._ledfx.saved_effects.using(entry_id),
         )
 

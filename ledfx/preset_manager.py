@@ -29,6 +29,7 @@ from ledfx.utils import generate_default_config
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
     from ledfx.effect_builder.saved_type import EffectChange
+    from ledfx.usage import UsesIt
     from ledfx.virtuals import Virtual
 
 
@@ -119,13 +120,13 @@ class PresetManager:
             category=category,
         )
 
-    def using(self, palette_id: str) -> dict[PresetKey, str]:
-        """The names of the user's presets that use a colour or gradient."""
+    def using(self, uses_it: "UsesIt") -> dict[PresetKey, str]:
+        """The names of the user's presets that use something, such as a colour."""
         return {
             PresetKey(effect_type, preset_id): preset.name
             for effect_type, presets in self._user_presets.items()
             for preset_id, preset in presets.items()
-            if palette_id in preset.config.values()
+            if uses_it(effect_type, preset.config)
         }
 
     def presets_of(self, effect_type: str) -> list[ListedPreset]:
