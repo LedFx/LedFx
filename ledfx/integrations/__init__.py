@@ -205,6 +205,13 @@ class Integration(BaseRegistry):
         default."""
 
     @classmethod
+    def with_ids(cls, integration_id: str, data: StoredData) -> StoredData:
+        """data from config.json, with an id for each of its entries that
+        lacks one: for a type whose entries have ids. The same data always
+        gets the same ids. Every other type's data is as it should be."""
+        return data
+
+    @classmethod
     def with_scene_ids(cls, data: StoredData, scenes: "SceneManager") -> StoredData:
         """data from config.json, with the id of each scene that it names.
         For a type whose older versions stored names. Every other type's data
@@ -331,7 +338,8 @@ class IntegrationManager(RegistryLoader[Integration]):
                 if integration.type in self.types():
                     integration_class = self.get_class(integration.type)
                     integration.data = integration_class.with_scene_ids(
-                        integration.data, self._ledfx.scenes
+                        integration_class.with_ids(integration.id, integration.data),
+                        self._ledfx.scenes,
                     )
                 self._ledfx.integrations.create(
                     id=integration.id,

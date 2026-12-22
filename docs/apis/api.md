@@ -1515,7 +1515,9 @@ virtuals to choose from
 
 Channels count from 1; 0 is no channel. Universes count from 0. A `color` or
 `fixture` mapping has a `virtual_id` or a `venue_id`. `"active": false`
-switches a mapping off. Other keys are kept as they are.
+switches a mapping off. Other keys are kept as they are. LedFx gives each
+mapping an `id`, by which API v2 names it; it stays when the mapping is
+replaced, and an `id` that you send is not taken.
 
 **POST**
 

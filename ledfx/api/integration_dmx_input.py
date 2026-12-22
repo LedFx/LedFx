@@ -5,7 +5,6 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
-from ledfx.errors import ensure_writable
 from ledfx.integrations.dmx_input import DMXInput
 
 _LOGGER = logging.getLogger(__name__)
@@ -24,7 +23,8 @@ class DMXInputEndpoint(RestEndpoint):
     """REST end-point for managing a DMX Input integration's channel mappings.
 
     GET    — list mappings plus live DMX, venues and virtuals (for the editor).
-    POST   — add a new mapping or update an existing one (by ``index``).
+    POST   — add a new mapping or update an existing one (by ``index``). A
+             mapping keeps its id; a new one gets one.
     DELETE — remove a mapping by ``index``.
     """
 
@@ -84,17 +84,14 @@ class DMXInputEndpoint(RestEndpoint):
             if index < 0 or index >= len(integration.get_mappings()):
                 return await self.invalid_request(f"Mapping index {index} out of range")
 
-        # Refused in safe mode before the mapping changes.
-        ensure_writable(self._ledfx)
         try:
             if index is None:
-                integration.add_mapping(mapping)
+                integration.create_mapping(mapping)
             else:
-                integration.replace_mapping(index, mapping)
+                mapping_id = integration.stored_mappings()[index].id
+                integration.update_mapping(mapping_id, mapping)
         except ValidationError as err:
             return await self.invalid_request(_what_is_invalid(err))
-
-        self._ledfx.integrations.store_data(integration_id)
         return await self.request_success(type="success", message="DMX mapping saved")
 
     async def delete(self, integration_id: str, request: web.Request) -> web.Response:
@@ -121,7 +118,5 @@ class DMXInputEndpoint(RestEndpoint):
         if index < 0 or index >= len(integration.get_mappings()):
             return await self.invalid_request(f"Mapping index {index} out of range")
 
-        ensure_writable(self._ledfx)
-        integration.delete_mapping(index)
-        self._ledfx.integrations.store_data(integration_id)
+        integration.remove_mapping(integration.stored_mappings()[index].id)
         return await self.request_success(type="success", message="DMX mapping deleted")

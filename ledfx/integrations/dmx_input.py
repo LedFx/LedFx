@@ -40,7 +40,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Annotated, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Literal, NamedTuple, Self
 
 from pydantic import (
     BaseModel,
@@ -53,10 +53,12 @@ from pydantic import (
 from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, CoercedFloat, CoercedInt
+from ledfx.configuration.migrations.dmx_mapping_ids import data_with_mapping_ids
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.errors import LedFxError, ensure_writable
+from ledfx.errors import LedFxError, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChangedEvent
-from ledfx.integrations import Integration
+from ledfx.ids import IdKind, is_id, new_id
+from ledfx.integrations import Integration, StoredData
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.trouble import TroubleCode
 from ledfx.utils import get_local_ip
@@ -165,11 +167,19 @@ def mapping_settings(stored: Mapping[str, object]) -> MappingSettings:
     return _SETTINGS.validate_python(stored)
 
 
+class StoredMapping(NamedTuple):
+    """A mapping as it is stored, and what LedFx reads of it."""
+
+    id: str
+    stored: dict[str, object]  # as the editor sent it, with the id
+    settings: MappingSettings | None  # None: LedFx can't use it
+
+
 @dataclass(eq=False)
 class _Mapping:
     """A mapping, and what it does to the lights now."""
 
-    stored: dict[str, object]  # as the editor sent it
+    stored: dict[str, object]  # as the editor sent it, with an id
     settings: MappingSettings | None  # None: LedFx can't use it
     failing: bool = False
     # trigger
@@ -186,6 +196,10 @@ class _Mapping:
     @property
     def name(self) -> object:
         return self.stored.get("name") or self.stored.get("type")
+
+    @property
+    def id(self) -> str:
+        return str(self.stored["id"])
 
 
 @dataclass
@@ -505,9 +519,9 @@ class DMXInput(Integration):
             self._paused = bool(data.get("paused", False))
             data = data.get("mappings")
         if isinstance(data, list):
-            self._mappings += [
-                self._from_config(m) for m in data if isinstance(m, dict)
-            ]
+            for stored in data:
+                if isinstance(stored, dict):
+                    self._mappings.append(self._from_config(stored))
 
         # One opens or closes the port at a time.
         self._port_lock = asyncio.Lock()
@@ -535,13 +549,44 @@ class DMXInput(Integration):
     def stored_data(self) -> dict[str, object]:
         return self.data
 
+    @classmethod
+    @override
+    def with_ids(cls, integration_id: str, data: StoredData) -> StoredData:
+        # The migration gave them ids; one added to config.json by hand has none.
+        return data_with_mapping_ids(integration_id, data)
+
     def get_mappings(self) -> list[dict[str, object]]:
-        """The mappings as the editor sent them."""
+        """The mappings as the editor sent them, each with its id."""
         return [mapping.stored for mapping in self._mappings]
+
+    def stored_mappings(self) -> list[StoredMapping]:
+        return [
+            StoredMapping(mapping.id, mapping.stored, mapping.settings)
+            for mapping in self._mappings
+        ]
+
+    def stored_mapping(self, mapping_id: str) -> StoredMapping:
+        """Raises NotFound when there is no such mapping."""
+        return self.stored_mappings()[self._index_of(mapping_id)]
+
+    def _index_of(self, mapping_id: str) -> int:
+        for index, mapping in enumerate(self._mappings):
+            if mapping.id == mapping_id:
+                return index
+        raise NotFound("Mapping", mapping_id)
+
+    def _with_new_id(self, stored: dict[str, object]) -> dict[str, object]:
+        taken = {mapping.id for mapping in self._mappings}
+        return {**stored, "id": new_id(IdKind.DMX_MAPPING, taken)}
 
     def _from_config(self, stored: dict[str, object]) -> _Mapping:
         """A mapping from config.json: one that LedFx can't use stays, so it
-        can be repaired in the editor."""
+        can be repaired in the editor. One without an id gets one, a new one
+        each time: with_ids gives every mapping in config.json its id, so only
+        data that did not come from there lacks it."""
+        stored_id = stored.get("id")
+        if not isinstance(stored_id, str) or not is_id(IdKind.DMX_MAPPING, stored_id):
+            stored = self._with_new_id(stored)
         try:
             return _Mapping(stored, mapping_settings(stored))
         except ValidationError as e:
@@ -552,24 +597,57 @@ class DMXInput(Integration):
             )
             return _Mapping(stored, None)
 
-    def add_mapping(self, stored: dict[str, object]) -> None:
-        """Raises ValidationError when LedFx can't use it."""
+    def create_mapping(self, stored: dict[str, object]) -> str:
+        """Add a mapping and store it. Returns its id, a new one: an id in
+        stored is not taken. Raises SafeMode, and ValidationError when LedFx
+        can't use it."""
         assert_loop_thread(self._ledfx.loop)
+        ensure_writable(self._ledfx)
+        mapping_id = self.add_mapping(stored)
+        self._ledfx.integrations.store_data(self.id)
+        return mapping_id
+
+    def update_mapping(self, mapping_id: str, stored: dict[str, object]) -> None:
+        """Put another mapping in the place of one, under its id, and store
+        it. Raises SafeMode, NotFound when there is no such mapping, and
+        ValidationError when LedFx can't use the new one."""
+        assert_loop_thread(self._ledfx.loop)
+        ensure_writable(self._ledfx)
+        self.replace_mapping(self._index_of(mapping_id), stored)
+        self._ledfx.integrations.store_data(self.id)
+
+    def remove_mapping(self, mapping_id: str) -> None:
+        """Delete a mapping, and store that. Raises SafeMode, and NotFound
+        when there is no such mapping."""
+        assert_loop_thread(self._ledfx.loop)
+        ensure_writable(self._ledfx)
+        self.delete_mapping(self._index_of(mapping_id))
+        self._ledfx.integrations.store_data(self.id)
+
+    def add_mapping(self, stored: dict[str, object]) -> str:
+        """Add a mapping to the running integration only. Returns its new id.
+        Raises ValidationError when LedFx can't use it."""
+        assert_loop_thread(self._ledfx.loop)
+        stored = self._with_new_id(stored)
         mapping = _Mapping(stored, mapping_settings(stored))
         with telling_what_dmx_maps(self._ledfx):
             self._mappings.append(mapping)
+        return mapping.id
 
     def replace_mapping(self, index: int, stored: dict[str, object]) -> None:
-        """Put another mapping in the place of one, which lets go of its
-        lights. Raises ValidationError when LedFx can't use the new one."""
+        """Put another mapping in the place of one, under its id, in the
+        running integration only. It lets go of the lights of the old one.
+        Raises ValidationError when LedFx can't use the new one."""
         assert_loop_thread(self._ledfx.loop)
+        stored = {**stored, "id": self._mappings[index].id}
         replacement = _Mapping(stored, mapping_settings(stored))
         self._release_mapping(self._mappings[index])
         with telling_what_dmx_maps(self._ledfx):
             self._mappings[index] = replacement
 
     def delete_mapping(self, index: int) -> None:
-        """Remove a mapping, which lets go of its lights."""
+        """Remove a mapping from the running integration only. It lets go of
+        its lights."""
         assert_loop_thread(self._ledfx.loop)
         with telling_what_dmx_maps(self._ledfx):
             mapping = self._mappings.pop(index)

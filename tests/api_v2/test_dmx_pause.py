@@ -119,9 +119,10 @@ async def test_a_virtual_that_joins_as_the_venue_is_paused_gets_no_colour(
 
 
 async def test_a_pause_with_other_changes(v2_client: Client) -> None:
+    mappings = desk(v2_client).get_mappings()
     changed = await patch(v2_client, DESK, {**PAUSE, "config": {"name": "Lights"}})
     assert (changed["name"], changed["dmx_paused"]) == ("Lights", True)
-    assert desk(v2_client).get_mappings() == [WASH]
+    assert desk(v2_client).get_mappings() == mappings
     changed = await patch(v2_client, BIRD, {**PAUSE, "active": False})
     assert (changed["active"], changed["dmx_paused"]) == (False, True)
     changed = await patch(v2_client, STAGE, {**PAUSE, "name": "Main"})

@@ -71,7 +71,15 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "registered_device_at",
         "run_device_ip_tests",
     },
-    DMXInput: {"get_live_dmx", "get_mappings", "mapped_ids"},
+    # DMXInput.with_ids is a class method that changes nothing.
+    DMXInput: {
+        "get_live_dmx",
+        "get_mappings",
+        "mapped_ids",
+        "stored_mapping",
+        "stored_mappings",
+        "with_ids",
+    },
     IntegrationManager: {"get_of_type", "get_or_raise", "not_loaded"},
     NowPlayingService: {
         "album_gradient_enabled",
