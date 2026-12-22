@@ -34,8 +34,8 @@ from tests.test_openrgb_lifecycle import (
     FakeRGBDevice,
     openrgb_server,
 )
+from tests.test_utilities.device_core import core_on_a_fake_network
 from tests.test_utilities.device_output import settle
-from tests.test_utilities.devices_core import devices_core
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
 from tests.v1_golden.harness import (
     Step,
@@ -281,7 +281,7 @@ async def ledfx(
         "ledfx.configuration.hubs.new_id", partial(id_from_place, owner_id="", place=0)
     )
     stored = give_devices_hubs({"devices": DEVICES}, MigrationReport())
-    async for core in devices_core(monkeypatch, stored):
+    async with core_on_a_fake_network(monkeypatch, stored) as core:
         yield core
 
 
@@ -324,7 +324,7 @@ async def test_v1_shows_devices_that_are_not_whole_unchanged(
     bridge: FakeBridge, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     stored = give_devices_hubs({"devices": NOT_WHOLE}, MigrationReport())
-    async for core in devices_core(monkeypatch, stored):
+    async with core_on_a_fake_network(monkeypatch, stored) as core:
         records = await replay(build_app(core, ENDPOINTS), ALL_SHOWN)
         check("hue_openrgb", "not_whole", records)
 

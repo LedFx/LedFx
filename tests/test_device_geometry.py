@@ -21,8 +21,8 @@ from ledfx.devices.lifx import LifxDevice
 from ledfx.devices.wled import WLEDDevice
 from ledfx.events import DeviceGeometryChangedEvent, Event
 from ledfx.virtuals import Virtual
-from tests.test_api_validation_responses import _devices
 from tests.test_utilities.device_context import context_of_core
+from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_lifx import a_matrix_on_the_network, tile
 from tests.test_utilities.fake_wled import fake_wled
@@ -51,8 +51,7 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     # The devices' blocking calls run in the loop's default executor.
     core.thread_executor = None
     install_virtuals(core)
-    devices = _devices(core)
-    devices._objects = {}
+    devices = real_devices(core)
     devices.create(
         id=LAMP,
         type="dummy",

@@ -42,18 +42,18 @@ from ledfx.presets import ledfx_presets
 from ledfx.scenes import SceneManager
 from ledfx.updates import UpdateCheck
 from ledfx.virtuals import Virtual, VirtualManager
-from tests.test_api_validation_responses import _call, _reason
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 from tests.test_utilities.palette import color_id, saved_colors
+from tests.test_utilities.v1_requests import call_v1, v1_reason
 
 
 async def test_unknown_device_is_named_in_the_reason() -> None:
     ledfx = fake_ledfx()
     ledfx.devices.get.return_value = None
-    status, body = await _call(DeviceEndpoint(ledfx), "GET", device_id="nope")
+    status, body = await call_v1(DeviceEndpoint(ledfx), "GET", device_id="nope")
     assert status == 200
     assert body["status"] == "failed"
-    assert _reason(body) == "Device nope was not found"
+    assert v1_reason(body) == "Device nope was not found"
 
 
 async def test_device_post_reports_the_global_pause() -> None:
@@ -66,7 +66,7 @@ async def test_device_post_reports_the_global_pause() -> None:
     ledfx.virtuals.paused = True
     ledfx.virtuals.values.return_value = list[Virtual]()
 
-    status, body = await _call(DeviceEndpoint(ledfx), "POST", {}, device_id="strip")
+    status, body = await call_v1(DeviceEndpoint(ledfx), "POST", {}, device_id="strip")
 
     assert status == 200
     assert body["paused"] is True
@@ -96,11 +96,11 @@ async def test_unknown_effect_type_is_an_invalid_request(
 ) -> None:
     ledfx = fake_ledfx()
     ledfx.effects.get_class.side_effect = KeyError("nope")
-    status, reply = await _call(
+    status, reply = await call_v1(
         endpoint(ledfx), method, body, effect_id="nope", **extra
     )
     assert status == 200
-    assert _reason(reply) == "Effect nope does not exist"
+    assert v1_reason(reply) == "Effect nope does not exist"
 
 
 @pytest.mark.parametrize(("endpoint", "method", "body", "extra"), PRESET_CALLS)
@@ -113,7 +113,7 @@ async def test_preset_lookup_does_not_swallow_cancellation(
     ledfx = fake_ledfx()
     ledfx.effects.get_class.side_effect = asyncio.CancelledError
     with pytest.raises(asyncio.CancelledError):
-        await _call(endpoint(ledfx), method, body, effect_id="e", **extra)
+        await call_v1(endpoint(ledfx), method, body, effect_id="e", **extra)
 
 
 @pytest.mark.parametrize(
@@ -131,7 +131,7 @@ async def test_built_in_presets_are_read_only(
     preset_id = next(iter(ledfx_presets[effect_id]))
     before = copy.deepcopy(ledfx_presets[effect_id])
     try:
-        status, reply = await _call(
+        status, reply = await call_v1(
             PresetsEndpoint(ledfx),
             method,
             {**body, "preset_id": preset_id},
@@ -139,7 +139,7 @@ async def test_built_in_presets_are_read_only(
         )
         assert status == 200
         assert reply["status"] == "failed"
-        assert _reason(reply) == "Built-in LedFx presets are read-only"
+        assert v1_reason(reply) == "Built-in LedFx presets are read-only"
         assert ledfx_presets[effect_id] == before
         ledfx.config_store.request_save.assert_not_called()
     finally:
@@ -165,10 +165,10 @@ async def test_colors_list_delete_reports_what_it_could_not_delete(
     name: str, reason: str
 ) -> None:
     ledfx = _with_colors()
-    status, reply = await _call(ColorEndpoint(ledfx), "DELETE", ["mine", name])
+    status, reply = await call_v1(ColorEndpoint(ledfx), "DELETE", ["mine", name])
     assert status == 200
     assert reply["status"] == "failed"
-    assert _reason(reply) == reason
+    assert v1_reason(reply) == reason
     # Nothing is deleted when any name is refused.
     assert ledfx.palette.colors.own == {"mine": "#010203"}
 
@@ -180,10 +180,12 @@ async def test_colors_list_delete_refuses_a_user_entry_shadowing_a_built_in() ->
         name=BUILTIN_COLOR, value="#000000"
     )
     before = dict(ledfx.config.user_colors)
-    status, reply = await _call(ColorEndpoint(ledfx), "DELETE", ["mine", BUILTIN_COLOR])
+    status, reply = await call_v1(
+        ColorEndpoint(ledfx), "DELETE", ["mine", BUILTIN_COLOR]
+    )
     assert status == 200
     assert reply["status"] == "failed"
-    assert _reason(reply) == (
+    assert v1_reason(reply) == (
         f"Cannot delete built-in color or gradient: {BUILTIN_COLOR}"
     )
     assert ledfx.config.user_colors == before
@@ -191,36 +193,36 @@ async def test_colors_list_delete_refuses_a_user_entry_shadowing_a_built_in() ->
 
 async def test_colors_single_delete_of_a_built_in_fails() -> None:
     ledfx = _with_colors()
-    status, reply = await _call(
+    status, reply = await call_v1(
         ColorDeleteEndpoint(ledfx), "DELETE", {}, color_id=BUILTIN_COLOR
     )
     assert status == 200
     assert reply["status"] == "failed"
-    assert "built-in color" in _reason(reply)
+    assert "built-in color" in v1_reason(reply)
     assert BUILTIN_COLOR in LEDFX_COLORS
 
 
 async def test_colors_post_of_a_built_in_name_fails() -> None:
     ledfx = _with_colors()
-    status, reply = await _call(
+    status, reply = await call_v1(
         ColorEndpoint(ledfx), "POST", {"new": "#ffffff", BUILTIN_COLOR: "#000000"}
     )
     assert status == 200
-    assert _reason(reply) == f"Cannot overwrite built-in color: {BUILTIN_COLOR}"
+    assert v1_reason(reply) == f"Cannot overwrite built-in color: {BUILTIN_COLOR}"
     assert "new" not in ledfx.palette.colors.own
 
 
 async def test_colors_post_takes_a_colour_as_a_list() -> None:
     ledfx = _with_colors()
-    await _call(ColorEndpoint(ledfx), "POST", {"listed": [1, 2, 3]})
+    await call_v1(ColorEndpoint(ledfx), "POST", {"listed": [1, 2, 3]})
     assert ledfx.palette.colors.own["listed"] == "#010203"
 
 
 async def test_colors_post_of_an_invalid_value_is_an_invalid_request() -> None:
     ledfx = _with_colors()
-    status, reply = await _call(ColorEndpoint(ledfx), "POST", {"bad": "not-a-color"})
+    status, reply = await call_v1(ColorEndpoint(ledfx), "POST", {"bad": "not-a-color"})
     assert status == 200
-    assert _reason(reply) == "bad is not a valid color or gradient"
+    assert v1_reason(reply) == "bad is not a valid color or gradient"
     assert ledfx.config.user_gradients == {}
 
 
@@ -237,9 +239,11 @@ def _tool_virtual() -> tuple[MagicMock, MagicMock]:
 async def _tools_post(body: object, one_virtual: bool):
     ledfx, virtual = _tool_virtual()
     if one_virtual:
-        reply = await _call(VirtualsToolsEndpoint(ledfx), "POST", body, virtual_id="v1")
+        reply = await call_v1(
+            VirtualsToolsEndpoint(ledfx), "POST", body, virtual_id="v1"
+        )
     else:
-        reply = await _call(VirtualToolsEndpoint(ledfx), "POST", body)
+        reply = await call_v1(VirtualToolsEndpoint(ledfx), "POST", body)
     return *reply, virtual
 
 
@@ -299,25 +303,25 @@ async def test_tools_force_color_with_a_bad_color_is_an_invalid_request(
     ledfx, virtual = _tool_virtual()
     body = {"tool": "force_color", "color": color}
     if one_virtual:
-        status, reply = await _call(
+        status, reply = await call_v1(
             VirtualsToolsEndpoint(ledfx), "PUT", body, virtual_id="v1"
         )
     else:
         virtual.is_device = virtual.id = "v1"
-        status, reply = await _call(VirtualToolsEndpoint(ledfx), "PUT", body)
+        status, reply = await call_v1(VirtualToolsEndpoint(ledfx), "PUT", body)
     assert status == 200
-    assert _reason(reply) == reason
+    assert v1_reason(reply) == reason
     virtual.force_frame.assert_not_called()
 
 
 @pytest.mark.parametrize("timeout", ["5", True, -1, 1.5, MAX_STOP_DELAY_S + 1])
 async def test_power_rejects_a_bad_timeout(timeout: object) -> None:
     ledfx = fake_ledfx()
-    status, reply = await _call(
+    status, reply = await call_v1(
         PowerEndpoint(ledfx), "POST", {"action": "restart", "timeout": timeout}
     )
     assert status == 200
-    assert _reason(reply) == (
+    assert v1_reason(reply) == (
         f"Timeout must be a whole number of seconds from 0 to {MAX_STOP_DELAY_S}"
     )
     ledfx.loop.call_later.assert_not_called()
@@ -327,7 +331,7 @@ async def test_power_rejects_a_bad_timeout(timeout: object) -> None:
 async def test_power_answers_at_once_and_stops_later() -> None:
     ledfx = fake_ledfx()
     status, reply = await asyncio.wait_for(
-        _call(PowerEndpoint(ledfx), "POST", {"action": "restart", "timeout": 5}),
+        call_v1(PowerEndpoint(ledfx), "POST", {"action": "restart", "timeout": 5}),
         timeout=1,
     )
     assert (status, reply) == (200, {"status": "success"})
@@ -344,7 +348,7 @@ def _with_scene() -> MagicMock:
 
 async def _activate_in(ledfx: MagicMock, delay: object):
     body = {"id": "s1", "action": "activate_in", "ms": delay}
-    return await _call(ScenesEndpoint(ledfx), "PUT", body)
+    return await call_v1(ScenesEndpoint(ledfx), "PUT", body)
 
 
 @pytest.mark.parametrize("delay", ["soon", True, -1, MAX_SCENE_DELAY + 1])
@@ -352,7 +356,7 @@ async def test_scene_delay_must_be_seconds_within_the_cap(delay: object) -> None
     ledfx = _with_scene()
     status, reply = await _activate_in(ledfx, delay)
     assert status == 200
-    assert _reason(reply) == (
+    assert v1_reason(reply) == (
         f'"ms" must be a number of seconds from 0 to {MAX_SCENE_DELAY}'
     )
     ledfx.loop.call_later.assert_not_called()
@@ -376,12 +380,12 @@ async def test_a_pending_scene_activation_can_be_cancelled(
 ) -> None:
     ledfx = _with_scene()
     status, reply = await _activate_in(ledfx, 5)
-    assert (status, _reason(reply)) == (200, "Scene S1 will activate in 5s")
+    assert (status, v1_reason(reply)) == (200, "Scene S1 will activate in 5s")
     (delay, *_), _ = ledfx.loop.call_later.call_args
     assert delay == 5
     pending = ledfx.loop.call_later.return_value
 
-    status, reply = await _call(endpoint(ledfx), method, body, **extra)
+    status, reply = await call_v1(endpoint(ledfx), method, body, **extra)
 
     assert reply["status"] == "success"
     pending.cancel.assert_called_once_with()
@@ -474,8 +478,8 @@ async def test_blocking_calls_run_off_the_loop(
         patch("ledfx.api.cache_images_refresh.get_image_cache"),
         patch("ledfx.images.get_image_cache"),
     ):
-        _, reply = await _call(endpoint(fake_ledfx()), method, body)
-    assert _reason(reply) == reason
+        _, reply = await call_v1(endpoint(fake_ledfx()), method, body)
+    assert v1_reason(reply) == reason
     assert threads and threading.get_ident() not in threads
 
 
@@ -488,8 +492,8 @@ async def test_with_offline_a_client_that_looks_for_updates_asks_nobody(
     monkeypatch.setattr("ledfx.updates.requests.get", get)
     core = fake_ledfx()
     core.offline_mode = True
-    _, reply = await _call(CheckLedFxUpdatesEndPoint(core), "GET", None)
-    assert _reason(reply) == "LedFx runs with --offline: it doesn't check for updates"
+    _, reply = await call_v1(CheckLedFxUpdatesEndPoint(core), "GET", None)
+    assert v1_reason(reply) == "LedFx runs with --offline: it doesn't check for updates"
     get.assert_not_called()
 
 
@@ -500,8 +504,8 @@ async def test_with_the_check_turned_off_a_client_that_looks_for_updates_asks_no
     get = MagicMock()
     monkeypatch.setattr("ledfx.updates.requests.get", get)
     core = fake_ledfx({"check_for_updates": False})
-    _, reply = await _call(CheckLedFxUpdatesEndPoint(core), "GET", None)
-    assert _reason(reply) == (
+    _, reply = await call_v1(CheckLedFxUpdatesEndPoint(core), "GET", None)
+    assert v1_reason(reply) == (
         "LedFx doesn't check for updates: it is turned off in the settings"
     )
     get.assert_not_called()
@@ -514,7 +518,7 @@ async def test_openrgb_connects_off_the_loop(method: str) -> None:
     client = MagicMock(devices=[device])
     connect, threads = _record_thread(client)
     with patch("ledfx.openrgb_discovery.EndingOpenRGBClient", connect):
-        status, reply = await _call(
+        status, reply = await call_v1(
             FindOpenRGBDevicesEndpoint(fake_ledfx()), method, {}
         )
     assert (status, reply) == (
@@ -530,16 +534,16 @@ async def test_openrgb_connects_off_the_loop(method: str) -> None:
 async def test_launchpads_are_searched_off_the_loop() -> None:
     find, threads = _record_thread(None)
     with patch("ledfx.api.find_launchpad.find_launchpad", find):
-        status, reply = await _call(FindLaunchpadDevicesEndpoint(fake_ledfx()), "GET")
+        status, reply = await call_v1(FindLaunchpadDevicesEndpoint(fake_ledfx()), "GET")
     assert status == 200
-    assert _reason(reply) == "No launchpad found"
+    assert v1_reason(reply) == "No launchpad found"
     assert threads and threading.get_ident() not in threads
 
 
 async def test_openrgb_disconnects_after_listing() -> None:
     client = MagicMock(devices=[])
     with patch("ledfx.openrgb_discovery.EndingOpenRGBClient", return_value=client):
-        await _call(FindOpenRGBDevicesEndpoint(fake_ledfx()), "GET")
+        await call_v1(FindOpenRGBDevicesEndpoint(fake_ledfx()), "GET")
     client.disconnect.assert_called_once_with()
 
 
@@ -570,7 +574,7 @@ async def test_spotify_put_moves_a_trigger_to_another_scene() -> None:
         "song_name": "Song",
         "song_position": 1000,
     }
-    status, reply = await _call(
+    status, reply = await call_v1(
         SpotifyEndpoint(ledfx), "PUT", body, integration_id="sp"
     )
     assert (status, reply) == (200, {"status": "success"})
@@ -605,10 +609,10 @@ async def test_spotify_put_refuses_what_it_cannot_do(
     body: dict[str, object], reason: str
 ) -> None:
     ledfx, spotify = _spotify()
-    status, reply = await _call(
+    status, reply = await call_v1(
         SpotifyEndpoint(ledfx), "PUT", body, integration_id="sp"
     )
-    assert (status, _reason(reply)) == (200, reason)
+    assert (status, v1_reason(reply)) == (200, reason)
     assert spotify.triggers == {"s1": {"abc-1000": ["abc", "Song", 1000]}}
     ledfx.config_store.request_save.assert_not_called()
 
@@ -616,10 +620,10 @@ async def test_spotify_put_refuses_what_it_cannot_do(
 async def test_spotify_post_refuses_a_trigger_another_scene_owns() -> None:
     ledfx, spotify = _spotify()
     body = {"scene_id": "s2", "song_id": "abc", "song_name": "S", "song_position": 1000}
-    status, reply = await _call(
+    status, reply = await call_v1(
         SpotifyEndpoint(ledfx), "POST", body, integration_id="sp"
     )
-    assert (status, _reason(reply)) == (
+    assert (status, v1_reason(reply)) == (
         200,
         "Trigger abc-1000 already belongs to scene s1; use PUT to move it",
     )
@@ -636,8 +640,8 @@ async def test_unknown_integration_is_named_in_the_reason(
 ) -> None:
     ledfx = fake_ledfx()
     ledfx.integrations = IntegrationManager(ledfx)
-    status, reply = await _call(endpoint(ledfx), method, {}, integration_id="nope")
-    assert (status, _reason(reply)) == (
+    status, reply = await call_v1(endpoint(ledfx), method, {}, integration_id="nope")
+    assert (status, v1_reason(reply)) == (
         200,
         f"nope was not found or was not type {kind}",
     )
@@ -658,7 +662,7 @@ async def test_integration_update_keeps_it_as_active_as_it_was(
     assert old is not None
     body = {"id": "sp", "type": "spotify", "config": {"name": "Renamed"}}
 
-    _, reply = await _call(IntegrationsEndpoint(ledfx), "POST", body)
+    _, reply = await call_v1(IntegrationsEndpoint(ledfx), "POST", body)
 
     assert reply == {"status": "success"}
     new = ledfx.integrations.get("sp")

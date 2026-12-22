@@ -9,7 +9,7 @@ import pytest
 from ledfx.api.v2.resource_notices import event_types_about, notices_of
 from ledfx.configuration.fields import DeviceIdStr
 from ledfx.events import Event, Resource
-from tests.test_utilities.devices_core import devices_core
+from tests.test_utilities.device_core import core_on_a_fake_network
 
 STRIP = DeviceIdStr("strip")
 
@@ -29,7 +29,7 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
             }
         ],
     }
-    async for core in devices_core(monkeypatch, config):
+    async with core_on_a_fake_network(monkeypatch, config) as core:
         yield core
 
 

@@ -9,12 +9,13 @@ import pytest
 from ledfx.effects.audio import STREAM_IDLE_SECONDS, AudioInputSource
 from ledfx.effects.melbank import MIC_RATE
 from ledfx.events import Event, ResourceChangedEvent
-from tests.test_audio_config_change_stream import (
+from tests.test_utilities.audio_core import (
+    MICROPHONE,
     a_core,
     an_effect_callback,
     wait_out_the_idle_window,
 )
-from tests.test_portaudio_restart import MIC, FakePortAudio, listen, portaudio
+from tests.test_utilities.fake_portaudio import FakePortAudio, listen, portaudio
 
 __all__ = ["portaudio"]  # a fixture
 
@@ -44,7 +45,7 @@ def core(portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch) -> MagicMock
         "_volume_filter",
         copy.deepcopy(AudioInputSource._volume_filter),
     )
-    core = a_core(always_on=False, audio=MIC)
+    core = a_core(always_on=False, audio=MICROPHONE)
     monkeypatch.setattr("time.monotonic", core.loop.time)
     return core
 

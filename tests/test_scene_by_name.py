@@ -12,9 +12,9 @@ from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
-from tests.test_api_validation_responses import _call
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.mqtt_message import mqtt_message
+from tests.test_utilities.v1_requests import call_v1
 
 MOVIE = "scn_m0v1e00000"
 PARTY_BANG = "scn_party00001"
@@ -40,12 +40,12 @@ def ledfx() -> MagicMock:
 
 
 async def scenes(ledfx: MagicMock, method: str, body: Mapping[str, object]) -> str:
-    _, reply = await _call(ScenesEndpoint(ledfx), method, body)
+    _, reply = await call_v1(ScenesEndpoint(ledfx), method, body)
     return reason_of(reply)
 
 
 async def scene(ledfx: MagicMock, method: str, scene_id: str) -> str:
-    _, reply = await _call(SceneEndpoint(ledfx), method, {}, scene_id=scene_id)
+    _, reply = await call_v1(SceneEndpoint(ledfx), method, {}, scene_id=scene_id)
     return reason_of(reply)
 
 

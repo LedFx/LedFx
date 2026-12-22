@@ -18,15 +18,14 @@ from ledfx import pipewire_watch
 from ledfx.audio_service import AudioService
 from ledfx.effects.audio import AudioInputSource
 from ledfx.pipewire_watch import PipeWireWatch, pipewire_socket
-from tests.test_audio_config_change_stream import a_core
-from tests.test_portaudio_restart import (
-    MIC,
+from tests.test_utilities.audio_core import MICROPHONE, a_core
+from tests.test_utilities.audio_input_guard import NO_PIPEWIRE, ConnectsToPipeWire
+from tests.test_utilities.fake_portaudio import (
     FakePortAudio,
     listen,
     open_devices,
     portaudio,
 )
-from tests.test_utilities.audio_input_guard import NO_PIPEWIRE, ConnectsToPipeWire
 from tests.test_utilities.refusals import Refusals
 
 __all__ = ["portaudio"]  # a fixture
@@ -305,7 +304,7 @@ async def test_the_input_is_opened_again_after_a_restart(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("PIPEWIRE_REMOTE", pipewire.path)
-    core = a_core(always_on=False, audio=MIC)
+    core = a_core(always_on=False, audio=MICROPHONE)
     audio: AudioService = core.audio_service
     listen(core)
     [dead] = portaudio.streams
@@ -329,7 +328,7 @@ async def test_only_linux_is_watched(
 ) -> None:
     monkeypatch.setenv("PIPEWIRE_REMOTE", pipewire.path)
     monkeypatch.setattr("ledfx.audio_service.sys", SimpleNamespace(platform="darwin"))
-    audio: AudioService = a_core(always_on=False, audio=MIC).audio_service
+    audio: AudioService = a_core(always_on=False, audio=MICROPHONE).audio_service
     audio.watch_pipewire()
     await asyncio.sleep(0.05)
     await audio.close()

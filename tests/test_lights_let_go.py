@@ -13,19 +13,15 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.configuration.models import PatternPart
-from ledfx.devices import Device, DeviceManager
+from ledfx.devices import Device
 from ledfx.errors import Invalid
 from ledfx.utils import BaseRegistry
-from ledfx.virtuals import Virtual
 from tests.test_frame_sender import SerialStrip
 from tests.test_utilities.device_context import context_of_core, device_context
+from tests.test_utilities.device_core import add_device, core_without_a_loop
 from tests.test_utilities.device_output import settle, wait_for_sends
-from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
-    install_virtuals,
-    no_render,
-    stop_virtuals,
 )
 
 SOLID: Mapping[str, object] = {"type": "single_color", "config": {}}
@@ -313,22 +309,12 @@ async def test_a_light_that_is_let_go_shuts_down() -> None:
 
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    monkeypatch.setattr(Virtual, "draw_frame", no_render)
-    core = install_virtuals(fake_ledfx({}))
-    core.devices = DeviceManager(core, context_of_core(core))
-    yield core
-    stop_virtuals(core)
+    with core_without_a_loop(monkeypatch) as core:
+        yield core
 
 
 def lamp(ledfx: MagicMock) -> Device:
-    device = ledfx.devices.create(
-        id="lamp",
-        type="dummy",
-        config={"name": "lamp", "pixel_count": 4},
-        context=context_of_core(ledfx),
-    )
-    assert isinstance(device, Device)
-    return device
+    return add_device(ledfx, "lamp", {"pixel_count": 4})
 
 
 def test_the_preview_of_a_light_that_is_let_go_goes_on(ledfx: MagicMock) -> None:

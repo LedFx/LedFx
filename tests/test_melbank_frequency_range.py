@@ -9,13 +9,13 @@ import pytest
 
 from ledfx.configuration.models import replace_model
 from ledfx.effects.audio import AudioInputSource
-from tests.test_audio_idle_stop import keep_config
 from tests.test_melbank_live_change import (
     BIRD,
     listening_effect,
     play_a_block,
     playing_source,
 )
+from tests.test_utilities.audio_core import keep_config
 from tests.test_utilities.virtuals_core import running_core
 
 

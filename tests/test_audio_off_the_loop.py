@@ -17,12 +17,13 @@ from ledfx.audio_service import AudioService
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects.audio import AudioInputSource
 from ledfx.events import AudioDeviceListChangedEvent, Event
-from tests.test_audio_config_change_stream import (
+from tests.test_audio_stream_changes import opens
+from tests.test_utilities.audio_core import (
     MICROPHONE,
+    SlowOpens,
     a_core,
     an_effect_callback,
 )
-from tests.test_audio_stream_changes import SlowOpens, opens
 
 __all__ = ["opens"]  # a fixture
 

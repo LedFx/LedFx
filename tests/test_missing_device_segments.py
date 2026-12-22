@@ -12,7 +12,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from ledfx.api.devices import DevicesEndpoint
 from ledfx.api.virtual import VirtualEndpoint
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceIdStr
 from ledfx.configuration.models import (
     DeviceEntry,
     Highlight,
@@ -25,50 +25,24 @@ from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.errors import Conflict, Invalid
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual, VirtualChanges, VirtualManager
-from tests.test_api_validation_responses import _devices
-from tests.test_gap_segments import add_device
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.device_core import (
+    ROOM,
+    ROOM_SEGMENTS,
+    core_with_strip_and_desk,
+    load_room,
+)
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
     draw_segments,
-    install_virtuals,
-    no_render,
-    stop_virtuals,
 )
 from tests.v1_golden.harness import build_app
-
-ROOM = VirtualIdStr("room")
-# "lamp" is the device that is missing.
-ROOM_SEGMENTS: list[list[object]] = [
-    ["strip", 0, 4, False],
-    ["lamp", 0, 9, False],
-    ["strip", 5, 9, True],
-]
-RAINBOW: dict[str, object] = {"type": "rainbow", "config": {}}
-
-
-def core_with_devices(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    """The devices "strip" (50 px) and "desk" (20 px)."""
-    monkeypatch.setattr(Virtual, "draw_frame", no_render)
-    core = install_virtuals(fake_ledfx())
-    _devices(core)._objects = {}
-    add_device(core, "strip", {"pixel_count": 50})
-    add_device(core, "desk", {"pixel_count": 20})
-    yield core
-    stop_virtuals(core)
 
 
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    yield from core_with_devices(monkeypatch)
-
-
-def load_room(
-    ledfx: MagicMock, segments: list[list[object]] = ROOM_SEGMENTS
-) -> Virtual:
-    """The virtual "room", loaded from config.json with a running effect."""
-    return add_virtual(ledfx, ROOM, "Room", segments, effect=RAINBOW)
+    with core_with_strip_and_desk(monkeypatch) as core:
+        yield core
 
 
 def running(virtual: Virtual) -> str | None:

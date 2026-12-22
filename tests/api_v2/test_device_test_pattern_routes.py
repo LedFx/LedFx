@@ -14,8 +14,8 @@ from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.devices import Device
 from ledfx.devices.dummy import NoOutput
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
+from tests.test_utilities.device_core import core_on_a_fake_network
 from tests.test_utilities.device_output import wait_until
-from tests.test_utilities.devices_core import devices_core
 from tests.test_utilities.virtuals_core import cfg
 
 D = "/api/v2/devices"
@@ -60,7 +60,7 @@ CONFIG: dict[str, object] = {
 
 @pytest.fixture
 async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
-    async for core in devices_core(monkeypatch, CONFIG):
+    async with core_on_a_fake_network(monkeypatch, CONFIG) as core:
         yield core
 
 

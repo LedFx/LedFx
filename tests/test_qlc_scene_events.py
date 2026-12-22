@@ -14,9 +14,9 @@ from ledfx.integrations import IntegrationManager
 from ledfx.integrations.qlc import QLC
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
-from tests.test_api_validation_responses import _call
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.stored_listeners import without_ids
+from tests.test_utilities.v1_requests import call_v1
 
 BLACKOUT = {"1": 255}
 
@@ -63,7 +63,7 @@ def scene_event(scene: str) -> dict[str, object]:
 
 async def request(core: MagicMock, method: str, body: Mapping[str, object]) -> str:
     """Send a request to the QLC+ endpoint; the status in its answer."""
-    _, reply = await _call(QLCEndpoint(core), method, body, integration_id="qlc")
+    _, reply = await call_v1(QLCEndpoint(core), method, body, integration_id="qlc")
     return reply["status"]
 
 
@@ -80,7 +80,7 @@ async def sent_when_activated(core: MagicMock, qlc: QLC, scene_id: str) -> list[
 
 async def test_an_event_made_with_an_offered_scene_is_sent() -> None:
     core, qlc = await qlc_core([])
-    _, info = await _call(QLCEndpoint(core), "GET", {}, integration_id="qlc")
+    _, info = await call_v1(QLCEndpoint(core), "GET", {}, integration_id="qlc")
     offered = info["event_types"]["scene_activated"]["event_filters"]["scene_id"]
     assert offered == ["Movie Night", "Party"]
 

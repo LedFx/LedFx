@@ -20,8 +20,9 @@ from ledfx.effects.audio import (
 )
 from ledfx.effects.math import ExpFilter
 from ledfx.errors import Invalid, SafeMode
-from tests.test_api_validation_responses import _call, _reason
+from tests.test_utilities.audio_core import an_effect_callback
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
+from tests.test_utilities.v1_requests import call_v1, v1_reason
 
 
 class _BeatTracker:
@@ -98,10 +99,6 @@ def test_the_stream_and_device_are_shared_by_every_source(
 
     assert service.stream_active is True
     assert service.active_device_name == "SENDSPIN: kitchen"
-
-
-def an_effect_callback() -> None:
-    """A subscriber, as an audio effect's _audio_data_updated."""
 
 
 def another_effect_callback() -> None:
@@ -285,9 +282,9 @@ async def test_the_devices_endpoint_refuses_a_device_change_in_safe_mode() -> No
     source = MagicMock(spec=AudioAnalysisSource)
     give_audio_source(ledfx, source)
 
-    _, response = await _call(AudioDevicesEndpoint(ledfx), "PUT", {"audio_device": 2})
+    _, response = await call_v1(AudioDevicesEndpoint(ledfx), "PUT", {"audio_device": 2})
 
-    assert _reason(response) == (
+    assert v1_reason(response) == (
         f"Config changes are disabled in safe mode: {SAFE_MODE_ERROR}"
     )
     assert ledfx.config.audio.audio_device == 1
@@ -300,7 +297,7 @@ async def test_the_devices_endpoint_switches_to_the_chosen_device() -> None:
     source = MagicMock(spec=AudioAnalysisSource)
     give_audio_source(ledfx, source)
 
-    _, response = await _call(AudioDevicesEndpoint(ledfx), "PUT", {"audio_device": 2})
+    _, response = await call_v1(AudioDevicesEndpoint(ledfx), "PUT", {"audio_device": 2})
 
     assert response["status"] == "success"
     assert ledfx.config.audio.audio_device == 2

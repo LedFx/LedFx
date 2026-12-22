@@ -6,86 +6,30 @@ runs nothing by itself (tests/test_utilities/fake_loop.py).
 """
 
 from collections.abc import Iterator
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.models import AudioConfig
-from ledfx.effects.audio import STREAM_IDLE_SECONDS, AudioInputSource
-from ledfx.events import AudioDeviceChangeEvent, Event, Events
-from tests.test_utilities.fake_ledfx import fake_ledfx
-from tests.test_utilities.fake_loop import FakeLoop
-
-INPUT_DEVICES = {0: "ALSA: mic", 1: "ALSA: loopback", 2: "SENDSPIN: kitchen"}
-HOSTAPIS = [{"name": "ALSA"}, {"name": "SENDSPIN"}]
-DEVICES = [
-    {"hostapi": 0, "name": "mic", "max_input_channels": 1},
-    {"hostapi": 0, "name": "loopback", "max_input_channels": 1},
-    {"hostapi": 1, "name": "SENDSPIN: kitchen", "max_input_channels": 1},
-]
-MICROPHONE = AudioConfig(audio_device=0, audio_device_name="ALSA: mic")
-SENDSPIN = AudioConfig(audio_device=2, audio_device_name="SENDSPIN: kitchen")
-
-
-class FakeOpens:
-    """Stands in for AudioInputSource.activate: opens a new stream on the
-    configured device, with no PortAudio, and counts the opens."""
-
-    def __init__(self) -> None:
-        self.devices: list[int | None] = []
-
-    def __call__(self, source: AudioInputSource) -> None:
-        self.devices.append(source._config.audio_device)
-        AudioInputSource._stream = MagicMock()
-        AudioInputSource._audio_stream_active = True
-        AudioInputSource._last_active = source._config.audio_device
+from ledfx.effects.audio import AudioInputSource
+from ledfx.events import AudioDeviceChangeEvent, Event
+from tests.test_utilities.audio_core import (
+    MICROPHONE,
+    SENDSPIN,
+    FakeOpens,
+    a_core,
+    a_source_nothing_listens_to,
+    an_effect_callback,
+    opened_by,
+    wait_out_the_idle_window,
+)
 
 
 @pytest.fixture
 def opens(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeOpens]:
-    """No stream open, the device list above, and activate faked."""
-    monkeypatch.setattr(AudioInputSource, "_stream", None)
-    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
-    monkeypatch.setattr(AudioInputSource, "_last_active", None)
-    monkeypatch.setattr(AudioInputSource, "_last_device_name", None)
+    """No stream is open, and activate is faked."""
     fake = FakeOpens()
-    with (
-        # autospec passes the source to the fake as self.
-        patch.object(AudioInputSource, "activate", autospec=True, side_effect=fake),
-        patch.object(AudioInputSource, "input_devices", return_value=INPUT_DEVICES),
-        patch.object(AudioInputSource, "query_devices", return_value=DEVICES),
-        patch.object(AudioInputSource, "query_hostapis", return_value=HOSTAPIS),
-        patch.object(AudioInputSource, "default_device_index", return_value=0),
-    ):
+    with opened_by(fake, "activate", monkeypatch):
         yield fake
-
-
-def a_core(always_on: bool, audio: AudioConfig) -> MagicMock:
-    """A core with a fake loop and real events."""
-    core = fake_ledfx({"sendspin_always_on": always_on, "audio": audio.model_dump()})
-    core.loop = FakeLoop()
-    core.events = Events(core)
-    core.thread_executor = None
-    return core
-
-
-def an_effect_callback() -> None:
-    """A subscriber, as an audio effect's _audio_data_updated."""
-
-
-def wait_out_the_idle_window(core: MagicMock) -> None:
-    core.loop.advance(STREAM_IDLE_SECONDS)
-    core.loop.run_executor_jobs()
-
-
-def a_source_nothing_listens_to(core: MagicMock) -> None:
-    """The service's source after an effect came and went: the idle stop
-    has closed its stream."""
-    core.audio_service.subscribe(an_effect_callback)
-    core.loop.run_ready()
-    core.audio_service.unsubscribe(an_effect_callback)
-    wait_out_the_idle_window(core)
-    assert not AudioInputSource._audio_stream_active
 
 
 def test_an_audio_config_change_with_always_on_and_a_microphone_opens_nothing(

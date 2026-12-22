@@ -24,16 +24,14 @@ from ledfx.configuration.store import ConfigStore
 from ledfx.core import LedFxCore
 from ledfx.effects.audio import AudioInputSource
 from ledfx.events import AudioDeviceListChangedEvent, Event
-from tests.test_audio_config_change_stream import (
-    DEVICES,
-    HOSTAPIS,
-    INPUT_DEVICES,
+from tests.test_utilities.audio_core import (
     MICROPHONE,
     SENDSPIN,
-    FakeOpens,
+    SlowOpens,
     a_core,
     a_source_nothing_listens_to,
     an_effect_callback,
+    opened_by,
     wait_out_the_idle_window,
 )
 
@@ -42,42 +40,11 @@ from tests.test_audio_config_change_stream import (
 NO_WAIT = 1.0
 
 
-class SlowOpens(FakeOpens):
-    """Stands in for AudioInputSource._activate_inner: an open that blocks
-    until the test lets it go."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.blocking = False
-        self.opening = threading.Event()
-        self.let_go = threading.Event()
-
-    def __call__(self, source: AudioInputSource) -> None:
-        if self.blocking:
-            self.opening.set()
-            self.let_go.wait(timeout=10)
-        super().__call__(source)
-
-
 @pytest.fixture
 def opens(monkeypatch: pytest.MonkeyPatch) -> Iterator[SlowOpens]:
-    """No stream open, the device list of test_audio_config_change_stream,
-    and the open itself faked, below activate."""
-    monkeypatch.setattr(AudioInputSource, "_stream", None)
-    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
-    monkeypatch.setattr(AudioInputSource, "_last_active", None)
-    monkeypatch.setattr(AudioInputSource, "_last_device_name", None)
+    """No stream is open, and the open itself is faked, below activate."""
     fake = SlowOpens()
-    with (
-        # autospec passes the source to the fake as self.
-        patch.object(
-            AudioInputSource, "_activate_inner", autospec=True, side_effect=fake
-        ),
-        patch.object(AudioInputSource, "input_devices", return_value=INPUT_DEVICES),
-        patch.object(AudioInputSource, "query_devices", return_value=DEVICES),
-        patch.object(AudioInputSource, "query_hostapis", return_value=HOSTAPIS),
-        patch.object(AudioInputSource, "default_device_index", return_value=0),
-    ):
+    with opened_by(fake, "_activate_inner", monkeypatch):
         yield fake
 
 

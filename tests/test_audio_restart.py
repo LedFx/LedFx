@@ -22,16 +22,19 @@ from ledfx.core import LedFxCore
 from ledfx.effects.audio import AudioInputSource
 from ledfx.log_queue import LogQueue
 from ledfx.sendspin import SENDSPIN_AVAILABLE
-from tests.test_audio_config_change_stream import (
-    MICROPHONE,
-    SENDSPIN,
-    an_effect_callback,
-)
-from tests.test_audio_stream_changes import SlowOpens, opens
+from tests.test_audio_stream_changes import opens
 from tests.test_missing_own_virtuals import write_config
 from tests.test_sendspin_server_change import make_core, streams
+from tests.test_utilities.audio_core import (
+    MICROPHONE,
+    SENDSPIN,
+    SlowOpens,
+    an_effect_callback,
+    short_wait,
+    stop_audio,
+)
 
-__all__ = ["opens", "streams"]  # fixtures
+__all__ = ["opens", "short_wait", "streams"]  # fixtures
 
 RESTART = 4
 QUIT = 3
@@ -243,17 +246,6 @@ class Hang:
         self.ended.set()
         if self.fails:
             raise OSError("the driver gave up")
-
-
-def stop_audio(core: MagicMock) -> None:
-    """What a stop does to the audio stream."""
-    core.stopping = True
-    asyncio.run(core.audio_service.close())
-
-
-@pytest.fixture
-def short_wait(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("ledfx.effects.audio.SHUTDOWN_CLOSE_SECONDS", 0.05)
 
 
 class CoreWhoseCloseHangs(CoreWithAnEffect):

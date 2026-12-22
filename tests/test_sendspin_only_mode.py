@@ -10,9 +10,9 @@ import pytest
 from ledfx.configuration.models import AudioConfig
 from ledfx.core import LedFxCore
 from ledfx.effects import audio as audio_module
-from ledfx.effects.audio import AudioInputSource
 from ledfx.log_queue import LogQueue
 from ledfx.sendspin import SENDSPIN_AVAILABLE
+from tests.test_utilities.audio_core import no_stream_is_open
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
@@ -76,10 +76,7 @@ def test_only_mode_opens_nothing_in_place_of_a_saved_local_input(
     monkeypatch.setattr(audio_module, "SENDSPIN_ONLY", True)
     monkeypatch.setattr(audio_module, "sd", None)
     monkeypatch.setattr(audio_module, "SENDSPIN_SERVERS", {"test": {}})
-    monkeypatch.setattr(AudioInputSource, "_stream", None)
-    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
-    monkeypatch.setattr(AudioInputSource, "_last_active", None)
-    monkeypatch.setattr(AudioInputSource, "_last_device_name", None)
+    no_stream_is_open(monkeypatch)
     core = fake_ledfx({"sendspin_always_on": False})
     # Index 0 is the Sendspin server now; it was the microphone when saved.
     core.config.audio = AudioConfig(audio_device=0, audio_device_name=saved_name)

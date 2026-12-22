@@ -17,14 +17,14 @@ from ledfx.effects.audio import (
 )
 from ledfx.errors import Invalid
 from ledfx.events import BaseConfigUpdateEvent, Resource, ResourceChangedEvent
-from tests.test_audio_config_change_stream import a_core
-from tests.test_portaudio_restart import (
+from tests.test_utilities.audio_core import a_core
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_portaudio import (
     FakePortAudio,
     listen,
     open_devices,
     portaudio,
 )
-from tests.test_utilities.fake_ledfx import fake_ledfx
 
 __all__ = ["portaudio"]  # a fixture
 
