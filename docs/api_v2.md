@@ -180,7 +180,8 @@ that is not `ws://` or `wss://` is shown as `""`. PATCH with the
 `server_url` as shown keeps the stored one. When the stored one has a login or
 a token, so does the shown URL written with the scheme in capitals, an empty
 `?`, or `/` for an empty path, as a browser may write it; without one, the
-URL sent replaces it.
+URL sent replaces it. To remove a stored login or token and keep the same
+server, delete the server and add it again.
 
 Snapcast servers:
 
