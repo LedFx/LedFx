@@ -1,0 +1,227 @@
+import type { APIRequestContext } from '@playwright/test';
+import { startLedfx } from '../scripts/ledfx.ts';
+import { DESK, expect, PANEL, ROOM, SHELF, test } from './fixtures/ledfx';
+import { isLit, pixels } from './fixtures/pixels';
+
+const effectOf = async (request: APIRequestContext, id: string) =>
+	(await request.get(`/api/v2/virtuals/${id}`)).json().then((virtual) => virtual.effect);
+
+test('the start page shows every light, live', async ({ page }) => {
+	await page.goto('/');
+	await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+		'Shelf strip',
+		'Desk',
+		'Panel',
+		'Whole room'
+	]);
+	const shelf = page.getByLabel('Live preview of Shelf strip');
+	await expect.poll(() => isLit(shelf)).toBe(true);
+	const before = await pixels(shelf);
+	await expect.poll(() => pixels(shelf)).not.toBe(before);
+	await expect(page.getByLabel('Live preview of Panel')).toHaveJSProperty('height', 16);
+	await expect(page.locator('main')).not.toContainText(/(vrt|dev)_/);
+});
+
+test('asks LedFx for no more of a picture than shows, and only while it shows', async ({
+	page
+}) => {
+	const sent: { type: string; id: number; virtual_id?: string; max_pixels?: number }[] = [];
+	const addresses: string[] = [];
+	page.on('websocket', (socket) => {
+		addresses.push(new URL(socket.url()).pathname);
+		socket.on('framesent', ({ payload }) => sent.push(JSON.parse(String(payload))));
+	});
+	const asked = (light: string) =>
+		sent.filter((each) => each.type === 'subscribe_virtual_preview' && each.virtual_id === light);
+
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.goto(`/#/lights/${SHELF}`);
+	const shelf = page.getByLabel('Live preview of Shelf strip');
+	await expect.poll(() => isLit(shelf)).toBe(true);
+	expect(asked(SHELF)).toHaveLength(1);
+	expect(asked(SHELF)[0]!.max_pixels).toBeLessThanOrEqual(1024);
+
+	await page.setViewportSize({ width: 1400, height: 800 });
+	await expect.poll(() => asked(SHELF).length).toBe(2);
+	expect(asked(SHELF)[1]!.max_pixels).toBeGreaterThan(asked(SHELF)[0]!.max_pixels!);
+	const closed = (id: number) => sent.some((each) => each.type === 'close' && each.id === id);
+	expect(closed(asked(SHELF)[0]!.id)).toBe(true);
+
+	await page.getByRole('button', { name: 'Pause previews' }).click();
+	await expect.poll(() => closed(asked(SHELF)[1]!.id)).toBe(true);
+	// One connection for everything.
+	expect(addresses).toEqual(['/api/v2/websocket']);
+});
+
+test('a preview that is opened while LedFx is paused has the picture that the light shows', async ({
+	page,
+	request
+}) => {
+	await request.patch('/api/v2/system', { data: { paused: true } });
+	try {
+		await page.goto(`/#/lights/${SHELF}`);
+		const picture = page.getByTestId('preview');
+		await expect(picture).toBeVisible();
+		const isLit = (canvas: HTMLCanvasElement) =>
+			canvas
+				.getContext('2d')!
+				.getImageData(0, 0, canvas.width, canvas.height)
+				.data.some((value, i) => i % 4 < 3 && value > 0);
+		expect(await picture.evaluate(isLit)).toBe(true);
+	} finally {
+		await request.patch('/api/v2/system', { data: { paused: false } });
+	}
+	await expect.poll(() => isLit(page.getByLabel('Live preview of Shelf strip'))).toBe(true);
+	await expect(page.getByTestId('preview').locator('..').locator('..')).not.toContainText('paused');
+});
+
+test('open a light, choose an effect, change a setting, see it live', async ({ page, request }) => {
+	await page.goto('/');
+	await page.getByRole('link', { name: 'Desk' }).click();
+	await expect(page).toHaveURL(new RegExp(`#/lights/${DESK}$`));
+	await expect(page.getByText('Choose an effect to see its settings.')).toBeVisible();
+
+	await page.getByRole('searchbox', { name: 'Search effects' }).fill('rainb');
+	await page.getByRole('button', { name: 'Rainbow', exact: true }).click();
+	const settings = page.getByRole('region', { name: 'Settings' });
+	await expect(settings.getByRole('heading', { name: 'Rainbow' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Rainbow', exact: true })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await expect.poll(() => isLit(page.getByTestId('preview'))).toBe(true);
+
+	const speed = settings.getByRole('slider', { name: 'Speed' });
+	await speed.focus();
+	await speed.press('End');
+	const max = Number(await speed.getAttribute('aria-valuemax'));
+	await expect.poll(async () => (await effectOf(request, DESK)).config.speed).toBe(max);
+
+	await settings.getByRole('button', { name: 'Reset Speed' }).click();
+	await expect.poll(async () => (await effectOf(request, DESK)).config.speed).not.toBe(max);
+	await expect(settings.getByRole('button', { name: 'Reset Speed' })).toBeHidden();
+});
+
+test('a value LedFx refuses goes back, with the reason beside it', async ({ page, request }) => {
+	await page.goto(`/#/lights/${SHELF}`);
+	const before = (await effectOf(request, SHELF)).config.speed;
+	const speed = page.getByRole('spinbutton', { name: 'Speed' });
+	await speed.fill('9999');
+	await speed.press('Enter');
+	await expect(page.locator('[data-field=speed]').getByRole('alert')).toBeVisible();
+	await expect(speed).toHaveValue(String(before));
+	expect((await effectOf(request, SHELF)).config.speed).toBe(before);
+});
+
+test('a change that comes too late leaves the other effect alone, and says so', async ({
+	page,
+	request
+}) => {
+	const effect = `/api/v2/virtuals/${SHELF}/effect`;
+	const before = await effectOf(request, SHELF);
+	await page.goto(`/#/lights/${SHELF}`);
+	const speed = page.getByRole('spinbutton', { name: 'Speed' });
+	await expect(speed).toBeVisible();
+	// Another effect starts while the change is on its way.
+	await page.route(`**${effect}`, async (route) => {
+		if (route.request().method() === 'PATCH') {
+			await request.put(effect, { data: { type: 'energy' } });
+		}
+		await route.continue();
+	});
+	await speed.fill('3');
+	await speed.press('Enter');
+	await expect(page.getByText(/The change wasn't made: Shelf strip runs Energy now/)).toBeVisible();
+	expect((await effectOf(request, SHELF)).type).toBe('energy');
+	await request.put(effect, { data: { type: before.type, config: before.config } });
+});
+
+test('a change from elsewhere shows without a reload', async ({ page, request }) => {
+	await page.goto(`/#/lights/${PANEL}`);
+	const settings = page.getByRole('region', { name: 'Settings' });
+	await expect(settings.getByRole('heading', { level: 2 })).toHaveText('Plasma2d');
+	await request.put(`/api/v2/virtuals/${PANEL}/effect`, { data: { type: 'rainbow' } });
+	await expect(settings.getByRole('heading', { level: 2 })).toHaveText('Rainbow');
+	await request.put(`/api/v2/virtuals/${PANEL}/effect`, { data: { type: 'plasma2d' } });
+});
+
+test('a light turns off and on, and keeps its effect', async ({ page, request }) => {
+	await page.goto('/');
+	const toggle = page.getByRole('switch', { name: 'Shelf strip' });
+	await toggle.click();
+	await expect(toggle).not.toBeChecked();
+	const virtual = async () => (await request.get(`/api/v2/virtuals/${SHELF}`)).json();
+	await expect.poll(async () => (await virtual()).active).toBe(false);
+	await toggle.click();
+	await expect(toggle).toBeChecked();
+	await expect.poll(async () => (await virtual()).active).toBe(true);
+	expect((await virtual()).effect.type).toBe('rainbow');
+	// Nothing to turn on: it has never had an effect.
+	await expect(page.getByRole('switch', { name: 'Whole room' })).toBeDisabled();
+});
+
+test('copy an effect to other lights, with its settings', async ({ page, request }) => {
+	const copied = await effectOf(request, SHELF);
+	await page.goto(`/#/lights/${SHELF}`);
+	await page.getByRole('button', { name: 'Copy to…' }).click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByRole('checkbox')).toHaveCount(3);
+	await expect(dialog.getByRole('button', { name: 'Copy' })).toBeDisabled();
+	await dialog.getByRole('checkbox', { name: 'Desk' }).check();
+	await dialog.getByRole('checkbox', { name: 'Whole room' }).check();
+	await dialog.getByRole('button', { name: 'Copy' }).click();
+	await expect(page.getByText('Copied to Desk, Whole room')).toBeVisible();
+	expect(await effectOf(request, DESK)).toEqual(copied);
+
+	// The whole room took the pixels of the others.
+	for (const id of [DESK, ROOM]) {
+		expect((await request.delete(`/api/v2/virtuals/${id}/effect`)).ok()).toBe(true);
+		await request.patch(`/api/v2/virtuals/${id}`, { data: { active: false } });
+	}
+	await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { active: true } });
+});
+
+test('an effect that measures itself shows its frame rate', async ({ page }) => {
+	await page.goto(`/#/lights/${PANEL}`);
+	const settings = page.getByRole('region', { name: 'Settings' });
+	await settings.getByRole('button', { name: 'Advanced' }).click();
+	await settings.getByRole('switch', { name: 'Show the frame rate' }).click();
+	const rate = page.getByLabel('Frame rate', { exact: true });
+	await expect(rate).toContainText(/LedFx draws\s*[1-9]\d* a second/);
+	await expect(rate).toContainText(/Each takes\s*\d+\.\d ms/);
+	await settings.getByRole('switch', { name: 'Show the frame rate' }).click();
+	await expect(rate).toBeHidden({ timeout: 10_000 });
+});
+
+test('devices link to the lights on them', async ({ page }) => {
+	await page.goto('/#/devices');
+	await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+		'Desk',
+		'Panel',
+		'Shelf strip'
+	]);
+	await page
+		.getByRole('list', { name: 'Lights on Desk' })
+		.getByRole('link', { name: 'Whole room' })
+		.click();
+	await expect(page).toHaveURL(new RegExp(`#/lights/${ROOM}$`));
+	await expect(page.getByText('168 pixels on Shelf strip, Desk')).toBeVisible();
+});
+
+test('an address that leads nowhere says so', async ({ page }) => {
+	await page.goto('/#/lights/shelf-strip');
+	await expect(page.getByRole('heading', { name: 'Not found' })).toBeVisible();
+});
+
+test('it says when LedFx is gone, and carries on when it is back', async ({ page }) => {
+	test.setTimeout(90_000);
+	const first = await startLedfx({ frontendParent: 'dist' });
+	await page.goto(first.url);
+	await expect(page.getByRole('heading', { name: 'Desk' })).toBeVisible();
+	await first.stop();
+	await expect(page.getByText('Connection to LedFx lost')).toBeVisible();
+	const second = await startLedfx({ frontendParent: 'dist', port: first.port });
+	await expect(page.getByText('Connection to LedFx lost')).toBeHidden({ timeout: 20_000 });
+	await expect.poll(() => isLit(page.getByLabel('Live preview of Shelf strip'))).toBe(true);
+	await second.stop();
+});

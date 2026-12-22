@@ -1,0 +1,82 @@
+<script lang="ts">
+	import { ModeWatcher } from 'mode-watcher';
+	import { onMount, type Component } from 'svelte';
+	import { focusTitle } from '$lib/focus';
+	import AppShell from '$lib/components/app-shell.svelte';
+	import { Toaster } from '$lib/components/ui/sonner';
+	import { router, type Route } from '$lib/router.svelte';
+	import { LedFx, provideLedFx } from '$lib/state/ledfx.svelte';
+	import AboutPage from './pages/about-page.svelte';
+	import AddDevicePage from './pages/add-device-page.svelte';
+	import AudioPage from './pages/audio-page.svelte';
+	import ColorsPage from './pages/colors-page.svelte';
+	import DevicePage from './pages/device-page.svelte';
+	import ScenesPage from './pages/scenes-page.svelte';
+	import DevicesPage from './pages/devices-page.svelte';
+	import AddIntegrationPage from './pages/add-integration-page.svelte';
+	import AddSoundServerPage from './pages/add-sound-server-page.svelte';
+	import NowPlayingPage from './pages/now-playing-page.svelte';
+	import SoundServerPage from './pages/sound-server-page.svelte';
+	import IntegrationPage from './pages/integration-page.svelte';
+	import LightLayoutPage from './pages/light-layout-page.svelte';
+	import LightPage from './pages/light-page.svelte';
+	import LightSettingsPage from './pages/light-settings-page.svelte';
+	import LightsPage from './pages/lights-page.svelte';
+	import LogPage from './pages/log-page.svelte';
+	import PlaylistPage from './pages/playlist-page.svelte';
+	import SettingsPage from './pages/settings-page.svelte';
+	import VenuePage from './pages/venue-page.svelte';
+	import NotFoundPage from './pages/not-found-page.svelte';
+
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- each takes the params of its route
+	const PAGES: Record<Route['name'], Component<any>> = {
+		lights: LightsPage,
+		colors: ColorsPage,
+		light: LightPage,
+		'light-settings': LightSettingsPage,
+		'light-layout': LightLayoutPage,
+		integration: IntegrationPage,
+		'add-integration': AddIntegrationPage,
+		scenes: ScenesPage,
+		playlist: PlaylistPage,
+		venue: VenuePage,
+		audio: AudioPage,
+		'now-playing': NowPlayingPage,
+		'sound-server': SoundServerPage,
+		'add-sound-server': AddSoundServerPage,
+		devices: DevicesPage,
+		device: DevicePage,
+		'add-device': AddDevicePage,
+		settings: SettingsPage,
+		log: LogPage,
+		about: AboutPage,
+		'not-found': NotFoundPage
+	};
+
+	const { name, ...params } = $derived(router.current);
+	const Page = $derived(PAGES[name]);
+
+	const ledfx = new LedFx();
+	provideLedFx(ledfx);
+	onMount(() => ledfx.connect());
+
+	let first = true;
+	$effect(() => {
+		void router.current;
+		if (first) {
+			first = false;
+			return;
+		}
+		// Put the focus where the new page starts.
+		void focusTitle();
+	});
+</script>
+
+<ModeWatcher />
+<Toaster position="top-center" />
+<AppShell>
+	<!-- A new page for each address, so none keeps the state of another light or device. -->
+	{#key router.current}
+		<Page {...params} />
+	{/key}
+</AppShell>

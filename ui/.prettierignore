@@ -1,0 +1,10 @@
+dist/
+package-lock.json
+api/
+src/lib/api/generated/
+src/lib/components/ui/
+playwright-report/
+test-results/
+docs/
+src/lib/paraglide/
+project.inlang/cache/

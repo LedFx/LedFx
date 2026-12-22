@@ -1,0 +1,88 @@
+import type { api as Api } from '$lib/api/client';
+import type { Topic } from '$lib/api/live';
+
+type Calls = typeof Api;
+type Changes = { [Name in keyof Calls]?: readonly Topic[] };
+
+/**
+ * What each call that changes something changes, in what the store keeps. The store reads it again
+ * after the call, so a page shows the change before LedFx's notice about it comes. That notice is what
+ * tells about the rest, such as a scene that is active no more since a light has another effect.
+ */
+export const CHANGES = {
+	addDevice: ['lights'],
+	addIntegration: ['integrations'],
+	addScene: ['scenes'],
+	addSoundServer: ['audio'],
+	addSwatch: ['palette'],
+	addVenue: ['venues'],
+	addVirtual: ['lights'],
+	addVirtuals: ['lights'],
+	applyPreset: ['lights'],
+	chooseInput: ['audio'],
+	control: ['playlists'],
+	copyEffect: ['lights'],
+	dismissUpdateReport: ['report'],
+	duplicateLight: ['lights'],
+	pressPad: ['venues'],
+	releasePads: ['venues'],
+	removeDevice: ['lights'],
+	// A venue and a light say whether a desk has a say in them.
+	removeDmxLink: ['integrations', 'venues', 'lights'],
+	removeIntegration: ['integrations'],
+	removePlaylist: ['playlists'],
+	// A light says which preset it matches.
+	removePreset: ['lights'],
+	removeScene: ['scenes', 'playlists'],
+	removeSwatch: ['palette'],
+	removeSoundServer: ['audio'],
+	removeVenue: ['venues'],
+	removeVirtual: ['lights'],
+	renameScene: ['scenes'],
+	retakeScene: ['scenes'],
+	saveDmxLink: ['integrations', 'venues', 'lights'],
+	savePlaylist: ['playlists'],
+	savePreset: ['lights'],
+	setDeskPaused: ['integrations'],
+	setIntegrationActive: ['integrations'],
+	setLightDeskPaused: ['lights'],
+	setPaused: ['lights'],
+	setPlayersAsked: ['nowPlaying'],
+	setVenueDeskPaused: ['venues'],
+	setVenueLights: ['venues'],
+	startEffect: ['lights'],
+	startPlaylist: ['playlists'],
+	startScene: ['lights', 'scenes'],
+	turn: ['lights'],
+	updateConfig: ['config', 'lights'],
+	updateDevice: ['lights'],
+	updateEffect: ['lights'],
+	updateIntegration: ['integrations'],
+	updateNowPlaying: ['nowPlaying'],
+	updateSoundServer: ['audio'],
+	updateSwatch: ['palette'],
+	updateVenue: ['venues'],
+	updateVirtual: ['lights']
+} as const satisfies Changes;
+
+/**
+ * The calls, each of which reads what it changed before it resolves. A removal resolves first: its
+ * page has to be left before the store forgets what it shows.
+ */
+export function readingAfter(
+	calls: Calls,
+	changes: Changes,
+	read: (topics: readonly Topic[]) => Promise<unknown>
+): Calls {
+	const wrapped: Record<string, unknown> = { ...calls };
+	for (const [name, topics] of Object.entries(changes)) {
+		const call = calls[name as keyof Calls] as (...args: unknown[]) => Promise<unknown>;
+		wrapped[name] = async (...args: unknown[]) => {
+			const result = await call(...args);
+			const reading = read(topics);
+			if (!name.startsWith('remove')) await reading;
+			return result;
+		};
+	}
+	return wrapped as Calls;
+}

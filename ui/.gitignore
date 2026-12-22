@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.vite/
+coverage/
+test-results/
+playwright-report/
+*.local
+.env
+.env.*
+
+# LedFx's own .gitignore leaves lock files out. This one is needed.
+!package-lock.json
+
+# npm run screenshots writes many; only the README's is kept.
+docs/screenshots/*
+!docs/screenshots/light-matrix-dark.jpg
+
+# Made from messages/ (npm run texts).
+src/lib/paraglide/
+project.inlang/cache/

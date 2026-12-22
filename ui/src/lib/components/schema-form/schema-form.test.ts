@@ -1,0 +1,38 @@
+import { render, screen } from '@testing-library/svelte';
+import { createRawSnippet } from 'svelte';
+import { expect, test, vi } from 'vitest';
+import schemas from '../../../../api/schemas.json';
+import { parseFields } from '$lib/schema/fields';
+import SchemaForm from './schema-form.svelte';
+
+const fields = parseFields({
+	properties: { speed: { type: 'number', minimum: 0, maximum: 1, title: 'Speed' } }
+});
+
+test('something else can stand around a setting, or in its place', () => {
+	const wrap = createRawSnippet((field: () => { key: string }) => ({
+		render: () => `<p>instead of ${field().key}</p>`
+	}));
+	render(SchemaForm, { fields, values: {}, onchange: () => {}, wrap: wrap as never });
+	expect(screen.getByText('instead of speed')).toBeVisible();
+	expect(screen.queryByRole('slider')).toBeNull();
+});
+
+const SLIDERS = schemas
+	.map(({ kind, type, schema }) => {
+		const fields = parseFields(schema).filter((field) => field.kind === 'slider');
+		return [`${kind} ${type}`, fields] as const;
+	})
+	.filter(([, fields]) => fields.length > 0);
+test.each(SLIDERS)(
+	'showing the sliders of %s between two steps changes none',
+	async (_, fields) => {
+		const onchange = vi.fn();
+		const between = fields.map(
+			(field) => [field.key, field.kind === 'slider' && field.min + field.step * 2.5] as const
+		);
+		render(SchemaForm, { fields, values: Object.fromEntries(between), onchange });
+		await new Promise((done) => setTimeout(done, 20));
+		expect(onchange).not.toHaveBeenCalled();
+	}
+);

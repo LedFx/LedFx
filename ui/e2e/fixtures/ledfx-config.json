@@ -1,0 +1,110 @@
+{
+	"schema_version": 5,
+	"scan_on_startup": false,
+	"sendspin_always_on": false,
+	"integrations": [],
+	"devices": [
+		{
+			"id": "dev_7h3k9m2qpx",
+			"type": "dummy",
+			"config": {
+				"name": "Shelf strip",
+				"pixel_count": 120
+			}
+		},
+		{
+			"id": "dev_2c8wzt5v0n",
+			"type": "dummy",
+			"config": {
+				"name": "Desk",
+				"pixel_count": 48
+			}
+		},
+		{
+			"id": "dev_q4r6y1bj8d",
+			"type": "dummy",
+			"config": {
+				"name": "Panel",
+				"pixel_count": 256
+			}
+		}
+	],
+	"virtuals": [
+		{
+			"id": "vrt_c5n8t1wv4z",
+			"is_device": "dev_7h3k9m2qpx",
+			"auto_generated": false,
+			"config": {
+				"name": "Shelf strip"
+			},
+			"segments": [["dev_7h3k9m2qpx", 0, 119, false]],
+			"effects": {
+				"rainbow": {
+					"type": "rainbow",
+					"config": {
+						"speed": 1
+					}
+				}
+			},
+			"active": true,
+			"effect": {
+				"type": "rainbow",
+				"config": {
+					"speed": 1
+				}
+			},
+			"last_effect": "rainbow"
+		},
+		{
+			"id": "vrt_9r4gj6hx3m",
+			"is_device": "dev_2c8wzt5v0n",
+			"auto_generated": false,
+			"config": {
+				"name": "Desk"
+			},
+			"segments": [["dev_2c8wzt5v0n", 0, 47, false]],
+			"effects": {}
+		},
+		{
+			"id": "vrt_1zk7p0sd5t",
+			"is_device": "dev_q4r6y1bj8d",
+			"auto_generated": false,
+			"config": {
+				"name": "Panel",
+				"rows": 16
+			},
+			"segments": [["dev_q4r6y1bj8d", 0, 255, false]],
+			"effects": {
+				"plasma2d": {
+					"type": "plasma2d",
+					"config": {}
+				}
+			},
+			"active": true,
+			"effect": {
+				"type": "plasma2d",
+				"config": {}
+			},
+			"last_effect": "plasma2d"
+		},
+		{
+			"id": "vrt_e2v9fm8a6k",
+			"auto_generated": false,
+			"config": {
+				"name": "Whole room"
+			},
+			"segments": [
+				["dev_7h3k9m2qpx", 0, 119, false],
+				["gap", 0, 11, false],
+				["dev_2c8wzt5v0n", 0, 47, true]
+			],
+			"effects": {}
+		}
+	],
+	"user_colors": {
+		"Studio warm": "#ff9a3c"
+	},
+	"user_gradients": {
+		"Sunset": "linear-gradient(90deg, rgb(255, 94, 0) 0%, rgb(255, 0, 110) 50%, rgb(58, 12, 163) 100%)"
+	}
+}

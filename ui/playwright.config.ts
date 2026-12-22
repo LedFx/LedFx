@@ -1,0 +1,22 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// E2E_BROWSER="Desktop Firefox" or "Desktop Safari" tries another browser.
+// Run it with "npm run e2e": that builds the UI and starts everything in a network namespace with
+// only loopback. Each worker has its own LedFx (e2e/fixtures/ledfx.ts).
+export default defineConfig({
+	testDir: 'e2e',
+	outputDir: 'test-results',
+	forbidOnly: !!process.env.CI,
+	fullyParallel: false,
+	workers: 2, // each has a LedFx of its own
+	reporter: [['list'], ['html', { open: 'never' }]],
+	timeout: 30_000,
+	use: {
+		...devices[process.env.E2E_BROWSER ?? 'Desktop Chrome'],
+		// The others don't know these, and copy without them.
+		permissions: process.env.E2E_BROWSER ? [] : ['clipboard-read', 'clipboard-write'],
+		viewport: { width: 1440, height: 900 },
+		colorScheme: 'dark',
+		trace: 'retain-on-failure'
+	}
+});

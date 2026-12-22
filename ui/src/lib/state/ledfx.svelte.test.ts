@@ -1,0 +1,120 @@
+import { flushSync } from 'svelte';
+import { beforeEach, afterEach, expect, test, vi } from 'vitest';
+import { api } from '$lib/api/client';
+import { ApiError } from '$lib/api/errors';
+import type { LiveOptions } from '$lib/api/live';
+import { LedFx } from './ledfx.svelte';
+
+let live: LiveOptions;
+const listeners: Record<string, () => void> = {};
+vi.mock('$lib/api/live', async (original) => ({
+	...(await original<object>()),
+	Live: class {
+		constructor(options: LiveOptions) {
+			live = options;
+		}
+		onChanged = (topic: string, listener: () => void) => (listeners[topic] = listener);
+		onPresetsChanged = () => () => {};
+	}
+}));
+vi.mock('$lib/api/client', () => {
+	const schemas = vi.fn(async () => ({
+		effectTypes: [{ id: 'rainbow' }],
+		deviceTypes: [],
+		integrationTypes: [],
+		soundServerTypes: [],
+		settings: {},
+		nowPlayingEffects: {}
+	}));
+	const reads = { schemas, updateReport: vi.fn(async () => null), presets: vi.fn(async () => []) };
+	const names = ['virtuals', 'devices', 'system', 'scenes', 'playlists', 'player', 'venues'];
+	names.push('integrations', 'palette', 'audio', 'soundServers', 'nowPlaying', 'config');
+	return {
+		api: { ...Object.fromEntries(names.map((name) => [name, vi.fn(async () => [])])), ...reads }
+	};
+});
+
+const down = new ApiError(500, 'It broke.');
+const settle = () => vi.advanceTimersByTimeAsync(0);
+let ledfx: LedFx;
+const connect = async () => {
+	live.onStatus?.('ready');
+	live.onReady?.();
+	await settle();
+};
+beforeEach(() => {
+	vi.useFakeTimers();
+	ledfx = new LedFx();
+	for (const read of [api.palette, api.venues, api.presets]) {
+		vi.mocked(read)
+			.mockReset()
+			.mockResolvedValue([] as never);
+	}
+});
+afterEach(() => vi.useRealTimers());
+
+test.each([
+	['what the device reports', { rows: 8, columns: 16 }, undefined, { rows: 8, columns: 16 }],
+	['one row where nothing is known', { rows: null, columns: null }, undefined, { rows: 1 }],
+	[
+		'the rows of its light where the device says none',
+		{ rows: null, columns: null },
+		4,
+		{ rows: 4 }
+	],
+	['the rows somebody set, over what it reports', { rows: 8, columns: 16 }, 4, { rows: 4 }]
+])('the shape of a device is %s', (_, reported, set, shape) => {
+	ledfx.virtuals = set ? [{ id: 'vrt_a', is_device: 'dev_a', config: { rows: set } } as never] : [];
+	const device = { id: 'dev_a', pixels: 128, ...reported } as never;
+	expect(ledfx.shapeOf(device)).toEqual({ id: 'dev_a', pixels: 128, ...shape });
+});
+
+test('what could not be read at first is read again, and then everything is there', async () => {
+	vi.mocked(api.palette).mockRejectedValueOnce(down);
+	await connect();
+	expect(ledfx.loaded).toBe(false);
+	expect(ledfx.error).toBe('It broke.');
+	await vi.advanceTimersByTimeAsync(3000);
+	expect(ledfx.loaded).toBe(true);
+	expect(ledfx.error).toBeUndefined();
+	expect(api.venues).toHaveBeenCalledTimes(1); // only what was missing
+});
+
+test('something else that can be read does not hide what cannot', async () => {
+	await connect();
+	vi.mocked(api.palette).mockRejectedValueOnce(down);
+	listeners.palette!();
+	await settle();
+	listeners.venues!();
+	await settle();
+	expect(ledfx.error).toBe('It broke.');
+	listeners.palette!();
+	await settle();
+	expect(ledfx.error).toBeUndefined();
+});
+
+test('without a connection it waits for one', async () => {
+	vi.mocked(api.palette).mockRejectedValue(down);
+	await connect();
+	live.onStatus?.('reconnecting');
+	vi.mocked(api.palette).mockClear();
+	await vi.advanceTimersByTimeAsync(10_000);
+	expect(api.palette).not.toHaveBeenCalled();
+});
+
+test('presets that something shows are read again after a reconnect', async () => {
+	await connect();
+	expect(api.presets).not.toHaveBeenCalled();
+	const stop = $effect.root(() => {
+		$effect(() => void ledfx.presetsOf('rainbow').list);
+	});
+	flushSync();
+	await settle();
+	expect(api.presets).toHaveBeenCalledTimes(1);
+	await connect();
+	expect(api.presets).toHaveBeenCalledTimes(2);
+	stop();
+	await settle();
+	await connect();
+	expect(api.presets).toHaveBeenCalledTimes(2);
+});

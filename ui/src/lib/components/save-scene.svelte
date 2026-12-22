@@ -1,0 +1,44 @@
+<!-- Saves what the lights do now as a scene, new or existing. -->
+<script lang="ts">
+	import { m } from '$lib/paraglide/messages.js';
+	import { toast } from 'svelte-sonner';
+	import type { Scene, Virtual, VirtualId } from '$lib/api/types';
+	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import Checklist from './checklist.svelte';
+	import NameDialog from './name-dialog.svelte';
+
+	/** scene: the one to put the lights in. Without it, a new one. */
+	let { open = $bindable(), scene }: { open: boolean; scene?: Scene } = $props();
+	const ledfx = useLedFx();
+
+	/** Only what was changed by hand: until then a new scene has every light. */
+	let picked = $state<Record<VirtualId, boolean>>({});
+	const isIn = (light: Virtual) =>
+		picked[light.id] ??
+		(scene ? scene.virtuals.some((entry) => entry.virtual_id === light.id) : true);
+	const lights = $derived(ledfx.virtuals.filter(isIn).map(({ id }) => id));
+
+	async function save(name: string) {
+		if (scene) await ledfx.api.retakeScene(scene.id, name, lights);
+		else await ledfx.api.addScene(name, lights);
+		toast.success(m.save_scene_saved({ name }));
+	}
+</script>
+
+<NameDialog
+	bind:open
+	title={scene ? m.save_scene_change({ name: scene.name }) : m.shared_save_scene()}
+	description={m.save_scene_about()}
+	initial={scene?.name}
+	canSave={lights.length > 0}
+	{save}
+	onclosed={() => (picked = {})}
+>
+	<Checklist
+		legend={m.shared_lights()}
+		items={ledfx.virtuals}
+		{isIn}
+		onpick={(light, value) => (picked[light.id] = value)}
+		noteOn={ledfx.doing}
+	/>
+</NameDialog>

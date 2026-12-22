@@ -1,0 +1,121 @@
+<script lang="ts">
+	import SlidersIcon from '@lucide/svelte/icons/sliders-horizontal';
+	import { type VirtualId } from '$lib/api/types';
+	import EffectPicker from '$lib/components/effect-picker.svelte';
+	import EffectSettings from '$lib/components/effect-settings.svelte';
+	import FrameRate from '$lib/components/frame-rate.svelte';
+	import LightPreview from '$lib/components/light-preview.svelte';
+	import LightSwitch from '$lib/components/light-switch.svelte';
+	import DeskSwitch from '$lib/components/desk-switch.svelte';
+	import PageHeader from '$lib/components/page-header.svelte';
+	import Switcher from '$lib/components/switcher.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { m } from '$lib/paraglide/messages.js';
+	import { href } from '$lib/router.svelte';
+	import { attempt } from '$lib/state/attempt';
+	import { listed } from '$lib/text';
+	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import NotFoundPage from './not-found-page.svelte';
+
+	let { id }: { id: VirtualId } = $props();
+	const ledfx = useLedFx();
+
+	const light = $derived(ledfx.virtual(id));
+	const summary = $derived.by(() => {
+		if (!light) return '';
+		const devices = ledfx
+			.devicesOf(light)
+			.map((device) => (device.online ? device.name : m.light_page_offline({ name: device.name })));
+		if (light.segments.some((part) => ledfx.isMissing(part))) devices.push(m.light_page_missing());
+		const count = light.led_count;
+		const names = listed(devices);
+		return names ? m.light_page_pixels_on({ count, devices: names }) : m.shared_pixels({ count });
+	});
+
+	let starting = $state<string>();
+	/** On a phone, one of the two shows at a time. */
+	const PANELS = [
+		{ key: 'effects', label: m.shared_effects() },
+		{ key: 'settings', label: m.light_page_settings() }
+	] as const;
+	let panel = $state<(typeof PANELS)[number]['key']>('effects');
+
+	async function start(type: string) {
+		starting = type;
+		const started = await attempt(m.light_page_failed(), () => ledfx.api.startEffect(id, type));
+		starting = undefined;
+		if (started) panel = 'settings';
+	}
+</script>
+
+{#if light}
+	<PageHeader
+		back={{ to: href({ name: 'lights' }), label: m.page_lights() }}
+		title={light.name}
+		{summary}
+	>
+		<Button
+			variant="ghost"
+			size="lg"
+			class="text-muted-foreground"
+			href={href({ name: 'light-settings', id })}
+		>
+			<SlidersIcon />{m.shared_light_settings()}
+		</Button>
+		{#if light.dmx_mapped}
+			<DeskSwitch
+				of={light.name}
+				isPaused={light.dmx_paused}
+				pause={(paused) => ledfx.api.setLightDeskPaused(id, paused)}
+			/>
+		{/if}
+		<LightSwitch {light} />
+	</PageHeader>
+
+	<div
+		class="grid gap-2 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_25rem]"
+	>
+		<div class="contents lg:block">
+			<!-- The preview stays in sight while you scroll through the settings on a phone. -->
+			<div
+				class="sticky top-0 z-10 -mx-4 bg-background px-4 pb-3 md:mx-0 md:px-0 lg:static lg:pb-6"
+			>
+				<LightPreview {light} large />
+				<FrameRate light={id} />
+				<Switcher
+					bind:value={panel}
+					label={m.light_page_show()}
+					options={PANELS}
+					class="mt-3 lg:hidden"
+				/>
+			</div>
+			<section aria-label={m.shared_effects()} class={[panel !== 'effects' && 'max-lg:hidden']}>
+				<h2 class="sr-only">{m.shared_effects()}</h2>
+				<EffectPicker
+					effects={ledfx.effectTypes}
+					current={light.effect?.type}
+					{starting}
+					onchoose={start}
+				/>
+			</section>
+		</div>
+
+		<section
+			aria-label={m.light_page_settings()}
+			class={[
+				'h-fit panel p-4 lg:sticky lg:top-8 lg:max-h-[calc(100dvh-4rem)] lg:overflow-y-auto lg:p-5',
+				panel !== 'settings' && 'max-lg:hidden'
+			]}
+		>
+			{#if light.effect}
+				{#key light.effect.type}
+					<EffectSettings {light} effect={light.effect} />
+				{/key}
+			{:else}
+				<p class="text-sm text-muted-foreground">{m.light_page_no_effect()}</p>
+			{/if}
+		</section>
+	</div>
+{:else}
+	<NotFoundPage />
+{/if}

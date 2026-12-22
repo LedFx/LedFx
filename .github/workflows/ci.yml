@@ -43,8 +43,9 @@ jobs:
   # check would wait forever. Skipped jobs count as passed.
   #
   # Tags, manual runs and the release PR run everything. The merge queue
-  # (merge_group) runs lint, the OpenAPI spec, the Linux tests on the oldest and
-  # newest Python, the Windows tests on the newest, and builds the Docker images.
+  # (merge_group) runs lint, the OpenAPI spec, the web UI's tests, the Linux
+  # tests on the oldest and newest Python, the Windows tests on the newest, and
+  # builds the Docker images.
   # Its branches hold contributors' code: no job gets a secret or may write there.
   # The push to main that follows has the commit that the queue tested, so it
   # only publishes Docker's edge. A push that didn't come through the queue runs
@@ -88,6 +89,7 @@ jobs:
       build: ${{ steps.plan.outputs.build }} # package, frozen builds
       docker: ${{ steps.plan.outputs.docker }} # Docker images
       macos: ${{ steps.plan.outputs.macos }} # macOS smoke and frozen builds too
+      ui: ${{ steps.plan.outputs.ui }} # the web UI in ui/
       pythons: ${{ steps.plan.outputs.pythons }} # Linux test matrix
       windows_pythons: ${{ steps.plan.outputs.windows_pythons }} # Windows test matrix
       version: ${{ steps.plan.outputs.version }}
@@ -133,7 +135,7 @@ jobs:
             echo "release=false" >> "$GITHUB_OUTPUT"
           fi
           # Everything, unless one of the cases below says less.
-          code=true tests=true platform=true build=true docker=true macos=true
+          code=true tests=true platform=true build=true docker=true macos=true ui=true
           pythons='["3.11", "3.12", "3.13", "3.14"]'
           windows_pythons='["3.11", "3.14"]' # oldest and newest supported
           # previous_filename: moving code out of ledfx/ into docs/ is still a code change
@@ -153,7 +155,7 @@ jobs:
             fi
           elif [ "$EVENT" = schedule ]; then
             # What a merge to main leaves out.
-            docker=false
+            docker=false ui=false
             pythons='["3.12", "3.13"]' windows_pythons='["3.11"]'
             complete=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" -f head_sha="$GITHUB_SHA" -f status=success \
               --jq '[.workflow_runs[] | select(.event | IN("schedule", "workflow_dispatch"))] | length') || complete=0
@@ -187,10 +189,13 @@ jobs:
             if ! grep -qx '.github/workflows/ci.yml' <<< "$files"; then
               # Repo metadata (other workflows, bot and editor config, top-level
               # prose) is checked by lint (actionlint, zizmor); nothing to test.
-              meta='^(frontend/|docs/|ledfx_frontend/|\.github/|\.vscode/|renovate\.json$|release-please-config\.json$|\.release-please-manifest\.json$|\.readthedocs\.yml$|\.gitignore$|\.git-blame-ignore-revs$|[^/]+\.(md|rst|txt)$)'
+              meta='^(frontend/|docs/|ledfx_frontend/|ui/|\.github/|\.vscode/|renovate\.json$|release-please-config\.json$|\.release-please-manifest\.json$|\.readthedocs\.yml$|\.gitignore$|\.git-blame-ignore-revs$|[^/]+\.(md|rst|txt)$)'
               grep -qvE "$meta" <<< "$files" || tests=false
               # pyproject.toml and uv.lock: also what every Python has to install.
               deps='^(pyproject\.toml|uv\.lock)$'
+              # Every change to the core could break the UI, but that would be
+              # nearly every PR: here only what the UI is made from. The merge queue always.
+              grep -qE '^(ui|openapi|ledfx/api|ledfx_assets)/|^AUTHORS\.rst$' <<< "$files" || ui=false
               packaging="$deps"'|^(hiddenimports\.py|[^/]+\.spec|\.dockerignore|ledfx/__main__\.py)$|^(installer|ledfx_docker)/'
               if [ -n "$all_files" ] && [[ "$BASE_REF" != release/* ]]; then
                 grep -qE "$packaging" <<< "$all_files" || build=false
@@ -258,6 +263,7 @@ jobs:
             echo "build=$build"
             echo "docker=$docker"
             echo "macos=$macos"
+            echo "ui=$ui"
             echo "pythons=$pythons"
             echo "windows_pythons=$windows_pythons"
           } >> "$GITHUB_OUTPUT"
@@ -363,6 +369,52 @@ jobs:
           fail-on: ERR
           review: false # never upload the specs to oasdiff.com
           github-token: "" # no PR comment
+
+  # The web UI (ui/README.md): its types against the committed API spec, its
+  # unit tests, and a browser that uses it with a real LedFx and dummy devices.
+  ui:
+    name: Web UI
+    needs: [plan, lint]
+    if: needs.plan.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ui/package.json
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run verify
+      - name: Install system dependencies
+        run: |
+          # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
+          sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
+          sudo apt-get update && sudo apt-get install -y gcc libatlas3-base portaudio19-dev
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: ${{ needs.plan.outputs.release != 'true' }} # zizmor: ignore[cache-poisoning] off on release runs
+      - name: Install LedFx
+        working-directory: .
+        run: uv sync --frozen --group dev
+      - run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: |
+          # They run without a network, in a user namespace, which Ubuntu's AppArmor refuses by default.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          npm run e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: ui-browser-tests
+          path: ui/playwright-report
 
   test-linux:
     name: Test (Ubuntu, py${{ matrix.python }})
@@ -911,6 +963,7 @@ jobs:
       - plan
       - lint
       - openapi
+      - ui
       - test-linux
       - test-windows
       - test-macos

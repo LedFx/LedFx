@@ -1,0 +1,56 @@
+import type { APIRequestContext } from '@playwright/test';
+import { DESK, PANEL, read, ROOM, SHELF } from './ledfx';
+import { addScene, removeScene } from './scenes';
+
+/**
+ * Makes one of everything that has a page, called so that `named` changes its name, and gives the
+ * address of every page. clear() takes it all away again.
+ */
+export async function everyPage(request: APIRequestContext, named = (name: string) => name) {
+	const make = async (path: string, data: object) => (await request.post(path, { data })).json();
+	const scene = await addScene(request, named('Evening'), SHELF, 'rainbow');
+	const playlist = await make('/api/v2/playlists', {
+		name: named('Friday'),
+		items: [{ scene_id: scene }],
+		default_duration_ms: 30_000
+	});
+	const venue = await make('/api/v2/venues', { name: named('Stage') });
+	const [device] = await read(request, '/api/v2/devices');
+
+	const addresses = [
+		'',
+		'colors',
+		`lights/${PANEL}`,
+		`lights/${DESK}`,
+		`light-settings/${ROOM}`,
+		`light-layout/${ROOM}`,
+		'scenes',
+		`playlists/${playlist.id}`,
+		`venues/${venue.id}`,
+		'audio',
+		'now-playing',
+		'add-sound-server',
+		'add-sound-server/snapcast',
+		'devices',
+		`devices/${device.id}`,
+		'add-device',
+		'add-device/e131',
+		'add-device/openrgb',
+		'add-integration',
+		'add-integration/mqtt',
+		'add-integration/qlc',
+		'settings',
+		'log',
+		'about',
+		'nowhere'
+	].map((address) => `/#/${address}`);
+
+	return {
+		addresses,
+		clear: async () => {
+			await request.delete(`/api/v2/playlists/${playlist.id}`);
+			await removeScene(request, scene);
+			await request.delete(`/api/v2/venues/${venue.id}`);
+		}
+	};
+}

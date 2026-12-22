@@ -1,0 +1,80 @@
+<!-- The settings of a light's running effect. Make a new one ({#key}) for another effect. -->
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import CopyIcon from '@lucide/svelte/icons/copy';
+	import { toast } from 'svelte-sonner';
+	import { ApiError } from '$lib/api/errors';
+	import type { Effect, Virtual } from '$lib/api/types';
+	import { Button } from '$lib/components/ui/button';
+	import { m } from '$lib/paraglide/messages.js';
+	import { Draft } from '$lib/state/draft.svelte';
+	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import CopyEffect from './copy-effect.svelte';
+	import PresetPicker from './preset-picker.svelte';
+	import SchemaForm from './schema-form/schema-form.svelte';
+
+	let { light, effect }: { light: Virtual; effect: Effect } = $props();
+	const ledfx = useLedFx();
+
+	const type = untrack(() => effect.type);
+	let copying = $state(false);
+	const info = $derived(ledfx.effectType(effect.type));
+	const fields = $derived(ledfx.effectFields(effect.type));
+
+	// LedFx refuses a change that is meant for an effect that has ended since.
+	const draft = new Draft(async (changes) => {
+		try {
+			await ledfx.api.updateEffect(light.id, type, changes);
+		} catch (error) {
+			if (!(error instanceof ApiError) || error.status !== 409) throw error;
+			await ledfx.refresh('lights');
+			if (ledfx.virtual(light.id)?.effect?.type === type) throw error;
+			// The settings of this effect go from the page with it, so the reason can't be beside them.
+			const now = ledfx.virtual(light.id)?.effect;
+			toast.warning(
+				now
+					? m.effect_settings_not_made({ light: light.name, effect: ledfx.effectName(now.type) })
+					: m.effect_settings_not_made_none({ light: light.name })
+			);
+		}
+	});
+	const values = $derived(draft.over(effect.config));
+</script>
+
+<div class="mb-1 flex items-center justify-between gap-2">
+	<h2 class="truncate font-semibold">{ledfx.effectName(effect.type)}</h2>
+	{#if light.active && ledfx.virtuals.length > 1}
+		<Button
+			variant="ghost"
+			size="sm"
+			class="-my-1 -mr-2 text-muted-foreground"
+			onclick={() => (copying = true)}
+		>
+			<CopyIcon />{m.effect_settings_copy_to()}
+		</Button>
+	{/if}
+</div>
+
+{#if info}
+	<div class="mb-4 border-b pb-4">
+		<PresetPicker
+			light={light.id}
+			type={effect.type}
+			settled={() => draft.settled()}
+			onapplied={() => draft.clearErrors()}
+		/>
+	</div>
+	<SchemaForm
+		{fields}
+		sources={ledfx.sources}
+		{values}
+		errors={draft.errors}
+		onchange={(key, value) => draft.set(key, value)}
+	/>
+{:else}
+	<p class="text-sm text-muted-foreground">
+		{m.effect_settings_unknown({ type: effect.type })}
+	</p>
+{/if}
+
+<CopyEffect bind:open={copying} {light} {effect} />

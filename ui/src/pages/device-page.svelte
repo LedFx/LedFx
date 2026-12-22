@@ -1,0 +1,68 @@
+<script lang="ts">
+	import type { DeviceId, Settings } from '$lib/api/types';
+	import DeviceStatus from '$lib/components/device-status.svelte';
+	import LightChip from '$lib/components/light-chip.svelte';
+	import NotUsable from '$lib/components/not-usable.svelte';
+	import TroubleText from '$lib/components/trouble-text.svelte';
+	import PageHeader from '$lib/components/page-header.svelte';
+	import RemoveDevice from '$lib/components/remove-device.svelte';
+	import SettingsForm from '$lib/components/settings-form.svelte';
+	import { m } from '$lib/paraglide/messages.js';
+	import { href } from '$lib/router.svelte';
+	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import NotFoundPage from './not-found-page.svelte';
+
+	let { id }: { id: DeviceId } = $props();
+	const ledfx = useLedFx();
+
+	const device = $derived(ledfx.device(id));
+	const type = $derived(device && ledfx.deviceType(device.type));
+
+	const save = (changes: Settings) => ledfx.api.updateDevice(id, changes);
+</script>
+
+{#if device}
+	<PageHeader
+		back={{ to: href({ name: 'devices' }), label: m.page_devices() }}
+		title={device.name}
+		summary={type?.name ?? device.type}
+	>
+		<DeviceStatus {device} />
+		<RemoveDevice {device} />
+	</PageHeader>
+	{#if device.isLoaded && !device.online && device.trouble}
+		<p
+			role="status"
+			class="mb-6 max-w-xl rounded-xl border border-destructive/40 bg-card p-4 text-sm md:px-5"
+		>
+			<TroubleText trouble={device.trouble} />
+			<span class="text-muted-foreground">{m.device_tries_again()}</span>
+		</p>
+	{/if}
+
+	<div class="grid max-w-xl grid-cols-1 gap-6">
+		<section aria-label={m.shared_lights_on({ name: device.name })}>
+			<h2 class="mb-2 text-sm text-muted-foreground">{m.device_lights_heading()}</h2>
+			<ul class="flex flex-wrap gap-1.5">
+				{#each ledfx.lightsOn(device) as light (light.id)}
+					<li class="max-w-full"><LightChip {light} /></li>
+				{:else}
+					<li class="text-sm">{m.device_no_lights()}</li>
+				{/each}
+			</ul>
+		</section>
+		{#if type && device.isLoaded}
+			<SettingsForm
+				label={m.shared_device_settings()}
+				fields={ledfx.fieldsOf(type)}
+				config={device.config}
+				secrets={device.secrets}
+				{save}
+			/>
+		{:else}
+			<NotUsable what="device" type={device.type} isKnown={type !== undefined} />
+		{/if}
+	</div>
+{:else}
+	<NotFoundPage />
+{/if}

@@ -1,0 +1,19 @@
+/** Copies a text. False when the browser doesn't let it. */
+export async function copyText(text: string): Promise<boolean> {
+	// Only pages on https or on localhost have it, and LedFx is mostly opened at its address on the network.
+	if (navigator.clipboard) {
+		return navigator.clipboard.writeText(text).then(
+			() => true,
+			() => false
+		);
+	}
+	const area = document.createElement('textarea');
+	area.value = text;
+	document.body.append(area);
+	const before = document.activeElement;
+	area.select();
+	const isCopied = document.execCommand('copy');
+	area.remove();
+	if (before instanceof HTMLElement) before.focus();
+	return isCopied;
+}

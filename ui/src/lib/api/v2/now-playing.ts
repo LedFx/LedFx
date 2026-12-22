@@ -1,0 +1,62 @@
+// What plays now, and what LedFx does with it.
+import { thumbnailUrl } from '../address';
+import type { components } from '../generated/v2';
+import { answer, v2 } from '../http';
+import type { VirtualId } from '../types';
+
+type Answer = components['schemas']['NowPlaying'];
+
+export type CoverStyle = Answer['config']['gradient']['variant'];
+type Config = Answer['config'];
+type Lights<Ids> = VirtualId[] | (null extends Ids ? null : never);
+/**
+ * What it does, by the names that LedFx has for it. Where null can stand for the lights it means
+ * all of them, also those to come. A duration of 0: until something else starts.
+ */
+export type NowPlayingUses = {
+	[Use in keyof Config]: Omit<Config[Use], 'virtual_ids'> & {
+		virtual_ids: Lights<Config[Use]['virtual_ids']>;
+	};
+};
+export interface NowPlaying {
+	track?: { title: string; about: string };
+	/** The address of a small picture of the cover. */
+	cover?: string;
+	/** Made from the cover. */
+	gradients: Partial<Record<CoverStyle, string | null>>;
+	uses: NowPlayingUses;
+	/** LedFx asks the players on its computer what they play. */
+	asksPlayers: boolean;
+}
+
+export async function getNowPlaying(): Promise<NowPlaying> {
+	return readNowPlaying(await answer(v2.GET('/api/v2/now-playing')));
+}
+
+export function readNowPlaying({ track, artwork, config, local_players }: Answer): NowPlaying {
+	const known = [track?.title, track?.artist, track?.album].filter((text) => text) as string[];
+	const [title, ...about] = known;
+	return {
+		track: title === undefined ? undefined : { title, about: about.join(' · ') },
+		// Every cover has the same address in LedFx, so its hash makes a browser ask again.
+		cover: artwork?.src
+			? thumbnailUrl(artwork.src, { size: 256, version: artwork.hash ?? undefined })
+			: undefined,
+		gradients: artwork?.gradients ?? {},
+		uses: config as NowPlayingUses,
+		asksPlayers: local_players
+	};
+}
+
+/** Changes some settings of one use. */
+export async function updateNowPlaying<Use extends keyof NowPlayingUses>(
+	use: Use,
+	changes: Partial<NowPlayingUses[Use]>
+): Promise<void> {
+	const body = { config: { [use]: changes } };
+	await answer(v2.PATCH('/api/v2/now-playing', { body: body as never }));
+}
+
+export async function setPlayersAsked(local_players: boolean): Promise<void> {
+	await answer(v2.PATCH('/api/v2/now-playing', { body: { local_players } }));
+}

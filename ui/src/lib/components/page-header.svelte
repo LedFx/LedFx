@@ -1,0 +1,37 @@
+<script lang="ts">
+	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
+	import type { Snippet } from 'svelte';
+	import { m } from '$lib/paraglide/messages.js';
+
+	interface Props {
+		title: string;
+		summary?: string;
+		/** The page above this one, which the link over the title leads to. */
+		back?: { to: string; label: string };
+		/** The actions. */
+		children?: Snippet;
+	}
+	let { title, summary, back, children }: Props = $props();
+</script>
+
+<svelte:head><title>{m.page_header_title({ title })}</title></svelte:head>
+
+{#if back}
+	<a
+		href={back.to}
+		class="mb-2 -ml-1 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+	>
+		<ChevronLeftIcon class="size-4" aria-hidden="true" />{back.label}
+	</a>
+{/if}
+
+<div class="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+	<!-- On a phone the actions go below a long name, instead of cutting it off. -->
+	<div class="min-w-40 flex-1">
+		<h1 tabindex="-1" class="truncate text-2xl font-semibold tracking-tight">{title}</h1>
+		{#if summary}<p class="mt-0.5 text-sm text-muted-foreground">{summary}</p>{/if}
+	</div>
+	{#if children}
+		<div class="flex flex-wrap items-center gap-x-4 gap-y-2">{@render children()}</div>
+	{/if}
+</div>

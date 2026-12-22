@@ -1,0 +1,151 @@
+/* Only what is in src/ gets classes: not the tests. */
+@import 'tailwindcss' source('.');
+@import 'tw-animate-css';
+@import '@fontsource-variable/geist';
+
+@custom-variant dark (&:is(.dark *));
+
+/* The state variants that shadcn-svelte's components use (from its tailwind.css). */
+@custom-variant data-open {
+	&:where([data-state='open']) {
+		@slot;
+	}
+}
+@custom-variant data-closed {
+	&:where([data-state='closed']) {
+		@slot;
+	}
+}
+@custom-variant data-checked {
+	&:where([data-state='checked']) {
+		@slot;
+	}
+}
+@custom-variant data-unchecked {
+	&:where([data-state='unchecked']) {
+		@slot;
+	}
+}
+@custom-variant data-disabled {
+	&:where([data-disabled]:not([data-disabled='false'])) {
+		@slot;
+	}
+}
+@custom-variant data-horizontal {
+	&:where([data-orientation='horizontal']) {
+		@slot;
+	}
+}
+@custom-variant data-vertical {
+	&:where([data-orientation='vertical']) {
+		@slot;
+	}
+}
+
+/*
+ * Neutral surfaces, so that the colour on the screen comes from the LEDs. One accent, lamp amber
+ * (--primary): what is on, what is chosen, and the main action. See docs/design.md, section 4.
+ */
+:root {
+	color-scheme: light;
+	--radius: 0.625rem;
+	--background: oklch(0.98 0.002 250);
+	--foreground: oklch(0.21 0.008 255);
+	--card: oklch(1 0 0);
+	--card-foreground: var(--foreground);
+	--popover: oklch(1 0 0);
+	--popover-foreground: var(--foreground);
+	--primary: oklch(0.79 0.155 75);
+	--primary-foreground: oklch(0.22 0.035 70);
+	--primary-strong: oklch(0.52 0.115 65); /* amber that can be read as text or a thin line */
+	--secondary: oklch(0.945 0.004 250);
+	--secondary-foreground: var(--foreground);
+	--muted: oklch(0.945 0.004 250);
+	--muted-foreground: oklch(0.49 0.012 255);
+	--accent: oklch(0.945 0.004 250);
+	--accent-foreground: var(--foreground);
+	--destructive: oklch(0.51 0.19 27);
+	--online: oklch(0.52 0.12 150);
+	--border: oklch(0.89 0.005 250);
+	--input: oklch(0.82 0.007 250);
+	--ring: oklch(0.6 0.13 68);
+	--stage: oklch(0.15 0.005 255); /* behind a preview: LEDs glow in the dark, in both themes */
+	--stage-foreground: oklch(0.72 0.01 255);
+}
+
+.dark {
+	color-scheme: dark;
+	--background: oklch(0.175 0.005 255);
+	--foreground: oklch(0.955 0.003 250);
+	--card: oklch(0.215 0.006 255);
+	--popover: oklch(0.235 0.007 255);
+	--primary: oklch(0.81 0.15 77);
+	--primary-strong: oklch(0.83 0.14 78);
+	--secondary: oklch(0.275 0.008 255);
+	--muted: oklch(0.275 0.008 255);
+	--muted-foreground: oklch(0.715 0.012 255);
+	--accent: oklch(0.29 0.009 255);
+	--destructive: oklch(0.72 0.17 25);
+	--online: oklch(0.78 0.14 152);
+	--border: oklch(0.31 0.008 255);
+	--input: oklch(0.4 0.01 255);
+	--ring: oklch(0.7 0.13 75);
+	--stage: oklch(0.125 0.004 255);
+}
+
+@theme inline {
+	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-primary-strong: var(--primary-strong);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-online: var(--online);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-stage: var(--stage);
+	--color-stage-foreground: var(--stage-foreground);
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/60;
+	}
+	body {
+		@apply bg-background font-sans text-foreground antialiased;
+	}
+	button:not(:disabled),
+	[role='button']:not(:disabled) {
+		cursor: pointer;
+	}
+	h1:focus {
+		outline: none; /* focused by script after a page change, for screen readers */
+	}
+}
+
+/* Looks that several components share. */
+@utility panel {
+	@apply rounded-xl border bg-card;
+}
+@utility banner {
+	@apply px-4 py-2 text-center text-sm font-medium;
+}
+@utility text-link {
+	@apply font-medium text-primary-strong underline underline-offset-4;
+}

@@ -1,0 +1,44 @@
+import { type APIRequestContext, type Page, test as base } from '@playwright/test';
+import { FIXTURE_CONFIG, startLedfx } from '../../scripts/ledfx.ts';
+import type { components } from '../../src/lib/api/generated/v2';
+
+export { expect } from '@playwright/test';
+
+type Running = Awaited<ReturnType<typeof startLedfx>>;
+
+/** Every test talks to a real LedFx that serves the built UI. The tests of a worker share one. */
+export const test = base.extend<object, { config: string; ledfx: Running }>({
+	config: [FIXTURE_CONFIG, { option: true, scope: 'worker' }],
+	ledfx: [
+		async ({ config }, use) => {
+			const ledfx = await startLedfx({ config, frontendParent: 'dist' });
+			await use(ledfx);
+			await ledfx.stop();
+		},
+		{ scope: 'worker', timeout: 90_000 }
+	],
+	baseURL: async ({ ledfx }, use) => use(ledfx.url)
+});
+
+/** What LedFx answers to a GET. */
+export async function read(request: APIRequestContext, path: string) {
+	return (await request.get(path)).json();
+}
+
+export type Light = components['schemas']['Virtual'];
+export const lights = (request: APIRequestContext): Promise<Light[]> =>
+	read(request, '/api/v2/virtuals');
+export const lightNamed = async (request: APIRequestContext, name: string) =>
+	(await lights(request)).find((light) => light.name === name)!;
+
+/** Presses "Remove" on the page, and again in the dialog that asks. */
+export async function removeAndConfirm(page: Page) {
+	await page.getByRole('button', { name: 'Remove', exact: true }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+}
+
+/** The ids in ledfx-config.json: opaque, so nothing can work by guessing one from a name. */
+export const SHELF = 'vrt_c5n8t1wv4z';
+export const DESK = 'vrt_9r4gj6hx3m';
+export const PANEL = 'vrt_1zk7p0sd5t';
+export const ROOM = 'vrt_e2v9fm8a6k';

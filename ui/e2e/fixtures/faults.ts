@@ -1,0 +1,17 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+
+/** What is wrong, as "rule: element", so that a failure says what to change. */
+export async function faults(page: Page): Promise<string[]> {
+	// Something that still fades in has too little contrast for a moment.
+	await page.evaluate(() => {
+		const ending = document
+			.getAnimations()
+			.filter((each) => each.effect?.getComputedTiming().endTime !== Infinity);
+		return Promise.allSettled(ending.map((each) => each.finished));
+	});
+	const { violations } = await new AxeBuilder({ page }).analyze();
+	return violations.flatMap(({ id, nodes }) =>
+		nodes.map(({ html, failureSummary }) => `${id}: ${html}\n${failureSummary}`)
+	);
+}

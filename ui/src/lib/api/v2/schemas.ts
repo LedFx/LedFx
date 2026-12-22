@@ -1,0 +1,174 @@
+// The settings schemas, as this app uses them. Their texts and marks are LedFx's.
+import { m } from '$lib/paraglide/messages.js';
+import type { FieldOptions } from '$lib/schema/fields';
+import type { components } from '../generated/v2';
+import { answer, v2 } from '../http';
+import type { Settings } from '../types';
+
+/** What parseFields needs to know. */
+export interface SettingsSchema extends FieldOptions {
+	/** JSON Schema. */
+	schema: unknown;
+}
+interface PluginType extends SettingsSchema {
+	id: string;
+	name: string;
+}
+export interface EffectType extends PluginType {
+	category: string;
+}
+export interface DeviceType extends PluginType {
+	/** LedFx can search for them. */
+	discoverable: boolean;
+}
+export interface IntegrationType extends PluginType {
+	summary: string;
+	/** Not one that does nothing until another app does its part. */
+	canAdd: boolean;
+}
+
+export type SoundServerType = components['schemas']['AudioServerSchema']['type'];
+export interface SoundServerKind extends PluginType {
+	id: SoundServerType;
+	summary: string;
+	/** The others stay as they were when the server was added. */
+	changeable: string[];
+}
+
+/** Parts of LedFx's config with settings of their own. */
+export type ConfigSection = 'audio' | 'melbanks' | 'silence_scene';
+/** Settings that aren't a plugin's: of LedFx, of all lights together, of its sound, of each light. */
+export type SettingsKind = 'ledfx' | 'lights' | 'light' | ConfigSection;
+
+export interface Schemas {
+	effectTypes: EffectType[];
+	deviceTypes: DeviceType[];
+	integrationTypes: IntegrationType[];
+	soundServerTypes: SoundServerKind[];
+	settings: Record<SettingsKind, SettingsSchema>;
+	/** The effect that shows a track, by what LedFx does with it. Null: the effects that run do. */
+	nowPlayingEffects: Partial<Record<Answer['NowPlayingSchema']['type'], string | null>>;
+}
+
+interface ObjectSchema {
+	properties?: Record<string, { $ref?: string }>;
+	$defs?: Record<string, ObjectSchema>;
+}
+
+/** This app shows none for devices and lights. */
+const ICONS = ['icon_name'];
+
+/** What a new one starts with, where LedFx has no default or one of no use. */
+export const STARTS: Partial<Record<string, Settings>> = {
+	mqtt: { topic: 'ledfx' },
+	// Read when it is used, in the language of then.
+	dmx_input: {
+		get name() {
+			return m.dmx_input_default_name();
+		}
+	}
+};
+const withStarts = (schema: ObjectSchema, starts: Settings = {}): ObjectSchema => ({
+	...schema,
+	properties: Object.fromEntries(
+		Object.entries(schema.properties ?? {}).map(([key, property]) => [
+			key,
+			key in starts ? { ...property, default: starts[key] } : property
+		])
+	)
+});
+
+/** Of LedFx's own settings, those that have a page or a place of their own. */
+const ELSEWHERE = [
+	'audio',
+	'melbanks',
+	'melbank_collection',
+	'silence_scene',
+	'global_brightness'
+];
+/** Who may reach LedFx through a browser. A mistake there locks people out, or lets others in. */
+const ACCESS = ['allowed_origins', 'allowed_hosts', 'allow_null_origin'];
+
+/** The schema of a setting that has settings of its own. */
+function partOf({ properties, $defs }: ObjectSchema, key: string): ObjectSchema {
+	const name = properties?.[key]?.$ref?.split('/').at(-1);
+	return { ...(name && $defs?.[name]), $defs };
+}
+
+type Section = Pick<Answer['ConfigSchema'], 'advanced' | 'restart' | 'changeable'> & {
+	schema: ObjectSchema;
+};
+/** Only these of LedFx's own settings. */
+const pick = ({ schema }: Section, keys: string[]): ObjectSchema => ({
+	...schema,
+	properties: Object.fromEntries(
+		Object.entries(schema.properties ?? {}).filter(([key]) => keys.includes(key))
+	)
+});
+
+type Answer = components['schemas'];
+type Schema = Answer[
+	| 'EffectSchema'
+	| 'DeviceSchema'
+	| 'IntegrationSchema'
+	| 'AudioServerSchema'
+	| 'ConfigSchema'
+	| 'NowPlayingSchema'
+];
+type Kind = Schema['kind'];
+
+export async function getSchemas(): Promise<Schemas> {
+	const all: Schema[] = await answer(v2.GET('/api/v2/schemas'));
+	const of = <K extends Kind>(kind: K) =>
+		all.filter((each): each is Extract<Schema, { kind: K }> => each.kind === kind);
+	const section = (type: Answer['ConfigSchema']['type']): Section =>
+		of('config').find((each) => each.type === type) ?? {
+			schema: {},
+			advanced: [],
+			restart: [],
+			changeable: []
+		};
+	const core = section('core');
+	const audio = section('audio');
+	const elsewhere = [...ELSEWHERE, ...ACCESS];
+	return {
+		effectTypes: of('effect').map(({ type, ...rest }) => ({ id: type, ...rest })),
+		deviceTypes: of('device').map(({ type, hidden, ...rest }) => ({
+			id: type,
+			...rest,
+			hidden: [...hidden, ...ICONS]
+		})),
+		integrationTypes: of('integration').map(({ type, can_add, schema, ...rest }) => ({
+			id: type,
+			...rest,
+			canAdd: can_add,
+			schema: withStarts(schema, STARTS[type])
+		})),
+		soundServerTypes: of('audio_server').map(({ type, ...rest }) => ({ id: type, ...rest })),
+		settings: {
+			ledfx: {
+				schema: pick(
+					core,
+					core.changeable.filter((key) => !elsewhere.includes(key))
+				),
+				advanced: core.advanced,
+				restart: core.restart
+			},
+			lights: { schema: pick(core, ['global_brightness']) },
+			audio: {
+				schema: audio.schema,
+				advanced: audio.advanced,
+				// The input has a list of its own.
+				hidden: Object.keys(audio.schema.properties ?? {}).filter(
+					(key) => key === 'audio_device_id' || !audio.changeable.includes(key)
+				)
+			},
+			melbanks: section('melbanks'),
+			silence_scene: { schema: partOf(core.schema, 'silence_scene') },
+			light: { ...section('virtuals'), hidden: ICONS }
+		},
+		nowPlayingEffects: Object.fromEntries(
+			of('now_playing').map(({ type, effect_type }) => [type, effect_type])
+		)
+	};
+}

@@ -1,0 +1,125 @@
+<!-- Which scenes a playlist plays, in which order, and how long. -->
+<script lang="ts">
+	import { m } from '$lib/paraglide/messages.js';
+	import PlusIcon from '@lucide/svelte/icons/plus';
+	import type { Playlist, PlaylistItem, Scene } from '$lib/api/types';
+	import { Button } from '$lib/components/ui/button';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
+	import { Label } from '$lib/components/ui/label';
+	import { Switch } from '$lib/components/ui/switch';
+	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { ListDraft } from '$lib/state/list-draft.svelte';
+	import { Submission } from '$lib/state/submission.svelte';
+	import { byName } from '$lib/text';
+	import RowActions from './row-actions.svelte';
+	import SaveForm from './save-form.svelte';
+	import ScenePicture from './scene-picture.svelte';
+	import NumberInput from './schema-form/number-input.svelte';
+
+	let { playlist }: { playlist: Playlist } = $props();
+	const ledfx = useLedFx();
+
+	const draft = new ListDraft(() => playlist.items);
+	const submission = new Submission();
+	let switched = $state<boolean>();
+	const every = $derived(switched ?? playlist.every);
+	/** Gone, and still in the list. */
+	const isGone = $derived(draft.items.some(({ scene }) => playlist.missing.includes(scene)));
+	const isChanged = $derived(draft.isChanged || switched !== undefined);
+
+	function discard() {
+		draft.discard();
+		switched = undefined;
+		submission.clear();
+	}
+	async function save() {
+		const items = draft.items.map(({ scene, seconds }) => ({ scene, seconds }));
+		const saved = await submission.run(() =>
+			ledfx.api.savePlaylist(every ? { every } : { items }, playlist.id)
+		);
+		if (saved) discard();
+	}
+</script>
+
+<SaveForm
+	label={m.playlist_scenes_label()}
+	{submission}
+	problem={submission.problem}
+	canSave={isChanged && (every || draft.items.length > 0)}
+	onsave={save}
+	ondiscard={discard}
+>
+	<Label class="justify-between pb-4 font-normal">
+		{m.playlist_scenes_every()}
+		<Switch bind:checked={() => every, (value) => (switched = value)} />
+	</Label>
+	{#if !every}
+		{#if isGone}
+			<p class="border-t py-4 text-sm">
+				{m.playlist_scenes_gone()}
+			</p>
+		{/if}
+		<ol class="divide-y border-t">
+			{#each draft.items as item, at (item.key)}
+				{@render row(item, at, ledfx.scene(item.scene))}
+			{:else}
+				<li class="py-4 text-sm text-muted-foreground">
+					{m.playlist_scenes_none()}
+				</li>
+			{/each}
+		</ol>
+		<div class="flex justify-end border-t pt-4">
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}
+						<Button {...props} variant="outline"><PlusIcon />{m.playlist_scenes_add()}</Button>
+					{/snippet}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="end" class="max-h-80 w-56 overflow-y-auto">
+					{#each ledfx.scenes.toSorted(byName) as { id, name } (id)}
+						<DropdownMenu.Item onSelect={() => draft.add({ scene: id, seconds: null })}>
+							{name}
+						</DropdownMenu.Item>
+					{/each}
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
+		</div>
+	{/if}
+	{#if ledfx.player?.playlist === playlist.id}
+		<p class="pt-4 text-sm text-muted-foreground">{m.playlist_scenes_playing()}</p>
+	{/if}
+</SaveForm>
+
+{#snippet row({ seconds }: PlaylistItem, at: number, scene: Scene | undefined)}
+	<li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+		<div class="h-8 w-14 shrink-0 overflow-hidden rounded-sm bg-stage">
+			{#if scene}<ScenePicture {scene} />{/if}
+		</div>
+		<span class="min-w-24 flex-1 truncate text-sm font-medium">
+			{scene?.name ?? m.shared_removed_scene()}
+		</span>
+		<div class="flex items-center gap-1">
+			<NumberInput
+				aria-label={m.playlist_scenes_seconds({ place: at + 1 })}
+				value={seconds}
+				nullable
+				min={0.5}
+				placeholder={String(playlist.seconds)}
+				class="w-18"
+				onchange={(value) => draft.set(at, { seconds: value })}
+			/>
+			<span class="mr-1 text-sm text-muted-foreground" aria-hidden="true">
+				{m.playlist_scenes_unit()}
+			</span>
+			<RowActions
+				upLabel={m.playlist_scenes_up({ place: at + 1 })}
+				downLabel={m.playlist_scenes_down({ place: at + 1 })}
+				removeLabel={m.playlist_scenes_remove({ place: at + 1 })}
+				isFirst={at === 0}
+				isLast={at === draft.items.length - 1}
+				onmove={(by) => draft.move(at, by)}
+				onremove={() => draft.remove(at)}
+			/>
+		</div>
+	</li>
+{/snippet}
