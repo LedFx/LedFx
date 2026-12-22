@@ -87,7 +87,7 @@ gh workflow run release-please.yml --ref release/2.2
 gh pr list --base release/2.2
 ```
 
-Inspect the generated PR: the version must be 2.2.1 in every backend file, the changelog must describe only the selected backports, and the frontend must already report 2.2.1. Keep release-please's PR labels and release metadata intact. Wait for the release PR's hosted CI to pass, then merge it into `release/2.2`.
+Inspect the generated PR: the version must be 2.2.1 in every backend file, the changelog must describe only the selected backports, and the frontend must already report 2.2.1. Keep release-please's PR labels and release metadata intact. If the PR is a draft, mark it ready for review: CI runs for it only then (see [Before merging the release PR](release_automation.md#before-merging-the-release-pr)). Wait for the release PR's hosted CI to pass, then merge it into `release/2.2`.
 
 The next release-please run recognizes its merged PR and creates `v2.2.1` and a draft GitHub release with the changelog. Let it create these; do not manually bump the manifest, create a competing tag, or publish the draft before CI finishes.
 
