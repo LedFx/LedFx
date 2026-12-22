@@ -13,10 +13,12 @@ from ledfx.utils import is_this_computer, own_networks
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
+    from ledfx.devices import Device
 
 # What comes next for something that was found: add it as it is, pair with it by
-# its button, or choose among the devices behind it.
-NextStep = Literal["add", "pair", "choose"]
+# its button, choose among the devices behind it, or give the device that LedFx has
+# for it its new address.
+NextStep = Literal["add", "pair", "choose", "change_address"]
 FoundKind = Literal["device", "hub"]
 
 
@@ -95,13 +97,33 @@ def announced_address(info: AsyncServiceInfo) -> str | None:
     return next(filter(can_be_a_device, addresses), None)
 
 
-def has_device(ledfx: "LedFxCore", type_id: str, seen: Seen) -> bool:
-    """Whether LedFx has that very device (DeviceEntry.hardware_id), or else one
-    where it is."""
-    return any(
-        device.type == type_id and device.hardware_id == seen.id
+def devices_for(ledfx: "LedFxCore", type_id: str, hardware_id: str) -> "list[Device]":
+    """The devices LedFx has for that very light, wherever it is. More than one when
+    somebody added it twice."""
+    return [
+        device
         for device in ledfx.devices.values()
-    ) or has_device_at(ledfx, seen)
+        # A LIFX device has it in its config, where v1 shows it.
+        if device.type == type_id
+        and hardware_id in (device.hardware_id, getattr(device.config, "serial", None))
+    ]
+
+
+def has_device(ledfx: "LedFxCore", type_id: str, seen: Seen) -> bool:
+    """Whether LedFx has that very device, or else one where it is."""
+    return bool(devices_for(ledfx, type_id, seen.id)) or has_device_at(ledfx, seen)
+
+
+def moved_device(ledfx: "LedFxCore", type_id: str, seen: Seen) -> "Device | None":
+    """The device LedFx has for that very light, if the light got another address and
+    so doesn't answer at the one LedFx has. None when LedFx has it twice: it can't
+    tell which of them moved."""
+    if seen.address is None or has_device_at(ledfx, seen):
+        return None
+    match devices_for(ledfx, type_id, seen.id):
+        case [device] if not device.online:
+            return device
+    return None
 
 
 def has_device_at(ledfx: "LedFxCore", seen: Seen) -> bool:

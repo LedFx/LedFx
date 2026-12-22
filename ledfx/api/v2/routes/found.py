@@ -23,9 +23,11 @@ async def get_found(ledfx: LedFxDep) -> FoundAnswer:
     adds what it finds here too. Nothing is added to LedFx by itself. next_step
     says what comes next: add, create a device with this type and add as its
     config; pair, its button has to be pressed; choose, pick from the devices
-    behind the hub. What LedFx has already isn't listed, a WLED and a LIFX device
-    also not when they have a new address. What doesn't answer three searches in a row leaves the list. An
-    ignored entry that LedFx doesn't hear now has no address and no add.
+    behind the hub; change_address, LedFx has this light as the device device_id,
+    but at an address where it doesn't answer: give that device this ip_address.
+    What else LedFx has already isn't listed. What doesn't answer three searches in
+    a row leaves the list. An ignored entry that LedFx doesn't hear now has no
+    address and no add.
 
     Names come from the network: show them as text only. subscribe_changes tells
     when the list changes, as resource found.

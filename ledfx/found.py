@@ -22,6 +22,7 @@ from ledfx.finding import (
     NextStep,
     Seen,
     can_be_a_device,
+    moved_device,
 )
 from ledfx.loop_thread import assert_loop_thread, log_failure_of
 from ledfx.mdns import Hearer, card_of_each_address
@@ -75,8 +76,11 @@ class Found:
     address: str | None
     next_step: NextStep
     # For a device the config to create it with, for a hub its address and port.
-    # Null when LedFx doesn't hear it now.
+    # Null when LedFx doesn't hear it now, and when it has a device for it.
     add: Mapping[str, str | int] | None
+    # The device LedFx has for it, which is offline: the light is at another address
+    # now. Null for all that LedFx doesn't have.
+    device_id: str | None
     # How many devices a hub has. Null when it doesn't say, and for a device.
     device_count: int | None
     ignored: bool
@@ -160,17 +164,19 @@ class FoundList:
         return None
 
     def items(self) -> list[Found]:
-        """What LedFx doesn't have, by name, and all that is ignored."""
+        """What LedFx doesn't have, by name, what it has at an old address, and all
+        that is ignored."""
         ignored = self._ledfx.config.ignored_found
         finders = self._finders()
         items: list[Found] = []
         names: list[str] = []
         for key, entry in self._entries.items():
             finder = finders[entry.type]
-            if finder.is_in_use(self._ledfx, entry.seen):
+            moved = moved_device(self._ledfx, entry.type, entry.seen)
+            if moved is None and finder.is_in_use(self._ledfx, entry.seen):
                 continue
-            to_add = dict(entry.seen.to_add)
-            if "name" in to_add:
+            to_add = None if moved is not None else dict(entry.seen.to_add)
+            if to_add is not None and "name" in to_add:
                 name = self._ledfx.devices.first_free_name(
                     entry.seen.name, also_taken=names
                 )
@@ -183,8 +189,9 @@ class FoundList:
                     type=entry.type,
                     name=entry.seen.name,
                     address=entry.seen.address,
-                    next_step=finder.next_step,
+                    next_step=finder.next_step if moved is None else "change_address",
                     add=to_add,
+                    device_id=None if moved is None else moved.id,
                     device_count=entry.seen.device_count,
                     ignored=key in ignored,
                 )
@@ -198,6 +205,7 @@ class FoundList:
                 address=None,
                 next_step=finders[one.type].next_step,
                 add=None,
+                device_id=None,
                 device_count=None,
                 ignored=True,
             )
@@ -343,8 +351,11 @@ class FoundList:
             for address, card in cards.items()
             if not address.startswith("127.")
         )
+        is_new = bool(self._networks - before)
+        if is_new:
+            self._failed.clear()  # that was without it
         self._tell()
-        return bool(self._networks - before)
+        return is_new
 
     async def _search(self) -> None:
         """Ask for each type in turn: that keeps each burst of packets small, as

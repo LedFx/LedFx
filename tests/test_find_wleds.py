@@ -441,6 +441,30 @@ async def test_a_wled_that_starts_after_the_search_is_added_too(
     assert await names_added(core, 1) == ["127.0.0.2"]
 
 
+async def test_a_wled_that_got_another_address_is_not_added_again(
+    core: MagicMock,
+    adding: tuple[WLEDDiscovery, FakeMdns],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    discovery, fake = adding
+    fake.appear(KITCHEN)
+    await names_added(core, 1)
+    [device] = core.devices.values()
+    device.hardware_id = "aabbccddeeff"
+    fake.leave(KITCHEN.name)
+    fake.appear(
+        replace(
+            KITCHEN,
+            address=IPv4Address("127.0.0.7"),
+            properties={"mac": "AABBCCDDEEFF"},
+        )
+    )
+    with caplog.at_level(logging.INFO, logger="ledfx.wled_discovery"):
+        await discovery.add_wled_device(KITCHEN.name)
+    assert await names_added(core, 1) == ["127.0.0.2"]
+    assert "Not adding the WLED at 127.0.0.7: LedFx has it as" in caplog.text
+
+
 async def test_a_wled_that_was_deleted_comes_back_with_the_next_search_only(
     core: MagicMock, adding: tuple[WLEDDiscovery, FakeMdns]
 ) -> None:

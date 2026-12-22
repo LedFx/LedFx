@@ -31,6 +31,7 @@ LISTED: dict[str, object] = {
     "address": "192.0.2.3",
     "next_step": "pair",
     "add": {"address": "192.0.2.3", "port": 443},
+    "device_id": None,
     "device_count": None,
     "ignored": False,
 }

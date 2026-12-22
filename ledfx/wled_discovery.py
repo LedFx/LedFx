@@ -17,7 +17,14 @@ from ledfx.devices.addresses import Host, address_text, look_up, normalise_host
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Unavailable
 from ledfx.events import Event
-from ledfx.finding import Announcement, Finder, Seen, announced_address, has_device
+from ledfx.finding import (
+    Announcement,
+    Finder,
+    Seen,
+    announced_address,
+    devices_for,
+    has_device,
+)
 from ledfx.loop_thread import log_failure_of, start_on_loop
 from ledfx.names import reported_name
 from ledfx.utils import WLED
@@ -255,7 +262,15 @@ class WLEDDiscovery:
         cannot reach, raises ValueError: that is no error here."""
         info = await self._ledfx.mdns.host_of(WLED_SERVICE, service_name)
         host = None if info is None else read_wled_host(info)
-        if host is None:
+        if info is None or host is None:
+            return
+        mac = mac_or_none(info.decoded_properties.get("mac"))
+        if mac is not None and (its := devices_for(self._ledfx, "wled", mac)):
+            _LOGGER.info(
+                "Not adding the WLED at %s: LedFx has it as %r",
+                host.reachable_at,
+                its[0].name,
+            )
             return
         config = await config_to_add(host)
         devices = self._ledfx.devices

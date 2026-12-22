@@ -24490,6 +24490,17 @@
             ],
             "title": "Device Count"
           },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
           "ignored": {
             "title": "Ignored",
             "type": "boolean"
@@ -24514,7 +24525,8 @@
             "enum": [
               "add",
               "pair",
-              "choose"
+              "choose",
+              "change_address"
             ],
             "title": "Next Step",
             "type": "string"
@@ -24532,6 +24544,7 @@
           "address",
           "next_step",
           "add",
+          "device_id",
           "device_count",
           "ignored"
         ],
@@ -41488,7 +41501,7 @@
     },
     "/api/v2/found": {
       "get": {
-        "description": "LedFx listens for devices and hubs (a Hue bridge, an OpenRGB server) while it\nruns, and searches every ten minutes. A search with POST /discovery/{type}\nadds what it finds here too. Nothing is added to LedFx by itself. next_step\nsays what comes next: add, create a device with this type and add as its\nconfig; pair, its button has to be pressed; choose, pick from the devices\nbehind the hub. What LedFx has already isn't listed, a WLED and a LIFX device\nalso not when they have a new address. What doesn't answer three searches in a row leaves the list. An\nignored entry that LedFx doesn't hear now has no address and no add.\n\nNames come from the network: show them as text only. subscribe_changes tells\nwhen the list changes, as resource found.",
+        "description": "LedFx listens for devices and hubs (a Hue bridge, an OpenRGB server) while it\nruns, and searches every ten minutes. A search with POST /discovery/{type}\nadds what it finds here too. Nothing is added to LedFx by itself. next_step\nsays what comes next: add, create a device with this type and add as its\nconfig; pair, its button has to be pressed; choose, pick from the devices\nbehind the hub; change_address, LedFx has this light as the device device_id,\nbut at an address where it doesn't answer: give that device this ip_address.\nWhat else LedFx has already isn't listed. What doesn't answer three searches in\na row leaves the list. An ignored entry that LedFx doesn't hear now has no\naddress and no add.\n\nNames come from the network: show them as text only. subscribe_changes tells\nwhen the list changes, as resource found.",
         "operationId": "get_found",
         "responses": {
           "200": {

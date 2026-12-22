@@ -145,6 +145,7 @@ async def test_it_lists_what_announces_itself_and_contacts_nothing(
         address="127.0.0.3",
         next_step="pair",
         add={"address": "127.0.0.3", "port": 443},
+        device_id=None,
         device_count=None,
         ignored=False,
     )
@@ -156,6 +157,7 @@ async def test_it_lists_what_announces_itself_and_contacts_nothing(
         address="127.0.0.4",
         next_step="add",
         add={"name": "LIFX 000001", "ip_address": "127.0.0.4"},
+        device_id=None,
         device_count=None,
         ignored=False,
     )
@@ -167,6 +169,7 @@ async def test_it_lists_what_announces_itself_and_contacts_nothing(
         address="127.0.0.2",
         next_step="add",
         add={"ip_address": "127.0.0.2"},
+        device_id=None,
         device_count=None,
         ignored=False,
     )
@@ -417,6 +420,67 @@ def test_a_core_starts_looking(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         asyncio.set_event_loop(None)
 
 
+@pytest.mark.parametrize("key", [THE_KITCHEN, THE_LAMP])
+async def test_a_light_that_got_another_address_is_listed_while_it_is_offline(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch, key: str
+) -> None:
+    network.mdns.appear(KITCHEN)
+    network.mdns.appear(announced(LAMP))
+    if key == THE_KITCHEN:
+        add_device(core, "wled", {"ip_address": "127.0.0.99"})
+        [device] = core.devices.values()
+        device.hardware_id = "aabbccddeeff"
+    else:
+        add_device(core, "lifx", {"ip_address": "127.0.0.99", "serial": LAMP.serial})
+        [device] = core.devices.values()
+    assert key not in await searched(core)
+
+    monkeypatch.setattr(type(device), "online", False)
+    found = core.found.get_or_raise(key)
+    assert (found.next_step, found.device_id, found.add) == (
+        "change_address",
+        device.id,
+        None,
+    )
+    assert found.address != "127.0.0.99"
+
+    # Nor a light that is off at the address it had, or a device of another type.
+    address = {"ip_address": found.address}
+    with monkeypatch.context() as at_its_address:
+        at_its_address.setattr(
+            device, "_config", device.config.model_copy(update=address)
+        )
+        assert key not in [item.key for item in core.found.items()]
+    with monkeypatch.context() as another_type:
+        another_type.setattr(device, "_type", "ddp")
+        assert core.found.get_or_raise(key).next_step == "add"
+
+    # With two devices for it, LedFx can't tell which one moved.
+    core.devices.create(
+        id="twin",
+        type=device.type,
+        config={**device.config.as_dict(), "name": "Twin"},
+        context=context_of_core(core),
+    )
+    core.devices.get("twin").hardware_id = device.hardware_id
+    assert key not in [item.key for item in core.found.items()]
+
+
+async def test_a_wled_from_before_gets_its_mac_when_it_connects(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    leds = {"count": 30, "rgbw": False}
+    info = {"name": "Shelf", "mac": "AABBCCDDEEFF", "vid": 1, "leds": leds}
+    monkeypatch.setattr(WLED, "get_config", AsyncMock(return_value=info))
+    config = {"name": "Shelf", "ip_address": "127.0.0.2", "pixel_count": 30}
+    stored = DeviceEntry(id="shelf", type="wled", config=config)
+    core.config.devices.append(stored)
+    core.devices.create_from_config([stored])
+    assert stored.hardware_id is None
+    core.devices.get("shelf").activate()
+    await until(lambda: stored.hardware_id == "aabbccddeeff")
+
+
 async def test_a_device_that_moves_to_another_address_frees_the_one_it_had(
     core: MagicMock, network: Network
 ) -> None:
@@ -657,6 +721,33 @@ async def test_it_searches_as_soon_as_there_is_a_network(
     assert len(network.lifx.broadcasts) == 1
     network.mdns.networks = {"127.0.0.1": 1, "home": 2}
     await until(core.found.items)
+    assert core.found.state().reason is None
+
+
+async def test_it_searches_when_its_address_moves_to_another_card(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """From the cable to the Wi-Fi, say: its sockets are on the old one."""
+    monkeypatch.setattr(found_module, "LOOK_AT_NETWORKS_EVERY_S", 0.01)
+    core.found.start()
+    await until(lambda: network.lifx.broadcasts)
+    await until(lambda: not core.found.state().searching)
+    await asyncio.sleep(0.05)
+    assert len(network.lifx.broadcasts) == 1
+    network.mdns.networks = {"home": 2}
+    await until(lambda: len(network.lifx.broadcasts) == 2)
+
+
+async def test_a_reason_from_before_the_network_came_is_gone_with_it(
+    core: MagicMock, network: Network
+) -> None:
+    network.lifx.broadcast_error = OSError("Network is unreachable")
+    network.mdns.networks = {}
+    core.found.start()
+    await until(lambda: core.found.state().reason == found_module.NO_NETWORK)
+    await until(lambda: not core.found.state().searching)
+    network.mdns.networks = {"home": 1}
+    assert core.found._came_onto_a_network()
     assert core.found.state().reason is None
 
 

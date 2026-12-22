@@ -452,8 +452,11 @@ Behaviour worth knowing:
   with its `type`, and `add` as the `config`. `pair`: a hub whose button has to
   be pressed, a Hue bridge, at the address and port in `add`. `choose`: a hub
   that needs nothing, an OpenRGB server; let the user pick from its devices.
-- `GET /found` leaves out what LedFx has already. It knows a WLED by its MAC
-  address and a LIFX device by its serial number, so also at a new address.
+  `change_address`: LedFx has this light, but at an address where it doesn't answer.
+  Offer to give the device in `device_id` the entry's `address` as its `ip_address`.
+- `GET /found` leaves out all else that LedFx has already. It knows a WLED by its MAC
+  address and a LIFX device by its serial number, so also at a new address. When LedFx
+  has two devices for one light, neither is listed, as it can't tell which one moved.
 - What says goodbye leaves the list at once, and what is silent for three searches
   in a row leaves it then. Something that is ignored stays, with `address` and
   `add` null while LedFx doesn't hear it.
