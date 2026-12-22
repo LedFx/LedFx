@@ -10,8 +10,6 @@ notes' total strength against the music's recent loudest, so a strum fills it
 and a fading chord shrinks back, leaving the rest dark. Segments keep their
 order while their notes last (the note finder's ids), so a held chord reads
 as steady blocks of colour.
-
-Without a note finder in the installed aubio-ledfx, the strip stays dark.
 """
 
 import colorsys

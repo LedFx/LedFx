@@ -760,9 +760,13 @@ class TestFlacTiming:
             self.feed([10.0], [data], header)
 
     def test_a_decoder_that_gave_up_is_a_protocol_error(self) -> None:
-        """Its thread ends at the first error, and it says so to nobody."""
-        header, encoded = flac_stream(tone(1))
+        """Its thread ends at the first error, and it says so to nobody.
+        LedFx finds out after MAX_UNDECODED_CHUNKS without a block. On a busy
+        machine each of the 3 good blocks can come that late, so the stream is
+        longer than 4 times as many chunks."""
+        header, encoded = flac_stream(tone(3))
         chunks = [data for _, data in encoded]
+        assert len(chunks) > 4 * SnapcastAudioStream.MAX_UNDECODED_CHUNKS + 3
         chunks[3] = chunks[3][:12] + b"\x55" * (len(chunks[3]) - 12)
         timestamps = [10 + i * self.FRAME for i in range(len(chunks))]
         with pytest.raises(protocol.ProtocolError, match="unreadable flac data"):

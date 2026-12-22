@@ -43,6 +43,8 @@ except Exception as err:  # noqa: BLE001
 import ledfx.api.websocket
 from ledfx.api.websocket import WEB_AUDIO_CLIENTS, WebAudioStream
 from ledfx.audio_inputs import (
+    SENDSPIN,
+    WEB_AUDIO,
     AudioInput,
     find_again,
     find_input,
@@ -76,7 +78,7 @@ from ledfx.loop_thread import (
 )
 from ledfx.portaudio_retry import PortAudioRetry
 from ledfx.sendspin import SENDSPIN_AVAILABLE
-from ledfx.sendspin.config import is_always_on as is_sendspin_always_on
+from ledfx.sendspin.config import is_always_on as is_sendspin_device
 from ledfx.snapcast.config import HOSTAPI_NAME as SNAPCAST_HOSTAPI
 from ledfx.snapcast.stream import SnapcastAudioStream
 
@@ -93,7 +95,7 @@ SNAPCAST_SERVERS = {}
 # device when unavailable, since they may only be temporarily unreachable.
 NetworkSourceKind = Literal["Sendspin", "Snapcast"]
 NETWORK_AUDIO_SOURCES: Mapping[NetworkSourceKind, str] = {
-    "Sendspin": "SENDSPIN",
+    "Sendspin": SENDSPIN,
     "Snapcast": SNAPCAST_HOSTAPI,
 }
 
@@ -116,7 +118,7 @@ VOLUME_VALID_SECONDS = 1.0
 _LOGGER = logging.getLogger(__name__)
 
 # The inputs LedFx lists itself, beside PortAudio's.
-_OWN_HOST_APIS = {"WEB AUDIO", *NETWORK_AUDIO_SOURCES.values()}
+_OWN_HOST_APIS = {WEB_AUDIO, *NETWORK_AUDIO_SOURCES.values()}
 
 
 def network_audio_source(device_name: str) -> tuple[NetworkSourceKind, str] | None:
@@ -526,22 +528,7 @@ class AudioInputSource:
             network_source = network_audio_source(preferred_name)
             if network_source:
                 kind, server_id = network_source
-                _LOGGER.warning(
-                    "%s audio device '%s' not found after device list "
-                    "change. Not falling back to default audio device.",
-                    kind,
-                    preferred_name,
-                )
-
-                self._report_problem(
-                    f"{kind.lower()}_device_not_found",
-                    (
-                        f"{kind} audio source '{server_id}' "
-                        f"is no longer available. Check your {kind} server "
-                        "or select a different audio source."
-                    ),
-                    preferred_name,
-                )
+                self._report_server_missing(kind, server_id)
                 return False
 
             _LOGGER.warning(
@@ -703,9 +690,9 @@ class AudioInputSource:
         # The devices of all sources share one loose type.
         # pyrefly: ignore[explicit-any]
         portaudio_apis: Any = portaudio.hostapis
-        apis = portaudio_apis + ({"name": "WEB AUDIO"},)
+        apis = portaudio_apis + ({"name": WEB_AUDIO},)
         if SENDSPIN_AVAILABLE:
-            apis = apis + ({"name": "SENDSPIN"},)
+            apis = apis + ({"name": SENDSPIN},)
         apis = apis + ({"name": SNAPCAST_HOSTAPI},)
         return apis
 
@@ -716,7 +703,7 @@ class AudioInputSource:
         portaudio = portaudio or AudioInputSource._portaudio_devices
         hostapis = AudioInputSource.query_hostapis(portaudio)
         web_audio_idx = next(
-            i for i, h in enumerate(hostapis) if h["name"] == "WEB AUDIO"
+            i for i, h in enumerate(hostapis) if h["name"] == WEB_AUDIO
         )
         # pyrefly: ignore[explicit-any]
         portaudio_devices: Any = portaudio.devices
@@ -731,7 +718,7 @@ class AudioInputSource:
         )
         if SENDSPIN_AVAILABLE:
             sendspin_idx = next(
-                i for i, h in enumerate(hostapis) if h["name"] == "SENDSPIN"
+                i for i, h in enumerate(hostapis) if h["name"] == SENDSPIN
             )
             sendspin_devices = tuple(
                 {
@@ -841,24 +828,38 @@ class AudioInputSource:
             )
         )
 
+    def _report_server_missing(self, kind: NetworkSourceKind, server_id: str) -> None:
+        """The chosen server isn't in the list: it was removed, or isn't loaded
+        yet."""
+        self._report_server(
+            kind, server_id, f"{kind.lower()}_device_not_found", "was not found"
+        )
+
     def _report_server_unavailable(
         self, kind: NetworkSourceKind, server_id: str
     ) -> None:
-        """The chosen server isn't there, or its stream didn't open. No local
-        device takes its place: LedFx tells the clients, so the user can act."""
+        """The chosen server isn't there, or its stream didn't open."""
+        self._report_server(
+            kind, server_id, f"{kind.lower()}_device_unavailable", "is not available"
+        )
+
+    def _report_server(
+        self, kind: NetworkSourceKind, server_id: str, error_type: str, trouble: str
+    ) -> None:
+        """No local device takes the server's place: LedFx tells the clients, so
+        the user can act."""
         device_name = network_device_name(kind, server_id)
         _LOGGER.warning(
-            "%s audio device '%s' is not available. "
-            "Not falling back to default audio device.",
+            "%s audio device '%s' %s. Not falling back to default audio device.",
             kind,
             device_name,
+            trouble,
         )
         self._report_problem(
-            f"{kind.lower()}_device_unavailable",
+            error_type,
             (
-                f"{kind} audio source '{server_id}' "
-                f"is not available. Check your {kind} server configuration "
-                "or select a different audio source."
+                f"{kind} audio source '{server_id}' {trouble}. Check your {kind} "
+                "server configuration or select a different audio source."
             ),
             device_name,
         )
@@ -969,23 +970,7 @@ class AudioInputSource:
         network_source = network_audio_source(saved_name)
         if network_source:
             kind, server_id = network_source
-            _LOGGER.warning(
-                "%s audio device '%s' not found in current device list "
-                "(server may be removed or not yet loaded). "
-                "Not falling back to default audio device.",
-                kind,
-                saved_name,
-            )
-
-            self._report_problem(
-                f"{kind.lower()}_device_not_found",
-                (
-                    f"{kind} audio source '{server_id}' "
-                    f"not found. Check your {kind} server configuration "
-                    "or select a different audio source."
-                ),
-                saved_name,
-            )
+            self._report_server_missing(kind, server_id)
             return
 
         # Do not discard the preferred name or persist the fallback as identity.
@@ -1162,7 +1147,7 @@ class AudioInputSource:
         )
 
         configured_name = self._config.audio_device_name
-        if SENDSPIN_ONLY and not configured_name.startswith("SENDSPIN:"):
+        if SENDSPIN_ONLY and not configured_name.startswith(f"{SENDSPIN}:"):
             _LOGGER.warning("Select a Sendspin input to replace %r", configured_name)
             self._note_problem(
                 "LedFx uses only Sendspin inputs here. Choose one of them."
@@ -1182,7 +1167,7 @@ class AudioInputSource:
                 None,
             )
         elif configured_name and (
-            portaudio_started or configured_name.startswith("WEB AUDIO:")
+            portaudio_started or configured_name.startswith(f"{WEB_AUDIO}:")
         ):
             # Web audio devices follow PortAudio's in the list, and any saved
             # index moves when PortAudio starts after LedFx: go by the name,
@@ -1300,15 +1285,13 @@ class AudioInputSource:
                 # this is similar to the long standing prior implementation
                 channels = 1
 
-            if hostapis[device["hostapi"]]["name"] == "WEB AUDIO":
+            if hostapis[device["hostapi"]]["name"] == WEB_AUDIO:
                 stream = ledfx.api.websocket.ACTIVE_AUDIO_STREAM = WebAudioStream(
                     device["client"],
                     self._audio_sample_callback,
                     self._config.sample_rate,
                 )
-            elif (
-                SENDSPIN_AVAILABLE and hostapis[device["hostapi"]]["name"] == "SENDSPIN"
-            ):
+            elif SENDSPIN_AVAILABLE and hostapis[device["hostapi"]]["name"] == SENDSPIN:
                 from ledfx.sendspin.stream import SendspinAudioStream
 
                 _LOGGER.debug(
@@ -1486,23 +1469,24 @@ class AudioInputSource:
         )
         if is_snapcast_device(configured_name):
             return self._ledfx.config.snapcast_always_on and not SENDSPIN_ONLY
-        return self._should_keep_sendspin_active(configured_name)
-
-    def _should_keep_sendspin_active(self, configured_name: str) -> bool:
-        sendspin_always_on = self._ledfx.config.sendspin_always_on
-        if not sendspin_always_on:
-            return False
-
-        if configured_name or SENDSPIN_ONLY:
-            return configured_name.startswith("SENDSPIN:")
-
-        device_idx = self._config.audio_device if hasattr(self, "_config") else None
-        result = is_sendspin_always_on(
-            device_idx,
-            self.query_devices,
-            self.query_hostapis,
+        return (
+            self._ledfx.config.sendspin_always_on
+            and hasattr(self, "_config")
+            and self.sendspin_chosen(self._config)
         )
-        return result
+
+    @staticmethod
+    def sendspin_chosen(audio: AudioConfig) -> bool:
+        """Whether the chosen input is a Sendspin server: by name, or by index
+        for configs from before the name was stored. A stored name decides
+        alone, as indexes move when the device list changes."""
+        if audio.audio_device_name or SENDSPIN_ONLY:
+            return audio.audio_device_name.startswith(f"{SENDSPIN}:")
+        return is_sendspin_device(
+            audio.audio_device,
+            AudioInputSource.query_devices,
+            AudioInputSource.query_hostapis,
+        )
 
     def subscribe(self, callback):
         """Registers a callback with the input source, and opens the stream
@@ -1955,6 +1939,8 @@ class AudioInputSource:
     def active_device_name() -> str | None:
         """The name of the device the open stream uses, or None."""
         with AudioInputSource._class_lock:
+            if not AudioInputSource._audio_stream_active:
+                return None
             return AudioInputSource._last_device_name
 
     @staticmethod
@@ -2012,16 +1998,6 @@ class SongSection:
     drop_start: bool  # a drop starts on this block
 
 
-class _NoteFinder(Protocol):
-    """The part of aubio.notefinder (aubio-ledfx with a note finder) LedFx reads."""
-
-    def __call__(self, spectrum: aubio.cvec, /) -> np.ndarray: ...
-    def get_positions(self) -> np.ndarray: ...
-    def get_amplitudes(self) -> np.ndarray: ...
-    def get_slow_amplitudes(self) -> np.ndarray: ...
-    def get_ids(self) -> np.ndarray: ...
-
-
 @dataclass(frozen=True)
 class HeldNotes:
     """The notes aubio-ledfx's note finder holds on one audio block, one slot
@@ -2033,17 +2009,9 @@ class HeldNotes:
     ids: np.ndarray  # kept while the note lasts; 0: no note
 
 
-@cache
-def tempo_methods() -> list[str]:
-    """The tempo methods the settings page offers: beatnn only where the
-    installed aubio-ledfx has it (0.6.0 does not). aubio takes the names of its
-    onset methods too; a config may still use one."""
-    methods = ["default"]
-    try:
-        aubio.tempo("beatnn", FFT_SIZE, MIC_RATE // 60, MIC_RATE)
-    except RuntimeError:  # "unknown tempo method"
-        return methods
-    return [*methods, "beatnn"]
+# The tempo methods the settings page offers. aubio takes the names of its onset
+# methods too; a config may still use one.
+TEMPO_METHODS = ["default", "beatnn"]
 
 
 @lru_cache(maxsize=64)
@@ -2053,7 +2021,7 @@ def known_tempo_method(name: str) -> str:
     try:
         aubio.tempo(name, FFT_SIZE, MIC_RATE // 60, MIC_RATE)
     except RuntimeError:
-        offered = ", ".join(tempo_methods())
+        offered = ", ".join(TEMPO_METHODS)
         raise ValueError(f"LedFx knows no such tempo method. Use {offered}") from None
     return name
 
@@ -2363,7 +2331,7 @@ class AudioAnalysisSource(AudioInputSource):
         # aubio-ledfx's note finder: built on the first read of held_notes()
         # (for this analysis's FFT size), and only fed while read.
         self._held_notes_demand = Demand()
-        self._note_finder: _NoteFinder | None = None
+        self._note_finder: aubio.notefinder | None = None
         # aubio's song-section tracker: built on the first read of sections()
         # (with this analysis's window and hop), and only fed while read.
         self._sections_demand = Demand()
@@ -2514,13 +2482,10 @@ class AudioAnalysisSource(AudioInputSource):
     def held_notes(self) -> "HeldNotes | None":
         """The notes aubio-ledfx's note finder holds on this block (several at
         once: chords), from the spectrum this analysis already computes. None
-        when the installed aubio-ledfx has no note finder. Built on the first
-        read and only fed while something reads it."""
+        when it can't read the block. Built on the first read and only fed
+        while something reads it."""
         if self._note_finder is None:
-            make = getattr(aubio, "notefinder", None)
-            if make is None:
-                return None
-            self._note_finder = make(self._config.fft_size, MIC_RATE)
+            self._note_finder = aubio.notefinder(self._config.fft_size, MIC_RATE)
         self._held_notes_demand.read()
         return self._held_notes_compute()
 
@@ -2540,14 +2505,11 @@ class AudioAnalysisSource(AudioInputSource):
         except (ValueError, TypeError) as e:
             _LOGGER.warning("%s", e)
             return None
-        drop_start = getattr(
-            finder, "get_drop_start", None
-        )  # not in every aubio-ledfx build
         return SongSection(
             section=int(finder.get_section()),
             intensity=float(finder.get_intensity()),
             riser=float(finder.get_riser()),
-            drop_start=bool(drop_start()) if drop_start is not None else False,
+            drop_start=bool(finder.get_drop_start()),
         )
 
     @cache  # noqa: B019
@@ -2561,17 +2523,15 @@ class AudioAnalysisSource(AudioInputSource):
     def sections(self) -> "SongSection | None":
         """Where the song is, from aubio-ledfx's section tracker (aubio.sections):
         the section, its intensity, the riser before an expected drop, and
-        whether a drop starts on this block. None when the installed
-        aubio-ledfx has no section tracker, or when a block is longer than the
-        tracker's window, which it does not take (an audio sample_rate under
+        whether a drop starts on this block. None when a block is longer than
+        the tracker's window, which it does not take (an audio sample_rate under
         30). The tracker reads the beat tracker's beats; it is built on the
         first read and only fed while something reads it."""
         if self._sections is None:
-            make = getattr(aubio, "sections", None)
             hop = MIC_RATE // self._config.sample_rate
-            if make is None or hop > SECTIONS_WIN:
+            if hop > SECTIONS_WIN:
                 return None
-            self._sections = make(SECTIONS_WIN, hop, MIC_RATE)
+            self._sections = aubio.sections(SECTIONS_WIN, hop, MIC_RATE)
         self._sections_demand.read()
         return self._sections_compute()
 
@@ -3231,4 +3191,4 @@ register_enum_source(
         validate=lambda v: AudioInputSource.device_index_validator(v),
     ),
 )
-register_enum_source("tempo_methods", EnumSource(options=lambda: tempo_methods()))
+register_enum_source("tempo_methods", EnumSource(options=lambda: TEMPO_METHODS))

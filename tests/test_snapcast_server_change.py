@@ -390,9 +390,23 @@ async def test_a_removed_server_is_not_replaced_by_another_device(
     await delete(core)
 
     assert not AudioInputSource.stream_active()
+    assert AudioInputSource.active_device_name() is None
     assert hosts_opened(streams) == ["192.0.2.12"]
     assert core.config.audio.audio_device_name == "SNAPCAST: living-room"
     assert "snapcast_device_not_found" in errors_told(core)
+
+
+def test_a_server_that_is_missing_when_the_devices_change_is_told(
+    streams: MagicMock,
+) -> None:
+    core = make_core(always_on=True)
+    del SNAPCAST_SERVERS["living-room"]
+
+    core.audio_service.source.recover_device_after_list_change()
+
+    assert errors_told(core) == ["snapcast_device_not_found"]
+    assert "'living-room' was not found" in core.audio_service.input_problem()
+    assert hosts_opened(streams) == ["192.0.2.12"]
 
 
 def test_a_server_whose_name_begins_the_same_is_another_one(

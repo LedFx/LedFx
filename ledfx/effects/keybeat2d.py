@@ -142,7 +142,6 @@ class Keybeat2d(Twod, GifBase):
         # The loaded frames to play, in order: references, not copies.
         self.frames: list[Image.Image] = []
         super().__init__(ledfx, config)
-        self.min_vol = 0
         self.min_vol_found_in_last_beat = False
         self.above_min_vol = False
 
@@ -371,7 +370,6 @@ class Keybeat2d(Twod, GifBase):
             self.begin_time = self.now
 
         self.last_beat_t = self.now
-        self.min_vol = self._ledfx.audio_service.min_volume
 
     def audio_data_updated(self, data):
         if self.half_beat:
@@ -379,11 +377,10 @@ class Keybeat2d(Twod, GifBase):
         else:
             self.beat = data.beat_oscillator()
         vol = max(0, min(1, self.audio.volume(filtered=False)))
-        self.above_min_vol = vol >= self.min_vol
+        self.above_min_vol = vol >= self._ledfx.audio_service.min_volume
 
         # Teleplot.send(f"beat:{self.beat}")
         # Teleplot.send(f"vol:{vol}")
-        # Teleplot.send(f"min_vol:{self.min_vol}")
         # Teleplot.send(f"beatnow:{1 if data.bpm_beat_now() else 0}")
         # Teleplot.send(f"suppress:{1 if self.suppress_beat else 0}")
         # Teleplot.send(f"above_min_vol:{1 if self.above_min_vol else 0}")

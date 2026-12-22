@@ -18,8 +18,8 @@ section tracker (AudioAnalysisSource.sections).
   a low-end jump), as bright as the music's energy, and snares and hi-hats
   (or onsets, where LedFx reads no drums) sparkle in white.
 
-Without a section tracker in the installed aubio-ledfx, the effect still shows
-the bars, jumping on the beat, and finds only the clearest drops.
+When the section tracker reads nothing (its blocks are too long), the effect still
+shows the bars, jumping on the beat, and finds only the clearest drops.
 """
 
 from collections.abc import Callable

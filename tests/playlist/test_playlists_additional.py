@@ -7,6 +7,12 @@ import pytest
 from aiohttp import web
 
 from ledfx.api.playlists import PlaylistsEndpoint
+from ledfx.events import (
+    Event,
+    PlaylistPausedEvent,
+    PlaylistResumedEvent,
+    PlaylistStoppedEvent,
+)
 from ledfx.playlists import PlaylistManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -286,3 +292,46 @@ async def test_empty_playlist_get_state_returns_scenes(tmp_path):
     assert scene_id in {"scene-alpha", "scene-beta", "scene-gamma"}
 
     await manager.stop()
+
+
+@pytest.mark.asyncio
+async def test_events_name_the_scene_that_is_up_in_a_shuffled_playlist(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "ledfx.playlists.random.sample", MagicMock(return_value=[2, 0, 1])
+    )
+    core = DummyCoreWithEvents(str(tmp_path))
+    scenes = MagicMock()
+    core.scenes = scenes
+    manager = PlaylistManager(core)
+    created = await manager.create_or_replace(
+        {
+            "name": "Shuffled",
+            "mode": "shuffle",
+            "items": [
+                {"scene_id": scene_id, "duration_ms": 10000}
+                for scene_id in ("first", "second", "third")
+            ],
+        }
+    )
+
+    await manager.start(created["id"])
+    await asyncio.sleep(0.05)
+    await manager.pause()
+    await manager.resume()
+    await manager.stop()
+
+    assert [call.args[0] for call in scenes.activate.call_args_list] == ["third"]
+    named = {
+        event.event_type: event.scene_id
+        for event in core.events.fired
+        if isinstance(
+            event, PlaylistPausedEvent | PlaylistResumedEvent | PlaylistStoppedEvent
+        )
+    }
+    assert named == {
+        Event.PLAYLIST_PAUSED: "third",
+        Event.PLAYLIST_RESUMED: "third",
+        Event.PLAYLIST_STOPPED: "third",
+    }

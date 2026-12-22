@@ -455,26 +455,15 @@ def test_legacy_com_port_lists_the_live_ports(fake_ports: list[object]) -> None:
     ]
 
 
-@pytest.mark.parametrize("has_beatnn", [False, True])
-def test_the_settings_page_offers_the_tempo_methods_aubio_has(
-    monkeypatch: pytest.MonkeyPatch, has_beatnn: bool
-) -> None:
+def test_the_settings_page_offers_the_tempo_methods() -> None:
     from ledfx.configuration.models import AudioConfig
-    from ledfx.effects import audio
+    from ledfx.effects.audio import TEMPO_METHODS, known_tempo_method
 
-    def tempo(method: str, *_: int) -> object:
-        if method == "beatnn" and not has_beatnn:
-            raise RuntimeError("error creating aubio.tempo")
-        return object()
-
-    monkeypatch.setattr(audio.aubio, "tempo", tempo)
-    audio.tempo_methods.cache_clear()
-    try:
-        field = legacy_schema(AudioConfig)["properties"]["tempo_method"]
-    finally:
-        audio.tempo_methods.cache_clear()
-    assert field["enum"] == (["default", "beatnn"] if has_beatnn else ["default"])
+    field = legacy_schema(AudioConfig)["properties"]["tempo_method"]
+    assert field["enum"] == TEMPO_METHODS
     assert field["default"] == "default"
+    for method in TEMPO_METHODS:
+        known_tempo_method(method)  # raises when aubio can't build it
 
 
 def test_the_exported_tempo_method_does_not_depend_on_aubio() -> None:
