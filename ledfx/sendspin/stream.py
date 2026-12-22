@@ -150,6 +150,9 @@ class SendspinAudioStream:
         self._thread: threading.Thread | None = None
         self._stop_event: asyncio.Event | None = None
         self._reconnect_task: asyncio.Task[None] | None = None
+        # When the server answered, on the clock of the stream's loop. None while
+        # it hasn't in this attempt.
+        self._connected_at: float | None = None
 
         # Timestamp-sorted playback buffer: heap of (play_time_us, seq, audio)
         self._chunk_buffer: list[tuple[int, int, NDArray[np.float32]]] = []
@@ -1030,13 +1033,17 @@ class SendspinAudioStream:
         loop = asyncio.get_running_loop()
         while self._active:
             attempt += 1
-            started = loop.time()
+            self._connected_at = None
             try:
                 try:
                     await self._connect_and_receive()
                 finally:
-                    if loop.time() - started > max_backoff:
-                        # It was a good connection, not one more failure.
+                    # An attempt that gets no answer can take as long: it is
+                    # one more failure.
+                    if (
+                        self._connected_at is not None
+                        and loop.time() - self._connected_at > max_backoff
+                    ):
                         backoff = 1.0
                         attempt = 1
             except asyncio.CancelledError:
@@ -1267,6 +1274,7 @@ class SendspinAudioStream:
 
             # Connect to server
             await client.connect(server_url)
+            self._connected_at = asyncio.get_running_loop().time()
             self._has_connected = True
             self._sendspin_disconnected = False
             self._report_sendspin_state("sendspin_connected")

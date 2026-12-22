@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+import threading
 from collections.abc import Callable, Coroutine
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
@@ -182,10 +184,13 @@ async def test_now_playing_gets_the_covers_and_is_cleared_on_a_disconnect(
 
 @pytest.mark.parametrize("ends_by", [ConnectionError, asyncio.CancelledError])
 async def test_the_wait_grows_until_a_connection_lasts(
-    stream: SendspinAudioStream, ends_by: type[BaseException]
+    stream: SendspinAudioStream,
+    ends_by: type[BaseException],
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """The third connection lasts a minute, the others end at once. It ends as the
-    server goes, or as the watchdog cancels it."""
+    """The third connection lasts a minute. It ends as the server goes, or as the
+    watchdog cancels it. All other attempts fail: the fifth gets no answer, for
+    longer than the longest wait, and the rest fail at once."""
     now = 0.0
     connections = 0
     waits: list[float] = []
@@ -194,8 +199,12 @@ async def test_the_wait_grows_until_a_connection_lasts(
         nonlocal now, connections
         connections += 1
         if connections == 3:
+            stream._connected_at = now
             now += 60
             raise ends_by
+        if connections == 5:
+            now += 31
+            raise TimeoutError
         raise ConnectionError("gone")
 
     async def wait_for(
@@ -219,7 +228,73 @@ async def test_the_wait_grows_until_a_connection_lasts(
     with (
         patch.object(stream, "_connect_and_receive", connect),
         patch("ledfx.sendspin.stream.asyncio", stream_asyncio),
+        caplog.at_level(logging.INFO, logger=STREAM_LOGGER),
     ):
         await stream._reconnect_loop()
 
     assert waits == [1, 2, 1, 2, 4, 8, 16, 30, 30]
+    attempts = re.findall(r"attempt=(\d+)", caplog.text)
+    assert attempts[:9] == ["1", "2", "1", "2", "3", "4", "5", "6", "7"]
+
+
+async def test_only_a_server_that_answers_counts_as_connected(
+    stream: SendspinAudioStream, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = FakeClient()
+
+    async def gets_no_answer(url: str) -> None:
+        raise TimeoutError
+
+    with patch("ledfx.sendspin.stream.SendspinClient", return_value=client):
+        with monkeypatch.context() as patched, pytest.raises(TimeoutError):
+            patched.setattr(client, "connect", gets_no_answer)
+            await stream._connect_and_receive()
+        assert stream._connected_at is None
+
+        connection = asyncio.create_task(stream._connect_and_receive())
+        await asyncio.sleep(0.05)
+        assert stream._connected_at is not None
+        client.server_drops()
+        with pytest.raises(ConnectionError, match="disconnected"):
+            await connection
+
+
+@pytest.mark.parametrize("while_it", ["waits", "connects"])
+def test_a_close_ends_the_thread_at_once(
+    stream: SendspinAudioStream,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    while_it: str,
+) -> None:
+    """While it waits to try again, and in an attempt that gets no answer."""
+    is_there = threading.Event()
+
+    async def connect() -> None:
+        if while_it == "waits":
+            raise ConnectionError("gone")
+        is_there.set()
+        await asyncio.Event().wait()
+
+    async def wait_a_minute(
+        stopped: Coroutine[object, object, bool], timeout: float
+    ) -> bool:
+        is_there.set()
+        return await asyncio.wait_for(stopped, 60)
+
+    stream_asyncio = SimpleNamespace(
+        **{name: getattr(asyncio, name) for name in dir(asyncio) if name[0] != "_"}
+    )
+    stream_asyncio.wait_for = wait_a_minute
+    monkeypatch.setattr("ledfx.sendspin.stream.asyncio", stream_asyncio)
+    monkeypatch.setattr(stream, "_connect_and_receive", connect)
+    stream._active = False  # start() sets it
+    stream.start()
+    thread = stream._thread
+    assert thread is not None
+    assert is_there.wait(10)
+
+    stream.close()
+
+    assert not thread.is_alive()
+    # close() stops the loop by force after 7 seconds.
+    assert "force-stopping" not in caplog.text
