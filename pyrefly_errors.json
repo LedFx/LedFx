@@ -7001,27 +7001,6 @@
       "severity": "error"
     },
     {
-      "column": 21,
-      "path": "ledfx/effects/pixels.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `id`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/effects/pixels.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `id`",
-      "severity": "error"
-    },
-    {
-      "column": 45,
-      "path": "ledfx/effects/pixels.py",
-      "name": "bad-assignment",
-      "concise_description": "`float` is not assignable to attribute `last_memory_log_time` with type `int`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/plasma2d.py",
       "name": "implicit-any-parameter",

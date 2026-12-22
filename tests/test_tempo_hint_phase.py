@@ -2,7 +2,6 @@
 
 import logging
 from collections.abc import Iterable
-from types import SimpleNamespace
 
 import aubio
 import numpy as np
@@ -404,8 +403,7 @@ def test_after_a_hold_across_the_beat_the_fallback_continues_from_it(
     monkeypatch: pytest.MonkeyPatch, then: str
 ) -> None:
     clock = [1000.0]
-    stand_in = SimpleNamespace(time=lambda: clock[0], monotonic=lambda: clock[0])
-    monkeypatch.setattr(audio_module, "time", stand_in)
+    monkeypatch.setattr("timeit.default_timer", lambda: clock[0])
     # 0.97 after 0.02 is held at 1.02, though its raw wrap goes back a beat.
     source = _phase_source(monkeypatch, [0.98, 0.02, 0.97, 0.0])
 
@@ -425,8 +423,7 @@ def test_the_fallback_does_not_count_the_time_a_value_was_held(
     monkeypatch: pytest.MonkeyPatch, then: str
 ) -> None:
     clock = [1000.0]
-    stand_in = SimpleNamespace(time=lambda: clock[0], monotonic=lambda: clock[0])
-    monkeypatch.setattr(audio_module, "time", stand_in)
+    monkeypatch.setattr("timeit.default_timer", lambda: clock[0])
     # 0.25 after 0.30 is held at 0.30 for 0.05 s.
     source = _phase_source(monkeypatch, [0.30, 0.25, 0.0])
 

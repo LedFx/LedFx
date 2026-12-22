@@ -2344,7 +2344,7 @@ class AudioAnalysisSource(AudioInputSource):
         self.beat_counter = 0
 
         # beat oscillator
-        self.beat_timestamp = time.time()
+        self.beat_timestamp = timeit.default_timer()  # on block_time's clock
         self.beat_period = 2
         self._phase_oscillator = phase_oscillator_enabled(self._config)
         self._last_phase: float | None = None
@@ -2375,7 +2375,7 @@ class AudioAnalysisSource(AudioInputSource):
         self.beat_min_amplitude = 0.5
         self.beat_power_history_len = int(self._config.sample_rate * 0.2)
 
-        self.beat_prev_time = time.time()
+        self.beat_prev_time = timeit.default_timer()  # on block_time's clock
         self.beat_power_history = deque(maxlen=self.beat_power_history_len)
 
     def _index_melbanks(self) -> None:
@@ -2768,7 +2768,7 @@ class AudioAnalysisSource(AudioInputSource):
         implementation in systematic_leds
         """
 
-        time_now = time.time()
+        time_now = self.block_time()
         self.melbanks.want(0)
         melbank = self.melbanks.melbanks[0][: self.beat_max_mel_index]
         beat_power = np.sum(melbank)
@@ -2916,10 +2916,10 @@ class AudioAnalysisSource(AudioInputSource):
             self.beat_counter = (self.beat_counter + 1) % 4
             self.beat_period = self._tempo.get_period_s()
             # print("beat at:", self._tempo.get_delay_s())
-            self.beat_timestamp = time.time()
+            self.beat_timestamp = self.block_time()
             oscillator = self.beat_counter
         else:
-            time_since_beat = time.time() - self.beat_timestamp
+            time_since_beat = self.block_time() - self.beat_timestamp
             oscillator = (
                 1 - (self.beat_period - time_since_beat) / self.beat_period
             ) + self.beat_counter
@@ -2969,13 +2969,14 @@ class AudioAnalysisSource(AudioInputSource):
             step = (position - shown + 2.0) % 4.0 - 2.0
             if -self._PHASE_HOLD < step < 0.0:
                 # The counting fallback goes on from the held value, now.
-                self.beat_timestamp = time.time() - (shown % 1.0) * self.beat_period
+                since_beat = (shown % 1.0) * self.beat_period
+                self.beat_timestamp = self.block_time() - since_beat
                 return shown
         self._phase_shown = position
         self.beat_counter = self._phase_count
         # Where the counting fallback starts from if the phase drops out.
         self.beat_period = self._tempo.get_period_s()
-        self.beat_timestamp = time.time() - phase * self.beat_period
+        self.beat_timestamp = self.block_time() - phase * self.beat_period
         return position
 
     def beat_oscillator(self):
