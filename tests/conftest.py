@@ -25,6 +25,7 @@ from tests.test_definitions.all_effects import get_ledfx_effects
 from tests.test_definitions.audio_configs import get_ledfx_audio_configs
 from tests.test_utilities import (
     audio_input_guard,
+    bind_once,
     fake_sounddevice,
     loopback_guard,
 )
@@ -50,6 +51,8 @@ audio_input_guard.install()
 
 # A call off the event loop fails the test, where users get a log line.
 raise_off_the_loop()
+
+bind_once.install()
 
 # The live LedFx child process, and where its stdout and stderr go
 ledfx: subprocess.Popen[bytes] | None = None

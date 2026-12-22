@@ -12,6 +12,9 @@ import pytest
 from ledfx.effects import melbank as melbank_module
 from ledfx.effects.melbank import FFT_SIZE, MEL_MAX_FREQS, Melbank, fill_empty_bands
 
+# aubio warns of band edges that it can't use.
+pytestmark = pytest.mark.filterwarnings("error:AUBIO WARNING")
+
 HOP = 500  # MIC_RATE // the default 60 Hz audio frame rate
 COEFFS_TYPES = (
     "matt_mel",
