@@ -39,8 +39,8 @@ _USUAL_REFRESH_RATE = 60
 # An effect that fails forgets everything and starts again, at most this often.
 # In between the light is dark, and not a flicker of new starts.
 _START_AFRESH_AFTER_S = 10.0
-# A version that has drawn this long works. If a frame fails after that, it is not
-# given up for the one before.
+# A version that has drawn this long works. If a frame fails after that, it starts
+# afresh, and only if that fails too is it given up for the one before.
 _WORKS_AFTER_S = 10.0
 
 _NO_SPECTRUM: Floats = np.zeros(0, np.float32)
@@ -214,10 +214,14 @@ class BuiltEffect(AudioReactiveEffect):
 
     def _ways_to_go_on(self) -> Iterator[tuple[Version, Memory]]:
         """As it is; else with the version before, for good; else from the
-        beginning, which a light that is dark tries again now and then."""
+        beginning, which a light that is dark tries again now and then. A version
+        that has worked for a while starts afresh first."""
         if not self._dark:
             yield self._running, self._memory
             if self._before is not None:
+                if self._has_worked_for_a_while():
+                    self._works_since = None
+                    yield self._running, Memory()
                 (before, self._pace), self._before = self._before, None
                 yield before, self._memory
                 self._running = before
@@ -229,8 +233,12 @@ class BuiltEffect(AudioReactiveEffect):
         self._dark = False
         if self._works_since is None:
             self._works_since = self.now
-        elif self.now - self._works_since >= _WORKS_AFTER_S:
-            self._before = None
+
+    def _has_worked_for_a_while(self) -> bool:
+        return (
+            self._works_since is not None
+            and self.now - self._works_since >= _WORKS_AFTER_S
+        )
 
     def _note_failure(self, error: Exception) -> None:
         node_id = error.node_id if isinstance(error, NodeFailed) else None

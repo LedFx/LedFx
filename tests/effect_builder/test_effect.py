@@ -385,6 +385,39 @@ def test_a_version_that_has_worked_for_a_while_is_not_given_up(
     assert not effect.is_dark
 
 
+def test_a_version_that_breaks_late_gives_way_to_the_one_before(
+    core: MagicMock, strip: Virtual, clock: _Clock, fail_next: list[Exception]
+) -> None:
+    """When it can't start afresh either."""
+    old, new = _light(core, 0.5), _square(core)
+    effect = _run(core, strip, old)
+    _frame(strip, clock)
+    effect.show(new)
+    for _ in range(110):
+        _frame(strip, clock, 0.1)
+    fail_next.extend(ZeroDivisionError() for _ in range(9))
+    assert _frame(strip, clock)[0, 0] == 127.5
+    assert effect.running is old
+    assert not effect.is_dark
+    assert _frame(strip, clock)[0, 0] == 127.5
+
+
+def test_a_version_that_fails_again_soon_after_its_fresh_start_is_given_up(
+    core: MagicMock, strip: Virtual, clock: _Clock, fail_next: list[Exception]
+) -> None:
+    old, new = _light(core, 0.5), _square(core)
+    effect = _run(core, strip, old)
+    _frame(strip, clock)
+    effect.show(new)
+    for _ in range(110):
+        _frame(strip, clock, 0.1)
+    fail_next.append(ZeroDivisionError())
+    assert _frame(strip, clock)[0, 0] == 255
+    fail_next.append(ZeroDivisionError())
+    assert _frame(strip, clock)[0, 0] == 127.5
+    assert effect.running is old
+
+
 def test_a_dark_light_does_not_go_back_to_the_version_that_failed(
     core: MagicMock, strip: Virtual, clock: _Clock, fail_next: list[Exception]
 ) -> None:
