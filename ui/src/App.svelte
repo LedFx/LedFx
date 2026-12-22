@@ -14,6 +14,7 @@
 	import DevicePage from './pages/device-page.svelte';
 	import ScenesPage from './pages/scenes-page.svelte';
 	import DevicesPage from './pages/devices-page.svelte';
+	import ExplorePage from './pages/explore-page.svelte';
 	import AddIntegrationPage from './pages/add-integration-page.svelte';
 	import AddSoundServerPage from './pages/add-sound-server-page.svelte';
 	import NowPlayingPage from './pages/now-playing-page.svelte';
@@ -50,6 +51,7 @@
 		devices: DevicesPage,
 		device: DevicePage,
 		'add-device': AddDevicePage,
+		explore: ExplorePage,
 		settings: SettingsPage,
 		log: LogPage,
 		about: AboutPage,

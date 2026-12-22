@@ -30,6 +30,7 @@ LedFx's repository, so that both change together.
 | **Devices** | Hardware: type, address, online, which lights use it. Add and remove | devices |
 | **Scenes** | Saved looks, playlists of them, and colour pads | scenes, playlists, venues |
 | **Audio** | Input device, level, frequency range, and what LedFx hears | audio, melbanks |
+| **Explore** | Everything LedFx can do, by what people want, each with the way there | — |
 | **Settings** | LedFx's own settings and integrations | core, integrations |
 
 "Light" is the word for a virtual. A section enters the navigation when it works: there are no empty pages.
@@ -37,6 +38,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
 
 ### Main flows
 
+- **Find out what there is:** *Explore* lists each feature with a sentence on what you get, *You use this* when LedFx has one, and *Needs a light first* while there is none. The list is `src/lib/features.ts`; the integrations are LedFx's, with its summaries. A test fails for a page that neither the menu (`src/lib/sections.ts`) nor Explore reaches.
 - **Set an effect:** Lights → a light → choose an effect by its picture (search, or filter by category). It starts at once, with the settings this light
   last used for that effect. The settings appear beside the preview and apply as they change.
 - **Add a device:** Devices → Add. *Search* comes first, and nothing searches until it is pressed: it looks for every type that needs nothing typed (WLED and LIFX on the network, a Launchpad on LedFx's computer) and shows each as a row with its type and *Add* while the others still run. A type whose search fails is named in one line. A type whose search takes something, such as OpenRGB's server address, has its own search on its page. Which types can be searched for, what a search takes (`search_schema`) and which settings are offered beside a result (`ask_when_adding`) are in LedFx's schemas, so a new searchable type needs no change here. Below that,

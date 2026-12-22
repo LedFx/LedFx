@@ -1,12 +1,7 @@
 <script lang="ts">
-	import AudioLinesIcon from '@lucide/svelte/icons/audio-lines';
-	import CpuIcon from '@lucide/svelte/icons/cpu';
-	import LightbulbIcon from '@lucide/svelte/icons/lightbulb';
 	import MoonIcon from '@lucide/svelte/icons/moon';
 	import PauseIcon from '@lucide/svelte/icons/pause';
 	import PlayIcon from '@lucide/svelte/icons/play';
-	import SettingsIcon from '@lucide/svelte/icons/settings';
-	import SparklesIcon from '@lucide/svelte/icons/sparkles';
 	import SunIcon from '@lucide/svelte/icons/sun';
 	import { mode, toggleMode } from 'mode-watcher';
 	import type { Snippet } from 'svelte';
@@ -14,6 +9,7 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href, router } from '$lib/router.svelte';
+	import { SECTIONS } from '$lib/sections';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { preferences } from '$lib/state/preferences.svelte';
 
@@ -23,39 +19,6 @@
 
 	let { children }: { children: Snippet } = $props();
 	const ledfx = useLedFx();
-
-	const sections = [
-		{
-			name: m.page_lights(),
-			route: { name: 'lights' },
-			icon: LightbulbIcon,
-			covers: ['lights', 'light', 'light-settings', 'light-layout', 'colors']
-		},
-		{
-			name: m.page_scenes(),
-			route: { name: 'scenes' },
-			icon: SparklesIcon,
-			covers: ['scenes', 'playlist', 'venues', 'venue']
-		},
-		{
-			name: m.page_audio(),
-			route: { name: 'audio' },
-			icon: AudioLinesIcon,
-			covers: ['audio', 'now-playing', 'sound-server', 'add-sound-server']
-		},
-		{
-			name: m.page_devices(),
-			route: { name: 'devices' },
-			icon: CpuIcon,
-			covers: ['devices', 'device', 'add-device']
-		},
-		{
-			name: m.page_settings(),
-			route: { name: 'settings' },
-			icon: SettingsIcon,
-			covers: ['settings', 'integration', 'add-integration', 'log', 'about']
-		}
-	] as const;
 
 	// By what they are, not by what they say: a press must not take the focus away.
 	const tools = $derived([
@@ -94,14 +57,14 @@
 			aria-label={m.app_shell_main_navigation()}
 			class="fixed inset-x-0 bottom-0 z-20 flex justify-around border-t bg-card pb-[env(safe-area-inset-bottom)] md:static md:mt-2 md:flex-col md:justify-start md:gap-1 md:border-t-0 md:pb-0"
 		>
-			{#each sections as { name, route, icon: Icon, covers } (name)}
+			{#each SECTIONS as { name, route, icon: Icon, covers } (route.name)}
 				<a
 					href={href(route)}
 					aria-current={isCurrent(covers) ? 'page' : undefined}
 					class="flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground aria-[current]:text-foreground md:min-h-9 md:flex-none md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm md:hover:bg-accent/60 md:aria-[current]:bg-accent [&[aria-current]_svg]:text-primary-strong"
 				>
 					<Icon class="size-5 md:size-4" aria-hidden="true" />
-					{name}
+					{name()}
 				</a>
 			{/each}
 		</nav>

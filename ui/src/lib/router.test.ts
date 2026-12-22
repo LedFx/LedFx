@@ -9,6 +9,7 @@ test.each<Route>([
 	{ name: 'venues' },
 	{ name: 'venue', id: 'ven_1' as VenueId },
 	{ name: 'audio' },
+	{ name: 'explore' },
 	{ name: 'settings' },
 	{ name: 'log' },
 	{ name: 'devices' },

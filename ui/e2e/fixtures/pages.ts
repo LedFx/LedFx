@@ -40,6 +40,7 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 		'add-integration',
 		'add-integration/mqtt',
 		'add-integration/qlc',
+		'explore',
 		'settings',
 		'log',
 		'about',
