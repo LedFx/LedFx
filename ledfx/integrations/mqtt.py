@@ -2,7 +2,6 @@ import asyncio
 import logging
 import os
 import ssl
-import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated
@@ -31,6 +30,7 @@ from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
     call_on_loop,
+    on_a_daemon_thread,
     start_on_loop,
 )
 from ledfx.trouble import TroubleCode
@@ -51,6 +51,18 @@ _CERTIFICATE_NOT_YET_VALID = 9
 _CERTIFICATE_SIGNED_BY_ITSELF = 18
 _CERTIFICATE_NOT_TRUSTED = (2, 19, 20, 21, 24, 27)
 _CERTIFICATE_FOR_ANOTHER_ADDRESS = (62, 64)
+
+
+# Seconds that a TLS handshake waits for each answer: what paho gives a connection
+# to open. It gives a handshake its keep-alive, a minute, for which a stop waits.
+HANDSHAKE_TIMEOUT = 5.0
+
+
+class _BrokerSocket(ssl.SSLSocket):
+    @override
+    def do_handshake(self, block: bool = False) -> None:
+        self.settimeout(HANDSHAKE_TIMEOUT)
+        super().do_handshake(block)  # paho makes it non-blocking afterwards
 
 
 # How a handshake fails. A broker without TLS may just reset the connection.
@@ -305,6 +317,7 @@ class MqttClient:
         if username:
             client.username_pw_set(username, password=password)
         if context is not None:
+            context.sslsocket_class = _BrokerSocket
             client.tls_set_context(context)
         started = StartedClient(
             client,
@@ -486,42 +499,15 @@ def _keep_tls_failure(client: mqtt.Client, started: StartedClient) -> None:
 
 
 async def _stop_on_a_thread_of_its_own(client: mqtt.Client) -> None:
-    """Loop only: run _disconnect_and_stop on a daemon thread, and wait for
-    it to finish.
+    """Loop only: run _disconnect_and_stop, and wait for it to finish.
 
     Not in the executor: LedFx's exit waits for the executor's work, and a
     client still inside a connection attempt (a DNS lookup, an unreachable
-    broker) would hold the exit up for as long as that attempt takes. A
-    daemon thread ends with the process. The thread hands its end back
-    through call_on_loop."""
-    loop = asyncio.get_running_loop()
-    stopped: asyncio.Future[None] = loop.create_future()
-    threading.Thread(
-        target=_stop_then_report,
-        args=(client, loop, stopped),
-        name="mqtt-stop",
-        daemon=True,
-    ).start()
-    await stopped
-
-
-def _stop_then_report(
-    client: mqtt.Client,
-    loop: asyncio.AbstractEventLoop,
-    stopped: asyncio.Future[None],
-) -> None:
-    """The mqtt-stop thread: disconnect and stop client, then mark stopped
-    done on the loop, whether or not the stop raised."""
+    broker) would hold the exit up for as long as that attempt takes."""
     try:
-        _disconnect_and_stop(client)
-    finally:
-        call_on_loop(loop, _mark_done, stopped)
-
-
-def _mark_done(stopped: asyncio.Future[None]) -> None:
-    """Loop only. The waiter may have been cancelled since."""
-    if not stopped.done():
-        stopped.set_result(None)
+        await on_a_daemon_thread(lambda: _disconnect_and_stop(client), "mqtt-stop")
+    except Exception:  # it counts as stopped all the same
+        _LOGGER.exception("The MQTT client did not stop cleanly")
 
 
 def _disconnect_and_stop(client: mqtt.Client) -> None:

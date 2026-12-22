@@ -238,6 +238,27 @@ async def test_a_broker_without_tls_ends_the_connection(
 
 
 @both_kinds
+async def test_a_server_that_never_answers_holds_nothing_up(
+    kind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def say_nothing(
+        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        await reader.read()  # until the client gives up
+        writer.close()
+
+    monkeypatch.setattr(mqtt_module, "HANDSHAKE_TIMEOUT", 0.3)
+    server = await asyncio.start_server(say_nothing, "127.0.0.1", 0)
+    integration = _integration(kind, server.sockets[0].getsockname()[1])
+    await integration.activate()
+    await _until(lambda: integration.trouble is not None)
+    assert integration.trouble is not None
+    assert integration.trouble.reason == "No answer from 127.0.0.1"
+    await asyncio.wait_for(integration.deactivate_and_wait(), 2)
+    server.close()
+
+
+@both_kinds
 async def test_a_certificate_from_an_authority_this_computer_does_not_trust(
     kind: str, tmp_path: Path
 ) -> None:
