@@ -1,6 +1,9 @@
 .github
 .vscode
 
+# The web page comes built, in ledfx/web
+ui
+
 
 # Temporary and binary files
 *~

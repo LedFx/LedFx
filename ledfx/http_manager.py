@@ -7,10 +7,10 @@ from pathlib import Path
 
 from aiohttp import web, web_app
 
-import ledfx_frontend
 from ledfx.api import RestApi
 from ledfx.api.origin_policy import origin_middleware
 from ledfx.api.v2 import mount_v2
+from ledfx.web_pages import add_web_pages
 
 try:
     base_path = sys._MEIPASS
@@ -65,60 +65,7 @@ class HttpServer:
 
     def register_routes(self):
         self.api.register_routes(self.app)
-        self.app.router.add_static(
-            "/favicon",
-            path=ledfx_frontend.where() + "/favicon",
-            name="favicon",
-        )
-        self.app.router.add_route("get", "/manifest.json", self.manifest)
-        self.app.router.add_route("get", "/frontend_config.json", self.frontend_config)
-        self.app.router.add_route("get", "/serviceWorker.js", self.service_worker)
-        self.app.router.add_route("get", "/service-worker.js", self.service_worker_b)
-        self.app.router.add_route("get", "/callback/", self.index)
-        self.app.router.add_route("get", "/", self.index)
-
-        self.app.router.add_static(
-            "/static",
-            path=ledfx_frontend.where() + "/static",
-            name="static",
-        )
-        self.app.router.add_static(
-            "/modules",
-            path=ledfx_frontend.where() + "/modules",
-            name="modules",
-        )
-        self.app.router.add_static(
-            "/fonts",
-            path=ledfx_frontend.where() + "/fonts",
-            name="fonts",
-        )
-        self.app.router.add_route("get", "/fonts.css", self.fonts_css)
-
-    async def fonts_css(self, response):
-        return web.FileResponse(path=ledfx_frontend.where() + "/fonts.css", status=200)
-
-    async def index(self, response):
-        return web.FileResponse(path=ledfx_frontend.where() + "/index.html", status=200)
-
-    async def frontend_config(self, response):
-        return web.FileResponse(
-            path=ledfx_frontend.where() + "/frontend_config.json", status=200
-        )
-
-    async def manifest(self, response):
-        return web.FileResponse(
-            path=ledfx_frontend.where() + "/manifest.json", status=200
-        )
-
-    async def service_worker(self, response):
-        return web.FileResponse(
-            path=ledfx_frontend.where() + "/serviceWorker.js", status=200
-        )
-
-    async def service_worker_b(self, response):
-        return web.FileResponse(
-            path=ledfx_frontend.where() + "/service-worker.js", status=200
-        )
+        add_web_pages(self.app)
 
     async def start(self, ssl_certs=None):
         # v2 binds its routes here, not in __init__: the plugin registries

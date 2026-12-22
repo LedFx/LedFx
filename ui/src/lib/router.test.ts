@@ -28,6 +28,18 @@ test.each(['', '#', '#/'])('"%s" is the start page', (hash) => {
 	expect(parseRoute(hash)).toEqual({ name: 'lights' });
 });
 
+test.each<[string, Route]>([
+	['#/Home', { name: 'lights' }],
+	['#/Devices', { name: 'lights' }],
+	['#/device/wled-shelf', { name: 'lights' }],
+	['#/Scenes', { name: 'scenes' }],
+	['#/Playlists', { name: 'scenes' }],
+	['#/Integrations', { name: 'settings' }],
+	['#/Settings', { name: 'settings' }]
+])('%s, a link of the classic page, leads to $name', (hash, route) => {
+	expect(parseRoute(hash)).toEqual(route);
+});
+
 test.each([
 	'#/lights',
 	'#/lights/',

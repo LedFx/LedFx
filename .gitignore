@@ -42,6 +42,9 @@ htmlcov/*
 junit.xml
 coverage.xml
 
+# The web page, which "npm run build" in ui/ makes
+ledfx/web/
+
 # Build and docs folder/files
 build/*
 dist/*

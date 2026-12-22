@@ -1,5 +1,6 @@
 // Routes live after the "#", because LedFx serves the UI at / only.
 import type { DeviceId, IntegrationId, PlaylistId, VenueId, VirtualId } from '$lib/api/types';
+import { classicAddress } from '$lib/classic';
 import { hasUnsaved } from '$lib/state/unsaved';
 
 export type Route =
@@ -56,6 +57,17 @@ const ROUTES: { name: Address['name']; section: string; param?: 'id' | 'type' }[
 	{ name: 'add-device', section: 'add-device', param: 'type' }
 ];
 
+/** Where links to the classic page lead here, by its section. They go with that page, in 3.0.0. */
+const CLASSIC_SECTIONS: Record<string, Address> = {
+	Home: { name: 'lights' },
+	Devices: { name: 'lights' },
+	device: { name: 'lights' },
+	Scenes: { name: 'scenes' },
+	Playlists: { name: 'scenes' },
+	Integrations: { name: 'settings' },
+	Settings: { name: 'settings' }
+};
+
 export function parseRoute(hash: string): Route {
 	try {
 		const [section = '', value, ...rest] = hash
@@ -66,6 +78,7 @@ export function parseRoute(hash: string): Route {
 		if (route && value !== '' && rest.length === 0) {
 			return { name: route.name, ...(route.param && { [route.param]: value }) } as Route;
 		}
+		if (Object.hasOwn(CLASSIC_SECTIONS, section)) return CLASSIC_SECTIONS[section]!;
 	} catch {
 		// Not percent-encoded text: no link of ours.
 	}
@@ -103,7 +116,8 @@ class Router {
 		history.replaceState({ place: this.#place }, '');
 		window.addEventListener('popstate', () => this.#arrive());
 		window.addEventListener('beforeunload', (event) => {
-			if (hasUnsaved()) event.preventDefault();
+			// Not again when somebody has said "leave" and goes to the classic page.
+			if (hasUnsaved() && !this.#allowed) event.preventDefault();
 		});
 	}
 
@@ -137,6 +151,11 @@ class Router {
 			this.leaving = step;
 			history.go(-step);
 		} else {
+			const classic = classicAddress(location.hash);
+			if (classic) {
+				location.replace(classic);
+				return;
+			}
 			this.#place = place;
 			this.#show();
 		}

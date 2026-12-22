@@ -1,5 +1,8 @@
 import { mount } from 'svelte';
 import App from './App.svelte';
 import './app.css';
+import { classicAddress } from '$lib/classic';
 
-export default mount(App, { target: document.getElementById('app')! });
+const classic = classicAddress(location.hash);
+if (classic) location.replace(classic);
+else mount(App, { target: document.getElementById('app')! });

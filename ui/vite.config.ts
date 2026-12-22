@@ -7,28 +7,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 
-/**
- * LedFx's bundling tool (tools/update_frontend.py) reads asset-manifest.json to check that a build
- * is complete.
- */
-function assetManifest(): Plugin {
-	return {
-		name: 'ledfx-asset-manifest',
-		generateBundle(_, bundle) {
-			const files = Object.fromEntries(
-				Object.keys(bundle)
-					.filter((name) => name !== 'index.html')
-					.map((name) => [name, `/${name}`])
-			);
-			this.emitFile({
-				type: 'asset',
-				fileName: 'asset-manifest.json',
-				source: JSON.stringify({ files }, null, 2)
-			});
-		}
-	};
-}
-
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 /** Vite lists the packages whose code is in the scripts. These come in another way. */
@@ -82,7 +60,6 @@ export default defineConfig(({ mode }) => ({
 		// From here, whichever folder Vite starts in.
 		paraglideVitePlugin({ project: here('./project.inlang') }),
 		svelte(),
-		assetManifest(),
 		otherLicenses(),
 		noSearches()
 	],
@@ -92,8 +69,8 @@ export default defineConfig(({ mode }) => ({
 		conditions: mode === 'test' ? ['browser'] : undefined
 	},
 	build: {
-		// LedFx serves the package ledfx_frontend, and of it only fixed paths: /static is for us.
-		outDir: 'dist/ledfx_frontend',
+		// LedFx serves the page from there, and of it only fixed paths: /static is for us.
+		outDir: '../ledfx/web',
 		assetsDir: 'static',
 		// What the licences of the packages in it ask for. The about page links to it.
 		license: { fileName: LICENSES },

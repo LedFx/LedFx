@@ -143,6 +143,7 @@
 	"broker_search_title": "Find the broker",
 	"broker_search_use": "Use",
 	"broker_search_use_name": "Use {name}",
+	"classic_link_about": "Is something missing here? The page before this one stays until LedFx 3.0.0: {#link}Classic page{/link}",
 	"color_control_any": "Any colour",
 	"color_control_saved": "{label}: saved colours",
 	"colors_page_about": "Colours and gradients that you can use by name.",

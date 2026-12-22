@@ -183,7 +183,7 @@ def parse_args():
         "--ci-smoke-test",
         dest="ci_smoke_test",
         action="store_true",
-        help="Launch LedFx and then exit after 5 seconds to sanity check the install",
+        help="Launch LedFx, check that it serves both of its web pages, and exit after 5 seconds",
     )
 
     parser.add_argument(

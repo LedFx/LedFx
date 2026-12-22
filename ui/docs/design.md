@@ -200,13 +200,16 @@ Generated, never written by hand. API v2 comes from the spec beside this folder;
 
 ## 9. How it ships
 
-**The build drops into LedFx as it is.** LedFx serves fixed paths only, so `dist/ledfx_frontend/` has `index.html`, `static/`, `favicon/`, `fonts/`,
-`modules/`, `fonts.css`, `manifest.json`, `frontend_config.json`, `asset-manifest.json` and both service worker files, and routing uses the
+**LedFx serves the build at `/`.** `npm run build` writes `ledfx/web/`, which is not committed: CI builds it once, for the wheel, the frozen builds and Docker. LedFx serves
+fixed paths only, so it has `index.html`, `static/`, `favicon/`, `manifest.json`, `frontend_config.json` and both service worker files, and routing uses the
 part after `#`. The two service workers only remove themselves and their caches: browsers that used the UI before this one have one that would go
-on serving it. The end-to-end tests run LedFx with this folder in place of its own.
+on serving it.
 
-**The source lives in LedFx, in `ui/`.** An API change and its UI change are then one pull request. LedFx's CI runs the checks of this folder (the job "Web UI"). Two repositories need a UI release, a
-bundling PR and a backend PR, in that order. Until this is the UI that LedFx serves, `ledfx_frontend/` stays as it is and `tools/update_frontend.py` keeps vendoring it.
+**The classic page stays until LedFx 3.0.0**, at `/classic/`, from `ledfx_frontend/`. Its scripts, styles, fonts and icons keep their addresses at the root (`ledfx/web_pages.py`).
+Its old links lead here (`router.svelte.ts`), or to `classic/` for what only it has (`classic.ts`). A Spotify login begins and ends there.
+
+**The source lives in LedFx, in `ui/`.** An API change and its UI change are then one pull request, and LedFx's CI runs the checks of this folder (the job "Web UI"). Two repositories need a UI release, a
+bundling PR and a backend PR, in that order.
 
 ## 10. Quality
 
