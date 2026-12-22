@@ -7,6 +7,10 @@ from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.utils.few_leds import Align, bars_on, covered, has_few_leds
 
+# Bars with fewer LEDs than this show their loudest tone. The average of all the
+# tones they hear is hardly ever loud enough to see on one or two LEDs.
+LOUDEST_BELOW_LEDS = 3
+
 
 class EQAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Equalizer"
@@ -30,24 +34,36 @@ class EQAudioEffect(AudioReactiveEffect, GradientEffect):
         self.r = np.zeros(pixel_count)
 
     def audio_data_updated(self, data):
+        size = self.pixel_count
+        if self._shows_loudest():
+            # So few points would miss most of the sound.
+            size = max(size, self._input_mel_length)
         # Grab the filtered melbank
-        self.r = self.melbank(filtered=True, size=self.pixel_count)
+        self.r = self.melbank(filtered=True, size=size)
         np.clip(self.r, 0, 1, out=self.r)
+
+    def _shows_loudest(self):
+        return self.pixel_count < self.config.gradient_repeat * LOUDEST_BELOW_LEDS
 
     def render(self):
         gradient_repeat = min(self.config.gradient_repeat, self.pixel_count)
         if has_few_leds(self.pixel_count, gradient_repeat):
+            heard = bars_on(len(self.r), gradient_repeat)
+            if self._shows_loudest():
+                levels = np.maximum.reduceat(self.r, heard.first)
+            else:
+                sums = np.add.reduceat(self.r, heard.first)
+                levels = sums / heard.width[heard.first]
             bars = bars_on(self.pixel_count, gradient_repeat)
-            means = np.add.reduceat(self.r, bars.first) / bars.width[bars.first]
-            self.pixels = self.apply_gradient(covered(means, bars, self.config.align))
+            self.pixels = self.apply_gradient(covered(levels, bars, self.config.align))
             return
 
-        r_split = np.array_split(self.r, gradient_repeat)
+        heard = np.array_split(self.r, gradient_repeat)
+        r_split = np.array_split(np.zeros(self.pixel_count), gradient_repeat)
         for i in range(gradient_repeat):
             band_width = len(r_split[i])
             # length (volume) of band
-            volume = int(r_split[i].mean() * band_width)
-            r_split[i][:] = 0
+            volume = int(heard[i].mean() * band_width)
             if volume:
                 r_split[i][:volume] = 1
             if self.config.align == "center":

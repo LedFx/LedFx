@@ -30,11 +30,10 @@ def _all_at(level: float) -> Melbank:
     return np.full(MELBANK_BANDS, level, dtype=np.float64)
 
 
-def _drawer(
+def _started(
     effect_type: type[BarEffect], pixels: int, **settings: object
-) -> Callable[[Melbank], NDArray[np.float64]]:
-    """What a white effect draws on so many LEDs for a melbank: how bright each
-    LED is, from 0 to 1."""
+) -> tuple[BarEffect, Callable[[Melbank], None]]:
+    """A white effect on so many LEDs, and what lets it hear a melbank."""
     config = effect_type.config_model().model_validate(
         {"gradient": "#ffffff", **settings}
     )
@@ -47,14 +46,31 @@ def _drawer(
         _selected_melbank=0, _melbank_min_idx=0, _melbank_max_idx=MELBANK_BANDS
     )
 
-    def draw(melbank: Melbank) -> NDArray[np.float64]:
+    def hear(melbank: Melbank) -> None:
         melbanks.melbanks_filtered = [melbank.copy()]
         effect.melbank.cache_clear()  # as for each new block of sound
         effect.audio_data_updated(None)
-        effect.render()
-        picture = effect.pixels
-        assert picture is not None and picture.shape == (pixels, 3)
-        return picture[:, 0] / 255
+
+    return effect, hear
+
+
+def _picture(effect: BarEffect, pixels: int) -> NDArray[np.float64]:
+    """What effect draws now: how bright each LED is, from 0 to 1."""
+    effect.render()
+    picture = effect.pixels
+    assert picture is not None and picture.shape == (pixels, 3)
+    return picture[:, 0] / 255
+
+
+def _drawer(
+    effect_type: type[BarEffect], pixels: int, **settings: object
+) -> Callable[[Melbank], NDArray[np.float64]]:
+    """What the effect draws for a melbank."""
+    effect, hear = _started(effect_type, pixels, **settings)
+
+    def draw(melbank: Melbank) -> NDArray[np.float64]:
+        hear(melbank)
+        return _picture(effect, pixels)
 
     return draw
 
@@ -81,7 +97,47 @@ def test_one_led_is_as_bright_as_the_sound_is_loud(
     assert draw(_all_at(0.4)) == pytest.approx([0.4])
 
 
-@pytest.mark.parametrize("effect_type", [BandsAudioEffect, BandsMatrixAudioEffect])
+@pytest.mark.parametrize("pixels", [1, 2, 3, 11])
+@pytest.mark.parametrize("effect_type", EFFECTS)
+def test_a_small_light_shows_every_tone(
+    effect_type: type[BarEffect], pixels: int
+) -> None:
+    draw = _drawer(effect_type, pixels)
+
+    for tone in range(MELBANK_BANDS):
+        melbank = _all_at(0)
+        melbank[tone] = 0.8
+        assert draw(melbank).max() >= 0.8, f"dark for tone {tone}"
+
+
+def test_an_equalizer_with_three_leds_a_bar_shows_the_average() -> None:
+    draw = _drawer(EQAudioEffect, 3, gradient_repeat=1)
+    melbank = _all_at(0)
+    melbank[0] = 0.6  # one of the three points that it hears
+
+    assert draw(melbank) == pytest.approx([0.6, 0, 0])
+
+
+@pytest.mark.parametrize(
+    ("effect_type", "count"),
+    [
+        (BandsAudioEffect, "band_count"),
+        (BandsMatrixAudioEffect, "band_count"),
+        (EQAudioEffect, "gradient_repeat"),
+    ],
+)
+def test_fewer_bars_can_come_before_the_next_sound(
+    effect_type: type[BarEffect], count: str
+) -> None:
+    effect, hear = _started(effect_type, 11, **{count: 6})
+    hear(_all_at(1))
+
+    effect.update_config({count: 1})
+
+    np.testing.assert_allclose(_picture(effect, 11), 1)
+
+
+@pytest.mark.parametrize("effect_type", EFFECTS)
 def test_each_of_three_lamps_hears_its_whole_third_of_the_sound(
     effect_type: type[BarEffect],
 ) -> None:
