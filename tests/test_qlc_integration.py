@@ -7,7 +7,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiohttp import WSServerHandshakeError, web
-from aiohttp.test_utils import unused_port
 from pydantic import JsonValue
 
 from ledfx.devices.output_supervisor import OutputNotReady
@@ -16,6 +15,7 @@ from ledfx.integrations import Status
 from ledfx.integrations.qlc import QLC, QLCWebsocketClient
 from ledfx.trouble import TroubleCode
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.recorded_troubles import RecordedTroubles
 from tests.test_utilities.stand_in_qlc import ConsoleAnswer, StandInQlc
 
@@ -451,7 +451,7 @@ async def test_it_connects_again_after_qlc_was_restarted(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     monkeypatch.setattr("ledfx.integrations.qlc.RETRY_AFTER", 0.02)
-    port = unused_port()
+    port = port_of_its_own()
     integration = qlc_integration(port)
     async with StandInQlc(port=port):
         await integration.activate()
@@ -540,7 +540,7 @@ async def test_it_looks_up_the_address_again_after_a_loss(
     troubles: RecordedTroubles, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("ledfx.integrations.qlc.RETRY_AFTER", 0.02)
-    port = unused_port()
+    port = port_of_its_own()
     look_up = AsyncMock(return_value=IPv4Address("127.0.0.1"))
     monkeypatch.setattr("ledfx.integrations.qlc.look_up", look_up)
     integration = qlc_integration(port)
@@ -563,7 +563,7 @@ async def test_it_finds_a_qlc_that_has_another_address_now(
 ) -> None:
     monkeypatch.setattr("ledfx.integrations.qlc.RETRY_AFTER", 0.01)
     async with StandInQlc() as qlc:
-        old, new = f"127.0.0.1:{unused_port()}", f"127.0.0.1:{qlc.port}"
+        old, new = f"127.0.0.1:{port_of_its_own()}", f"127.0.0.1:{qlc.port}"
         client = QLCWebsocketClient(old, AsyncMock(return_value=new), MagicMock())
         async with asyncio.timeout(5):
             assert await client.connect()

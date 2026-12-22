@@ -18,6 +18,7 @@ from ledfx.integrations.dmx_input import (
 )
 from ledfx.trouble import TroubleCode
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.ports import port_of_its_own
 
 ARTPOLL = b"Art-Net\x00\x00\x20\x00\x0e\x00\x00"
 
@@ -27,19 +28,16 @@ def artdmx(universe: int, dmx: bytes) -> bytes:
     return head + universe.to_bytes(2, "little") + len(dmx).to_bytes(2, "big") + dmx
 
 
-def free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
 @pytest.fixture
 async def core() -> AsyncIterator[MagicMock]:
     core = fake_ledfx()
     core.loop = asyncio.get_running_loop()
     core.config.integrations.append(
         IntegrationEntry(
-            id="dmx", type="dmx_input", active=True, config=settings(free_port())
+            id="dmx",
+            type="dmx_input",
+            active=True,
+            config=settings(port_of_its_own()),
         )
     )
     core.integrations = IntegrationManager(core)
