@@ -7,9 +7,14 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from ledfx.api.config import ConfigEndpoint
-from ledfx.audio_inputs import input_id
+from ledfx.audio_inputs import AudioInput, input_id
 from ledfx.configuration.models import AudioConfig
-from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
+from ledfx.effects.audio import (
+    AudioAnalysisSource,
+    AudioInputSource,
+    PortAudioDevice,
+    PortAudioDevices,
+)
 from ledfx.errors import Invalid
 from ledfx.events import BaseConfigUpdateEvent
 from tests.test_audio_config_change_stream import a_core
@@ -281,3 +286,112 @@ def test_an_input_by_its_id(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(Invalid) as refused:
         service.input_by_id("inp_0000000000", loc=("body", "audio"))
     assert refused.value.loc == ("body", "audio")
+
+
+def test_the_input_found_by_its_id_is_stored_as_it_was_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The list changed between finding the input and storing the choice: its
+    index now names another input."""
+    list_devices(monkeypatch, {0: LINE})
+    core = core_with({})
+    host_api, name = MIC.split(": ", 1)
+    mic = AudioInput(id=input_id(MIC), host_api=host_api, name=name, index=0)
+    core.settings.update({"audio": {"audio_device": 0}}, audio_input=mic)
+    assert core.config.audio.audio_device_name == MIC
+    assert core.config.audio.audio_device_id == input_id(MIC)
+
+
+class _ReplacedAfterTheFirstRead:
+    """A device list that a refresh off the loop replaces right after it is
+    read once."""
+
+    def __init__(self, first: PortAudioDevices, then: PortAudioDevices) -> None:
+        self._lists = [first, then]
+
+    def __get__(self, instance: object, owner: type) -> PortAudioDevices:
+        return self._lists.pop(0) if len(self._lists) > 1 else self._lists[0]
+
+
+def test_the_inputs_come_from_one_device_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A device's hostapi is an index into the list it came with."""
+    mic: PortAudioDevice = {
+        "name": "Mic",
+        "hostapi": 1,
+        "max_input_channels": 2,
+        "default_samplerate": 48000.0,
+    }
+    before = PortAudioDevices(({"name": "ALSA"}, {"name": "JACK"}), (mic,))
+    after = PortAudioDevices(({"name": "ALSA"},), ())
+    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", before)
+    expected = AudioInputSource.input_devices()
+    monkeypatch.setattr(
+        AudioInputSource,
+        "_portaudio_devices",
+        _ReplacedAfterTheFirstRead(before, after),
+    )
+    assert AudioInputSource.input_devices() == expected
+    assert expected[0] == "JACK: Mic"
+
+
+def test_the_default_input_comes_from_one_device_list(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The default indexes are into the list they came with."""
+    speakers: PortAudioDevice = {
+        "name": "Speakers",
+        "hostapi": 0,
+        "max_input_channels": 0,
+        "default_samplerate": 48000.0,
+    }
+    mic: PortAudioDevice = {
+        "name": "Mic",
+        "hostapi": 0,
+        "max_input_channels": 2,
+        "default_samplerate": 48000.0,
+    }
+    before = PortAudioDevices(({"name": "ALSA"},), (speakers, mic), 1, 0)
+    monkeypatch.setattr(
+        AudioInputSource,
+        "_portaudio_devices",
+        _ReplacedAfterTheFirstRead(before, PortAudioDevices()),
+    )
+    assert AudioInputSource.default_device_index() == 1
+
+
+def test_an_activation_reads_one_device_list(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A refresh lands after every read of the devices, and moves the host
+    APIs: the input is still found by its host API's name."""
+    mic: PortAudioDevice = {
+        "name": "mic",
+        "hostapi": 1,
+        "max_input_channels": 1,
+        "default_samplerate": 48000.0,
+    }
+    lists = [
+        PortAudioDevices(({"name": "ALSA"}, {"name": "JACK"}), (mic,)),
+        PortAudioDevices(({"name": "JACK"},), ({**mic, "hostapi": 0},)),
+    ]
+    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", lists[0])
+    query_devices = AudioInputSource.query_devices
+
+    def refreshed_after(given: PortAudioDevices | None = None):
+        devices = query_devices(given)
+        lists.reverse()
+        AudioInputSource._portaudio_devices = lists[0]
+        return devices
+
+    monkeypatch.setattr(
+        AudioInputSource, "query_devices", staticmethod(refreshed_after)
+    )
+    chosen = AudioConfig(
+        audio_device=0,
+        audio_device_name="JACK: mic",
+        audio_device_id=input_id("JACK: mic"),
+    )
+    core = a_core(always_on=False, audio=chosen)
+    listen(core)
+    assert open_devices(portaudio) == ["mic"]
+    assert AudioInputSource.active_device_name() == "JACK: mic"

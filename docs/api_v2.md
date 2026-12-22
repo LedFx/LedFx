@@ -215,7 +215,8 @@ Settings schemas, for making forms:
 | `GET /schemas/{kind}/{type}` | Read one, for example `/schemas/effect/rainbow` or `/schemas/config/audio` |
 
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
-  shows them. It is the schema v1 has at `/api/schemas`; what
+  shows them. It is the schema v1 has at `/api/schemas`, but for the audio input,
+  which has `audio_device_id` in place of `audio_device`. What
   `x-ledfx-enum-source`, `readOnly` and the frame rate `examples` mean is the
   same too. `writeOnly` marks a secret, such as a password: `secrets_set` on the
   device or integration says whether it has a value.
@@ -415,8 +416,11 @@ Behaviour worth knowing:
   later changes too, until LedFx restarts or the setting is back at the value
   LedFx runs with. Import and reset do restart LedFx by themselves: they answer
   202 first.
-- `audio.audio_device` takes the index of an input device there is, or `null` for
-  the default one. Any other index is a 422 at `body.audio.audio_device`.
+- `audio.audio_device_id` takes the `id` of an input in `GET /audio/devices`, or
+  `null` for the default one. An unknown id is a 422 at
+  `body.audio.audio_device_id`. The input that is chosen already stays valid while
+  it is unplugged, so a client can send back what it read. v1's index,
+  `audio_device`, is not in v2.
 - An export names the secrets it leaves out in the device or integration they
   belong to: `"secrets_left_out": ["password"]`. An import puts such a secret back
   when LedFx still has it for the same id, type and address (`ip_address` and

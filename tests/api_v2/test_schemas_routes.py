@@ -56,7 +56,15 @@ async def test_nobody_changes_the_shared_schemas(
         ),
     ]
     export_schema.cache_clear()
-    exported = [json.dumps(export_schema(model)) for model in models]
+
+    def exported() -> list[str]:
+        return [
+            json.dumps(schema)
+            for model in models
+            for schema in (export_schema(model), export_schema(model, api="v2"))
+        ]
+
+    before = exported()
 
     dump = tmp_path / "schemas.json"
     monkeypatch.setattr(sys, "argv", ["ledfx", "--dump-schemas", str(dump)])
@@ -81,7 +89,7 @@ async def test_nobody_changes_the_shared_schemas(
             for path in dict.fromkeys(v2_paths):
                 assert (await v2_client.get(path)).status == 200
 
-    assert [json.dumps(export_schema(model)) for model in models] == exported
+    assert exported() == before
 
 
 def _sorted_text(schema: object) -> str:
@@ -97,7 +105,10 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
         (kind, type_id): as_dict(entry)["schema"]
         for kind, v1_kind in V1_KIND.items()
         for type_id, entry in v1[v1_kind].items()
-    } | {("config", section): v1[section]["schema"] for section in CONFIG_SECTIONS}
+    } | {
+        ("config", section): export_schema(model, api="v2")
+        for section, model in CONFIG_SECTIONS.items()
+    }
     assert [(item["kind"], item["type"]) for item in listed] == list(expected)
     for item, (key, schema) in zip(listed, expected.items(), strict=True):
         sent = as_dict(item["schema"])
@@ -105,6 +116,39 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
         # Forms show the settings in this order.
         settings = as_dict(as_dict(schema)["properties"])
         assert list(as_dict(sent["properties"])) == list(settings), key
+
+
+async def test_a_form_chooses_the_audio_input_as_patch_config_takes_it(
+    v2_client: Client,
+) -> None:
+    """By its id. The rest of the config's schemas is v1's."""
+    v1 = build_schemas()
+    for item in await _get(v2_client, f"{SCHEMAS}/config"):
+        schema, v1_schema = item["schema"], v1[str(item["type"])]["schema"]
+        audio, v1_audio = (
+            _audio_settings(item),
+            _audio_settings({**item, "schema": v1_schema}),
+        )
+        if audio is None or v1_audio is None:
+            assert schema == v1_schema
+            continue
+        assert "audio_device" not in audio
+        by_id = as_dict(audio.pop("audio_device_id"))
+        assert by_id["x-ledfx-enum-source"] == "audio_devices"
+        assert by_id["default"] is None
+        assert by_id["anyOf"] == [{"type": "string"}, {"type": "null"}]
+        del v1_audio["audio_device"]
+        assert audio == v1_audio
+
+
+def _audio_settings(item: dict[str, object]) -> dict[str, object] | None:
+    """A copy of the audio settings in a schema of the config, if it has any."""
+    schema = as_dict(item["schema"])
+    if item["type"] == "core":
+        schema = as_dict(as_dict(schema["$defs"])["AudioConfig"])
+    elif item["type"] != "audio":
+        return None
+    return dict(as_dict(schema["properties"]))
 
 
 def test_a_keyword_that_the_spec_lacks_is_refused_not_left_out() -> None:

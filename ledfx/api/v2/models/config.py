@@ -44,7 +44,13 @@ MAX_MELBANKS = 32
 MAX_ALLOWED = 100
 MAX_SECONDS = 86400
 MAX_ID = 128
-# Settings of the audio section that a client can read and not change.
+# Settings of the audio section that a client can change: those of v1, with the
+# input's id in place of its index.
+_AUDIO = (
+    "audio_device_id",
+    *(k for k in PERMITTED_KEYS["audio"] if k != "audio_device"),
+)
+# Those that it can read and not change.
 _READ_ONLY_AUDIO = ("audio_device_name", "sample_rate", "mic_rate", "fft_size")
 
 
@@ -85,14 +91,9 @@ def _update(
     return _with_only(strict, name, names, instead=instead)
 
 
-_AudioDevice = Annotated[
-    int | None,
-    Field(
-        ge=0,
-        le=100_000,
-        description="The index of an audio input device, or null for the default one",
-        json_schema_extra={X_ENUM_SOURCE: "audio_devices"},
-    ),
+_AudioDeviceId = Annotated[
+    Annotated[str, MinLen(1), MaxLen(MAX_ID)] | None,
+    Field(json_schema_extra={X_ENUM_SOURCE: "audio_devices"}),
 ]
 _Origin = Annotated[str, MinLen(1), MaxLen(2048)]
 _HostName = Annotated[str, MinLen(1), MaxLen(255)]
@@ -100,7 +101,7 @@ _HostName = Annotated[str, MinLen(1), MaxLen(255)]
 if TYPE_CHECKING:
 
     class AudioSettingsUpdate(BaseModel):
-        audio_device: int | None
+        audio_device_id: str | None
 
     class _ConfigFields(BaseModel):
         audio: AudioSettingsUpdate
@@ -122,9 +123,9 @@ else:
     AudioSettingsUpdate = _update(
         AudioConfig,
         "AudioSettingsUpdate",
-        PERMITTED_KEYS["audio"],
+        _AUDIO,
         limits={"tempo_method": (MinLen(1), MaxLen(64))},
-        instead={"audio_device": _AudioDevice},
+        instead={"audio_device_id": _AudioDeviceId},
     )
     MelbanksSettingsUpdate = _update(
         MelbanksConfig,
@@ -174,7 +175,7 @@ else:
         config: _with_only(MelbankConfig, "MelbankSettings", MelbankConfig.model_fields)
 
     AudioSettings = _with_only(
-        AudioConfig, "AudioSettings", (*PERMITTED_KEYS["audio"], *_READ_ONLY_AUDIO)
+        AudioConfig, "AudioSettings", (*_AUDIO, *_READ_ONLY_AUDIO)
     )
     _SECTION_VIEWS = {
         "audio": AudioSettings,
@@ -195,11 +196,7 @@ else:
         _ConfigView,
         "StoredFields",
         _ConfigView.model_fields,
-        instead={
-            "audio": _with_only(
-                AudioSettings, "StoredAudioSettings", PERMITTED_KEYS["audio"]
-            )
-        },
+        instead={"audio": _with_only(AudioSettings, "StoredAudioSettings", _AUDIO)},
     )
     SettingName = Literal[tuple(_ConfigView.model_fields)]
     Config = TypedDict(
@@ -233,6 +230,7 @@ class StoredSettings(_StoredFields):
 # The settings of the models that can hold more than v2 shows.
 _SHOWN: Mapping[str, IncEx | bool] = {
     **{section: set(PERMITTED_KEYS[section]) for section in SECTIONS},
+    "audio": set(_AUDIO),
     "melbank_collection": {
         "__all__": {"id": True, "config": set(MelbankConfig.model_fields)}
     },
@@ -249,7 +247,7 @@ def config_view(config: LedFxConfig, keys: Collection[str] | None = None) -> Con
     names = SETTING_NAMES if keys is None else keys
     include = _included(names)
     if "audio" in names:
-        include["audio"] = {*PERMITTED_KEYS["audio"], *_READ_ONLY_AUDIO}
+        include["audio"] = {*_AUDIO, *_READ_ONLY_AUDIO}
     return validate_stored_dict(
         _CONFIG, config.model_dump(mode="json", include=include)
     )

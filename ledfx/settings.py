@@ -8,6 +8,7 @@ import os
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, ClassVar, Literal, NamedTuple, get_args
 
+from ledfx.audio_inputs import AudioInput
 from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations import (
@@ -129,10 +130,16 @@ class Settings:
             getattr(config, name) != value for name, value in self._runs_with.items()
         )
 
-    def update(self, patch: Mapping[str, object]) -> set[str]:
+    def update(
+        self, patch: Mapping[str, object], *, audio_input: AudioInput | None = None
+    ) -> set[str]:
         """Change the settings in patch, all or none, and save. A section
         ("audio": {...}) keeps the settings patch does not name. Returns the
         names of the top-level settings that changed. Loop only.
+
+        audio_input is the input that patch's audio_device is the index of,
+        as the caller found it: its name and id are stored, not looked up
+        again by the index, which can name another input by then.
 
         A setting in RESTART_FIELDS takes effect at the next start of LedFx;
         this never restarts it. In safe mode the change is made, and not
@@ -161,12 +168,21 @@ class Settings:
             setattr(candidate, key, value)
         if audio:
             if "audio_device" in audio:
-                audio["audio_device_name"] = self._device_name(audio["audio_device"])
+                audio["audio_device_name"] = (
+                    audio_input.full_name
+                    if audio_input is not None
+                    else self._device_name(audio["audio_device"])
+                )
             candidate.audio = replace_model(config.audio, **audio)
             if "audio_device" in audio:
                 # Not in audio, which v1's event of the change shows.
                 candidate.audio = replace_model(
-                    candidate.audio, audio_device_id=self._device_id(candidate.audio)
+                    candidate.audio,
+                    audio_device_id=(
+                        audio_input.id
+                        if audio_input is not None
+                        else self._device_id(candidate.audio)
+                    ),
                 )
         if silence_scene:
             candidate.silence_scene = replace_model(
