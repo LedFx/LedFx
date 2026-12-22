@@ -524,6 +524,21 @@ async def test_home_assistant_cleans_up_over_tls(tmp_path: Path) -> None:
     broker.stop()
 
 
+def test_a_failed_handshake_closes_its_connection() -> None:
+    """LedFx keeps the error to say why, and that keeps paho's socket too."""
+    context = ssl.create_default_context()
+    context.sslsocket_class = mqtt_module._BrokerSocket
+    ours, brokers = socket.socketpair()
+    with brokers:
+        brokers.sendall(b"no TLS here")
+        connection = context.wrap_socket(
+            ours, server_hostname="broker", do_handshake_on_connect=False
+        )
+        with pytest.raises(ssl.SSLError):
+            connection.do_handshake()
+    assert connection.fileno() == -1  # closed
+
+
 async def test_home_assistant_says_why_it_could_not_clean_up(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
