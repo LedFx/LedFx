@@ -3,8 +3,10 @@ from collections.abc import Mapping
 from unittest.mock import patch
 
 import pytest
+from pydantic import BaseModel
 
 import ledfx.presets as presets_module
+from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -48,14 +50,29 @@ class _DummyEffect:
         self.config = config
 
 
+class _DummyEffectClass:
+    """An effect type that takes any settings and has no defaults."""
+
+    @staticmethod
+    def config_model() -> type[BaseModel]:
+        return BaseModel
+
+    @staticmethod
+    def get_combined_default_schema() -> dict[str, object]:
+        return {}
+
+
 class _DummyEffectRegistry:
-    """Dummy effects registry for testing."""
+    """Knows every effect type."""
 
     def types(self) -> list[str]:
         return []
 
     def knows(self, type_id: str) -> bool:
-        return False
+        return True
+
+    def get_class(self, type_id: str) -> type[_DummyEffectClass]:
+        return _DummyEffectClass
 
     def fitting(
         self, type_id: str, settings: Mapping[str, object]
@@ -80,6 +97,7 @@ class _DummyLedFx:
         self.effects = _DummyEffectRegistry()
         fake.effects = self.effects
         self.palette = fake.palette
+        fake.presets = self.presets = PresetManager(fake)
 
 
 def _build_scenes_manager(scene_config, virtuals, presets=None, user_presets=None):

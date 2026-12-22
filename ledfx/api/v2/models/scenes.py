@@ -7,7 +7,9 @@ the rest, for the entries that changed.
 """
 
 from collections.abc import Mapping
+from functools import cache
 from typing import TYPE_CHECKING, Annotated, Literal, Self
+from weakref import WeakKeyDictionary
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -28,7 +30,7 @@ from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Scene as StoredScene
 from ledfx.configuration.models import SceneVirtual
 from ledfx.errors import Invalid, NotFound
-from ledfx.scenes import scene_action
+from ledfx.scenes import StartedEffect, scene_action
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -121,9 +123,30 @@ SceneEntryBody = Annotated[SceneEffectBody | SceneSwitch, Field(discriminator="a
 SceneEntries = Annotated[list[SceneEntryBody], Field(max_length=MAX_TARGETS)]
 
 
+# A StartedEffect is one entry's, and a new one when anything in it changes.
+_SHOWN: WeakKeyDictionary[StartedEffect, SceneEffect] = WeakKeyDictionary()
+
+
 def _shown_entry(
-    virtual_id: VirtualIdStr, entry: SceneVirtual, ledfx: "LedFxCore"
+    virtual_id: VirtualIdStr,
+    entry: SceneVirtual,
+    ledfx: "LedFxCore",
+    started: StartedEffect | None = None,
 ) -> SceneEffect | SceneSwitch:
+    """An entry as v2 shows it. With started, what it starts as the SceneManager
+    remembers it, the answer is remembered too."""
+    if started is not None:
+        shown = _SHOWN.get(started)
+        if shown is None:
+            shown = _SHOWN[started] = _with_effect(
+                virtual_id,
+                started.presets.effect_type,
+                entry.preset,
+                started.settings,
+                started.matching_preset_id,
+                ledfx,
+            )
+        return shown
     action = scene_action(entry)
     if action == "stop" or action == "forceblack":
         return SceneSwitch(virtual_id=virtual_id, action=action)
@@ -139,16 +162,34 @@ def _shown_entry(
             matching_preset_id=None,
         )
     matching = ledfx.presets.matching(entry.type, settings)
+    return _with_effect(
+        virtual_id,
+        entry.type,
+        entry.preset,
+        settings,
+        matching.id if matching else None,
+        ledfx,
+    )
+
+
+def _with_effect(
+    virtual_id: VirtualIdStr,
+    effect_type: str,
+    preset_id: str | None,
+    settings: Mapping[str, object],
+    matching_preset_id: str | None,
+    ledfx: "LedFxCore",
+) -> SceneEffect:
     return SceneEffect.model_construct(
         virtual_id=virtual_id,
         action="activate",
-        effect=effect_state(entry.type, settings, ledfx.effects),
+        effect=effect_state(effect_type, settings, ledfx.effects),
         preset=(
-            EntryPreset.model_construct(type=entry.type, preset_id=entry.preset)
-            if entry.preset
+            EntryPreset.model_construct(type=effect_type, preset_id=preset_id)
+            if preset_id
             else None
         ),
-        matching_preset_id=matching.id if matching else None,
+        matching_preset_id=matching_preset_id,
     )
 
 
@@ -253,6 +294,7 @@ class Scene(BaseModel):
     def of(
         cls, scene_id: str, scene: StoredScene, ledfx: "LedFxCore", *, active: bool
     ) -> Self:
+        presets_of = cache(ledfx.presets.drawn)
         return cls.model_construct(
             id=scene_id,
             name=scene.name,
@@ -260,7 +302,12 @@ class Scene(BaseModel):
             tags=scene.scene_tags,
             active=active,
             virtuals=[
-                _shown_entry(virtual_id, entry, ledfx)
+                _shown_entry(
+                    virtual_id,
+                    entry,
+                    ledfx,
+                    ledfx.scenes.started_effect(scene_id, virtual_id, presets_of),
+                )
                 for virtual_id, entry in scene.virtuals.items()
             ],
         )

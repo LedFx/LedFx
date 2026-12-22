@@ -159,9 +159,7 @@ def test_a_watch_that_fails_leaves_nothing_behind(
 ) -> None:
     listeners = dict(lights.core.events._listeners)
     with monkeypatch.context() as broken:
-        broken.setattr(
-            lights.core.presets, "presets_of", MagicMock(side_effect=OSError)
-        )
+        broken.setattr(lights.core.presets, "drawn", MagicMock(side_effect=OSError))
         with pytest.raises(OSError):
             lights.changes.watch(DERIVED)
     assert lights.core.events._listeners == listeners
@@ -281,7 +279,7 @@ def test_what_moves_none_of_them_is_not_looked_into(lights: Lights) -> None:
     assert lights.loop.armed_timers == []
 
 
-def test_a_look_compares_the_light_that_changed_first(
+def test_a_look_compares_first_what_differed_the_last_time(
     lights: Lights, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """With many lights and scenes that is most of the work saved."""
@@ -293,12 +291,15 @@ def test_a_look_compares_the_light_that_changed_first(
         VirtualIdStr("matrix"), "rainbow", cfg({"speed": 1.0})
     )
     lights.changes.watch([Resource.SCENE])
-    lights.said()
-    compared = MagicMock(wraps=lights.core.scenes._activate_settings)
-    monkeypatch.setattr(lights.core.scenes, "_activate_settings", compared)
     lights.speed(3.0)
     assert lights.said(after=LOOK_EVERY_S) == [("scene", "both")]
+    compared = MagicMock(wraps=lights.core.scenes.started_effect)
+    monkeypatch.setattr(lights.core.scenes, "started_effect", compared)
+    lights.speed(4.0)
+    assert lights.said(after=LOOK_EVERY_S) == []
     assert compared.call_count == 2  # dj bird's entry in each of the two scenes
+    lights.speed(1.0)
+    assert lights.said(after=LOOK_EVERY_S) == [("scene", "both")]
 
 
 def test_other_resources_are_not_watched(lights: Lights) -> None:

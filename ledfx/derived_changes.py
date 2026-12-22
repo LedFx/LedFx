@@ -9,10 +9,10 @@ drags a slider. Most of those changes leave them as they are.
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping
-from functools import cache
 from typing import TYPE_CHECKING
 
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.presets import filter_config_for_comparison
 from ledfx.errors import Conflict
 from ledfx.events import Event, Resource, ResourceChangedEvent
 from ledfx.loop_thread import assert_loop_thread
@@ -70,8 +70,6 @@ class DerivedChanges:
         self._stop_listening: list[Callable[[], None]] = []
         self._timer: asyncio.TimerHandle | None = None
         self._looked_at = float("-inf")
-        # The virtuals that changed since then.
-        self._changed_virtuals: set[str] = set()
 
     def watch(self, resources: Collection[Resource]) -> Callable[[], None]:
         """Say when a value of these resources changes from what it is now,
@@ -119,7 +117,6 @@ class DerivedChanges:
         self._looked_at = self._ledfx.loop.time()
         for resource in tuple(self._known):
             self.look_at(resource)
-        self._changed_virtuals.clear()
 
     def _unwatch(self, resource: Resource) -> None:
         self._watchers[resource] -= 1
@@ -136,13 +133,11 @@ class DerivedChanges:
     def _may_have_changed(self, event: Event) -> None:
         if isinstance(event, _DerivedChangedEvent):
             return
-        if isinstance(event, ResourceChangedEvent):
-            if event.resource not in _CAUSING_RESOURCES:
-                return
-            if event.resource is Resource.VIRTUAL and event.id is not None:
-                self._changed_virtuals.add(event.id)
-        elif virtual_id := getattr(event, "virtual_id", None):
-            self._changed_virtuals.add(virtual_id)
+        if (
+            isinstance(event, ResourceChangedEvent)
+            and event.resource not in _CAUSING_RESOURCES
+        ):
+            return
         if self._timer is None:
             self._timer = self._ledfx.loop.call_at(
                 self._looked_at + LOOK_EVERY_S, self._look
@@ -150,7 +145,7 @@ class DerivedChanges:
 
     def _scenes(self) -> _Values:
         """Whether each is active."""
-        active_ids = self._ledfx.scenes.active_ids(compare_first=self._changed_virtuals)
+        active_ids = self._ledfx.scenes.active_ids()
         return {id: id in active_ids for id in self._ledfx.scenes.ids()}
 
     def _presets(self) -> _Values:
@@ -160,7 +155,6 @@ class DerivedChanges:
             effect_type: set()
             for effect_type in (*effects.types(), *effects.saved_types())
         }
-        presets_of = cache(self._ledfx.presets.presets_of)
         for virtual in self._ledfx.virtuals.values():
             try:
                 effect_type, config = self._ledfx.virtuals.running_effect(
@@ -170,8 +164,9 @@ class DerivedChanges:
                 continue
             shown[effect_type].update(
                 (virtual.id, preset.id)
-                for preset in presets_of(effect_type)
-                if self._ledfx.presets.is_shown_by(preset, config)
+                for preset in self._ledfx.presets.drawn(effect_type).shown_by(
+                    filter_config_for_comparison(config)
+                )
             )
         return shown
 

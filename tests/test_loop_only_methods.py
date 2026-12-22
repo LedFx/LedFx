@@ -130,6 +130,8 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "recovery_checkpoint",
     },
     PresetManager: {
+        # Remembers its answer, which any thread works out alike.
+        "drawn",
         "ensure_effect_type",
         "ensure_not_builtin",
         "every_setting",
@@ -179,6 +181,8 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "plan_removal",
         "settings_started_by",
         "snapshot_virtuals",
+        # Remembers its answer, which any thread works out alike.
+        "started_effect",
         "using",
         "using_type",
         "values",

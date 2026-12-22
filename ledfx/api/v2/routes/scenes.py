@@ -1,10 +1,12 @@
 """v2 scenes: list, create, read, change, delete, activate and deactivate."""
 
+import asyncio
 from typing import TYPE_CHECKING
 
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Router
+from ledfx.api.v2.core.turns import in_turns
 from ledfx.api.v2.models.ids import SceneIdParam
 from ledfx.api.v2.models.removal import SceneRemoval
 from ledfx.api.v2.models.scenes import (
@@ -41,9 +43,16 @@ def _shown(scene_id: str, ledfx: "LedFxCore") -> Scene:
 @router.get("/scenes")
 async def list_scenes(ledfx: LedFxDep) -> list[Scene]:
     """List the scenes."""
+    # The loop runs on between these steps, as many scenes are much work. Most of
+    # it comes first and is remembered. The answer itself is of one moment, and
+    # what changed meanwhile is worked out again for it.
+    async for scene_id in in_turns(ledfx.scenes.ids()):
+        if (scene := ledfx.scenes.get(scene_id)) is not None:
+            Scene.of(scene_id, scene, ledfx, active=False)
+    await asyncio.sleep(0)
     ledfx.derived_changes.look_at(Resource.SCENE)  # they show active
     active_ids = ledfx.scenes.active_ids()
-    return [
+    shown = [
         Scene.of(
             scene_id,
             ledfx.scenes.get_or_raise(scene_id),
@@ -52,6 +61,8 @@ async def list_scenes(ledfx: LedFxDep) -> list[Scene]:
         )
         for scene_id in ledfx.scenes.ids()
     ]
+    await asyncio.sleep(0)  # the answer is encoded next
+    return shown
 
 
 @router.post("/scenes", status=201, errors=[NotFound])
