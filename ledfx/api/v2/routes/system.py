@@ -68,12 +68,14 @@ async def update_system(body: Partial[SystemUpdate], ledfx: LedFxDep) -> SystemI
 
 
 @router.get("/system/updates")
-async def get_updates() -> Updates:
+async def get_updates(ledfx: LedFxDep) -> Updates:
     """Look for a newer LedFx.
 
-    LedFx asks GitHub each time, unless it is not a release itself.
+    LedFx asks GitHub each time, unless it runs with --offline or is not a
+    release itself.
     """
-    return Updates.of(await asyncio.to_thread(check_for_update))
+    check = await asyncio.to_thread(check_for_update, offline=ledfx.offline_mode)
+    return Updates.of(check)
 
 
 @router.post("/system/shutdown", status=202)

@@ -262,6 +262,16 @@ async def test_updates_asks_nobody_when_ledfx_is_no_release(
     get.assert_not_called()
 
 
+async def test_updates_asks_nobody_with_offline(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    get = github_answers(monkeypatch, "99.0.0")
+    core_of(v2_client).offline_mode = True
+    body = await (await v2_client.get(f"{SYSTEM}/updates")).json()
+    assert (body["status"], body["latest"]) == ("offline", None)
+    get.assert_not_called()
+
+
 # --- shutdown and restart -----------------------------------------------------
 
 
