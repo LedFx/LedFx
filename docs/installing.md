@@ -39,7 +39,7 @@ Each release has two downloads for Windows, with its version in their names:
 -   `LedFx-…-win-x64-setup.zip` has a setup, which installs LedFx and an uninstaller.
 -   `LedFx-…-win-x64.zip` is portable: unzip it, and open the folder that has LedFx.exe.
 
-Launch LedFx with the `--open-ui` option to launch the back end and automatically open the front end in the browser:
+Launch LedFx with the `--open-ui` option to launch the back end and automatically open the front end in the browser. Open a terminal in the folder that has LedFx.exe first: for the setup that is `C:\Program Files\LedFx`, unless you chose another.
 
 ``` console
 $ .\LedFx.exe --open-ui
