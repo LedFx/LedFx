@@ -114,6 +114,21 @@ class _Connection(NetworkClient):
         self._sock = None if sock is None else _AnswerSocket(sock, self._stop)
 
     @override
+    def send_header(
+        self,
+        device_id: int,
+        packet_type: PacketType,
+        packet_size: int,
+        release_lock: bool = True,
+    ) -> None:
+        # The library releases its lock when it has read the answer to the last
+        # request. What came wasn't one, and it would wait 10 s for the lock.
+        if self.lock.locked():
+            self.stop_connection()
+            raise OpenRGBDisconnected("what answers there is no OpenRGB server")
+        super().send_header(device_id, packet_type, packet_size, release_lock)
+
+    @override
     def read(self) -> None:
         try:
             super().read()

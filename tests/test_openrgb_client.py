@@ -370,6 +370,50 @@ def test_a_closed_connection_is_noticed_at_once(
     assert isinstance(error, OSError)
 
 
+def drip(connection: socket.socket) -> None:
+    try:
+        while True:
+            connection.sendall(b"x")
+            time.sleep(0.05)
+    except OSError:
+        pass  # LedFx left
+
+
+def greet_as_ssh(connection: socket.socket) -> None:
+    connection.sendall(b"SSH-2.0-OpenSSH_9.9\r\n")
+
+
+def refuse_as_a_web_server(connection: socket.socket) -> None:
+    connection.sendall(b"HTTP/1.1 400 Bad Request\r\n\r\n")
+
+
+@pytest.mark.parametrize("answer", [greet_as_ssh, refuse_as_a_web_server, drip])
+def test_a_server_that_is_no_openrgb_server_is_left_at_once(answer: BreakOff) -> None:
+    """A search with the wrong port, say. The library waits 10 seconds more."""
+    listener = socket.create_server(("127.0.0.1", 0))
+
+    def serve() -> None:
+        connection, _ = listener.accept()
+        with connection:
+            answer(connection)
+            connection.settimeout(30)
+            try:
+                while connection.recv(1024):
+                    pass  # until the client leaves
+            except OSError:
+                pass
+
+    threading.Thread(target=serve, daemon=True).start()
+    port: int = listener.getsockname()[1]
+    started = time.monotonic()
+    error = error_of(lambda: devices_of_server("127.0.0.1", port))
+    took = time.monotonic() - started
+    listener.close()
+    assert isinstance(error, OSError)
+    assert "no OpenRGB server" in str(error)
+    assert took < 5
+
+
 def announce_a_gigabyte(connection: socket.socket) -> None:
     connection.sendall(packet(PacketType.REQUEST_CONTROLLER_DATA, b"abc", 2**30))
     connection.shutdown(socket.SHUT_RDWR)
