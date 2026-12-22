@@ -105,6 +105,16 @@ async def test_it_reports_each_wled_and_adds_none(
     assert (mdns.open_browsers, mdns.open_zeroconfs) == (0, 0)
 
 
+async def test_a_wled_with_an_odd_name_goes_by_its_first_address(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    odd = replace(ODD, second_address=IPv4Address("127.0.0.5"))
+    FakeMdns(odd).install(monkeypatch, mdns_manager)
+    (wled,) = await search(core)
+    assert wled.address == "127.0.0.4"
+    assert wled.config == {"ip_address": "127.0.0.4"}
+
+
 async def test_a_wled_ledfx_cant_send_to_is_named_in_the_log(
     core: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
