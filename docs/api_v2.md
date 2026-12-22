@@ -335,9 +335,11 @@ Behaviour worth knowing:
   stored, shows as `{"id": "…", "stored": {…}, "usable": false}`: put a usable
   one in its place, or delete it. The venue or virtual that a mapping names must
   be there, and a trigger's `pad_index` needs its `venue_id`. A mapping that v1
-  stored beyond a bound of v2's bodies is shown as it is. A change of the mappings tells of the integration, and of each venue
-  and virtual whose `dmx_mapped` changes. No notice tells of `GET …/dmx`, which
-  changes many times a second: read it again to follow it.
+  stored beyond a bound of v2's bodies is shown as it is, so a `PUT` that sends it
+  back can be a 422, which names the field. A change of the mappings tells of the
+  integration, and of each venue and virtual whose `dmx_mapped` changes. No notice
+  tells of `GET …/dmx`, which changes many times a second: read it again to follow
+  it.
 - An MQTT integration needs a `topic`: v1 also stores an empty one, which stays
   until it is changed.
 - An integration that is switched on and can't connect has a `trouble`: a `reason`

@@ -28212,7 +28212,7 @@
       },
       "TriggerMappingBody": {
         "additionalProperties": false,
-        "description": "Channels that press a venue's colour pad while one of them is at or over\non_threshold, and release it below off_threshold.",
+        "description": "A channel that presses a venue's colour pad when it reaches on_threshold,\nand releases it at off_threshold or below. Only the first of channels counts.",
         "properties": {
           "active": {
             "default": true,
