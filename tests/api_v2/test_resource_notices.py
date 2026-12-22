@@ -21,7 +21,7 @@ from ledfx.events import (
     ResourceChangedEvent,
 )
 from tests.test_missing_device_segments import core_with_devices, load_room
-from tests.test_utilities.virtuals_core import deliver_events
+from tests.test_utilities.virtuals_core import cfg, deliver_events
 
 EVENT_TYPES = {
     value
@@ -155,3 +155,20 @@ async def test_a_change_of_the_palette_gives_one_notice(ledfx: MagicMock) -> Non
     await asyncio.sleep(0.01)
     assert gradients == [(dawn, "changed"), (dawn, "removed")]
     assert len(colors) == 4
+
+
+async def test_a_light_that_keeps_the_value_of_a_deleted_color_is_said(
+    ledfx: MagicMock,
+) -> None:
+    """GET /virtuals/{virtual_id}/effects shows it."""
+    room = load_room(ledfx)
+    coral = ledfx.palette.colors.create("Coral", "#ff7f50").id
+    ledfx.virtuals.set_effect(room.id, "singleColor", cfg({"color": coral}))
+    ledfx.virtuals.set_effect(room.id, "rainbow", cfg({}))
+    await asyncio.sleep(0.01)  # the listeners
+    notices = listen(ledfx, Resource.VIRTUAL)
+    ledfx.palette.colors.delete(coral)
+    await asyncio.sleep(0.01)
+    history = dict(ledfx.virtuals.effect_history(room.id))
+    assert history["singleColor"].as_dict()["color"] == "#ff7f50"
+    assert notices == [(room.id, "changed")]

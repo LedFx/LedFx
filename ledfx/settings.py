@@ -29,7 +29,7 @@ from ledfx.configuration.models import (
 )
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.errors import Invalid, LedFxError
-from ledfx.events import BaseConfigUpdateEvent
+from ledfx.events import BaseConfigUpdateEvent, Resource, ResourceChangedEvent
 from ledfx.left_out_secrets import (
     SecretsToEnter,
     leave_out_secrets,
@@ -92,6 +92,11 @@ def _object(value: object, name: str) -> dict[str, object]:
     if not isinstance(value, dict):
         raise Invalid(f"{name} must be a JSON object")
     return dict(value)
+
+
+def _chosen_input(audio: AudioConfig) -> tuple[int | None, str | None]:
+    """What says which audio input is chosen: v1 sets the index, v2 the id."""
+    return audio.audio_device, audio.audio_device_id
 
 
 def _check_keys(section: Mapping[str, object], name: str) -> None:
@@ -224,6 +229,13 @@ class Settings:
             if melbanks:
                 self._ledfx.audio_service.apply_melbanks_config(config.melbanks)
             raise
+        if "audio" in changed and _chosen_input(previous["audio"]) != _chosen_input(
+            candidate.audio
+        ):
+            # The source says it when it opens the input, and there may be none.
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.AUDIO_DEVICE, None)
+            )
         for name in changed & RESTART_FIELDS:
             self._runs_with.setdefault(name, previous[name])
         if melbanks:

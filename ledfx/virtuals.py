@@ -3098,10 +3098,16 @@ class VirtualManager:
         for virtual in self.values():
             if virtual.entry is None:
                 continue
+            changed = False
             for effect in virtual.entry.effects.values():
                 for setting, stored_value in effect.config.items():
                     if stored_value == palette_id:
                         effect.config[setting] = value
+                        changed = True
+            if changed:
+                self._ledfx.events.fire_event(
+                    ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
+                )
 
     def _forget_references(self, virtual_id: VirtualIdStr) -> None:
         """Drop a deleted virtual from all that names it: the scenes, its
