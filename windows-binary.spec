@@ -44,8 +44,8 @@ github_sha_value = os.getenv('GITHUB_SHA')
 variables = [f"GITHUB_SHA = {github_sha_value}"]
 SHOW_CONSOLE = True
 
-# Check if this is a release
-is_release = bool(github_ref and 'refs/tags/' in github_ref)
+# Check if this is a release: only a pushed tag is, as in ci.yml's Plan job
+is_release = bool(github_ref and 'refs/tags/' in github_ref) and os.getenv('GITHUB_EVENT_NAME') == 'push'
 if is_release:
     # cleanup github_ref to remove /refs/tags/v and leave just the version
     github_ref_cleaned = github_ref.replace('refs/tags/v', '')
