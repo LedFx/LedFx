@@ -35,10 +35,9 @@ from ledfx.devices.context import CoreSettings, DeviceContext
 from ledfx.devices.wled_reports import WledReports
 from ledfx.drawing import SWITCH_INTERVAL_S, Drawing
 from ledfx.effects import EffectRegistry
-from ledfx.effects.audio import SENDSPIN_ONLY, SNAPCAST_SERVERS, AudioInputSource
+from ledfx.effects.audio import SENDSPIN_ONLY
 from ledfx.errors import SafeMode
 from ledfx.events import (
-    AudioDeviceListChangedEvent,
     Event,
     Events,
     LedFxShutdownEvent,
@@ -70,7 +69,6 @@ from ledfx.settings import Settings
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.smoke_test import check_modules, check_windows_media
-from ledfx.snapcast.stream import FLAC_AVAILABLE
 from ledfx.snapcast_servers import SnapcastServers
 from ledfx.spectrum import Spectrum
 from ledfx.updates import check_for_update
@@ -331,71 +329,6 @@ class LedFxCore:
         self.audio_service.handle_device_list_change()
 
         _LOGGER.info("Audio device list updated in response to system change")
-
-    def load_sendspin_servers(self):
-        """Load Sendspin server configurations from config into the audio system.
-
-        Loop only: startup and the Sendspin server API call it."""
-        from ledfx.sendspin import SENDSPIN_AVAILABLE
-
-        if not SENDSPIN_AVAILABLE:
-            return
-
-        from ledfx.effects.audio import SENDSPIN_SERVERS
-
-        previous_valid = AudioInputSource.valid_device_indexes()
-
-        sendspin_config = self.config.sendspin_servers
-        SENDSPIN_SERVERS.clear()
-        for name, config in sendspin_config.items():
-            SENDSPIN_SERVERS[name] = config.model_dump()
-            _LOGGER.info("Sendspin server configured: %s", name)
-
-        if sendspin_config:
-            _LOGGER.info("Loaded %d Sendspin server(s)", len(sendspin_config))
-
-        # Log what the audio system sees immediately after loading
-        try:
-            valid = AudioInputSource.valid_device_indexes()
-            _LOGGER.debug(
-                "load_sendspin_servers: valid_device_indexes after load = %s",
-                valid,
-            )
-
-            if valid != previous_valid:
-                self.events.fire_event(AudioDeviceListChangedEvent())
-        except Exception as exc:  # noqa: BLE001
-            _LOGGER.debug("load_sendspin_servers: could not query devices: %s", exc)
-
-        # Server changes can alter whether the configured Sendspin source is
-        # available now.
-        self.audio_service.reconcile_sendspin_always_on()
-
-    def load_snapcast_servers(self):
-        """Load Snapcast server configurations from config into the audio system.
-
-        Loop only: startup and the Snapcast server API call it."""
-        previous_valid = AudioInputSource.valid_device_indexes()
-
-        snapcast_config = self.config.snapcast_servers
-        SNAPCAST_SERVERS.clear()
-        for name, config in snapcast_config.items():
-            SNAPCAST_SERVERS[name] = config.model_dump()
-        if snapcast_config:
-            _LOGGER.info("Loaded %d Snapcast server(s)", len(snapcast_config))
-            if not FLAC_AVAILABLE:
-                _LOGGER.warning(
-                    "pyFLAC is not installed, so a Snapcast stream must use the pcm "
-                    "codec. snapserver's default is flac."
-                )
-
-        try:
-            if AudioInputSource.valid_device_indexes() != previous_valid:
-                self.events.fire_event(AudioDeviceListChangedEvent())
-        except Exception as exc:  # noqa: BLE001
-            _LOGGER.debug("load_snapcast_servers: could not query devices: %s", exc)
-
-        self.audio_service.reconcile_snapcast_always_on()
 
     def loop_exception_handler(self, loop, context):
         kwargs = {}
@@ -720,11 +653,10 @@ class LedFxCore:
         self.devices.create_from_config(self.config.devices)
         await self.devices.async_initialize_devices()
 
-        # Load Sendspin server configurations into audio system BEFORE
-        # virtuals, since virtuals with active effects trigger audio
-        # initialization which validates the audio_device index.
-        self.load_sendspin_servers()
-        self.load_snapcast_servers()
+        # Before the virtuals: a running audio effect starts the audio, which
+        # looks for the chosen device among those listed.
+        self.sendspin_servers.load()
+        self.snapcast_servers.load()
 
         self.zeroconf = ZeroConfRunner(ledfx=self)
         self.virtuals.create_from_config(self.config.virtuals, pause_all=pause_all)

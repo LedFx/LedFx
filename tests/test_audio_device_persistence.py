@@ -12,9 +12,13 @@ from pydantic import ValidationError
 
 from ledfx.audio_service import AudioService
 from ledfx.configuration.models import AudioConfig, AudioInputConfig, validate_dict
-from ledfx.core import LedFxCore
-from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
+from ledfx.effects.audio import (
+    SENDSPIN_SERVERS,
+    AudioAnalysisSource,
+    AudioInputSource,
+)
 from ledfx.events import AudioDeviceListChangedEvent
+from ledfx.sendspin_servers import SendspinServers
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
 
 _LOGGER = logging.getLogger(__name__)
@@ -409,23 +413,16 @@ class TestSendspinDeviceListEvent:
         "valid_device_indexes",
         side_effect=[(0, 1, 2), (0, 1, 2, 99)],
     )
-    def test_load_sendspin_servers_fires_device_list_changed(self, mock_valid):
-        core = object.__new__(LedFxCore)
-        core.config_store = fake_ledfx(
-            {"sendspin_servers": {"demo": {"server_url": "ws://demo"}}}
-        ).config_store
-        core.events = MagicMock()
+    @patch.dict(SENDSPIN_SERVERS)
+    def test_loading_sendspin_servers_fires_device_list_changed(
+        self, mock_valid: MagicMock
+    ) -> None:
+        core = fake_ledfx({"sendspin_servers": {"demo": {"server_url": "ws://demo"}}})
         core.audio_service = MagicMock(spec=AudioService)
 
-        from ledfx.effects.audio import SENDSPIN_SERVERS
+        SendspinServers(core).load()
 
-        original_servers = dict(SENDSPIN_SERVERS)
-        try:
-            core.load_sendspin_servers()
-        finally:
-            SENDSPIN_SERVERS.clear()
-            SENDSPIN_SERVERS.update(original_servers)
-
+        core.audio_service.reconcile_sendspin_always_on.assert_called_once_with()
         fired_event = core.events.fire_event.call_args[0][0]
         assert isinstance(fired_event, AudioDeviceListChangedEvent)
 

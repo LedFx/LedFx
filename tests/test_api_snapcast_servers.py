@@ -24,7 +24,6 @@ class MockLedFx:
         self.config = fake.config
         self.config_store = fake.config_store
         self.audio_service = fake.audio_service
-        self.load_snapcast_servers = fake.load_snapcast_servers
         self.snapcast_servers = fake.snapcast_servers
 
 
@@ -92,7 +91,7 @@ class TestListAndAdd:
             "client_name": "LedFx",
         }
         save.assert_called_once()
-        ledfx.load_snapcast_servers.assert_called_once()
+        ledfx.snapcast_servers.load.assert_called_once()
 
     async def test_add_with_all_fields(self, api: Api) -> None:
         client, ledfx, *_ = api

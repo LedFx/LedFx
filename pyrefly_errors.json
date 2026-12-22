@@ -15548,13 +15548,6 @@
       "severity": "error"
     },
     {
-      "column": 68,
-      "path": "tests/test_audio_device_persistence.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_load_sendspin_servers_fires_device_list_changed` is missing an annotation for parameter `mock_valid`",
-      "severity": "error"
-    },
-    {
       "column": 41,
       "path": "tests/test_audio_device_persistence.py",
       "name": "implicit-any-parameter",

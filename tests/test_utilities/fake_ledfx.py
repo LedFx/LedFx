@@ -96,6 +96,9 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.client_log = ClientLog()
     ledfx.sendspin_servers = SendspinServers(ledfx)
     ledfx.snapcast_servers = SnapcastServers(ledfx)
+    # What they load is listed for the whole process, so for the next test too.
+    ledfx.sendspin_servers.load = MagicMock()
+    ledfx.snapcast_servers.load = MagicMock()
     ledfx.asset_work = AssetWork()
     return ledfx
 

@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from typing import ClassVar
 
+from typing_extensions import override
+
 from ledfx.configuration.models import SnapcastServerConfig
-from ledfx.effects.audio import NetworkSourceKind
+from ledfx.effects.audio import SNAPCAST_SERVERS, NetworkSourceKind
 from ledfx.errors import Invalid
 from ledfx.events import Resource
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.network_audio_servers import NetworkAudioServers
 from ledfx.snapcast.config import build_server_config
+from ledfx.snapcast.stream import FLAC_AVAILABLE
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class SnapcastServers(NetworkAudioServers[SnapcastServerConfig]):
@@ -19,12 +25,23 @@ class SnapcastServers(NetworkAudioServers[SnapcastServerConfig]):
 
     kind: ClassVar[NetworkSourceKind] = "Snapcast"
     resource: ClassVar[Resource] = Resource.SNAPCAST_SERVER
+    listed: ClassVar[dict[str, dict[str, object]]] = SNAPCAST_SERVERS
 
     def all(self) -> dict[str, SnapcastServerConfig]:
         return self._ledfx.config.snapcast_servers
 
-    def _load(self) -> None:
-        self._ledfx.load_snapcast_servers()
+    @override
+    def load(self) -> None:
+        assert_loop_thread(self._ledfx.loop)
+        super().load()
+        if self.listed and not FLAC_AVAILABLE:
+            _LOGGER.warning(
+                "pyFLAC is not installed, so a Snapcast stream must use the pcm "
+                "codec. snapserver's default is flac."
+            )
+
+    def _reconcile_always_on(self) -> None:
+        self._ledfx.audio_service.reconcile_snapcast_always_on()
 
     def add(self, name: str, settings: Mapping[str, object]) -> str:
         """Add a server and return its id, which it gets from name. Raises

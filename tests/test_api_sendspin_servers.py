@@ -25,7 +25,6 @@ class MockLedFx:
         self.config_store = fake.config_store
         self.config_dir = "/tmp/test_sendspin"
         self.audio_service = fake.audio_service
-        self.load_sendspin_servers = fake.load_sendspin_servers
         self.sendspin_servers = fake.sendspin_servers
 
 
@@ -123,7 +122,7 @@ class TestPostSendspinServers:
         assert data["status"] == "success"
         assert "living-room" in self.mock_ledfx.config.sendspin_servers
         self.mock_ledfx.config_store.request_save.assert_called_once()
-        self.mock_ledfx.load_sendspin_servers.assert_called_once()
+        self.mock_ledfx.sendspin_servers.load.assert_called_once()
 
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
     async def test_add_server_with_client_name(self, _):
@@ -326,7 +325,7 @@ class TestPutSendspinServer:
             == "ws://192.168.1.20:8927/sendspin"
         )
         self.mock_ledfx.config_store.request_save.assert_called_once()
-        self.mock_ledfx.load_sendspin_servers.assert_called_once()
+        self.mock_ledfx.sendspin_servers.load.assert_called_once()
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
     async def test_update_client_name(self, _):
@@ -435,7 +434,7 @@ class TestDeleteSendspinServer:
         assert data["status"] == "success"
         assert "living-room" not in self.mock_ledfx.config.sendspin_servers
         self.mock_ledfx.config_store.request_save.assert_called_once()
-        self.mock_ledfx.load_sendspin_servers.assert_called_once()
+        self.mock_ledfx.sendspin_servers.load.assert_called_once()
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
     async def test_delete_not_found(self, _):

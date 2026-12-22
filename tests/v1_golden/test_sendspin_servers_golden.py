@@ -145,7 +145,7 @@ async def test_v1_sendspin_servers_are_unchanged(
         )
     core = MagicMock()
     ledfx.config_store.request_save = core.request_save
-    ledfx.load_sendspin_servers = core.load_sendspin_servers
+    ledfx.sendspin_servers.load = core.load_sendspin_servers
     ledfx.audio_service = core.audio_service
     if name == "safe_mode":
         enter_safe_mode(ledfx)

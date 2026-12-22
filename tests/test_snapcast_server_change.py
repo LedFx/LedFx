@@ -7,7 +7,6 @@ tests/test_sendspin_server_change.py holds the same for Sendspin.
 
 import asyncio
 from collections.abc import Iterator
-from functools import partial
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -32,6 +31,7 @@ from ledfx.events import (
     BaseConfigUpdateEvent,
 )
 from ledfx.log_queue import LogQueue
+from ledfx.snapcast_servers import SnapcastServers
 from tests.test_api_validation_responses import _call
 from tests.test_utilities import fake_sounddevice
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -94,10 +94,8 @@ def make_core(always_on: bool, audio: dict[str, object] | None = None) -> MagicM
     )
     core.loop = FakeLoop()
     core.stopping = False
-    core.load_snapcast_servers.side_effect = partial(
-        LedFxCore.load_snapcast_servers, core
-    )
-    core.load_snapcast_servers()
+    core.snapcast_servers = SnapcastServers(core)
+    core.snapcast_servers.load()
     return core
 
 
@@ -174,7 +172,7 @@ def test_a_started_core_has_its_saved_servers(
 def test_the_list_change_is_said_once(streams: MagicMock) -> None:
     SNAPCAST_SERVERS.clear()
     core = make_core(always_on=False)
-    core.load_snapcast_servers()
+    core.snapcast_servers.load()
     told = [call.args[0] for call in core.events.fire_event.call_args_list]
     assert len([e for e in told if isinstance(e, AudioDeviceListChangedEvent)]) == 1
 
@@ -459,7 +457,7 @@ async def test_a_server_that_is_added_again_is_the_same_input(
     core.config.snapcast_servers["living-room"] = SnapcastServerConfig(
         host="192.0.2.99"
     )
-    core.load_snapcast_servers()
+    core.snapcast_servers.load()
     after = core.audio_service.input_status()
     assert (after.chosen_id, after.missing) == (before.chosen_id, None)
 
