@@ -13,6 +13,7 @@ import pytest
 from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.core import LedFxCore
+from ledfx.drawing import Drawing
 from ledfx.log_queue import LogQueue
 from ledfx.signal_handlers import SignalHandler, restore_all
 from ledfx.silence_scene import StartupRecoveryOutcome
@@ -108,6 +109,7 @@ async def test_second_stop_does_not_shut_down_again() -> None:
     core.loop = MagicMock()
     core.events = MagicMock()
     core.preview_sampler = MagicMock()
+    core.drawing = Drawing()
     core.audio_device_monitor = None
     core._smtc_now_playing = None
     core._mpris_now_playing = None

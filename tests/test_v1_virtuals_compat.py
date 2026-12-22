@@ -10,6 +10,7 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
 from ledfx.api.effects import EffectsEndpoint
+from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.v1_compat import v1_color
 from ledfx.api.virtual import VirtualEndpoint
 from ledfx.api.virtual_effects import EffectsEndpoint as VirtualEffectsEndpoint
@@ -19,6 +20,7 @@ from ledfx.api.virtuals_tools import VirtualsToolsEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Highlight
 from ledfx.errors import NotFound
+from ledfx.scenes import SceneManager
 from ledfx.virtuals import VirtualChanges
 from tests.test_utilities.virtuals_core import (
     add_virtual,
@@ -169,6 +171,42 @@ async def test_v1_lists_the_effects_while_one_fades_out(ledfx: MagicMock) -> Non
         response = await client.get("/api/effects")
         assert response.status == 200
         assert list((await response.json())["effects"]) == [MIRROR]
+
+
+async def test_v1_finds_no_effect_on_a_light_that_fades_out(
+    ledfx: MagicMock,
+) -> None:
+    ledfx.scenes = SceneManager(ledfx)
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    ledfx.virtuals.clear_effect(BIRD)  # over its transition time
+    app = build_app(
+        ledfx,
+        (
+            VirtualsEndpoint,
+            VirtualEndpoint,
+            VirtualEffectsEndpoint,
+            VirtualsToolsEndpoint,
+            ScenesEndpoint,
+        ),
+    )
+    bird = f"/api/virtuals/{BIRD}"
+    copy: dict[str, object] = {"tool": "copy", "target": [MIRROR]}
+    rainbow = {"type": "rainbow", "config": dict[str, object]()}
+    scene = {"name": "Rain", "virtuals": {BIRD: rainbow}}
+    async with TestClient(TestServer(app)) as client:
+        listed = await (await client.get("/api/virtuals")).json()
+        assert listed["virtuals"][BIRD]["effect"] == {}
+        assert (await (await client.get(bird)).json())[BIRD]["effect"] == {}
+        assert await (await client.get(f"{bird}/effects")).json() == {"effect": {}}
+
+        changed = await client.put(f"{bird}/effects", json={"config": {}})
+        reason = (await changed.json())["payload"]["reason"]
+        assert reason == f"Virtual {BIRD} has no active effect"
+        copied = await client.put(f"/api/virtuals_tools/{BIRD}", json=copy)
+        reason = (await copied.json())["payload"]["reason"]
+        assert reason == "Virtual copy failed, no active effect on source virtual"
+        stored = await client.post("/api/scenes", json=scene)
+        assert (await stored.json())["status"] == "success"
 
 
 async def test_v1_refused_activations_leave_the_registry_alone(

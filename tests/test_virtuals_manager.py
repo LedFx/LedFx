@@ -795,6 +795,20 @@ def test_apply_global_config_gradient_and_filter(ledfx: MagicMock) -> None:
     assert not caught.value.detail.startswith('Invalid value for "gradient"')
 
 
+def test_a_gradient_for_all_replaces_one_that_a_person_picked(
+    ledfx: MagicMock,
+) -> None:
+    """Only the automatic gradient of a cover leaves such an effect alone."""
+    picked = cfg({"gradient": "Viridis", "gradient_source": "manual"})
+    ledfx.virtuals.set_effect(BIRD, "gradient", picked)
+    update = GlobalEffectUpdate(gradient="Dancefloor")
+
+    automatic = ledfx.virtuals.apply_global_config(update, automatic=True)
+    assert automatic == ApplyConfigResult(updated=0, skipped=1, failed=0)
+    by_a_person = ledfx.virtuals.apply_global_config(update)
+    assert by_a_person == ApplyConfigResult(updated=1, skipped=0, failed=0)
+
+
 def test_apply_global_config_counts_refusals_apart_from_skips(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:

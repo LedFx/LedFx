@@ -148,6 +148,18 @@ def test_clearing_shows_the_other_effects_own_colours_again(
     np.testing.assert_array_equal(shown(virtual, RED, CYAN), [RED, CYAN])
 
 
+def test_an_override_fits_the_light_after_its_segments_change(
+    ledfx: MagicMock,
+) -> None:
+    virtual = virtual_running(ledfx, OTHER_EFFECT)
+    virtual.set_color_override("#ff8000")
+
+    virtual.update_segments([["strip", 0, 19, False]])
+
+    assert virtual.effective_pixel_count == 20
+    np.testing.assert_allclose(shown(virtual, RED), [[255, 128, 0]])
+
+
 def test_a_live_dmx_colour_shows_from_the_next_frame(ledfx: MagicMock) -> None:
     virtual = virtual_running(ledfx, OTHER_EFFECT)
     virtual.follow_color("#ff8000")

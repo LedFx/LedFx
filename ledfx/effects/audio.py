@@ -323,7 +323,6 @@ class AudioInputSource:
     _audio_stream_active = False
     _audio = None
     _stream = None
-    _audioWindowSize = 4
     _processed_audio_sample = None
     # Volume is 0 (silence) to 1. A start of -90 (dB, from before it was
     # scaled) kept the first frame's filtered volume below min_volume.
@@ -609,13 +608,6 @@ class AudioInputSource:
         return tuple(AudioInputSource.input_devices().keys())
 
     @staticmethod
-    def audio_input_device_exists():
-        """
-        Returns True if there are valid input devices
-        """
-        return len(AudioInputSource.valid_device_indexes()) > 0
-
-    @staticmethod
     def default_device_index():
         """
         Finds the WASAPI loopback device index of the default output device if it exists
@@ -673,14 +665,13 @@ class AudioInputSource:
                 return default_input_device_idx
             else:
                 # Return the first valid input device index if we can't find a valid default input device
-                if len(valid_device_indexes) > 0:
-                    first_valid_idx = next(iter(valid_device_indexes))
-                    _LOGGER.debug(
-                        "No valid default audio input device found. Using first valid input device at index %s: %s",
-                        first_valid_idx,
-                        device_list[first_valid_idx]["name"],
-                    )
-                    return first_valid_idx
+                first_valid_idx = valid_device_indexes[0]
+                _LOGGER.debug(
+                    "No valid default audio input device found. Using first valid input device at index %s: %s",
+                    first_valid_idx,
+                    device_list[first_valid_idx]["name"],
+                )
+                return first_valid_idx
 
     @staticmethod
     def query_hostapis(portaudio: PortAudioDevices | None = None):
@@ -1811,8 +1802,6 @@ class AudioInputSource:
 
     def _audio_sample_callback(self, in_data, frame_count, time_info, status):
         """Callback for when a new audio sample is acquired"""
-        # time_start = time.time()
-        # self._raw_audio_sample = np.frombuffer(in_data, dtype=np.float32)
         # Web audio and Sendspin have no status: only PortAudio reports one.
         if status and status.input_overflow:
             self._input_overflows.count_one()
@@ -1826,9 +1815,7 @@ class AudioInputSource:
             # Simple resampling
             processed_audio_sample = self.resampler.process(
                 raw_sample,
-                # MIC_RATE / self._stream.samplerate
                 out_sample_len / in_sample_len,
-                # end_of_input=True
             )
         else:
             processed_audio_sample = raw_sample
@@ -1859,9 +1846,6 @@ class AudioInputSource:
             self.pre_process_audio()
             self._invalidate_caches()
             self._invoke_callbacks()
-
-        # print(f"Core Audio Processing Latency {round(time.time()-time_start, 3)} s")
-        # return self._raw_audio_sample
 
     def _invoke_callbacks(self):
         """Tell every subscriber about the new block.
@@ -2872,7 +2856,6 @@ class AudioAnalysisSource(AudioInputSource):
         beat grid pointer
         """
         # update tempo and oscillator
-        # print(self._tempo.get_delay_s())
         beat_now = self.bpm_beat_now()  # runs the tracker on this frame
         if self._phase_oscillator:
             oscillator = self._phase_bar_oscillator()
@@ -2881,7 +2864,6 @@ class AudioAnalysisSource(AudioInputSource):
         if beat_now:
             self.beat_counter = (self.beat_counter + 1) % 4
             self.beat_period = self._tempo.get_period_s()
-            # print("beat at:", self._tempo.get_delay_s())
             self.beat_timestamp = self.block_time()
             oscillator = self.beat_counter
         else:

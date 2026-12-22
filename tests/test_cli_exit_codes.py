@@ -19,6 +19,7 @@ from ledfx.audio_service import AudioService
 from ledfx.configuration.models import LedFxConfig
 from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
+from ledfx.drawing import Drawing
 from ledfx.log_queue import LogQueue
 
 if TYPE_CHECKING:
@@ -326,6 +327,7 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core._smtc_now_playing = None
     core._mpris_now_playing = None
     core.preview_sampler = MagicMock()
+    core.drawing = Drawing()
     core.events = MagicMock()
     core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock())

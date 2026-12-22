@@ -440,6 +440,14 @@ async def test_copy_effect(v2_client: Client) -> None:
     assert await resp.json() == {"not_set": [refused]}
 
 
+async def test_an_effect_that_fades_out_is_not_copied(v2_client: Client) -> None:
+    await _start(v2_client, IDS.bird)
+    assert (await v2_client.delete(f"{BIRD}/effect")).status == 204
+    resp = await v2_client.post(f"{BIRD}/copy-effect", json={"targets": [IDS.mirror]})
+    await expect_problem(resp, 409, "conflict")
+    assert _running(v2_client, IDS.mirror) == ""
+
+
 async def test_safe_mode(v2_client: Client) -> None:
     """Saved changes are refused; runtime tools still work."""
     await _start(v2_client, IDS.bird)

@@ -9,6 +9,7 @@ from ledfx.audio_service import AudioService
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.core import LedFxCore
+from ledfx.drawing import Drawing
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import assert_loop_thread
 from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
@@ -77,6 +78,7 @@ async def test_shutdown_flush_survives_stop_failure() -> None:
     core.http = MagicMock(stop=AsyncMock(side_effect=RuntimeError("boom")))
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
+    core.drawing = Drawing()
     core.asset_work = MagicMock(spec=AssetWork)
     core.exit_code = None
     core.config_store = MagicMock()
@@ -104,6 +106,7 @@ async def test_shutdown_completes_when_flush_raises() -> None:
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
+    core.drawing = Drawing()
     core.asset_work = MagicMock(spec=AssetWork)
     core.exit_code = None
     core.config_store = MagicMock()
