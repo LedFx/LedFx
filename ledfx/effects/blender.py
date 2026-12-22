@@ -42,7 +42,8 @@ class BlendVirtual:
         if active_effect and hasattr(active_effect, "matrix"):
             self.matrix = active_effect.get_matrix()
         else:
-            frame = virtual.assembled_frame
+            # A virtual has no such attribute before its first frame.
+            frame = getattr(virtual, "assembled_frame", None)
             if frame is None:
                 raise Unavailable(f"A frame of virtual '{virtual_id}'")
             # Reshape the 1D pixel array into (height, width, 3) for RGB
@@ -148,6 +149,9 @@ class Blender(AudioReactiveEffect):
 
     config = TypedConfig(Config)
 
+    # Why the last frame was skipped, to log each reason once
+    not_ready_reason: str | None = None
+
     def on_activate(self, pixel_count):
         # TODO: refactor to shape tuples instead of rows and columns
         self.rows = self._virtual.config.rows
@@ -194,12 +198,16 @@ class Blender(AudioReactiveEffect):
                 (self.rows, self.columns),
             )
         except Exception as e:  # noqa: BLE001
-            _LOGGER.warning(
-                "Virtual %s Blender virtuals not ready %s",
-                self._virtual.name,
-                e,
-            )
+            reason = str(e)
+            if reason != self.not_ready_reason:
+                _LOGGER.warning(
+                    "Virtual %s Blender virtuals not ready: %s",
+                    self._virtual.name,
+                    reason,
+                )
+            self.not_ready_reason = reason
             return
+        self.not_ready_reason = None
 
         mask_image = self.mask_stretch_func(blend_mask).convert("L")
         fore_image = self.foreground_stretch_func(blend_fore)
