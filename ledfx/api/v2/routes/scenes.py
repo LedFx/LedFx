@@ -28,6 +28,7 @@ router = Router(tag="scenes")
 
 
 def _shown(scene_id: str, ledfx: "LedFxCore") -> Scene:
+    ledfx.derived_changes.look()  # it shows active
     return Scene.of(
         scene_id,
         ledfx.scenes.get_or_raise(scene_id),
@@ -39,6 +40,7 @@ def _shown(scene_id: str, ledfx: "LedFxCore") -> Scene:
 @router.get("/scenes")
 async def list_scenes(ledfx: LedFxDep) -> list[Scene]:
     """List the scenes."""
+    ledfx.derived_changes.look()  # they show active
     active_ids = ledfx.scenes.active_ids()
     return [
         Scene.of(

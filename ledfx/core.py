@@ -29,6 +29,7 @@ from ledfx.crash_reports import (
     stop_crash_reports,
     take_answer_of_setup,
 )
+from ledfx.derived_changes import DerivedChanges
 from ledfx.devices import DeviceManager
 from ledfx.devices.context import CoreSettings, DeviceContext
 from ledfx.devices.wled_reports import WledReports
@@ -450,11 +451,13 @@ class LedFxCore:
 
     def setup_visualisation_events(self) -> None:
         """Create the sampler that turns frames into visualisation updates,
-        what measures the frames, and what hands out the spectrum."""
+        what measures the frames, what hands out the spectrum, and what says
+        when a value that follows the virtuals has changed."""
         self.preview_sampler = PreviewSampler(self)
         self.frame_timer = FrameTimer(self.loop)
         self.wled_reports = WledReports(self.loop)
         self.spectrum = Spectrum(self)
+        self.derived_changes = DerivedChanges(self)
 
     def check_for_updates_from_tray(self) -> None:
         """Check for updates because the user chose it in the tray menu.

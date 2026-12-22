@@ -134,6 +134,7 @@ async def list_virtual_presets(
     Empty when it runs no effect. More than one is active when presets have
     the same settings, and none after a setting was changed.
     """
+    ledfx.derived_changes.look()  # they show active
     try:
         effect_type, running_config = ledfx.virtuals.running_effect(virtual_id)
     except Conflict:  # it runs none
