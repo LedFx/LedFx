@@ -359,14 +359,19 @@ def test_new_melbank_settings_without_a_source_wait_for_it(core: MagicMock) -> N
 # ---- a Sendspin server's change reaches its stream in turn with the idle stop ----
 
 
-def test_a_changed_or_removed_server_is_left_to_the_source(core: MagicMock) -> None:
-    """It checks in turn which server the stream is on: one may be opening."""
+def test_an_added_changed_or_removed_server_is_left_to_the_source(
+    core: MagicMock,
+) -> None:
+    """It checks in turn which server the stream is on, and which is chosen:
+    an open or a choice may be under way."""
     source = MagicMock(spec=AudioAnalysisSource)
     give_audio_source(core, source)
 
+    core.audio_service.open_server_stream("Sendspin", "office")
     core.audio_service.restart_server_stream("Sendspin", "kitchen")
     core.audio_service.close_server_stream("Sendspin", "garage")
 
+    source.open_stream_on.assert_called_once_with("SENDSPIN: office")
     source.reopen_stream_on.assert_called_once_with("SENDSPIN: kitchen")
     source.close_stream.assert_called_once_with("SENDSPIN: garage")
 
