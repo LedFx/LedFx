@@ -66,7 +66,10 @@ def test_half_an_emoji_in_the_id_of_the_input_is_no_obstacle() -> None:
 def test_the_ids_are_frozen() -> None:
     """A restored backup must get the ids it got before."""
     mappings = mappings_of(give_dmx_mappings_ids(desk([WASH, WASH])))
-    assert [mapping["id"] for mapping in mappings] == ["dmx_t9pmg697xc", "dmx_0akqah3h2p"]
+    assert [mapping["id"] for mapping in mappings] == [
+        "dmx_t9pmg697xc",
+        "dmx_0akqah3h2p",
+    ]
 
 
 def test_what_it_cannot_read_stays() -> None:
