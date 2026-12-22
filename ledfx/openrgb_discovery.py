@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import threading
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -23,18 +24,37 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-def devices_of_server(address: str, port: int) -> list[ServerDevice]:
+def devices_of_server(
+    address: str, port: int, stop: threading.Event | None = None
+) -> list[ServerDevice]:
     """Ask the OpenRGB server at address for its devices, then disconnect.
-    Blocking, for as long as EndingOpenRGBClient takes at most."""
+    Blocking, for as long as EndingOpenRGBClient takes at most, or until stop is
+    set."""
     # The library's own default version also asks for the server's plugins, and
     # OpenRGB 1.0 in server mode leaves that unanswered for 10 s.
     client = EndingOpenRGBClient(
-        address=address, port=port, protocol_version=PROTOCOL_VERSION
+        address=address, port=port, protocol_version=PROTOCOL_VERSION, stop=stop
     )
     try:
         return [device for device in client.devices if device is not None]
     finally:
         client.disconnect()
+
+
+async def _ask_for_devices(address: str, port: int) -> list[ServerDevice]:
+    """devices_of_server, in a thread. When this is cancelled, it ends once the
+    thread has disconnected and ended."""
+    stop = threading.Event()
+    asking = asyncio.create_task(
+        asyncio.to_thread(devices_of_server, address, port, stop)
+    )
+    try:
+        await asyncio.wait([asking])  # which a cancel does not pass on to it
+    except asyncio.CancelledError:
+        stop.set()
+        await asyncio.gather(asking, return_exceptions=True)
+        raise
+    return asking.result()
 
 
 class OpenRGBConfigToAdd(TypedDict):
@@ -70,9 +90,7 @@ async def find_openrgb_devices(
     Unavailable when no OpenRGB server answers there."""
     try:
         address = await look_up_host(server, ledfx.thread_executor)
-        devices = await asyncio.to_thread(
-            devices_of_server, address_text(address), port
-        )
+        devices = await _ask_for_devices(address_text(address), port)
     except (OutputNotReady, OSError) as error:
         reason = str(error) or "it did not answer as one"
         raise Unavailable(f"The OpenRGB server at {server}:{port}", reason) from error

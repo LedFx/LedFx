@@ -13,7 +13,12 @@ from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, Literal
 
 from typing_extensions import TypedDict
-from zeroconf import IPVersion, ServiceStateChange, Zeroconf
+from zeroconf import (
+    IPVersion,
+    NotRunningException,
+    ServiceStateChange,
+    Zeroconf,
+)
 from zeroconf.asyncio import (
     AsyncServiceBrowser,
     AsyncServiceInfo,
@@ -114,6 +119,12 @@ async def ask_service(
     return info if info.server else None
 
 
+def _take_note_of_its_error(ended: asyncio.Future[None]) -> None:
+    """Else asyncio logs the error, when who waited for it was cancelled."""
+    if not ended.cancelled():
+        ended.exception()
+
+
 async def search_network(
     service_type: str,
     seconds: float,
@@ -140,18 +151,28 @@ async def search_network(
             # Whatever one service answers, the others are still reported.
             _LOGGER.exception("Leaving out %r", service_name)
 
-    # Left in reverse: the browsing stops, the services already seen are
-    # reported, and only then does zeroconf, which that needs, close.
-    async with (
-        zeroconf,
-        asyncio.TaskGroup() as reports,
-        browse(
-            zeroconf,
-            service_type,
-            on_seen=lambda name: reports.create_task(ask_and_report(name)),
-        ),
-    ):
-        await asyncio.sleep(seconds)
+    async with zeroconf:
+        # Whoever is cancelled while waiting for this start cancels it for all,
+        # and zeroconf then never closes its sockets. So the browser, which waits
+        # for it too, comes after it.
+        start = asyncio.ensure_future(zeroconf.zeroconf.async_wait_for_start())
+        start.add_done_callback(_take_note_of_its_error)
+        try:
+            await asyncio.wait([start])  # which a cancel does not pass on to it
+            start.result()
+        except NotRunningException as error:
+            raise Unavailable("Searching the network", "mDNS did not start") from error
+        # Left in reverse: the browsing stops, the services already seen are
+        # reported, and only then does zeroconf, which that needs, close.
+        async with (
+            asyncio.TaskGroup() as reports,
+            browse(
+                zeroconf,
+                service_type,
+                on_seen=lambda name: reports.create_task(ask_and_report(name)),
+            ),
+        ):
+            await asyncio.sleep(seconds)
 
 
 def address_of_service(info: AsyncServiceInfo) -> str:

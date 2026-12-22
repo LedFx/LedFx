@@ -1,6 +1,7 @@
 """An OpenRGB server to ask for its devices, without a network: stands in for
 EndingOpenRGBClient in a module."""
 
+import threading
 from dataclasses import dataclass
 from types import ModuleType
 
@@ -44,7 +45,12 @@ class FakeOpenRGB:
 
         class Client:
             def __init__(
-                self, address: str, port: int, *, protocol_version: int
+                self,
+                address: str,
+                port: int,
+                *,
+                protocol_version: int,
+                stop: threading.Event | None,
             ) -> None:
                 assert protocol_version == PROTOCOL_VERSION
                 if (address, port) != server.at:

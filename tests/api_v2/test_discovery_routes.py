@@ -81,6 +81,7 @@ async def test_it_lists_the_wleds_it_finds_and_adds_none(
         "id": started["id"],
         "kind": "discover-wled",
         "status": "succeeded",
+        "can_cancel": True,
         "result": [
             {
                 "type": "wled",
@@ -374,7 +375,9 @@ async def test_one_openrgb_server_is_asked_once_at_a_time(
     """Asking a silent server holds a thread until it is given up."""
     all_asked = threading.Event()
 
-    def silent_server(address: str, port: int) -> list[ServerDevice]:
+    def silent_server(
+        address: str, port: int, stop: threading.Event
+    ) -> list[ServerDevice]:
         all_asked.wait(30)
         return []
 
@@ -393,6 +396,53 @@ async def test_one_openrgb_server_is_asked_once_at_a_time(
     assert len({first["id"], other_port["id"], other_host["id"]}) == 3
     await when_ended(v2_client, first)
     assert (await start(v2_client, DISCOVER_OPENRGB, {}))["id"] != first["id"]
+
+
+@pytest.mark.parametrize(
+    ("search", "can_cancel"),
+    [
+        ("wled", True),
+        ("lifx", True),
+        ("openrgb", True),
+        ("sendspin", True),
+        ("mqtt", True),
+        ("launchpad", False),
+    ],
+)
+async def test_which_searches_can_be_cancelled(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch, search: str, can_cancel: bool
+) -> None:
+    """Asking for the MIDI ports is one call, which nothing can break off."""
+    monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
+    mdns = FakeMdns()
+    mdns.install(monkeypatch, mdns_manager)
+    FakeLifxNetwork(by_broadcast=[]).install(monkeypatch, lifx_discovery)
+    test_over = threading.Event()
+
+    def silent(*_: object) -> None:
+        test_over.wait(30)
+
+    def silent_server(address: str, port: int, stop: threading.Event) -> None:
+        stop.wait(30)
+
+    monkeypatch.setattr(launchpad_discovery, "attached_launchpad", silent)
+    monkeypatch.setattr(openrgb_discovery, "devices_of_server", silent_server)
+    path = f"/api/v2/discovery/{search}"
+    body = {} if search == "openrgb" else None
+    try:
+        job = await start(v2_client, path, body)
+        assert (job["status"], job["can_cancel"]) == ("running", can_cancel)
+        async with asyncio.timeout(5):
+            answer = await v2_client.post(f"/api/v2/jobs/{job['id']}/cancel")
+        assert answer.status == (200 if can_cancel else 409)
+        if can_cancel:
+            assert (await answer.json())["status"] == "cancelled"
+            again = await start(v2_client, path, body)
+            assert again["id"] != job["id"]
+            await v2_client.post(f"/api/v2/jobs/{again['id']}/cancel")
+    finally:
+        test_over.set()
+    assert (mdns.open_browsers, mdns.open_zeroconfs) == (0, 0)
 
 
 @pytest.mark.parametrize(

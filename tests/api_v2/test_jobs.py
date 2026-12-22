@@ -18,6 +18,8 @@ from ledfx.events import Events, Resource
 from ledfx.mdns_manager import FoundWLED
 from tests.api_v2.virtuals_client import expect_problem
 
+Client = TestClient[web.Request, web.Application]
+
 J = "/api/v2/jobs"
 KITCHEN = FoundWLED(
     type="wled",
@@ -177,7 +179,110 @@ async def test_the_app_ends_its_jobs_when_it_shuts_down() -> None:
     assert cleaned_up
 
 
-async def test_get_a_job(v2_client: TestClient[web.Request, web.Application]) -> None:
+async def wait_for_ever() -> None:
+    await asyncio.Event().wait()
+
+
+async def test_a_cancelled_job_has_cleaned_up_and_keeps_what_it_found(
+    v2_client: Client,
+) -> None:
+    jobs = v2_client.app[JOBS_KEY]
+    found: list[FoundWLED] = []
+    cleaned_up = False
+
+    async def search() -> None:
+        nonlocal cleaned_up
+        found.append(KITCHEN)
+        try:
+            await wait_for_ever()
+        finally:
+            await asyncio.sleep(0.01)  # closing a socket, say
+            cleaned_up = True
+
+    job = jobs.start("discover-wled", search(), result=found, can_cancel=True)
+    await asyncio.sleep(0)
+    response = await v2_client.post(f"{J}/{job.id}/cancel")
+    assert cleaned_up
+    assert response.status == 200
+    answer = await response.json()
+    assert (answer["id"], answer["status"]) == (job.id, "cancelled")
+    assert [wled["name"] for wled in answer["result"]] == ["Kitchen"]
+    assert await (await v2_client.get(f"{J}/{job.id}")).json() == answer
+
+
+async def test_cancelling_twice_does_not_cut_the_clean_up_short() -> None:
+    jobs = Jobs()
+    is_cleaning_up = asyncio.Event()
+    go_on = asyncio.Event()
+    cleaned_up = False
+
+    async def search() -> None:
+        nonlocal cleaned_up
+        try:
+            await wait_for_ever()
+        finally:
+            is_cleaning_up.set()
+            await go_on.wait()
+            cleaned_up = True
+
+    job = jobs.start("discover-wled", search(), can_cancel=True)
+    await asyncio.sleep(0)
+    first = asyncio.create_task(jobs.cancel(job.id))
+    await is_cleaning_up.wait()
+    second = asyncio.create_task(jobs.cancel(job.id))
+    shutdown = asyncio.create_task(jobs.cancel_all())
+    await asyncio.sleep(0)
+    # Whoever searches now gets a search that will find something.
+    assert jobs.running("discover-wled") is None
+    go_on.set()
+    await asyncio.gather(first, second, shutdown)
+    assert cleaned_up
+    assert job.status == "cancelled"
+
+
+async def test_a_job_is_cancelled_also_while_a_time_limit_in_it_runs_out() -> None:
+    """The limit cancels the task too, which must not be taken for ours."""
+    jobs = Jobs()
+    ran_out = asyncio.Event()
+
+    async def search() -> None:
+        try:
+            async with asyncio.timeout(0):
+                try:
+                    await wait_for_ever()
+                finally:
+                    ran_out.set()
+                    await asyncio.sleep(0)
+        except TimeoutError:
+            await wait_for_ever()
+
+    job = jobs.start("discover-wled", search(), can_cancel=True)
+    await ran_out.wait()
+    async with asyncio.timeout(5):
+        await jobs.cancel(job.id)
+    assert job.status == "cancelled"
+
+
+async def test_a_finished_job_stays_as_it_is(v2_client: Client) -> None:
+    jobs = v2_client.app[JOBS_KEY]
+    for can_cancel in (True, False):
+        job = jobs.start("discover-wled", nothing(), can_cancel=can_cancel)
+        await has_ended(job)
+        response = await v2_client.post(f"{J}/{job.id}/cancel")
+        assert response.status == 200
+        assert (await response.json())["status"] == "succeeded"
+
+
+async def test_a_job_that_cannot_be_cancelled_says_so(v2_client: Client) -> None:
+    jobs = v2_client.app[JOBS_KEY]
+    job = jobs.start("discover-launchpad", wait_for_ever())
+    assert (await (await v2_client.get(f"{J}/{job.id}")).json())["can_cancel"] is False
+    refused = await v2_client.post(f"{J}/{job.id}/cancel")
+    await expect_problem(refused, 409, "conflict")
+    assert job.status == "running"
+
+
+async def test_get_a_job(v2_client: Client) -> None:
     jobs = v2_client.app[JOBS_KEY]
     job = jobs.start("discover-wled", nothing(), result=[KITCHEN])
     await has_ended(job)
@@ -187,6 +292,7 @@ async def test_get_a_job(v2_client: TestClient[web.Request, web.Application]) ->
         "id": job.id,
         "kind": "discover-wled",
         "status": "succeeded",
+        "can_cancel": False,
         "result": [
             {
                 "type": "wled",
@@ -201,8 +307,10 @@ async def test_get_a_job(v2_client: TestClient[web.Request, web.Application]) ->
 
 
 async def test_an_unknown_job_is_a_404_and_a_malformed_id_a_422(
-    v2_client: TestClient[web.Request, web.Application],
+    v2_client: Client,
 ) -> None:
     unknown = JobId("11111111-1111-4111-8111-111111111111")
     await expect_problem(await v2_client.get(f"{J}/{unknown}"), 404, "not-found")
     await expect_problem(await v2_client.get(f"{J}/nope"), 422, "validation")
+    cancelled = await v2_client.post(f"{J}/{unknown}/cancel")
+    await expect_problem(cancelled, 404, "not-found")
