@@ -251,6 +251,48 @@ async def test_a_wled_that_does_not_answer_is_added_without_its_segments(
     assert "segments were not imported" in caplog.text
 
 
+@pytest.mark.parametrize(
+    "segments",
+    [
+        None,
+        "none",
+        {"id": 0, "start": 0, "stop": 30},
+        [None],
+        [{"id": 0, "start": 0}, {"id": 1, "start": 30, "stop": 60}],
+        [{"id": 0, "stop": 30}, {"id": 1, "start": 30, "stop": 60}],
+        [{"start": 0, "stop": 30}, {"id": 1, "start": 30, "stop": 60}],
+        [{"id": 0, "start": 0, "stop": "30"}, {"id": 1, "start": 30, "stop": 60}],
+        [{"id": 0, "start": 0, "stop": 30, "n": 5}, {"id": 1, "start": 30, "stop": 60}],
+        [{"id": 0, "start": 0, "stop": 30, "stopY": None}],
+    ],
+)
+async def test_a_wled_with_a_broken_segment_list_is_added_without_any(
+    caplog: pytest.LogCaptureFixture, segments: object
+) -> None:
+    device = segmented_wled()
+    wled = fake_wled(60)
+    wled.get_segments = AsyncMock(return_value=segments)
+    with patch("ledfx.devices.wled.WLED", return_value=wled):
+        assert await device.find_sub_virtuals() == []
+    assert "LedFx could not read them" in caplog.text
+
+
+async def test_a_wled_segment_without_height_has_one_row() -> None:
+    device = segmented_wled()
+    wled = fake_wled(60)
+    wled.get_segments = AsyncMock(
+        return_value=[
+            {"id": 0, "start": 0, "stop": 30, "stopY": 0},
+            {"id": 1, "start": 30, "stop": 60, "stopY": 0},
+        ]
+    )
+    with patch("ledfx.devices.wled.WLED", return_value=wled):
+        assert await device.find_sub_virtuals() == [
+            SubVirtual("segment-0", "Seg-0", None, [(0, 29)], rows=1),
+            SubVirtual("segment-1", "Seg-1", None, [(30, 59)], rows=1),
+        ]
+
+
 async def test_a_wled_that_lists_no_segments_is_added_without_any() -> None:
     device = segmented_wled()
     wled = fake_wled(60)
