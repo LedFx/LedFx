@@ -22,7 +22,12 @@
 	const on = $derived(ledfx.virtuals.filter((light) => light.active).length);
 </script>
 
-<PageHeader title={m.page_lights()} summary={m.lights_on({ on, total: ledfx.virtuals.length })}>
+<PageHeader
+	title={m.page_lights()}
+	summary={ledfx.virtuals.length > 0
+		? m.lights_on({ on, total: ledfx.virtuals.length })
+		: undefined}
+>
 	<Button variant="ghost" size="lg" class="text-muted-foreground" href={href({ name: 'colors' })}>
 		<PaletteIcon />{m.page_colors()}
 	</Button>

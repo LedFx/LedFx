@@ -19,9 +19,10 @@ test('closed first steps stay closed, and a new LedFx says what needs a light', 
 	await expect(steps).toBeHidden();
 
 	await page.getByRole('link', { name: 'Explore' }).click();
-	const effects = page.getByRole('listitem').filter({ hasText: 'Effects' }).first();
-	await expect(effects).toContainText('Needs a light first.');
-	await effects.getByRole('link', { name: 'Add a device' }).click();
+	await expect(page.getByRole('heading', { name: 'Effects' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Effects', exact: true })).toBeHidden();
+	await expect(page.getByText('Most of this needs a light first.')).toBeVisible();
+	await page.getByRole('link', { name: 'Add a device' }).click();
 	await expect(page.getByRole('heading', { name: 'Add a device', level: 1 })).toBeVisible();
 });
 
@@ -33,6 +34,9 @@ test('the first steps tick themselves off as they are done', async ({ page, ledf
 	const back = () => page.getByRole('navigation').getByRole('link', { name: 'Lights' }).click();
 	await expect(items).toHaveCount(4);
 	await done(0);
+	await steps.getByRole('link', { name: 'Explore' }).click();
+	await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toBeVisible();
+	await back();
 
 	await steps.getByRole('link', { name: 'Add a device' }).click();
 	await page.getByRole('link', { name: /^Dummy/ }).click();

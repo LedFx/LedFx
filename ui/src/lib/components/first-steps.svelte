@@ -1,5 +1,6 @@
 <!-- The first steps on the start page, until they are done or somebody closes them. -->
 <script lang="ts">
+	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { Button } from '$lib/components/ui/button';
@@ -23,9 +24,16 @@
 		<h2 id="first-steps" class="pr-10 text-lg font-semibold tracking-tight">
 			{m.first_steps_title()}
 		</h2>
-		<ol class="mt-3 grid gap-2 text-sm">
-			{#each steps as { title, isDone, action, to }, i (title)}
-				<li class="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
+		<p class="pr-10 text-sm text-muted-foreground">
+			<ParaglideMessage message={m.first_steps_about}>
+				{#snippet link({ children })}
+					<a href={href({ name: 'explore' })} class="text-link">{@render children?.()}</a>
+				{/snippet}
+			</ParaglideMessage>
+		</p>
+		<ol class="mt-4 grid max-w-2xl gap-4 text-sm">
+			{#each steps as { title, about, isDone, action, to }, i (title)}
+				<li class="flex items-start gap-3">
 					<span
 						class={[
 							'grid size-6 shrink-0 place-content-center rounded-full border text-xs tabular-nums',
@@ -35,17 +43,22 @@
 					>
 						{#if isDone}<CheckIcon class="size-4" />{:else}{i + 1}{/if}
 					</span>
-					<span class={[isDone && 'text-muted-foreground', i === next && 'font-medium']}>
-						{title}
-						{#if isDone}<span class="sr-only">{m.first_steps_done()}</span>{/if}
-					</span>
-					{#if i === next}
-						{#if to}
-							<Button href={href(to)}>{action}</Button>
-						{:else}
-							<Button onclick={save}>{action}</Button>
+					<div class="flex flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+						<div class="min-w-48 flex-1">
+							<p class={['leading-6', isDone ? 'text-muted-foreground' : 'font-medium']}>
+								{title}
+								{#if isDone}<span class="sr-only">{m.first_steps_done()}</span>{/if}
+							</p>
+							{#if !isDone}<p class="text-muted-foreground">{about}</p>{/if}
+						</div>
+						{#if i === next}
+							{#if to}
+								<Button size="lg" href={href(to)}>{action}</Button>
+							{:else}
+								<Button size="lg" onclick={save}>{action}</Button>
+							{/if}
 						{/if}
-					{/if}
+					</div>
 				</li>
 			{/each}
 		</ol>

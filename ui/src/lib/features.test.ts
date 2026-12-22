@@ -34,10 +34,8 @@ test('every page is in the menu or in Explore, so a new one is not forgotten', (
 	expect(PLAIN_PAGES.filter((name) => !names.has(name) && !PARTS.includes(name))).toEqual([]);
 });
 
-test('without a light, what needs one says so, and nothing leads to a light', () => {
-	const without = features(ledfx([]));
-	expect(without.filter(({ needsLight }) => needsLight).length).toBeGreaterThan(0);
-	expect(without.filter(({ to }) => to?.name === 'light' || to?.name === 'light-layout')).toEqual(
-		[]
-	);
+test('without a light, nothing leads to one', () => {
+	const pages = features(ledfx([])).map(({ to }) => to?.name);
+	expect(pages).toContain(undefined);
+	expect(pages.filter((name) => name === 'light' || name === 'light-layout')).toEqual([]);
 });

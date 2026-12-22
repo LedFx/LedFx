@@ -9,6 +9,8 @@ export const hasEffect = ({ virtuals }: LedFx) => virtuals.some(({ effect }) => 
 
 export interface Step {
 	title: string;
+	/** What it is for. */
+	about: string;
 	isDone: boolean;
 	/** What its button says. */
 	action: string;
@@ -21,24 +23,28 @@ export function firstSteps(ledfx: LedFx): Step[] {
 	return [
 		{
 			title: m.first_steps_device(),
+			about: m.first_steps_device_about(),
 			isDone: ledfx.devices.length > 0,
 			action: m.page_add_device(),
 			to: { name: 'add-device' }
 		},
 		{
 			title: m.first_steps_sound(),
+			about: m.first_steps_sound_about(),
 			isDone: hasInput(ledfx),
 			action: m.first_steps_sound_action(),
 			to: { name: 'audio' }
 		},
 		{
 			title: m.first_steps_effect(),
+			about: m.first_steps_effect_about(),
 			isDone: hasEffect(ledfx),
 			action: m.first_steps_effect_action(),
 			to: light ? { name: 'light', id: light.id } : { name: 'lights' }
 		},
 		{
 			title: m.first_steps_scene(),
+			about: m.first_steps_scene_about(),
 			isDone: ledfx.scenes.length > 0,
 			action: m.first_steps_scene_action()
 		}

@@ -12,12 +12,19 @@
 
 <PageHeader title={m.page_explore()} summary={m.explore_page_about()} />
 
+{#if ledfx.virtuals.length === 0}
+	<p class="mb-8 panel p-4 text-sm">
+		{m.explore_page_needs_light()}
+		<a href={href({ name: 'add-device' })} class="text-link">{m.page_add_device()}</a>
+	</p>
+{/if}
+
 <div class="grid gap-10">
 	{#each groups as group, i (group.name)}
 		<section aria-labelledby="group-{i}">
 			<h2 id="group-{i}" class="mb-4 text-lg font-semibold tracking-tight">{group.name}</h2>
 			<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-				{#each group.features as { icon: Icon, name, about, to, isUsed, needsLight } (name)}
+				{#each group.features as { icon: Icon, name, about, to, isUsed } (name)}
 					<li
 						class={[
 							'relative flex items-start gap-4 panel p-5',
@@ -30,7 +37,7 @@
 						<div class="min-w-0 flex-1 text-sm">
 							<h3 class="text-base font-medium">
 								{#if to}
-									<!-- The link covers the card; the one for a device lies above it. -->
+									<!-- The link covers the card. -->
 									<a href={href(to)} class="outline-none after:absolute after:inset-0">{name}</a>
 								{:else}
 									{name}
@@ -40,14 +47,6 @@
 							{#if isUsed}
 								<p class="mt-2 flex items-center gap-1.5 text-primary-strong">
 									<CheckIcon class="size-4" aria-hidden="true" />{m.explore_page_used()}
-								</p>
-							{/if}
-							{#if needsLight}
-								<p class="mt-2">
-									{m.explore_page_needs_light()}
-									<a href={href({ name: 'add-device' })} class="relative text-link">
-										{m.page_add_device()}
-									</a>
 								</p>
 							{/if}
 						</div>

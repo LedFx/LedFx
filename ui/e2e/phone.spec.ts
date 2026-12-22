@@ -4,9 +4,6 @@ import { everyPage, wider } from './fixtures/pages';
 
 test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
 
-const wider = (page: Page) =>
-	page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-
 test('every entry of the menu fits, with its name in full', async ({ page }) => {
 	await page.goto('/#/');
 	const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');

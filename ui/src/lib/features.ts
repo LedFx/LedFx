@@ -30,7 +30,6 @@ export interface Feature {
 	/** The way there. None while it leads to a light and there is none. */
 	to?: Address;
 	isUsed: boolean;
-	needsLight: boolean;
 }
 
 interface Entry {
@@ -40,7 +39,6 @@ interface Entry {
 	to: (ledfx: LedFx) => Address | undefined;
 	/** Without one, nothing tells whether somebody uses it. */
 	isUsed?: (ledfx: LedFx) => boolean;
-	needsLight?: true;
 }
 
 /** A page of a light: of the first that fits, or of the first. */
@@ -63,15 +61,13 @@ const GROUPS: { name: () => string; features: Entry[] }[] = [
 				name: m.features_effects,
 				about: m.features_effects_about,
 				to: onLight('light'),
-				isUsed: hasEffect,
-				needsLight: true
+				isUsed: hasEffect
 			},
 			{
 				icon: BookmarkIcon,
 				name: m.features_presets,
 				about: m.features_presets_about,
-				to: onLight('light', ({ effect }) => effect),
-				needsLight: true
+				to: onLight('light', ({ effect }) => effect)
 			},
 			{
 				icon: PaletteIcon,
@@ -86,16 +82,14 @@ const GROUPS: { name: () => string; features: Entry[] }[] = [
 				name: m.features_across,
 				about: m.features_across_about,
 				to: () => ({ name: 'lights' }),
-				isUsed: ({ virtuals }) => virtuals.some(spans),
-				needsLight: true
+				isUsed: ({ virtuals }) => virtuals.some(spans)
 			},
 			{
 				icon: MapPinIcon,
 				name: m.features_layout,
 				about: m.features_layout_about,
 				to: onLight('light-layout', hasRows),
-				isUsed: ({ virtuals }) => virtuals.some(hasRows),
-				needsLight: true
+				isUsed: ({ virtuals }) => virtuals.some(hasRows)
 			}
 		]
 	},
@@ -107,24 +101,21 @@ const GROUPS: { name: () => string; features: Entry[] }[] = [
 				name: m.page_scenes,
 				about: m.features_scenes_about,
 				to: () => ({ name: 'scenes' }),
-				isUsed: ({ scenes }) => scenes.length > 0,
-				needsLight: true
+				isUsed: ({ scenes }) => scenes.length > 0
 			},
 			{
 				icon: ListMusicIcon,
 				name: m.features_playlists,
 				about: m.features_playlists_about,
 				to: () => ({ name: 'scenes' }),
-				isUsed: ({ playlists }) => playlists.length > 0,
-				needsLight: true
+				isUsed: ({ playlists }) => playlists.length > 0
 			},
 			{
 				icon: GridIcon,
 				name: m.page_venues,
 				about: m.features_pads_about,
 				to: () => ({ name: 'venues' }),
-				isUsed: ({ venues }) => venues.length > 0,
-				needsLight: true
+				isUsed: ({ venues }) => venues.length > 0
 			},
 			{
 				icon: MoonIcon,
@@ -132,8 +123,7 @@ const GROUPS: { name: () => string; features: Entry[] }[] = [
 				about: m.features_silence_about,
 				to: () => ({ name: 'audio' }),
 				isUsed: ({ config }) =>
-					(config.silence_scene as { enabled?: boolean } | undefined)?.enabled === true,
-				needsLight: true
+					(config.silence_scene as { enabled?: boolean } | undefined)?.enabled === true
 			}
 		]
 	},
@@ -160,8 +150,7 @@ const GROUPS: { name: () => string; features: Entry[] }[] = [
 				about: m.features_plays_about,
 				to: () => ({ name: 'now-playing' }),
 				isUsed: ({ nowPlaying }) =>
-					Object.values(nowPlaying?.uses ?? {}).some(({ enabled }) => enabled),
-				needsLight: true
+					Object.values(nowPlaying?.uses ?? {}).some(({ enabled }) => enabled)
 			}
 		]
 	}
@@ -197,14 +186,12 @@ function integrations(ledfx: LedFx): Feature[] {
 				name,
 				about: summary,
 				to: added ? { name: 'integration', id: added.id } : { name: 'add-integration', type },
-				isUsed: added !== undefined,
-				needsLight: false
+				isUsed: added !== undefined
 			};
 		});
 }
 
 export function featureGroups(ledfx: LedFx): { name: string; features: Feature[] }[] {
-	const hasNoLight = ledfx.virtuals.length === 0;
 	const drawn = ({ name, features }: (typeof GROUPS)[number]) => ({
 		name: name(),
 		features: features.map((entry) => ({
@@ -212,8 +199,7 @@ export function featureGroups(ledfx: LedFx): { name: string; features: Feature[]
 			name: entry.name(),
 			about: entry.about(),
 			to: entry.to(ledfx),
-			isUsed: entry.isUsed?.(ledfx) ?? false,
-			needsLight: hasNoLight && (entry.needsLight ?? false)
+			isUsed: entry.isUsed?.(ledfx) ?? false
 		}))
 	});
 	return [
