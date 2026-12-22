@@ -5,15 +5,34 @@ from collections.abc import Iterator
 from unittest.mock import MagicMock
 
 import pytest
+from pydantic import BaseModel
 
 from ledfx.api.integration_dmx_input import DMXInputEndpoint
 from ledfx.api.v2.core.problem import MAX_PROBLEM_ERRORS
-from ledfx.api.v2.models.dmx_input import FixtureMappingBody
+from ledfx.api.v2.models.dmx_input import (
+    ColorChannelsBody,
+    ColorMappingBody,
+    ColorMappingView,
+    FixtureChannelsBody,
+    FixtureMappingBody,
+    FixtureMappingView,
+    MappingChannelsUpdate,
+    MappingUpdate,
+    TriggerChannelsBody,
+    TriggerMappingBody,
+    TriggerMappingView,
+)
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.integrations import IntegrationManager
-from ledfx.integrations.dmx_input import DMXInput, FixtureSettings
+from ledfx.integrations.dmx_input import (
+    ColorSettings,
+    DMXInput,
+    FixtureChannels,
+    FixtureSettings,
+    TriggerSettings,
+)
 from ledfx.venues import VenueManager
 from tests.api_v2.virtuals_client import IDS, Client, core_of, expect_problem, told
 from tests.test_utilities.virtuals_core import add_venue, enter_safe_mode, running_core
@@ -28,9 +47,16 @@ WASH: dict[str, object] = {
 BUTTON: dict[str, object] = {
     "name": "Button",
     "type": "trigger",
-    "channels": [5],
+    "channels": {"button": 5},
     "venue_id": "ven_stage00000",
     "pad_index": 1,
+}
+# v1 stores the channels of these two types as a list.
+STORED_BUTTON: dict[str, object] = {**BUTTON, "channels": [5]}
+STORED_COLOR: dict[str, object] = {
+    "type": "color",
+    "channels": [7, 8, 9],
+    "virtual_id": IDS.bird,
 }
 # As v1 stores it: LedFx can't use it, and the editor's own key stays.
 BROKEN: dict[str, object] = {"type": "laser", "_type_field_cache": {}}
@@ -97,7 +123,7 @@ async def test_the_list(v2_client: Client) -> None:
         "strobe_probability": 1.0,
     }
     (error,) = as_list(broken.pop("errors"))
-    assert broken == {"id": broken["id"], "stored": BROKEN, "usable": False}
+    assert broken == {"type": "unusable", "id": broken["id"], "stored": BROKEN}
     assert as_dict(error)["loc"] == ["stored"]
     assert "'laser'" in str(as_dict(error)["msg"])
     in_use = [m["id"] for m in desk(v2_client).get_mappings()]
@@ -116,17 +142,19 @@ async def test_an_unusable_one_says_why_as_the_refusal_of_a_put_does(
     v2_client: Client,
 ) -> None:
     """The same fields and texts, so a client shows both the same way."""
-    bad = {**BUTTON, "channels": [600], "off_threshold": 300}
+    bad = {**STORED_BUTTON, "universe": -1, "off_threshold": 300}
     load(v2_client, bad, WASH)
     shown = (await listed(v2_client))[0]
     errors = [as_dict(error) for error in as_list(shown["errors"])]
 
     url = f"{URL}/{shown['id']}"
     refusal = await expect_problem(
-        await v2_client.put(url, json=bad), 422, "validation"
+        await v2_client.put(url, json={**bad, "channels": {"button": 5}}),
+        422,
+        "validation",
     )
     assert [error["loc"] for error in errors] == [
-        ["stored", "trigger", "channels", 0],
+        ["stored", "trigger", "universe"],
         ["stored", "trigger", "off_threshold"],
     ]
     assert errors == [
@@ -152,8 +180,8 @@ async def test_a_mapping_that_v1_stored_beyond_the_bounds_is_shown_as_stored(
     """v1 stores what a v2 body refuses, and LedFx uses it."""
     beyond_the_bounds: list[dict[str, object]] = [
         {**WASH, "name": "L" * 200},
-        {**BUTTON, "pad_index": -1},
-        {"type": "color", "channels": [1] * 600, "virtual_id": IDS.bird},
+        {**STORED_BUTTON, "pad_index": -1},
+        {"type": "color", "channels": [3] * 600, "virtual_id": IDS.bird},
     ]
     for mapping in beyond_the_bounds:
         desk(v2_client).add_mapping(mapping)
@@ -164,7 +192,8 @@ async def test_a_mapping_that_v1_stored_beyond_the_bounds_is_shown_as_stored(
     shown = (await resp.json())[2:]
     assert shown[0]["name"] == "L" * 200
     assert shown[1]["pad_index"] == -1
-    assert len(shown[2]["channels"]) == 600
+    # Only the first three count.
+    assert shown[2]["channels"] == {"r": 3, "g": 3, "b": 3}
     one = await v2_client.get(f"{URL}/{shown[1]['id']}")
     assert (await one.json())["pad_index"] == -1
 
@@ -174,7 +203,7 @@ async def test_create(v2_client: Client) -> None:
     assert mapping["id"] != (await listed(v2_client))[0]["id"]
     assert (await listed(v2_client))[-1] == mapping
     assert stored(v2_client)[-1] == {
-        **BUTTON,
+        **STORED_BUTTON,
         "id": mapping["id"],
         "active": True,
         "universe": 0,
@@ -188,9 +217,9 @@ async def test_create(v2_client: Client) -> None:
     ("change", "loc"),
     [
         ({"type": "laser"}, ["body"]),
-        ({"channels": [513]}, ["body", "trigger", "channels", 0]),
-        ({"channels": []}, ["body", "trigger", "channels"]),
-        ({"channels": [1] * 513}, ["body", "trigger", "channels"]),
+        ({"channels": {"button": 513}}, ["body", "trigger", "channels", "button"]),
+        ({"channels": {"r": 1}}, ["body", "trigger", "channels", "r"]),
+        ({"channels": [1]}, ["body", "trigger", "channels"]),
         ({"pad_index": 256}, ["body", "trigger", "pad_index"]),
         ({"on_threshold": 90}, ["body", "trigger"]),
         ({"name": "x" * 129}, ["body", "trigger", "name"]),
@@ -211,9 +240,187 @@ async def test_create_refuses_a_bad_body(
     assert await listed(v2_client) == before
 
 
-def test_a_fixture_body_has_the_settings_of_a_fixture() -> None:
-    """It is written out, to close its channels: a new setting goes in both."""
-    assert set(FixtureMappingBody.model_fields) == set(FixtureSettings.model_fields)
+@pytest.mark.parametrize(
+    ("settings", "models"),
+    [
+        (TriggerSettings, (TriggerMappingBody, TriggerMappingView)),
+        (ColorSettings, (ColorMappingBody, ColorMappingView)),
+        (FixtureSettings, (FixtureMappingBody, FixtureMappingView)),
+        (FixtureChannels, (FixtureChannelsBody,)),
+    ],
+)
+def test_v2_has_every_setting_that_ledfx_reads(
+    settings: type[BaseModel], models: tuple[type[BaseModel], ...]
+) -> None:
+    """They are written out, for channels of their own: a new setting goes in
+    each."""
+    for model in models:
+        assert set(model.model_fields) == set(settings.model_fields)
+
+
+def test_patch_takes_every_setting_of_every_type_but_the_type() -> None:
+    bodies = (TriggerMappingBody, ColorMappingBody, FixtureMappingBody)
+    channels = (TriggerChannelsBody, ColorChannelsBody, FixtureChannelsBody)
+    settings = {name for body in bodies for name in body.model_fields}
+    assert set(MappingUpdate.model_fields) == settings - {"type"}
+    assert set(MappingChannelsUpdate.model_fields) == {
+        name for body in channels for name in body.model_fields
+    }
+
+
+async def test_every_type_names_its_channels(v2_client: Client) -> None:
+    """What POST takes is what it answers with; v1 reads its own form."""
+    color = {**STORED_COLOR, "channels": {"r": 7, "g": 8, "b": 9}}
+    for body in (WASH, BUTTON, color):
+        mapping = await created(v2_client, body)
+        assert (mapping["type"], mapping["channels"]) == (
+            body["type"],
+            body["channels"],
+        )
+    assert [as_stored["channels"] for as_stored in stored(v2_client)[-3:]] == [
+        WASH["channels"],
+        [5],
+        [7, 8, 9],
+    ]
+
+
+async def test_a_fixture_that_v1_stored_with_a_list_of_channels(
+    v2_client: Client,
+) -> None:
+    load(v2_client, {**WASH, "channels": [1, 2, 3, 4]})
+    [wash] = await listed(v2_client)
+    assert wash["channels"] == WASH["channels"]
+    resp = await v2_client.patch(f"{URL}/{wash['id']}", json={"channels": {"r": 9}})
+    assert resp.status == 200, await resp.text()
+    assert stored(v2_client)[0]["channels"] == {"dimmer": 1, "r": 9, "g": 3, "b": 4}
+
+
+async def test_patch_switches_it_off_alone(v2_client: Client) -> None:
+    """Everything else stays as v1 stored it, also what only its editor reads,
+    and what v2 would refuse."""
+    from_v1: dict[str, object] = {
+        **STORED_BUTTON,
+        "name": "L" * 200,
+        "pad_index": 9,
+        "venue_id": "ven_g0ne000000",
+        "channels": [5, 6],
+        "_type_field_cache": {"color": 1},
+    }
+    load(v2_client, from_v1)
+    [before] = await listed(v2_client)
+    resp = await v2_client.patch(f"{URL}/{before['id']}", json={"active": False})
+    assert resp.status == 200, await resp.text()
+    assert await resp.json() == {**before, "active": False}
+    assert stored(v2_client) == [{**from_v1, "id": before["id"], "active": False}]
+    assert ("integration", "int_desk000000", "changed") in told(v2_client)
+
+
+async def test_patch_changes_what_is_sent(v2_client: Client) -> None:
+    load(v2_client, STORED_COLOR)
+    [before] = await listed(v2_client)
+    url = f"{URL}/{before['id']}"
+    changes = {"name": "Hall", "universe": 3, "channels": {"g": 20}}
+    resp = await v2_client.patch(url, json=changes)
+    assert resp.status == 200, await resp.text()
+    shown = await resp.json()
+    assert shown == {**before, **changes, "channels": {"r": 7, "g": 20, "b": 9}}
+    assert stored(v2_client) == [
+        {
+            **STORED_COLOR,
+            "id": before["id"],
+            "name": "Hall",
+            "universe": 3,
+            "channels": [7, 20, 9],
+        }
+    ]
+
+
+async def test_patch_moves_it_from_a_virtual_to_a_venue(v2_client: Client) -> None:
+    wash = (await listed(v2_client))[0]
+    lights = {"virtual_id": None, "venue_id": "ven_stage00000"}
+    resp = await v2_client.patch(f"{URL}/{wash['id']}", json=lights)
+    assert resp.status == 200, await resp.text()
+    assert await resp.json() == {**wash, **lights}
+    assert "virtual_id" not in stored(v2_client)[0]
+
+
+async def test_patch_lets_go_of_the_lights(v2_client: Client) -> None:
+    wash = (await listed(v2_client))[0]
+    integration = desk(v2_client)
+    for dmx in (bytes(4), bytes([255, 255, 0, 0])):
+        integration._on_dmx("10.0.0.2", 0, dmx)
+        integration._process()
+    bird = core_of(v2_client).virtuals.get(IDS.bird)
+    assert bird._dmx_wash is not None
+    await v2_client.patch(f"{URL}/{wash['id']}", json={"active": False})
+    assert bird._dmx_wash is None
+
+
+async def test_what_is_there_already_saves_nothing(v2_client: Client) -> None:
+    """Also a venue that is gone."""
+    load(v2_client, {**STORED_BUTTON, "venue_id": "ven_g0ne000000"})
+    [button] = await listed(v2_client)
+    save = core_of(v2_client).config_store.request_save
+    save.reset_mock()
+    as_shown = {k: v for k, v in button.items() if k not in ("id", "type")}
+    nothing: dict[str, object] = {}
+    for body in (nothing, as_shown):
+        resp = await v2_client.patch(f"{URL}/{button['id']}", json=body)
+        assert resp.status == 200, await resp.text()
+        assert await resp.json() == button
+    save.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("change", "loc"),
+    [
+        ({"type": "color"}, ["body", "type"]),
+        ({"active": None}, ["body", "active"]),
+        ({"virtual_id": IDS.bird}, ["body", "virtual_id"]),
+        ({"channels": {"r": 3}}, ["body", "channels", "r"]),
+        ({"channels": {"button": 513}}, ["body", "channels", "button"]),
+        ({"channels": [3]}, ["body", "channels"]),
+        ({"pad_index": 2}, ["body", "pad_index"]),
+        ({"venue_id": None}, ["body", "pad_index"]),
+        ({"venue_id": "nowhere"}, ["body", "venue_id"]),
+        ({"on_threshold": 300}, ["body", "on_threshold"]),
+        ({"off_threshold": 200}, ["body"]),
+    ],
+)
+async def test_a_refused_patch_changes_nothing(
+    v2_client: Client, change: dict[str, object], loc: list[str]
+) -> None:
+    button = await created(v2_client, BUTTON)
+    before = await listed(v2_client)
+    resp = await v2_client.patch(f"{URL}/{button['id']}", json=change)
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == loc
+    assert await listed(v2_client) == before
+
+
+async def test_patch_keeps_the_thresholds_apart_beside_what_v1_stored(
+    v2_client: Client,
+) -> None:
+    """A stored pad below 0 stays, and the rule between the two still counts."""
+    load(v2_client, {**STORED_BUTTON, "pad_index": -1})
+    [before] = await listed(v2_client)
+    url = f"{URL}/{before['id']}"
+    resp = await v2_client.patch(url, json={"on_threshold": 10})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body"]
+    assert await listed(v2_client) == [before]
+
+    thresholds = {"on_threshold": 10, "off_threshold": 5}
+    resp = await v2_client.patch(url, json=thresholds)
+    assert resp.status == 200, await resp.text()
+    assert await resp.json() == {**before, **thresholds}
+
+
+async def test_an_unusable_one_can_not_be_patched(v2_client: Client) -> None:
+    broken = (await listed(v2_client))[1]
+    resp = await v2_client.patch(f"{URL}/{broken['id']}", json={"active": False})
+    problem = await expect_problem(resp, 409, "conflict")
+    assert "Put another in its place" in str(problem["detail"])
 
 
 async def test_a_fixture_has_only_its_four_channels(v2_client: Client) -> None:
@@ -267,6 +474,7 @@ async def test_delete(v2_client: Client) -> None:
         await v2_client.get(f"{URL}/{wash_id}"),
         await v2_client.delete(f"{URL}/{wash_id}"),
         await v2_client.put(f"{URL}/{wash_id}", json=WASH),
+        await v2_client.patch(f"{URL}/{wash_id}", json={"active": False}),
     ):
         await expect_problem(resp, 404, "not-found")
 
@@ -290,6 +498,7 @@ async def test_safe_mode_refuses_every_change(v2_client: Client) -> None:
     for resp in (
         await v2_client.post(URL, json=BUTTON),
         await v2_client.put(f"{URL}/{wash_id}", json=BUTTON),
+        await v2_client.patch(f"{URL}/{wash_id}", json={"active": False}),
         await v2_client.delete(f"{URL}/{wash_id}"),
     ):
         await expect_problem(resp, 409, "safe-mode")

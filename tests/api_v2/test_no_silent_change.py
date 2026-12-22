@@ -214,16 +214,23 @@ CALLS: Mapping[str, Call] = {
     ),
     "POST /integrations/{integration_id}/mappings": Call(
         f"{MIXER}/mappings",
-        {"type": "color", "channels": [4, 5, 6], "virtual_id": IDS.bird},
+        {
+            "type": "color",
+            "channels": {"r": 4, "g": 5, "b": 6},
+            "virtual_id": IDS.bird,
+        },
     ),
     "PUT /integrations/{integration_id}/mappings/{mapping_id}": Call(
         f"{MIXER}/mappings/{MATRIX_MAPPING}",
         {
             "type": "trigger",
-            "channels": [7],
+            "channels": {"button": 7},
             "venue_id": "ven_stage00000",
             "pad_index": 0,
         },
+    ),
+    "PATCH /integrations/{integration_id}/mappings/{mapping_id}": Call(
+        f"{MIXER}/mappings/{MATRIX_MAPPING}", {"active": False}
     ),
     "DELETE /integrations/{integration_id}/mappings/{mapping_id}": Call(
         f"{MIXER}/mappings/{MATRIX_MAPPING}"

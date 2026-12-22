@@ -3,7 +3,13 @@ bounded."""
 
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from ledfx.api.v2.core.problem import (
     MAX_PROBLEM_ERRORS,
@@ -15,64 +21,107 @@ from ledfx.integrations.dmx_input import (
     DMX_CHANNELS,
     Channel,
     ColorSettings,
-    FixtureChannels,
-    FixtureSettings,
+    DmxValue,
+    MappingSettings,
     StoredMapping,
     TriggerSettings,
+    check_thresholds,
 )
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
 _Name = Annotated[str, StringConstraints(max_length=128)]
 _Id = Annotated[str, StringConstraints(min_length=1, max_length=128)]
-_Channels = Annotated[list[Channel], Field(max_length=DMX_CHANNELS)]
+_UniverseNumber = Annotated[int, Field(ge=0, le=0x7FFF)]
+_PadIndex = Annotated[int, Field(ge=0, le=VENUE_GRID_MAX * VENUE_GRID_MAX - 1)]
+_Probability = Annotated[float, Field(ge=0.0, le=1.0)]
 
 
-class TriggerMappingBody(TriggerSettings):
-    """A channel that presses a venue's colour pad when it reaches on_threshold,
-    and releases it at off_threshold or below. Only the first of channels counts."""
+# What a request sends. Each type of mapping has the settings that LedFx reads
+# (TriggerSettings and so on), with an object that names its channels: v1 stores
+# a list for some of them.
+
+
+class TriggerChannelsBody(BaseModel):
+    """The channel of the desk's button."""
 
     model_config = _CLOSED
 
+    button: Channel = 1
+
+
+class ColorChannelsBody(BaseModel):
+    """The channels of red, green and blue."""
+
+    model_config = _CLOSED
+
+    r: Channel = 1
+    g: Channel = 2
+    b: Channel = 3
+
+
+class FixtureChannelsBody(BaseModel):
+    """The channel of the dimmer, and of red, green and blue."""
+
+    model_config = _CLOSED
+
+    dimmer: Channel = 1
+    r: Channel = 2
+    g: Channel = 3
+    b: Channel = 4
+
+
+class TriggerMappingBody(BaseModel):
+    """A channel that presses a venue's colour pad when it reaches on_threshold,
+    and releases it at off_threshold or below."""
+
+    model_config = _CLOSED
+
+    type: Literal["trigger"]
     name: _Name | None = None
-    channels: _Channels = Field([1], min_length=1)
+    active: bool = True
+    universe: _UniverseNumber = 0
+    channels: TriggerChannelsBody = TriggerChannelsBody()
     venue_id: _Id | None = None
-    pad_index: int | None = Field(None, ge=0, le=VENUE_GRID_MAX * VENUE_GRID_MAX - 1)
+    pad_index: _PadIndex | None = None
+    on_threshold: DmxValue = 128
+    off_threshold: DmxValue = 96
+
+    @model_validator(mode="after")
+    def _off_is_below_on(self) -> Self:
+        check_thresholds(self.on_threshold, self.off_threshold)
+        return self
 
 
-class ColorMappingBody(ColorSettings):
+class ColorMappingBody(BaseModel):
     """Three channels (red, green, blue) that colour a virtual, or every
     virtual of a venue."""
 
     model_config = _CLOSED
 
+    type: Literal["color"]
     name: _Name | None = None
-    channels: _Channels = Field([1, 2, 3], min_length=3)
+    active: bool = True
+    universe: _UniverseNumber = 0
+    channels: ColorChannelsBody = ColorChannelsBody()
     venue_id: _Id | None = None
     virtual_id: _Id | None = None
 
 
-class FixtureChannelsBody(FixtureChannels):
-    """The channel of the dimmer, and of red, green and blue."""
-
-    model_config = _CLOSED
-
-
 class FixtureMappingBody(BaseModel):
     """A virtual, or every virtual of a venue, as a wash light: a dimmer and
-    red, green and blue channels. FixtureSettings, closed: its channels are
-    an object of their own."""
+    red, green and blue channels."""
 
     model_config = _CLOSED
 
     type: Literal["fixture"]
     name: _Name | None = None
     active: bool = True
-    universe: int = Field(0, ge=0, le=0x7FFF)
+    universe: _UniverseNumber = 0
     channels: FixtureChannelsBody = FixtureChannelsBody()
     venue_id: _Id | None = None
     virtual_id: _Id | None = None
-    strobe_probability: float = Field(1.0, ge=0.0, le=1.0)
+    strobe_probability: _Probability = 1.0
 
 
 MappingBody = Annotated[
@@ -81,26 +130,120 @@ MappingBody = Annotated[
 ]
 
 
-# The answers are the settings as stored, closed, without the bounds of a
-# body: v1 stores what a body refuses (a longer name, a pad below 0, more
-# channels), and LedFx uses it, so such a mapping is shown as it is and still
-# is of its declared type.
+class MappingChannelsUpdate(BaseModel):
+    """Any of the channels that the mapping's type has."""
 
-
-class TriggerMapping(TriggerSettings):
     model_config = _CLOSED
+
+    button: Channel = Field(description="Of a trigger")
+    dimmer: Channel = Field(description="Of a fixture")
+    r: Channel = Field(description="Of a color or a fixture")
+    g: Channel = Field(description="Of a color or a fixture")
+    b: Channel = Field(description="Of a color or a fixture")
+
+
+class MappingUpdate(BaseModel):
+    """PATCH /integrations/{integration_id}/mappings/{mapping_id}: any of these
+    that the mapping's type has. The type stays: PUT a mapping of another type in
+    its place."""
+
+    model_config = _CLOSED
+
+    name: _Name | None
+    active: bool
+    universe: _UniverseNumber
+    channels: MappingChannelsUpdate
+    venue_id: _Id | None
+    virtual_id: _Id | None = Field(description="Of a color or a fixture")
+    pad_index: _PadIndex | None = Field(description="Of a trigger")
+    on_threshold: DmxValue = Field(description="Of a trigger")
+    off_threshold: DmxValue = Field(description="Of a trigger")
+    strobe_probability: _Probability = Field(description="Of a fixture")
+
+
+# What an answer shows, without the bounds of a request: v1 stores what a
+# request can't have (a longer name, a pad below 0), and LedFx uses it.
+
+
+class TriggerChannels(BaseModel):
+    """The channel of the desk's button."""
+
+    model_config = _CLOSED
+
+    button: int
+
+
+class ColorChannels(BaseModel):
+    """The channels of red, green and blue."""
+
+    model_config = _CLOSED
+
+    r: int
+    g: int
+    b: int
+
+
+class FixtureChannels(BaseModel):
+    """The channel of the dimmer, and of red, green and blue."""
+
+    model_config = _CLOSED
+
+    dimmer: int
+    r: int
+    g: int
+    b: int
+
+
+class _MappingView(BaseModel):
+    model_config = _CLOSED
+
+    name: str | None
+    active: bool
+    universe: int
+    venue_id: str | None
+
+
+class TriggerMappingView(_MappingView):
+    type: Literal["trigger"]
+    channels: TriggerChannels
+    pad_index: int | None
+    on_threshold: int
+    off_threshold: int
+
+    @model_validator(mode="after")
+    def _off_is_below_on(self) -> Self:
+        # No bound of a request: LedFx itself can't use a mapping that breaks it.
+        check_thresholds(self.on_threshold, self.off_threshold)
+        return self
+
+
+class ColorMappingView(_MappingView):
+    type: Literal["color"]
+    channels: ColorChannels
+    virtual_id: str | None
+
+
+class FixtureMappingView(_MappingView):
+    type: Literal["fixture"]
+    channels: FixtureChannels
+    virtual_id: str | None
+    strobe_probability: float
+
+
+class TriggerMapping(TriggerMappingView):
+    """A mapping of type trigger, as POST takes it."""
 
     id: str
 
 
-class ColorMapping(ColorSettings):
-    model_config = _CLOSED
+class ColorMapping(ColorMappingView):
+    """A mapping of type color, as POST takes it."""
 
     id: str
 
 
-class FixtureMapping(FixtureSettings):
-    model_config = _CLOSED
+class FixtureMapping(FixtureMappingView):
+    """A mapping of type fixture, as POST takes it."""
 
     id: str
 
@@ -111,33 +254,55 @@ class UnusableMapping(BaseModel):
 
     model_config = _CLOSED
 
+    type: Literal["unusable"]
     id: str
-    stored: dict[str, object]
-    usable: Literal[False] = False
+    stored: dict[str, object] = Field(description="It can have a type of its own")
     errors: list[ProblemDetailError] = Field(
         description="Why LedFx can't use it, as a 422 says it. Each loc begins with "
         f"stored. At most the first {MAX_PROBLEM_ERRORS}."
     )
 
 
-_USABLE: dict[str, type[TriggerMapping | ColorMapping | FixtureMapping]] = {
-    "trigger": TriggerMapping,
-    "color": ColorMapping,
-    "fixture": FixtureMapping,
-}
+Mapping = Annotated[
+    TriggerMapping | ColorMapping | FixtureMapping | UnusableMapping,
+    Field(discriminator="type"),
+]
 
-Mapping = (
-    Annotated[
-        TriggerMapping | ColorMapping | FixtureMapping, Field(discriminator="type")
-    ]
-    | UnusableMapping
-)
+
+MappingView = TriggerMappingView | ColorMappingView | FixtureMappingView
+
+
+def mapping_view(settings: MappingSettings) -> MappingView:
+    """The settings that LedFx reads of a stored mapping, as v2 shows them."""
+    shown = settings.model_dump()
+    match settings:
+        case TriggerSettings():
+            channels = {"button": settings.channels[0]}
+            return TriggerMappingView.model_validate({**shown, "channels": channels})
+        case ColorSettings():
+            r, g, b = settings.channels[:3]  # v1 stores more, which do nothing
+            channels = {"r": r, "g": g, "b": b}
+            return ColorMappingView.model_validate({**shown, "channels": channels})
+        case _:
+            return FixtureMappingView.model_validate(shown)
+
+
+def stored_channels(channels: dict[str, int], mapping_type: str) -> object:
+    """The named channels of a mapping, as v1 stores and shows them."""
+    match mapping_type:
+        case "trigger":
+            return [channels["button"]]
+        case "color":
+            return [channels["r"], channels["g"], channels["b"]]
+        case _:
+            return channels
 
 
 def shown_mapping(mapping: StoredMapping) -> Mapping:
     """What v2 shows of a stored mapping."""
     if mapping.refused is not None:
         return UnusableMapping(
+            type="unusable",
             id=mapping.id,
             stored={k: v for k, v in mapping.stored.items() if k != "id"},
             errors=validation_errors(mapping.refused, prefix=("stored",))[
@@ -145,8 +310,13 @@ def shown_mapping(mapping: StoredMapping) -> Mapping:
             ],
         )
     assert mapping.settings is not None  # it was not refused
-    model = _USABLE[mapping.settings.type]
-    return model.model_construct(id=mapping.id, **dict(mapping.settings))
+    match mapping_view(mapping.settings):
+        case TriggerMappingView() as view:
+            return TriggerMapping(id=mapping.id, **dict(view))
+        case ColorMappingView() as view:
+            return ColorMapping(id=mapping.id, **dict(view))
+        case view:
+            return FixtureMapping(id=mapping.id, **dict(view))
 
 
 class Universe(BaseModel):

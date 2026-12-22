@@ -289,7 +289,7 @@ Integrations:
 | `PATCH`, `DELETE …/listeners/{listener_id}` | QLC+: change only what you send of a listener (`event_type`, `filters`, `values`, `active`), or delete it |
 | `GET …/event-types`, `GET …/widgets` | QLC+: what a listener can listen to, and the widgets it can send to |
 | `GET`, `POST /integrations/{integration_id}/mappings` | DMX input: list the mappings, or let DMX channels control lights (`{"type": "fixture", "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4}, "virtual_id": "vrt_1z6v9g5efs"}`) |
-| `GET`, `PUT`, `DELETE …/mappings/{mapping_id}` | DMX input: read a mapping, put another in its place under its id, or delete it |
+| `GET`, `PATCH`, `PUT`, `DELETE …/mappings/{mapping_id}` | DMX input: read a mapping, change only what you send of it (`{"active": false}`), put another in its place under its id, or delete it |
 | `GET …/dmx` | DMX input: the DMX it heard last, in each universe, to find a light's channels |
 
 A stored effect whose type is no longer installed shows as
@@ -441,16 +441,21 @@ Behaviour worth knowing:
   a venue and a virtual says whether a DMX input controls it at all, so whether a
   pause does anything.
 - A DMX input's mapping has an id that stays when it is replaced; v1 names it by
-  its place in the list. A mapping that LedFx can't use, which v1 may have
-  stored, shows as `{"id": "…", "stored": {…}, "usable": false, "errors": […]}`,
-  with the refused fields as in a 422, their `loc` from `stored` on: put a usable
-  one in its place, or delete it. The venue or virtual that a mapping names must
-  be there, and a trigger's `pad_index` needs its `venue_id`. A mapping that v1
-  stored beyond a bound of v2's bodies is shown as it is, so a `PUT` that sends it
-  back can be a 422, which names the field. A change of the mappings tells of the
-  integration, and of each venue and virtual whose `dmx_mapped` changes. No notice
-  tells of `GET …/dmx`, which changes many times a second: read it again to follow
-  it.
+  its place in the list. Its `channels` have names: `button` for a `trigger`, `r`,
+  `g` and `b` for a `color`, and `dimmer` too for a `fixture`. A `PATCH` takes the
+  settings that the mapping's type has. For another type, `PUT` a mapping in its
+  place.
+- A mapping that LedFx can't use, which v1 may have stored, shows as
+  `{"type": "unusable", "id": "…", "stored": {…}, "errors": […]}`, with the refused
+  fields as in a 422, their `loc` from `stored` on: put a usable one in its place,
+  or delete it. A `PATCH` of it is a 409.
+- The venue or virtual that a mapping names must be there, and a trigger's
+  `pad_index` needs its `venue_id`. A mapping that v1 stored beyond a bound of
+  v2's bodies is shown as it is, so a `PUT` that sends it back can be a 422, which
+  names the field. A `PATCH` checks only what it changes.
+- A change of the mappings tells of the integration, and of each venue and virtual
+  whose `dmx_mapped` changes. No notice tells of `GET …/dmx`, which changes many
+  times a second: read it again to follow it.
 - An MQTT integration needs a `topic`: v1 also stores an empty one, which stays
   until it is changed.
 - An integration that is switched on and can't connect has a `trouble`: a `reason`
@@ -880,7 +885,7 @@ than one call. The options of a call can differ.
 | `POST /api/integrations/qlc/{integration_id}` | `POST /integrations/{integration_id}/listeners`, `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
 | `DELETE /api/integrations/qlc/{integration_id}` | `DELETE /integrations/{integration_id}/listeners/{listener_id}` |
 | `GET /api/integrations/dmx_input/{integration_id}` | `GET /integrations/{integration_id}/mappings`, `GET /integrations/{integration_id}/dmx` |
-| `POST /api/integrations/dmx_input/{integration_id}` | `POST /integrations/{integration_id}/mappings`, `PUT /integrations/{integration_id}/mappings/{mapping_id}` |
+| `POST /api/integrations/dmx_input/{integration_id}` | `POST /integrations/{integration_id}/mappings`, `PATCH /integrations/{integration_id}/mappings/{mapping_id}`, `PUT /integrations/{integration_id}/mappings/{mapping_id}` |
 | `DELETE /api/integrations/dmx_input/{integration_id}` | `DELETE /integrations/{integration_id}/mappings/{mapping_id}` |
 | `PUT /api/integrations/dmx_input/{integration_id}/pause` | `PATCH /integrations/{integration_id}` |
 | `GET /api/assets` | `GET /assets` |

@@ -113,6 +113,13 @@ class _MappingBase(BaseModel):
     venue_id: str | None = None
 
 
+def check_thresholds(on_threshold: int, off_threshold: int) -> None:
+    """Raises ValueError when a value between the two would press and release
+    with every frame."""
+    if off_threshold >= on_threshold:
+        raise ValueError("off_threshold must be below on_threshold")
+
+
 class TriggerSettings(_MappingBase):
     """A channel that presses a venue's colour pad."""
 
@@ -124,9 +131,7 @@ class TriggerSettings(_MappingBase):
 
     @model_validator(mode="after")
     def _off_is_below_on(self) -> Self:
-        # Else a value between the two presses and releases with every frame.
-        if self.off_threshold >= self.on_threshold:
-            raise ValueError("off_threshold must be below on_threshold")
+        check_thresholds(self.on_threshold, self.off_threshold)
         return self
 
 
