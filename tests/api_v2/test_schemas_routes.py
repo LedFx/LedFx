@@ -805,6 +805,34 @@ def test_the_search_schemas_are_of_what_the_searches_take() -> None:
     assert taken == SEARCH_BODIES
 
 
+async def test_the_search_of_openrgb_says_what_to_do_first(v2_client: Client) -> None:
+    openrgb = await _get_one(v2_client, "device/openrgb")
+    search = as_dict(openrgb["search_schema"])
+    assert search["description"] == "Turn on the SDK server in OpenRGB first."
+    address = as_dict(as_dict(search["properties"])["ip_address"])
+    assert address["title"] == "Address"
+    # A form starts with the address that the text names, and may not send "".
+    assert address["default"] == "127.0.0.1"
+    assert str(address["default"]) in str(address["description"])
+    assert address["minLength"] == 1
+
+
+async def test_making_lights_of_the_parts_is_asked_in_a_persons_words(
+    v2_client: Client,
+) -> None:
+    titles = {}
+    for type_id in ("launchpad", "openrgb", "wled"):
+        schema = as_dict((await _get_one(v2_client, f"device/{type_id}"))["schema"])
+        setting = as_dict(as_dict(schema["properties"])["create_segments"])
+        titles[type_id] = setting["title"]
+        assert str(setting["description"]).startswith("Only when you add")
+    assert titles == {
+        "launchpad": "Also make a light for each group of pads",
+        "openrgb": "Also make a light for each zone",
+        "wled": "Also make a light for each segment",
+    }
+
+
 async def test_a_device_type_says_what_to_ask_when_adding_one(
     v2_client: Client,
 ) -> None:

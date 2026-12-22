@@ -197,7 +197,8 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
         create_segments: Annotated[
             bool,
             InForms(
-                help="Adds a light for each zone of the device, when the device is added."
+                title="Also make a light for each zone",
+                help="Only when you add the device, and if it has more than one zone.",
             ),
         ] = Field(
             False,

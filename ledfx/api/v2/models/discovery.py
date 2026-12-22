@@ -7,13 +7,18 @@ from pydantic import BaseModel, ConfigDict, Field
 from ledfx.devices.addresses import Host
 
 
+# A form shows its text and those of its fields (search_schema in GET /schemas).
 class OpenRGBServer(BaseModel):
-    """Where an OpenRGB server listens: on this machine unless you say so."""
+    """Turn on the SDK server in OpenRGB first."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     ip_address: Host = Field(
-        "127.0.0.1", max_length=253, description="Its IPv4 address or host name"
+        "127.0.0.1",
+        max_length=253,
+        title="Address",
+        description="The computer that OpenRGB runs on: its host name or IPv4 address. "
+        "127.0.0.1 is the one LedFx runs on.",
     )
     port: int = Field(6742, ge=1, le=65535)
 

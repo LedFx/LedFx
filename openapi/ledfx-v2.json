@@ -3521,8 +3521,8 @@
           },
           "create_segments": {
             "default": false,
-            "description": "Adds a light for each group of pads, when the Launchpad is added.",
-            "title": "Create Segments",
+            "description": "Only when you add the Launchpad.",
+            "title": "Also make a light for each group of pads",
             "type": "boolean"
           },
           "diag": {
@@ -3997,8 +3997,8 @@
           },
           "create_segments": {
             "default": false,
-            "description": "Adds a light for each zone of the device, when the device is added.",
-            "title": "Create Segments",
+            "description": "Only when you add the device, and if it has more than one zone.",
+            "title": "Also make a light for each zone",
             "type": "boolean"
           },
           "icon_name": {
@@ -4712,8 +4712,8 @@
           },
           "create_segments": {
             "default": false,
-            "description": "Import WLED segments into LedFx",
-            "title": "Create Segments",
+            "description": "Only when you add the WLED, and if it is a strip with more than one segment.",
+            "title": "Also make a light for each segment",
             "type": "boolean"
           },
           "icon_name": {
@@ -5801,8 +5801,8 @@
             "type": "integer"
           },
           "create_segments": {
-            "description": "Adds a light for each group of pads, when the Launchpad is added.",
-            "title": "Create Segments",
+            "description": "Only when you add the Launchpad.",
+            "title": "Also make a light for each group of pads",
             "type": "boolean"
           },
           "diag": {
@@ -6304,8 +6304,8 @@
             "type": "integer"
           },
           "create_segments": {
-            "description": "Adds a light for each zone of the device, when the device is added.",
-            "title": "Create Segments",
+            "description": "Only when you add the device, and if it has more than one zone.",
+            "title": "Also make a light for each zone",
             "type": "boolean"
           },
           "icon_name": {
@@ -7017,8 +7017,8 @@
             "type": "integer"
           },
           "create_segments": {
-            "description": "Import WLED segments into LedFx",
-            "title": "Create Segments",
+            "description": "Only when you add the WLED, and if it is a strip with more than one segment.",
+            "title": "Also make a light for each segment",
             "type": "boolean"
           },
           "icon_name": {
@@ -28160,13 +28160,13 @@
       },
       "OpenRGBServer": {
         "additionalProperties": false,
-        "description": "Where an OpenRGB server listens: on this machine unless you say so.",
+        "description": "Turn on the SDK server in OpenRGB first.",
         "properties": {
           "ip_address": {
-            "description": "Its IPv4 address or host name",
+            "description": "The computer that OpenRGB runs on: its host name or IPv4 address. 127.0.0.1 is the one LedFx runs on.",
             "maxLength": 253,
             "minLength": 1,
-            "title": "Ip Address",
+            "title": "Address",
             "type": "string"
           },
           "port": {

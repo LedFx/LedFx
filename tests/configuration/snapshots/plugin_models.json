@@ -11560,7 +11560,8 @@
     "title": "Create Segments",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "Adds a light for each group of pads, when the Launchpad is added."
+     "description": "Only when you add the Launchpad.",
+     "title": "Also make a light for each group of pads"
     }
    },
    "alpha_options": {
@@ -11952,7 +11953,8 @@
     "title": "Create Segments",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "Adds a light for each zone of the device, when the device is added."
+     "description": "Only when you add the device, and if it has more than one zone.",
+     "title": "Also make a light for each zone"
     }
    }
   },
@@ -12432,7 +12434,11 @@
     "default": false,
     "description": "Import WLED segments into LedFx",
     "title": "Create Segments",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Only when you add the WLED, and if it is a strip with more than one segment.",
+     "title": "Also make a light for each segment"
+    }
    },
    "icon_name": {
     "default": "wled",

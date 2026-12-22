@@ -194,7 +194,8 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
         create_segments: Annotated[
             bool,
             InForms(
-                help="Adds a light for each group of pads, when the Launchpad is added."
+                title="Also make a light for each group of pads",
+                help="Only when you add the Launchpad.",
             ),
         ] = Field(False, description="Auto-Generate a virtual for each segments")
         alpha_options: bool = Field(
