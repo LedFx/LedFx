@@ -20,7 +20,8 @@ _CLOSED = ConfigDict(extra="forbid", frozen=True)
 Seconds = Annotated[int, Field(ge=0, le=60)]
 TargetIds = Annotated[list[ListedVirtualIdParam], Field(max_length=1024)]
 SomeTargetIds = Annotated[TargetIds, Field(min_length=1)]
-PresetName = Annotated[str, Field(max_length=256)]
+# As long as v1 can have stored: a client may send it back as it read it.
+StoredPresetId = Annotated[str, Field(min_length=1, max_length=256)]
 
 
 # ---- the settings, as they are stored ----
@@ -48,9 +49,9 @@ class NowPlayingTrackTextSettings(BaseModel):
     virtual_ids: list[VirtualIdStr] = Field(
         description="The virtuals to show it on; an empty list means none"
     )
-    preset: str = Field(
-        description="The preset of the texter2d effect to show it with, or an empty "
-        "string for the effect's own defaults"
+    preset_id: str | None = Field(
+        description="The preset of the texter2d effect to show it with; null for the "
+        "effect's own defaults"
     )
 
 
@@ -77,7 +78,8 @@ class NowPlayingSettings(BaseModel):
 
     @classmethod
     def of(cls, stored: NowPlayingConfig) -> Self:
-        """The stored settings. They have an empty list for every virtual."""
+        """The stored settings. They have an empty list for every virtual, and an
+        empty string for no preset."""
         gradient, track_text, album_art = (
             stored.gradient,
             stored.track_text,
@@ -93,7 +95,7 @@ class NowPlayingSettings(BaseModel):
                 enabled=track_text.enabled,
                 duration=track_text.duration,
                 virtual_ids=track_text.virtual_ids,
-                preset=track_text.preset,
+                preset_id=track_text.preset or None,
             ),
             album_art=NowPlayingAlbumArtSettings(
                 enabled=album_art.enabled,
@@ -113,7 +115,7 @@ class NowPlayingGradientUpdate(NowPlayingGradientSettings):
 class NowPlayingTrackTextUpdate(NowPlayingTrackTextSettings):
     duration: Seconds
     virtual_ids: TargetIds
-    preset: PresetName
+    preset_id: StoredPresetId | None
 
 
 class NowPlayingAlbumArtUpdate(NowPlayingAlbumArtSettings):
@@ -145,7 +147,7 @@ def to_store(
             enabled=settings.track_text.enabled,
             duration=settings.track_text.duration,
             virtual_ids=settings.track_text.virtual_ids,
-            preset=settings.track_text.preset,
+            preset=settings.track_text.preset_id or "",
         ),
         album_art=NowPlayingAlbumArt(
             enabled=settings.album_art.enabled,

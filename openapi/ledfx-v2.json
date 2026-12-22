@@ -27287,10 +27287,17 @@
             "title": "Enabled",
             "type": "boolean"
           },
-          "preset": {
-            "description": "The preset of the texter2d effect to show it with, or an empty string for the effect's own defaults",
-            "title": "Preset",
-            "type": "string"
+          "preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The preset of the texter2d effect to show it with; null for the effect's own defaults",
+            "title": "Preset Id"
           },
           "virtual_ids": {
             "description": "The virtuals to show it on; an empty list means none",
@@ -27305,7 +27312,7 @@
           "enabled",
           "duration",
           "virtual_ids",
-          "preset"
+          "preset_id"
         ],
         "title": "NowPlayingTrackTextSettings",
         "type": "object"
@@ -27323,10 +27330,18 @@
             "title": "Enabled",
             "type": "boolean"
           },
-          "preset": {
-            "maxLength": 256,
-            "title": "Preset",
-            "type": "string"
+          "preset_id": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Id"
           },
           "virtual_ids": {
             "items": {
@@ -27344,7 +27359,7 @@
           "enabled",
           "duration",
           "virtual_ids",
-          "preset"
+          "preset_id"
         ],
         "title": "NowPlayingTrackTextUpdate",
         "type": "object"
@@ -27362,10 +27377,18 @@
             "title": "Enabled",
             "type": "boolean"
           },
-          "preset": {
-            "maxLength": 256,
-            "title": "Preset",
-            "type": "string"
+          "preset_id": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset Id"
           },
           "virtual_ids": {
             "items": {

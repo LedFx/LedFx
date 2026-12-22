@@ -25,7 +25,7 @@ PUNCHY = "linear-gradient(90deg, rgb(20, 0, 0) 0%, rgb(0, 0, 20) 100%)"
 SAFE = "linear-gradient(90deg, rgb(10, 0, 0) 0%, rgb(0, 0, 10) 100%)"
 DEFAULTS: dict[str, dict[str, object]] = {
     "gradient": {"enabled": False, "variant": "led_punchy", "virtual_ids": None},
-    "track_text": {"enabled": False, "duration": 60, "virtual_ids": [], "preset": ""},
+    "track_text": {"enabled": False, "duration": 60, "virtual_ids": [], "preset_id": None},
     "album_art": {"enabled": False, "duration": 10, "virtual_ids": []},
 }
 
@@ -137,7 +137,7 @@ async def test_change_only_what_is_sent(v2_client: Client) -> None:
         json={
             "config": {
                 "gradient": {"enabled": True, "virtual_ids": [IDS.bird]},
-                "track_text": {"preset": "reset"},
+                "track_text": {"preset_id": "reset"},
             }
         },
     )
@@ -148,12 +148,14 @@ async def test_change_only_what_is_sent(v2_client: Client) -> None:
             "enabled": True,
             "virtual_ids": [IDS.bird],
         },
-        "track_text": {**DEFAULTS["track_text"], "preset": "reset"},
+        "track_text": {**DEFAULTS["track_text"], "preset_id": "reset"},
         "album_art": DEFAULTS["album_art"],
     }
     assert (await resp.json())["config"] == expected
     core = core_of(v2_client)
-    assert core.config.now_playing.model_dump() == expected
+    stored = core.config.now_playing
+    assert (stored.gradient.enabled, stored.gradient.virtual_ids) == (True, [IDS.bird])
+    assert stored.track_text.preset == "reset"
     core.config_store.request_save.assert_called_once()
     assert settings_told(v2_client) == 1
 
@@ -171,6 +173,17 @@ async def test_null_is_every_virtual_for_the_gradient(v2_client: Client) -> None
         assert (await resp.json())["config"]["gradient"]["virtual_ids"] == sent
         stored = core_of(v2_client).config.now_playing
         assert stored.gradient.virtual_ids == kept
+
+
+async def test_null_is_no_preset_for_the_track_text(v2_client: Client) -> None:
+    """Stored as v1 has it: an empty string."""
+    cases: list[tuple[str | None, str]] = [("reset", "reset"), (None, "")]
+    for sent, kept in cases:
+        resp = await v2_client.patch(
+            NOW_PLAYING, json={"config": {"track_text": {"preset_id": sent}}}
+        )
+        assert (await resp.json())["config"]["track_text"]["preset_id"] == sent
+        assert core_of(v2_client).config.now_playing.track_text.preset == kept
 
 
 async def test_a_change_to_the_same_value_tells_nobody(v2_client: Client) -> None:
@@ -199,7 +212,9 @@ async def test_a_change_to_the_same_value_tells_nobody(v2_client: Client) -> Non
         ("track_text", {"virtual_ids": ["ghost"]}, ["virtual_ids", 0]),
         ("track_text", {"duration": 61}, ["duration"]),
         ("track_text", {"duration": "7"}, ["duration"]),
-        ("track_text", {"preset": "no-such-preset"}, ["preset"]),
+        ("track_text", {"preset_id": "no-such-preset"}, ["preset_id"]),
+        ("track_text", {"preset_id": ""}, ["preset_id"]),
+        ("track_text", {"preset": "reset"}, ["preset"]),
         ("album_art", {"virtual_ids": ["ghost"]}, ["virtual_ids", 0]),
         ("album_art", {"duration": -1}, ["duration"]),
         ("album_art", {"no_such_setting": 1}, ["no_such_setting"]),
@@ -227,7 +242,7 @@ async def test_a_list_may_keep_a_virtual_that_is_gone(v2_client: Client) -> None
     for change in (
         {"album_art": {"duration": 5}},
         {"gradient": {"virtual_ids": ["ghost", IDS.mirror]}},
-        {"track_text": {"preset": "gone"}},
+        {"track_text": {"preset_id": "gone"}},
     ):
         resp = await v2_client.patch(NOW_PLAYING, json={"config": change})
         assert resp.status == 200, await resp.text()
@@ -277,5 +292,6 @@ def test_v2_has_every_stored_setting() -> None:
         return sections
 
     stored = names(NowPlayingConfig)
+    stored["track_text"] = {*stored["track_text"], "preset_id"} - {"preset"}
     assert names(NowPlayingSettings) == stored
     assert names(NowPlayingSettingsUpdate) == stored

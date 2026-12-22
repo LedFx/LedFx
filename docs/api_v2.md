@@ -272,6 +272,8 @@ Now playing:
   there names at least one: to colour none, send `"enabled": false`. The track
   text and the cover show on the virtuals in their list only, so an empty one
   means none. (v1 has an empty list for the gradient's every virtual.)
+- `track_text.preset_id` is the `id` of one of `GET /effects/texter2d/presets`,
+  or `null` for the effect's own defaults.
 
 Sendspin servers:
 

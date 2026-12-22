@@ -24,7 +24,7 @@ def ensure_references_exist(
 ) -> None:
     """Raise Invalid for the first virtual or preset in settings that does not
     exist, unless the stored settings already name it in the same place. loc is
-    where settings stand in the request."""
+    where settings stand in the request, whose names are v2's."""
     stored = ledfx.config.now_playing
     for section, new_ids, stored_ids in (
         ("gradient", settings.gradient.virtual_ids, stored.gradient.virtual_ids),
@@ -44,7 +44,7 @@ def ensure_references_exist(
     ):
         raise Invalid(
             f"{TRACK_TEXT_EFFECT_TYPE} has no preset {preset!r}",
-            loc=(*loc, "track_text", "preset"),
+            loc=(*loc, "track_text", "preset_id"),
         )
 
 
