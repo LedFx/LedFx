@@ -11,7 +11,7 @@ from numpy.typing import NDArray
 from pydantic import Field, ValidationInfo, field_validator
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, OutputSetting, RequiredWhen
+from ledfx.configuration.fields import X_REQUIRED, InForms, OutputSetting, RequiredWhen
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import AddressLookupDevice, Device
 from ledfx.devices.addresses import Host, OptionalHost, address_text
@@ -115,14 +115,21 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
     SENDS_CAN_WAIT = False
 
     class Config(Device.Config):
-        transmission: Annotated[Literal["unicast", "multicast"], OutputSetting()] = (
-            Field(
-                "unicast",
-                description=(
-                    "Unicast sends to ip_address; multicast sends each universe to "
-                    "its sACN multicast group"
-                ),
-            )
+        transmission: Annotated[
+            Literal["unicast", "multicast"],
+            OutputSetting(),
+            InForms(
+                labels={
+                    "unicast": "To one address (unicast)",
+                    "multicast": "To the whole network (multicast)",
+                }
+            ),
+        ] = Field(
+            "unicast",
+            description=(
+                "Unicast sends to ip_address; multicast sends each universe to "
+                "its sACN multicast group"
+            ),
         )
         ip_address: Annotated[
             OptionalHost,

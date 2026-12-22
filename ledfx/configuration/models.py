@@ -143,7 +143,13 @@ class AudioInputConfig(LedFxModel):
     sample_rate: int = Field(60, json_schema_extra=_RO)
     mic_rate: int = Field(44100, json_schema_extra=_RO)
     fft_size: int = Field(4096, json_schema_extra=_RO)
-    min_volume: CoercedFloat = Field(0.2, ge=0.0, le=1.0)
+    min_volume: Annotated[
+        CoercedFloat,
+        InForms(
+            title="Silence up to",
+            help="LedFx takes sound that is no louder than this for silence.",
+        ),
+    ] = Field(0.2, ge=0.0, le=1.0)
     audio_device: AudioDeviceIndex = None
     audio_device_name: str = Field("", json_schema_extra=_RO)
     # Which of the inputs with that name (ledfx/audio_inputs.py). None in a
@@ -156,7 +162,7 @@ class AudioInputConfig(LedFxModel):
             X_LEGACY: {"omit": True},
         },
     )
-    delay_ms: CoercedInt = Field(
+    delay_ms: Annotated[CoercedInt, InForms(title="Delay (ms)")] = Field(
         0,
         ge=0,
         le=5000,
@@ -247,7 +253,15 @@ class AudioAnalysisConfig(LedFxModel):
     )
     # A choice, not a bool: "auto" follows the method (off for energy and
     # wphase, on for the rest), which a switch in the settings UI could not show.
-    onset_low_latency: Annotated[Literal["auto", "on", "off"], ADVANCED] = Field(
+    onset_low_latency: Annotated[
+        Literal["auto", "on", "off"],
+        InForms(
+            help="Reports each onset 40 to 60 ms sooner, without waiting to confirm it.",
+            labels={"auto": "Automatic", "on": "On", "off": "Off"},
+            choice_help={"auto": "For each method that gains from it."},
+            advanced=True,
+        ),
+    ] = Field(
         "auto",
         description=(
             "Report each onset on the frame of its peak instead of waiting to "
@@ -265,7 +279,25 @@ class AudioAnalysisConfig(LedFxModel):
     # and can read music far from it at double or half speed. TEMPO_RANGE_BPM
     # in ledfx/effects/audio.py maps each choice to the centre it sets.
     tempo_range: Annotated[
-        Literal["auto", "slow", "house", "fast", "custom"], ADVANCED
+        Literal["auto", "slow", "house", "fast", "custom"],
+        InForms(
+            help="So that the beat is found at the right speed, not at double or half of it.",
+            labels={
+                "auto": "Automatic",
+                "slow": "Slow (90 bpm)",
+                "house": "House (128 bpm)",
+                "fast": "Fast (170 bpm)",
+                "custom": "My own",
+            },
+            choice_help={
+                "auto": "Around 120 bpm.",
+                "slow": "Hip-hop, R&B, downtempo.",
+                "house": "Techno, too.",
+                "fast": "Drum and bass.",
+                "custom": "Around the beats per minute you set.",
+            },
+            advanced=True,
+        ),
     ] = Field(
         "auto",
         description=(
@@ -277,7 +309,9 @@ class AudioAnalysisConfig(LedFxModel):
             "auto). custom: centred on tempo_bpm."
         ),
     )
-    tempo_bpm: Annotated[CoercedInt, ADVANCED] = Field(
+    tempo_bpm: Annotated[
+        CoercedInt, InForms(title="Beats per minute", advanced=True)
+    ] = Field(
         120,
         ge=50,
         le=220,
@@ -285,7 +319,19 @@ class AudioAnalysisConfig(LedFxModel):
     )
     # A choice, not a bool: more sources may follow, and the settings card
     # can label each one.
-    beat_oscillator_source: Annotated[Literal["beats", "phase"], ADVANCED] = Field(
+    beat_oscillator_source: Annotated[
+        Literal["beats", "phase"],
+        InForms(
+            title="Beat effects follow",
+            labels={"beats": "Each beat", "phase": "The beat phase"},
+            help="How LedFx tells the time between beats.",
+            choice_help={
+                "beats": "Starts exactly when the tempo tracker reports it.",
+                "phase": "Closer to the music, but can be half off for a while after a drum fill.",
+            },
+            advanced=True,
+        ),
+    ] = Field(
         "beats",
         description=(
             "What moves the beat and bar oscillators that beat effects follow. "
@@ -323,13 +369,26 @@ class AudioConfig(AudioInputConfig, AudioAnalysisConfig):
 class SilenceSceneConfig(LedFxModel):
     """Settings for temporarily activating a scene while audio is silent."""
 
-    enabled: Annotated[bool, InForms(leads=True)] = Field(
-        False, description="Enable automatic silence scene handling"
-    )
-    scene_id: SceneId | None = Field(
+    enabled: Annotated[
+        bool,
+        InForms(
+            title="Start a scene when the sound stops",
+            help="When the sound is back, the lights go on with what they did before.",
+            leads=True,
+        ),
+    ] = Field(False, description="Enable automatic silence scene handling")
+    scene_id: Annotated[
+        SceneId | None, InForms(title="Scene", help="Without one, the lights go dark.")
+    ] = Field(
         None, description="Scene to activate after the configured silence timeout"
     )
-    timeout_seconds: CoercedFloat = Field(
+    timeout_seconds: Annotated[
+        CoercedFloat,
+        InForms(
+            title="Seconds of silence",
+            help="How long LedFx waits before it starts the scene.",
+        ),
+    ] = Field(
         5.0,
         ge=0.0,
         allow_inf_nan=False,
@@ -370,19 +429,55 @@ MelbankEnd = Annotated[int, Field(ge=21, le=15000)]
 class MelbanksConfig(LedFxModel):
     model_config = ConfigDict(extra="allow", frozen=True)
 
-    samples: CoercedInt = Field(24, ge=1, le=100)
+    samples: Annotated[
+        CoercedInt,
+        InForms(
+            title="Bands",
+            help="How many parts the sound is split into, from low to high.",
+        ),
+    ] = Field(24, ge=1, le=100)
     # 1 is infinite power (melbank.py), below 0 the response inverts.
-    peak_isolation: Annotated[CoercedFloat, ADVANCED] = Field(0.4, ge=0.0, le=0.99)
+    peak_isolation: Annotated[
+        CoercedFloat,
+        InForms(
+            help="How far loud bands stand out from the ones beside them.",
+            advanced=True,
+        ),
+    ] = Field(0.4, ge=0.0, le=0.99)
     coeffs_type: Annotated[
         Literal["matt_mel", "triangle", "bark", "mel", "htk", "scott", "scott_mel"],
-        ADVANCED,
+        InForms(
+            title="Spacing of the bands",
+            help="The formula that spreads the bands over the frequencies.",
+            advanced=True,
+        ),
     ] = "matt_mel"
     # A tuple, so the frozen, shared model can't be changed in place either.
-    max_frequencies: tuple[Annotated[MelbankEnd, coerce(int)], ...] = Field(
-        (350, 2000, 15000), min_length=MIN_MELBANKS
+    max_frequencies: Annotated[
+        tuple[Annotated[MelbankEnd, coerce(int)], ...],
+        InForms(
+            title="Highest frequencies (Hz)",
+            help="LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three.",
+        ),
+    ] = Field((350, 2000, 15000), min_length=MIN_MELBANKS)
+    min_frequency: Annotated[CoercedInt, InForms(title="Lowest frequency (Hz)")] = (
+        Field(20, ge=0, le=15000)
     )
-    min_frequency: CoercedInt = Field(20, ge=0, le=15000)
-    normalization: Annotated[MelbankNormalization, ADVANCED] = Field(
+    normalization: Annotated[
+        MelbankNormalization,
+        InForms(
+            help="How the bands are scaled for effects.",
+            labels={
+                "gain": "One level for all bands",
+                "pcen": "A level for each band (experimental)",
+            },
+            choice_help={
+                "gain": "Adapts slowly to how loud the music is.",
+                "pcen": "Quiet passages and high sounds stay visible.",
+            },
+            advanced=True,
+        ),
+    ] = Field(
         "gain",
         description=(
             "How each melbank's bands are scaled for effects. gain: one slowly "
@@ -392,7 +487,9 @@ class MelbanksConfig(LedFxModel):
             "visible."
         ),
     )
-    pcen_time_constant: Annotated[CoercedFloat, ADVANCED] = Field(
+    pcen_time_constant: Annotated[
+        CoercedFloat, InForms(title="PCEN time (seconds)", advanced=True)
+    ] = Field(
         0.4,
         ge=0.05,
         le=10.0,
@@ -457,7 +554,12 @@ class VirtualConfig(LedFxModel):
     model_config = ConfigDict(frozen=True)
 
     name: str = Field(description="Friendly name for the device")
-    mapping: Literal["span", "copy"] = Field(
+    mapping: Annotated[
+        Literal["span", "copy"],
+        InForms(
+            labels={"span": "Across all segments", "copy": "The same on each segment"}
+        ),
+    ] = Field(
         "span",
         description="Span: Effect spans all segments. Copy: Effect copied on each segment",
         json_schema_extra={X_REQUIRED: True},
@@ -869,16 +971,32 @@ class MigrationReportFile(LedFxModel):
 class LedFxConfig(HoldsSecrets):
     """The persisted config.json (minus schema_version/configuration_version)."""
 
-    host: Annotated[str, ADVANCED] = Field(
-        "0.0.0.0", json_schema_extra={X_RESTART: True}
-    )
-    port: Annotated[int, ADVANCED] = Field(8888, json_schema_extra={X_RESTART: True})
-    port_s: Annotated[int, ADVANCED] = Field(
-        8443, title="HTTPS Port", json_schema_extra={X_RESTART: True}
-    )
-    dev_mode: Annotated[bool, ADVANCED] = Field(
-        False, json_schema_extra={X_RESTART: True}
-    )
+    host: Annotated[
+        str,
+        InForms(
+            title="Listen on",
+            help="An address of the computer LedFx runs on. 0.0.0.0 is all of them, and 127.0.0.1 is for that computer only.",
+            advanced=True,
+        ),
+    ] = Field("0.0.0.0", json_schema_extra={X_RESTART: True})
+    port: Annotated[
+        int, InForms(help="Where LedFx and its web page are reached.", advanced=True)
+    ] = Field(8888, json_schema_extra={X_RESTART: True})
+    port_s: Annotated[
+        int,
+        InForms(
+            help="LedFx is reached here over HTTPS as well, if it has a certificate.",
+            advanced=True,
+        ),
+    ] = Field(8443, title="HTTPS Port", json_schema_extra={X_RESTART: True})
+    dev_mode: Annotated[
+        bool,
+        InForms(
+            title="Developer mode",
+            help="For work on LedFx itself: mistakes in its code that LedFx otherwise only logs are errors then.",
+            advanced=True,
+        ),
+    ] = Field(False, json_schema_extra={X_RESTART: True})
     devices: list[DeviceEntry] = Field(
         list[DeviceEntry](), json_schema_extra=_legacy_type("array", [])
     )
@@ -930,12 +1048,39 @@ class LedFxConfig(HoldsSecrets):
     )
     # No restart: PreviewSampler._encode (ledfx/preview.py) reads it for every
     # visualisation frame.
-    transmission_mode: Annotated[Literal["compressed", "uncompressed"], ADVANCED] = (
-        "compressed"
-    )
-    visualisation_fps: Annotated[int, ADVANCED] = Field(30, ge=1, le=60)
-    visualisation_maxlen: Annotated[int, ADVANCED] = Field(81, ge=5, le=65536)
-    preview_max_fps: Annotated[int, ADVANCED] = Field(
+    transmission_mode: Annotated[
+        Literal["compressed", "uncompressed"],
+        InForms(
+            title="How previews are sent",
+            help="For clients of API v1. Compressed previews take less of the network.",
+            labels={"compressed": "Compressed", "uncompressed": "As lists of numbers"},
+            advanced=True,
+        ),
+    ] = "compressed"
+    visualisation_fps: Annotated[
+        int,
+        InForms(
+            title="Preview frames per second",
+            help="For clients of API v1: at most, for each light.",
+            advanced=True,
+        ),
+    ] = Field(30, ge=1, le=60)
+    visualisation_maxlen: Annotated[
+        int,
+        InForms(
+            title="Pixels in a preview",
+            help="For clients of API v1: at most. The preview of a bigger light is scaled down.",
+            advanced=True,
+        ),
+    ] = Field(81, ge=5, le=65536)
+    preview_max_fps: Annotated[
+        int,
+        InForms(
+            title="Most preview frames per second",
+            help="In API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.",
+            advanced=True,
+        ),
+    ] = Field(
         120,
         ge=1,
         le=120,
@@ -944,7 +1089,14 @@ class LedFxConfig(HoldsSecrets):
         " small computer; the lights keep their own frame rate",
         json_schema_extra={X_LEGACY: {"omit": True}},
     )
-    global_transitions: Annotated[bool, ADVANCED] = Field(
+    global_transitions: Annotated[
+        bool,
+        InForms(
+            title="One transition for all lights",
+            help="A change to one light's transition changes that of every other light too.",
+            advanced=True,
+        ),
+    ] = Field(
         True,
         description="Changes to any virtual's transitions apply to all other virtuals",
         json_schema_extra={X_RESTART: True},
@@ -955,30 +1107,102 @@ class LedFxConfig(HoldsSecrets):
     user_gradients: dict[str, SavedGradient] = Field(
         dict[str, SavedGradient](), json_schema_extra=_legacy_type("dict", {})
     )
-    scan_on_startup: bool = False
-    create_segments: Annotated[bool, ADVANCED] = False
-    openrgb_create_segments: Annotated[bool, ADVANCED] = False
-    flush_on_deactivate: Annotated[bool, ADVANCED] = False
+    scan_on_startup: Annotated[
+        bool,
+        InForms(
+            title="Look for WLEDs at the start", help="LedFx adds each one it finds."
+        ),
+    ] = False
+    create_segments: Annotated[
+        bool,
+        InForms(
+            title="Create WLED segments",
+            help="Adds a light for each segment of a WLED, when the WLED is added.",
+            advanced=True,
+        ),
+    ] = False
+    openrgb_create_segments: Annotated[
+        bool,
+        InForms(
+            title="Create OpenRGB segments",
+            help="Adds a light for each zone of an OpenRGB device, when the device is added.",
+            advanced=True,
+        ),
+    ] = False
+    flush_on_deactivate: Annotated[
+        bool,
+        InForms(
+            title="Dark when a light stops",
+            help="The LEDs of a light that stops go black, also on a device that other "
+            "lights still use. Pausing LedFx turns all lights black, too.",
+            advanced=True,
+        ),
+    ] = False
     wled_preferences: WledPreferences = Field(
         WledPreferences(), json_schema_extra=_legacy_type("dict", {})
     )
-    global_brightness: CoercedFloat = Field(1.0, ge=0, le=1.0)
-    ui_brightness_boost: CoercedFloat = Field(0.0, ge=0, le=1.0)
-    startup_scene_id: SceneId = SceneIdStr("")
-    startup_playlist_id: PlaylistId = PlaylistIdStr("")
-    lifx_broadcast_address: Annotated[IPv4, ADVANCED] = "255.255.255.255"
-    lifx_discovery_timeout: Annotated[int, ADVANCED] = Field(30, ge=1, le=120)
+    global_brightness: Annotated[
+        CoercedFloat, InForms(title="Brightness of all lights")
+    ] = Field(1.0, ge=0, le=1.0)
+    ui_brightness_boost: Annotated[
+        CoercedFloat,
+        InForms(
+            title="Brighter previews",
+            help="For clients of API v1. The lights stay as they are.",
+            advanced=True,
+        ),
+    ] = Field(0.0, ge=0, le=1.0)
+    startup_scene_id: Annotated[
+        SceneId,
+        InForms(title="Scene at the start", help="The scene that LedFx starts with."),
+    ] = SceneIdStr("")
+    startup_playlist_id: Annotated[
+        PlaylistId,
+        InForms(
+            title="Playlist at the start", help="The playlist that LedFx starts with."
+        ),
+    ] = PlaylistIdStr("")
+    lifx_broadcast_address: Annotated[
+        IPv4,
+        InForms(
+            title="LIFX broadcast address",
+            help="Where LedFx asks for LIFX lights. 255.255.255.255 is the network that LedFx is in.",
+            advanced=True,
+        ),
+    ] = "255.255.255.255"
+    lifx_discovery_timeout: Annotated[
+        int,
+        InForms(
+            title="LIFX search (seconds)",
+            help="How long LedFx waits for LIFX lights to answer.",
+            advanced=True,
+        ),
+    ] = Field(30, ge=1, le=120)
     instance_id: str = Field("", json_schema_extra=_RO)
     sendspin_servers: dict[str, SendspinServerConfig] = Field(
         dict[str, SendspinServerConfig](),
         json_schema_extra=_legacy_type("dict", {}),
     )
-    sendspin_always_on: Annotated[bool, ADVANCED] = True
+    sendspin_always_on: Annotated[
+        bool,
+        InForms(
+            title="Stay connected to Sendspin",
+            help="LedFx stays a player of the chosen server while no light needs sound. Off, it connects when one does.",
+            advanced=True,
+        ),
+    ] = True
     snapcast_servers: dict[str, SnapcastServerConfig] = Field(
         dict[str, SnapcastServerConfig](),
         json_schema_extra=_legacy_type("dict", {}),
     )
-    snapcast_always_on: Annotated[bool, ADVANCED] = True
+    snapcast_always_on: Annotated[
+        bool,
+        InForms(
+            title="Stay connected to Snapcast",
+            help="LedFx stays a client of the chosen server while no light needs sound. Off, it connects when one does.",
+            advanced=True,
+        ),
+    ] = True
     # Opt-in, and deliberately default False. Enabling it lets LedFx read
     # the OS media session: the track title can end up rendered on a
     # matrix, the artist and title are sent to MusicBrainz to look up

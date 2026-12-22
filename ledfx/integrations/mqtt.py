@@ -16,6 +16,7 @@ from ledfx.configuration.fields import (
     X_REQUIRED,
     X_V2,
     CoercedInt,
+    InForms,
     Secret,
 )
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
@@ -396,7 +397,13 @@ class MQTT(Integration):
             "start with a slash: /SCENE",
             json_schema_extra={X_REQUIRED: True, X_V2: _TOPIC_IN_V2},
         )
-        ip_address: str = Field(
+        ip_address: Annotated[
+            str,
+            InForms(
+                title="Address of the broker",
+                help="127.0.0.1 is the computer LedFx runs on.",
+            ),
+        ] = Field(
             "127.0.0.1",
             description="MQTT ip address",
             json_schema_extra={X_REQUIRED: True},
@@ -408,7 +415,12 @@ class MQTT(Integration):
             le=65535,
             json_schema_extra={X_REQUIRED: True},
         )
-        username: str = Field("", description="MQTT username")
+        username: Annotated[
+            str,
+            InForms(
+                title="User name", help="Leave it empty if the broker asks for none."
+            ),
+        ] = Field("", description="MQTT username")
         password: Annotated[str, Secret()] = Field("", description="MQTT password")
 
     config = TypedConfig(Config)

@@ -5,7 +5,7 @@ BeforeValidator, or pydantic emits raw ge/le instead of minimum/maximum.
 """
 
 import ipaddress
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
 from typing import Annotated, NewType
@@ -40,6 +40,8 @@ X_RESTART = "x-ledfx-restart"  # changing this core field requires a restart
 X_LEGACY_SOURCE = "x-ledfx-legacy-source"  # legacy: list this EnumSource's options
 X_REQUIRED_WHEN = "x-ledfx-required-when"  # the settings that make this one required
 X_LEADS = "x-ledfx-leads"  # a switch: the others only matter while it is on
+X_LABELS = "x-ledfx-labels"  # what people call the values of a choice
+X_CHOICE_HELP = "x-ledfx-choice-help"  # a line of help for the values that need one
 X_V2 = "x-ledfx-v2"  # keywords that v2's schemas have beside or in place of v1's
 BACKEND_ONLY_KEYS = (
     X_REQUIRED,
@@ -110,9 +112,17 @@ class InForms:
     ``diag: Annotated[bool, InForms(advanced=True)]``. Only v2's schemas say it;
     v1's stay as they are.
 
+    title and help: its name and text, in place of the field's title and
+    description. labels: what people call the values of a choice, by value.
+    choice_help: a line about a value that needs one, by value. It stands under the
+    label: under 80 characters, and without the label's words.
     advanced: show it on request only. hidden: don't show it.
     leads: the other settings only matter while this one is on."""
 
+    title: str | None = None
+    help: str | None = None
+    labels: Mapping[str, str] | None = None
+    choice_help: Mapping[str, str] | None = None
     advanced: bool = False
     hidden: bool = False
     leads: bool = False
@@ -120,8 +130,19 @@ class InForms:
     def __get_pydantic_json_schema__(
         self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
     ) -> JsonSchemaValue:
+        said: JsonSchemaValue = {}
+        if self.title is not None:
+            said["title"] = self.title
+        if self.help is not None:
+            said["description"] = self.help
+        if self.labels is not None:
+            said[X_LABELS] = dict(self.labels)
+        if self.choice_help is not None:
+            said[X_CHOICE_HELP] = dict(self.choice_help)
+        if self.leads:
+            said[X_LEADS] = True
         json_schema = handler(schema)
-        return {**json_schema, X_V2: {X_LEADS: True}} if self.leads else json_schema
+        return {**json_schema, X_V2: said} if said else json_schema
 
 
 ADVANCED = InForms(advanced=True)

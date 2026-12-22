@@ -58,6 +58,7 @@ from ledfx.configuration.fields import (
     X_REQUIRED,
     CoercedFloat,
     CoercedInt,
+    InForms,
 )
 from ledfx.configuration.migrations.dmx_mapping_ids import data_with_mapping_ids
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
@@ -479,21 +480,37 @@ class DMXInput(Integration):
             description="Description of this integration",
             json_schema_extra={X_REQUIRED: True},
         )
-        bind_address: Annotated[str, ADVANCED] = Field(
+        bind_address: Annotated[
+            str,
+            InForms(
+                title="Listen on",
+                help="An address of the computer LedFx runs on. 0.0.0.0 is all of them, and 127.0.0.1 is for programs on that computer only.",
+                advanced=True,
+            ),
+        ] = Field(
             "0.0.0.0",
             description="Local address to listen on. Use 0.0.0.0 to accept Art-Net "
             "from any machine on the network (e.g. SoundSwitch on a separate PC). "
             "Use 127.0.0.1 to accept only from the same machine.",
             json_schema_extra={X_REQUIRED: True},
         )
-        port: Annotated[CoercedInt, ADVANCED] = Field(
+        port: Annotated[
+            CoercedInt,
+            InForms(
+                help="Art-Net uses 6454. Only one program on a computer can listen there.",
+                advanced=True,
+            ),
+        ] = Field(
             6454,
             description="Art-Net UDP port",
             ge=1,
             le=65535,
             json_schema_extra={X_REQUIRED: True},
         )
-        update_fps: Annotated[CoercedInt, ADVANCED] = Field(
+        update_fps: Annotated[
+            CoercedInt,
+            InForms(title="Changes per second", help="At most.", advanced=True),
+        ] = Field(
             60,
             description="How often incoming DMX is applied to LedFx",
             ge=1,
@@ -501,14 +518,27 @@ class DMXInput(Integration):
         )
         # Art-Net repeats DMX that does not change only every 4 seconds; QLC+
         # does so every 2.
-        stale_timeout: Annotated[CoercedFloat, ADVANCED] = Field(
+        stale_timeout: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Seconds until a desk counts as gone",
+                help="0: never. Some desks only repeat themselves every 4 seconds.",
+                advanced=True,
+            ),
+        ] = Field(
             5.0,
             description="Seconds without DMX before owned overrides are "
             "released (0 disables)",
             ge=0.0,
             le=60.0,
         )
-        hold_last_look: bool = Field(
+        hold_last_look: Annotated[
+            bool,
+            InForms(
+                title="Keep the last colour when the desk stops",
+                help="Otherwise the lights go back to their effects.",
+            ),
+        ] = Field(
             False,
             description="Keep the last look when the DMX stream stops "
             "instead of releasing it",

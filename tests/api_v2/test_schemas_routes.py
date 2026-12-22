@@ -22,9 +22,19 @@ from ledfx.api.schemas_kind import SchemasKindEndpoint
 from ledfx.api.v2.core.registry import build_standalone_spec, load_plugin_registries
 from ledfx.api.v2.core.router import discover_routers
 from ledfx.api.v2.models.schemas import ConfigSchema, DeviceSchema, SchemaKind
-from ledfx.configuration.fields import X_LEADS, X_REQUIRED_WHEN, in_forms
+from ledfx.configuration.fields import (
+    X_CHOICE_HELP,
+    X_LABELS,
+    X_LEADS,
+    X_REQUIRED_WHEN,
+    in_forms,
+)
 from ledfx.configuration.jsonshape import as_dict, as_list
-from ledfx.configuration.models import RESTART_FIELDS, MelbankConfig
+from ledfx.configuration.models import (
+    RESTART_FIELDS,
+    MelbankConfig,
+    SilenceSceneConfig,
+)
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.configuration.schema import CONFIG_SECTIONS, export_schema, registered
 from ledfx.devices import Device
@@ -130,13 +140,37 @@ def _model(kind: str, type_id: str) -> type[BaseModel]:
     return registered(base)[type_id].config_model()
 
 
+# The models that the schema of the core has in $defs, by name.
+_IN_CORE = {
+    model.__name__: model for model in (*CONFIG_SECTIONS.values(), SilenceSceneConfig)
+}
+
+
 def _as_v2_says(v1_schema: object, model: type[BaseModel]) -> dict[str, object]:
-    """v1's schema, with what InForms adds to it for v2."""
-    settings = dict(as_dict(as_dict(v1_schema)["properties"]))
+    """v1's schema, with what InForms says for v2."""
+    schema = dict(as_dict(v1_schema))
+    settings = dict(as_dict(schema["properties"]))
     for name, shown in in_forms(model).items():
-        if shown.leads:
-            settings[name] = {**as_dict(settings[name]), X_LEADS: True}
-    return {**as_dict(v1_schema), "properties": settings}
+        if name not in settings:
+            continue  # v1 doesn't have it (V2_ONLY_SETTINGS)
+        said: dict[str, object] = {
+            "title": shown.title,
+            "description": shown.help,
+            X_LABELS: shown.labels,
+            X_CHOICE_HELP: shown.choice_help,
+            X_LEADS: shown.leads or None,
+        }
+        settings[name] = {
+            **as_dict(settings[name]),
+            **{key: value for key, value in said.items() if value is not None},
+        }
+    schema["properties"] = settings
+    if "$defs" in schema:
+        schema["$defs"] = {
+            name: _as_v2_says(part, _IN_CORE[name]) if name in _IN_CORE else part
+            for name, part in as_dict(schema["$defs"]).items()
+        }
+    return schema
 
 
 async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
@@ -176,10 +210,15 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
 async def test_a_form_chooses_the_audio_input_as_patch_config_takes_it(
     v2_client: Client,
 ) -> None:
-    """By its id. The rest of the config's schemas is v1's."""
-    v1 = build_schemas()
-    for item in await _get(v2_client, f"{SCHEMAS}/config"):
-        schema, v1_schema = item["schema"], v1[str(item["type"])]["schema"]
+    """By its id. The rest of the config's schemas is v1's, but for the texts."""
+    for section, model in CONFIG_SECTIONS.items():
+        [item] = [
+            item
+            for item in await _get(v2_client, f"{SCHEMAS}/config")
+            if item["type"] == section
+        ]
+        schema = item["schema"]
+        v1_schema = _as_v2_says(export_schema(model), model)
         audio, v1_audio = (
             _audio_settings(item),
             _audio_settings({**item, "schema": v1_schema}),
@@ -330,6 +369,50 @@ async def test_the_config_shows_the_everyday_settings_first(v2_client: Client) -
         "core"
     ]
     assert everyday["core"].isdisjoint({"host", "port", "allowed_origins"})
+
+
+def _check_choice_help(setting: dict[str, object]) -> None:
+    """A line stands under its label: short, and no repeat of it."""
+    labels = as_dict(setting[X_LABELS])
+    lines = as_dict(setting.get(X_CHOICE_HELP))
+    assert set(lines) <= set(labels)
+    for value, line in lines.items():
+        assert len(str(line)) < 80, line
+        assert str(labels[value]).lower() not in str(line).lower(), line
+
+
+async def test_the_labels_of_a_choice_name_each_value(v2_client: Client) -> None:
+    labelled: set[str] = set()
+    for item in await _get(v2_client, SCHEMAS):
+        schema = as_dict(item["schema"])
+        for part in (schema, *as_dict(schema.get("$defs")).values()):
+            for name, setting in as_dict(as_dict(part).get("properties")).items():
+                labels = as_dict(setting).get(X_LABELS)
+                if labels is not None:
+                    values = as_list(as_dict(setting)["enum"])
+                    assert set(as_dict(labels)) == set(values), f"{item['type']}.{name}"
+                    labelled.add(name)
+                    _check_choice_help(as_dict(setting))
+    assert {"gradient_source", "transmission", "tempo_range", "mapping"} <= labelled
+
+
+async def test_v2_has_a_text_of_its_own_and_v1_keeps_its(v2_client: Client) -> None:
+    [melbanks] = [
+        item
+        for item in await _get(v2_client, f"{SCHEMAS}/config")
+        if item["type"] == "melbanks"
+    ]
+    samples = as_dict(as_dict(as_dict(melbanks["schema"])["properties"])["samples"])
+    assert samples["title"] == "Bands"
+    assert "description" in samples
+    v1 = as_dict(as_dict(build_schemas()["melbanks"]["schema"])["properties"])
+    assert v1["samples"] == {
+        "default": 24,
+        "maximum": 100,
+        "minimum": 1,
+        "title": "Samples",
+        "type": "integer",
+    }
 
 
 async def test_the_switch_of_the_silence_scene_leads_its_settings(

@@ -49,7 +49,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -76,7 +80,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -99,7 +112,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "band_count": {
     "default": 6,
@@ -168,7 +184,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -195,7 +215,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -218,7 +247,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "band_count": {
     "default": 6,
@@ -299,7 +331,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -326,7 +362,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -349,7 +394,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "mode": {
     "default": "wipe",
@@ -449,7 +497,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -476,7 +528,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -499,7 +560,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "fix_hues": {
     "default": true,
@@ -610,7 +674,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -637,7 +705,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -660,7 +737,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -816,7 +896,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -952,7 +1036,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -979,7 +1067,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -1002,7 +1099,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "fix_hues": {
     "default": true,
@@ -1079,7 +1179,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -1106,7 +1210,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -1129,7 +1242,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "block_count": {
     "default": 4,
@@ -1192,7 +1308,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -1445,7 +1565,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -1472,7 +1596,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -1495,7 +1628,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -1650,7 +1786,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -1677,7 +1817,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -1700,7 +1849,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "fix_hues": {
     "default": true,
@@ -1801,7 +1953,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -1828,7 +1984,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient_roll": {
     "default": 0,
@@ -1844,7 +2009,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -2011,7 +2179,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -2092,7 +2264,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -2222,7 +2398,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -2249,7 +2429,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -2272,7 +2461,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "fix_hues": {
     "default": true,
@@ -2349,7 +2541,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -2376,7 +2572,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -2399,7 +2604,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "align": {
     "default": "left",
@@ -2474,7 +2682,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -2501,7 +2713,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -2524,7 +2745,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -2728,7 +2952,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -2755,7 +2983,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -2778,7 +3015,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "speed": {
     "default": 0.5,
@@ -2841,7 +3081,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -2868,7 +3112,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -2891,7 +3144,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "color": {
     "default": "#FF0000",
@@ -2988,7 +3244,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -3015,7 +3275,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -3038,7 +3307,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "fix_hues": {
     "default": true,
@@ -3127,7 +3399,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -3292,7 +3568,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -3404,7 +3684,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -3571,7 +3855,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -3647,7 +3935,11 @@
     "description": "Load GIF from URL/local file",
     "title": "Image Location",
     "type": "string",
-    "x-ledfx-picture": true
+    "x-ledfx-picture": true,
+    "x-ledfx-v2": {
+     "description": "What the light shows.",
+     "title": "Picture"
+    }
    },
    "bounce": {
     "default": false,
@@ -3716,7 +4008,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -3743,7 +4039,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -3766,7 +4071,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "fix_hues": {
     "default": true,
@@ -3851,7 +4159,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -3902,7 +4214,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -3925,7 +4246,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "speed": {
     "default": 1.0,
@@ -3988,7 +4312,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -4112,7 +4440,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -4229,7 +4561,11 @@
     "description": "Load image from",
     "title": "Image Source",
     "type": "string",
-    "x-ledfx-picture": true
+    "x-ledfx-picture": true,
+    "x-ledfx-v2": {
+     "description": "What the light shows.",
+     "title": "Picture"
+    }
    },
    "album_art": {
     "default": false,
@@ -4290,7 +4626,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -4398,7 +4738,11 @@
     "description": "Load gif from url or path",
     "title": "Image Location",
     "type": "string",
-    "x-ledfx-picture": true
+    "x-ledfx-picture": true,
+    "x-ledfx-v2": {
+     "description": "What the light shows.",
+     "title": "Picture"
+    }
    },
    "beat_frames": {
     "default": "",
@@ -4515,7 +4859,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -4542,7 +4890,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -4565,7 +4922,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "fix_hues": {
     "default": true,
@@ -4650,7 +5010,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -4677,7 +5041,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -4700,7 +5073,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "frequency_range": {
     "default": "Lows (beat+bass)",
@@ -4768,7 +5144,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -4795,7 +5175,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -4818,7 +5207,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "fix_hues": {
     "default": true,
@@ -4895,7 +5287,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -4922,7 +5318,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -4945,7 +5350,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "fix_hues": {
     "default": true,
@@ -5022,7 +5430,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -5049,7 +5461,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -5072,7 +5493,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "fix_hues": {
     "default": true,
@@ -5198,7 +5622,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -5321,7 +5749,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -5348,7 +5780,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -5371,7 +5812,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "mode": {
     "default": "wipe",
@@ -5456,7 +5900,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -5483,7 +5931,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -5506,7 +5963,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -5651,7 +6111,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -5678,7 +6142,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -5701,7 +6174,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -5951,7 +6427,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -5978,7 +6458,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -6001,7 +6490,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "blur": {
     "default": 1.0,
@@ -6079,7 +6571,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -6200,7 +6696,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -6227,7 +6727,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -6250,7 +6759,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -6399,7 +6911,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -6426,7 +6942,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -6449,7 +6974,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -6584,7 +7112,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -6611,7 +7143,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -6634,7 +7175,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "mirror": {
     "default": true,
@@ -6726,7 +7270,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -6915,7 +7463,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -7060,7 +7612,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -7147,7 +7703,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -7257,7 +7817,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -7284,7 +7848,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient_roll": {
     "default": 0,
@@ -7300,7 +7873,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 0, 178) 50%, rgb(0, 0, 255) 100%)",
@@ -7428,7 +8004,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -7479,7 +8059,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -7502,7 +8091,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "blur": {
     "default": 3.0,
@@ -7633,7 +8225,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -7660,7 +8256,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -7683,7 +8288,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "blur": {
     "default": 3.0,
@@ -7832,7 +8440,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -7859,7 +8471,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -7882,7 +8503,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "blur": {
     "default": 3.0,
@@ -8032,7 +8656,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -8148,7 +8776,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -8278,7 +8910,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -8388,7 +9024,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -8415,7 +9055,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -8438,7 +9087,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -8574,7 +9226,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -8601,7 +9257,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -8624,7 +9289,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -8757,7 +9425,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -8836,7 +9508,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -8863,7 +9539,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -8886,7 +9571,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "spot_width": {
     "default": 8.0,
@@ -9001,7 +9689,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -9028,7 +9720,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -9051,7 +9752,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "strobe_frequency": {
     "default": "1/2 (.-. )",
@@ -9149,7 +9853,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -9176,7 +9884,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -9199,7 +9916,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -9429,7 +10149,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -9456,7 +10180,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -9479,7 +10212,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "fix_hues": {
     "default": true,
@@ -9593,7 +10329,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -9716,7 +10456,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -9743,7 +10487,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -9766,7 +10519,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "fix_hues": {
     "default": true,
@@ -9875,7 +10631,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -9902,7 +10662,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -9925,7 +10694,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -10049,7 +10821,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
@@ -10076,7 +10852,16 @@
      "album"
     ],
     "title": "Gradient Source",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "LedFx has to know what plays.",
+     "title": "When a track with a cover plays",
+     "x-ledfx-labels": {
+      "album": "Take the colours of the cover",
+      "auto": "As set for now playing",
+      "manual": "Keep this gradient"
+     }
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
@@ -10099,7 +10884,10 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll Bass",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "title": "Faster with the bass"
+    }
    },
    "blur": {
     "default": 3.0,
@@ -10464,7 +11252,13 @@
      "multicast"
     ],
     "title": "Transmission",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "x-ledfx-labels": {
+      "multicast": "To the whole network (multicast)",
+      "unicast": "To one address (unicast)"
+     }
+    }
    },
    "ip_address": {
     "anyOf": [
@@ -10643,7 +11437,13 @@
      "position"
     ],
     "title": "Pixel Order",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "x-ledfx-labels": {
+      "channel": "As they were added in the Hue app",
+      "position": "From left to right"
+     }
+    }
    }
   },
   "required": [
@@ -11599,7 +12399,11 @@
     "description": "Local address to listen on. Use 0.0.0.0 to accept Art-Net from any machine on the network (e.g. SoundSwitch on a separate PC). Use 127.0.0.1 to accept only from the same machine.",
     "title": "Bind Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "An address of the computer LedFx runs on. 0.0.0.0 is all of them, and 127.0.0.1 is for programs on that computer only.",
+     "title": "Listen on"
+    }
    },
    "port": {
     "default": 6454,
@@ -11608,7 +12412,10 @@
     "minimum": 1,
     "title": "Port",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "Art-Net uses 6454. Only one program on a computer can listen there."
+    }
    },
    "update_fps": {
     "default": 60,
@@ -11616,7 +12423,11 @@
     "maximum": 120,
     "minimum": 1,
     "title": "Update Fps",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "At most.",
+     "title": "Changes per second"
+    }
    },
    "stale_timeout": {
     "default": 5.0,
@@ -11624,13 +12435,21 @@
     "maximum": 60.0,
     "minimum": 0.0,
     "title": "Stale Timeout",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "0: never. Some desks only repeat themselves every 4 seconds.",
+     "title": "Seconds until a desk counts as gone"
+    }
    },
    "hold_last_look": {
     "default": false,
     "description": "Keep the last look when the DMX stream stops instead of releasing it",
     "title": "Hold Last Look",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Otherwise the lights go back to their effects.",
+     "title": "Keep the last colour when the desk stops"
+    }
    }
   },
   "type": "object"
@@ -11663,7 +12482,11 @@
     "description": "MQTT ip address",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "127.0.0.1 is the computer LedFx runs on.",
+     "title": "Address of the broker"
+    }
    },
    "port": {
     "default": 1883,
@@ -11678,7 +12501,11 @@
     "default": "",
     "description": "MQTT username",
     "title": "Username",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Leave it empty if the broker asks for none.",
+     "title": "User name"
+    }
    },
    "password": {
     "default": "",
@@ -11705,14 +12532,22 @@
     "description": "HomeAssistant's discovery prefix",
     "title": "Topic",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "Change it only if you changed it in Home Assistant.",
+     "title": "Discovery prefix"
+    }
    },
    "ip_address": {
     "default": "127.0.0.1",
     "description": "MQTT ip address",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "With Home Assistant's own broker, the address of Home Assistant. 127.0.0.1 is the computer LedFx runs on.",
+     "title": "Address of the broker"
+    }
    },
    "port": {
     "default": 1883,
@@ -11727,7 +12562,11 @@
     "default": "",
     "description": "MQTT username",
     "title": "Username",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Leave it empty if the broker asks for none.",
+     "title": "User name"
+    }
    },
    "password": {
     "default": "",
@@ -11767,7 +12606,11 @@
     "description": "QLC+ ip address",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "Of the computer it runs on. 127.0.0.1 is the computer LedFx runs on.",
+     "title": "Address of QLC+"
+    }
    },
    "port": {
     "default": 9999,

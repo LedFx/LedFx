@@ -119,6 +119,17 @@ SchemaNode = TypedDict(
                 'null and "" are no value.'
             ),
         ],
+        "x-ledfx-labels": Annotated[
+            dict[str, str],
+            Field(description="What people call the values of a choice, by value."),
+        ],
+        "x-ledfx-choice-help": Annotated[
+            dict[str, str],
+            Field(
+                description="A line of help for the values of a choice that need one, "
+                "by value."
+            ),
+        ],
         "x-ledfx-leads": Annotated[
             bool,
             Field(
