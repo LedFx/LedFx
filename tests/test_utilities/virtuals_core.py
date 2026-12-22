@@ -340,6 +340,8 @@ def running_core(
         assert source is not None
         register_enum_source(name, source)
     stop_virtuals(ledfx)
+    # As a core does when it stops: what a test left on it is drawn no more.
+    assert ledfx.drawing.stop(5), "something is still being drawn"
 
 
 def cfg(values: Mapping[str, object]) -> PluginConfig:

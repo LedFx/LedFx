@@ -309,6 +309,26 @@ def leaves_no_audio_input_open() -> Iterator[None]:
         pytest.fail("The test left an audio input open", pytrace=False)
 
 
+def _drawing_threads() -> set[threading.Thread]:
+    """The threads of every core's Drawing, and the one that watches them."""
+    return {t for t in threading.enumerate() if t.name.startswith("Drawing")}
+
+
+@pytest.fixture(autouse=True)
+def leaves_nothing_drawing() -> Iterator[None]:
+    """Fails a test after which something is still drawn. It would be until the
+    run ends, on a thread that sleeps and computes during all later tests."""
+    before = _drawing_threads()
+    yield
+    left = _drawing_threads() - before
+    # One that has nothing left to draw ends by itself, after its last sleep.
+    give_up_at = time.monotonic() + 5
+    for thread in left:
+        thread.join(max(0, give_up_at - time.monotonic()))
+    if still_there := sorted(thread.name for thread in left if thread.is_alive()):
+        pytest.fail(f"The test left threads that draw: {still_there}", pytrace=False)
+
+
 @pytest.fixture(autouse=True)
 def leaves_no_app_behind() -> Iterator[None]:
     """Runs after the test's own fixtures have closed their clients."""
