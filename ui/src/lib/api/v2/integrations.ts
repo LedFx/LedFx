@@ -42,7 +42,7 @@ export function readIntegration(integration: Shown | NotLoaded): Integration {
 		trouble: shown?.trouble ?? undefined,
 		config: { ...shown?.config },
 		secrets: shown?.secrets_set ?? [],
-		isDeskPaused: (shown as { dmx_paused?: boolean | null } | undefined)?.dmx_paused ?? undefined
+		isDeskPaused: shown?.dmx_paused ?? undefined
 	};
 }
 

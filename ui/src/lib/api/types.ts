@@ -45,13 +45,13 @@ export type { CoverStyle, NowPlaying, NowPlayingUses } from './v2/now-playing';
 export type { Audio, AudioInput } from './v2/audio';
 export type { FoundServer, SoundServer } from './sound-servers';
 export type { Integration, Trouble } from './v2/integrations';
-export type { BrokenDmxLink, DmxDraft, DmxEntry, DmxLink, DmxTarget } from './v2/dmx';
+export type { DmxDraft, DmxEntry, DmxLink, DmxTarget } from './v2/dmx';
 export type { QlcEvent, QlcLink, QlcLinkDraft, QlcWidget } from './v2/qlc';
 export type { AcceptedPictures, Picture } from './v2/pictures';
 export type { Preset } from './v2/presets';
 export type { EffectRecipe, SavedEffect } from './v2/effect-definitions';
 export type { Player, Playlist, PlaylistItem } from './v2/playlists';
-export type { NotSet, Scene, SceneEntry } from './v2/scenes';
+export type { NotSet, Scene } from './v2/scenes';
 export type { Palette, Swatch, SwatchKind, SwatchUse } from './v2/palette';
 export type {
 	DeviceType,
