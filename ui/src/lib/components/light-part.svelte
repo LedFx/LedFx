@@ -44,16 +44,22 @@
 	}
 </script>
 
-{#snippet pixel(label: string, value: number, set: (value: number) => void)}
-	<NumberInput
-		aria-label={label}
-		{value}
-		min={1}
-		max={pixels}
-		step={1}
-		class="w-20 shrink-0"
-		onchange={(entered) => set(entered ?? value)}
-	/>
+<!-- words: what stands above it, if nothing else says what it is. -->
+{#snippet pixel(label: string, value: number, set: (value: number) => void, words?: string)}
+	<div class="grid shrink-0 gap-1">
+		{#if words}
+			<span class="text-xs text-muted-foreground" aria-hidden="true">{words}</span>
+		{/if}
+		<NumberInput
+			aria-label={label}
+			{value}
+			min={1}
+			max={pixels}
+			step={1}
+			class="w-20"
+			onchange={(entered) => set(entered ?? value)}
+		/>
+	</div>
 {/snippet}
 
 <div class="grid grid-cols-1 gap-3">
@@ -89,8 +95,13 @@
 			)}
 		</div>
 	{:else}
-		<div class="flex items-center gap-3">
-			{@render pixel(m.light_part_first({ name }), first, (value) => setRange(value, last))}
+		<div class="flex items-end gap-3">
+			{@render pixel(
+				m.light_part_first({ name }),
+				first,
+				(value) => setRange(value, last),
+				m.shared_first_led()
+			)}
 			<Slider
 				type="multiple"
 				min={1}
@@ -104,7 +115,12 @@
 					}
 				}
 			/>
-			{@render pixel(m.light_part_last({ name }), last, (value) => setRange(first, value))}
+			{@render pixel(
+				m.light_part_last({ name }),
+				last,
+				(value) => setRange(first, value),
+				m.light_part_last_led()
+			)}
 		</div>
 		<Label class="justify-between font-normal">
 			{m.light_part_backwards()}

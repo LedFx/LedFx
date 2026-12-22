@@ -44,8 +44,11 @@
 
 	let making = $state(false);
 	let kindToMake = $state<SwatchKind>('colors');
-	function make(kind: SwatchKind) {
+	/** The look to begin with. */
+	let start = $state<string>();
+	function make(kind: SwatchKind, from?: string) {
 		kindToMake = kind;
+		start = from;
 		making = true;
 	}
 </script>
@@ -57,7 +60,7 @@
 />
 
 <div class="grid gap-10">
-	{#each KINDS as { kind, yours, make: newLabel, none, keep } (kind)}
+	{#each KINDS as { kind, yours, make: newLabel, none, keep, ledfxs } (kind)}
 		{const own = $derived(of(kind, false).toSorted(byName))}
 		<section aria-labelledby="own-{kind}">
 			<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -78,17 +81,22 @@
 				</EmptyState>
 			{/if}
 		</section>
-	{/each}
-
-	{#each KINDS as { kind, ledfxs } (kind)}
 		<section aria-labelledby="ledfx-{kind}">
 			<h2 id="ledfx-{kind}" class="text-lg font-semibold tracking-tight">{ledfxs()}</h2>
 			<p class="mb-4 text-sm text-muted-foreground">{m.colors_page_ledfx_about()}</p>
 			<ul class="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
 				{#each of(kind, true) as swatch (swatch.id)}
-					<li class="overflow-hidden rounded-lg border bg-card">
-						<div class="h-10" style:background={backgroundOf(swatch.css)}></div>
-						<p class="truncate border-t px-2.5 py-1.5 text-sm" title={swatch.name}>{swatch.name}</p>
+					<li>
+						<button
+							type="button"
+							class="block w-full overflow-hidden rounded-lg border bg-card text-left hover:border-input"
+							onclick={() => make(kind, swatch.css)}
+						>
+							<span class="block h-10" style:background={backgroundOf(swatch.css)}></span>
+							<span class="block truncate border-t px-2.5 py-1.5 text-sm" title={swatch.name}>
+								{swatch.name}
+							</span>
+						</button>
 					</li>
 				{/each}
 			</ul>
@@ -96,4 +104,4 @@
 	{/each}
 </div>
 
-<NewSwatch bind:open={making} kind={kindToMake} />
+<NewSwatch bind:open={making} kind={kindToMake} {start} />

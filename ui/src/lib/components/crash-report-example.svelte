@@ -23,7 +23,6 @@
 </script>
 
 <Dialog.Root onOpenChange={load}>
-	<Dialog.Trigger class="text-link">{@render children?.()}</Dialog.Trigger>
 	<Dialog.Content class="sm:max-w-2xl">
 		<Dialog.Header>
 			<Dialog.Title>{m.crash_report_example_title()}</Dialog.Title>
@@ -43,4 +42,6 @@
 			</div>
 		{/if}
 	</Dialog.Content>
+	<!-- Last, as a space after it would be one in the sentence. -->
+	<Dialog.Trigger class="text-link">{@render children?.()}</Dialog.Trigger>
 </Dialog.Root>

@@ -293,6 +293,28 @@ test('a saved effect that draws with a gradient keeps it, and is named', async (
 	expect((await request.delete(`/api/v2/gradients/${gradient.id}`)).ok()).toBe(true);
 });
 
+test('make a gradient of your own from one of LedFx', async ({ page, request }) => {
+	await page.goto('/#/colors');
+	const ready = page.getByRole('region', { name: 'LedFx’s gradients' });
+	await ready.getByRole('button', { name: 'Sunset' }).click();
+	const dialog = page.getByRole('dialog', { name: 'New gradient' });
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('Late sunset');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	const all: { id: string; name: string; value: string }[] = await read(
+		request,
+		'/api/v2/gradients'
+	);
+	const [sunset, own] = ['Sunset', 'Late sunset'].map((name) =>
+		all.find((one) => one.name === name)!
+	);
+	expect(own!.value).toBe(sunset!.value);
+	await request.delete(`/api/v2/gradients/${own!.id}`);
+	// The next one doesn't begin with it.
+	await page.getByRole('button', { name: 'New gradient' }).click();
+	await expect(dialog.getByRole('slider')).toHaveCount(2);
+});
+
 test('the page says what to do when you have none yet', async ({ page }) => {
 	// The shared LedFx has some of its own, which other tests need.
 	await page.route(/\/api\/v2\/(colors|gradients)$/, async (route) => {

@@ -24,6 +24,13 @@ test('asks once whether LedFx may send crash reports, and takes no answer as non
 	const question = page.getByRole('region', { name: 'May LedFx report its faults?' });
 	await expect(question).toBeVisible();
 	expect(await faults(page)).toEqual([]);
+	await expect(question).toContainText('Look at an example, or at all that LedFx sends.');
+
+	// It isn't in the way elsewhere.
+	await page.getByRole('link', { name: 'Devices' }).click();
+	await expect(page.getByRole('heading', { name: 'Devices', level: 1 })).toBeVisible();
+	await expect(question).toBeHidden();
+	await page.getByRole('link', { name: 'Lights', exact: true }).click();
 
 	await question.getByRole('button', { name: 'Close without an answer' }).click();
 	await expect(question).toBeHidden();

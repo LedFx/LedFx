@@ -244,12 +244,13 @@ test('it says when LedFx is gone, and carries on when it is back', async ({ page
 	await second.stop();
 });
 
-test('says when LedFx has let go of the lights in silence', async ({ page, request }) => {
+test('says when silence has changed the lights', async ({ page, request }) => {
 	// Real silence takes a sound input and a wait, so LedFx's answer is changed on its way.
 	let letGo = false;
+	let state = 'normal';
 	await page.route('**/api/v2/system', async (route) => {
 		const system = await (await route.fetch()).json();
-		system.silence_scene.lights_let_go = letGo;
+		Object.assign(system.silence_scene, { lights_let_go: letGo, state });
 		await route.fulfill({ json: system });
 	});
 	await page.goto('/#/');
@@ -264,5 +265,12 @@ test('says when LedFx has let go of the lights in silence', async ({ page, reque
 	letGo = false;
 	await request.patch('/api/v2/system', { data: { paused: false } });
 	await expect(line).toBeHidden();
+
+	state = 'silence_active';
+	await request.patch('/api/v2/system', { data: { paused: true } });
+	await expect(page.getByText('The music has stopped. When it is back')).toBeVisible();
+	state = 'normal';
+	await request.patch('/api/v2/system', { data: { paused: false } });
+	await expect(page.getByText('The music has stopped')).toBeHidden();
 	await page.unrouteAll({ behavior: 'wait' });
 });
