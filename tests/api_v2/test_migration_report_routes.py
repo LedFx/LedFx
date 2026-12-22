@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Literal
 from unittest.mock import MagicMock
 
 import pytest
@@ -245,6 +246,56 @@ async def test_a_report_from_before_the_codes_is_served(
         }
     ]
     assert (await v2_client.patch(REPORT, json=SEEN)).status == 200
+
+
+@pytest.mark.parametrize("kind", ["device", "virtual", "integration"])
+async def test_of_two_things_with_one_id_the_first_is_named(
+    v2_client: Client,
+    v2_ledfx: MagicMock,
+    kind: Literal["device", "virtual", "integration"],
+) -> None:
+    """It is the one that runs."""
+    config = v2_ledfx.config
+    for name in ("Runs", "Doesn't"):
+        named: dict[str, object] = {"name": name}
+        config.devices.append(DeviceEntry(id="lamp", type="govee", config=named))
+        config.virtuals.append(
+            VirtualEntry.model_validate({"id": "lamp", "config": named})
+        )
+        config.integrations.append(
+            IntegrationEntry(id="lamp", type="qlc", config=named)
+        )
+    report = MigrationReport()
+    lamp: Thing = {"kind": kind, "id": "lamp"}
+    report.add_removed("somewhere", Cause("became_gap", "why"), lamp)
+    v2_ledfx.config.migration_report = write_report(
+        v2_ledfx.config_dir, report, 6, None
+    )
+    (removed,) = (await (await v2_client.get(REPORT)).json())["removed"]
+    assert removed["thing"]["name"] == "Runs"
+
+
+async def test_a_virtual_reported_by_its_old_id_is_found(
+    v2_client: Client, v2_ledfx: MagicMock
+) -> None:
+    """The gaps of the matrix editor are reported before the new ids."""
+    v2_ledfx.config.virtuals.append(
+        VirtualEntry.model_validate(
+            {"id": "vrt_desk000000", "config": {"name": "Desk"}}
+        )
+    )
+    report = MigrationReport()
+    report.ids["virtuals"]["desk"] = "vrt_desk000000"
+    desk: Thing = {"kind": "virtual", "id": "desk"}
+    report.add_removed("virtuals.desk.segments", Cause("became_gap", "why"), desk)
+    v2_ledfx.config.migration_report = write_report(
+        v2_ledfx.config_dir, report, 0, None
+    )
+    (removed,) = (await (await v2_client.get(REPORT)).json())["removed"]
+    assert (removed["thing"]["id"], removed["thing"]["name"]) == (
+        "vrt_desk000000",
+        "Desk",
+    )
 
 
 async def test_a_patch_says_that_the_user_has_seen_it(
