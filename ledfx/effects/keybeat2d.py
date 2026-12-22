@@ -15,6 +15,7 @@ from ledfx.utils import (
     clip_at_limit,
     extract_positive_integers,
     get_mono_font,
+    on_black,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -22,7 +23,7 @@ _LOGGER = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class SizedFrames:
-    """Keybeat2d's FrameRecipe: every frame of the GIF in RGB, at a
+    """Keybeat2d's FrameRecipe: every frame of the GIF on black, at a
     brightness, and stretched or fitted to the matrix. It runs in the
     executor, as part of the load. Recipes with the same values compare
     equal, so a config change that keeps them makes no frames."""
@@ -40,8 +41,9 @@ class SizedFrames:
         size = self._size_for(loaded)
         frames: list[Image.Image] = []
         for frame in ImageSequence.Iterator(loaded.image):
-            in_rgb = frame.convert("RGB")
-            brightened = ImageEnhance.Brightness(in_rgb).enhance(self.brightness)
+            brightened = ImageEnhance.Brightness(on_black(frame)).enhance(
+                self.brightness
+            )
             frames.append(brightened.resize(size, self.resample))
         return frames
 

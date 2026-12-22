@@ -11,6 +11,7 @@ from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.effects.gifbase import GifBase
 from ledfx.effects.twod import Twod
 from ledfx.effects.utils.image_asset import ImageAsset, LoadedImage
+from ledfx.utils import on_black
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,14 +36,10 @@ class FramesOfMatrixSize:
     resample: int
 
     def __call__(self, loaded: LoadedImage) -> list[Image.Image]:
-        black_background = Image.new("RGBA", loaded.image.size, (0, 0, 0))
-        frames: list[Image.Image] = []
-        for frame in ImageSequence.Iterator(loaded.image):
-            # Composited, so that transparent pixels are black, not white.
-            on_black = Image.alpha_composite(black_background, frame.convert("RGBA"))
-            resized = on_black.resize((self.width, self.height), self.resample)
-            frames.append(resized.convert("RGB"))
-        return frames
+        return [
+            on_black(frame).resize((self.width, self.height), self.resample)
+            for frame in ImageSequence.Iterator(loaded.image)
+        ]
 
 
 class GifPlayer(Twod, GifBase):
