@@ -289,6 +289,40 @@ def test_the_first_hit_after_a_silence_counts(
     assert _frame(strip, clock)[0, 0] > 200
 
 
+@pytest.mark.parametrize(
+    ("refresh_rate", "undrawn_s", "seen"),
+    [
+        (60, 0.1, True),
+        (60, 0.3, False),
+        (60, 60, False),
+        (2, 0.6, True),  # its frames are that far apart
+        (2, 60, False),
+    ],
+)
+def test_a_hit_from_before_a_pause_does_not_flash_after_it(
+    core: MagicMock,
+    strip: Virtual,
+    clock: _Clock,
+    refresh_rate: int,
+    undrawn_s: float,
+    seen: bool,
+) -> None:
+    """An effect goes on hearing while its light isn't drawn."""
+    strip.refresh_rate = refresh_rate
+    follow = {"follow": "kick", "from": 0, "to": 1}
+    effect = _run(core, strip, _light(core, follow))
+    audio = _audio(0)
+    _frame(strip, clock)
+    audio.kick_now.return_value = False
+    _hear(effect, audio)
+    _frame(strip, clock)
+    audio.kick_now.return_value = True
+    _hear(effect, audio)
+    assert bool(_frame(strip, clock, undrawn_s)[0, 0] > 200) is seen
+    _hear(effect, audio)
+    assert _frame(strip, clock)[0, 0] > 200
+
+
 # ---- another version -------------------------------------------------------
 
 
@@ -732,6 +766,25 @@ def test_one_that_goes_on_from_another_leaves_that_as_it_is(
     _frame(strip, clock)
     assert draft._memory != before
     assert covered._memory == before
+
+
+def test_one_that_goes_on_from_another_does_not_flash_for_an_old_hit(
+    core: MagicMock, strip: Virtual, clock: _Clock
+) -> None:
+    follow = {"follow": "kick", "from": 0, "to": 1}
+    before = _run(core, strip, _light(core, follow))
+    audio = _audio(0)
+    audio.kick_now.return_value = False
+    _frame(strip, clock)
+    _hear(before, audio)
+    _frame(strip, clock)
+    audio.kick_now.return_value = True
+    _hear(before, audio)
+    clock.now += 60
+    after = BuiltEffect(core, {}, _light(core, follow))
+    after.go_on_from(before)
+    strip.set_effect(after, transition=False)
+    assert _frame(strip, clock)[0, 0] == 0
 
 
 def test_a_trial_does_not_count_what_other_threads_do(

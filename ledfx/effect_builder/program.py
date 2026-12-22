@@ -215,7 +215,9 @@ def _new_hits(seen: Mapping[SourceName, int], signals: Signals) -> set[SourceNam
     One that was not counted then, as before the first frame, did not come now. Two
     of the same kind in one frame show as one."""
     return {
-        name for name, count in signals.hits.items() if count > seen.get(name, count)
+        name
+        for name, count in signals.hits.items()
+        if count > seen.get(name, count) and name not in signals.late
     }
 
 

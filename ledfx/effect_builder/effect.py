@@ -7,7 +7,7 @@ that fails gives way to the one before in the same frame.
 import logging
 import timeit
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -18,9 +18,11 @@ from ledfx.effect_builder.frame import Floats, Grid
 from ledfx.effect_builder.listen import Listener
 from ledfx.effect_builder.pace import Pace, PaceKeeper
 from ledfx.effect_builder.program import Memory, NodeFailed
+from ledfx.effect_builder.sources import SourceName
 from ledfx.effect_builder.version import Version, try_out
-from ledfx.effects import Effect
+from ledfx.effects import LONGEST_STEP_SECONDS, Effect
 from ledfx.effects.audio import AudioAnalysisSource, AudioReactiveEffect
+from ledfx.effects.gradient import LOWS_VALID_SECONDS
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -28,13 +30,9 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-# The longest step between two frames. After a pause the effect goes on from
-# where it was, and nothing bursts.
-_LONGEST_STEP_S = 0.2
-# After this long without a block of audio, the last one says nothing about now.
-_SOUND_VALID_S = 1.0
 # The rest is for the other lights, and for sending the frame.
 _SHARE_OF_FRAME_TIME = 0.25
+# For a light that says none.
 _USUAL_REFRESH_RATE = 60
 # An effect that fails forgets everything and starts again, at most this often.
 # In between the light is dark, and not a flicker of new starts.
@@ -104,6 +102,8 @@ class BuiltEffect(AudioReactiveEffect):
         self._listener = Listener()
         self._signals = SILENCE
         self._heard_at = float("-inf")
+        # When each hit came last.
+        self._hit_at: dict[SourceName, float] = {}
         super().__init__(ledfx, config)
 
     # ---- for whoever shows it on a light
@@ -169,11 +169,11 @@ class BuiltEffect(AudioReactiveEffect):
         with other.lock:
             memory, pace = other._memory.copy(), other._pace.pace
             listener, signals = other._listener.copy(), other._signals
-            heard_at = other._heard_at
+            heard_at, hit_at = other._heard_at, dict(other._hit_at)
         with self.lock:
             self._memory, self._pace = memory, PaceKeeper(pace)
             self._listener, self._signals = listener, signals
-            self._heard_at = heard_at
+            self._heard_at, self._hit_at = heard_at, hit_at
 
     # ---- the sound
 
@@ -183,13 +183,30 @@ class BuiltEffect(AudioReactiveEffect):
         if program is None:  # no frame yet
             return
         spectrum = self.melbank() if program.hears_spectrum else _NO_SPECTRUM
+        hits_before = self._signals.hits
         self._signals = self._listener.hear(data, program.sources, spectrum)
         self._heard_at = timeit.default_timer()
+        for name, count in self._signals.hits.items():
+            if count != hits_before.get(name, 0):
+                self._hit_at[name] = self._heard_at
 
     def _present_signals(self) -> Signals:
-        if self.now - self._heard_at <= _SOUND_VALID_S:
-            return self._signals
-        return Signals({}, self._signals.hits, _NO_SPECTRUM)
+        """What was heard last. It says nothing about now once no block of audio has
+        come for a while."""
+        late = self._late_hits()
+        if self.now - self._heard_at <= LOWS_VALID_SECONDS:
+            return replace(self._signals, late=late)
+        return Signals({}, self._signals.hits, _NO_SPECTRUM, late)
+
+    def _late_hits(self) -> set[SourceName]:
+        """The hits from before a pause in the drawing. The effect goes on hearing
+        while its light isn't drawn: a paused one, or one with a draft on top."""
+        virtual = self._virtual
+        assert virtual is not None  # it draws only while it is on a light
+        # At half the rate, a frame shows what came since the one before the last.
+        frames_apart = 2 / (virtual.refresh_rate or _USUAL_REFRESH_RATE)
+        longest = max(LONGEST_STEP_SECONDS, frames_apart)
+        return {name for name, at in self._hit_at.items() if self.now - at > longest}
 
     # ---- the frames
 
@@ -197,7 +214,7 @@ class BuiltEffect(AudioReactiveEffect):
     def render(self) -> None:
         virtual = self._virtual
         assert virtual is not None  # it draws only while it is on a light
-        self._undrawn_s = min(self._undrawn_s + self.passed, _LONGEST_STEP_S)
+        self._undrawn_s = min(self._undrawn_s + self.passed, LONGEST_STEP_SECONDS)
         if self._pace.pace is Pace.HALF_RATE and not self._skipped_last:
             self._skipped_last = True
             return
