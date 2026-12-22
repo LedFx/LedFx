@@ -2319,6 +2319,15 @@ class DeviceManager(RegistryLoader[Device]):
             device.id, device.config.as_dict()
         )
 
+    def follow_to(self, device: Device, address: str) -> None:
+        """Use the device at another address, where the same light answers now.
+        Unlike a change by hand, it stays the device of that light."""
+        assert_loop_thread(self._ledfx.loop)
+        hardware_id = device.hardware_id
+        self.update_device_config(device, {"ip_address": address})
+        device.hardware_id = hardware_id
+        self._context.save_hardware_id(device.id, hardware_id)
+
     async def refresh_address(self, device: Device) -> None:
         """Look a WLED's address up again, before it is activated: it may
         have moved. Any other device keeps the address it has. Loop only."""

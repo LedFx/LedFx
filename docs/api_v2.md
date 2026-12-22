@@ -459,6 +459,14 @@ Behaviour worth knowing:
 - `GET /found` leaves out all else that LedFx has already. It knows a WLED by its MAC
   address and a LIFX device by its serial number, so also at a new address. When LedFx
   has two devices for one light, neither is listed, as it can't tell which one moved.
+- LedFx gives a WLED or a LIFX device its new address by itself, once a further search
+  finds the light at that one address only, and the old one doesn't answer as that light.
+  Whether the device is `online` doesn't count: LedFx doesn't notice of every kind that
+  it is gone. The device then changes as with a `PATCH`, notice included. So
+  `change_address` stays only where LedFx doesn't: when the device's `ip_address` is a
+  name, when two lights answer as one, in safe mode, and with `find_devices` off.
+- A WLED with another MAC address at a device's address isn't that device, if LedFx has a
+  device for it, or finds the device's own WLED elsewhere. The device is then offline.
 - What says goodbye leaves the list at once, and what is silent for three searches
   in a row leaves it then. Something that is ignored stays, with `address` and
   `add` null while LedFx doesn't hear it.
@@ -479,9 +487,7 @@ Behaviour worth knowing:
 - Devices can report the same name, and LedFx takes a name once. So the `name`
   in a `config` is numbered when it is in use, by another one in the `result`
   too: `Lamp (2)`.
-- A WLED's `config` has its IP address, and LedFx loses the WLED when that
-  changes: give it a fixed one in the router, or type its host name in place of the
-  address. LedFx doesn't look up a name ending in `.local` that a device announced,
+- A WLED's `config` has its IP address. LedFx doesn't look up a name ending in `.local` that a device announced,
   as many computers would ask the internet provider's name server for it. Only a
   WLED whose host name the network's own name server knows is listed by that.
 - A search for WLEDs listens for 5 seconds, and ends once each WLED it saw has

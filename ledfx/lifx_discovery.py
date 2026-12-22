@@ -21,7 +21,13 @@ from zeroconf.asyncio import AsyncServiceInfo
 from ledfx.configuration.fields import DeviceIdStr
 from ledfx.devices.addresses import Host
 from ledfx.errors import Unavailable
-from ledfx.finding import Announcement, Finder, Seen, announced_address
+from ledfx.finding import (
+    Announcement,
+    Finder,
+    Seen,
+    announced_address,
+    announced_addresses,
+)
 from ledfx.mdns import Mdns, address_of_service
 from ledfx.names import is_blank, reported_name
 from ledfx.udp_search import Question, ask_the_network
@@ -302,6 +308,7 @@ async def _read_announcement(info: AsyncServiceInfo) -> Seen | None:
         name=name,
         address=address,
         to_add={"name": name, "ip_address": address},
+        addresses=announced_addresses(info),
     )
 
 
@@ -333,12 +340,25 @@ async def _search_by_broadcast(ledfx: "LedFxCore") -> None:
         raise scan.error
 
 
+async def _who_is_at(ledfx: "LedFxCore", address: str) -> str | None:
+    try:
+        device = await find_by_ip(ip=address, port=LIFX_UDP_PORT)
+    except (LifxError, OSError):
+        return None
+    if device is None:
+        return None
+    await device.close()
+    return device.serial
+
+
 LIFX_FINDER = Finder(
     kind="device",
     next_step="add",
     is_in_use=_has_lifx,
     announcement=Announcement(LIFX_SERVICE, _read_announcement),
     search=_search_by_broadcast,
+    who_is_at=_who_is_at,
+    is_followed=True,
 )
 
 

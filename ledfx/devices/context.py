@@ -77,6 +77,18 @@ class DeviceEntries(Protocol):
         ...
 
 
+class KnownLights(Protocol):
+    """What LedFx knows of the lights in the network, by what tells each from the
+    others of its type (DeviceEntry.hardware_id)."""
+
+    async def is_another_light(
+        self, type_id: str, device_id: str, hardware_id: str, answers: str
+    ) -> bool:
+        """Whether answers, who answers at the address of this device, is another
+        light than the device's own. If not, that got a new board. Loop only."""
+        ...
+
+
 class _HasConfig(Protocol):
     @property
     def config(self) -> LedFxConfig: ...
@@ -114,6 +126,7 @@ class DeviceContext:
         settings: DeviceSettings,
         virtuals: DeviceVirtuals,
         entries: DeviceEntries,
+        lights: KnownLights,
     ) -> None:
         self._events = events
         self._loop = loop
@@ -122,6 +135,7 @@ class DeviceContext:
         self._settings = settings
         self._virtuals = virtuals
         self._entries = entries
+        self._lights = lights
 
     @property
     def events(self) -> Events:
@@ -138,6 +152,11 @@ class DeviceContext:
     def settings(self) -> DeviceSettings:
         """The global settings devices read."""
         return self._settings
+
+    @property
+    def lights(self) -> KnownLights:
+        """Which light is which, for a device that finds another one."""
+        return self._lights
 
     @property
     def virtuals(self) -> DeviceVirtuals:

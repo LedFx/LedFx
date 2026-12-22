@@ -35,6 +35,8 @@ class Seen:
     # What adding it takes: a device's config, or a hub's address and port. With
     # a name, the found list puts one there that isn't in use.
     to_add: Mapping[str, str | int]
+    # All the addresses it announced. A light can have one by cable and one by Wi-Fi.
+    addresses: tuple[str, ...] = ()
     # The host name it announced: LedFx may have it by that.
     host_name: str | None = None
     # Whether it was asked for its name. An announcement may tell only a worse one.
@@ -70,6 +72,13 @@ class Finder:
     # A search that asks, for what mDNS doesn't tell. It notes all it finds in
     # the found list (FoundList.note). Raises Unavailable when it can't ask.
     search: Callable[["LedFxCore"], Awaitable[None]] | None = None
+    # Asks one address what identifies the light there (Seen.id). None when nobody
+    # answers. For a type without it, LedFx searches once more instead.
+    who_is_at: Callable[["LedFxCore", str], Awaitable[str | None]] | None = None
+    # Whether LedFx itself gives a device the new address of its light (Seen.id).
+    # Not for a type that LedFx sends a login to, as anybody can claim to be that
+    # light, and not where two lights can have one id.
+    is_followed: bool = False
     # What people have to turn on before LedFx can find it.
     has_to_be_on: str | None = None
 
@@ -97,10 +106,19 @@ def can_be_a_device(address: str) -> bool:
     return not ip.is_global and not ip.is_link_local
 
 
+def announced_addresses(info: AsyncServiceInfo) -> tuple[str, ...]:
+    """The addresses in an announcement that a device can have."""
+    return tuple(filter(can_be_a_device, info.parsed_addresses(IPVersion.V4Only)))
+
+
 def announced_address(info: AsyncServiceInfo) -> str | None:
-    """The first address in an announcement that a device can have, if any."""
-    addresses = info.parsed_addresses(IPVersion.V4Only)
-    return next(filter(can_be_a_device, addresses), None)
+    """The first of them, if any."""
+    return next(iter(announced_addresses(info)), None)
+
+
+def _hardware_id_of(device: "Device") -> str | None:
+    # A LIFX device has it in its config, where v1 shows it.
+    return device.hardware_id or getattr(device.config, "serial", None)
 
 
 def devices_for(ledfx: "LedFxCore", type_id: str, hardware_id: str) -> "list[Device]":
@@ -109,10 +127,18 @@ def devices_for(ledfx: "LedFxCore", type_id: str, hardware_id: str) -> "list[Dev
     return [
         device
         for device in ledfx.devices.values()
-        # A LIFX device has it in its config, where v1 shows it.
-        if device.type == type_id
-        and hardware_id in (device.hardware_id, getattr(device.config, "serial", None))
+        if device.type == type_id and _hardware_id_of(device) == hardware_id
     ]
+
+
+def is_at(device: "Device", seen: Seen) -> bool:
+    """Whether LedFx has the device at one of these addresses, or by that name."""
+    places = {seen.address, seen.host_name, *seen.addresses} - {None}
+    destination = getattr(device, "destination", None)
+    return (
+        getattr(device.config, "ip_address", None) in places
+        or str(destination) in places
+    )
 
 
 def has_device(ledfx: "LedFxCore", type_id: str, seen: Seen) -> bool:
@@ -121,23 +147,32 @@ def has_device(ledfx: "LedFxCore", type_id: str, seen: Seen) -> bool:
 
 
 def moved_device(ledfx: "LedFxCore", type_id: str, seen: Seen) -> "Device | None":
-    """The device LedFx has for that very light, if the light got another address and
-    so doesn't answer at the one LedFx has. None when LedFx has it twice: it can't
-    tell which of them moved."""
-    if seen.address is None or has_device_at(ledfx, seen):
+    """The device LedFx has for that very light, but at another address. The light may
+    still answer there too. None when LedFx has it twice: it can't tell which of them
+    moved."""
+    if seen.address is None:
         return None
     match devices_for(ledfx, type_id, seen.id):
-        case [device] if not device.online:
-            return device
-    return None
+        case [device] if not is_at(device, seen):
+            pass
+        case _:
+            return None
+    # Two lights can swap their addresses. Else what LedFx has there is this light,
+    # added as another type.
+    if any(
+        is_at(other, seen) and _hardware_id_of(other) is None
+        for other in ledfx.devices.values()
+    ):
+        return None
+    return device
 
 
 def has_device_at(ledfx: "LedFxCore", seen: Seen) -> bool:
-    """Whether LedFx has a device at its address, or under its host name."""
+    """Whether LedFx has a device at one of its addresses, or under its host name."""
     if seen.address is None:
         return False
-    address = IPv4Address(seen.address)
     return any(
-        ledfx.devices.registered_device_at(host, address)
-        for host in (seen.address, seen.host_name)
+        ledfx.devices.registered_device_at(host, IPv4Address(address))
+        for address in {seen.address, *seen.addresses}
+        for host in (address, seen.host_name)
     )
