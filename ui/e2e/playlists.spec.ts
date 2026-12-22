@@ -134,7 +134,7 @@ test('says at each setting why it can’t be saved', async ({ page, request }) =
 	const time = scenes.getByRole('spinbutton', { name: 'Scene 1: seconds' });
 	await time.fill('0');
 	await time.press('Tab');
-	await expect(scenes.getByRole('alert')).toHaveText('Enter a number from 0.5 to 604800.');
+	await expect(scenes.getByRole('alert')).toHaveText('Enter a number from 0.5 to 604,800.');
 	await expect(scenes.getByRole('button', { name: 'Save' })).toBeDisabled();
 
 	const settings = page.getByRole('form', { name: 'Playlist settings' });
@@ -143,7 +143,7 @@ test('says at each setting why it can’t be saved', async ({ page, request }) =
 	for (const wrong of ['0.1', '999999999']) {
 		await seconds.fill(wrong);
 		await seconds.press('Tab');
-		await expect(settings.getByRole('alert')).toHaveText('Enter a number from 0.5 to 604800.');
+		await expect(settings.getByRole('alert')).toHaveText('Enter a number from 0.5 to 604,800.');
 		await expect(save).toBeDisabled();
 	}
 	await settings.getByRole('button', { name: 'Discard' }).click();

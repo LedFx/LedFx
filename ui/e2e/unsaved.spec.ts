@@ -11,6 +11,13 @@ test('asks before a link, Back or a reload loses what is typed', async ({ page, 
 	const name = page
 		.getByRole('form', { name: 'Device settings' })
 		.getByRole('textbox', { name: 'Name' });
+	const save = page.getByRole('button', { name: 'Save' }).first();
+	await name.fill('Shelf');
+	await expect(save).toBeEnabled();
+	await name.fill('Shelf strip');
+	await name.press('Tab');
+	await expect(save).toBeDisabled();
+
 	await name.fill('Shelf');
 	const address = page.url();
 	const entries = await page.evaluate(() => history.length);

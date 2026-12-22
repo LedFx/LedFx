@@ -93,7 +93,8 @@
 	}
 </script>
 
-<div class="contents" oninput={typing}>
+<!-- A field that is left has told its value, if it is another: what was typed counts no more by itself. -->
+<div class="contents" oninput={typing} onfocusout={() => (typed = false)}>
 	<SaveForm
 		{label}
 		{action}
