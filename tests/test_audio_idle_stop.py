@@ -10,34 +10,15 @@ test_audio_off_the_loop.py has a real loop, which it must not hold up.
 import threading
 from collections.abc import Callable, Iterator
 from functools import partial
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.models import AudioConfig, LedFxConfig
+from ledfx.configuration.models import LedFxConfig
 from ledfx.effects.audio import AudioInputSource, SilenceObserver
 from ledfx.events import Events
+from tests.test_utilities.audio_core import FakeCore, an_effect_callback, keep_config
 from tests.test_utilities.fake_loop import FakeLoop
-
-
-class FakeCore(SimpleNamespace):
-    """The parts of LedFxCore an AudioInputSource uses."""
-
-    loop: FakeLoop
-    events: Events
-    config: LedFxConfig
-    stopping: bool
-    thread_executor: None
-
-
-def keep_config(source: AudioInputSource, config: dict[str, object]) -> None:
-    """Stands in for AudioInputSource.update_config: no device lookups."""
-    source._config = AudioConfig.model_validate(config)
-
-
-def an_effect_callback() -> None:
-    """A subscriber, as an audio effect's _audio_data_updated."""
 
 
 @pytest.fixture

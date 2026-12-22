@@ -33,16 +33,13 @@ from ledfx.events import (
 from ledfx.log_queue import LogQueue
 from ledfx.snapcast_servers import SnapcastServers
 from tests.test_utilities import fake_sounddevice
+from tests.test_utilities.audio_core import an_effect_callback, no_stream_is_open
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
 from tests.test_utilities.v1_requests import call_v1
 
 LIVING_ROOM = {"audio_device": 0, "audio_device_name": "SNAPCAST: living-room"}
 SERVERS = {"living-room": {"host": "192.0.2.12"}, "kitchen": {"host": "192.0.2.30"}}
-
-
-def an_effect_callback() -> None:
-    """A subscriber, as an audio effect's _audio_data_updated."""
 
 
 def no_portaudio() -> None:
@@ -59,10 +56,7 @@ def streams(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     monkeypatch.setattr(audio_module, "_load_sounddevice", no_portaudio)
     monkeypatch.setattr(audio_module, "WEB_AUDIO_CLIENTS", {})
     monkeypatch.setattr(AudioInputSource, "_portaudio_devices", PortAudioDevices())
-    monkeypatch.setattr(AudioInputSource, "_stream", None)
-    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
-    monkeypatch.setattr(AudioInputSource, "_last_active", None)
-    monkeypatch.setattr(AudioInputSource, "_last_device_name", None)
+    no_stream_is_open(monkeypatch)
     saved = dict(SENDSPIN_SERVERS), dict(SNAPCAST_SERVERS)
     SENDSPIN_SERVERS.clear()
     yield opened

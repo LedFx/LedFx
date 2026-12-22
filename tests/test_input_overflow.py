@@ -10,7 +10,7 @@ from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import AudioInputSource
 from ledfx.effects.melbank import MIC_RATE
 from ledfx.events import Events
-from tests.test_audio_idle_stop import FakeCore, keep_config
+from tests.test_utilities.audio_core import FakeCore, keep_config
 from tests.test_utilities.clock import HandClock
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop

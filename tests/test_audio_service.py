@@ -20,6 +20,7 @@ from ledfx.effects.audio import (
 )
 from ledfx.effects.math import ExpFilter
 from ledfx.errors import Invalid, SafeMode
+from tests.test_utilities.audio_core import an_effect_callback
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
 from tests.test_utilities.v1_requests import call_v1, v1_reason
 
@@ -98,10 +99,6 @@ def test_the_stream_and_device_are_shared_by_every_source(
 
     assert service.stream_active is True
     assert service.active_device_name == "SENDSPIN: kitchen"
-
-
-def an_effect_callback() -> None:
-    """A subscriber, as an audio effect's _audio_data_updated."""
 
 
 def another_effect_callback() -> None:

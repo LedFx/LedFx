@@ -25,6 +25,7 @@ from ledfx.effects.audio import (
 )
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from tests.test_snapcast_server_change import local_inputs
+from tests.test_utilities.audio_core import an_effect_callback, no_stream_is_open
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
 from tests.test_utilities.v1_requests import call_v1
@@ -44,10 +45,6 @@ SERVERS = {
         "client_name": "LedFx",
     },
 }
-
-
-def an_effect_callback() -> None:
-    """A subscriber, as an audio effect's _audio_data_updated."""
 
 
 def no_portaudio() -> None:
@@ -71,10 +68,7 @@ def streams(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     monkeypatch.setattr(audio_module, "sd", None)
     monkeypatch.setattr(audio_module, "_load_sounddevice", no_portaudio)
     monkeypatch.setattr(AudioInputSource, "_portaudio_devices", PortAudioDevices())
-    monkeypatch.setattr(AudioInputSource, "_stream", None)
-    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
-    monkeypatch.setattr(AudioInputSource, "_last_active", None)
-    monkeypatch.setattr(AudioInputSource, "_last_device_name", None)
+    no_stream_is_open(monkeypatch)
     saved_servers = dict(SENDSPIN_SERVERS)
     yield opened
     SENDSPIN_SERVERS.clear()

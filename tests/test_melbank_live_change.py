@@ -19,7 +19,7 @@ from ledfx.effects.audio import (
     pre_emphasis_filter,
 )
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
-from tests.test_audio_idle_stop import keep_config
+from tests.test_utilities.audio_core import keep_config
 from tests.test_utilities.virtuals_core import running_core
 
 BIRD = VirtualIdStr("dj bird")  # all of the strip (seed_standard)

@@ -18,12 +18,13 @@ from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import AudioInputSource, PortAudioDevices
 from ledfx.portaudio_retry import LONGEST_WAIT_SECONDS, PortAudioRetry
 from ledfx.settings import Settings
-from tests.test_audio_config_change_stream import (
+from tests.test_utilities.audio_core import (
     a_core,
     an_effect_callback,
+    no_stream_is_open,
+    stop_audio,
     wait_out_the_idle_window,
 )
-from tests.test_audio_restart import stop_audio
 from tests.test_utilities.clock import HandClock
 
 # Counts its imports, and fails until there is a file "up" beside it.
@@ -118,10 +119,7 @@ def sounddevice(
     monkeypatch.setattr(audio_module, "SENDSPIN_SERVERS", {})
     monkeypatch.setattr(audio_module, "SNAPCAST_SERVERS", {})
     monkeypatch.setattr(AudioInputSource, "_portaudio_devices", PortAudioDevices())
-    monkeypatch.setattr(AudioInputSource, "_stream", None)
-    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
-    monkeypatch.setattr(AudioInputSource, "_last_active", None)
-    monkeypatch.setattr(AudioInputSource, "_last_device_name", None)
+    no_stream_is_open(monkeypatch)
     return stand_in
 
 

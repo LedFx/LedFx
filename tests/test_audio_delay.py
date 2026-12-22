@@ -9,7 +9,7 @@ import pytest
 
 from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
-from tests.test_audio_idle_stop import keep_config
+from tests.test_utilities.audio_core import keep_config
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 HOP = MIC_RATE // 60

@@ -1,0 +1,137 @@
+"""A core whose audio stream opens no device, for the tests of when it opens and
+closes. The stream is one for the whole process: AudioInputSource holds it."""
+
+import asyncio
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from ledfx.configuration.models import AudioConfig, LedFxConfig
+from ledfx.effects.audio import STREAM_IDLE_SECONDS, AudioInputSource
+from ledfx.events import Events
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_loop import FakeLoop
+
+INPUT_DEVICES = {0: "ALSA: mic", 1: "ALSA: loopback", 2: "SENDSPIN: kitchen"}
+HOSTAPIS = [{"name": "ALSA"}, {"name": "SENDSPIN"}]
+DEVICES = [
+    {"hostapi": 0, "name": "mic", "max_input_channels": 1},
+    {"hostapi": 0, "name": "loopback", "max_input_channels": 1},
+    {"hostapi": 1, "name": "SENDSPIN: kitchen", "max_input_channels": 1},
+]
+MICROPHONE = AudioConfig(audio_device=0, audio_device_name="ALSA: mic")
+SENDSPIN = AudioConfig(audio_device=2, audio_device_name="SENDSPIN: kitchen")
+
+
+def a_core(always_on: bool, audio: AudioConfig) -> MagicMock:
+    """A core with a fake loop and real events."""
+    core = fake_ledfx({"sendspin_always_on": always_on, "audio": audio.model_dump()})
+    core.loop = FakeLoop()
+    core.events = Events(core)
+    core.thread_executor = None
+    return core
+
+
+def an_effect_callback() -> None:
+    """A subscriber, as an audio effect's _audio_data_updated."""
+
+
+def wait_out_the_idle_window(core: MagicMock) -> None:
+    core.loop.advance(STREAM_IDLE_SECONDS)
+    core.loop.run_executor_jobs()
+
+
+def a_source_nothing_listens_to(core: MagicMock) -> None:
+    """The service's source after an effect came and went: the idle stop
+    has closed its stream."""
+    core.audio_service.subscribe(an_effect_callback)
+    core.loop.run_ready()
+    core.audio_service.unsubscribe(an_effect_callback)
+    wait_out_the_idle_window(core)
+    assert not AudioInputSource._audio_stream_active
+
+
+class FakeCore(SimpleNamespace):
+    """The parts of LedFxCore an AudioInputSource uses."""
+
+    loop: FakeLoop
+    events: Events
+    config: LedFxConfig
+    stopping: bool
+    thread_executor: None
+
+
+def keep_config(source: AudioInputSource, config: dict[str, object]) -> None:
+    """Stands in for AudioInputSource.update_config: no device lookups."""
+    source._config = AudioConfig.model_validate(config)
+
+
+def no_stream_is_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(AudioInputSource, "_stream", None)
+    monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
+    monkeypatch.setattr(AudioInputSource, "_last_active", None)
+    monkeypatch.setattr(AudioInputSource, "_last_device_name", None)
+
+
+class FakeOpens:
+    """Stands in for AudioInputSource.activate: opens a new stream on the
+    configured device, with no PortAudio, and counts the opens."""
+
+    def __init__(self) -> None:
+        self.devices: list[int | None] = []
+
+    def __call__(self, source: AudioInputSource) -> None:
+        self.devices.append(source._config.audio_device)
+        AudioInputSource._stream = MagicMock()
+        AudioInputSource._audio_stream_active = True
+        AudioInputSource._last_active = source._config.audio_device
+
+
+class SlowOpens(FakeOpens):
+    """Stands in for AudioInputSource._activate_inner: an open that blocks
+    until the test lets it go."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.blocking = False
+        self.opening = threading.Event()
+        self.let_go = threading.Event()
+
+    def __call__(self, source: AudioInputSource) -> None:
+        if self.blocking:
+            self.opening.set()
+            self.let_go.wait(timeout=10)
+        super().__call__(source)
+
+
+@contextmanager
+def opened_by(
+    fake: FakeOpens, method: str, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    """No stream is open, the devices are DEVICES, and fake stands in for this
+    method of AudioInputSource."""
+    no_stream_is_open(monkeypatch)
+    with (
+        # autospec passes the source to the fake as self.
+        patch.object(AudioInputSource, method, autospec=True, side_effect=fake),
+        patch.object(AudioInputSource, "input_devices", return_value=INPUT_DEVICES),
+        patch.object(AudioInputSource, "query_devices", return_value=DEVICES),
+        patch.object(AudioInputSource, "query_hostapis", return_value=HOSTAPIS),
+        patch.object(AudioInputSource, "default_device_index", return_value=0),
+    ):
+        yield
+
+
+def stop_audio(core: MagicMock) -> None:
+    """What a stop does to the audio stream."""
+    core.stopping = True
+    asyncio.run(core.audio_service.close())
+
+
+@pytest.fixture
+def short_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("ledfx.effects.audio.SHUTDOWN_CLOSE_SECONDS", 0.05)
