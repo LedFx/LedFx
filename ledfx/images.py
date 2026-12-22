@@ -31,7 +31,12 @@ from ledfx.utilities.security_utils import (
     url_for_log,
     validate_pil_image,
 )
-from ledfx.utils import download_into_cache, get_image_cache, image_from_url
+from ledfx.utils import (
+    download_into_cache,
+    get_image_cache,
+    image_from_url,
+    on_black,
+)
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -394,8 +399,8 @@ def _make_thumbnail(picture: io.BytesIO, options: ThumbnailOptions) -> PictureFi
                 return _make_animated_thumbnail(img, n_frames, options)
             img.seek(0)  # Get first frame
 
-        # Convert to RGB if necessary (handles RGBA, P, etc.)
-        frame = img if img.mode in ("RGB", "L") else img.convert("RGB")
+        is_plain = img.mode in ("RGB", "L") and not img.has_transparency_data
+        frame = img if is_plain else on_black(img)
         buffer = io.BytesIO()
         _shrink(frame, options).save(buffer, format="PNG", optimize=True)
         return PictureFile(buffer.getvalue(), "image/png")
@@ -484,7 +489,7 @@ def jpeg_frames(image: Image.Image, max_size_px: int | None = None) -> Iterator[
     """Each frame of a picture as a JPEG, which loses a bit but is much
     smaller. A frame that is larger than max_size_px is made smaller."""
     for frame in ImageSequence.Iterator(image):
-        jpeg = frame.convert("RGB")
+        jpeg = on_black(frame)
         if max_size_px is not None:
             jpeg.thumbnail((max_size_px, max_size_px), Image.Resampling.LANCZOS)
         buffer = io.BytesIO()
