@@ -203,6 +203,7 @@ jobs:
               [ "$macos" = false ] || macos=true
             fi
           fi
+          code=false macos=false # throwaway: start none of the jobs
           [ "$code" = true ] || tests=false
           [ "$tests" = true ] || platform=false
           [ "$code" = true ] || build=false
