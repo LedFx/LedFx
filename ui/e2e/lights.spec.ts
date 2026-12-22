@@ -238,12 +238,12 @@ test('an address that leads nowhere says so', async ({ page }) => {
 
 test('it says when LedFx is gone, and carries on when it is back', async ({ page }) => {
 	test.setTimeout(90_000);
-	const first = await startLedfx({ frontendParent: 'dist' });
+	const first = await startLedfx();
 	await page.goto(first.url);
 	await expect(page.getByRole('heading', { name: 'Desk' })).toBeVisible();
 	await first.stop();
 	await expect(page.getByText('Connection to LedFx lost')).toBeVisible();
-	const second = await startLedfx({ frontendParent: 'dist', port: first.port });
+	const second = await startLedfx({ port: first.port });
 	await expect(page.getByText('Connection to LedFx lost')).toBeHidden({ timeout: 20_000 });
 	await expect.poll(() => isLit(page.getByLabel('Live preview of Shelf strip'))).toBe(true);
 	await second.stop();

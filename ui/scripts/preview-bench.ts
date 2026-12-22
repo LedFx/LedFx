@@ -141,7 +141,7 @@ function redirectPreviews({ port, rows, columns }: Record<'port' | 'rows' | 'col
 }
 
 const pictures = await startPictures();
-const ledfx = await startLedfx({ frontendParent: 'dist' });
+const ledfx = await startLedfx();
 const browser = await chromium.launch({ args: ['--disable-frame-rate-limit'] });
 try {
 	const table = [];

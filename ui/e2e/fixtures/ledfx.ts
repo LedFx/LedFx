@@ -11,7 +11,7 @@ export const test = base.extend<object, { config: string; ledfx: Running }>({
 	config: [FIXTURE_CONFIG, { option: true, scope: 'worker' }],
 	ledfx: [
 		async ({ config }, use) => {
-			const ledfx = await startLedfx({ config, frontendParent: 'dist' });
+			const ledfx = await startLedfx({ config });
 			await use(ledfx);
 			await ledfx.stop();
 		},

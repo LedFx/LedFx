@@ -62,11 +62,9 @@ function assertOnlyDummies(configFile: string) {
 interface Options {
 	config?: string;
 	port?: number;
-	/** A folder that holds a built ledfx_frontend/, served instead of LedFx's own. */
-	frontendParent?: string;
 }
 
-export async function startLedfx({ config = FIXTURE_CONFIG, port, frontendParent }: Options = {}) {
+export async function startLedfx({ config = FIXTURE_CONFIG, port }: Options = {}) {
 	const dir = ledfxDir();
 	assertOnlyDummies(config);
 	port ??= await freePort();
@@ -96,7 +94,9 @@ export async function startLedfx({ config = FIXTURE_CONFIG, port, frontendParent
 				// No sound input: LedFx would open the microphone of whoever runs this.
 				PULSE_SERVER: 'unix:/nonexistent',
 				ALSA_CONFIG_PATH: '/dev/null',
-				PYTHONPATH: [frontendParent && resolve(frontendParent), dir].filter(Boolean).join(':')
+				PYTHONPATH: dir,
+				// What "npm run build" made here, also when LEDFX_DIR is another checkout.
+				LEDFX_WEB_PAGE: resolve(import.meta.dirname, '../../ledfx/web')
 			}
 		}
 	);

@@ -572,7 +572,7 @@ class MQTT_HASS(Integration):
         """The Home Assistant device that every entity of LedFx belongs to."""
         return {
             "identifiers": ["yzlights"],
-            "configuration_url": f"http://{extract_ip()}:{self._ledfx.port}/#/Integrations",
+            "configuration_url": f"http://{extract_ip()}:{self._ledfx.port}/#/settings",
             "name": "LedFx",
             "model": "BladeMOD",
             "manufacturer": "Yeon",

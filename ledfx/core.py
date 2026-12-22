@@ -79,6 +79,7 @@ from ledfx.utils import (
 )
 from ledfx.venues import VenueManager
 from ledfx.virtuals import VirtualManager
+from ledfx.web_pages import check_web_pages
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -771,6 +772,8 @@ class LedFxCore:
             finally:
                 sender.close(False)
             _LOGGER.info("Native E1.31 capture smoke passed")
+            await check_web_pages(self.http.base_url)
+            _LOGGER.info("Web pages smoke passed")
             await asyncio.sleep(5)
             self.stop(5)
         if not self.offline_mode:

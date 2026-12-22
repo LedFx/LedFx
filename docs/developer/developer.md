@@ -242,7 +242,26 @@ does not automerge Scalar bumps, because the bundle runs on the LedFx origin,
 and each bump adds about 1.25 MB of compressed git history (the bundle is
 4.4 MB), so bump when you need something, not weekly.
 
+## Web Page
+
+LedFx serves two web pages until 3.0.0: the one from `ui/` at `/`, and the one before it, from
+`ledfx_frontend/`, at `/classic/`. A release has both. The first is not in the repository as it is
+served, so build it in a checkout, with Node.js 24.2 or newer, and start LedFx again:
+
+``` console
+$ cd ui
+$ npm ci
+$ npm run build
+```
+
+This writes `ledfx/web/`. Without it, LedFx says at `/` how to build it, and `/classic/` works. Build it
+before `docker build` or `uv build` too: they take what is there. `pip install git+https://…` comes
+without it. `LEDFX_WEB_PAGE` names another folder with a built page. More is in `ui/README.md`.
+
 ## Frontend Development
+
+This is about the classic page.
+
 
 The LedFx frontend is now maintained in a separate repository: [LedFx-Frontend-v2](https://github.com/YeonV/LedFx-Frontend-v2).
 

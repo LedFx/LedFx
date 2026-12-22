@@ -1,6 +1,6 @@
 # The new web UI
 
-Svelte 5, TypeScript, Tailwind CSS 4 and shadcn-svelte. **LedFx doesn't serve it yet:** `ledfx_frontend/` is still the UI that people get, and nothing in this folder goes into a release.
+Svelte 5, TypeScript, Tailwind CSS 4 and shadcn-svelte. LedFx serves it at `/`. The one before it, in `ledfx_frontend/`, is at `/classic/` until LedFx 3.0.0.
 
 It has lights, effects, presets, scenes, playlists, venues, sound, devices, integrations, settings and the log. It speaks API v2 only.
 
@@ -57,6 +57,7 @@ treatment, its schema has to say so.
 
 ## Try it in LedFx
 
-`npm run build` writes `dist/ledfx_frontend/`, a drop-in for the folder of that name in LedFx. To run LedFx with it, without copying: `PYTHONPATH=dist uv run python -m ledfx`, from this folder. From the one above it would find today's page first.
+`npm run build` writes `ledfx/web/`, in the folder above. Start LedFx again, and it serves that. To serve it from a LedFx in another folder, set `LEDFX_WEB_PAGE` to the
+path of this one's `ledfx/web`.
 
 The design is in [docs/design.md](docs/design.md).

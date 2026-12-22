@@ -9843,27 +9843,6 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "ledfx/http_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`manifest` is missing an annotation for parameter `response`",
-      "severity": "error"
-    },
-    {
-      "column": 36,
-      "path": "ledfx/http_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`service_worker` is missing an annotation for parameter `response`",
-      "severity": "error"
-    },
-    {
-      "column": 38,
-      "path": "ledfx/http_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`service_worker_b` is missing an annotation for parameter `response`",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/http_manager.py",
       "name": "implicit-any-parameter",
