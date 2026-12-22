@@ -14925,13 +14925,6 @@
       "severity": "error"
     },
     {
-      "column": 44,
-      "path": "tests/test_assets.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `posixpath.normcase` called with arguments: (str | None)",
-      "severity": "error"
-    },
-    {
       "column": 40,
       "path": "tests/test_assets.py",
       "name": "implicit-any-parameter",

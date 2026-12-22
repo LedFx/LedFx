@@ -74,13 +74,11 @@ class TestMPRISLifecycle:
         p = _provider()
         p._active_player_name = "org.mpris.MediaPlayer2.spotify"
         p._active_player_owner = ":1.123"
-        p._known_players = {"org.mpris.MediaPlayer2.spotify"}
 
         p.clear()
 
         assert p._active_player_name is None
         assert p._active_player_owner is None
-        assert p._known_players == set()
         assert p._ledfx.now_playing.cleared_sources == [SOURCE_ID]
 
 

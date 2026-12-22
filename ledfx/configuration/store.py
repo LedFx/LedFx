@@ -11,7 +11,7 @@ import shutil
 import stat
 import tempfile
 import threading
-from collections.abc import AsyncIterator, Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 
 from ledfx.configuration.half_emoji import json_dump
@@ -204,7 +204,7 @@ class ConfigStore:
         self._blocked_logged = False
         self._save_failure_logged = False
         self._write_lock = threading.Lock()
-        self._lock = asyncio.Lock()  # mutate()/replace(); binds a loop on first wait
+        self._lock = asyncio.Lock()  # replace(); binds a loop on first wait
         self._seq = 0
         self._written_seq = 0
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -549,7 +549,6 @@ class ConfigStore:
 
         On a failed write the previous data and safe-mode state are restored,
         so memory never holds a config that is not on disk. Returns success.
-        Never call inside mutate(): the lock is not re-entrant.
         """
         async with self._lock:
             previous = (self.data, self.error, self._blocked_logged, self.replaced)
@@ -562,18 +561,6 @@ class ConfigStore:
                 return True
             self.data, self.error, self._blocked_logged, self.replaced = previous
             return False
-
-    @contextlib.asynccontextmanager
-    async def mutate(self) -> AsyncIterator[LedFxConfig]:
-        """For changes that await between read and write; saves on clean exit.
-
-        Loop only: while the store's loop runs, entering it from another
-        thread or loop raises RuntimeError.
-        """
-        assert_loop_thread(self._loop)
-        async with self._lock:
-            yield self.data
-        self.request_save()
 
     @contextlib.contextmanager
     def transaction(self, *, virtuals: Iterable[str]) -> Iterator[None]:
@@ -603,9 +590,9 @@ class ConfigStore:
         The block must not await and must run on the event loop thread
         (with no loop running, the thread that owns the store): while the
         store's loop runs, opening one on another thread raises
-        RuntimeError before the block runs. It takes no lock: unlike
-        mutate(), it does not keep other writers out. A transaction opened
-        on another thread while one is open raises RuntimeError.
+        RuntimeError before the block runs. It takes no lock, so it does not
+        keep other writers out. A transaction opened on another thread while
+        one is open raises RuntimeError.
         """
         assert_loop_thread(self._loop)
         named_entries: list[VirtualEntry] = []

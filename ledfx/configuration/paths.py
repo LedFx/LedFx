@@ -1,6 +1,5 @@
 """Config directory and file locations, logging setup and core constants."""
 
-import datetime
 import logging
 import os
 import sys
@@ -12,34 +11,11 @@ CONFIG_DIRECTORY = ".ledfx"
 PRIVATE_KEY_FILE = "privkey.pem"
 CHAIN_KEY_FILE = "fullchain.pem"
 
-_default_wled_settings = {
-    "wled_preferred_mode": "UDP",
-    "realtime_gamma_enabled": False,
-    "force_max_brightness": False,
-    "realtime_dmx_mode": "MultiRGB",
-    "start_universe_setting": 1,
-    "dmx_address_start": 1,
-    "inactivity_timeout": 1,
-}
-
 
 # Transmission types for pixel visualisation on frontend
 class Transmission:
     BASE64_COMPRESSED = "compressed"
     UNCOMPRESSED = "uncompressed"
-
-
-def load_logger():
-    """
-    Load the logger for the current module.
-
-    This function initializes the logger for the current module using the module's name as the logger name.
-
-    Returns:
-        None
-    """
-    global _LOGGER
-    _LOGGER = logging.getLogger(__name__)
 
 
 def get_default_config_directory() -> str:
@@ -52,20 +28,6 @@ def get_default_config_directory() -> str:
 
     base_dir = os.getenv("APPDATA") if os.name == "nt" else os.path.expanduser("~")
     return os.path.join(base_dir, CONFIG_DIRECTORY)
-
-
-def get_profile_dump_location(config_dir: str) -> str:
-    """
-    Returns the location for dumping the profile.
-
-    Args:
-        config_dir (str): The directory where the profile dump will be stored.
-
-    Returns:
-        str: The complete path for dumping the profile.
-    """
-    date_time = datetime.datetime.now().astimezone().strftime("%d-%m-%y_%H-%M-%S")
-    return os.path.join(config_dir, f"LedFx_{date_time}.profile")
 
 
 def get_log_file_location(config_dir: str) -> str:

@@ -23,7 +23,6 @@ from ledfx.api.virtual_effects import EffectsEndpoint
 from ledfx.api.websocket import WebsocketConnection, websocket_handlers
 from ledfx.configuration.fields import X_OMIT_DEFAULT, CoercedFloat, CoercedInt
 from ledfx.configuration.migrations.legacy import legacy_to_v1
-from ledfx.configuration.paths import load_logger
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.devices import Device, DeviceManager
@@ -139,7 +138,6 @@ def test_randomize_honours_exclusive_bounds(
 
 
 def test_migration_discards_effect_without_type_and_keeps_virtual() -> None:
-    load_logger()
     original: dict[str, object] = {
         "virtuals": [{"id": "broken", "effect": {"config": dict[str, object]()}}]
     }
@@ -151,7 +149,6 @@ def test_migration_discards_effect_without_type_and_keeps_virtual() -> None:
 
 
 def test_scene_migration_handles_empty_and_mixed_legacy_scenes() -> None:
-    load_logger()
     original: dict[str, object] = {
         "virtuals": [{"id": "v1"}],
         "scenes": {
@@ -236,7 +233,7 @@ async def test_wled_power_state_awaits_before_indexing() -> None:
 
 
 def test_config_directory_failure_logs_before_logger_setup(tmp_path: Path) -> None:
-    # Runs in a fresh interpreter: __main__ calls this before load_logger().
+    # Runs in a fresh interpreter: __main__ calls this before setup_logging().
     blocker = tmp_path / "file"
     blocker.write_text("")
     result = subprocess.run(
