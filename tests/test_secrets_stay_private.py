@@ -113,7 +113,7 @@ class RedirectingPanel(Panel):
 
 @pytest.fixture
 def reports(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
-    """What a release would send, as JSON."""
+    """What a release would send for a user who agreed to crash reports, as JSON."""
     sent: list[str] = []
 
     class Recorder(Transport):
@@ -247,12 +247,14 @@ def test_a_running_ledfx_tells_no_secret(
         json.dumps(
             {
                 "schema_version": CURRENT_SCHEMA_VERSION,
+                "crash_reports": True,
+                "check_for_updates": False,
                 "devices": entries(Device, panel_port),
                 "integrations": entries(Integration, panel_port),
             }
         )
     )
-    core = LedFxCore(str(tmp_path), offline_mode=True)
+    core = LedFxCore(str(tmp_path))
 
     streamed: list[str] = []
 

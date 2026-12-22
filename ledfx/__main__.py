@@ -16,8 +16,6 @@ import sys
 import threading
 from logging.handlers import RotatingFileHandler
 
-from ledfx.crash_reports import start_crash_reports
-
 try:
     import psutil
 
@@ -168,13 +166,19 @@ def parse_args():
         "--offline",
         dest="offline_mode",
         action="store_true",
-        help="Disable crash logger and auto update checks",
+        help="Send no crash reports and don't check for updates, whatever the settings say",
+    )
+    parser.add_argument(
+        "--crash-reports",
+        dest="crash_reports",
+        choices=("yes", "no"),
+        help="Send crash reports to LedFx's developers, or don't. LedFx stores the answer: once is enough",
     )
     parser.add_argument(
         "--sentry-crash-test",
         dest="sentry_test",
         action="store_true",
-        help="This crashes LedFx to test the sentry crash logger",
+        help="Crash LedFx, to test the crash reports of a LedFx that sends them",
     )
     parser.add_argument(
         "--ci-smoke-test",
@@ -303,14 +307,9 @@ def main():
         else:
             p.nice(15)
 
-    if args.offline_mode is False:
-        start_crash_reports()
-
-    if args.sentry_test:
-        _LOGGER.warning("Steering LedFx into a brick wall.")
-        _ = 1 / 0
-
-    if (args.tray or currently_frozen()) and not args.no_tray:
+    # A crash in the tray's thread would leave the icon there.
+    no_tray = args.no_tray or args.sentry_test
+    if (args.tray or currently_frozen()) and not no_tray:
         # If pystray is imported on a device that can't display it, it explodes. Catch it
         try:
             import pystray
@@ -358,6 +357,7 @@ def entry_point(icon=None):
     if icon:
         icon.visible = True
 
+    crash_reports = None if args.crash_reports is None else args.crash_reports == "yes"
     exit_code = 4
     while exit_code == 4:
         _LOGGER.info("LedFx Core is initializing")
@@ -372,7 +372,14 @@ def entry_point(icon=None):
             clear_config=args.clear_config,
             clear_effects=args.clear_effects,
             offline_mode=args.offline_mode,
+            crash_reports=crash_reports,
         )
+        # A client can change the answer before it restarts LedFx.
+        crash_reports = None
+
+        if args.sentry_test:
+            _LOGGER.warning("Steering LedFx into a brick wall.")
+            _ = 1 / 0
 
         exit_code = ledfx.start(open_ui=args.open_ui, pause_all=args.pause_all)
         # Left open, each restart would keep the loop's sockets. A thread that

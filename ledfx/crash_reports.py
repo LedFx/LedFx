@@ -1,6 +1,7 @@
 """Crash reports, which go to LedFx's developers at Sentry (sentry.io).
 
-Nothing goes out before start_crash_reports, and nothing after stop_crash_reports.
+Nothing goes out before start_crash_reports, which LedFxCore calls once the user
+has agreed (the setting crash_reports), and nothing after stop_crash_reports.
 
 A report is made from a list of what may be in it (clean_report), so nothing
 that a new version of sentry_sdk adds gets out by itself. No text is on that
@@ -148,6 +149,39 @@ def clean_log_line(crumb: "Breadcrumb", hint: "BreadcrumbHint") -> "Breadcrumb |
     return {**_only(crumb, _LOG_LINE), "message": _where_it_was_logged(record)}
 
 
+# ---- the user's answer in the setup ----
+
+ANSWER_FILE_NAME = "crash-reports-answer.txt"
+
+
+def take_answer_of_setup(config_dir: str, can_be_stored: bool) -> bool | None:
+    """What the user answered in LedFx's setup, which leaves "yes" or "no" in a
+    file in the config folder. None without an answer.
+
+    It counts once: the file is deleted. A yes that can't be deleted, or can't be
+    stored (can_be_stored), is no answer, as it could undo a later no. A no counts
+    in any case, and its file stays until the no can be stored."""
+    path = os.path.join(config_dir, ANSWER_FILE_NAME)
+    try:
+        with open(path, encoding="ascii", errors="replace") as file:
+            said = file.read(16).strip()
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        _LOGGER.warning("Could not read the setup's answer: %s", error)
+        return None
+    if said == "no" and not can_be_stored:
+        return False
+    try:
+        os.remove(path)
+    except OSError as error:
+        _LOGGER.warning("Could not delete the setup's answer: %s", error)
+        can_be_stored = False
+    if said == "yes" and can_be_stored:
+        return True
+    return False if said == "no" else None
+
+
 # ---- sending them ----
 
 
@@ -213,7 +247,7 @@ def _reporter(transport: type[Transport] | Transport) -> sentry_sdk.Client:
 
 
 def start_crash_reports() -> None:
-    """Report every error from now on."""
+    """Report every error from now on. Only for a user who has agreed."""
     if sentry_sdk.get_client().is_active():
         return
     sentry_sdk.get_global_scope().set_client(_reporter(_ReportSender))

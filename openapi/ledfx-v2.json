@@ -1583,6 +1583,18 @@
             "title": "Check For Updates",
             "type": "boolean"
           },
+          "crash_reports": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. null: nobody has chosen yet, and LedFx sends nothing",
+            "title": "Crash Reports"
+          },
           "create_segments": {
             "description": "Adds a light for each segment of a WLED, when the WLED is added.",
             "title": "Create WLED segments",
@@ -1872,6 +1884,19 @@
             "title": "Check For Updates",
             "type": "boolean"
           },
+          "crash_reports": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. null: nobody has chosen yet, and LedFx sends nothing",
+            "title": "Crash Reports"
+          },
           "create_segments": {
             "default": false,
             "description": "Adds a light for each segment of a WLED, when the WLED is added.",
@@ -2098,6 +2123,18 @@
             "description": "Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates",
             "title": "Check For Updates",
             "type": "boolean"
+          },
+          "crash_reports": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. null: nobody has chosen yet, and LedFx sends nothing",
+            "title": "Crash Reports"
           },
           "create_segments": {
             "description": "Adds a light for each segment of a WLED, when the WLED is added.",
@@ -35363,6 +35400,7 @@
                       "sendspin_always_on",
                       "snapcast_always_on",
                       "now_playing_enabled",
+                      "crash_reports",
                       "check_for_updates",
                       "allowed_origins",
                       "allowed_hosts",
@@ -35373,7 +35411,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 30,
+                  "maxItems": 31,
                   "type": "array"
                 },
                 {

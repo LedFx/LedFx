@@ -24,6 +24,11 @@ from ledfx.configuration.paths import get_ssl_certs
 from ledfx.configuration.schema import generate_schemas
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
+from ledfx.crash_reports import (
+    start_crash_reports,
+    stop_crash_reports,
+    take_answer_of_setup,
+)
 from ledfx.devices import DeviceManager
 from ledfx.devices.context import CoreSettings, DeviceContext
 from ledfx.drawing import SWITCH_INTERVAL_S, Drawing
@@ -114,7 +119,10 @@ class LedFxCore:
         clear_config=False,
         clear_effects=False,
         offline_mode=False,
+        crash_reports: bool | None = None,
     ):
+        """crash_reports is the answer of --crash-reports, which is stored; None
+        leaves the stored one."""
 
         self.audio_service = AudioService(self)
         self.silence_scene: SilenceSceneController | None = None
@@ -132,6 +140,14 @@ class LedFxCore:
         self.asset_work = AssetWork()
         if not self.config.instance_id:
             self.config.instance_id = str(uuid.uuid4())
+        in_the_setup = take_answer_of_setup(
+            config_dir, can_be_stored=self.config_store.error is None
+        )
+        if crash_reports is None:
+            crash_reports = in_the_setup
+        if crash_reports is not None:
+            self.config.crash_reports = crash_reports
+            self.config_store.request_save()
         self.settings = Settings(self)
         self.sendspin_servers = SendspinServers(self)
         self.snapcast_servers = SnapcastServers(self)
@@ -145,6 +161,7 @@ class LedFxCore:
         self.port_s = port_s if port_s else self.config.port_s
         self.ci_testing = ci_testing
         self.offline_mode = offline_mode
+        self.reconcile_crash_reports()
 
         self.loop = asyncio.new_event_loop()
         _LOGGER.info("Using standard asyncio loop")
@@ -196,8 +213,8 @@ class LedFxCore:
         Handles the update of the base configuration where there are specific things that need to be done.
 
         Currently hands sendspin_always_on and snapcast_always_on changes to
-        the audio service, and starts or stops the Now Playing providers. The
-        preview sampler reads its settings live.
+        the audio service, and starts or stops the Now Playing providers and
+        the crash reports. The preview sampler reads its settings live.
 
         Args:
             event (Event): The event that triggered the update - this will always be a BaseConfigUpdateEvent.
@@ -209,6 +226,16 @@ class LedFxCore:
             self.audio_service.reconcile_snapcast_always_on()
         if "now_playing_enabled" in event.config:
             self.reconcile_now_playing_runtime("config_updated")
+        if "crash_reports" in event.config:
+            self.reconcile_crash_reports()
+
+    def reconcile_crash_reports(self) -> None:
+        """Send crash reports, or stop, as the user chose. No answer is a no,
+        and --offline is one whatever the user chose."""
+        if self.config.crash_reports is True and not self.offline_mode:
+            start_crash_reports()
+        else:
+            stop_crash_reports()
 
     def reconcile_now_playing_runtime(self, trigger: str):
         """Start or stop the Now Playing providers from current config.

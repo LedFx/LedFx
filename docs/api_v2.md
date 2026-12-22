@@ -215,6 +215,11 @@ LedFx itself:
 | `POST /notifications` | Show a notification in the tray: `{"title": "Hello", "text": "world"}` |
 | `POST /logs` | Write a line to LedFx's log: `{"text": "…"}`, one a second for each address |
 
+LedFx sends crash reports to its developers only when the user agrees. The
+setting `crash_reports` in `GET /config` is `null` until somebody chooses: ask
+then, once, and store the answer with `PATCH /config`, as `true` or `false`. It
+holds at once.
+
 Now playing:
 
 | Method and path | What it does |

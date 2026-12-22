@@ -1,4 +1,4 @@
-"""Crash reports: what is in one."""
+"""Crash reports: what is in one, and that none goes out without a yes."""
 
 import asyncio
 import json
@@ -6,7 +6,9 @@ import logging
 import os
 import socket
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 import requests
@@ -19,13 +21,15 @@ from typing_extensions import override
 
 from ledfx.api.config import ConfigEndpoint
 from ledfx.api.schema import SchemaEndpoint
-from ledfx.configuration.models import LedFxConfig
+from ledfx.configuration.models import RESTART_FIELDS, LedFxConfig
 from ledfx.configuration.schema import export_schema
+from ledfx.core import LedFxCore
 from ledfx.crash_reports import (
     start_crash_reports,
     stop_crash_reports,
 )
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from ledfx.log_queue import LogQueue
+from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
 from tests.v1_golden.harness import build_app
 
 _LOGGER = logging.getLogger("ledfx.test")
@@ -270,6 +274,194 @@ async def test_nothing_but_reports_goes_out(sent: list[Envelope]) -> None:
     assert {"sentry-trace", "baggage"}.isdisjoint(received)
 
 
+# ---- when one goes out ----
+
+
+@pytest.fixture
+def make_core(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Callable[..., LedFxCore]]:
+    monkeypatch.setattr(LogQueue, "install", MagicMock())
+    monkeypatch.setattr("ledfx.core.HttpServer", MagicMock())
+    cores: list[LedFxCore] = []
+
+    def make(stored: dict[str, object] | None = None, **kwargs: bool) -> LedFxCore:
+        if stored is not None:
+            (tmp_path / "config.json").write_text(json.dumps(stored))
+        core = LedFxCore(str(tmp_path), **kwargs)
+        cores.append(core)
+        return core
+
+    yield make
+    for core in cores:
+        core.thread_executor.shutdown()
+        core.loop.close()
+    asyncio.set_event_loop(None)
+
+
+def let_listeners_run(core: LedFxCore) -> None:
+    core.loop.run_until_complete(asyncio.sleep(0))
+
+
+@pytest.mark.parametrize(
+    ("stored", "goes_out"),
+    [
+        ({}, False),
+        ({"crash_reports": None}, False),
+        ({"crash_reports": False}, False),
+        ({"crash_reports": "maybe"}, False),
+        ({"crash_reports": True}, True),
+    ],
+)
+def test_only_a_yes_sends_reports(
+    sent: list[Envelope],
+    make_core: Callable[..., LedFxCore],
+    stored: dict[str, object],
+    goes_out: bool,
+) -> None:
+    make_core(stored)
+    fail(RuntimeError("boom"))
+    assert len(reports(sent)) == goes_out
+
+
+def test_a_config_that_does_not_load_is_no_yes(
+    sent: list[Envelope], make_core: Callable[..., LedFxCore], tmp_path: Path
+) -> None:
+    (tmp_path / "config.json").write_text('{"crash_reports": true')
+    make_core()
+    fail(RuntimeError("boom"))
+    assert sent == []
+
+
+def test_offline_wins_over_a_yes(
+    sent: list[Envelope], make_core: Callable[..., LedFxCore]
+) -> None:
+    core = make_core({"crash_reports": True}, offline_mode=True)
+    core.settings.update({"crash_reports": False})
+    core.settings.update({"crash_reports": True})
+    let_listeners_run(core)
+    fail(RuntimeError("boom"))
+    assert sent == []
+
+
+def test_a_change_holds_at_once(
+    sent: list[Envelope], make_core: Callable[..., LedFxCore]
+) -> None:
+    core = make_core({})
+    for answer, so_far in ((True, 1), (False, 1), (True, 2), (None, 2)):
+        core.settings.update({"crash_reports": answer})
+        let_listeners_run(core)
+        fail(RuntimeError(f"boom {answer}"))
+        assert len(reports(sent)) == so_far
+    assert "crash_reports" not in RESTART_FIELDS
+
+
+def test_a_restart_without_a_yes_stops_the_reports(
+    sent: list[Envelope], make_core: Callable[..., LedFxCore]
+) -> None:
+    """A reset restarts LedFx in the same process."""
+    make_core({"crash_reports": True})
+    make_core({})
+    fail(RuntimeError("boom"))
+    assert sent == []
+
+
+@pytest.mark.parametrize("answer", [True, False])
+def test_the_answer_on_the_command_line_is_stored(
+    sent: list[Envelope],
+    make_core: Callable[..., LedFxCore],
+    tmp_path: Path,
+    answer: bool,
+) -> None:
+    make_core({"crash_reports": not answer}, crash_reports=answer)
+    fail(RuntimeError("boom"))
+    assert len(reports(sent)) == answer
+    stored = json.loads((tmp_path / "config.json").read_text())
+    assert stored["crash_reports"] is answer
+
+
+@pytest.mark.parametrize(
+    ("said", "before", "after"),
+    [
+        ("yes", None, True),
+        ("yes\r\n", False, True),
+        ("no", True, False),
+        ("", None, None),
+        ("\xff", None, None),
+        ("perhaps", True, True),
+    ],
+)
+def test_the_answer_given_in_the_setup_counts_once(
+    sent: list[Envelope],
+    make_core: Callable[..., LedFxCore],
+    tmp_path: Path,
+    said: str,
+    before: bool | None,
+    after: bool | None,
+) -> None:
+    left_by_the_setup = tmp_path / "crash-reports-answer.txt"
+    left_by_the_setup.write_bytes(said.encode("latin-1"))
+    core = make_core({"crash_reports": before})
+    assert core.config.crash_reports is after
+    assert not left_by_the_setup.exists()
+    fail(RuntimeError("boom"))
+    assert len(reports(sent)) == (after is True)
+
+    stored = json.loads((tmp_path / "config.json").read_text())
+    assert stored["crash_reports"] is after
+
+
+@pytest.mark.parametrize(("said", "after"), [("yes", None), ("no", False)])
+def test_only_a_no_counts_when_its_file_can_not_be_deleted(
+    sent: list[Envelope],
+    make_core: Callable[..., LedFxCore],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    said: str,
+    after: bool | None,
+) -> None:
+    """A yes that stays would undo a later no at every start."""
+
+    def refuse(_path: str) -> None:
+        raise PermissionError
+
+    (tmp_path / "crash-reports-answer.txt").write_text(said)
+    monkeypatch.setattr("ledfx.crash_reports.os.remove", refuse)
+    before = None if said == "yes" else True
+    assert make_core({"crash_reports": before}).config.crash_reports is after
+    fail(RuntimeError("boom"))
+    assert sent == []
+
+
+@pytest.mark.parametrize(
+    ("said", "counts", "stays"), [("yes", None, False), ("no", False, True)]
+)
+def test_only_a_no_counts_when_the_config_can_not_be_saved(
+    sent: list[Envelope],
+    make_core: Callable[..., LedFxCore],
+    tmp_path: Path,
+    said: str,
+    counts: bool | None,
+    stays: bool,
+) -> None:
+    """A yes has to be stored, so LedFx asks again. A no waits until it can be."""
+    left_by_the_setup = tmp_path / "crash-reports-answer.txt"
+    left_by_the_setup.write_text(said)
+    (tmp_path / "config.json").write_text("{ broken")
+    assert make_core().config.crash_reports is counts
+    assert left_by_the_setup.exists() is stays
+    fail(RuntimeError("boom"))
+    assert sent == []
+
+
+def test_the_command_line_has_the_last_word_over_the_setup(
+    make_core: Callable[..., LedFxCore], tmp_path: Path
+) -> None:
+    (tmp_path / "crash-reports-answer.txt").write_text("yes")
+    assert make_core({}, crash_reports=False).config.crash_reports is False
+    assert make_core().config.crash_reports is False
+
+
 def test_what_waits_when_the_user_says_no_is_not_sent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -301,10 +493,34 @@ def test_what_waits_when_the_user_says_no_is_not_sent(
     assert len(requests) == 1
 
 
+@pytest.mark.parametrize("take_access_settings", [True, False])
+@pytest.mark.parametrize("own", [None, False, True])
+async def test_an_import_keeps_the_answer_ledfx_has(
+    tmp_path: Path, own: bool | None, take_access_settings: bool
+) -> None:
+    ledfx = fake_ledfx()
+    store = give_real_store(ledfx, tmp_path)
+    store.data.crash_reports = own
+    await ledfx.settings.import_config(
+        {"crash_reports": own is not True, "ui_brightness_boost": 0.5},
+        take_access_settings=take_access_settings,
+    )
+    assert store.data.ui_brightness_boost == 0.5
+    assert store.data.crash_reports is own
+
+
+async def test_a_reset_forgets_the_answer(tmp_path: Path) -> None:
+    ledfx = fake_ledfx()
+    store = give_real_store(ledfx, tmp_path)
+    store.data.crash_reports = True
+    await ledfx.settings.reset()
+    assert store.data.crash_reports is None
+
+
 # ---- API v1, which is frozen ----
 
 
-@pytest.mark.parametrize("name", ["check_for_updates"])
+@pytest.mark.parametrize("name", ["crash_reports", "check_for_updates"])
 async def test_v1_neither_shows_nor_takes_the_setting(name: str) -> None:
     ledfx = fake_ledfx()
     before = getattr(ledfx.config, name)

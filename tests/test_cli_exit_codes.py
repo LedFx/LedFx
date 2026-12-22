@@ -42,6 +42,7 @@ def cli_args(monkeypatch: pytest.MonkeyPatch) -> argparse.Namespace:
         dump_asyncapi=None,
         dump_openapi=None,
         loglevel=0,
+        crash_reports=None,
         sentry_test=False,
         tray=False,
         no_tray=True,
@@ -83,6 +84,55 @@ def test_entry_point_preserves_shutdown_and_restart(
         call.start(open_ui=False, pause_all=False),
         call.loop.close(),
     ] * len(codes)
+
+
+@pytest.mark.parametrize(
+    ("option", "answer"), [(None, None), ("yes", True), ("no", False)]
+)
+def test_the_answer_about_crash_reports_counts_for_the_first_start_only(
+    cli_args: argparse.Namespace,
+    monkeypatch: pytest.MonkeyPatch,
+    option: str | None,
+    answer: bool | None,
+) -> None:
+    """A client that changes it and restarts LedFx has the last word."""
+    cli_args.crash_reports = option
+    core = Mock()
+    core.start.side_effect = [4, 4, 2]
+    factory = Mock(return_value=core)
+    monkeypatch.setattr(cli, "LedFxCore", factory)
+    cli.entry_point()
+    answers = [made.kwargs["crash_reports"] for made in factory.call_args_list]
+    assert answers == [answer, None, None]
+
+
+def test_the_crash_test_crashes_once_the_answer_is_known(
+    cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cli_args.sentry_test = True
+    factory = Mock()
+    monkeypatch.setattr(cli, "LedFxCore", factory)
+    with pytest.raises(ZeroDivisionError):
+        cli.entry_point()
+    factory.assert_called_once()
+    factory.return_value.start.assert_not_called()
+
+
+def test_the_crash_test_shows_no_tray_icon(
+    cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its icon would stay after the crash."""
+    cli_args.tray, cli_args.no_tray, cli_args.sentry_test = True, False, True
+    for name in ("ensure_config_directory", "load_logger"):
+        monkeypatch.setattr(cli.config_helpers, name, Mock())
+    for name in ("setup_logging", "read_ledfx_dotenv", "check_optional_dependencies"):
+        monkeypatch.setattr(cli, name, Mock())
+    monkeypatch.setattr(cli, "have_psutil", False)
+    monkeypatch.setattr(cli, "_LOGGER", Mock(isEnabledFor=Mock(return_value=False)))
+    entry_point = Mock(return_value=1)
+    monkeypatch.setattr(cli, "entry_point", entry_point)
+    cli.main()
+    entry_point.assert_called_once_with()
 
 
 def test_console_main_returns_startup_failure(

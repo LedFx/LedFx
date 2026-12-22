@@ -285,6 +285,26 @@ async def test_updates_asks_nobody_with_the_check_turned_off(
     get.assert_not_called()
 
 
+# --- crash reports ------------------------------------------------------------
+
+
+async def test_a_client_sees_that_nobody_has_chosen_yet_and_stores_the_answer(
+    v2_client: Client,
+) -> None:
+    config = "/api/v2/config"
+    before = await (await v2_client.get(config)).json()
+    assert before["crash_reports"] is None
+    for answer in (True, False):
+        resp = await v2_client.patch(config, json={"crash_reports": answer})
+        assert resp.status == 200
+        changed = await resp.json()
+        assert changed["config"]["crash_reports"] is answer
+        assert changed["restart_required"] is False
+        assert core_of(v2_client).config.crash_reports is answer
+    refused = await v2_client.patch(config, json={"crash_reports": "yes"})
+    assert refused.status == 422
+
+
 # --- shutdown and restart -----------------------------------------------------
 
 

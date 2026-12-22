@@ -1216,6 +1216,18 @@ class LedFxConfig(HoldsSecrets):
     now_playing: NowPlayingConfig = Field(
         NowPlayingConfig(), json_schema_extra=_legacy_type("dict", {})
     )
+    # None is no: only a user who chose it sends anything (LedFxCore.
+    # reconcile_crash_reports). An import keeps LedFx's own answer.
+    crash_reports: bool | None = Field(
+        None,
+        description="Send a report to LedFx's developers, at sentry.io, when"
+        " something goes wrong in LedFx. A report holds the version of LedFx and"
+        " Python, the kind of system, the kind of error, where in the code it"
+        " happened, and which steps in the code came before it. Messages are left"
+        " out, as they can hold names of devices, addresses, files and settings."
+        " null: nobody has chosen yet, and LedFx sends nothing",
+        json_schema_extra={X_LEGACY: {"omit": True}},
+    )
     check_for_updates: bool = Field(
         True,
         description="Ask GitHub for the newest release of LedFx when it starts and"

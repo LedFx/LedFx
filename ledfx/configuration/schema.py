@@ -40,6 +40,7 @@ V1_ONLY_SETTINGS = ("audio_device",)
 V2_ONLY_SETTINGS = (
     "audio_device_id",
     "preview_max_fps",
+    "crash_reports",
     "check_for_updates",
 )
 
