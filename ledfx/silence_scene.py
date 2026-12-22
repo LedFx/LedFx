@@ -6,9 +6,10 @@ import asyncio
 import json
 import logging
 import os
-import time
+from collections.abc import Awaitable, Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from enum import Enum
+from functools import partial
 from typing import TYPE_CHECKING, Literal, NamedTuple, NotRequired, TypedDict, TypeGuard
 
 from pydantic import ValidationError
@@ -97,7 +98,6 @@ class SilenceRecoverySnapshot(TypedDict, total=False):
     version: int
     phase: str
     silence_scene_id: str | None
-    created_monotonic: float
     virtuals: dict[str, VirtualRecoverySnapshot]
     playlist: PlaylistRecoveryCheckpoint
 
@@ -240,36 +240,28 @@ class SilenceSceneController:
             return
         min_volume = self._ledfx.config.audio.min_volume
         active = volume > min_volume
-        if active == getattr(self, "_last_reported_active", None):
+        if active == self._last_reported_active:
             return
         self._last_reported_active = active
-        loop = self._ledfx.loop
-        if loop.is_running():
-            call_on_loop(loop, self._handle_activity, active, "audio")
+        self._tell_loop(active, "audio")
 
     def report_source_silence(self, reason: str) -> None:
         self._source_forced_silence = True
         self._last_reported_active = False
         self._last_reason = reason
-        loop = self._ledfx.loop
-        if loop.is_running():
-            call_on_loop(loop, self._handle_activity, False, reason)
-
-    def report_source_active(self, reason: str) -> None:
-        self._source_forced_silence = False
-        self._last_reported_active = True
-        self._last_reason = reason
-        loop = self._ledfx.loop
-        if loop.is_running():
-            call_on_loop(loop, self._handle_activity, True, reason)
+        self._tell_loop(False, reason)
 
     def report_source_unknown(self, reason: str) -> None:
         self._source_forced_silence = False
         self._last_reported_active = None
         self._last_reason = reason
+        self._tell_loop(None, reason)
+
+    def _tell_loop(self, active: bool | None, reason: str) -> None:
+        """Safe from any thread."""
         loop = self._ledfx.loop
         if loop.is_running():
-            call_on_loop(loop, self._handle_activity, None, reason)
+            call_on_loop(loop, self._handle_activity, active, reason)
 
     def _handle_activity(self, active: bool | None, reason: str) -> None:
         if not self._monitoring:
@@ -319,8 +311,6 @@ class SilenceSceneController:
 
         if not self._ledfx.config.silence_scene.enabled:
             return
-        if self._journal is not None:
-            return
         if self._state == "normal":
             self._set_state("silence_pending")
             delay = self._ledfx.config.silence_scene.timeout_seconds
@@ -337,13 +327,23 @@ class SilenceSceneController:
             if self._state == "silence_pending":
                 self._set_state("normal")
             return
-        self._operation = asyncio.create_task(self._activate_serialized())
+        self._start_operation(self._activate)
 
-    async def _activate_serialized(self) -> None:
+    def _start_operation(self, work: Callable[[], Awaitable[None]]) -> None:
+        """Run work once the operation before it has ended."""
+        self._operation = asyncio.create_task(self._run_operation(work))
+
+    def _start_operation_at_once(self, work: Callable[[], Awaitable[None]]) -> None:
+        """Run work in the place of the operation that runs."""
+        if self._operation is not None:
+            self._operation.cancel()
+        self._start_operation(work)
+
+    async def _run_operation(self, work: Callable[[], Awaitable[None]]) -> None:
         operation = asyncio.current_task()
         try:
             async with self._operation_lock:
-                await self._activate()
+                await work()
         finally:
             if self._operation is operation:
                 self._operation = None
@@ -355,22 +355,17 @@ class SilenceSceneController:
         if self._operation is not None and not self._operation.done():
             return
         self._set_state("restoring")
-        self._operation = asyncio.create_task(self._restore_serialized())
+        self._start_operation(self._restore)
 
-    async def _restore_serialized(self) -> None:
-        operation = asyncio.current_task()
-        try:
-            async with self._operation_lock:
-                then_wait_for = self._last_reason or "audio"
-                if self._lights_let_go:
-                    await self._take_lights_back(then_wait_for=then_wait_for)
-                elif self._journal is not None:
-                    await self._restore_snapshot(
-                        self._journal, then_wait_for=then_wait_for
-                    )
-        finally:
-            if self._operation is operation:
-                self._operation = None
+    async def _restore(self) -> None:
+        await self._bring_back(then_wait_for=self._last_reason or "audio")
+
+    async def _bring_back(self, *, then_wait_for: str) -> None:
+        """Undo what the silence did to the lights, if it did anything."""
+        if self._lights_let_go:
+            await self._take_lights_back(then_wait_for=then_wait_for)
+        elif self._journal is not None:
+            await self._restore_snapshot(self._journal, then_wait_for=then_wait_for)
 
     async def _activate(self) -> None:
         if not self._silence_scene_is_due():
@@ -511,7 +506,6 @@ class SilenceSceneController:
             "version": self.JOURNAL_VERSION,
             "phase": "active",
             "silence_scene_id": scene_id,
-            "created_monotonic": time.monotonic(),
             "virtuals": self._capture_virtuals(),
             "playlist": self._ledfx.playlists.recovery_checkpoint(),
         }
@@ -885,40 +879,34 @@ class SilenceSceneController:
             self._start_cancelling_override(None)
 
     def _start_cancelling_override(self, skip: PlaylistAdvancedEvent | None) -> None:
-        if self._operation and not self._operation.done():
-            self._operation.cancel()
-        self._operation = asyncio.create_task(self._cancel_override(skip))
+        self._start_operation_at_once(partial(self._cancel_override, skip))
 
     async def _cancel_override(self, skip: PlaylistAdvancedEvent | None) -> None:
         """Leave the lights as the user has them now, and give up what was to come
         back. After a skip, the rest of what the silence changed does come back."""
-        operation = asyncio.current_task()
-        async with self._operation_lock:
-            # Before the disk's work, so that nothing brings it back meanwhile.
-            given_up, self._journal = self._journal, None
-            self._cancel_timer()
-            if self._lights_let_go:
-                self._ledfx.devices.take_back()
-                self._lights_let_go = False
-            self._set_state("normal")
-            playlist_waited, self._playlist_waits = self._playlist_waits, False
-            if playlist_waited and skip is not None:
-                with self._ledfx.events.automated():
-                    await self._ledfx.playlists.resume()
-            if given_up is not None:
-                try:
-                    if skip is not None:
-                        await self._go_on_from(skip.scene_id, given_up)
-                finally:
-                    # Not before: what came back lights its devices already.
-                    self._ledfx.devices.end_dark()
-                if not await self._drop_journal():
-                    self._journal = given_up
-                    _LOGGER.critical(
-                        "Manual override could not invalidate silence recovery journal"
-                    )
-        if self._operation is operation:
-            self._operation = None
+        # Before the disk's work, so that nothing brings it back meanwhile.
+        given_up, self._journal = self._journal, None
+        self._cancel_timer()
+        if self._lights_let_go:
+            self._ledfx.devices.take_back()
+            self._lights_let_go = False
+        self._set_state("normal")
+        playlist_waited, self._playlist_waits = self._playlist_waits, False
+        if playlist_waited and skip is not None:
+            with self._ledfx.events.automated():
+                await self._ledfx.playlists.resume()
+        if given_up is not None:
+            try:
+                if skip is not None:
+                    await self._go_on_from(skip.scene_id, given_up)
+            finally:
+                # Not before: what came back lights its devices already.
+                self._ledfx.devices.end_dark()
+            if not await self._drop_journal():
+                self._journal = given_up
+                _LOGGER.critical(
+                    "Manual override could not invalidate silence recovery journal"
+                )
 
     async def _go_on_from(
         self, scene_id: str | None, snapshot: SilenceRecoverySnapshot
@@ -954,9 +942,7 @@ class SilenceSceneController:
         if self._state in ("silence_active", "activating") and not self._still_shows(
             settings
         ):
-            if self._operation and not self._operation.done():
-                self._operation.cancel()
-            self._operation = asyncio.create_task(self._restore_for_config_change())
+            self._start_operation_at_once(self._restore_for_config_change)
         elif self._state == "silence_pending":
             self._set_state("normal")
             if settings.enabled and self._silent is True:
@@ -975,22 +961,12 @@ class SilenceSceneController:
         )
 
     async def _restore_for_config_change(self) -> None:
-        operation = asyncio.current_task()
-        try:
-            async with self._operation_lock:
-                if self._lights_let_go:
-                    await self._take_lights_back(then_wait_for="configuration")
-                elif self._journal is not None:
-                    await self._restore_snapshot(
-                        self._journal, then_wait_for="configuration"
-                    )
-                else:
-                    self._set_state("normal")
-                    if self._silent is True:
-                        self._handle_activity(False, "configuration")
-        finally:
-            if self._operation is operation:
-                self._operation = None
+        if self._lights_let_go or self._journal is not None:
+            await self._bring_back(then_wait_for="configuration")
+            return
+        self._set_state("normal")
+        if self._silent is True:
+            self._handle_activity(False, "configuration")
 
     def _on_audio_device_change(self, _event) -> None:
         self.report_source_unknown("audio_source_changed")

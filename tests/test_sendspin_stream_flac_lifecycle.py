@@ -125,9 +125,6 @@ class _SilenceSceneStub:
     def report_source_unknown(self, reason: str) -> None:
         self.calls.append(("unknown", reason))
 
-    def report_source_active(self, reason: str) -> None:
-        self.calls.append(("active", reason))
-
 
 class TestSendspinSilenceClassification:
     def test_missing_server_volume_preserves_previous_value_and_state(

@@ -1,6 +1,7 @@
 import asyncio
 import json
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 from aiohttp import web
@@ -56,6 +57,27 @@ async def test_events_include_timing_fields(tmp_path):
     await asyncio.sleep(0.01)
     assert any(hasattr(ev, "remaining_ms") for ev in core.events.fired)
     await manager.stop()
+
+
+@pytest.mark.asyncio
+async def test_an_event_that_fails_is_logged_and_the_playlist_goes_on(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    core = DummyCoreWithEvents(str(tmp_path))
+    manager = PlaylistManager(core)
+    created = await manager.create_or_replace(
+        {"name": "Loud", "items": [{"scene_id": "s1", "duration_ms": 10000}]}
+    )
+    core.events = MagicMock(fire_event=MagicMock(side_effect=RuntimeError("broken")))
+
+    assert await manager.start(created["id"])
+    await asyncio.sleep(0)
+    assert await manager.pause()
+    assert await manager.resume()
+    await manager.stop()
+
+    for event_type in ("started", "advanced", "paused", "resumed", "stopped"):
+        assert f"Could not send the event playlist_{event_type}" in caplog.text
 
 
 @pytest.mark.asyncio
