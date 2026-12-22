@@ -1,4 +1,4 @@
-import { ApiError, messageOf } from '$lib/api/errors';
+import { ApiError, messageOf, reasonsOf } from '$lib/api/errors';
 
 /** Something the user submits: whether it is on its way, and why LedFx refused it. */
 export class Submission {
@@ -21,6 +21,13 @@ export class Submission {
 		} finally {
 			this.busy = false;
 		}
+	}
+
+	/** The reasons that stand beside no setting: `isShown` says which have a place. */
+	unplaced(isShown: (key: string) => boolean): string | undefined {
+		const reasons = Object.entries(this.fields);
+		if (!reasons.some(([key]) => isShown(key))) return this.problem;
+		return reasonsOf(reasons.filter(([key]) => !isShown(key)).map(([, reason]) => reason));
 	}
 
 	clear(): void {

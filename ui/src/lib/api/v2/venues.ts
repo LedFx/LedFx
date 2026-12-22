@@ -1,5 +1,6 @@
 import type { Grid } from '$lib/pads';
 import { isGradient } from '$lib/schema/gradient';
+import { renaming } from '../errors';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 import type { VenueId, VirtualId } from '../types';
@@ -37,7 +38,8 @@ async function change(
 	id: VenueId,
 	body: components['schemas']['VenueUpdatePartial']
 ): Promise<void> {
-	await answer(v2.PATCH('/api/v2/venues/{venue_id}', { ...at(id), body }));
+	const names = { 'color_pads.rows': 'rows', 'color_pads.cols': 'columns' };
+	await renaming(names, answer(v2.PATCH('/api/v2/venues/{venue_id}', { ...at(id), body })));
 }
 
 export const setVenueDeskPaused = (id: VenueId, dmx_paused: boolean) => change(id, { dmx_paused });

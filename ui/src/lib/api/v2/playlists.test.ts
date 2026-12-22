@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
+import { ApiError } from '../errors';
 import { v2 } from '../http';
 import type { PlaylistId, SceneId } from '../types';
 import { control, getPlayer, getPlaylists, savePlaylist } from './playlists';
@@ -123,4 +124,20 @@ test('pauses and goes on by saying which, and skips and stops by asking', async 
 		'/api/v2/playlist-player/next',
 		'/api/v2/playlist-player/stop'
 	]);
+});
+
+test('a refusal names the settings as this app does', async () => {
+	const errors = [
+		['default_duration_ms'],
+		['items', 0, 'duration_ms'],
+		['timing', 'jitter', 'factor_max']
+	].map((path) => ({ loc: ['body', ...path], msg: path.join('.'), type: 'validation' }));
+	vi.mocked(v2.PATCH).mockRejectedValueOnce(new ApiError(422, 'No', {}, errors));
+	await expect(savePlaylist({ seconds: 1 }, id)).rejects.toMatchObject({
+		fields: {
+			seconds: 'default_duration_ms',
+			'items.0': 'items.0.duration_ms',
+			longest: 'timing.jitter.factor_max'
+		}
+	});
 });

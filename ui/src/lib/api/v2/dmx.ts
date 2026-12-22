@@ -1,6 +1,7 @@
 // What a lighting desk does in LedFx: which of its channels do what with which lights.
 import { type DmxAction, type DmxValues } from '$lib/dmx';
 import type { components } from '../generated/v2';
+import { renaming } from '../errors';
 import { answer, v2 } from '../http';
 import type { IntegrationId, VenueId, VirtualId } from '../types';
 
@@ -106,8 +107,11 @@ export async function saveDmxLink(
 	const body = { type: TYPES[link.does], ...settings } as never;
 	if (link.id === undefined) await answer(v2.POST(LIST, { ...at(id), body }));
 	// It stays what it is, and keeps the settings that this app doesn't show.
-	else if (link.did === link.does)
-		await answer(v2.PATCH(ONE, { ...atOne(id, link.id), body: settings as never }));
+	else if (link.did === link.does) {
+		// The channels are a list here, and one setting.
+		const saved = answer(v2.PATCH(ONE, { ...atOne(id, link.id), body: settings as never }));
+		await renaming({ channels: 'channels' }, saved);
+	}
 	else await answer(v2.PUT(ONE, { ...atOne(id, link.id), body }));
 }
 

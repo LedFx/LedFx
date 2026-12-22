@@ -24,19 +24,59 @@ export class ApiError extends Error {
 
 	static fromAnswer(status: number, body: unknown): ApiError {
 		if (!isProblem(body)) return new ApiError(status, unexplained(status));
-		// A refused setting is at ["body", "speed"], or in a part of the body, such as
-		// ["body", "config", "speed"]. One of a segment is at ["body", "segments", 0, "end"], and
-		// becomes "segments.0".
-		const fields = Object.fromEntries(
-			(body.errors ?? [])
-				.filter(({ loc }) => loc.length > 1)
-				.map(({ loc: [, part, key], msg }) => [
-					part === 'segments' ? `segments.${key}` : String(typeof key === 'string' ? key : part),
-					msg
-				])
-		);
-		return new ApiError(status, body.detail || body.title, fields, body.errors ?? []);
+		const errors = body.errors ?? [];
+		// LedFx's sentence for refused settings can be a mere count of them.
+		const reasons = status === 422 ? reasonsOf(errors.map(({ msg }) => msg)) : undefined;
+		return new ApiError(status, reasons || body.detail || body.title, fieldsOf(errors), errors);
 	}
+
+	/**
+	 * The same refusal with the settings under other names. `names` has LedFx's way to each below
+	 * "body", such as "items.*.duration_ms", and the name it gets; "*" stands for one step of any name.
+	 */
+	renamed(names: Readonly<Record<string, string>>): ApiError {
+		const nameOf = (path: (string | number)[]) => {
+			for (const [theirs, ours] of Object.entries(names)) {
+				const steps = theirs.split('.');
+				const fits = (step: string, at: number) =>
+					at < path.length && (step === '*' || step === path[at]);
+				if (steps.every(fits)) return ours.replace('*', String(path[steps.indexOf('*')]));
+			}
+		};
+		const fields = fieldsOf(
+			this.errors.map((error) => {
+				const name = nameOf(error.loc.slice(1));
+				return name === undefined ? error : { ...error, loc: ['body', name] };
+			})
+		);
+		return new ApiError(this.status, this.message, fields, this.errors);
+	}
+}
+
+/** A refused setting is at ["body", "speed"], or in a part of the body, such as ["body", "config", "speed"]. */
+function fieldsOf(errors: NonNullable<Problem['errors']>): Record<string, string> {
+	return Object.fromEntries(
+		errors
+			.filter(({ loc }) => loc.length > 1)
+			.map(({ loc: [, part, key], msg }) => [
+				// One of a segment is at ["body", "segments", 0, "end"], and becomes "segments.0".
+				part === 'segments' ? `segments.${key}` : String(typeof key === 'string' ? key : part),
+				msg
+			])
+	);
+}
+
+/** Several reasons as one text, each said once. */
+export function reasonsOf(reasons: string[]): string | undefined {
+	const each = [...new Set(reasons)];
+	return each.length > 1 ? each.map((reason) => reason.replace(/\.$/, '')).join('. ') : each[0];
+}
+
+/** For a call that sends settings under other names than its caller has: a refusal uses the caller's. */
+export function renaming<T>(names: Readonly<Record<string, string>>, call: Promise<T>): Promise<T> {
+	return call.catch((error: unknown) => {
+		throw error instanceof ApiError ? error.renamed(names) : error;
+	});
 }
 
 const unexplained = (status: number) => m.errors_unexplained({ status });

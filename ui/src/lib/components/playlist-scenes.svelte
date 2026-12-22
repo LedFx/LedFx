@@ -3,14 +3,17 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import type { Playlist, PlaylistItem, Scene } from '$lib/api/types';
+	import { SECONDS_LIMITS } from '$lib/api/v2/playlists';
 	import { Button } from '$lib/components/ui/button';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { Label } from '$lib/components/ui/label';
 	import { Switch } from '$lib/components/ui/switch';
+	import { outsideLimits } from '$lib/schema/limits';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { ListDraft } from '$lib/state/list-draft.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
 	import { byName } from '$lib/text';
+	import ErrorText from './error-text.svelte';
 	import RowActions from './row-actions.svelte';
 	import SaveForm from './save-form.svelte';
 	import ScenePicture from './scene-picture.svelte';
@@ -26,6 +29,9 @@
 	/** Gone, and still in the list. */
 	const isGone = $derived(draft.items.some(({ scene }) => playlist.missing.includes(scene)));
 	const isChanged = $derived(draft.isChanged || switched !== undefined);
+	const outside = $derived(
+		draft.items.map(({ seconds }) => outsideLimits(seconds, SECONDS_LIMITS))
+	);
 
 	function discard() {
 		draft.discard();
@@ -44,8 +50,10 @@
 <SaveForm
 	label={m.playlist_scenes_label()}
 	{submission}
-	problem={submission.problem}
-	canSave={isChanged && (every || draft.items.length > 0)}
+	problem={submission.unplaced(
+		(key) => !every && draft.items.some((_, at) => key === `items.${at}`)
+	)}
+	canSave={isChanged && (every || (draft.items.length > 0 && !outside.some(Boolean)))}
 	isUnsaved={isChanged}
 	isStale={draft.isStale}
 	onsave={save}
@@ -105,7 +113,9 @@
 				aria-label={m.playlist_scenes_seconds({ place: at + 1 })}
 				value={seconds}
 				nullable
-				min={0.5}
+				min={SECONDS_LIMITS.min}
+				max={SECONDS_LIMITS.max}
+				aria-invalid={outside[at] || submission.fields[`items.${at}`] ? true : undefined}
 				placeholder={String(playlist.seconds)}
 				class="w-18"
 				onchange={(value) => draft.set(at, { seconds: value })}
@@ -123,5 +133,6 @@
 				onremove={() => draft.remove(at)}
 			/>
 		</div>
+		<ErrorText message={outside[at] ?? submission.fields[`items.${at}`]} class="w-full text-xs" />
 	</li>
 {/snippet}

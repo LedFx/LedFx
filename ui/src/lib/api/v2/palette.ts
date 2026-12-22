@@ -1,5 +1,6 @@
 // Colours and gradients that have a name. A setting of an effect can hold the id of one in place of
 // a colour: the light then follows it when it changes.
+import { renaming } from '../errors';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 import type { SceneId, VirtualId } from '../types';
@@ -44,16 +45,16 @@ export async function updateSwatch(
 	{ name, css }: Partial<Pick<Swatch, 'name' | 'css'>>
 ): Promise<Swatch> {
 	const body = { name, value: css };
-	return swatchOf(
-		await (kind === 'colors'
+	const saved =
+		kind === 'colors'
 			? answer(v2.PATCH('/api/v2/colors/{color_id}', { params: { path: { color_id: id } }, body }))
 			: answer(
 					v2.PATCH('/api/v2/gradients/{gradient_id}', {
 						params: { path: { gradient_id: id } },
 						body
 					})
-				))
-	);
+				);
+	return swatchOf(await renaming({ value: 'css' }, saved));
 }
 
 /** What follows a colour or gradient. None of it lets it be removed. */

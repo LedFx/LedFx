@@ -61,9 +61,7 @@
 <SaveForm
 	label={m.light_parts_label()}
 	{submission}
-	problem={parts.some((_, at) => `segments.${at}` in submission.fields)
-		? undefined
-		: submission.problem}
+	problem={submission.unplaced((key) => parts.some((_, at) => key === `segments.${at}`))}
 	canSave={draft.isChanged && parts.length > 0}
 	isUnsaved={draft.isChanged}
 	isStale={draft.isStale}
