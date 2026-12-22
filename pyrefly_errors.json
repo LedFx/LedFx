@@ -9633,13 +9633,6 @@
       "severity": "error"
     },
     {
-      "column": 28,
-      "path": "ledfx/effects/water.py",
-      "name": "bad-assignment",
-      "concise_description": "`None` is not assignable to attribute `drops_queue` with type `Queue[Unknown]`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/water.py",
       "name": "missing-override-decorator",
