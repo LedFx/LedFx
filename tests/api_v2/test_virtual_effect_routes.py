@@ -487,7 +487,7 @@ async def test_put_refuses_a_setting_naming_a_missing_virtual(
     )
     body = await expect_problem(resp, 422, "validation")
     assert body["errors"][0]["loc"] == ["body", "config", setting]
-    assert "No virtual has the id 'ghost'" in body["errors"][0]["msg"]
+    assert body["errors"][0]["msg"] == "No light has the id 'ghost'"
 
 
 @pytest.mark.parametrize("effect_type", ["blender", "radial"])

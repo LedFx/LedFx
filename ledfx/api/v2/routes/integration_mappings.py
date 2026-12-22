@@ -23,7 +23,7 @@ from ledfx.api.v2.models.dmx_input import (
     stored_channels,
 )
 from ledfx.api.v2.models.ids import IntegrationIdParam, MappingIdParam
-from ledfx.errors import Conflict, Invalid, ensure_writable
+from ledfx.errors import Conflict, Invalid, UnknownId, ensure_writable
 from ledfx.integrations.dmx_input import DMXInput
 
 if TYPE_CHECKING:
@@ -36,13 +36,13 @@ def _check_lights(ledfx: "LedFxCore", body: MappingBody) -> None:
     """Raises Invalid for a venue, a virtual or a pad that is not there."""
     venues = ledfx.venues.list_venues()
     if body.venue_id is not None and body.venue_id not in venues:
-        raise Invalid(f"There is no venue {body.venue_id}", loc=("body", "venue_id"))
+        raise UnknownId("venue", body.venue_id, loc=("body", "venue_id"))
     match body:
         case (
             ColorMappingBody(virtual_id=str(virtual_id))
             | FixtureMappingBody(virtual_id=str(virtual_id))
         ) if ledfx.virtuals.get(virtual_id) is None:
-            raise Invalid(f"There is no light {virtual_id}", loc=("body", "virtual_id"))
+            raise UnknownId("virtual", virtual_id, loc=("body", "virtual_id"))
         case TriggerMappingBody(venue_id=None, pad_index=int()):
             # v1 stores one, which does nothing.
             raise Invalid("A pad needs a venue_id", loc=("body", "pad_index"))

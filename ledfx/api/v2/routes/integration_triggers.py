@@ -12,7 +12,7 @@ from ledfx.api.v2.models.triggers import (
     TriggerUpdate,
     TriggerUpdateView,
 )
-from ledfx.errors import InUse, Invalid, ensure_writable
+from ledfx.errors import InUse, UnknownId, ensure_writable
 from ledfx.integrations.spotify import Spotify, trigger_id_of
 
 if TYPE_CHECKING:
@@ -23,7 +23,7 @@ router = Router(tag="integrations")
 
 def _check_scene(ledfx: "LedFxCore", scene_id: str) -> None:
     if ledfx.scenes.get(scene_id) is None:
-        raise Invalid(f"There is no scene {scene_id}", loc=("body", "scene_id"))
+        raise UnknownId("scene", scene_id, loc=("body", "scene_id"))
 
 
 @router.get("/integrations/{integration_id}/triggers")

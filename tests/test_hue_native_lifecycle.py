@@ -1370,6 +1370,7 @@ def hue_with_owner_virtual(
     core.devices.is_kept_dark.return_value = False
     core.devices.values.return_value = [device]
     core.devices.get.side_effect = {"hue": device}.get
+    core.devices.get_or_raise.return_value = device
     add_virtual(
         core,
         "owner",

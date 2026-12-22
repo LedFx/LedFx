@@ -1080,6 +1080,18 @@ async def test_a_device_that_did_not_load_can_not_be_used(
     assert problem["detail"] == "The device could not be loaded"
 
 
+async def test_a_segment_can_not_go_on_a_device_that_did_not_load(
+    v2_client: Client,
+) -> None:
+    segment = {"device_id": GONE, "start": 3, "end": 4}
+    resp = await v2_client.patch(
+        f"/api/v2/virtuals/{SHELF}", json={"segments": [segment]}
+    )
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "segments", 0, "device_id"]
+    assert problem["detail"] == "The device could not be loaded"
+
+
 async def test_a_device_that_did_not_load_has_no_preview(v2_client: Client) -> None:
     live = await greeted(await v2_client.ws_connect("/api/v2/websocket"))
     answer = await live.ask("subscribe_device_preview", 1, device_id=GONE)

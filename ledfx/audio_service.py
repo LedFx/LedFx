@@ -46,7 +46,7 @@ from ledfx.effects.audio import (
     is_snapcast_device,
     network_device_name,
 )
-from ledfx.errors import Invalid, Unavailable, ensure_writable
+from ledfx.errors import Invalid, Unavailable, UnknownId, ensure_writable
 from ledfx.events import (
     AudioDeviceListChangedEvent,
     Resource,
@@ -481,12 +481,12 @@ class AudioService:
 
     @staticmethod
     def input_by_id(id: str, *, loc: tuple[str | int, ...] = ()) -> AudioInput:
-        """The input with this id. Raises Invalid, at loc, when it isn't
+        """The input with this id. Raises UnknownId, at loc, when it isn't
         there now."""
         for audio_input in AudioInputSource.inputs():
             if audio_input.id == id:
                 return audio_input
-        raise Invalid(f"No audio input has the id '{id}'", loc=loc)
+        raise UnknownId("audio input", id, loc=loc)
 
     def chosen_input_id(self) -> str | None:
         """The id of the chosen input, whether or not it is there now, or

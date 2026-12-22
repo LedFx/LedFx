@@ -29,6 +29,7 @@ from ledfx.color import (
     coerce_color,
     validate_gradient,
 )
+from ledfx.errors import UnknownId
 from ledfx.fsutil import escape_half_an_emoji
 from ledfx.ids import IdKind, is_id
 
@@ -303,7 +304,7 @@ class LiveIds:
     def __call__(self, value: object) -> object:
         if value == "" or value in self.ids():
             return value
-        raise ValueError(f"No {self.kind} has the id {value!r}")
+        raise UnknownId(self.kind, value)
 
 
 RUNTIME_CONTEXT = {"runtime": True}

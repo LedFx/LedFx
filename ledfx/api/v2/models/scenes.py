@@ -29,7 +29,7 @@ from ledfx.api.v2.models.virtuals import (
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Scene as StoredScene
 from ledfx.configuration.models import SceneVirtual
-from ledfx.errors import Invalid, NotFound
+from ledfx.errors import Invalid, NotFound, UnknownId
 from ledfx.scenes import StartedEffect, scene_action
 
 if TYPE_CHECKING:
@@ -209,8 +209,7 @@ def _new_entry(
     """sent as it is stored; Invalid, at its place in the body, when it cannot
     work."""
     if ledfx.virtuals.get(sent.virtual_id) is None:
-        unknown = NotFound("Virtual", sent.virtual_id)
-        raise Invalid(unknown.detail, loc=(*at, "virtual_id"))
+        raise UnknownId("virtual", sent.virtual_id, loc=(*at, "virtual_id"))
     if isinstance(sent, SceneSwitch):
         return SceneVirtual(action=sent.action)
     if sent.preset is not None:

@@ -10,7 +10,15 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic_core import from_json
 
 from ledfx.api.v2.core.encode import as_json
-from ledfx.errors import Conflict, InUse, Invalid, LedFxError, NotFound, for_people
+from ledfx.errors import (
+    Conflict,
+    InUse,
+    Invalid,
+    LedFxError,
+    NotFound,
+    for_people,
+    reason_for_people,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -105,10 +113,10 @@ def validation_errors(
     """pydantic's errors as Problem errors, each loc prefixed (e.g. "body").
     Inputs are left out: they can be large, and the client sent them."""
     return [
-        ProblemDetailError(loc=[*prefix, *e["loc"]], msg=e["msg"], type=e["type"])
-        for e in err.errors(
-            include_url=False, include_context=False, include_input=False
+        ProblemDetailError(
+            loc=[*prefix, *e["loc"]], msg=reason_for_people(e), type=e["type"]
         )
+        for e in err.errors(include_url=False, include_input=False)
     ]
 
 

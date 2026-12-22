@@ -1,9 +1,11 @@
 """Domain errors raised by managers; v1 and v2 map them to HTTP responses."""
 
+from functools import partial
 from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
     from pydantic import ValidationError
+    from pydantic_core import ErrorDetails
 
     from ledfx.core import LedFxCore
 
@@ -102,6 +104,41 @@ class Invalid(LedFxError):
     status: ClassVar[int] = 422
     problem: ClassVar[str] = "validation"
     title: ClassVar[str] = "Validation failed"
+
+
+class UnknownId(Invalid, ValueError):
+    """A request refers to a {kind} by an id that none has. (A path with such an
+    id is NotFound.) A ValueError too, so that a pydantic validator can raise it."""
+
+    def __init__(
+        self,
+        kind: str,
+        id: object,
+        *,
+        loc: tuple[str | int, ...] = (),
+        with_ids: str | None = None,
+    ) -> None:
+        missing = f"has the id {id!r}"
+        super().__init__(
+            f"No {for_people(kind)} {missing}",
+            loc=loc,
+            with_ids=f"No {kind} {missing}" if with_ids is None else with_ids,
+        )
+        self.kind = kind
+        self.id = id
+
+    def __reduce__(self):
+        again = partial(type(self), with_ids=str(self))
+        return again, (self.kind, self.id), self.__dict__
+
+
+def reason_for_people(problem: "ErrorDetails") -> str:
+    """What one of pydantic's errors says, without the "Value error, " that
+    pydantic puts before the text of a validator."""
+    raised = problem.get("ctx", {}).get("error")
+    if isinstance(raised, LedFxError):
+        return raised.detail
+    return str(raised) if isinstance(raised, ValueError) else problem["msg"]
 
 
 class Unavailable(LedFxError):
