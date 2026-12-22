@@ -1044,12 +1044,18 @@ class SendspinAudioStream:
         backoff = 1.0
         max_backoff = 30.0
         attempt = 0
+        loop = asyncio.get_running_loop()
         while self._active:
             attempt += 1
+            started = loop.time()
             try:
-                await self._connect_and_receive()
-                backoff = 1.0  # reset on clean exit
-                attempt = 0
+                try:
+                    await self._connect_and_receive()
+                finally:
+                    if loop.time() - started > max_backoff:
+                        # It was a good connection, not one more failure.
+                        backoff = 1.0
+                        attempt = 1
             except asyncio.CancelledError:
                 # Only exit if self._active is False (i.e., explicit stop/close)
                 if not self._active:

@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
@@ -177,3 +178,48 @@ async def test_now_playing_gets_the_covers_and_is_cleared_on_a_disconnect(
             await connection
 
     now_playing.clear.assert_called_once_with()
+
+
+@pytest.mark.parametrize("ends_by", [ConnectionError, asyncio.CancelledError])
+async def test_the_wait_grows_until_a_connection_lasts(
+    stream: SendspinAudioStream, ends_by: type[BaseException]
+) -> None:
+    """The third connection lasts a minute, the others end at once. It ends as the
+    server goes, or as the watchdog cancels it."""
+    now = 0.0
+    connections = 0
+    waits: list[float] = []
+
+    async def connect() -> None:
+        nonlocal now, connections
+        connections += 1
+        if connections == 3:
+            now += 60
+            raise ends_by
+        raise ConnectionError("gone")
+
+    async def wait_for(
+        stopped: Coroutine[object, object, bool], timeout: float
+    ) -> None:
+        stopped.close()
+        waits.append(timeout)
+        stream._active = len(waits) < 9
+        raise TimeoutError
+
+    async def no_sleep(seconds: float) -> None:
+        pass
+
+    stream_asyncio = SimpleNamespace(
+        **{name: getattr(asyncio, name) for name in dir(asyncio) if name[0] != "_"}
+    )
+    stream_asyncio.wait_for = wait_for
+    stream_asyncio.sleep = no_sleep
+    stream_asyncio.get_running_loop = lambda: SimpleNamespace(time=lambda: now)
+    stream._stop_event = asyncio.Event()
+    with (
+        patch.object(stream, "_connect_and_receive", connect),
+        patch("ledfx.sendspin.stream.asyncio", stream_asyncio),
+    ):
+        await stream._reconnect_loop()
+
+    assert waits == [1, 2, 1, 2, 4, 8, 16, 30, 30]
