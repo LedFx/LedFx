@@ -15,6 +15,7 @@ export const CHANGES = {
 	// Its schema, which makes it a type of effect, is read on LedFx's notice.
 	addSavedEffect: ['effects'],
 	addScene: ['scenes'],
+	addSceneOf: ['scenes'],
 	addSoundServer: ['audio'],
 	addSwatch: ['palette'],
 	addVenue: ['venues'],

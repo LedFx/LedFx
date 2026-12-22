@@ -5,6 +5,7 @@
 	import PageHeader from '$lib/components/page-header.svelte';
 	import Spectrum from '$lib/components/spectrum.svelte';
 	import Track from '$lib/components/track.svelte';
+	import WarmSilence from '$lib/components/warm-silence.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
@@ -94,7 +95,10 @@
 
 	<section aria-labelledby="silence">
 		<h2 id="silence" class="mb-3 font-medium">{m.audio_silence()}</h2>
-		<div class="panel p-4 md:p-5"><ConfigSection section="silence_scene" /></div>
+		<div class="panel p-4 md:p-5">
+			<ConfigSection section="silence_scene" />
+			<WarmSilence />
+		</div>
 	</section>
 
 	<section aria-labelledby="plays">

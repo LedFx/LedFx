@@ -80,6 +80,7 @@ import {
 } from './v2/qlc';
 import {
 	addScene,
+	addSceneOf,
 	getScenes,
 	removeScene,
 	renameScene,
@@ -199,6 +200,7 @@ export const api = {
 	removePreset,
 	scenes: getScenes,
 	addScene,
+	addSceneOf,
 	retakeScene,
 	startScene,
 	renameScene,
