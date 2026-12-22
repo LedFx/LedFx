@@ -33,7 +33,7 @@ from ledfx.errors import NotFound
 from ledfx.events import Event
 from ledfx.ids import IdKind, new_id
 from ledfx.integrations import IntegrationManager, Status
-from ledfx.integrations.mqtt import MQTT, MqttClient
+from ledfx.integrations.mqtt import MQTT, Message, MqttClient
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.utils import get_primary_ip
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -1068,6 +1068,34 @@ async def test_a_cancelled_clean_up_does_not_wait_for_a_stuck_client(
     cleanup_client.stop_may_finish.set()
 
     assert ended_at_once
+    await _wait_until_stopped(cleanup_client)
+
+
+async def test_a_deletion_does_not_wait_for_a_stuck_client(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Else LedFx's exit waits too: for the request that deletes it."""
+    managed = Managed("mqtt_hass", ListenerCount())
+    client = await managed.activate()
+    await _paho_reports_a_connection(managed.integration, client)
+
+    async def nothing_confirmed(_: mqtt.Client, messages: list[Message]) -> object:
+        return messages
+
+    monkeypatch.setattr(
+        managed.integration._mqtt, "publish_confirmed", nothing_confirmed
+    )
+    removing = asyncio.create_task(managed.remove())
+    cleanup_client = await _wait_for_client_number(2)
+    cleanup_client.stop_may_finish.clear()
+    _report_connection(managed.integration, cleanup_client)
+
+    await asyncio.wait({removing}, timeout=1)
+    ended_at_once = removing.done()
+    cleanup_client.stop_may_finish.set()
+
+    assert ended_at_once
+    assert "did not confirm that these were removed" in caplog.text
     await _wait_until_stopped(cleanup_client)
 
 

@@ -36,7 +36,9 @@ async def broker() -> AsyncIterator[LoopbackBroker]:
     broker.stop()
 
 
-def _integration(kind: str, broker: LoopbackBroker) -> MQTT | MQTT_HASS:
+def _integration(
+    kind: str, broker: LoopbackBroker, topic: str = "homeassistant"
+) -> MQTT | MQTT_HASS:
     """Switched off."""
     ledfx = fake_ledfx()
     ledfx.loop = asyncio.get_running_loop()
@@ -45,7 +47,7 @@ def _integration(kind: str, broker: LoopbackBroker) -> MQTT | MQTT_HASS:
     if kind == "mqtt":
         mqtt = MQTT.Config(topic="ledfx", ip_address="127.0.0.1", port=broker.port)
         return MQTT(ledfx, mqtt, False, {})
-    hass = MQTT_HASS.Config(ip_address="127.0.0.1", port=broker.port)
+    hass = MQTT_HASS.Config(topic=topic, ip_address="127.0.0.1", port=broker.port)
     return MQTT_HASS(ledfx, hass, False, {})
 
 
@@ -167,6 +169,20 @@ async def test_a_clean_up_that_is_cancelled_leaves_no_client(
 
     assert integration._mqtt._current is None
     broker.answers.set()
+    await _until(lambda: not broker.has_connections())
+
+
+async def test_a_clean_up_that_cannot_be_published_leaves_no_client(
+    broker: LoopbackBroker,
+) -> None:
+    """paho refuses to publish to a topic with a wildcard in it."""
+    integration = _integration("mqtt_hass", broker, topic="home/+")
+    integration._mqtt.has_connected = True
+
+    with pytest.raises(ValueError, match="wildcards"):
+        await integration.on_delete()
+
+    assert integration._mqtt._current is None
     await _until(lambda: not broker.has_connections())
 
 

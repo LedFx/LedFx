@@ -1118,11 +1118,10 @@ class MQTT_HASS(Integration):
             removals += self._removal_of_light(virtual_id)
         try:
             unconfirmed = await self._mqtt.publish_confirmed(client, removals)
-        except asyncio.CancelledError:
-            # LedFx stops, and waits for this task: paho's thread may be stuck.
+        finally:
+            # Not waited for: paho's thread may be stuck, and LedFx's exit would
+            # wait too. Once told to stop, it sends no message again.
             self._mqtt.stop_in_background()
-            raise
-        await self._mqtt.stop()
         if unconfirmed:
             prefix = f"{self.config.topic}/"
             entities = {
