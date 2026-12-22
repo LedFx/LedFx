@@ -5,6 +5,7 @@ import logging
 import re
 import urllib.error
 import urllib.request
+from http.client import HTTPException
 from json import JSONDecodeError
 
 from aiohttp import web
@@ -124,8 +125,15 @@ class GetNanoleadTokenEndpoint(RestEndpoint):
             # Nanoleaf answers 403 when it is not in pairing mode.
             _LOGGER.warning(pairing_hint)
             return await self.internal_error(pairing_hint, "error")
-        except (OSError, ValueError) as msg:
-            error_message = f"Error getting Nanoleaf token from {ip}:{port}: {msg}"
-            _LOGGER.warning(error_message)
-            return await self.internal_error(error_message, "error")
-        return await self.bare_request_success(token)
+        except (OSError, ValueError) as error:
+            reason = str(error)
+        except HTTPException:  # it isn't HTTP, or was cut off
+            reason = (
+                "something answered, but not like a Nanoleaf. "
+                "Check its IP address and port"
+            )
+        else:
+            return await self.bare_request_success(token)
+        error_message = f"Error getting Nanoleaf token from {ip}:{port}: {reason}"
+        _LOGGER.warning(error_message)
+        return await self.internal_error(error_message, "error")

@@ -573,16 +573,29 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         # Setup may have opened the session with no output to close it.
         await self._close_http()
 
+    @contextmanager
+    def _failure_to_fetch(self, what: str) -> Iterator[None]:
+        """Around a request to the panel: a ValueError naming what if the panel
+        does not answer in time, or its answer is broken."""
+        try:
+            with errors_without_the_url():
+                yield
+        except (aiohttp.ClientError, TimeoutError) as e:
+            raise ValueError(
+                f"{self.name} could not fetch Nanoleaf {what}: {e!r}"
+            ) from e
+
     async def _new_token(self) -> str:
         _LOGGER.info("acquiring nanoleaf auth token...")
-        async with self._http().post(
-            self.url("new"),
-            timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_S),
-            allow_redirects=False,  # as in _get_reply
-        ) as response:
-            if response.status == 200:
-                reply = await self._read_reply(response, TOKEN_REPLY)
-                return reply["auth_token"]
+        with self._failure_to_fetch("auth token"):
+            async with self._http().post(
+                self.url("new"),
+                timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_S),
+                allow_redirects=False,  # as in _get_reply
+            ) as response:
+                if response.status == 200:
+                    reply = await self._read_reply(response, TOKEN_REPLY)
+                    return reply["auth_token"]
 
         raise NotPaired(
             "No token, press sync button first",
@@ -613,31 +626,26 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         """GET url from the panel, as the reply it should be; a ValueError
         naming what if the panel does not answer in time, or answers
         something else."""
-        try:
-            with errors_without_the_url():
-                async with self._http().get(
-                    url,
-                    timeout=aiohttp.ClientTimeout(total=timeout_s),
-                    # A redirect could take the token to another host.
-                    allow_redirects=False,
-                ) as response:
-                    try:
-                        return await self._read_reply(response, reply)
-                    except OddReply as error:
-                        if response.status in (401, 403):
-                            raise RefusedConfig(
-                                "The Nanoleaf does not accept this auth_token. "
-                                "Clear it, hold the Nanoleaf's power button for "
-                                "5 to 7 seconds, until its lights flash, then "
-                                "try again",
-                                setting="auth_token",
-                                bad_answer=error.bad_answer,
-                            ) from None
-                        raise
-        except (aiohttp.ClientError, TimeoutError) as e:
-            raise ValueError(
-                f"{self.name} could not fetch Nanoleaf {what}: {e!r}"
-            ) from e
+        with self._failure_to_fetch(what):
+            async with self._http().get(
+                url,
+                timeout=aiohttp.ClientTimeout(total=timeout_s),
+                # A redirect could take the token to another host.
+                allow_redirects=False,
+            ) as response:
+                try:
+                    return await self._read_reply(response, reply)
+                except OddReply as error:
+                    if response.status in (401, 403):
+                        raise RefusedConfig(
+                            "The Nanoleaf does not accept this auth_token. "
+                            "Clear it, hold the Nanoleaf's power button for "
+                            "5 to 7 seconds, until its lights flash, then "
+                            "try again",
+                            setting="auth_token",
+                            bad_answer=error.bad_answer,
+                        ) from None
+                    raise
 
     def _check_target(self, target: tuple[str, int], what: str) -> None:
         """Refuse a result fetched from an address the device no longer has.
