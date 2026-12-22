@@ -14,7 +14,8 @@ it names are in `ledfx/loop_thread.py`.
 | Sender threads | One per active device whose sends can wait (`Device.SENDS_CAN_WAIT`): `FrameSender` in `ledfx/devices/frame_sender.py`, thread `Sender: <device name>` | Send the newest frame through the device's output, so that a serial line, a TCP connection or a DTLS stream doesn't hold up the drawing. |
 | Audio producers | The PortAudio callback, `AudioInputSource._audio_sample_callback` in `ledfx/effects/audio.py`; or the Sendspin stream's own thread and loop in `ledfx/sendspin/stream.py` | Analyse audio and notify subscribers (`_invoke_callbacks`). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
 | Foreign library threads | paho (`MqttClient` in `ledfx/integrations/mqtt.py`, used by the MQTT and MQTT_HASS integrations), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
-| Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, DNS, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check): see [Blocking I/O off the loop](#blocking-io-off-the-loop). |
+| Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check): see [Blocking I/O off the loop](#blocking-io-off-the-loop). |
+| Name lookups | A daemon thread for each host name (`ledfx/name_lookup.py`), thread `name lookup` | Ask the system for a host's address. LedFx's exit waits for the executor, but not for these: see [Name lookups](#name-lookups). |
 
 ## Crossing to the loop
 
@@ -85,7 +86,7 @@ can use it:
 
 ## Blocking I/O off the loop
 
-Blocking work (DNS, HTTP, a socket handshake, a file) runs in the
+Blocking work (HTTP, a socket handshake, a file) runs in the
 executor, and its result is applied on the loop. Between the two, the
 state the work was for can change: the user edits the device's address,
 deactivates it, or a newer lookup starts. A result for a superseded state
@@ -100,7 +101,7 @@ while `ticket.is_current()`. `apply_if_current` is the way to do it:
 
 ```python
 resolved = await apply_if_current(
-    look_up(address, self._ledfx.thread_executor),
+    look_up(address),
     lock=self.device_lock,
     is_current=ticket.is_current,
     apply=self._use_destination,  # runs under device_lock
@@ -112,7 +113,7 @@ resolved = await apply_if_current(
 A device's address refresh works this way
 (`AddressLookupDevice.resolve_address` in `ledfx/devices/__init__.py`):
 it takes the supervisor's `config_ticket()` under `device_lock`, looks
-the address up in the executor (`look_up` in
+the address up (`look_up` in
 `ledfx/devices/addresses.py`), and applies the result only while that
 ticket is current, so a lookup for an address the user has since
 changed is dropped. See [Device output](#device-output) for what the
@@ -288,6 +289,20 @@ on the loop. The device never opens or closes it itself.
   connected output that fails reports itself lost
   (`supervisor.report_lost`), and the supervisor closes and reopens it.
 
+### Name lookups
+
+The system can take half a minute to give up on a DNS server that doesn't
+answer, and nothing can interrupt it. So no thread that the exit waits for looks
+a name up (`ledfx/name_lookup.py`):
+
+- **On the loop**, `LedFxLoop` looks names up on daemon threads. aiohttp,
+  `asyncio.open_connection` and `look_up` all ask the loop. Two that ask for
+  the same name wait for one lookup. A thread with a loop of its own (the
+  Sendspin and Snapcast streams) uses `LedFxLoop` too.
+- **In the executor**, a download calls `look_up_blocking`. As LedFx stops, it
+  raises an `OSError` at once (`lookups_given_up` in `LedFxCore.async_stop`),
+  so the download fails and the thread ends.
+
 ### Shutdown order
 
 `LedFxCore.async_stop` stops the running playlist and then sends
@@ -355,8 +370,9 @@ for a step of an effect to end.
   else meanwhile, including code that wants the same lock.
 - **`Effect.lock` is not reentrant** (a plain `threading.Lock`): a method
   that holds it must not call another that takes it.
-- **No blocking I/O on the loop or on the drawing thread.** Files, DNS,
-  sockets and HTTP go to the executor (ruff's ASYNC rules refuse the plain
+- **No blocking I/O on the loop or on the drawing thread.** Files,
+  sockets and HTTP go to the executor, host names to
+  [Name lookups](#name-lookups) (ruff's ASYNC rules refuse the plain
   cases inside a coroutine, but not in a function it calls). What the drawing
   thread waits for, every light waits for.
 - **A thread that another one joins waits on a `threading.Event`**, which

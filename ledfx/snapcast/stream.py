@@ -21,6 +21,7 @@ from numpy.typing import NDArray
 
 from ledfx.consts import PROJECT_VERSION
 from ledfx.events import AudioSourceErrorEvent, Events
+from ledfx.name_lookup import LedFxLoop
 from ledfx.snapcast import protocol
 from ledfx.snapcast.config import DEFAULT_CLIENT_NAME, DEFAULT_PORT
 from ledfx.snapcast.protocol import MessageType
@@ -246,7 +247,7 @@ class SnapcastAudioStream:
     # ------------------------------------------------------------------
 
     def _run(self):
-        self._loop = asyncio.new_event_loop()
+        self._loop = LedFxLoop()
         asyncio.set_event_loop(self._loop)
         try:
             self._main_task = self._loop.create_task(self._reconnect_loop())

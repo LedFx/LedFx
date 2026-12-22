@@ -50,6 +50,7 @@ from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import raise_off_the_loop_in_dev_mode, start_on_loop
 from ledfx.mdns_manager import ZeroConfRunner
+from ledfx.name_lookup import LedFxLoop, lookups_given_up
 from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
 from ledfx.nowplaying.providers.smtc import SMTCNowPlayingProvider
@@ -169,7 +170,7 @@ class LedFxCore:
         self.offline_mode = offline_mode
         self.reconcile_crash_reports()
 
-        self.loop = asyncio.new_event_loop()
+        self.loop: asyncio.AbstractEventLoop = LedFxLoop()
         _LOGGER.info("Using standard asyncio loop")
 
         self.thread_executor = ThreadPoolExecutor()
@@ -908,7 +909,13 @@ class LedFxCore:
             _LOGGER.debug("LedFx is already stopping (exit code %s).", exit_code)
             return
         self._stopping = True
+        # From the start: the HTTP server's stop waits for open requests, and
+        # one may wait for the address of a picture's server.
+        with lookups_given_up():
+            await self._stop_everything(exit_code)
+        return exit_code
 
+    async def _stop_everything(self, exit_code: int) -> None:
         _LOGGER.info("Stopping LedFx.")
         closing_integrations: asyncio.Task[None] | None = None
         try:
@@ -1016,4 +1023,3 @@ class LedFxCore:
             if self.exit_code != 1:
                 self.exit_code = exit_code
             self.loop.stop()
-        return exit_code

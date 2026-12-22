@@ -3,7 +3,6 @@ and the IP address a lookup turns it into."""
 
 import socket
 import threading
-from concurrent.futures import Executor, ThreadPoolExecutor
 from ipaddress import IPv4Address
 from unittest.mock import patch
 
@@ -98,7 +97,7 @@ async def test_an_ip_address_is_not_looked_up(monkeypatch: pytest.MonkeyPatch) -
         lookups.append(host)
 
     monkeypatch.setattr(socket, "getaddrinfo", record)
-    assert await look_up("10.0.0.5", None) == IPv4Address("10.0.0.5")
+    assert await look_up("10.0.0.5") == IPv4Address("10.0.0.5")
     assert lookups == []
 
 
@@ -110,29 +109,14 @@ async def test_a_host_name_resolves_to_its_ipv4_address(
 ) -> None:
     families: list[int] = []
 
-    def answer(host: str, port: None, family: int, type: int) -> list[AddressInfo]:
+    def answer(host: str, port: None, family: int, *args: object) -> list[AddressInfo]:
         families.append(family)
         return [(socket.AF_INET, socket.SOCK_DGRAM, 17, "", ("10.0.0.7", 0))]
 
     monkeypatch.setattr(socket, "getaddrinfo", answer)
-    address = await look_up("wled.local", None)
+    address = await look_up("wled.local")
     assert address == IPv4Address("10.0.0.7")
     assert families == [socket.AF_INET]
-
-
-async def test_a_lookup_runs_in_the_executor_it_is_given(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    threads: list[str] = []
-
-    def answer(host: str, *args: object) -> list[AddressInfo]:
-        threads.append(threading.current_thread().name)
-        return [(socket.AF_INET, socket.SOCK_DGRAM, 17, "", ("10.0.0.7", 0))]
-
-    monkeypatch.setattr(socket, "getaddrinfo", answer)
-    with ThreadPoolExecutor(thread_name_prefix="core-executor") as executor:
-        await look_up("wled.local", executor)
-    assert len(threads) == 1 and threads[0].startswith("core-executor")
 
 
 async def test_a_host_that_does_not_resolve_is_not_ready(
@@ -143,7 +127,7 @@ async def test_a_host_that_does_not_resolve_is_not_ready(
 
     monkeypatch.setattr(socket, "getaddrinfo", fail)
     with pytest.raises(OutputNotReady, match="wled.local"):
-        await look_up("wled.local", None)
+        await look_up("wled.local")
 
 
 async def test_a_lookup_that_hangs_times_out(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -154,13 +138,12 @@ async def test_a_lookup_that_hangs_times_out(monkeypatch: pytest.MonkeyPatch) ->
         return []
 
     monkeypatch.setattr(socket, "getaddrinfo", hang)
-    with ThreadPoolExecutor(max_workers=1) as executor:
-        try:
-            with pytest.raises(OutputNotReady):
-                await look_up("wled.local", executor, timeout=0.05)
-        finally:
-            # The resolver call still holds the executor's thread.
-            release.set()
+    try:
+        with pytest.raises(OutputNotReady):
+            await look_up("wled.local", timeout=0.05)
+    finally:
+        # The resolver call still holds its thread.
+        release.set()
 
 
 @pytest.mark.parametrize(
@@ -192,7 +175,7 @@ async def test_adding_a_device_looks_up_its_host_normalised() -> None:
     core.devices = DeviceManager(core, context_of_core(core))
     looked_up: list[str] = []
 
-    async def resolve(host: str, executor: Executor | None) -> IPv4Address:
+    async def resolve(host: str) -> IPv4Address:
         looked_up.append(host)
         raise OutputNotReady(f"{host} does not resolve")
 

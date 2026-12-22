@@ -115,7 +115,14 @@ async def on_a_daemon_thread(work: Callable[[], _Result], name: str) -> _Result:
     a call that may never return. LedFx's stop waits for the executor's
     threads, but not for this one. A cancelled caller is free at once, and the
     thread ends by itself, if it does."""
-    loop = asyncio.get_running_loop()
+    return await start_on_a_daemon_thread(asyncio.get_running_loop(), work, name)
+
+
+def start_on_a_daemon_thread(
+    loop: asyncio.AbstractEventLoop, work: Callable[[], _Result], name: str
+) -> asyncio.Future[_Result]:
+    """on_a_daemon_thread, for a caller that shares the outcome or doesn't wait
+    for it here. Loop only."""
     done: asyncio.Future[_Result] = loop.create_future()
 
     def finish(outcome: Future[_Result]) -> None:
@@ -136,7 +143,7 @@ async def on_a_daemon_thread(work: Callable[[], _Result], name: str) -> _Result:
         call_on_loop(loop, finish, outcome)
 
     threading.Thread(target=run, daemon=True, name=name).start()
-    return await done
+    return done
 
 
 def call_on_loop(
@@ -337,9 +344,9 @@ async def apply_if_current(
     """Await blocking work off the loop, then apply its outcome only if
     nothing superseded it meanwhile. Returns whether the result was applied.
 
-    ``work`` is the blocking part, already handed to the executor: a
+    ``work`` is the blocking part, already off the loop: a
     ``loop.run_in_executor(executor, blocking_call)`` future, or a coroutine
-    that awaits one (``look_up`` in ledfx/devices/addresses.py). It is awaited without
+    such as ``look_up`` in ledfx/devices/addresses.py. It is awaited without
     ``lock``, so no render thread or other caller waits on the network or
     the disk.
 

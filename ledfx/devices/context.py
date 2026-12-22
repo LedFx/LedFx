@@ -196,8 +196,7 @@ class DeviceContext:
             self._entries.request_save()
 
     async def look_up(self, host: Host) -> IPv4Address:
-        """What host names now, looked up in the executor. Raises
-        OutputNotReady if it does not resolve in time; unlike
-        run_blocking, the wait stops at the timeout, and the resolver call
-        is left to finish in the executor. Loop only."""
-        return await look_up(host, self._executor)
+        """What host names now. Raises OutputNotReady if it does not resolve in
+        time; unlike run_blocking, the wait stops at the timeout, and the
+        resolver call is left to finish on its own thread. Loop only."""
+        return await look_up(host)
