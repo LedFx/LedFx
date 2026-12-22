@@ -108,9 +108,10 @@ makes backups on its own; the reason says why:
 To go back to an older LedFx after an update, stop LedFx and keep a copy of
 config.json: the backup doesn't have what you changed since the update. Then copy
 the `VERSION` backup over config.json. Without that, lights with an effect that
-got another name since, such as Single Color, stay dark. If you use Home
-Assistant, also delete LedFx's lights there: otherwise each is there twice,
-and the old entity ids belong to the ones that no longer answer.
+got another name since, such as Single Color, stay dark, and a QLC+
+integration has lost its event listeners. If you use Home Assistant, also
+delete LedFx's lights there: otherwise each is there twice, and the old entity
+ids belong to the ones that no longer answer.
 
 LedFx makes no second copy while config.json stays the same, so a file it
 cannot load is backed up once and not at every start.
