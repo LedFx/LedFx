@@ -15,6 +15,7 @@ from ledfx.api.v2.models.venues import (
 )
 from ledfx.errors import NotFound, ensure_writable
 from ledfx.integrations.dmx_input import compute_dmx_mapped
+from ledfx.venues import GridSize
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -78,9 +79,12 @@ async def update_venue(
     case and surrounding spaces, is a 409. A virtual in another venue is a
     409 that names that venue; with move, it leaves that venue in the same
     step. While a pad is on, a virtual that joins gets its colour at once, and
-    one that leaves loses it. A pads list that does not have one pad for each
-    cell is a 422, so new rows or columns need new pads with them. Changed pads
-    count from the next press.
+    one that leaves loses it. Changed pads count from the next press.
+
+    With rows or columns and no pads, the pads that still fit stay at their row
+    and column, and new cells get a colour of the rainbow. A pads list that does
+    not have one pad for each cell is a 422. In a grid that only gets another
+    size, the pad that is on stays on at its row and column, or goes off with them.
 
     dmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears
     the pad that is on.
@@ -91,11 +95,15 @@ async def update_venue(
     changed = {path[0] for path in body.changed}
     if "name" in changed:
         ledfx.venues.ensure_free_name(update.name, renamed_id=venue_id)
+    new_pads = ("color_pads", "pads") in body.changed
+    new_size = "color_pads" in changed and not new_pads
+    grid = update.color_pads
     ledfx.venues.update(
         venue_id,
         name=update.name if "name" in changed else None,
         virtual_ids=update.virtual_ids if "virtual_ids" in changed else None,
-        color_pads=update.color_pads.stored() if "color_pads" in changed else None,
+        color_pads=grid.stored() if new_pads else None,
+        resize_to=GridSize(grid.rows, grid.columns) if new_size else None,
         paused=update.dmx_paused if "dmx_paused" in changed else None,
         move=update.move,
     )

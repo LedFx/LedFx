@@ -2106,9 +2106,12 @@ export interface paths {
          *     case and surrounding spaces, is a 409. A virtual in another venue is a
          *     409 that names that venue; with move, it leaves that venue in the same
          *     step. While a pad is on, a virtual that joins gets its colour at once, and
-         *     one that leaves loses it. A pads list that does not have one pad for each
-         *     cell is a 422, so new rows or columns need new pads with them. Changed pads
-         *     count from the next press.
+         *     one that leaves loses it. Changed pads count from the next press.
+         *
+         *     With rows or columns and no pads, the pads that still fit stay at their row
+         *     and column, and new cells get a colour of the rainbow. A pads list that does
+         *     not have one pad for each cell is a 422. In a grid that only gets another
+         *     size, the pad that is on stays on at its row and column, or goes off with them.
          *
          *     dmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears
          *     the pad that is on.
