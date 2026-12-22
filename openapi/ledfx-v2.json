@@ -366,6 +366,11 @@
             "title": "Modified At",
             "type": "string"
           },
+          "name": {
+            "description": "For people: `Burning skull`, or the file name of one of the user's.",
+            "title": "Name",
+            "type": "string"
+          },
           "path": {
             "title": "Path",
             "type": "string"
@@ -403,6 +408,7 @@
           "src",
           "source",
           "path",
+          "name",
           "size_bytes",
           "modified_at",
           "width",

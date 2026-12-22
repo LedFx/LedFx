@@ -67,6 +67,29 @@ ASSETS_DIRECTORY = "assets"  # Directory name under .ledfx/
 # LedFx's own pictures: their folder, and what their address starts with
 BUILTIN_ASSETS_DIRECTORY = os.path.join(LEDFX_ASSETS_PATH, "gifs")
 BUILTIN_PREFIX = "builtin://"
+# What people call them, by path in that folder
+BUILTIN_NAMES = {
+    "TVTestPattern.png": "Test card",
+    "blade.webp": "Sword fight",
+    "bruces1.gif": "Kung fu",
+    "bumble.gif": "Robot",
+    "caddy.gif": "Dancing gopher",
+    "cat-space.gif": "Rainbow cat",
+    "catfixed.gif": "Nodding cat",
+    "dancing.gif": "Dancer",
+    "moonman.gif": "Moon landing",
+    "phoebe.gif": "Kitchen dance",
+    "pixelart/akemi_resized.gif": "Akemi",
+    "pixelart/chicken.gif": "Chicken",
+    "pixelart/dj_bird.gif": "DJ bird",
+    "pixelart/fireworks.gif": "Fireworks",
+    "pixelart/moon_rainbow.gif": "Rainbow moon",
+    "saturday.webp": "Disco",
+    "skull.gif": "Burning skull",
+    "snoopy.gif": "Dancing dog",
+    "sponge.gif": "Dancing sponge",
+    "zilla1.gif": "Monster",
+}
 
 # Maximum file size for uploaded assets (10MB default)
 # Accounts for animated GIFs and WebP which can be larger

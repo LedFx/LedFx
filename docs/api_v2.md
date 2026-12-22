@@ -221,7 +221,8 @@ Pictures:
 A `src` is a path in the user's assets (`icons/led.png`), a built-in picture
 (`builtin://skull.gif`) or an http(s) URL. Listed pictures have one, and the
 effect settings for pictures take the same. The cover of the track that plays is
-not in the list: `GET /now-playing` has its `src`.
+not in the list: `GET /now-playing` has its `src`. A listed picture also has a
+`name` for people, such as `Burning skull`.
 
 Looking at a picture downloads nothing. LedFx fetches a URL when an effect shows it,
 or when you ask with `POST /image-cache/refresh`, and keeps the picture. Until then

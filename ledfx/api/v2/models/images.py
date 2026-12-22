@@ -1,6 +1,7 @@
 """v2 models of pictures: the user's assets, the built-in ones, and those from the
 web, which are cached."""
 
+import posixpath
 import re
 from datetime import datetime
 from typing import Annotated, Self
@@ -9,6 +10,7 @@ from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Fie
 
 from ledfx.api.v2.core.form import UploadFile
 from ledfx.assets import (
+    BUILTIN_NAMES,
     BUILTIN_PREFIX,
     DEFAULT_MAX_ASSET_SIZE_BYTES,
     AssetSource,
@@ -83,6 +85,10 @@ class Asset(BaseModel):
     src: str = Field(description="What the other routes and effect settings take.")
     source: AssetSource
     path: str
+    name: str = Field(
+        description="For people: `Burning skull`, or the file name of one of the "
+        "user's."
+    )
     size_bytes: int
     modified_at: datetime
     width: int | None
@@ -93,10 +99,14 @@ class Asset(BaseModel):
 
     @classmethod
     def of(cls, source: AssetSource, asset: ListedAsset) -> Self:
+        file_name = posixpath.basename(asset.path)
         return cls(
             src=asset.path if source == "user" else BUILTIN_PREFIX + asset.path,
             source=source,
             path=asset.path,
+            name=file_name
+            if source == "user"
+            else BUILTIN_NAMES.get(asset.path, file_name),
             size_bytes=asset.size,
             modified_at=datetime.fromisoformat(asset.modified),
             width=asset.width or None,
