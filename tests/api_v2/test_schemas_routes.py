@@ -916,6 +916,7 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "lifx",
         "nanoleaf",
         "openrgb",
+        "twinkly_squares",
         "wled",
         "zengee",
     }
