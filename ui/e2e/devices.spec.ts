@@ -84,6 +84,17 @@ test('an address is marked as needed only while the way of sending needs one', a
 	await expect(address).not.toHaveAttribute('aria-required');
 });
 
+test('a refusal goes when its setting is no longer needed', async ({ page }) => {
+	await page.goto('/#/add-device/e131');
+	await page.getByRole('textbox', { name: 'Name' }).fill('Stage');
+	await page.getByRole('button', { name: 'Add device' }).click();
+	const reason = page.getByText('unicast needs an ip_address');
+	await expect(reason).toBeVisible();
+	await page.getByRole('combobox', { name: 'Transmission' }).click();
+	await page.getByRole('option', { name: 'multicast' }).click();
+	await expect(reason).toBeHidden();
+});
+
 test.describe('the search for devices', () => {
 	const shelf = {
 		type: 'wled',
