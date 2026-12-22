@@ -163,11 +163,10 @@ test('with many pictures, a search doesn’t hide what was added, nor stay unsee
 		const others = Array.from({ length: count - mine.length }, (_, index) => like(index));
 		await route.fulfill({ response: answer, json: [...mine, ...others] });
 	});
-	// The first question about its use is answered late, with nothing.
-	let asked = 0;
+	// What uses the first of them is answered late, with nothing.
 	await page.route('**/api/v2/assets/usage?*', async (route) => {
 		const answer = await route.fetch();
-		if (asked++ === 0) {
+		if (new URL(route.request().url()).searchParams.get('path') === 'sun.gif') {
 			await new Promise<void>((done) => (answerUse = done));
 			return route.fulfill({ response: answer });
 		}

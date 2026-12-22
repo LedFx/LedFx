@@ -106,12 +106,14 @@
 	let use = $state.raw<Use>();
 	let unread = $state<string>();
 	const isUsed = $derived(!!use && Object.values(use).some(({ length }) => length > 0));
+	let turns = 0;
 	async function askToRemove(picture: Picture) {
 		use = unread = undefined;
 		asked = picture;
 		removing = true;
 		// Cancelled, another one can be asked about before this is answered.
-		const isStill = () => asked === picture;
+		const turn = ++turns;
+		const isStill = () => turn === turns;
 		try {
 			const answer = await ledfx.api.pictureUse(picture.path);
 			if (isStill()) use = answer;
