@@ -7,6 +7,7 @@ import pytest
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import IntegrationEntry
+from ledfx.events import Resource
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.dmx_input import DMXInput
 from ledfx.venues import VenueManager
@@ -19,6 +20,7 @@ from tests.api_v2.virtuals_client import (
     expect_problem,
     told,
 )
+from tests.test_utilities.dmx_mappings import id_at
 from tests.test_utilities.virtuals_core import add_venue, enter_safe_mode, running_core
 
 STAGE = "/api/v2/venues/ven_stage00000"
@@ -187,23 +189,31 @@ BIRD_AND_STAGE = [
 ]
 
 
+def told_of_lights(client: Client) -> list[tuple[object, ...]]:
+    """What was told apart from the DMX input's own change, which each change of
+    a mapping is."""
+    return [notice for notice in told(client) if notice[0] != Resource.INTEGRATION]
+
+
 async def test_a_mapping_tells_of_the_lights_it_takes_and_leaves(
     v2_client: Client,
 ) -> None:
     fire_event = core_of(v2_client).events.fire_event
     integration = desk(v2_client)
-    integration.replace_mapping(0, {**WASH, "virtual_id": IDS.matrix})
-    assert told(v2_client) == [
+    integration.update_mapping(
+        id_at(integration, 0), {**WASH, "virtual_id": IDS.matrix}
+    )
+    assert told_of_lights(v2_client) == [
         ("virtual", IDS.bird, "changed"),
         ("virtual", IDS.matrix, "changed"),
         ("venue", "ven_stage00000", "changed"),
     ]
     fire_event.reset_mock()
-    integration.add_mapping({**WASH, "virtual_id": IDS.matrix})
-    integration.delete_mapping(1)
-    assert told(v2_client) == []  # another one still controls it
-    integration.delete_mapping(0)
-    assert told(v2_client) == [("virtual", IDS.matrix, "changed")]
+    integration.create_mapping({**WASH, "virtual_id": IDS.matrix})
+    integration.remove_mapping(id_at(integration, 1))
+    assert told_of_lights(v2_client) == []  # another one still controls it
+    integration.remove_mapping(id_at(integration, 0))
+    assert told_of_lights(v2_client) == [("virtual", IDS.matrix, "changed")]
 
 
 async def test_a_deleted_dmx_input_leaves_its_lights(v2_client: Client) -> None:
@@ -216,21 +226,21 @@ async def test_a_deleted_dmx_input_leaves_its_lights(v2_client: Client) -> None:
 
 
 async def test_a_mapping_that_is_added_tells_of_its_light(v2_client: Client) -> None:
-    desk(v2_client).add_mapping({**WASH, "virtual_id": IDS.matrix})
-    assert told(v2_client) == [("virtual", IDS.matrix, "changed")]
+    desk(v2_client).create_mapping({**WASH, "virtual_id": IDS.matrix})
+    assert told_of_lights(v2_client) == [("virtual", IDS.matrix, "changed")]
 
 
 async def test_a_mapping_of_an_unknown_light_tells_of_nothing(
     v2_client: Client,
 ) -> None:
     integration = desk(v2_client)
-    integration.add_mapping({**WASH, "virtual_id": "nosuch"})
-    integration.add_mapping(
+    integration.create_mapping({**WASH, "virtual_id": "nosuch"})
+    integration.create_mapping(
         {"type": "color", "channels": [1, 2, 3], "venue_id": "nowhere"}
     )
-    integration.delete_mapping(2)
-    integration.delete_mapping(1)
-    assert told(v2_client) == []
+    integration.remove_mapping(id_at(integration, 2))
+    integration.remove_mapping(id_at(integration, 1))
+    assert told_of_lights(v2_client) == []
 
 
 async def test_a_dmx_input_that_is_stopping_controls_nothing(
@@ -238,8 +248,9 @@ async def test_a_dmx_input_that_is_stopping_controls_nothing(
 ) -> None:
     """A virtual that leaves its venue meanwhile is told of too."""
     integration = desk(v2_client)
-    integration.replace_mapping(
-        0, {"type": "color", "channels": [1, 2, 3], "venue_id": "ven_stage00000"}
+    integration.update_mapping(
+        id_at(integration, 0),
+        {"type": "color", "channels": [1, 2, 3], "venue_id": "ven_stage00000"},
     )
     core = core_of(v2_client)
 
@@ -256,8 +267,9 @@ async def test_a_dmx_input_that_is_stopping_controls_nothing(
 async def test_a_virtual_that_joins_a_controlled_venue_is_told_of(
     v2_client: Client,
 ) -> None:
-    desk(v2_client).replace_mapping(
-        0, {"type": "color", "channels": [1, 2, 3], "venue_id": "ven_stage00000"}
+    desk(v2_client).update_mapping(
+        id_at(desk(v2_client), 0),
+        {"type": "color", "channels": [1, 2, 3], "venue_id": "ven_stage00000"},
     )
     core_of(v2_client).events.fire_event.reset_mock()
     await patch(v2_client, STAGE, {"virtual_ids": [IDS.bird, IDS.matrix]})
@@ -276,8 +288,9 @@ async def test_a_virtual_that_joins_a_controlled_venue_is_told_of(
 async def test_a_virtual_that_a_new_venue_takes_from_a_controlled_one_is_told_of(
     v2_client: Client,
 ) -> None:
-    desk(v2_client).replace_mapping(
-        0, {"type": "color", "channels": [1, 2, 3], "venue_id": "ven_stage00000"}
+    desk(v2_client).update_mapping(
+        id_at(desk(v2_client), 0),
+        {"type": "color", "channels": [1, 2, 3], "venue_id": "ven_stage00000"},
     )
     core_of(v2_client).events.fire_event.reset_mock()
     body = {"name": "Hall", "virtual_ids": [IDS.bird], "move": True}

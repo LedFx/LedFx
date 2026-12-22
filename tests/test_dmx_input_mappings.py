@@ -22,6 +22,7 @@ from ledfx.integrations import IntegrationManager
 from ledfx.integrations.dmx_input import DMXInput, compute_dmx_mapped
 from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
+from tests.test_utilities.dmx_mappings import id_at
 from tests.test_utilities.virtuals_core import (
     add_venue,
     enter_safe_mode,
@@ -122,13 +123,14 @@ async def test_a_mapping_that_ends_lets_go_of_its_lights(
     assert wash_of(bird(core)) or bird(core).color_override
 
     if change == "delete":
-        integration.delete_mapping(0)
+        integration.remove_mapping(id_at(integration, 0))
     elif change == "retarget":
-        integration.replace_mapping(
-            0, {**mapping, "virtual_id": "matrix", "venue_id": "elsewhere"}
+        integration.update_mapping(
+            id_at(integration, 0),
+            {**mapping, "virtual_id": "matrix", "venue_id": "elsewhere"},
         )
     elif change == "switch off":
-        integration.replace_mapping(0, {**mapping, "active": False})
+        integration.update_mapping(id_at(integration, 0), {**mapping, "active": False})
     else:
         await integration.disconnect()
 
@@ -140,7 +142,7 @@ async def test_a_mapping_that_ends_lets_go_of_its_lights(
 def test_deleting_a_mapping_leaves_the_state_of_the_next_ones(core: MagicMock) -> None:
     integration = listening(core, COLOR, BUTTON)
     send(integration, RED)
-    integration.delete_mapping(0)
+    integration.remove_mapping(id_at(integration, 0))
     send(integration, bytes(4))  # the button is let go
     assert core.venues.active_pad("stage") is None
 
@@ -178,7 +180,7 @@ def test_a_mapping_that_ends_leaves_someone_elses_colour(core: MagicMock) -> Non
     integration = listening(core, COLOR)
     send(integration, RED)
     bird(core).set_color_override("#123456")
-    integration.delete_mapping(0)
+    integration.remove_mapping(id_at(integration, 0))
     assert bird(core).color_override == "#123456"
 
 
@@ -264,9 +266,9 @@ def test_a_stored_mapping_that_is_not_valid_stays_and_does_nothing(
 def test_a_mapping_that_can_not_work_is_refused(core: MagicMock, wrong: Stored) -> None:
     integration = dmx_input(core, BUTTON)
     with pytest.raises(ValidationError):
-        integration.add_mapping({**BUTTON, **wrong})
+        integration.create_mapping({**BUTTON, **wrong})
     with pytest.raises(ValidationError):
-        integration.replace_mapping(0, {**BUTTON, **wrong})
+        integration.update_mapping(id_at(integration, 0), {**BUTTON, **wrong})
     assert without_ids(integration.get_mappings()) == [BUTTON]
 
 

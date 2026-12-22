@@ -7,6 +7,7 @@ import pytest
 
 from ledfx.configuration.models import Venue
 from ledfx.integrations.dmx_input import DMXInput, _channel, parse_artdmx
+from tests.test_utilities.dmx_mappings import id_at
 
 DESK = "10.0.0.2"  # the address of the one that sends DMX
 
@@ -115,7 +116,7 @@ def _make_dmx_input(
         "virtual_id": "virtual-1",
         "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4},
     }
-    integration.add_mapping(mapping)
+    integration.create_mapping(mapping)
     return integration
 
 
@@ -208,14 +209,14 @@ def test_mapping_type_changed_color_to_fixture_engages_the_wash(
     virtual = MagicMock()
     integration = _make_dmx_input(monkeypatch, virtual)
     fixture_mapping = integration.get_mappings()[0]
-    integration.replace_mapping(0, COLOR_MAPPING)
+    integration.update_mapping(id_at(integration, 0), COLOR_MAPPING)
 
     integration._on_dmx(DESK, 0, bytes([0, 10, 20, 30]))
     integration._process()  # primes
     integration._process()
     virtual.follow_color.assert_called_with("#0a141e")
 
-    integration.replace_mapping(0, fixture_mapping)
+    integration.update_mapping(id_at(integration, 0), fixture_mapping)
     integration._on_dmx(DESK, 0, bytes([255, 255, 0, 0]))
     integration._process()
 
@@ -261,7 +262,7 @@ def test_mapping_type_changed_fixture_to_color_releases_wash(
     # Now edit the *same* mapping index's type to "color" at runtime — e.g.
     # via the mapping editor UI — without going through any stale/removal
     # path.
-    integration.replace_mapping(0, COLOR_MAPPING)
+    integration.update_mapping(id_at(integration, 0), COLOR_MAPPING)
 
     fake_time[0] += 0.05
     integration._on_dmx(DESK, 0, bytes([0, 10, 20, 30]))
@@ -311,7 +312,7 @@ def _make_venue_mapped_dmx_input(
         "venue_id": venue_id,
         "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4},
     }
-    integration.add_mapping(mapping)
+    integration.create_mapping(mapping)
     return integration, venue
 
 
@@ -519,8 +520,9 @@ def test_fixture_wash_strobe_probability_suppresses_failed_pulses(
     frame within the same pulse."""
     virtual = MagicMock()
     integration = _make_dmx_input(monkeypatch, virtual)
-    integration.replace_mapping(
-        0, {**integration.get_mappings()[0], "strobe_probability": 0.5}
+    integration.update_mapping(
+        id_at(integration, 0),
+        {**integration.get_mappings()[0], "strobe_probability": 0.5},
     )
 
     fake_time = [1000.0]
@@ -568,7 +570,7 @@ def test_mapping_type_cache_field_round_trips_untouched(
 ) -> None:
     """An arbitrary ``_type_field_cache`` key (used by the frontend mapping
     editor to remember each type's last-entered field values across type
-    switches, per-mapping) must survive add_mapping/get_mappings untouched,
+    switches, per-mapping) must survive update_mapping/get_mappings untouched,
     and must never be interpreted by any of the handlers —
     it is pure frontend-managed UI state that happens to round-trip through
     the backend's stored mapping dicts."""
@@ -578,8 +580,9 @@ def test_mapping_type_cache_field_round_trips_untouched(
         "color": {"channels": [5, 6, 7]},
         "trigger": {"on_threshold": 200, "off_threshold": 150},
     }
-    integration.replace_mapping(
-        0, {**integration.get_mappings()[0], "_type_field_cache": cache}
+    integration.update_mapping(
+        id_at(integration, 0),
+        {**integration.get_mappings()[0], "_type_field_cache": cache},
     )
 
     fake_time = [1000.0]
