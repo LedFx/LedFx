@@ -2256,7 +2256,7 @@ class VirtualManager:
         self._temporary_effects.end_all()
 
     def pause_all(self) -> None:
-        """Toggle the global pause (the --pause-all flag and MQTT)."""
+        """Toggle the global pause (the --pause-all flag)."""
         assert_loop_thread(self._ledfx.loop)
         self.set_paused(not self._paused)
 

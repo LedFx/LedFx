@@ -20,8 +20,10 @@ RawEntry = dict[str, object]
 
 
 def _computed_id(integration_id: str, place: int, attempt: int) -> str:
-    seed = f"{integration_id}\0{place}\0{attempt}".encode()
-    number = int.from_bytes(hashlib.sha256(seed).digest(), "big")
+    seed = f"{integration_id}\0{place}\0{attempt}"
+    # config.json can hold half an emoji, which plain UTF-8 refuses.
+    digest = hashlib.sha256(seed.encode("utf-8", "surrogatepass")).digest()
+    number = int.from_bytes(digest, "big")
     return id_from_number(IdKind.DMX_MAPPING, number >> (256 - ID_BITS))
 
 
