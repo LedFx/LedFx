@@ -42,9 +42,11 @@ class _SubscribePreview(ClientMessage):
 class SubscribeVirtualPreview(_SubscribePreview):
     """Watch what a virtual shows.
 
-    The colours are those its lights get. Only the newest frame waits for a
-    slow client, and a light that is not being drawn sends none. When the
-    virtual is deleted the frames stop; they go on if one with its id is made.
+    The colours are those its lights get. The first frame comes at once: what
+    the virtual shows now, unless it has shown nothing since LedFx started. A
+    light that is not being drawn, as while LedFx is paused, sends no more.
+    Only the newest frame waits for a slow client. When the virtual is deleted
+    the frames stop; they go on if one with its id is made.
     """
 
     type: Literal["subscribe_virtual_preview"]
@@ -55,7 +57,8 @@ class SubscribeDevicePreview(_SubscribePreview):
     """Watch what a device is sent.
 
     As for a virtual, with the frames of whichever virtuals stream to it, in
-    the rows of the device's own virtual.
+    the rows of the device's own virtual. A device that no virtual uses has no
+    first frame.
     """
 
     type: Literal["subscribe_device_preview"]
@@ -70,7 +73,12 @@ def subscribe_virtual_preview(
     stream = PreviewStream(
         PreviewKind.VIRTUAL, message.virtual_id, message.max_pixels, message.fps
     )
-    return _send_frames(message, stream, virtual.refresh_rate, connection, ledfx)
+    answer = _send_frames(message, stream, virtual.refresh_rate, connection, ledfx)
+    # Only now that the stream is watched, so that no frame falls between.
+    shown = virtual.shown_frame()
+    if shown is not None:
+        ledfx.preview_sampler.show(stream, shown, virtual.rows)
+    return answer
 
 
 @live.on(sends=[PREVIEW_FRAME])
@@ -83,7 +91,12 @@ def subscribe_device_preview(
     stream = PreviewStream(
         PreviewKind.DEVICE, message.device_id, message.max_pixels, message.fps
     )
-    return _send_frames(message, stream, device.max_refresh_rate, connection, ledfx)
+    answer = _send_frames(message, stream, device.max_refresh_rate, connection, ledfx)
+    shown = device.shown_frame()
+    if shown is not None:
+        rows = ledfx.preview_sampler.rows_of_device(device.id)
+        ledfx.preview_sampler.show(stream, shown, rows)
+    return answer
 
 
 def _send_frames(

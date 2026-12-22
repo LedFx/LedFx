@@ -12,7 +12,9 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from ledfx.configuration.fields import (
     EnumSource,
@@ -55,6 +57,10 @@ class FakeDevice:
         self._active = False
         self.segments: list[tuple[str, int, int]] = []
         self.frames = 0
+        self.shown: NDArray[np.float64] | None = None
+
+    def shown_frame(self) -> NDArray[np.float64] | None:
+        return self.shown
 
     @property
     def log_name(self) -> str:

@@ -9,9 +9,10 @@ import numpy as np
 import pytest
 from aiohttp import WSMsgType
 
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.events import LedFxShutdownEvent
 from ledfx.preview import PreviewKind, PreviewSampler
+from ledfx.virtuals import Virtual
 from tests.api_v2.live_client import LiveClient, greeted, until
 from tests.api_v2.virtuals_client import IDS, NO_DEVICE, NO_VIRTUAL, Client
 from tests.test_utilities.virtuals_core import deliver_events, running_core
@@ -209,3 +210,61 @@ async def test_an_ended_preview_costs_nothing_more(
     else:
         await live.socket.close()
     await until(lambda: not v2_ledfx.preview_sampler.wants_virtual(IDS.bird))
+
+
+def shown(ledfx: MagicMock, colour: int) -> Virtual:
+    """dj bird, which showed this colour with the last frame it sent."""
+    virtual: Virtual = ledfx.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    virtual._fire_update_event(np.full((virtual.pixel_count, 3), colour, float))
+    return virtual
+
+
+async def test_a_new_preview_starts_with_what_the_virtual_shows(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    virtual = shown(v2_ledfx, 9)
+    # A paused virtual is still drawn, but these frames go nowhere.
+    v2_ledfx.virtuals.set_paused(True)
+    virtual.assembled_frame = np.full((virtual.pixel_count, 3), 200.0)
+
+    answer = await live.ask(
+        "subscribe_virtual_preview", 1, virtual_id=IDS.bird, max_pixels=10
+    )
+    header, rgb = await receive_frame(live)
+
+    assert answer["type"] == "ok"
+    assert header == (1, 0, 1, 10, 0, 1)
+    assert rgb == bytes([9]) * 30
+    await live.expect_nothing_more()
+
+
+async def test_a_new_preview_starts_with_what_the_device_shows(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    v2_ledfx.devices.get(IDS.matrix_device).shown = np.full((64, 3), 7.0)
+    v2_ledfx.virtuals.set_device_rows(DeviceIdStr(IDS.matrix_device), 8)
+
+    await live.ask("subscribe_device_preview", 1, device_id=IDS.matrix_device)
+
+    header, rgb = await receive_frame(live)
+    assert header == (1, 0, 8, 8, 0, 1)
+    assert rgb == bytes([7]) * 192
+
+
+async def test_a_new_preview_shows_black_when_the_light_went_dark(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    virtual = shown(v2_ledfx, 9)
+    v2_ledfx.config.flush_on_deactivate = True
+    virtual.active = False
+
+    await live.ask("subscribe_virtual_preview", 1, virtual_id=IDS.bird)
+
+    _, rgb = await receive_frame(live)
+    assert not any(rgb)
+
+
+async def test_a_new_preview_of_what_was_never_drawn_waits(live: LiveClient) -> None:
+    await live.ask("subscribe_virtual_preview", 1, virtual_id=IDS.bird)
+    await live.ask("subscribe_device_preview", 2, device_id=IDS.matrix_device)
+    await live.expect_nothing_more()

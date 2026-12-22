@@ -98,7 +98,7 @@
         "summary": "Hear which resources change."
       },
       "SubscribeDevicePreview": {
-        "description": "As for a virtual, with the frames of whichever virtuals stream to it, in\nthe rows of the device's own virtual.",
+        "description": "As for a virtual, with the frames of whichever virtuals stream to it, in\nthe rows of the device's own virtual. A device that no virtual uses has no\nfirst frame.",
         "name": "subscribe_device_preview",
         "payload": {
           "$ref": "#/components/schemas/SubscribeDevicePreview"
@@ -114,7 +114,7 @@
         "summary": "Hear once a second how fast a virtual renders."
       },
       "SubscribeVirtualPreview": {
-        "description": "The colours are those its lights get. Only the newest frame waits for a\nslow client, and a light that is not being drawn sends none. When the\nvirtual is deleted the frames stop; they go on if one with its id is made.",
+        "description": "The colours are those its lights get. The first frame comes at once: what\nthe virtual shows now, unless it has shown nothing since LedFx started. A\nlight that is not being drawn, as while LedFx is paused, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.",
         "name": "subscribe_virtual_preview",
         "payload": {
           "$ref": "#/components/schemas/SubscribeVirtualPreview"
@@ -594,7 +594,7 @@
       },
       "SubscribeDevicePreview": {
         "additionalProperties": false,
-        "description": "Watch what a device is sent.\n\nAs for a virtual, with the frames of whichever virtuals stream to it, in\nthe rows of the device's own virtual.",
+        "description": "Watch what a device is sent.\n\nAs for a virtual, with the frames of whichever virtuals stream to it, in\nthe rows of the device's own virtual. A device that no virtual uses has no\nfirst frame.",
         "properties": {
           "device_id": {
             "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
@@ -679,7 +679,7 @@
       },
       "SubscribeVirtualPreview": {
         "additionalProperties": false,
-        "description": "Watch what a virtual shows.\n\nThe colours are those its lights get. Only the newest frame waits for a\nslow client, and a light that is not being drawn sends none. When the\nvirtual is deleted the frames stop; they go on if one with its id is made.",
+        "description": "Watch what a virtual shows.\n\nThe colours are those its lights get. The first frame comes at once: what\nthe virtual shows now, unless it has shown nothing since LedFx started. A\nlight that is not being drawn, as while LedFx is paused, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.",
         "properties": {
           "fps": {
             "default": 30,

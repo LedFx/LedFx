@@ -213,23 +213,43 @@ class PreviewSampler:
                 streams.append(_EventStream(kind, source_id))
             wake = False
             for stream in streams:
-                self._pending[stream] = frame
-                if (
-                    self._next_tick is None
-                    or self._due.get(stream, 0) < self._next_tick
-                ):
-                    self._next_tick = 0
-                    wake = True
+                wake |= self._keep(stream, frame)
         if wake:
             call_on_loop(self._ledfx.loop, self._tick)
+
+    def show(
+        self, stream: PreviewStream, pixels: NDArray[np.generic], rows: int
+    ) -> None:
+        """Give a stream that was just watched what its source shows already (a
+        private copy the caller gives up), as the next frame may be far off. A
+        newer frame that waits stays."""
+        with self._lock:
+            if self._closed or stream in self._pending:
+                return
+            wake = self._keep(stream, (pixels, rows))
+        if wake:
+            call_on_loop(self._ledfx.loop, self._tick)
+
+    def _keep(self, stream: _Stream, frame: _Frame) -> bool:
+        """Let frame wait for its turn. Returns whether the caller must call for
+        a tick. The caller holds the lock."""
+        self._pending[stream] = frame
+        if self._next_tick is not None and self._due.get(stream, 0) >= self._next_tick:
+            return False
+        self._next_tick = 0
+        return True
 
     def submit_device(self, device_id: str, pixels: NDArray[np.generic]) -> None:
         """Keep a frame the device sent (a private copy the caller gives up),
         shown with the rows of the device's own virtual: 1 when it has
         none. Safe from the drawing thread, as own_virtual is."""
+        self.submit(
+            PreviewKind.DEVICE, device_id, pixels, self.rows_of_device(device_id)
+        )
+
+    def rows_of_device(self, device_id: str) -> int:
         own_virtual = self._ledfx.virtuals.own_virtual(device_id)
-        rows = own_virtual.rows if own_virtual is not None else 1
-        self.submit(PreviewKind.DEVICE, device_id, pixels, rows)
+        return own_virtual.rows if own_virtual is not None else 1
 
     def forget(self, kind: PreviewKind, source_id: str) -> None:
         """Drop a deleted source's pending frames and schedule.

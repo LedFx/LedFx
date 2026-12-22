@@ -313,6 +313,9 @@ class Virtual:
     _frames: Drawn | None = None
     # Frames in a row that raised (_frame_failed).
     _failed_frames = 0
+    # The last frame that was shown. Not a copy: nothing writes to it any more,
+    # as each frame is drawn in a new array.
+    _shown_frame: NDArray[np.floating] | None = None
 
     def _checked_frequency_range(self, config: VirtualConfig) -> VirtualConfig:
         """Set frequency_range from config, repaired (see repaired_frequency);
@@ -1098,11 +1101,23 @@ class Virtual:
     def is_dmx_paused(self) -> bool:
         return self._dmx_paused
 
+    def shown_frame(self) -> NDArray[np.floating] | None:
+        """A copy of what the virtual shows now, for a preview that starts:
+        the last frame that was sent, also while LedFx is paused. None when it
+        has not shown anything yet."""
+        frame = self._shown_frame
+        if frame is None:
+            return None
+        if not self._active and self._ledfx.config.flush_on_deactivate:
+            return np.zeros_like(frame)  # its lights went dark when it stopped
+        return frame.copy()
+
     def _fire_update_event(self, frame=None):
         if frame is None:
             frame = self.assembled_frame
 
         physical = self._effective_to_physical_pixels(frame)
+        self._shown_frame = physical
         sampler = self._ledfx.preview_sampler
         if sampler.wants_virtual(self.id):
             # The renderer reuses its buffer, so the sampler gets its own copy.

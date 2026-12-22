@@ -690,7 +690,8 @@ and the light's refresh rate. An effect that takes longer to draw gives fewer
 frames. A page that shows a large light small asks for `max_pixels` near the size
 of the picture: at 120 frames a second, every pixel of a 512x512 light is 94 MB a
 second for the network and the browser. A slow client gets only the newest frame.
-A light that is not being drawn sends no frames.
+The first frame comes at once: what the light shows now. A light that is not
+being drawn, as while LedFx is paused, sends no more.
 
 **Diagnostics** (`subscribe_virtual_diagnostics`) come once a second, in
 milliseconds, while the virtual runs an effect whose setting `diag` is on.
