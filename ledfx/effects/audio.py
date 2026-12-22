@@ -2465,16 +2465,16 @@ class AudioAnalysisSource(AudioInputSource):
         """Where the song is, from aubio-ledfx's section tracker (aubio.sections):
         the section, its intensity, the riser before an expected drop, and
         whether a drop starts on this block. None when the installed
-        aubio-ledfx has no section tracker. The tracker reads the beat
-        tracker's beats; it is built on the first read and only fed while
-        something reads it."""
+        aubio-ledfx has no section tracker, or when a block is longer than the
+        tracker's window, which it does not take (an audio sample_rate under
+        30). The tracker reads the beat tracker's beats; it is built on the
+        first read and only fed while something reads it."""
         if self._sections is None:
             make = getattr(aubio, "sections", None)
-            if make is None:
+            hop = MIC_RATE // self._config.sample_rate
+            if make is None or hop > SECTIONS_WIN:
                 return None
-            self._sections = make(
-                SECTIONS_WIN, MIC_RATE // self._config.sample_rate, MIC_RATE
-            )
+            self._sections = make(SECTIONS_WIN, hop, MIC_RATE)
         self._sections_demand.read()
         return self._sections_compute()
 

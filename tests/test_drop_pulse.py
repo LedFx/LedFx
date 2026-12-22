@@ -167,6 +167,22 @@ def test_the_tracker_gets_its_trained_window_not_the_analysis_fft_size(
     assert _OldSections.built == [(1024, HOP, MIC_RATE)] and SECTIONS_WIN == 1024
 
 
+def test_blocks_longer_than_the_trackers_window_give_no_sections(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """At an audio sample_rate of 20 a block is 1500 samples, more than the 1024
+    aubio's tracker takes: no tracker, and None, so Drop Pulse goes by the bass."""
+    _OldSections.built = []
+    monkeypatch.setattr(audio_module.aubio, "sections", _FakeSections, raising=False)
+    source = _source(monkeypatch)
+    source._config = AudioConfig.model_validate({"sample_rate": 20})
+
+    assert source.sections() is None
+    _next_block(source)
+    assert source.sections() is None
+    assert _OldSections.built == [] and source._sections is None
+
+
 def test_a_tracker_without_drop_start_reports_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
