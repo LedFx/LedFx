@@ -1,8 +1,9 @@
 """Helpers for tests of devices whose output an OutputSupervisor opens
 and closes on the event loop."""
 
+import asyncio
 import socket
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Protocol
 
@@ -72,6 +73,15 @@ async def settle(device: SupervisedDevice) -> None:
     activate, deactivate or a config change asked for."""
     finished = await device.wait_until_output_settles(SETTLE_TIMEOUT_S)
     assert finished, f"{device.name}: the output supervisor did not settle"
+
+
+async def wait_until(condition: Callable[[], bool]) -> None:
+    """Wait for something that happens on a timer or on another thread. After
+    a fixed sleep it may not have happened yet: on a busy machine a timer of
+    0.25 s has fired once in 0.9 s."""
+    async with asyncio.timeout(SETTLE_TIMEOUT_S):
+        while not condition():
+            await asyncio.sleep(0.005)
 
 
 def reason_offline(device: Device[OutputT]) -> str:
