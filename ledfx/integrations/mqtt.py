@@ -435,11 +435,7 @@ class MQTT(Integration):
             # SET SCENE not_matt plz do a callable function like set_scene(scene_id)
             scene_id = self._ledfx.scenes.id_of_typed(wanted)
             if scene_id is None:
-                response = {
-                    "status": "failed",
-                    "reason": f'Scene "{wanted}" does not exist',
-                }
-                _LOGGER.warning("%s", response)
+                _LOGGER.warning('Scene "%.200s" does not exist', wanted)
                 return
 
             try:
