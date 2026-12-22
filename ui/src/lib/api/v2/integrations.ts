@@ -64,7 +64,7 @@ export async function findBrokers(
 	signal: AbortSignal
 ): Promise<void> {
 	await runJob(
-		(signal) => answer(v2.POST('/api/v2/discovery/mqtt', { signal })),
+		() => answer(v2.POST('/api/v2/discovery/mqtt')),
 		(each: Found): each is FoundBroker => 'found' in each,
 		tell,
 		signal

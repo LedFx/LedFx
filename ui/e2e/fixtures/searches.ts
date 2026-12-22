@@ -5,6 +5,8 @@ export interface Search {
 	result?: object[];
 	/** Why it failed. */
 	problem?: string;
+	/** Somebody else cancelled it. */
+	stopped?: boolean;
 	/** It goes on until this is true. */
 	done?: () => boolean;
 }
@@ -41,12 +43,13 @@ async function jobNotices(page: Page) {
 export async function answerSearches(page: Page, searches: Record<string, Search>) {
 	const asked: Record<string, unknown[]> = {};
 	const job = (type: string, ended: boolean) => {
-		const { result = [], problem, done = () => true } = searches[type] ?? {};
+		const { result = [], problem, stopped, done = () => true } = searches[type] ?? {};
 		const over = ended && done();
 		return {
 			id: type,
 			kind: `discover-${type}`,
-			status: over ? (problem ? 'failed' : 'succeeded') : 'running',
+			status: over ? (stopped ? 'cancelled' : problem ? 'failed' : 'succeeded') : 'running',
+			can_cancel: true,
 			result: over || searches[type]?.done ? result : [],
 			problem: over && problem ? { status: 503, detail: problem } : null
 		};

@@ -466,6 +466,7 @@
 	"integration_status_connected": "Connected",
 	"integration_status_connecting": "Connecting…",
 	"integration_status_failed": "Not connected",
+	"jobs_stopped": "The search was stopped.",
 	"layout_block_across": "Across",
 	"layout_block_around": "Around a screen or window…",
 	"layout_block_column": "Column",
