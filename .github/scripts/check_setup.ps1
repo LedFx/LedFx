@@ -136,6 +136,7 @@ function Install($tick) {
     }
     $next = [Ui]::GetDlgItem($window, 1)
     if (-not [Ui]::IsWindowEnabled($next)) { continue }
+    if ([Ui]::Page($window) -ne $page) { continue } # it went meanwhile
     if ([Ui]::Text($next) -like "*Finish*") {
       foreach ($text in "&Run LedFx", "Readme") {
         $start = [Ui]::Find($page, $text)

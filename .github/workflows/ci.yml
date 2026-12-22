@@ -59,6 +59,9 @@ jobs:
   # in December 2026 PRs waited one to two hours for one and were cancelled
   # before any ran, and no macOS job failed on code.
   #
+  # A PR that changes one of the scripts that check the Windows app builds and
+  # checks that app, as nothing else tries them.
+  #
   # Runners are few for the other jobs too. A PR runs its Linux tests on the
   # oldest and newest Python and its Windows tests on the newest, and builds
   # Docker images, installers and packages only when it changes what they are
@@ -87,6 +90,7 @@ jobs:
       tests: ${{ steps.plan.outputs.tests }} # Linux tests
       platform: ${{ steps.plan.outputs.platform }} # Windows tests, macOS smoke
       build: ${{ steps.plan.outputs.build }} # package, frozen builds
+      windows_build: ${{ steps.plan.outputs.windows_build }} # the frozen build for Windows
       docker: ${{ steps.plan.outputs.docker }} # Docker images
       macos: ${{ steps.plan.outputs.macos }} # macOS smoke and frozen builds too
       ui: ${{ steps.plan.outputs.ui }} # the web UI in ui/
@@ -136,6 +140,7 @@ jobs:
           fi
           # Everything, unless one of the cases below says less.
           code=true tests=true platform=true build=true docker=true macos=true ui=true
+          windows_checks=false
           pythons='["3.11", "3.12", "3.13", "3.14"]'
           windows_pythons='["3.11", "3.14"]' # oldest and newest supported
           # previous_filename: moving code out of ledfx/ into docs/ is still a code change
@@ -218,8 +223,12 @@ jobs:
               if [ "$above" != 0 ]; then
                 platform=false build=false
                 pythons='["3.11", "3.14"]'
-              elif [ "$BASE_REF" != main ]; then
-                code=true tests=true platform=true
+              else
+                # The scripts that only smoke-windows runs: nothing else tests them.
+                ! grep -qE '^\.github/scripts/(check_setup\.ps1|check_loopback\.py)$' <<< "$all_files" || windows_checks=true
+                if [ "$BASE_REF" != main ]; then
+                  code=true tests=true platform=true
+                fi
               fi
             fi
 
@@ -256,11 +265,14 @@ jobs:
           [ "$code" = true ] || tests=false
           [ "$tests" = true ] || platform=false
           [ "$code" = true ] || build=false
+          windows_build=$build
+          [ "$windows_checks" = false ] || windows_build=true
           {
             echo "code=$code"
             echo "tests=$tests"
             echo "platform=$platform"
             echo "build=$build"
+            echo "windows_build=$windows_build"
             echo "docker=$docker"
             echo "macos=$macos"
             echo "ui=$ui"
@@ -424,7 +436,7 @@ jobs:
     needs: [plan, lint]
     if: >-
       !cancelled() && needs.lint.result != 'failure' &&
-      (needs.plan.outputs.build == 'true' || needs.plan.outputs.docker == 'true' ||
+      (needs.plan.outputs.windows_build == 'true' || needs.plan.outputs.docker == 'true' ||
       needs.plan.outputs.platform == 'true' && needs.plan.outputs.macos == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -581,7 +593,7 @@ jobs:
   frozen-windows:
     name: Frozen build (Windows)
     needs: [plan, lint, web-page]
-    if: needs.plan.outputs.build == 'true'
+    if: needs.plan.outputs.windows_build == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     outputs:

@@ -315,7 +315,9 @@ def test_the_web_page_is_built_for_whoever_needs_it() -> None:
 on_linux = pytest.mark.skipif(sys.platform != "linux", reason="runs on Linux in CI")
 
 
-def github_answers(tmp_path: Path, answer: dict[str, object]) -> dict[str, str]:
+def github_answers(
+    tmp_path: Path, answer: dict[str, object] | list[dict[str, str]]
+) -> dict[str, str]:
     """The environment of a step whose `gh api ... --jq <filter>` gets answer.
     Other gh commands are written to gh.log."""
     (tmp_path / "answer.json").write_text(json.dumps(answer))
@@ -337,9 +339,13 @@ def planned(
     head_ref: str = "",
     complete_runs: tuple[str, ...] = (),
     queue: str = "",
+    files: tuple[str, ...] = (),
+    head_repo: str = "a-fork/LedFx",
 ) -> dict[str, str]:
     """What Plan answers. complete_runs: the events of the runs that passed on
-    the same commit. queue: how "CI passed" ended in the merge queue there."""
+    the same commit. queue: how "CI passed" ended in the merge queue there.
+    files: what a PR changes. A PR from LedFx/LedFx has another one on top here:
+    the stand-in for gh answers each question with these files."""
     plan = steps_for(path(workflow("ci.yml"), "jobs", "plan"))
     script = text(next(step for step in plan if step.get("id") == "plan")["run"])
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "3.0.0"\n')
@@ -353,12 +359,19 @@ def planned(
     subprocess.run(
         ["bash", "-e", "-c", script],
         cwd=tmp_path,
-        env=github_answers(tmp_path, {"workflow_runs": runs, "jobs": jobs})
+        env=github_answers(
+            tmp_path,
+            [{"filename": name} for name in files]
+            if files
+            else {"workflow_runs": runs, "jobs": jobs},
+        )
         | {
             "REF": ref,
             "EVENT": event,
             "PR": "1" if head_ref else "",
             "HEAD_REF": head_ref,
+            "HEAD_REPO": head_repo,
+            "BASE_REF": "main",
             "REPO": "LedFx/LedFx",
             "GITHUB_SHA": "abc",
             "GITHUB_OUTPUT": str(output),
@@ -368,7 +381,7 @@ def planned(
     return dict(line.split("=", 1) for line in output.read_text().splitlines())
 
 
-KINDS = ("code", "tests", "platform", "build", "docker", "macos")
+KINDS = ("code", "tests", "platform", "build", "windows_build", "docker", "macos")
 
 
 @on_linux
@@ -392,6 +405,48 @@ def test_a_release_runs_everything(
     assert {kind: plan[kind] for kind in KINDS} == dict.fromkeys(KINDS, "true")
     assert json.loads(plan["pythons"]) == ["3.11", "3.12", "3.13", "3.14"]
     assert json.loads(plan["windows_pythons"]) == ["3.11", "3.14"]
+
+
+def kinds_for(tmp_path: Path, *files: str, head_repo: str = "a-fork/LedFx") -> set[str]:
+    """What runs for a PR to main that changes these files."""
+    plan = planned(
+        tmp_path,
+        "pull_request",
+        "refs/pull/1/merge",
+        "fix/x",
+        files=files,
+        head_repo=head_repo,
+    )
+    return {kind for kind in KINDS if plan[kind] == "true"}
+
+
+@on_linux
+def test_a_check_of_the_windows_app_is_tried_on_the_windows_app(
+    tmp_path: Path,
+) -> None:
+    """Without the Mac and Docker jobs."""
+    smoke = json.dumps(path(workflow("ci.yml"), "jobs", "smoke-windows"))
+    for name in ("check_setup.ps1", "check_loopback.py"):
+        assert f".github/scripts/{name}" in smoke
+        script = f".github/scripts/{name}"
+        assert kinds_for(tmp_path, script) == {"code", "windows_build"}
+        assert kinds_for(tmp_path, script, head_repo="LedFx/LedFx") == {"code"}
+    assert kinds_for(tmp_path, ".github/scripts/pr_title.py") == {"code"}
+    installer = kinds_for(tmp_path, "installer/ledfx.nsi")
+    assert installer == set(KINDS) - {"macos"}
+
+
+@on_linux
+def test_only_the_windows_build_follows_its_own_answer() -> None:
+    jobs = mapping(workflow("ci.yml")["jobs"])
+    follow = {
+        name
+        for name, job in jobs.items()
+        if "windows_build" in str(mapping(job).get("if"))
+    }
+    # It packs the web page.
+    assert follow == {"web-page", "frozen-windows"}
+    assert mapping(jobs["smoke-windows"])["needs"] == ["plan", "lint", "frozen-windows"]
 
 
 @on_linux
