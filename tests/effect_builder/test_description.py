@@ -533,6 +533,7 @@ def test_every_choice_has_a_label_and_help() -> None:
     choices = {name: s for name, s in _schemas().items() if "enum" in s}
     assert set(choices) == {
         "layer.mode",
+        "picture.fit",
         "shape.shape",
         "sparks.on",
         "spectrum.color_by",

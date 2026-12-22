@@ -1,14 +1,16 @@
 """v2 models of effects that are being made."""
 
+from collections.abc import Set as AbstractSet
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ledfx.api.v2.models.effect_definitions import DescriptionDocument
+from ledfx.api.v2.models.effect_definitions import DescriptionDocument, MissingPictures
 from ledfx.api.v2.models.ids import SavedEffectIdParam, VirtualIdParam
 from ledfx.api.v2.models.names import Name
 from ledfx.drafts import Draft, LightLost, loc_of_node
 from ledfx.effect_builder.pace import Pace
+from ledfx.effect_builder.program import picture_srcs
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
@@ -49,6 +51,7 @@ class EffectDraft(BaseModel):
         "then the one before is shown again"
     )
     problem: DraftProblem | None
+    missing_pictures: MissingPictures
     slowed: Literal["half_size", "half_rate"] | None = Field(
         description="How it is drawn to stay within the time that its light has for a "
         "frame: at half the width and height, and then only every second frame too"
@@ -62,7 +65,9 @@ class EffectDraft(BaseModel):
     )
 
     @classmethod
-    def of(cls, draft: Draft) -> Self:
+    def of(cls, draft: Draft, missing: AbstractSet[str]) -> Self:
+        """missing has the pictures that LedFx doesn't have, of this draft or of
+        more."""
         status = draft.effect.status
         failure = status.failure
         return cls(
@@ -79,6 +84,7 @@ class EffectDraft(BaseModel):
             )
             if failure is not None
             else None,
+            missing_pictures=sorted(picture_srcs(draft.description) & missing),
             slowed=_SLOWED[status.pace],
             virtual_id=draft.virtual_id,
             light_lost=draft.light_lost,

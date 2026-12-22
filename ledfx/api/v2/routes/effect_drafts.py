@@ -16,15 +16,25 @@ from ledfx.api.v2.models.effect_drafts import (
 )
 from ledfx.api.v2.models.ids import DraftIdParam
 from ledfx.api.v2.routes.effect_definitions import checked
+from ledfx.drafts import Draft
+from ledfx.effect_builder.program import picture_srcs
 from ledfx.errors import NotFound
 
 router = Router(tag="effects")
 
 
+async def _shown(draft: Draft, ledfx: LedFxDep) -> EffectDraft:
+    missing = await ledfx.pictures.missing(picture_srcs(draft.description))
+    return EffectDraft.of(draft, missing)
+
+
 @router.get("/effect-drafts")
 async def list_effect_drafts(ledfx: LedFxDep) -> list[EffectDraft]:
     """List the effects that are being made."""
-    return [EffectDraft.of(draft) for draft in ledfx.drafts.all()]
+    drafts = ledfx.drafts.all()
+    used = {src for draft in drafts for src in picture_srcs(draft.description)}
+    missing = await ledfx.pictures.missing(used)
+    return [EffectDraft.of(draft, missing) for draft in drafts]
 
 
 @router.post("/effect-drafts", status=201, errors=[NotFound])
@@ -53,13 +63,13 @@ async def create_effect_draft(body: EffectDraftCreate, ledfx: LedFxDep) -> Effec
         effect_id=body.effect_id,
         virtual_id=body.virtual_id,
     )
-    return EffectDraft.of(draft)
+    return await _shown(draft, ledfx)
 
 
 @router.get("/effect-drafts/{draft_id}")
 async def get_effect_draft(draft_id: DraftIdParam, ledfx: LedFxDep) -> EffectDraft:
     """Get a draft, and how it runs."""
-    return EffectDraft.of(ledfx.drafts.get_or_raise(draft_id))
+    return await _shown(ledfx.drafts.get_or_raise(draft_id), ledfx)
 
 
 @router.put("/effect-drafts/{draft_id}")
@@ -80,7 +90,7 @@ async def change_effect_draft(
         duration_s=body.duration_s,
         name=body.name,
     )
-    return EffectDraft.of(draft)
+    return await _shown(draft, ledfx)
 
 
 @router.delete("/effect-drafts/{draft_id}", status=204)
@@ -98,7 +108,7 @@ async def move_effect_draft(
     This renews it too. 409 when the light can't show it, and the draft stays where
     it is. Of two that are sent at once the later one counts.
     """
-    return EffectDraft.of(await ledfx.drafts.move(draft_id, body.virtual_id))
+    return await _shown(await ledfx.drafts.move(draft_id, body.virtual_id), ledfx)
 
 
 @router.post("/effect-drafts/{draft_id}/save")
@@ -112,4 +122,4 @@ async def save_effect_draft(
     draft goes on.
     """
     change = ledfx.drafts.save(draft_id, name=body.name, effect_id=body.effect_id)
-    return shown_change(change)
+    return shown_change(change, await ledfx.pictures.missing(change.entry.pictures))

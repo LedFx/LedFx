@@ -9,7 +9,7 @@ that goes on with the same Memory.
 from __future__ import annotations
 
 import copy
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -19,7 +19,12 @@ from ledfx.effect_builder.drawing import DRAWERS, Drawer
 from ledfx.effect_builder.follow import FollowedLevel, Response, Signals
 from ledfx.effect_builder.formula import Formula, Numbers
 from ledfx.effect_builder.frame import DARK, Floats, Grid, Image, Moment
-from ledfx.effect_builder.node_types import LayerParams, Params, SparksParams
+from ledfx.effect_builder.node_types import (
+    LayerParams,
+    Params,
+    PictureParams,
+    SparksParams,
+)
 from ledfx.effect_builder.parameters import (
     TIME,
     ByFormula,
@@ -27,6 +32,7 @@ from ledfx.effect_builder.parameters import (
     Number,
     number_of,
 )
+from ledfx.effect_builder.pictures import Pictures
 from ledfx.effect_builder.sources import SOURCES, SourceName
 from ledfx.palette import palette_ids_in
 
@@ -54,6 +60,12 @@ class Memory:
     hits_seen: Mapping[SourceName, int] = field(default_factory=dict)
     # The program that drew last.
     program: Program | None = None
+    # Those that were read for it, by src. A node draws nothing until its own is here.
+    pictures: Pictures = field(default_factory=dict)
+
+    def afresh(self) -> Memory:
+        """Of an effect that starts again: only its pictures stay."""
+        return Memory(pictures=self.pictures)
 
     def copy(self) -> Memory:
         """For a trial frame that must leave the running effect alone."""
@@ -63,6 +75,7 @@ class Memory:
             self.levels,
             self.hits_seen,
             self.program,
+            self.pictures,
         )
 
 
@@ -102,6 +115,8 @@ class Program:
     hears_spectrum: bool
     # The value of each palette id that it uses.
     palette: Mapping[str, str]
+    # The src of each picture that it draws.
+    pictures: frozenset[str]
     # The type of each node whose memory stays, also of a hidden one.
     kept: Mapping[str, str]
 
@@ -122,6 +137,7 @@ class Program:
             signals.spectrum,
             self._work_out(levels, seconds),
             self.palette,
+            memory.pictures,
         )
         images: dict[str, Image] = {}
         for node in self.nodes:
@@ -233,6 +249,19 @@ def palette_ids(description: Description) -> set[str]:
     }
 
 
+def picture_srcs(description: Description) -> set[str]:
+    """The pictures that a description uses, also in a node that isn't drawn."""
+    return _pictures_of(description.nodes)
+
+
+def _pictures_of(nodes: Iterable[Node]) -> set[str]:
+    return {
+        node.params.image
+        for node in nodes
+        if isinstance(node.params, PictureParams) and node.params.image
+    }
+
+
 def compile_program(
     description: Description, grid: Grid, palette: Mapping[str, str]
 ) -> Program:
@@ -262,6 +291,7 @@ def compile_program(
         sources=frozenset(response.source for response in responses) | hits,
         hears_spectrum=any(node.type == "spectrum" for node in nodes),
         palette=dict(palette),
+        pictures=frozenset(_pictures_of(nodes)),
         kept={node.id: node.type for node in description.drawn_nodes},
     )
 

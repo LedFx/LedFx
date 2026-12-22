@@ -35,6 +35,7 @@ from ledfx.devices.context import CoreSettings, DeviceContext
 from ledfx.devices.wled_reports import WledReports
 from ledfx.drafts import Drafts
 from ledfx.drawing import SWITCH_INTERVAL_S, Drawing
+from ledfx.effect_builder.pictures import PictureLibrary
 from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import SENDSPIN_ONLY
 from ledfx.errors import SafeMode
@@ -653,6 +654,7 @@ class LedFxCore:
         register_enum_source("colors", self.palette.colors.enum_source())
         register_enum_source("gradients", self.palette.gradients.enum_source())
         # Before the virtuals, which may run one of them.
+        self.pictures = PictureLibrary(self)
         self.saved_effects = SavedEffects(self)
         self.drafts = Drafts(self)
         # Generated on the loop, the settings schemas held up the first GET

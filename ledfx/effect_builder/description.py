@@ -27,6 +27,7 @@ VERSION = 1
 MAX_NODES = 64
 MAX_DIALS = 24
 MAX_PROBLEMS = 100
+MAX_PICTURES = 4
 _MAX_NAME = 64
 
 # Settings that every effect has, so no dial can be called that.
@@ -149,6 +150,7 @@ class _Reader:
         self._nodes: dict[str, Node] = {}
         # Each node's inputs, also of one whose settings have problems.
         self._inputs: dict[str, Mapping[str, str]] = {}
+        self._picture_count = 0
 
     def read(self) -> Description:
         version = self._document.get("version")
@@ -189,6 +191,11 @@ class _Reader:
             message = f"There is no node type {node.type[:32]!r}"
             self._note((*at, "type"), message, "unknown_node_type")
             return
+        if node.type == "picture":
+            self._picture_count += 1
+            if self._picture_count > MAX_PICTURES:
+                message = f"An effect can have {MAX_PICTURES} pictures at most"
+                self._note((*at, "type"), message, "too_many_pictures")
         self._read_parts(node, node_type, at)
 
     def _remember_id_of(self, value: object, index: int) -> None:

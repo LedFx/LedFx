@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import TypedDict
 from unittest.mock import MagicMock
 
@@ -39,6 +40,7 @@ class DraftJson(TypedDict):
     revision: int
     running_revision: int
     problem: ProblemOfDraftJson | None
+    missing_pictures: list[str]
     slowed: str | None
     virtual_id: str | None
     light_lost: str | None
@@ -90,6 +92,7 @@ async def test_a_draft_from_its_first_definition_to_its_end(
         "revision": 1,
         "running_revision": 1,
         "problem": None,
+        "missing_pictures": [],
         "slowed": None,
         "virtual_id": IDS.bird,
         "light_lost": None,
@@ -197,6 +200,22 @@ async def test_a_body_that_does_not_fit(v2_client: Client, body: Json) -> None:
     await expect_problem(await v2_client.post(PATH, json=body), 422, "validation")
 
 
+async def test_a_draft_says_which_of_its_pictures_are_gone(
+    v2_client: Client, tmp_path: Path
+) -> None:
+    core_of(v2_client).config_dir = str(tmp_path)
+    node: Json = {"id": "a", "type": "picture", "params": {"image": "gone.png"}}
+    definition: Json = {"version": 1, "nodes": [node], "output": "a"}
+    draft = await _start(v2_client, definition=definition)
+    assert draft["missing_pictures"] == ["gone.png"]
+    assert draft["problem"] is None
+    [listed] = await (await v2_client.get(PATH)).json()
+    assert listed["missing_pictures"] == ["gone.png"]
+    where = f"{PATH}/{draft['id']}"
+    resp = await v2_client.put(where, json={"definition": _solid()})
+    assert (await resp.json())["missing_pictures"] == []
+
+
 async def test_a_light_that_can_not_show_it(v2_client: Client) -> None:
     for virtual_id, status, problem in (
         (IDS.empty, 409, "conflict"),
@@ -211,11 +230,12 @@ async def test_saving_answers_with_the_saved_effect(v2_client: Client) -> None:
     resp = await v2_client.post(f"{PATH}/{draft['id']}/save", json={"name": "Mine"})
     assert resp.status == 200, await resp.text()
     saved = await resp.json()
-    definition = {
+    definition: Json = {
         "id": saved["id"],
         "name": "Mine",
         "definition": _solid(),
         "available": True,
+        "missing_pictures": [],
     }
     assert saved == {**definition, "adjusted": []}
     assert await (await v2_client.get(DEFINITIONS)).json() == [definition]

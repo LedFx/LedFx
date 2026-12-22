@@ -1310,6 +1310,14 @@
             "title": "Id",
             "type": "string"
           },
+          "missing_pictures": {
+            "description": "The pictures in the definition that LedFx doesn't have, such as one that was deleted. Lights show nothing in their place",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Pictures",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1320,6 +1328,7 @@
           "name",
           "definition",
           "available",
+          "missing_pictures",
           "adjusted"
         ],
         "title": "ChangedEffectDefinition",
@@ -17088,6 +17097,14 @@
             "title": "Id",
             "type": "string"
           },
+          "missing_pictures": {
+            "description": "The pictures in the definition that LedFx doesn't have, such as one that was deleted. Lights show nothing in their place",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Pictures",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -17097,7 +17114,8 @@
           "id",
           "name",
           "definition",
-          "available"
+          "available",
+          "missing_pictures"
         ],
         "title": "EffectDefinition",
         "type": "object"
@@ -17146,6 +17164,7 @@
                   "gradient": "#/components/schemas/EffectNode_gradient-Input",
                   "layer": "#/components/schemas/EffectNode_layer-Input",
                   "noise": "#/components/schemas/EffectNode_noise-Input",
+                  "picture": "#/components/schemas/EffectNode_picture-Input",
                   "shape": "#/components/schemas/EffectNode_shape-Input",
                   "solid": "#/components/schemas/EffectNode_solid-Input",
                   "sparks": "#/components/schemas/EffectNode_sparks-Input",
@@ -17182,6 +17201,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_text-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_picture-Input"
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_layer-Input"
@@ -17240,6 +17262,7 @@
                   "gradient": "#/components/schemas/EffectNode_gradient-Output",
                   "layer": "#/components/schemas/EffectNode_layer-Output",
                   "noise": "#/components/schemas/EffectNode_noise-Output",
+                  "picture": "#/components/schemas/EffectNode_picture-Output",
                   "shape": "#/components/schemas/EffectNode_shape-Output",
                   "solid": "#/components/schemas/EffectNode_solid-Output",
                   "sparks": "#/components/schemas/EffectNode_sparks-Output",
@@ -17276,6 +17299,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_text-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_picture-Output"
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_layer-Output"
@@ -17354,6 +17380,14 @@
             ],
             "description": "Why it no longer shows on its light, unless a request took it off"
           },
+          "missing_pictures": {
+            "description": "The pictures in the definition that LedFx doesn't have, such as one that was deleted. Lights show nothing in their place",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Pictures",
+            "type": "array"
+          },
           "name": {
             "anyOf": [
               {
@@ -17422,6 +17456,7 @@
           "revision",
           "running_revision",
           "problem",
+          "missing_pictures",
           "slowed",
           "virtual_id",
           "light_lost",
@@ -18384,6 +18419,265 @@
           }
         },
         "title": "EffectNodeParams_noise",
+        "type": "object"
+      },
+      "EffectNodeParams_picture-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "fit": {
+            "description": "How it fits on a matrix",
+            "enum": [
+              "whole",
+              "fill",
+              "stretch"
+            ],
+            "title": "Fit",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "fill": "Covers the light. Two sides of it can be cut off",
+              "stretch": "Covers the light, pulled out of shape if need be",
+              "whole": "All of it shows. The light can stay free at two sides"
+            },
+            "x-ledfx-labels": {
+              "fill": "Fill",
+              "stretch": "Stretch",
+              "whole": "Whole"
+            }
+          },
+          "image": {
+            "description": "One of yours or a built-in one, also one that moves",
+            "maxLength": 2048,
+            "pattern": "^(?:builtin://|(?![A-Za-z][A-Za-z0-9+.\\-]*:|[/\\\\]))",
+            "title": "Picture",
+            "type": "string",
+            "x-ledfx-picture": true
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": -5,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How fast one that moves runs. 1: as it was made. 0: it stands still. Below 0 it runs backwards",
+            "title": "Speed",
+            "x-ledfx-varies": "time"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "maximum": 1.5,
+                "minimum": -0.5,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Where its middle is: 0 left, 1 right",
+            "title": "Across",
+            "x-ledfx-varies": "time"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "maximum": 1.5,
+                "minimum": -0.5,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Where its middle is: 0 top, 1 bottom",
+            "title": "Down",
+            "x-ledfx-varies": "time"
+          },
+          "zoom": {
+            "anyOf": [
+              {
+                "maximum": 10,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Enlarges it. 1: as it fits",
+            "title": "Zoom",
+            "x-ledfx-varies": "time"
+          }
+        },
+        "title": "EffectNodeParams_picture",
+        "type": "object"
+      },
+      "EffectNodeParams_picture-Output": {
+        "properties": {
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "fit": {
+            "description": "How it fits on a matrix",
+            "enum": [
+              "whole",
+              "fill",
+              "stretch"
+            ],
+            "title": "Fit",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "fill": "Covers the light. Two sides of it can be cut off",
+              "stretch": "Covers the light, pulled out of shape if need be",
+              "whole": "All of it shows. The light can stay free at two sides"
+            },
+            "x-ledfx-labels": {
+              "fill": "Fill",
+              "stretch": "Stretch",
+              "whole": "Whole"
+            }
+          },
+          "image": {
+            "description": "One of yours or a built-in one, also one that moves",
+            "maxLength": 2048,
+            "pattern": "^(?:builtin://|(?![A-Za-z][A-Za-z0-9+.\\-]*:|[/\\\\]))",
+            "title": "Picture",
+            "type": "string",
+            "x-ledfx-picture": true
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": -5,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How fast one that moves runs. 1: as it was made. 0: it stands still. Below 0 it runs backwards",
+            "title": "Speed",
+            "x-ledfx-varies": "time"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "maximum": 1.5,
+                "minimum": -0.5,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Where its middle is: 0 left, 1 right",
+            "title": "Across",
+            "x-ledfx-varies": "time"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "maximum": 1.5,
+                "minimum": -0.5,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Where its middle is: 0 top, 1 bottom",
+            "title": "Down",
+            "x-ledfx-varies": "time"
+          },
+          "zoom": {
+            "anyOf": [
+              {
+                "maximum": 10,
+                "minimum": 0.1,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Enlarges it. 1: as it fits",
+            "title": "Zoom",
+            "x-ledfx-varies": "time"
+          }
+        },
+        "title": "EffectNodeParams_picture",
         "type": "object"
       },
       "EffectNodeParams_shape-Input": {
@@ -20145,6 +20439,88 @@
           "type"
         ],
         "title": "EffectNode_noise",
+        "type": "object"
+      },
+      "EffectNode_picture-Input": {
+        "additionalProperties": false,
+        "description": "A picture, or one that moves. Good as a mask",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs",
+            "unevaluatedProperties": false
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_picture-Input"
+          },
+          "type": {
+            "const": "picture",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_picture",
+        "type": "object"
+      },
+      "EffectNode_picture-Output": {
+        "description": "A picture, or one that moves. Good as a mask",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_picture-Output"
+          },
+          "type": {
+            "const": "picture",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_picture",
         "type": "object"
       },
       "EffectNode_shape-Input": {
@@ -35994,7 +36370,7 @@
         "description": "What uses something: what changes with it, and what keeps it from being\ndeleted.",
         "properties": {
           "definition_ids": {
-            "description": "The saved effects that draw with a colour or a gradient, whatever their settings",
+            "description": "The saved effects that draw with a colour, a gradient or a picture, whatever their settings",
             "items": {
               "type": "string"
             },
@@ -38474,7 +38850,7 @@
         ]
       },
       "post": {
-        "description": "It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in\nthe path are made. Names that mean something else to Windows are refused, such\nas `CON.png` and `a:b.png`.\n\nA JPEG or WebP photo that a camera took on its side is stored upright, without\nwhat else the camera noted in it, such as the place. Of a JPEG that holds\nseveral pictures, as some phones write, the first is stored. A photo that can't\nbe turned, or would be over 10 MB then, is stored as it came, with those notes.\n\nWhen something has this path, the picture gets a free one beside it, such as\n`icons/led (2).png`: use the `src` of the answer. With `overwrite=true` it\nreplaces the picture that is there. Effects that use that one show the new one\nwhen they start again.",
+        "description": "It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in\nthe path are made. Names that mean something else to Windows are refused, such\nas `CON.png` and `a:b.png`.\n\nA JPEG or WebP photo that a camera took on its side is stored upright, without\nwhat else the camera noted in it, such as the place. Of a JPEG that holds\nseveral pictures, as some phones write, the first is stored, or refused when it\nis over 10 MB by itself. Any other photo that can't be turned, or would be over\n10 MB then, is stored as it came, with those notes.\n\nWhen something has this path, the picture gets a free one beside it, such as\n`icons/led (2).png`: use the `src` of the answer. With `overwrite=true` it\nreplaces the picture that is there. Effects that use that one show the new one\nwhen they start again.",
         "operationId": "upload_asset",
         "requestBody": {
           "content": {
@@ -41651,7 +42027,7 @@
         ]
       },
       "post": {
-        "description": "A 422 names everything that is wrong with the definition at once; in a\nformula, down to the character. A name that another effect has, a built-in\none too, ignoring case and surrounding spaces, is a 409.",
+        "description": "A 422 names everything that is wrong with the definition at once; in a\nformula, down to the character. A name that another effect has, a built-in\none too, ignoring case and surrounding spaces, is a 409. A picture that LedFx\ndoesn't have is no problem: missing_pictures names it.",
         "operationId": "create_effect_definition",
         "requestBody": {
           "content": {

@@ -410,7 +410,8 @@ Settings schemas, for making forms:
   form to start with. Two LedFx on one broker need two topics: with the same one,
   each overwrites what the other publishes.
 - A setting with `x-ledfx-picture` takes a picture: a `src` from `GET /assets`, or
-  an http(s) URL. Empty means none.
+  an http(s) URL. Empty means none. One with a `pattern` too, as in an effect that
+  somebody built, takes no URL: upload the picture first (`POST /assets`).
 - A setting can be required only while another has some value: an E1.31 device
   needs its `ip_address` while `transmission` is `unicast`. The schema says so
   with `if` and `then`, so a validator for JSON Schema 2020-12 checks it; with

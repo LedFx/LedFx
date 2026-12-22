@@ -3,10 +3,12 @@
 import gc
 import weakref
 from collections.abc import Iterator
+from pathlib import Path
 from typing import TypedDict
 from unittest.mock import MagicMock
 
 import pytest
+from PIL import Image as PilImage
 
 from ledfx.configuration.models import EffectDefinition
 from ledfx.effect_builder.node_types import NODE_TYPES
@@ -35,6 +37,7 @@ class DefinitionJson(TypedDict):
     name: str
     definition: Json
     available: bool
+    missing_pictures: list[str]
 
 
 @pytest.fixture
@@ -81,6 +84,7 @@ async def test_a_saved_effect_from_its_creation_to_its_end(v2_client: Client) ->
         "name": "Mine",
         "definition": _waves(0.2, "width"),
         "available": True,
+        "missing_pictures": [],
     }
     assert saved == expected
     assert await (await v2_client.get(where)).json() == expected
@@ -435,6 +439,78 @@ async def test_the_documents_have_the_nodes(v2_client: Client, half: str) -> Non
         "FollowsSound",
         "ByFormula",
     ]
+
+
+def _pictures(*srcs: str) -> Json:
+    """The second one is not drawn."""
+    return {
+        "version": 1,
+        "nodes": [
+            {"id": f"p{number}", "type": "picture", "params": {"image": src}}
+            for number, src in enumerate(srcs)
+        ],
+        "output": "p0",
+        "dials": [{"id": "logo", "node": "p0", "param": "image"}],
+    }
+
+
+async def test_an_effect_says_which_of_its_pictures_are_gone(
+    v2_client: Client, tmp_path: Path
+) -> None:
+    core_of(v2_client).config_dir = str(tmp_path)
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    PilImage.new("RGB", (4, 4), "red").save(assets / "here.png")
+    definition = _pictures("here.png", "gone.png", "builtin://skull.gif")
+    saved = await _save(v2_client, "Logo", definition)
+    where = f"{PATH}/{saved['id']}"
+    assert saved["missing_pictures"] == ["gone.png"]
+
+    (assets / "here.png").unlink()
+    both = ["gone.png", "here.png"]
+    assert (await (await v2_client.get(where)).json())["missing_pictures"] == both
+    [listed] = await (await v2_client.get(PATH)).json()
+    assert listed["missing_pictures"] == both
+    body: Json = {"name": "Logo", "definition": _pictures("", "gone.png")}
+    changed = await (await v2_client.put(where, json=body)).json()
+    assert changed["missing_pictures"] == ["gone.png"]
+
+
+async def test_a_picture_from_the_web_is_refused_with_what_to_do(
+    v2_client: Client,
+) -> None:
+    """In a definition, and where a light sets its dial."""
+    web = "https://example.com/a.png"
+    body: Json = {"name": "Logo", "definition": _pictures(web)}
+    resp = await v2_client.post(PATH, json=body)
+    assert resp.status == 422
+    [error] = (await resp.json())["errors"]
+    assert error["loc"] == ["body", "definition", "nodes", 0, "params", "image"]
+    assert "Upload it first" in error["msg"]
+
+    saved = await _save(v2_client, "Logo", _pictures("builtin://skull.gif"))
+    schema = await (await v2_client.get(f"{SCHEMAS}/{saved['id']}")).json()
+    [logo] = [
+        found
+        for found in _settings_named("logo", schema)
+        if found.get("x-ledfx-picture") is True
+    ]
+    assert "pattern" in logo
+    effect: Json = {"type": saved["id"], "config": {"logo": web}}
+    resp = await v2_client.put(f"{BIRD}/effect", json=effect)
+    assert resp.status == 422
+    [error] = (await resp.json())["errors"]
+    assert error["loc"] == ["body", "config", "logo"]
+    assert "Upload it first" in error["msg"]
+
+
+def _settings_named(name: str, schema: object) -> Iterator[Json]:
+    """Wherever in schema there is a setting with this name."""
+    if isinstance(schema, dict):
+        for key, value in schema.items():
+            if key == name and isinstance(value, dict):
+                yield value
+            yield from _settings_named(name, value)
 
 
 async def test_a_text_that_differs_from_light_to_light(v2_client: Client) -> None:

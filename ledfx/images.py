@@ -281,6 +281,7 @@ async def asset_usage(ledfx: "LedFxCore", path: str) -> UsedBy:
             if scene_id in in_effects or is_image(scene.scene_image)
         },
         presets=ledfx.presets.using(shows_it),
+        effects=ledfx.saved_effects.drawing_picture(is_it),
         playlists={
             playlist_id: playlist.name
             for playlist_id, playlist in ledfx.config.playlists.items()

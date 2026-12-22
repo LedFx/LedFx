@@ -19,6 +19,7 @@ from ledfx.effect_builder.parameters import (
     Color,
     Gradient,
     Number,
+    OwnPictureSrc,
     Setting,
     TextLine,
     Varies,
@@ -297,6 +298,42 @@ class TextParams(GeneratorParams):
     )
 
 
+Fit = Literal["whole", "fill", "stretch"]
+_FITS: Mapping[str, Choice] = {
+    "whole": Choice("Whole", "All of it shows. The light can stay free at two sides"),
+    "fill": Choice("Fill", "Covers the light. Two sides of it can be cut off"),
+    "stretch": Choice("Stretch", "Covers the light, pulled out of shape if need be"),
+}
+# From half the light to the left to half of it to the right.
+_Place = Number(-0.5, 1.5)
+
+
+class PictureParams(GeneratorParams):
+    image: OwnPictureSrc = Field(
+        "builtin://skull.gif",
+        title="Picture",
+        description="One of yours or a built-in one, also one that moves",
+    )
+    fit: Annotated[Fit, Choices(_FITS)] = Field(
+        "whole", title="Fit", description="How it fits on a matrix"
+    )
+    zoom: Annotated[Setting, Number(0.1, 10)] = Field(
+        1.0, title="Zoom", description="Enlarges it. 1: as it fits"
+    )
+    x: Annotated[Setting, _Place] = Field(
+        0.5, title="Across", description="Where its middle is: 0 left, 1 right"
+    )
+    y: Annotated[Setting, _Place] = Field(
+        0.5, title="Down", description="Where its middle is: 0 top, 1 bottom"
+    )
+    speed: Annotated[Setting, Number(-5, 5)] = Field(
+        1.0,
+        title="Speed",
+        description="How fast one that moves runs. 1: as it was made. 0: it stands"
+        " still. Below 0 it runs backwards",
+    )
+
+
 # ---- the layer -------------------------------------------------------------
 
 BlendMode = Literal["normal", "add", "screen", "multiply", "lighten"]
@@ -371,6 +408,12 @@ NODE_TYPES: Mapping[str, NodeType] = {
         "A line of text that stands or runs. Good as a mask",
         Suits.MATRIX,
         TextParams,
+    ),
+    "picture": NodeType(
+        "Picture",
+        "A picture, or one that moves. Good as a mask",
+        Suits.MATRIX,
+        PictureParams,
     ),
     "layer": NodeType(
         "Layer",

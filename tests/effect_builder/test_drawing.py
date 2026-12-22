@@ -30,6 +30,7 @@ from ledfx.effect_builder.frame import (
 )
 from ledfx.effect_builder.node_types import NODE_TYPES, LayerParams, Params, SolidParams
 from ledfx.effect_builder.parameters import ByFormula
+from ledfx.effect_builder.pictures import Picture, Size
 from ledfx.effect_builder.sources import SourceName
 
 STRIP = Grid(1, 100)
@@ -42,6 +43,15 @@ PALETTE = {
     "grd_0000000004": "linear-gradient(90deg, #000040 0%, #00ffff 100%)",
 }
 
+_PIXELS = np.random.default_rng(3).integers(0, 256, (2, 33, 21, 4), np.uint8)
+_PIXELS[..., :3] = np.minimum(_PIXELS[..., :3], _PIXELS[..., 3:])
+PICTURE = Picture(
+    33,
+    21,
+    (Size(_PIXELS, _PIXELS.mean(axis=1, dtype=np.float32) / np.float32(255)),),
+    np.array([0.1, 0.2]),
+)
+
 
 def _moment(
     grid: Grid,
@@ -50,7 +60,9 @@ def _moment(
     spectrum: Floats = SILENCE,
     worked_out: dict[int, Numbers] | None = None,
 ) -> Moment:
-    return Moment(grid, passed, hits, spectrum, worked_out or {}, PALETTE)
+    return Moment(
+        grid, passed, hits, spectrum, worked_out or {}, PALETTE, {"a.png": PICTURE}
+    )
 
 
 def _params(node_type: str, **settings: object) -> Params:
@@ -520,7 +532,10 @@ def test_every_image_is_a_proper_one(node_type: str, grid: Grid) -> None:
     drawer = DRAWERS[node_type]()
     for _ in range(40):
         params = _any_params(NODE_TYPES[node_type].params, rng)
-        params["gradient" if node_type != "solid" else "color"] = "#ffffff"
+        if node_type == "picture":
+            params["image"] = "a.png"
+        else:
+            params["gradient" if node_type != "solid" else "color"] = "#ffffff"
         hits: set[SourceName] = {"kick"} if rng.random() < 0.5 else set()
         spectrum = np.array([rng.uniform(-1, 3) for _ in range(24)], np.float32)
         moment = _moment(

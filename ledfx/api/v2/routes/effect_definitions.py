@@ -60,7 +60,10 @@ async def list_effect_definitions(ledfx: LedFxDep) -> list[AnyEffectDefinition]:
     Each is an effect type too: its id works wherever a type does, and its dials
     are its settings (GET /schemas/effect/{effect_id}).
     """
-    return [shown_definition(entry) for entry in ledfx.saved_effects.entries()]
+    entries = ledfx.saved_effects.entries()
+    used = {src for entry in entries for src in entry.pictures}
+    missing = await ledfx.pictures.missing(used)
+    return [shown_definition(entry, missing) for entry in entries]
 
 
 @router.get("/effect-nodes")
@@ -91,11 +94,13 @@ async def create_effect_definition(
 
     A 422 names everything that is wrong with the definition at once; in a
     formula, down to the character. A name that another effect has, a built-in
-    one too, ignoring case and surrounding spaces, is a 409.
+    one too, ignoring case and surrounding spaces, is a 409. A picture that LedFx
+    doesn't have is no problem: missing_pictures names it.
     """
     ensure_writable(ledfx)  # safe mode answers before a 422
     description = checked(body.definition)
-    return shown_definition(ledfx.saved_effects.create(body.name, description))
+    entry = ledfx.saved_effects.create(body.name, description)
+    return shown_definition(entry, await ledfx.pictures.missing(entry.pictures))
 
 
 @router.post("/effect-definitions/validate", status=204)
@@ -109,7 +114,8 @@ async def get_effect_definition(
     effect_id: SavedEffectIdParam, ledfx: LedFxDep
 ) -> AnyEffectDefinition:
     """Get a saved effect. Its definition is as it was sent."""
-    return shown_definition(ledfx.saved_effects.get_or_raise(effect_id))
+    entry = ledfx.saved_effects.get_or_raise(effect_id)
+    return shown_definition(entry, await ledfx.pictures.missing(entry.pictures))
 
 
 @router.get("/effect-definitions/{effect_id}/usage")
@@ -142,13 +148,12 @@ async def replace_effect_definition(
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     stored = ledfx.saved_effects.get_or_raise(effect_id)
     is_new = body.definition != stored.document
-    return shown_change(
-        ledfx.saved_effects.update(
-            effect_id,
-            name=body.name,
-            description=checked(body.definition) if is_new else None,
-        )
+    change = ledfx.saved_effects.update(
+        effect_id,
+        name=body.name,
+        description=checked(body.definition) if is_new else None,
     )
+    return shown_change(change, await ledfx.pictures.missing(change.entry.pictures))
 
 
 @router.delete("/effect-definitions/{effect_id}", status=204)

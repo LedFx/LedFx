@@ -17,12 +17,14 @@ from ledfx.effect_builder.follow import Signals
 from ledfx.effect_builder.frame import Floats, Grid
 from ledfx.effect_builder.listen import Listener
 from ledfx.effect_builder.pace import Pace, PaceKeeper
-from ledfx.effect_builder.program import Memory, NodeFailed
+from ledfx.effect_builder.pictures import Pictures
+from ledfx.effect_builder.program import Memory, NodeFailed, picture_srcs
 from ledfx.effect_builder.sources import SourceName
 from ledfx.effect_builder.version import Version, try_out
 from ledfx.effects import LONGEST_STEP_SECONDS, Effect
 from ledfx.effects.audio import AudioAnalysisSource, AudioReactiveEffect
 from ledfx.effects.gradient import LOWS_VALID_SECONDS
+from ledfx.loop_thread import start_on_loop
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -96,6 +98,8 @@ class BuiltEffect(AudioReactiveEffect):
         self._failure: Failure | None = None
         self._started_afresh_at = float("-inf")
         self._dark = False
+        # The src of each picture that is being read for it.
+        self._reading: frozenset[str] = frozenset()
         # Seconds since the last frame that was drawn.
         self._undrawn_s = 0.0
         self._skipped_last = False
@@ -171,6 +175,12 @@ class BuiltEffect(AudioReactiveEffect):
         self._failure = None
         self._dark = False
         self._started_afresh_at = float("-inf")
+        # Without those that could not be read, which it tries again.
+        self._memory.pictures = {
+            src: picture
+            for src, picture in self._pictures_in_use().items()
+            if picture is not None
+        }
 
     def go_on_from(self, other: "BuiltEffect") -> None:
         """Draw on from where other is, so that nothing jumps when this one takes
@@ -183,6 +193,43 @@ class BuiltEffect(AudioReactiveEffect):
             self._memory, self._pace = memory, PaceKeeper(pace)
             self._listener, self._signals = listener, signals
             self._heard_at, self._hit_at = heard_at, hit_at
+
+    # ---- its pictures
+
+    @property
+    def pictures(self) -> Pictures:
+        """Those that were read for it."""
+        return self._memory.pictures
+
+    def take_pictures(self, pictures: Pictures) -> None:
+        """Have these ready, for a version that is to be tried out or shown."""
+        with self.lock:
+            self._memory.pictures = {**self._pictures_in_use(), **pictures}
+
+    def _pictures_in_use(self) -> Pictures:
+        """Those of the version that is drawn and of the one to go back to."""
+        in_use = picture_srcs(self._running.description)
+        if self._before is not None:
+            in_use |= picture_srcs(self._before[0].description)
+        held = self._memory.pictures
+        return {src: picture for src, picture in held.items() if src in in_use}
+
+    def _ask_for_pictures(self) -> None:
+        """Have those read that the last frame lacked. So only an effect that is drawn
+        reads any."""
+        program = self._running.program
+        if program is None:
+            return
+        lacking = program.pictures - self._memory.pictures.keys() - self._reading
+        if lacking:
+            self._reading |= lacking
+            start_on_loop(self._ledfx.loop, self._read_pictures(lacking))
+
+    async def _read_pictures(self, srcs: frozenset[str]) -> None:
+        pictures = await self._ledfx.pictures.load(srcs)
+        with self.lock:
+            self._reading -= srcs
+            self._memory.pictures = {**self._memory.pictures, **pictures}
 
     # ---- the sound
 
@@ -230,6 +277,7 @@ class BuiltEffect(AudioReactiveEffect):
         self._skipped_last = False
         began = timeit.default_timer()
         self._put(self._next_frame(grid_of(virtual)), _quarter_turns(virtual))
+        self._ask_for_pictures()
         self._undrawn_s = 0.0
         ended = timeit.default_timer()
         self._pace.drew(ended - began, budget_of(virtual), ended)
@@ -260,14 +308,14 @@ class BuiltEffect(AudioReactiveEffect):
             if self._before is not None:
                 if self._has_worked_for_a_while():
                     self._works_since = None
-                    yield self._running, Memory()
+                    yield self._running, self._memory.afresh()
                 (before, pace), self._before = self._before, None
                 self._pace = PaceKeeper(pace)
                 yield before, self._memory
                 self._running = before
         if self.now - self._started_afresh_at >= _START_AFRESH_AFTER_S:
             self._started_afresh_at = self.now
-            yield self._running, Memory()
+            yield self._running, self._memory.afresh()
 
     def _note_success(self) -> None:
         self._dark = False

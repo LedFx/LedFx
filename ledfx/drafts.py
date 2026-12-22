@@ -31,7 +31,13 @@ from ledfx.effect_builder.effect import (
     grid_of,
 )
 from ledfx.effect_builder.pace import Pace
-from ledfx.effect_builder.program import Memory, NodeFailed, palette_ids
+from ledfx.effect_builder.pictures import Pictures
+from ledfx.effect_builder.program import (
+    Memory,
+    NodeFailed,
+    palette_ids,
+    picture_srcs,
+)
 from ledfx.effect_builder.version import TooHeavy, Version, try_out, version_of
 from ledfx.effects import Effect
 from ledfx.errors import Conflict, Invalid, LedFxError, NotFound, ensure_writable
@@ -218,12 +224,15 @@ class Drafts:
         if effect_id is not None:
             self._ledfx.saved_effects.get_or_raise(effect_id)
         self._ensure_room()
+        pictures = await self._ledfx.pictures.load(picture_srcs(description))
         version = version_of(description, self._ledfx.palette)
         pace = None
         if virtual_id is not None:
-            pace = await self._try_on_light(virtual_id, version, _in_definition)
+            pace = await self._try_on_light(
+                virtual_id, version, pictures, _in_definition
+            )
             version = self._with_present_colors(version)
-            self._ensure_room()  # others can have come meanwhile
+        self._ensure_room()  # others can have come meanwhile
         draft_id = new_id(IdKind.DRAFT, self._drafts)
         look = partial(call_on_loop, self._ledfx.loop, self._look_at, draft_id)
         effect = DraftEffect(self._ledfx, version, look)
@@ -233,6 +242,8 @@ class Drafts:
             running = self._ledfx.virtuals.get_or_raise(virtual_id).active_effect
             if isinstance(running, BuiltEffect) and running.type == effect_id:
                 effect.go_on_from(running)
+        effect.take_pictures(pictures)
+        if virtual_id is not None:
             self._show(draft, virtual_id)
         self._drafts[draft_id] = draft
         self._renew(draft)
@@ -261,6 +272,9 @@ class Drafts:
         number = draft.changes_sent
         has_changed = False
         if description is not None:
+            pictures = await self._ledfx.pictures.load(picture_srcs(description))
+            draft = self.get_or_raise(draft_id)
+            draft.effect.take_pictures(pictures)
             version = version_of(description, self._ledfx.palette)
             pace = await self._try_where_it_is(draft, version, description)
             draft = self.get_or_raise(draft_id)
@@ -296,7 +310,10 @@ class Drafts:
         tried: tuple[Version, Pace] | None = None
         if virtual_id is not None and virtual_id != draft.virtual_id:
             version = version_of(draft.description, self._ledfx.palette)
-            pace = await self._try_on_light(virtual_id, version, _on_this_light)
+            pictures = draft.effect.pictures
+            pace = await self._try_on_light(
+                virtual_id, version, pictures, _on_this_light
+            )
             tried = version, pace
             draft = self.get_or_raise(draft_id)
             if number >= draft.moves_done:
@@ -463,6 +480,7 @@ class Drafts:
         self,
         virtual_id: VirtualIdStr,
         version: Version,
+        pictures: Pictures,
         refusal: "Callable[[Description, NodeFailed | TooHeavy], LedFxError]",
     ) -> Pace:
         """Try version out for a light that doesn't show it yet."""
@@ -474,7 +492,7 @@ class Drafts:
                 version,
                 grid_of(virtual),
                 budget_of(virtual),
-                Memory(),
+                Memory(pictures=pictures),
                 SILENCE,
             )
         except (NodeFailed, TooHeavy) as error:

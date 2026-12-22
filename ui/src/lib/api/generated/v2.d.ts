@@ -23,8 +23,9 @@ export interface paths {
          *
          *     A JPEG or WebP photo that a camera took on its side is stored upright, without
          *     what else the camera noted in it, such as the place. Of a JPEG that holds
-         *     several pictures, as some phones write, the first is stored. A photo that can't
-         *     be turned, or would be over 10 MB then, is stored as it came, with those notes.
+         *     several pictures, as some phones write, the first is stored, or refused when it
+         *     is over 10 MB by itself. Any other photo that can't be turned, or would be over
+         *     10 MB then, is stored as it came, with those notes.
          *
          *     When something has this path, the picture gets a free one beside it, such as
          *     `icons/led (2).png`: use the `src` of the answer. With `overwrite=true` it
@@ -707,7 +708,8 @@ export interface paths {
          * Save an effect.
          * @description A 422 names everything that is wrong with the definition at once; in a
          *     formula, down to the character. A name that another effect has, a built-in
-         *     one too, ignoring case and surrounding spaces, is a 409.
+         *     one too, ignoring case and surrounding spaces, is a 409. A picture that LedFx
+         *     doesn't have is no problem: missing_pictures names it.
          */
         post: operations["create_effect_definition"];
         delete?: never;
@@ -3467,6 +3469,11 @@ export interface components {
              * @description Its effect type, for lights, scenes and presets
              */
             id: string;
+            /**
+             * Missing Pictures
+             * @description The pictures in the definition that LedFx doesn't have, such as one that was deleted. Lights show nothing in their place
+             */
+            missing_pictures: string[];
             /** Name */
             name: string;
         };
@@ -14683,6 +14690,11 @@ export interface components {
              * @description Its effect type, for lights, scenes and presets
              */
             id: string;
+            /**
+             * Missing Pictures
+             * @description The pictures in the definition that LedFx doesn't have, such as one that was deleted. Lights show nothing in their place
+             */
+            missing_pictures: string[];
             /** Name */
             name: string;
         };
@@ -14708,7 +14720,7 @@ export interface components {
              */
             dials?: components["schemas"]["Dial"][];
             /** Nodes */
-            nodes: (components["schemas"]["EffectNode_solid-Input"] | components["schemas"]["EffectNode_gradient-Input"] | components["schemas"]["EffectNode_waves-Input"] | components["schemas"]["EffectNode_bars-Input"] | components["schemas"]["EffectNode_sparks-Input"] | components["schemas"]["EffectNode_noise-Input"] | components["schemas"]["EffectNode_spectrum-Input"] | components["schemas"]["EffectNode_shape-Input"] | components["schemas"]["EffectNode_text-Input"] | components["schemas"]["EffectNode_layer-Input"])[];
+            nodes: (components["schemas"]["EffectNode_solid-Input"] | components["schemas"]["EffectNode_gradient-Input"] | components["schemas"]["EffectNode_waves-Input"] | components["schemas"]["EffectNode_bars-Input"] | components["schemas"]["EffectNode_sparks-Input"] | components["schemas"]["EffectNode_noise-Input"] | components["schemas"]["EffectNode_spectrum-Input"] | components["schemas"]["EffectNode_shape-Input"] | components["schemas"]["EffectNode_text-Input"] | components["schemas"]["EffectNode_picture-Input"] | components["schemas"]["EffectNode_layer-Input"])[];
             /**
              * Output
              * @description The node whose image the lights show. null: they stay dark
@@ -14729,7 +14741,7 @@ export interface components {
              */
             dials?: components["schemas"]["Dial"][];
             /** Nodes */
-            nodes: (components["schemas"]["EffectNode_solid-Output"] | components["schemas"]["EffectNode_gradient-Output"] | components["schemas"]["EffectNode_waves-Output"] | components["schemas"]["EffectNode_bars-Output"] | components["schemas"]["EffectNode_sparks-Output"] | components["schemas"]["EffectNode_noise-Output"] | components["schemas"]["EffectNode_spectrum-Output"] | components["schemas"]["EffectNode_shape-Output"] | components["schemas"]["EffectNode_text-Output"] | components["schemas"]["EffectNode_layer-Output"])[];
+            nodes: (components["schemas"]["EffectNode_solid-Output"] | components["schemas"]["EffectNode_gradient-Output"] | components["schemas"]["EffectNode_waves-Output"] | components["schemas"]["EffectNode_bars-Output"] | components["schemas"]["EffectNode_sparks-Output"] | components["schemas"]["EffectNode_noise-Output"] | components["schemas"]["EffectNode_spectrum-Output"] | components["schemas"]["EffectNode_shape-Output"] | components["schemas"]["EffectNode_text-Output"] | components["schemas"]["EffectNode_picture-Output"] | components["schemas"]["EffectNode_layer-Output"])[];
             /**
              * Output
              * @description The node whose image the lights show. null: they stay dark
@@ -14762,6 +14774,11 @@ export interface components {
             id: string;
             /** @description Why it no longer shows on its light, unless a request took it off */
             light_lost: components["schemas"]["LightLost"] | null;
+            /**
+             * Missing Pictures
+             * @description The pictures in the definition that LedFx doesn't have, such as one that was deleted. Lights show nothing in their place
+             */
+            missing_pictures: string[];
             /** Name */
             name: string | null;
             problem: components["schemas"]["DraftProblem"] | null;
@@ -15108,6 +15125,84 @@ export interface components {
              * @description How fast it changes
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
+        };
+        /** EffectNodeParams_picture */
+        "EffectNodeParams_picture-Input": {
+            /**
+             * Brightness
+             * @description Darkens the image
+             */
+            brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
+            /**
+             * Fit
+             * @description How it fits on a matrix
+             * @enum {string}
+             */
+            fit?: "whole" | "fill" | "stretch";
+            /**
+             * Picture
+             * @description One of yours or a built-in one, also one that moves
+             */
+            image?: string;
+            /**
+             * Speed
+             * @description How fast one that moves runs. 1: as it was made. 0: it stands still. Below 0 it runs backwards
+             */
+            speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
+            /**
+             * Across
+             * @description Where its middle is: 0 left, 1 right
+             */
+            x?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
+            /**
+             * Down
+             * @description Where its middle is: 0 top, 1 bottom
+             */
+            y?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
+            /**
+             * Zoom
+             * @description Enlarges it. 1: as it fits
+             */
+            zoom?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
+        };
+        /** EffectNodeParams_picture */
+        "EffectNodeParams_picture-Output": {
+            /**
+             * Brightness
+             * @description Darkens the image
+             */
+            brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
+            /**
+             * Fit
+             * @description How it fits on a matrix
+             * @enum {string}
+             */
+            fit?: "whole" | "fill" | "stretch";
+            /**
+             * Picture
+             * @description One of yours or a built-in one, also one that moves
+             */
+            image?: string;
+            /**
+             * Speed
+             * @description How fast one that moves runs. 1: as it was made. 0: it stands still. Below 0 it runs backwards
+             */
+            speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
+            /**
+             * Across
+             * @description Where its middle is: 0 left, 1 right
+             */
+            x?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
+            /**
+             * Down
+             * @description Where its middle is: 0 top, 1 bottom
+             */
+            y?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
+            /**
+             * Zoom
+             * @description Enlarges it. 1: as it fits
+             */
+            zoom?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
         /** EffectNodeParams_shape */
         "EffectNodeParams_shape-Input": {
@@ -15758,6 +15853,46 @@ export interface components {
              * @enum {string}
              */
             type: "noise";
+        };
+        /**
+         * EffectNode_picture
+         * @description A picture, or one that moves. Good as a mask
+         */
+        "EffectNode_picture-Input": {
+            /** Id */
+            id: string;
+            inputs?: components["schemas"]["NoInputs"];
+            /**
+             * Name
+             * @description For people
+             */
+            name?: string | null;
+            params?: components["schemas"]["EffectNodeParams_picture-Input"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "picture";
+        };
+        /**
+         * EffectNode_picture
+         * @description A picture, or one that moves. Good as a mask
+         */
+        "EffectNode_picture-Output": {
+            /** Id */
+            id: string;
+            inputs?: components["schemas"]["NoInputs"];
+            /**
+             * Name
+             * @description For people
+             */
+            name?: string | null;
+            params?: components["schemas"]["EffectNodeParams_picture-Output"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "picture";
         };
         /**
          * EffectNode_shape
@@ -20577,7 +20712,7 @@ export interface components {
         Usage: {
             /**
              * Definition Ids
-             * @description The saved effects that draw with a colour or a gradient, whatever their settings
+             * @description The saved effects that draw with a colour, a gradient or a picture, whatever their settings
              */
             definition_ids: string[];
             /**

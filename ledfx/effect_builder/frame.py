@@ -8,8 +8,9 @@ numpy broadcasts it: a gradient that runs across a matrix is one row.
 import math
 from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
+from typing import TYPE_CHECKING
 
 import numpy as np
 from numpy.typing import NDArray
@@ -18,6 +19,9 @@ from ledfx.color import RGB, parse_gradient
 from ledfx.effect_builder.formula import Numbers
 from ledfx.effect_builder.parameters import Setting
 from ledfx.effect_builder.sources import SourceName
+
+if TYPE_CHECKING:
+    from ledfx.effect_builder.pictures import Pictures
 
 Floats = NDArray[np.float32]
 
@@ -154,6 +158,8 @@ class Moment:
     worked_out: Mapping[int, Numbers]
     # The value of each palette id that the effect uses.
     palette: Mapping[str, str]
+    # The pictures that are there by now, by src.
+    pictures: "Pictures" = field(default_factory=dict)
 
     def number(self, setting: Setting) -> float:
         """A setting that is one number for the whole light."""
