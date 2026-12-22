@@ -45478,7 +45478,7 @@
         ]
       },
       "post": {
-        "description": "It has the virtuals sent, or none, and the hues of a rainbow on its pads.\nA virtual in another venue is a 409 that names that venue; with move, it\nleaves that venue. All or nothing: a 4xx means no venue was made and no\nvirtual moved.",
+        "description": "It has the virtuals sent, or none, and the hues of a rainbow on its pads.\nA name another venue has, ignoring case and surrounding spaces, is a 409.\nA virtual in another venue is a 409 that names that venue; with move, it\nleaves that venue. All or nothing: a 4xx means no venue was made and no\nvirtual moved.",
         "operationId": "create_venue",
         "requestBody": {
           "content": {
@@ -45744,7 +45744,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A virtual in another venue is a\n409 that names that venue; with move, it leaves that venue in the same\nstep. While a pad is on, a virtual that joins gets its colour at once, and\none that leaves loses it. A pads list that does not have one pad for each\ncell is a 422, so new rows or cols need new pads with them. Changed pads\ncount from the next press.\n\ndmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears\nthe pad that is on.",
+        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A name another venue has, ignoring\ncase and surrounding spaces, is a 409. A virtual in another venue is a\n409 that names that venue; with move, it leaves that venue in the same\nstep. While a pad is on, a virtual that joins gets its colour at once, and\none that leaves loses it. A pads list that does not have one pad for each\ncell is a 422, so new rows or cols need new pads with them. Changed pads\ncount from the next press.\n\ndmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears\nthe pad that is on.",
         "operationId": "update_venue",
         "parameters": [
           {

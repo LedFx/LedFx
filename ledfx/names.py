@@ -1,11 +1,12 @@
 """Names: the labels users give their devices, virtuals, scenes, presets,
-playlists and integrations.
+playlists, integrations and venues.
 
 A name is unique within its kind, compared ignoring case and surrounding
 spaces: "Kitchen" and " kitchen " are the same name. A device and a
 virtual are different kinds, so a device and its own virtual share their
 name. Only creating and renaming check it: a stored config that already
-holds two such names loads as it is.
+holds two such names loads as it is. For venues only v2 checks it: v1 may
+use a name twice.
 
 A name may not be blank either: nothing but spaces can't be read or chosen
 in a list. That too is only checked when creating and renaming.

@@ -72,7 +72,7 @@ Venues:
 | Method and path | What it does |
 |---|---|
 | `GET /venues`, `GET /venues/{venue_id}` | List venues, or read one: its virtuals, its colour pads, and which pad is on (`active_pad`) |
-| `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "cols": 4}`) with a rainbow on its pads, and with the virtuals in `virtual_ids` |
+| `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "cols": 4}`) with a rainbow on its pads, and with the virtuals in `virtual_ids`. A name another venue has is a 409, also in a `PATCH` |
 | `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list; with `"move": true` also those in another venue), `color_pads` (`pads` has one pad for each cell), `dmx_paused` |
 | `DELETE /venues/{venue_id}` | Delete a venue; its virtuals stay |
 | `PUT`, `DELETE /venues/{venue_id}/override` | Press a pad (`{"pad_index": 0}`), or clear its colour |
