@@ -582,15 +582,20 @@ class AudioInputSource:
     def device_index_validator(val):
         """
         Validates device index in case the saved setting is no longer valid.
-        Accepts None (schema default) and resolves to the default device.
+        Accepts None (schema default) and resolves to the default device,
+        without a warning: nobody has chosen one. If a name is stored, it is
+        looked for next, and one that is gone is told
+        (_resolve_device_from_name).
         """
+        if val is None:
+            return AudioInputSource.default_device_index()
         valid = AudioInputSource.valid_device_indexes()
         _LOGGER.debug(
             "device_index_validator: val=%s valid_indexes=%s",
             val,
             valid,
         )
-        if val is not None and val in valid:
+        if val in valid:
             _LOGGER.debug("device_index_validator: accepted %s as-is", val)
             return val
         else:
