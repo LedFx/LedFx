@@ -541,7 +541,7 @@ class DMXInput(Integration):
                 advanced=True,
             ),
         ] = Field(
-            6454,
+            ARTNET_PORT,
             description="Art-Net UDP port",
             ge=1,
             le=65535,
@@ -683,55 +683,38 @@ class DMXInput(Integration):
         can't use it."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
-        mapping_id = self.add_mapping(stored)
-        self._ledfx.integrations.store_data(self.id)
-        return mapping_id
-
-    def update_mapping(self, mapping_id: str, stored: dict[str, object]) -> None:
-        """Put another mapping in the place of one, under its id, and store
-        it. Raises SafeMode, NotFound when there is no such mapping, and
-        ValidationError when LedFx can't use the new one."""
-        assert_loop_thread(self._ledfx.loop)
-        ensure_writable(self._ledfx)
-        self.replace_mapping(self._index_of(mapping_id), stored)
-        self._ledfx.integrations.store_data(self.id)
-
-    def remove_mapping(self, mapping_id: str) -> None:
-        """Delete a mapping, and store that. Raises SafeMode, and NotFound
-        when there is no such mapping."""
-        assert_loop_thread(self._ledfx.loop)
-        ensure_writable(self._ledfx)
-        self.delete_mapping(self._index_of(mapping_id))
-        self._ledfx.integrations.store_data(self.id)
-
-    def add_mapping(self, stored: dict[str, object]) -> str:
-        """Add a mapping to the running integration only. Returns its new id.
-        Raises ValidationError when LedFx can't use it."""
-        assert_loop_thread(self._ledfx.loop)
         stored = self._with_new_id(stored)
         mapping = _Mapping(stored, mapping_settings(stored))
         with telling_what_dmx_maps(self._ledfx):
             self._mappings.append(mapping)
+        self._ledfx.integrations.store_data(self.id)
         return mapping.id
 
-    def replace_mapping(self, index: int, stored: dict[str, object]) -> None:
-        """Put another mapping in the place of one, under its id, in the
-        running integration only. It lets go of the lights of the old one.
-        Raises ValidationError when LedFx can't use the new one."""
+    def update_mapping(self, mapping_id: str, stored: dict[str, object]) -> None:
+        """Put another mapping in the place of one, under its id, and store
+        it. It lets go of the lights of the old one. Raises SafeMode, NotFound
+        when there is no such mapping, and ValidationError when LedFx can't use
+        the new one."""
         assert_loop_thread(self._ledfx.loop)
-        stored = {**stored, "id": self._mappings[index].id}
+        ensure_writable(self._ledfx)
+        index = self._index_of(mapping_id)
+        stored = {**stored, "id": mapping_id}
         replacement = _Mapping(stored, mapping_settings(stored))
         self._release_mapping(self._mappings[index])
         with telling_what_dmx_maps(self._ledfx):
             self._mappings[index] = replacement
+        self._ledfx.integrations.store_data(self.id)
 
-    def delete_mapping(self, index: int) -> None:
-        """Remove a mapping from the running integration only. It lets go of
-        its lights."""
+    def remove_mapping(self, mapping_id: str) -> None:
+        """Delete a mapping, and store that. It lets go of its lights. Raises
+        SafeMode, and NotFound when there is no such mapping."""
         assert_loop_thread(self._ledfx.loop)
+        ensure_writable(self._ledfx)
+        index = self._index_of(mapping_id)
         with telling_what_dmx_maps(self._ledfx):
             mapping = self._mappings.pop(index)
         self._release_mapping(mapping)
+        self._ledfx.integrations.store_data(self.id)
 
     def mapped_ids(self) -> tuple[set[str], set[str]]:
         """The virtuals and the venues that mappings name."""

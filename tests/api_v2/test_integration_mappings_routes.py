@@ -184,7 +184,7 @@ async def test_a_mapping_that_v1_stored_beyond_the_bounds_is_shown_as_stored(
         {"type": "color", "channels": [3] * 600, "virtual_id": IDS.bird},
     ]
     for mapping in beyond_the_bounds:
-        desk(v2_client).add_mapping(mapping)
+        desk(v2_client).create_mapping(mapping)
 
     resp = await v2_client.get(URL)
 
