@@ -1,4 +1,8 @@
-"""Energy's level bars, building up to the drop.
+"""Drop Pulse before a drop: Energy's level bars, building up to it.
+
+Drop Pulse decides how far a build has come and when the drop starts, draws the
+drop itself, and holds what goes out to its flash limit (FlashGuard). This draws
+the rest.
 
 Three bars from the middle for the lows, mids and highs, as Energy draws them.
 They jump to the music's level on the beat, at most twice a second, and between
@@ -11,12 +15,13 @@ beat, then an eighth, then a sixteenth note: too few LEDs to be a flash.
 Late in a build the bars stop jumping: their length holds steady and the ripples
 bunch up, so that the light stays even and the flashes are left for the drop and
 its first kicks. The bars stay well under full brightness, so the drop is
-brighter."""
+brighter. First written as the energy_plus build style (LedFx #2421)."""
+
+from dataclasses import dataclass
 
 import numpy as np
-from typing_extensions import override
 
-from ledfx.effects.drop_builds import BuildBlock, BuildStyle
+from ledfx.effects.audio import AudioAnalysisSource, AudioReactiveEffect
 
 # The bars' colours for the lows, mids and highs: cool in calm parts, warming
 # towards CLIMAX as a build comes to its top
@@ -71,6 +76,29 @@ MARK_S = 0.15  # how long a mark takes to fade
 MARK_LIGHT = 0.045  # a mark lights a quarter of the strip by this much at most
 
 
+@dataclass(frozen=True)
+class BuildBlock:
+    """What Drop Pulse knows after an audio block. Times are in seconds since
+    the effect started."""
+
+    now: float
+    dt: float  # since the block before
+    mel: np.ndarray  # 32 unfiltered melbank bands, low to high
+    beat: bool  # a beat on this block
+    beats: int  # how many so far
+    beat_period: float
+    last_beat: float
+    energy: float  # the music's energy against its loudest lately, 0 to 1
+    energy_peak: float  # that loudest, as a mean of mel
+    section: int  # a SECTION_ value
+    build: float  # how far a build has come, 0 to 1: the riser, or time in one
+    rise: float  # the tracker's smoothed riser over riser_floor; 0 without one
+    tense: bool  # in a breakdown or a build
+    drop_look: bool  # the drop is showing, not the build-up
+    data: AudioAnalysisSource  # for what else is read (onset(), ...)
+    config: AudioReactiveEffect.Config  # Drop Pulse's settings, as they are now
+
+
 def steps_per_beat(build: float) -> int:
     """How many steps a beat the marks take this far into a build: 1, 2 or 4."""
     return next(k for top, k in SUBDIVISIONS if build < top)
@@ -84,9 +112,11 @@ def bar_colours(build: float) -> np.ndarray:
     return mix * 255.0 / mix.max(-1, keepdims=True)
 
 
-class Style(BuildStyle):
+class BuildUp:
+    """Built when the effect starts; keeps its smoothing state."""
+
     def __init__(self, idx: np.ndarray) -> None:
-        super().__init__(idx)
+        self.idx = idx  # each LED's distance from the middle: 0 there, 1 at the ends
         self.reach = np.zeros(3)  # how far the lows, mids and highs bars reach
         self.level = np.zeros(3)  # and the music, falling back slowly
         self.slow = np.zeros(3)  # and its average lately
@@ -105,8 +135,9 @@ class Style(BuildStyle):
         leds = max(1.0, np.ceil(MARK_WIDTH * n / 2))
         self.mark_level = min(1.0, MARK_LIGHT * max(1, round(n / 4)) / leds)
 
-    @override
     def audio(self, block: BuildBlock) -> None:
+        """Every audio block, in the drop too, so the bars are up to date when
+        the drop ends."""
         # the lows, mids and highs as Energy splits them
         n = len(block.mel)
         thirds = np.split(block.mel, [int(0.2 * n), int(0.5 * n)])
@@ -145,8 +176,9 @@ class Style(BuildStyle):
         self.mark_t, self.beat_steps = now, i
         self.mark_i += 1
 
-    @override
     def render(self, now: float) -> np.ndarray:
+        """The strip (LEDs x RGB, 0 to 255) at now, which moves on between
+        audio blocks. Called only after audio(), and not in the drop."""
         idx, r = self.idx, self.build
         colours = bar_colours(r)
         frames = 60 * float(np.clip(now - self.drawn, 0.0, 0.1))

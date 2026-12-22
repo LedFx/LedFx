@@ -16,9 +16,8 @@ from pydantic.json_schema import JsonSchemaValue
 SNAPSHOT = os.path.join(os.path.dirname(__file__), "snapshots", "legacy_schema.json")
 
 # Values that depend on the machine (clock resolution, sound cards, serial
-# ports, created virtuals) are replaced by placeholders before comparing. So are
-# Drop Pulse's build styles, so that adding one does not touch the snapshot.
-_MACHINE_DEPENDENT_KEYS = ("com_port", "build_style")
+# ports, created virtuals) are replaced by placeholders before comparing.
+_MACHINE_DEPENDENT_KEYS = ("com_port",)
 
 
 def fake_ledfx() -> object:

@@ -1,10 +1,11 @@
 """Drop Pulse: an effect that follows the song's shape, from aubio-ledfx's
 section tracker (AudioAnalysisSource.sections).
 
-- Before a drop it plays the build_style: a module in ledfx/effects/drop_builds.
+- Before a drop it plays Energy's level bars, building up to the drop
+  (ledfx/effects/drop_build.py).
 - In a breakdown or a build (the section tracker's, or the bass down to under
-  half its usual level), or while the riser climbs, the build level the style
-  follows rises towards the drop.
+  half its usual level), or while the riser climbs, the build level the bars
+  follow rises towards the drop.
 - The drop hits with a white shockwave from the middle that lasts drop_hit_s.
   It fires on the section tracker's drop, or before it when, after a riser,
   the bass drops out and jumps back to near the song's own kicks (with no
@@ -22,8 +23,8 @@ music does, unless fast_flashes is turned on. It is no guarantee. The limit come
 before the kicks: from about 170 bpm, a kick on every beat is more than three a
 second, and some of them come up to 50 ms late, or are held back.
 
-Without a section tracker in the installed aubio-ledfx, the effect still
-breathes and pulses on the beat.
+Without a section tracker in the installed aubio-ledfx, the effect still shows
+the bars, jumping on the beat, and finds only the clearest drops.
 """
 
 import time
@@ -33,14 +34,8 @@ import numpy as np
 from pydantic import Field
 from typing_extensions import override  # typing.override is Python 3.12+
 
-from ledfx.configuration.fields import (
-    X_LEGACY_SOURCE,
-    CoercedFloat,
-    EnumSource,
-    register_enum_source,
-)
+from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects import drop_builds
 from ledfx.effects.audio import (
     SECTION_BREAKDOWN,
     SECTION_BUILDUP,
@@ -49,7 +44,7 @@ from ledfx.effects.audio import (
     AudioAnalysisSource,
     AudioReactiveEffect,
 )
-from ledfx.effects.drop_builds import BuildBlock
+from ledfx.effects.drop_build import BuildBlock, BuildUp
 from ledfx.effects.flash_guard import MAX_FLASHES, FlashGuard
 
 HOT = np.array([[255, 30, 0], [255, 0, 150], [255, 150, 0]], dtype=float)
@@ -94,13 +89,9 @@ BUILD_MIN_S = 8.0  # and in no less than this
 BUILD_SINK_S = 3.0  # how long a full build takes to sink when the music lets go
 # The drop and its kicks may use the second's last flash, for this long
 FLASH_KEEP_S = 0.1
-# From this far into a build the style gets no flash (FlashGuard.apply with most 0):
+# From this far into a build the build-up gets no flash (FlashGuard.apply with most 0):
 # one in the second before the drop would cost the drop a kick
 RIPE = 0.5
-
-# The settings page lists the styles there are; the exported schema gives only
-# the default, so a new style changes no generated file.
-register_enum_source("drop_pulse_builds", EnumSource(options=drop_builds.styles))
 
 
 def _reads(data: AudioAnalysisSource, name: str) -> bool:
@@ -131,12 +122,6 @@ class DropPulse(AudioReactiveEffect):
             description="How long the drop's white shockwave lasts, in seconds",
             ge=0.1,
             le=1.5,
-        )
-        build_style: str = Field(
-            drop_builds.DEFAULT,
-            description="What plays before a drop. fill: dark, then light filling in from both ends",
-            examples=[drop_builds.DEFAULT],
-            json_schema_extra={X_LEGACY_SOURCE: "drop_pulse_builds"},
         )
         fast_flashes: bool = Field(
             False,
@@ -183,8 +168,7 @@ class DropPulse(AudioReactiveEffect):
         self.idx = np.abs(np.arange(pixel_count) - middle) / (pixel_count / 2)
         rows = getattr(getattr(self, "_virtual", None), "rows", 1)
         self.guard = FlashGuard(pixel_count, rows)
-        self.style_name = self.config.build_style
-        self.style = drop_builds.create(self.style_name, self.idx)
+        self.build_up = BuildUp(self.idx)
 
     @override
     def audio_data_updated(self, data: AudioAnalysisSource) -> None:
@@ -315,10 +299,7 @@ class DropPulse(AudioReactiveEffect):
             self.strong_kick = low >= STRONG_KICK * self.kick_peak
         self.rings = [r for r in self.rings if now - r[0] < RING_S]
 
-        if self.config.build_style != self.style_name:
-            self.style_name = self.config.build_style
-            self.style = drop_builds.create(self.style_name, self.idx)
-        self.style.audio(
+        self.build_up.audio(
             BuildBlock(
                 now=now,
                 dt=dt,
@@ -373,7 +354,7 @@ class DropPulse(AudioReactiveEffect):
             sparks = np.clip(1 - (now - self.spark_t) / SPARK_S, 0, 1)
             out = np.maximum(out, sparks[:, None] * WHITE * 0.9)
         else:
-            out = self.style.render(now)
+            out = self.build_up.render(now)
         # the drop's shockwave: the whole strip white, and the white runs out from
         # the middle, fading behind its front. No LED brightens twice, so it is
         # one flash and leaves the kicks after it theirs

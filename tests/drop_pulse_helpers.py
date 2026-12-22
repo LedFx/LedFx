@@ -1,5 +1,5 @@
 """Stand-ins and measures shared by the Drop Pulse tests: the effect itself and
-its build styles (tests/test_drop_build_*.py)."""
+its build-up (tests/test_drop_build.py)."""
 
 from collections.abc import Callable, Sequence
 from types import SimpleNamespace

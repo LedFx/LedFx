@@ -180,28 +180,6 @@ def test_without_sections_it_still_pulses_on_the_beat(
     assert not effect.drop_look
 
 
-def test_a_breakdown_is_calm_and_dark(monkeypatch: pytest.MonkeyPatch) -> None:
-    effect = make_effect(monkeypatch)
-    beats = [i % 30 == 0 for i in range(120)]
-    frames = [run(effect, make_data(BREAKDOWN, beat=b)).copy() for b in beats]
-    assert max(px.max() for px in frames) < 0.25 * 255  # never bright
-    assert not effect.drop_look
-
-
-def test_a_rising_riser_fills_in_white_from_both_ends(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    effect = make_effect(monkeypatch)
-    rising = SongSection(SECTION_BREAKDOWN, 0.2, 0.2, False)
-    low = run(effect, make_data(rising), 60).copy()
-    px = run(effect, make_data(SongSection(SECTION_BREAKDOWN, 0.2, 0.9, False)), 600)
-    white = px.min(-1) > 30  # all three channels lit
-    assert white[:4].all() and white[-4:].all()  # the ends
-    assert not white[len(px) // 2]  # not the middle
-    assert px.mean() > 2 * low.mean()  # fuller and brighter as the riser climbs
-    assert px.max() < 0.5 * 255  # dimmer than the drop
-
-
 # ---- flash safety ------------------------------------------------------------
 
 
@@ -293,7 +271,7 @@ def test_flashes_are_counted_by_the_clock_as_a_frame_goes_out(
         return pixels
 
     monkeypatch.setattr(effect.guard, "apply", apply)
-    monkeypatch.setattr(effect.style, "render", slow_render)
+    monkeypatch.setattr(effect.build_up, "render", slow_render)
     run(effect, make_data(RISING))
     assert counted == [pytest.approx(effect.clock.t - effect.t0)]
 
@@ -322,7 +300,7 @@ def test_the_flash_guard_leaves_slow_music_alone() -> None:
 def test_fast_flashes_is_opt_in_and_lifts_the_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Without it the limit holds: test_drop_builds.py, for every style."""
+    """Without it the limit holds: test_drop_build.py."""
     assert make_effect(monkeypatch).config.fast_flashes is False
     effect = make_effect(monkeypatch, fast_flashes=True)
     start = make_data(SongSection(SECTION_DROP, 0.9, 0.0, True))
@@ -441,11 +419,9 @@ def test_the_bass_coming_back_after_a_breakdown_is_the_drop(
     effect = make_effect(monkeypatch)
     _song(effect, (0.5, 180))  # three seconds with bass
     assert not effect.drop_look
-    build = _song(effect, (0.0, 900)).copy()  # fifteen without: a breakdown
+    _song(effect, (0.0, 900))  # fifteen without: a breakdown
     assert not effect.drop_look
-    assert (
-        build[:2].max() > 1.5 * build[len(build) // 2].max()
-    )  # filling in from the ends
+    assert effect.build > 0.5  # and the build climbs
     hit = _song(effect, (0.5, 5)).copy()  # the bass is back
     assert effect.drop_look and hit.min(-1).mean() > 100  # the shockwave
     _song(effect, (0.5, 120))
