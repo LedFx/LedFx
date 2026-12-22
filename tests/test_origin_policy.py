@@ -428,15 +428,16 @@ async def test_the_host_given_on_the_command_line_is_allowed() -> None:
     core = MagicMock(loop=None, config=LedFxConfig())
     server = HttpServer(core, "box.example.org", 0, 0)
     async with TestClient(TestServer(server.app)) as client:
-        for host, status in (
-            ("box.example.org", 200),
-            ("box.example.org.evil.example", 403),
-            ("other.example.org", 403),
-            ("example.org", 403),
+        for host, refused in (
+            ("box.example.org", False),
+            ("box.example.org.evil.example", True),
+            ("other.example.org", True),
+            ("example.org", True),
         ):
             headers = {"Host": f"{host}:8888"}
+            # Whether LedFx has this file is not the question here.
             resp = await client.get("/manifest.json", headers=headers)
-            assert (host, resp.status) == (host, status)
+            assert (host, resp.status == 403) == (host, refused)
 
 
 # --- the machine's full name, which can take a minute to look up ----------------
