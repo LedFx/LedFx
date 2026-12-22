@@ -140,3 +140,79 @@ test('removing a picture says what uses it, and a light that did says that it is
 	await request.delete(effectOf(ROOM));
 	await request.put(effectOf(PANEL), { data: { type: before.type, config: before.config } });
 });
+
+test('with many pictures, a search doesn’t hide what was added, nor stay unseen', async ({
+	page,
+	request
+}) => {
+	const effect = `/api/v2/virtuals/${PANEL}/effect`;
+	const before = await read(request, effect);
+	await request.put(effect, { data: { type: 'imagespin' } });
+	let count = 25;
+	let answerUse = () => {};
+	await page.route('**/api/v2/assets', async (route) => {
+		if (route.request().method() !== 'GET') return route.fallback();
+		const answer = await route.fetch();
+		const all: { name: string; src: string; source: string }[] = await answer.json();
+		const mine = all.filter(({ source }) => source === 'user');
+		const like = (index: number) => ({
+			...all.find(({ source }) => source === 'builtin')!,
+			name: `Star ${index}`,
+			src: `builtin://star-${index}.gif`
+		});
+		const others = Array.from({ length: count - mine.length }, (_, index) => like(index));
+		await route.fulfill({ response: answer, json: [...mine, ...others] });
+	});
+	// The first question about its use is answered late, with nothing.
+	let asked = 0;
+	await page.route('**/api/v2/assets/usage?*', async (route) => {
+		const answer = await route.fetch();
+		if (asked++ === 0) {
+			await new Promise<void>((done) => (answerUse = done));
+			return route.fulfill({ response: answer });
+		}
+		const presets = [{ effect_type: 'imagespin', preset_id: 'p', name: 'Moonlight' }];
+		await route.fulfill({ response: answer, json: { ...(await answer.json()), presets } });
+	});
+
+	await page.goto(`/#/lights/${PANEL}`);
+	await page.getByRole('button', { name: /^Picture/ }).click();
+	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
+	const search = dialog.getByRole('searchbox');
+	await search.fill('Star 7');
+	await expect(dialog.getByRole('region').getByRole('button')).toHaveText(['Star 7']);
+	const add = (name: string) =>
+		page.getByLabel('Picture file').setInputFiles({ name, mimeType: 'image/gif', buffer: pixel });
+	await add('moon.gif');
+	await expect(dialog.getByRole('button', { name: 'moon.gif', exact: true })).toBeFocused();
+	await expect(search).toHaveValue('');
+	await add('sun.gif');
+	await expect(dialog.getByRole('button', { name: 'sun.gif', exact: true })).toBeFocused();
+
+	await dialog.getByRole('button', { name: 'Remove “sun.gif”' }).click();
+	const about = (name: string) => page.getByRole('dialog', { name: `Remove ${name}?` });
+	await about('sun.gif').getByRole('button', { name: 'Cancel' }).click();
+	await expect(about('sun.gif')).toBeHidden();
+	await dialog.getByRole('button', { name: 'moon.gif', exact: true }).click();
+	await dialog.getByRole('button', { name: 'Remove “moon.gif”' }).click();
+	const uses = about('moon.gif').getByRole('list', { name: 'What uses it' });
+	await expect(uses).toContainText('Moonlight');
+	const late = page.waitForResponse((each) => each.url().includes('sun.gif'));
+	answerUse();
+	await (await late).finished();
+	await expect(uses).toContainText('Moonlight');
+	await about('moon.gif').getByRole('button', { name: 'Cancel' }).click();
+	await expect(about('moon.gif')).toBeHidden();
+
+	// Fewer than need a search: it stays while it hides some.
+	await search.fill('moon');
+	count = 20;
+	await request.delete('/api/v2/assets?path=sun.gif');
+	await expect(dialog.getByRole('region').getByRole('button')).toHaveText(['moon.gif']);
+	await search.fill('');
+	await expect(dialog.getByRole('button', { name: 'Star 7', exact: true })).toBeVisible();
+	await expect(search).toBeHidden();
+	await page.unrouteAll({ behavior: 'ignoreErrors' });
+	await request.delete('/api/v2/assets?path=moon.gif');
+	await request.put(effect, { data: { type: before.type, config: before.config } });
+});

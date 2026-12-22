@@ -68,11 +68,12 @@ export class Draft {
 		while (Object.keys(this.#unsent).length > 0) {
 			const batch = this.#unsent;
 			this.#unsent = {};
+			const { times } = connection; // LedFx can be back before this has failed
 			try {
 				await this.#send(batch);
 				this.#settle(Object.keys(batch));
 			} catch (error) {
-				this.#refused(batch, error);
+				this.#refused(batch, error, times);
 			}
 			await new Promise((done) => setTimeout(done, PAUSE_MS));
 		}
@@ -84,7 +85,7 @@ export class Draft {
 		for (const key of keys) if (!(key in this.#unsent)) delete this.#values[key];
 	}
 
-	#refused(batch: Settings, error: unknown): void {
+	#refused(batch: Settings, error: unknown, times: number): void {
 		const reasons = error instanceof ApiError ? error.fields : {};
 		const named = new SvelteSet(Object.keys(batch).filter((key) => key in reasons));
 		// LedFx takes all of a request or nothing. If it named the culprits, the others can go again.
@@ -93,8 +94,7 @@ export class Draft {
 			if (key in this.#unsent) continue;
 			if (refused.has(key)) {
 				this.#errors[key] = reasons[key] ?? messageOf(error);
-				if (error instanceof ApiError && error.status === 0)
-					this.#unanswered[key] = connection.times;
+				if (error instanceof ApiError && error.status === 0) this.#unanswered[key] = times;
 				this.#onRefused?.(key, value, this.#errors[key]);
 			} else this.#unsent[key] = value;
 		}

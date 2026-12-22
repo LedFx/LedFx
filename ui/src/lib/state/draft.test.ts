@@ -120,6 +120,12 @@ test('that LedFx did not answer goes once it is back, and a refusal stays', asyn
 	draft.set('speed', 5);
 	await requests[2]!.refuse(new ApiError(0, 'LedFx doesn’t answer.'));
 	expect(draft.errors).toHaveProperty('speed');
+
+	// It was back before the request had failed.
+	draft.set('speed', 6);
+	connection.times++;
+	await requests[3]!.refuse(new ApiError(0, 'LedFx doesn’t answer.'));
+	expect(draft.errors).not.toHaveProperty('speed');
 });
 
 test('an edit can be waited for, also one that waits for another', async () => {

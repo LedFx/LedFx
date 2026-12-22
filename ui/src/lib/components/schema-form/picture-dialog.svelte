@@ -87,6 +87,7 @@
 	async function add(file: File) {
 		const added = await ledfx.api.addPicture(file);
 		await read();
+		search = ''; // which could hide it
 		onchange(added);
 	}
 	async function keepBoth() {
@@ -109,10 +110,13 @@
 		use = unread = undefined;
 		asked = picture;
 		removing = true;
+		// Cancelled, another one can be asked about before this is answered.
+		const isStill = () => asked === picture;
 		try {
-			use = await ledfx.api.pictureUse(picture.path);
+			const answer = await ledfx.api.pictureUse(picture.path);
+			if (isStill()) use = answer;
 		} catch (error) {
-			unread = messageOf(error);
+			if (isStill()) unread = messageOf(error);
 		}
 	}
 	async function remove() {
@@ -155,7 +159,7 @@
 			{/if}
 		</div>
 		<ErrorText message={submission.problem} />
-		{#if pictures.length > MANY}
+		{#if pictures.length > MANY || search}
 			<SearchField
 				bind:value={search}
 				label={m.picture_dialog_search()}
