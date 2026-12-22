@@ -8,6 +8,7 @@ import pytest
 
 from ledfx.effects.concentric import Concentric
 from ledfx.effects.equalizer2d import Equalizer2d
+from ledfx.effects.game_of_life import GameOfLifeVisualiser
 from ledfx.effects.plasmawled import Plasmawled
 from tests.test_utilities.matrix import MatrixEffects, drawn, matrix_effects
 
@@ -93,3 +94,43 @@ def test_a_small_gradient_scale_repeats_the_rings(effects: MatrixEffects) -> Non
 
     _, pixels_of_a_color = np.unique(picture.reshape(-1, 3), axis=0, return_counts=True)
     assert pixels_of_a_color.max() < 32 * 32 / 10
+
+
+# Game of Life
+
+
+def _board_of(effect: GameOfLifeVisualiser, alive: bool) -> None:
+    """The game's board, unchanged for as long as it remembers."""
+    assert effect.game is not None
+    effect.game.board = np.full((8, 8), alive)
+    effect.game.board_history.clear()
+    for _ in range(effect.history):
+        effect.game.board_history.append(effect.game.board.copy())
+
+
+def test_cells_long_dead_go_dark(effects: MatrixEffects) -> None:
+    effect = effects.start(GameOfLifeVisualiser, 8, 8, health_checks="None")
+    drawn(effect)
+    _board_of(effect, alive=True)
+    assert drawn(effect).all()
+
+    _board_of(effect, alive=False)
+
+    assert not drawn(effect).any()
+
+
+def test_game_of_life_shows_the_background_behind_dead_cells(
+    effects: MatrixEffects,
+) -> None:
+    effect = effects.start(
+        GameOfLifeVisualiser,
+        8,
+        8,
+        health_checks="None",
+        background_mode="overwrite",
+        background_color="#102030",
+    )
+    drawn(effect)
+    _board_of(effect, alive=False)
+
+    assert np.all(drawn(effect) == (0x10, 0x20, 0x30))
