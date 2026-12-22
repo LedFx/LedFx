@@ -9,6 +9,10 @@ from ledfx.names import name_and_id
 
 _LOGGER = logging.getLogger(__name__)
 
+# An update that leaves one of these out keeps its value: a client that does not
+# know them would switch TLS off. Every other setting goes back to its default.
+KEPT_WHEN_LEFT_OUT = ("tls", "ca_certificate")
+
 
 class IntegrationsEndpoint(RestEndpoint):
     """REST end-point for querying and managing integrations"""
@@ -121,9 +125,9 @@ class IntegrationsEndpoint(RestEndpoint):
         except JSONDecodeError:
             return await self.json_decode_error()
 
-        integration_config = data.get("config")
+        sent_config = data.get("config")
 
-        if integration_config is None:
+        if sent_config is None:
             return await self.invalid_request(
                 'Required attribute "config" was not provided'
             )
@@ -142,9 +146,7 @@ class IntegrationsEndpoint(RestEndpoint):
             )
         try:
             integration_config = (
-                integration_class.config_model()
-                .model_validate(integration_config)
-                .as_dict()
+                integration_class.config_model().model_validate(sent_config).as_dict()
             )
         except ValidationError as err:
             return await self.validation_error(err)
@@ -180,5 +182,8 @@ class IntegrationsEndpoint(RestEndpoint):
             integration_type,
             name_and_id(existing_integration.name, integration_id),
         )
+        for name in KEPT_WHEN_LEFT_OUT:
+            if name in integration_config and name not in sent_config:
+                integration_config[name] = getattr(existing_integration.config, name)
         await self._ledfx.integrations.update(integration_id, integration_config)
         return await self.request_success()

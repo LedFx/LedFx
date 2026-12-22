@@ -1430,7 +1430,9 @@ example:
 
 Create a new integration, or update an existing one (send its `id`). An
 update restarts the integration with the new config; one that was active
-is reconnected and stays active, one that was off stays off.
+is reconnected and stays active, one that was off stays off. A setting that you
+leave out goes back to its default, except `tls` and `ca_certificate` of an MQTT
+integration, which keep their values.
 
 ``` json
 {

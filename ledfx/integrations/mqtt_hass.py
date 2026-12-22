@@ -46,10 +46,16 @@ from ledfx.events import (
     VirtualRemovedEvent,
 )
 from ledfx.integrations import Integration
-from ledfx.integrations.mqtt import MqttClient, payload_text
+from ledfx.integrations.mqtt import (
+    MqttClient,
+    TlsSettings,
+    TlsSettingsError,
+    payload_text,
+)
 from ledfx.names import first_free_name
 from ledfx.old_effect_types import current_effect_type
 from ledfx.presets import ledfx_presets
+from ledfx.trouble import TroubleCode
 from ledfx.utilities.security_utils import host_for_people
 
 if TYPE_CHECKING:
@@ -157,7 +163,10 @@ class MQTT_HASS(Integration):
             description="MQTT ip address",
             json_schema_extra={X_REQUIRED: True},
         )
-        port: Annotated[CoercedInt, ADVANCED] = Field(
+        port: Annotated[
+            CoercedInt,
+            InForms(help="Usually 1883, or 8883 over TLS.", advanced=True),
+        ] = Field(
             1883,
             description="MQTT port",
             ge=1,
@@ -171,6 +180,23 @@ class MQTT_HASS(Integration):
             ),
         ] = Field("", description="MQTT username")
         password: Annotated[str, Secret()] = Field("", description="MQTT password")
+        tls: Annotated[
+            bool,
+            InForms(
+                title="Connect over TLS",
+                help="The connection is encrypted, and the broker's certificate is checked. The port is then usually 8883.",
+            ),
+        ] = Field(False, description="Connect to the MQTT broker over TLS")
+        ca_certificate: Annotated[
+            str,
+            InForms(
+                title="Certificate authority",
+                help="Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.",
+            ),
+        ] = Field(
+            "",
+            description="Path to a PEM file with the certificate authority to trust",
+        )
         description: Annotated[str, HIDDEN] = Field(
             "MQTT Integration with auto-discovery", description="Internal Description"
         )
@@ -1044,12 +1070,25 @@ class MQTT_HASS(Integration):
         to publish the clean-up."""
         if not self._mqtt.has_connected:
             return  # never connected (e.g. created inactive): nothing in HA
-        client = await self._mqtt.connect_to_publish(
-            self.config.ip_address,
-            self.config.port,
-            self.config.username,
-            self.config.password,
-        )
+        try:
+            client = await self._mqtt.connect_to_publish(
+                self.config.ip_address,
+                self.config.port,
+                self.config.username,
+                self.config.password,
+                tls=TlsSettings(
+                    enabled=self.config.tls,
+                    ca_certificate=self.config.ca_certificate,
+                ),
+            )
+        except TlsSettingsError as error:
+            _LOGGER.warning(
+                "Could not reach the MQTT broker at %s to remove LedFx "
+                "from Home Assistant: %s",
+                self._shown_address(),
+                error,
+            )
+            return
         if client is None:
             _LOGGER.warning(
                 "Could not reach the MQTT broker at %s to remove LedFx "
@@ -1113,9 +1152,17 @@ class MQTT_HASS(Integration):
     async def connect(self):
         self._cancel_answer()
         self._remove_listeners()  # connecting again replaces the client
-        await self._mqtt.connect(
-            self.config.ip_address,
-            self.config.port,
-            self.config.username,
-            self.config.password,
-        )
+        try:
+            await self._mqtt.connect(
+                self.config.ip_address,
+                self.config.port,
+                self.config.username,
+                self.config.password,
+                tls=TlsSettings(
+                    enabled=self.config.tls,
+                    ca_certificate=self.config.ca_certificate,
+                ),
+            )
+        except TlsSettingsError as error:
+            _LOGGER.warning("Home Assistant %s: %s", self.name, error)
+            self._give_up(TroubleCode.SETTINGS, str(error))

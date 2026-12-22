@@ -66,7 +66,7 @@
   "effects:radial": "7be8da767cfc251b15af17cb63d5c610f4dfdcba928a4b6c668d23ef39c005f5",
   "effects:rainbow": "ae418043941afe72db6f5c3044ed31fe245ab95346df3cfd949ecb654aa4c88a",
   "effects:single_color": "f3d3be6fe857ce3fbccb80ef03afb8fb46d5285fa25b4e510c2b2db17586e266",
-  "integrations:mqtt_hass": "6acaec88c169d4f2848416703f25afe872ae27180fa182a6a8961631f6af5c77",
+  "integrations:mqtt_hass": "0fd2e50a2f37b14725efecd56b3ec9920eb28dca5673c21b895f74fdfb3d7122",
   "integrations:qlc": "d82c1ebbc95507b6ef679d112326ca0710bce6cea2b2f7695425821ee9a46a6f",
   "integrations:spotify": "099ec76ec2aac38ebf8a9e700462a365b81329bfa0052b13d34e3505c7929f6b"
  },
@@ -181,8 +181,8 @@
   "effects:flame2d": "cf6c67307f9eb2b43dfd51a44e1dc0842571db1d79219debbadecedf3266d6d7",
   "effects:frontend": "f712e41ee771b3c4b5f6ca0fa60671ccc6c7d86e5c7bd9c9413f478d691abca2",
   "effects:gradient": "72f1b225607eaee3b51b58263267769b461cf5266a4bf3f4e0cdac35c2050056",
-  "integrations:mqtt": "28a89e0ee0d325536a14f4d681bad12068a2ca9e0a0d222db14f8aa93d2cb0af",
-  "integrations:mqtt_hass": "33e8ddd242e5f7f7bc6bd508e1c516cd4359150802b27ac4209f4113d9ad4b02",
+  "integrations:mqtt": "f2da7fd5c81377ecbd0468b78d5d13a718002597a9e81d8b8ebd3832d7075c98",
+  "integrations:mqtt_hass": "55bbc2430158f6bedfaf8087e78aa62ca2ad0cac6681339ee1bb7094296dc494",
   "integrations:qlc": "82d991eaf1879dc98f0ebe70474975d5aec606a0beeeeba0e336ea9160dfbaab",
   "integrations:spotify": "0e29a8f9ef663205de8f0b9233fa1adc47ae94531a86dee2f8735ca0054e3e67"
  },

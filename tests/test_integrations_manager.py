@@ -493,3 +493,29 @@ async def test_v1_integration_writes_are_refused_in_safe_mode(
     } == running_data
     assert not integration_named(core, "spotify").active
     core.config_store.request_save.assert_not_called()
+
+
+@pytest.mark.parametrize("kind", ["mqtt", "mqtt_hass"])
+async def test_a_v1_client_that_does_not_know_tls_leaves_it_on(
+    core: MagicMock, kind: str
+) -> None:
+    tls: dict[str, object] = {"tls": True, "ca_certificate": "/home/me/authority.pem"}
+    settings: dict[str, object] = {"name": "Broker", "topic": "lights"}
+    added = core.integrations.add(kind, {**settings, "username": "me", **tls})
+    endpoints = build_app(core, ENDPOINTS)
+
+    async def save(config: dict[str, object]) -> dict[str, object]:
+        body = {"id": added.id, "type": kind, "config": config}
+        await replay(endpoints, [("POST", "/api/integrations", body)])
+        return stored(core, added.id).config
+
+    saved = await save({**settings, "port": 8883})
+    assert (saved["port"], saved["tls"], saved["ca_certificate"]) == (
+        8883,
+        True,
+        "/home/me/authority.pem",
+    )
+    # Every other setting goes back to its default.
+    assert saved.get("username", "") == ""
+    saved = await save({**settings, "tls": False, "ca_certificate": ""})
+    assert (saved["tls"], saved["ca_certificate"]) == (False, "")

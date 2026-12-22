@@ -158,7 +158,7 @@
           },
           {
             "mqtt": {
-              "schema": "e752731014d45c870f8e2be1646a3f9ca19930791b0955857bcc496c867d6a4c",
+              "schema": "3446f29ed6ab7eb60608708b8caecfbe12715101906dfc3027e5a6ad92dded4d",
               "id": "mqtt",
               "name": "MQTT",
               "description": "MQTT Integration",
@@ -167,7 +167,7 @@
           },
           {
             "mqtt_hass": {
-              "schema": "3c97149918c3a1946be258beaae7f49f5aa700895abe2c22d59bd17cfe08f462",
+              "schema": "9c59de36698c34f4af432a2e8bc99a02a10c7dce4fa1589be567ef1f995a7b2f",
               "id": "mqtt_hass",
               "name": "Home Assistant MQTT",
               "description": "MQTT Integration for Home Assistant",

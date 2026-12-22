@@ -1,10 +1,14 @@
 import asyncio
 import logging
+import os
+import ssl
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Annotated
 
 import paho.mqtt.client as mqtt
+from paho.mqtt.enums import MQTTErrorCode
 from paho.mqtt.properties import Properties
 from paho.mqtt.reasoncodes import ReasonCode
 from pydantic import Field, JsonValue
@@ -41,6 +45,97 @@ PUBLISH_CONNECT_TIMEOUT = 5
 # paho's names for a broker's answer to a wrong user name or password.
 WRONG_LOGIN = ("Bad user name or password", "Not authorized")
 
+# OpenSSL's codes (X509_V_ERR_*) for the certificate checks that fail most
+# often. The library's own text for them is not shown: see Trouble.
+_CERTIFICATE_EXPIRED = 10
+_CERTIFICATE_NOT_YET_VALID = 9
+_CERTIFICATE_SIGNED_BY_ITSELF = 18
+_CERTIFICATE_NOT_TRUSTED = (2, 19, 20, 21, 24, 27)
+_CERTIFICATE_FOR_ANOTHER_ADDRESS = (62, 64)
+
+
+@dataclass(frozen=True)
+class TlsSettings:
+    """How an MQTT integration connects when it uses TLS."""
+
+    enabled: bool = False
+    # A PEM file with the certificate authorities to trust instead of this
+    # computer's. Empty: this computer's.
+    ca_certificate: str = ""
+
+
+class TlsSettingsError(Exception):
+    """The TLS settings of an MQTT integration cannot be used. Its message
+    is a sentence for people, written by LedFx."""
+
+
+def _tls_context(settings: TlsSettings) -> ssl.SSLContext:
+    """The context of a connection over TLS: the broker's certificate is
+    checked, against the certificate authority in the settings or against the
+    ones this computer trusts. Raises TlsSettingsError, with a sentence for
+    people, when the file cannot be read as a certificate authority."""
+    # create_default_context requires a certificate and checks its host name,
+    # as a TLS client should.
+    authority = settings.ca_certificate.strip()
+    if not authority:
+        return ssl.create_default_context()
+    if _is_network_or_device_path(authority):
+        raise TlsSettingsError(
+            "The certificate authority has to be a file on the computer LedFx runs on"
+        )
+    path = os.path.expanduser(authority)
+    try:
+        # A pipe or a device could keep the reader waiting.
+        context = (
+            ssl.create_default_context(cafile=path) if os.path.isfile(path) else None
+        )
+    except (OSError, ValueError):  # SSLError, for what is no certificate, is an OSError
+        context = None
+    if context is None:
+        raise TlsSettingsError(
+            "LedFx found no PEM certificate at the path of the certificate "
+            "authority in the settings"
+        )
+    # Python 3.13 and newer also refuse certificates that lack some extensions,
+    # as home-made ones often do. The signature, the dates and the host name are
+    # checked all the same.
+    context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    return context
+
+
+def _is_network_or_device_path(path: str) -> bool:
+    """Whether path names a file on another computer (//server/share/file), or
+    is one of Windows' paths of devices. Looks at the text alone."""
+    return path.replace("\\", "/").startswith(("//", "/??/"))
+
+
+def tls_failure_reason(
+    shown_host: str, error: ssl.SSLError | ConnectionResetError, own_authority: bool
+) -> str:
+    """A sentence for people about a connection whose TLS handshake failed.
+    own_authority: whether the certificate is checked against a certificate
+    authority in the settings rather than against this computer's."""
+    broker = f"The MQTT broker at {shown_host}"
+    if not isinstance(error, ssl.SSLCertVerificationError):
+        return f"{broker} did not accept TLS"
+    code = getattr(error, "verify_code", None)
+    if code == _CERTIFICATE_SIGNED_BY_ITSELF:
+        return f"{broker} presented a certificate signed by itself"
+    if code == _CERTIFICATE_EXPIRED:
+        return f"{broker} presented a certificate that has expired"
+    if code == _CERTIFICATE_NOT_YET_VALID:
+        return f"{broker} presented a certificate that is not valid yet"
+    if code in _CERTIFICATE_FOR_ANOTHER_ADDRESS:
+        return f"{broker} presented a certificate for another address"
+    if code in _CERTIFICATE_NOT_TRUSTED:
+        trusted_by = (
+            "the certificate authority in its settings"
+            if own_authority
+            else "this computer"
+        )
+        return f"{broker} presented a certificate that is not trusted by {trusted_by}"
+    return f"LedFx did not accept the certificate presented by the MQTT broker at {shown_host}"
+
 
 class StartedClient:
     """A paho client MqttClient started, and what belongs to it alone."""
@@ -51,10 +146,17 @@ class StartedClient:
         host: str,
         generation: GenerationTicket,
         hands_over_to_integration: bool,
+        own_authority: bool = False,
     ) -> None:
         self.client = client
         # For a sentence to people.
         self.shown_host = host_for_people(host) or HOST_NOT_SHOWN
+        # Whether the broker's certificate is checked against a certificate
+        # authority in the settings, rather than against this computer's.
+        self.own_authority = own_authority
+        # The error of the latest attempt to connect, if it failed in TLS: paho
+        # says only that an attempt reached no broker (on_connect_fail).
+        self.tls_failure: ssl.SSLError | ConnectionResetError | None = None
         # The generation it was started in: current until the next start
         # or stop.
         self.generation = generation
@@ -65,6 +167,8 @@ class StartedClient:
         self.accepted = asyncio.Event()
         # Whether the broker accepted or refused its present connection.
         self.has_answer = False
+        # Why the latest attempt that failed did, in a sentence for people.
+        self.latest_failure: str | None = None
 
     def is_current(self) -> bool:
         """Whether nothing has been started or stopped since."""
@@ -105,15 +209,27 @@ class MqttClient:
         # may hold what the integration published.
         self.has_connected = False
 
-    async def connect(self, host: str, port: int, username: str, password: str) -> None:
+    async def connect(
+        self,
+        host: str,
+        port: int,
+        username: str,
+        password: str,
+        tls: TlsSettings | None = None,
+    ) -> None:
         """Loop only: start a client connecting to the broker at host:port,
-        stopping the one before it."""
+        stopping the one before it. With tls.enabled, it connects over TLS."""
         await self._start(
-            host, port, username, password, hands_over_to_integration=True
+            host, port, username, password, hands_over_to_integration=True, tls=tls
         )
 
     async def connect_to_publish(
-        self, host: str, port: int, username: str, password: str
+        self,
+        host: str,
+        port: int,
+        username: str,
+        password: str,
+        tls: TlsSettings | None = None,
     ) -> mqtt.Client | None:
         """Loop only: start a client only to publish through, stopping the
         one before it: the integration does not hear of its connection, so
@@ -125,13 +241,15 @@ class MqttClient:
         too when something newer was started or stopped meanwhile, which
         is then left alone."""
         started = await self._start(
-            host, port, username, password, hands_over_to_integration=False
+            host, port, username, password, hands_over_to_integration=False, tls=tls
         )
         if started is None:
             return None
         try:
             await asyncio.wait_for(started.accepted.wait(), PUBLISH_CONNECT_TIMEOUT)
         except TimeoutError:
+            if started.latest_failure is not None:
+                _LOGGER.warning("%s", started.latest_failure)
             if started.is_current():
                 self._stop_in_background()
             return None
@@ -146,15 +264,28 @@ class MqttClient:
         username: str,
         password: str,
         hands_over_to_integration: bool,
+        tls: TlsSettings | None = None,
     ) -> StartedClient | None:
         """Loop only. Returns None, starting nothing, when something newer
         was started or stopped while the previous client was stopping. Raises
-        NotAHostName for a host that can't be a host's name."""
+        NotAHostName for a host that can't be a host's name, and
+        TlsSettingsError when its TLS settings cannot be used."""
         no_newer_change = await self.stop()
         if not no_newer_change:
             return None
         # In paho's look-up, it would end paho's thread.
         check_host_name(host)
+        context = None
+        if tls is not None and tls.enabled:
+            this_start = self._clients.current()
+            try:
+                # It reads files, and on Windows the system's certificates.
+                context = await asyncio.to_thread(_tls_context, tls)
+            except TlsSettingsError:
+                if this_start.is_current():
+                    raise
+            if not this_start.is_current():
+                return None
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
         client.on_connect = self.on_connect
         client.on_connect_fail = self.on_connect_fail
@@ -162,10 +293,18 @@ class MqttClient:
         client.on_message = self.on_message
         if username:
             client.username_pw_set(username, password=password)
+        if context is not None:
+            client.tls_set_context(context)
         started = StartedClient(
-            client, host, self._clients.next(), hands_over_to_integration
+            client,
+            host,
+            self._clients.next(),
+            hands_over_to_integration,
+            own_authority=tls is not None and bool(tls.ca_certificate.strip()),
         )
         self._current = started
+        if context is not None:
+            _keep_tls_failure(client, started)
         client.connect_async(host, port, 60)
         client.loop_start()
         return started
@@ -273,14 +412,25 @@ class MqttClient:
 
     def _not_reached(self, client: mqtt.Client) -> None:
         started = self._started_as_current(client)
-        if started is not None:
+        if started is None:
+            return
+        if started.tls_failure is not None:
             self._tell_failed(
-                started, TroubleCode.NO_ANSWER, f"No answer from {started.shown_host}"
+                started,
+                TroubleCode.SETTINGS,
+                tls_failure_reason(
+                    started.shown_host, started.tls_failure, started.own_authority
+                ),
             )
+            return
+        self._tell_failed(
+            started, TroubleCode.NO_ANSWER, f"No answer from {started.shown_host}"
+        )
 
     def _tell_failed(
         self, started: StartedClient, code: TroubleCode, reason: str
     ) -> None:
+        started.latest_failure = reason
         if started.hands_over_to_integration:
             self._failed(code, reason)
 
@@ -300,6 +450,23 @@ class MqttClient:
         if not current.is_current():
             return None
         return current
+
+
+def _keep_tls_failure(client: mqtt.Client, started: StartedClient) -> None:
+    """Have paho keep the error of a TLS handshake that failed while it
+    reconnected, before it reports only that it reached no broker. A broker
+    without TLS may just end the connection."""
+    reconnect = client.reconnect
+
+    def reconnect_keeping_tls_failure() -> MQTTErrorCode:
+        started.tls_failure = None
+        try:
+            return reconnect()
+        except (ssl.SSLError, ConnectionResetError) as error:
+            started.tls_failure = error
+            raise
+
+    client.reconnect = reconnect_keeping_tls_failure  # type: ignore[method-assign]
 
 
 async def _stop_on_a_thread_of_its_own(client: mqtt.Client) -> None:
@@ -408,7 +575,10 @@ class MQTT(Integration):
             description="MQTT ip address",
             json_schema_extra={X_REQUIRED: True},
         )
-        port: Annotated[CoercedInt, ADVANCED] = Field(
+        port: Annotated[
+            CoercedInt,
+            InForms(help="Usually 1883, or 8883 over TLS.", advanced=True),
+        ] = Field(
             1883,
             description="MQTT port",
             ge=1,
@@ -422,6 +592,23 @@ class MQTT(Integration):
             ),
         ] = Field("", description="MQTT username")
         password: Annotated[str, Secret()] = Field("", description="MQTT password")
+        tls: Annotated[
+            bool,
+            InForms(
+                title="Connect over TLS",
+                help="The connection is encrypted, and the broker's certificate is checked. The port is then usually 8883.",
+            ),
+        ] = Field(False, description="Connect to the MQTT broker over TLS")
+        ca_certificate: Annotated[
+            str,
+            InForms(
+                title="Certificate authority",
+                help="Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.",
+            ),
+        ] = Field(
+            "",
+            description="Path to a PEM file with the certificate authority to trust",
+        )
 
     config = TypedConfig(Config)
 
@@ -489,12 +676,20 @@ class MQTT(Integration):
 
     async def connect(self):
         _LOGGER.info("Connecting to MQTT at %s", self._shown_address())
-        await self._mqtt.connect(
-            self.config.ip_address,
-            self.config.port,
-            self.config.username,
-            self.config.password,
-        )
+        try:
+            await self._mqtt.connect(
+                self.config.ip_address,
+                self.config.port,
+                self.config.username,
+                self.config.password,
+                tls=TlsSettings(
+                    enabled=self.config.tls,
+                    ca_certificate=self.config.ca_certificate,
+                ),
+            )
+        except TlsSettingsError as error:
+            _LOGGER.warning("MQTT %s: %s", self.name, error)
+            self._give_up(TroubleCode.SETTINGS, str(error))
 
     async def disconnect(self, msg: str | None = None) -> None:
         no_newer_activation = await self._mqtt.stop()

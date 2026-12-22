@@ -12140,6 +12140,18 @@
       "title": "Password",
       "description": "MQTT password",
       "default": ""
+     },
+     "tls": {
+      "type": "boolean",
+      "title": "Tls",
+      "description": "Connect to the MQTT broker over TLS",
+      "default": false
+     },
+     "ca_certificate": {
+      "type": "string",
+      "title": "Ca Certificate",
+      "description": "Path to a PEM file with the certificate authority to trust",
+      "default": ""
      }
     },
     "required": [
@@ -12193,6 +12205,18 @@
       "type": "string",
       "title": "Password",
       "description": "MQTT password",
+      "default": ""
+     },
+     "tls": {
+      "type": "boolean",
+      "title": "Tls",
+      "description": "Connect to the MQTT broker over TLS",
+      "default": false
+     },
+     "ca_certificate": {
+      "type": "string",
+      "title": "Ca Certificate",
+      "description": "Path to a PEM file with the certificate authority to trust",
       "default": ""
      },
      "description": {
