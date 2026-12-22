@@ -16,7 +16,7 @@ from collections.abc import Iterable, Mapping
 
 from typing_extensions import override
 
-from ledfx.errors import InUse, Invalid
+from ledfx.errors import InUse, Invalid, for_people
 
 # Where a clash is reported: the name inside a config object (virtuals,
 # devices), or at the top of the request body (scenes, playlists).
@@ -86,7 +86,11 @@ def ensure_unique_name(
     ):
         return
     if is_blank(name):
-        raise Invalid(f"{_with_article(kind)} needs a name", loc=loc)
+        raise Invalid(
+            f"{_with_article(for_people(kind))} needs a name",
+            loc=loc,
+            with_ids=f"{_with_article(kind)} needs a name",
+        )
     for other_id, other_name in existing.items():
         if other_id != exclude_id and is_same_name(other_name, name):
             raise NameInUse(kind, other_id, other_name, loc=loc)
@@ -101,7 +105,7 @@ class NameInUse(InUse):
     """A name that the {kind} holder_id, called holder_name, already has.
 
     The detail, which v2 answers, is a sentence for people. str(), which v1
-    answers and the log shows, adds the holder's id to it."""
+    answers and the log shows, has the kind as it is and the holder's id."""
 
     def __init__(
         self,
@@ -112,7 +116,7 @@ class NameInUse(InUse):
         loc: tuple[str | int, ...] = NAME_IN_CONFIG,
     ) -> None:
         super().__init__(
-            f'{_with_article(kind)} called "{holder_name}" already exists',
+            f'{_with_article(for_people(kind))} called "{holder_name}" already exists',
             kind,
             holder_id,
             loc=loc,
@@ -121,7 +125,10 @@ class NameInUse(InUse):
 
     @override
     def __str__(self) -> str:
-        return f"{self.detail} ({self.holder_id})"
+        return (
+            f'{_with_article(self.kind)} called "{self.holder_name}" already exists'
+            f" ({self.holder_id})"
+        )
 
     @override
     def __reduce__(self):

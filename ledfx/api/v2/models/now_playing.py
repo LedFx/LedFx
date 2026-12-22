@@ -141,7 +141,7 @@ class NowPlayingGradientUpdate(NowPlayingGradientSettings):
     ]
     virtual_ids: Annotated[
         SomeTargetIds | None,
-        InForms(title="Lights", help="Choose none to colour every light (null)."),
+        InForms(title="Lights", help="Choose none to colour every light."),
     ]
 
 

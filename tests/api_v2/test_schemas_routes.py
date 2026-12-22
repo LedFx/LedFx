@@ -618,6 +618,32 @@ async def test_v2_has_a_text_of_its_own_and_v1_keeps_its(v2_client: Client) -> N
     }
 
 
+async def test_the_texts_of_a_form_are_in_a_persons_words(v2_client: Client) -> None:
+    """They say light, as a person does, or a word that fits it and a device.
+    v1 has its old texts."""
+    api_words = re.compile(r"\b(virtuals?|null|instance|friendly)\b", re.IGNORECASE)
+    in_forms: dict[str, dict[str, object]] = {}
+    for item in await _get(v2_client, SCHEMAS):
+        settings = as_dict(as_dict(item["schema"])["properties"])
+        if item["type"] == "core":  # the rest has routes of its own
+            shown = set(as_list(item["changeable"])) - set(as_list(item["advanced"]))
+            settings = {name: settings[name] for name in settings if name in shown}
+        for name, setting in settings.items():
+            in_forms[f"{item['type']}.{name}"] = as_dict(setting)
+    wrong = {
+        name: text
+        for name, setting in in_forms.items()
+        for text in (str(setting.get("title")), str(setting.get("description")))
+        if api_words.search(text)
+    }
+    assert wrong == {}
+    of_a_light = {k: v for k, v in in_forms.items() if k.startswith("virtuals.")}
+    assert "virtuals.name" in of_a_light
+    for name, setting in of_a_light.items():
+        assert "for the device" not in str(setting.get("description")), name
+    assert "Until you choose" in str(in_forms["core.crash_reports"]["description"])
+
+
 async def test_the_switch_of_the_silence_scene_leads_its_settings(
     v2_client: Client,
 ) -> None:

@@ -9,7 +9,7 @@ from typing import Annotated, NamedTuple
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import ADVANCED, HIDDEN, X_REQUIRED
+from ledfx.configuration.fields import HIDDEN, X_REQUIRED, InForms
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.integrations import Integration
@@ -63,7 +63,9 @@ class Spotify(Integration):
     WORKS_BY_ITSELF = False
 
     class Config(PluginConfig):
-        name: Annotated[str, ADVANCED] = Field(
+        name: Annotated[
+            str, InForms(help="What you want to call it.", advanced=True)
+        ] = Field(
             "Spotify",
             description="Name of this integration instance and associated settings",
             json_schema_extra={X_REQUIRED: True},

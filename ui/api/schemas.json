@@ -973,21 +973,21 @@
         },
         "mask": {
           "title": "Mask",
-          "description": "The virtual from which to source the mask",
+          "description": "The light whose picture is the mask.",
           "type": "string",
           "default": "",
           "x-ledfx-enum-source": "virtuals"
         },
         "foreground": {
           "title": "Foreground",
-          "description": "The virtual from which to source the foreground",
+          "description": "The light whose picture is the foreground.",
           "type": "string",
           "default": "",
           "x-ledfx-enum-source": "virtuals"
         },
         "background": {
           "title": "Background",
-          "description": "The virtual from which to source the background",
+          "description": "The light whose picture is the background.",
           "type": "string",
           "default": "",
           "x-ledfx-enum-source": "virtuals"
@@ -7780,8 +7780,8 @@
           ]
         },
         "source_virtual": {
-          "title": "Source Virtual",
-          "description": "The virtual from which to source the 1d pixels",
+          "title": "Source light",
+          "description": "The light whose pixels it takes.",
           "type": "string",
           "default": "",
           "x-ledfx-enum-source": "virtuals"
@@ -11566,7 +11566,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -11697,7 +11697,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -11808,7 +11808,7 @@
         },
         "pixels_per_device": {
           "title": "Pixels Per Device",
-          "description": "Number of pixels to consume per device. Pre and post ambles are repeated per device. By default (0) all pixels will be used by one instance",
+          "description": "If several Art-Net devices share these pixels: how many each one takes. The pre and post amble are sent for each. 0: one device takes them all.",
           "type": "integer",
           "default": 0,
           "minimum": 0
@@ -11887,7 +11887,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -12013,7 +12013,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -12116,7 +12116,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -12293,7 +12293,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -12416,7 +12416,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -12548,7 +12548,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "center_offset": {
@@ -12633,7 +12633,7 @@
         },
         "create_segments": {
           "title": "Create Segments",
-          "description": "Auto-Generate a virtual for each segments",
+          "description": "Adds a light for each group of pads, when the Launchpad is added.",
           "type": "boolean",
           "default": false
         },
@@ -12678,7 +12678,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -12858,7 +12858,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -12999,7 +12999,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -13189,7 +13189,7 @@
         },
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "openrgb_id": {
@@ -13216,7 +13216,7 @@
         },
         "create_segments": {
           "title": "Create Segments",
-          "description": "Create a virtual for each OpenRGB zone when the device is added",
+          "description": "Adds a light for each zone of the device, when the device is added.",
           "type": "boolean",
           "default": false
         }
@@ -13273,7 +13273,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -13416,7 +13416,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -13558,7 +13558,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -13697,7 +13697,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -13807,7 +13807,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -13953,7 +13953,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "center_offset": {
@@ -14083,7 +14083,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "icon_name": {
@@ -14193,7 +14193,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Name of this integration instance",
+          "description": "What you want to call it.",
           "type": "string",
           "default": "DMX Input"
         },
@@ -14268,7 +14268,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Name of this integration instance and associated settings",
+          "description": "What you want to call it.",
           "type": "string",
           "default": "MQTT"
         },
@@ -14348,7 +14348,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Name of this HomeAssistant instance",
+          "description": "What you want to call it.",
           "type": "string",
           "default": "Home Assistant"
         },
@@ -14432,7 +14432,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Name of this integration instance and associated settings",
+          "description": "What you want to call it.",
           "type": "string",
           "default": "QLC+"
         },
@@ -14482,7 +14482,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Name of this integration instance and associated settings",
+          "description": "What you want to call it.",
           "type": "string",
           "default": "Spotify"
         },
@@ -14660,7 +14660,7 @@
         },
         "virtual_ids": {
           "title": "Lights",
-          "description": "Choose none to colour every light (null).",
+          "description": "Choose none to colour every light.",
           "default": null,
           "anyOf": [
             {
@@ -15353,7 +15353,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "Friendly name for the device",
+          "description": "What you want to call it.",
           "type": "string"
         },
         "mapping": {
@@ -15372,20 +15372,20 @@
         },
         "grouping": {
           "title": "Grouping",
-          "description": "Number of physical pixels to combine into larger virtual pixel groups",
+          "description": "How many LEDs next to each other show the same color.",
           "type": "integer",
           "default": 1,
           "minimum": 0
         },
         "icon_name": {
           "title": "Icon Name",
-          "description": "Icon for the device*",
+          "description": "The icon of the light.",
           "type": "string",
           "default": "mdi:led-strip-variant"
         },
         "max_brightness": {
           "title": "Max Brightness",
-          "description": "Max brightness for the device",
+          "description": "The light never gets brighter than this.",
           "type": "number",
           "default": 1.0,
           "minimum": 0,
@@ -15393,7 +15393,7 @@
         },
         "center_offset": {
           "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "description": "By how many pixels the effect is shifted along the light.",
           "type": "integer",
           "default": 0
         },
@@ -15429,7 +15429,7 @@
         },
         "frequency_min": {
           "title": "Frequency Min",
-          "description": "Lowest frequency for this virtual's audio reactive effects",
+          "description": "The lowest sound that the light reacts to, in Hz.",
           "type": "integer",
           "default": 20,
           "minimum": 20,
@@ -15437,7 +15437,7 @@
         },
         "frequency_max": {
           "title": "Frequency Max",
-          "description": "Highest frequency for this virtual's audio reactive effects",
+          "description": "The highest sound that the light reacts to, in Hz.",
           "type": "integer",
           "default": 15000,
           "minimum": 20,
@@ -15445,7 +15445,7 @@
         },
         "rows": {
           "title": "Rows",
-          "description": "Amount of rows. > 1 if this virtual is a matrix",
+          "description": "How many rows of LEDs the light has: 1 for a strip.",
           "type": "integer",
           "default": 1,
           "minimum": 1
@@ -15809,7 +15809,7 @@
         },
         "crash_reports": {
           "title": "Crash Reports",
-          "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. null: nobody has chosen yet, and LedFx sends nothing",
+          "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing",
           "default": null,
           "anyOf": [
             {
@@ -17015,7 +17015,7 @@
           "properties": {
             "name": {
               "title": "Name",
-              "description": "Friendly name for the device",
+              "description": "What you want to call it.",
               "type": "string"
             },
             "mapping": {
@@ -17034,20 +17034,20 @@
             },
             "grouping": {
               "title": "Grouping",
-              "description": "Number of physical pixels to combine into larger virtual pixel groups",
+              "description": "How many LEDs next to each other show the same color.",
               "type": "integer",
               "default": 1,
               "minimum": 0
             },
             "icon_name": {
               "title": "Icon Name",
-              "description": "Icon for the device*",
+              "description": "The icon of the light.",
               "type": "string",
               "default": "mdi:led-strip-variant"
             },
             "max_brightness": {
               "title": "Max Brightness",
-              "description": "Max brightness for the device",
+              "description": "The light never gets brighter than this.",
               "type": "number",
               "default": 1.0,
               "minimum": 0,
@@ -17055,7 +17055,7 @@
             },
             "center_offset": {
               "title": "Center Offset",
-              "description": "Number of pixels from the perceived center of the device",
+              "description": "By how many pixels the effect is shifted along the light.",
               "type": "integer",
               "default": 0
             },
@@ -17091,7 +17091,7 @@
             },
             "frequency_min": {
               "title": "Frequency Min",
-              "description": "Lowest frequency for this virtual's audio reactive effects",
+              "description": "The lowest sound that the light reacts to, in Hz.",
               "type": "integer",
               "default": 20,
               "minimum": 20,
@@ -17099,7 +17099,7 @@
             },
             "frequency_max": {
               "title": "Frequency Max",
-              "description": "Highest frequency for this virtual's audio reactive effects",
+              "description": "The highest sound that the light reacts to, in Hz.",
               "type": "integer",
               "default": 15000,
               "minimum": 20,
@@ -17107,7 +17107,7 @@
             },
             "rows": {
               "title": "Rows",
-              "description": "Amount of rows. > 1 if this virtual is a matrix",
+              "description": "How many rows of LEDs the light has: 1 for a strip.",
               "type": "integer",
               "default": 1,
               "minimum": 1
@@ -17420,7 +17420,7 @@
         },
         "GoDark": {
           "title": "GoDark",
-          "description": "Clear every virtual, so that the lights go dark. What ran before comes back\nwith the sound.",
+          "description": "Stop the effects, so that the lights go dark. What ran before comes back\nwith the sound.",
           "type": "object",
           "additionalProperties": false,
           "properties": {

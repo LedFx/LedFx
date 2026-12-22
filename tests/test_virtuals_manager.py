@@ -1215,7 +1215,8 @@ def test_set_effect_all_names_every_unknown_id(ledfx: MagicMock) -> None:
     ids = [BIRD, VirtualIdStr("ghost"), MIRROR, VirtualIdStr("spook")]
     with pytest.raises(NotFound) as caught:
         ledfx.virtuals.set_effect_all("rainbow", None, ids)
-    assert caught.value.detail == "Virtuals not found: 'ghost', 'spook'"
+    assert caught.value.detail == "Lights not found: 'ghost', 'spook'"
+    assert str(caught.value) == "Virtuals not found: 'ghost', 'spook'"
     assert caught.value.ids == ("ghost", "spook")
     assert _running(ledfx) == ""
 

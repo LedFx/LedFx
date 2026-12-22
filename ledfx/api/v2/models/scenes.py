@@ -223,7 +223,7 @@ def stored_entries(
         at = ("body", "virtuals", index)
         virtual_id = entry.virtual_id
         if virtual_id in stored:
-            raise Invalid("This virtual has an entry already", loc=(*at, "virtual_id"))
+            raise Invalid("This light has an entry already", loc=(*at, "virtual_id"))
         kept = current.get(virtual_id)
         if kept is not None and _is_as_shown(
             entry, _shown_entry(virtual_id, kept, ledfx)

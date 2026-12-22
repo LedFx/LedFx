@@ -3438,7 +3438,7 @@ export interface components {
             check_for_updates?: boolean;
             /**
              * Crash Reports
-             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. null: nobody has chosen yet, and LedFx sends nothing
+             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing
              */
             crash_reports?: boolean | null;
             /**
@@ -3618,7 +3618,7 @@ export interface components {
             check_for_updates?: boolean;
             /**
              * Crash Reports
-             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. null: nobody has chosen yet, and LedFx sends nothing
+             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing
              * @default null
              */
             crash_reports?: boolean | null;
@@ -3757,7 +3757,7 @@ export interface components {
             check_for_updates?: boolean;
             /**
              * Crash Reports
-             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. null: nobody has chosen yet, and LedFx sends nothing
+             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing
              */
             crash_reports?: boolean | null;
             /**
@@ -4023,7 +4023,7 @@ export interface components {
             icon_name?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -4118,7 +4118,7 @@ export interface components {
             ip_address: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -4135,7 +4135,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Pixels Per Device
-             * @description Number of pixels to consume per device. Pre and post ambles are repeated per device. By default (0) all pixels will be used by one instance
+             * @description If several Art-Net devices share these pixels: how many each one takes. The pre and post amble are sent for each. 0: one device takes them all.
              * @default 0
              */
             pixels_per_device?: number;
@@ -4257,7 +4257,7 @@ export interface components {
             ip_address: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -4341,7 +4341,7 @@ export interface components {
             icon_name?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -4431,7 +4431,7 @@ export interface components {
             ip_address?: string | null;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -4545,7 +4545,7 @@ export interface components {
             ip_address: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -4639,7 +4639,7 @@ export interface components {
             ip_address: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -4724,7 +4724,7 @@ export interface components {
             center_offset?: number;
             /**
              * Create Segments
-             * @description Auto-Generate a virtual for each segments
+             * @description Adds a light for each group of pads, when the Launchpad is added.
              * @default false
              */
             create_segments?: boolean;
@@ -4742,7 +4742,7 @@ export interface components {
             icon_name?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -4851,7 +4851,7 @@ export interface components {
             readonly matrix_width?: number | null;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -4939,7 +4939,7 @@ export interface components {
             ip_address: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -5041,7 +5041,7 @@ export interface components {
             ip_address: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -5113,7 +5113,7 @@ export interface components {
             center_offset?: number;
             /**
              * Create Segments
-             * @description Create a virtual for each OpenRGB zone when the device is added
+             * @description Adds a light for each zone of the device, when the device is added.
              * @default false
              */
             create_segments?: boolean;
@@ -5130,7 +5130,7 @@ export interface components {
             ip_address: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -5225,7 +5225,7 @@ export interface components {
             ip_address: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -5342,7 +5342,7 @@ export interface components {
             icon_name?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -5434,7 +5434,7 @@ export interface components {
             icon_name?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -5531,7 +5531,7 @@ export interface components {
             ip_address: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -5620,7 +5620,7 @@ export interface components {
             minimise_traffic?: boolean;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -5728,7 +5728,7 @@ export interface components {
             ip_address: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -5818,7 +5818,7 @@ export interface components {
             ip_address: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -5910,7 +5910,7 @@ export interface components {
             icon_name?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -5999,7 +5999,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -6014,7 +6014,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Pixels Per Device
-             * @description Number of pixels to consume per device. Pre and post ambles are repeated per device. By default (0) all pixels will be used by one instance
+             * @description If several Art-Net devices share these pixels: how many each one takes. The pre and post amble are sent for each. 0: one device takes them all.
              */
             pixels_per_device?: number;
             /**
@@ -6125,7 +6125,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -6204,7 +6204,7 @@ export interface components {
             icon_name?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -6288,7 +6288,7 @@ export interface components {
             ip_address?: string | null;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -6393,7 +6393,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -6484,7 +6484,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -6566,7 +6566,7 @@ export interface components {
             center_offset?: number;
             /**
              * Create Segments
-             * @description Auto-Generate a virtual for each segments
+             * @description Adds a light for each group of pads, when the Launchpad is added.
              */
             create_segments?: boolean;
             /**
@@ -6581,7 +6581,7 @@ export interface components {
             icon_name?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -6685,7 +6685,7 @@ export interface components {
             readonly matrix_width?: number | null;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -6774,7 +6774,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -6869,7 +6869,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -6938,7 +6938,7 @@ export interface components {
             center_offset?: number;
             /**
              * Create Segments
-             * @description Create a virtual for each OpenRGB zone when the device is added
+             * @description Adds a light for each zone of the device, when the device is added.
              */
             create_segments?: boolean;
             /**
@@ -6953,7 +6953,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -7042,7 +7042,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -7149,7 +7149,7 @@ export interface components {
             icon_name?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -7235,7 +7235,7 @@ export interface components {
             icon_name?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -7326,7 +7326,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -7410,7 +7410,7 @@ export interface components {
             minimise_traffic?: boolean;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -7510,7 +7510,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -7595,7 +7595,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -8554,7 +8554,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background
-             * @description The virtual from which to source the background
+             * @description The light whose picture is the background.
              */
             background?: string;
             /**
@@ -8596,7 +8596,7 @@ export interface components {
             flip?: boolean;
             /**
              * Foreground
-             * @description The virtual from which to source the foreground
+             * @description The light whose picture is the foreground.
              */
             foreground?: string;
             /**
@@ -8612,7 +8612,7 @@ export interface components {
             invert_mask?: boolean;
             /**
              * Mask
-             * @description The virtual from which to source the mask
+             * @description The light whose picture is the mask.
              */
             mask?: string;
             /**
@@ -12317,8 +12317,8 @@ export interface components {
              */
             rotation?: number;
             /**
-             * Source Virtual
-             * @description The virtual from which to source the 1d pixels
+             * Source light
+             * @description The light whose pixels it takes.
              */
             source_virtual?: string;
             /**
@@ -16587,7 +16587,7 @@ export interface components {
         };
         /**
          * GoDark
-         * @description Clear every virtual, so that the lights go dark. What ran before comes back
+         * @description Stop the effects, so that the lights go dark. What ran before comes back
          *     with the sound.
          */
         GoDark: {
@@ -16763,7 +16763,7 @@ export interface components {
             hold_last_look?: boolean;
             /**
              * Name
-             * @description Name of this integration instance
+             * @description What you want to call it.
              * @default DMX Input
              */
             name?: string;
@@ -16802,7 +16802,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Name of this integration instance and associated settings
+             * @description What you want to call it.
              * @default MQTT
              */
             name?: string;
@@ -16854,7 +16854,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Name of this HomeAssistant instance
+             * @description What you want to call it.
              * @default Home Assistant
              */
             name?: string;
@@ -16899,7 +16899,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Name of this integration instance and associated settings
+             * @description What you want to call it.
              * @default QLC+
              */
             name?: string;
@@ -16920,7 +16920,7 @@ export interface components {
             description?: string;
             /**
              * Name
-             * @description Name of this integration instance and associated settings
+             * @description What you want to call it.
              * @default Spotify
              */
             name?: string;
@@ -16944,7 +16944,7 @@ export interface components {
             hold_last_look?: boolean;
             /**
              * Name
-             * @description Name of this integration instance
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -16977,7 +16977,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Name of this integration instance and associated settings
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -17021,7 +17021,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Name of this integration instance and associated settings
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -17070,7 +17070,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Name of this HomeAssistant instance
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -17113,7 +17113,7 @@ export interface components {
             ip_address?: string;
             /**
              * Name
-             * @description Name of this integration instance and associated settings
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -17131,7 +17131,7 @@ export interface components {
             description?: string;
             /**
              * Name
-             * @description Name of this integration instance and associated settings
+             * @description What you want to call it.
              */
             name?: string;
         };
@@ -18126,7 +18126,7 @@ export interface components {
             variant: "led_safe" | "led_punchy" | "led_max";
             /**
              * Lights
-             * @description Choose none to colour every light (null).
+             * @description Choose none to colour every light.
              */
             virtual_ids: string[] | null;
         };
@@ -18145,7 +18145,7 @@ export interface components {
             variant?: "led_safe" | "led_punchy" | "led_max";
             /**
              * Lights
-             * @description Choose none to colour every light (null).
+             * @description Choose none to colour every light.
              */
             virtual_ids?: string[] | null;
         };
@@ -20273,27 +20273,27 @@ export interface components {
         VirtualConfig: {
             /**
              * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * @description By how many pixels the effect is shifted along the light.
              */
             center_offset?: number;
             /**
              * Frequency Max
-             * @description Highest frequency for this virtual's audio reactive effects
+             * @description The highest sound that the light reacts to, in Hz.
              */
             frequency_max?: number;
             /**
              * Frequency Min
-             * @description Lowest frequency for this virtual's audio reactive effects
+             * @description The lowest sound that the light reacts to, in Hz.
              */
             frequency_min?: number;
             /**
              * Grouping
-             * @description Number of physical pixels to combine into larger virtual pixel groups
+             * @description How many LEDs next to each other show the same color.
              */
             grouping?: number;
             /**
              * Icon Name
-             * @description Icon for the device*
+             * @description The icon of the light.
              */
             icon_name?: string;
             /**
@@ -20304,12 +20304,12 @@ export interface components {
             mapping?: "span" | "copy";
             /**
              * Max Brightness
-             * @description Max brightness for the device
+             * @description The light never gets brighter than this.
              */
             max_brightness?: number;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -20324,7 +20324,7 @@ export interface components {
             rotate?: number;
             /**
              * Rows
-             * @description Amount of rows. > 1 if this virtual is a matrix
+             * @description How many rows of LEDs the light has: 1 for a strip.
              */
             rows?: number;
             /**
@@ -20347,27 +20347,27 @@ export interface components {
         VirtualConfigPartial: {
             /**
              * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * @description By how many pixels the effect is shifted along the light.
              */
             center_offset?: number;
             /**
              * Frequency Max
-             * @description Highest frequency for this virtual's audio reactive effects
+             * @description The highest sound that the light reacts to, in Hz.
              */
             frequency_max?: number;
             /**
              * Frequency Min
-             * @description Lowest frequency for this virtual's audio reactive effects
+             * @description The lowest sound that the light reacts to, in Hz.
              */
             frequency_min?: number;
             /**
              * Grouping
-             * @description Number of physical pixels to combine into larger virtual pixel groups
+             * @description How many LEDs next to each other show the same color.
              */
             grouping?: number;
             /**
              * Icon Name
-             * @description Icon for the device*
+             * @description The icon of the light.
              */
             icon_name?: string;
             /**
@@ -20378,12 +20378,12 @@ export interface components {
             mapping?: "span" | "copy";
             /**
              * Max Brightness
-             * @description Max brightness for the device
+             * @description The light never gets brighter than this.
              */
             max_brightness?: number;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -20398,7 +20398,7 @@ export interface components {
             rotate?: number;
             /**
              * Rows
-             * @description Amount of rows. > 1 if this virtual is a matrix
+             * @description How many rows of LEDs the light has: 1 for a strip.
              */
             rows?: number;
             /**
@@ -20417,31 +20417,31 @@ export interface components {
         VirtualConfigView: {
             /**
              * Center Offset
-             * @description Number of pixels from the perceived center of the device
+             * @description By how many pixels the effect is shifted along the light.
              * @default 0
              */
             center_offset: number;
             /**
              * Frequency Max
-             * @description Highest frequency for this virtual's audio reactive effects
+             * @description The highest sound that the light reacts to, in Hz.
              * @default 15000
              */
             frequency_max: number;
             /**
              * Frequency Min
-             * @description Lowest frequency for this virtual's audio reactive effects
+             * @description The lowest sound that the light reacts to, in Hz.
              * @default 20
              */
             frequency_min: number;
             /**
              * Grouping
-             * @description Number of physical pixels to combine into larger virtual pixel groups
+             * @description How many LEDs next to each other show the same color.
              * @default 1
              */
             grouping: number;
             /**
              * Icon Name
-             * @description Icon for the device*
+             * @description The icon of the light.
              * @default mdi:led-strip-variant
              */
             icon_name: string;
@@ -20454,13 +20454,13 @@ export interface components {
             mapping: "span" | "copy";
             /**
              * Max Brightness
-             * @description Max brightness for the device
+             * @description The light never gets brighter than this.
              * @default 1
              */
             max_brightness: number;
             /**
              * Name
-             * @description Friendly name for the device
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -20477,7 +20477,7 @@ export interface components {
             rotate: number;
             /**
              * Rows
-             * @description Amount of rows. > 1 if this virtual is a matrix
+             * @description How many rows of LEDs the light has: 1 for a strip.
              * @default 1
              */
             rows: number;

@@ -70,7 +70,7 @@ async def test_unknown_ids_are_named(v2_client: Client) -> None:
         json={"virtual_ids": [IDS.bird, NO_VIRTUAL, "vrt_sp00k00000", NO_VIRTUAL]},
     )
     body = await expect_problem(resp, 404, "not-found")
-    assert body["detail"] == ("Virtuals not found: 'vrt_gh0st00000', 'vrt_sp00k00000'")
+    assert body["detail"] == ("Lights not found: 'vrt_gh0st00000', 'vrt_sp00k00000'")
     resp = await v2_client.post(
         f"{V}/apply-config",
         json={
@@ -79,7 +79,7 @@ async def test_unknown_ids_are_named(v2_client: Client) -> None:
         },
     )
     body = await expect_problem(resp, 404, "not-found")
-    assert body["detail"] == ("Virtuals not found: 'vrt_gh0st00000', 'vrt_sp00k00000'")
+    assert body["detail"] == ("Lights not found: 'vrt_gh0st00000', 'vrt_sp00k00000'")
 
 
 async def test_apply_config(v2_client: Client) -> None:
@@ -184,7 +184,7 @@ async def test_set_effect_on_an_unknown_virtual_is_a_404(v2_client: Client) -> N
         json={"type": "rainbow", "virtual_ids": [IDS.bird, NO_VIRTUAL]},
     )
     body = await expect_problem(resp, 404, "not-found")
-    assert body["detail"] == f"Virtual '{NO_VIRTUAL}' not found"
+    assert body["detail"] == f"Light '{NO_VIRTUAL}' not found"
     assert _running(v2_client, IDS.bird) == ""  # nothing ran before the refusal
 
 

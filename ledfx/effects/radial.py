@@ -5,7 +5,13 @@ import numpy as np
 from PIL import Image
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, FromSource, OneOf
+from ledfx.configuration.fields import (
+    CoercedFloat,
+    CoercedInt,
+    FromSource,
+    InForms,
+    OneOf,
+)
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.twod import Twod
@@ -31,7 +37,9 @@ class Radial2d(Twod):
 
     class Config(Twod.Config):
         source_virtual: Annotated[
-            str, FromSource("virtuals", legacy=True, former_unset="unknown")
+            str,
+            FromSource("virtuals", legacy=True, former_unset="unknown"),
+            InForms(title="Source light", help="The light whose pixels it takes."),
         ] = Field("", description="The virtual from which to source the 1d pixels")
         edges: CoercedInt = Field(0, description="Edges count of mapping", ge=0, le=8)
         x_offset: CoercedFloat = Field(

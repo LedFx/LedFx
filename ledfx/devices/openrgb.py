@@ -164,7 +164,7 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
     SENDS_CAN_WAIT = True
 
     class Config(NetworkedDevice.Config):
-        name: str = Field(
+        name: Annotated[str, InForms(help="What you want to call it.")] = Field(
             description="Friendly name for the device",
             json_schema_extra={X_REQUIRED: True},
         )
@@ -194,7 +194,12 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
             le=65535,
             json_schema_extra={X_REQUIRED: True},
         )
-        create_segments: bool = Field(
+        create_segments: Annotated[
+            bool,
+            InForms(
+                help="Adds a light for each zone of the device, when the device is added."
+            ),
+        ] = Field(
             False,
             description="Create a virtual for each OpenRGB zone when the device is added",
         )

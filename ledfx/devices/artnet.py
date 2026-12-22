@@ -8,7 +8,7 @@ from ledfx_senders import ArtNetSender
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
+from ledfx.configuration.fields import X_REQUIRED, InForms, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import try_lock
 from ledfx.devices.addresses import address_text
@@ -44,7 +44,13 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
         post_amble: Annotated[str, OutputSetting()] = Field(
             "", description="Channel bytes to insert after the RGB data"
         )
-        pixels_per_device: Annotated[int, OutputSetting()] = Field(
+        pixels_per_device: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                help="If several Art-Net devices share these pixels: how many each one takes. The pre and post amble are sent for each. 0: one device takes them all."
+            ),
+        ] = Field(
             0,
             description="Number of pixels to consume per device. Pre and post ambles are repeated per device. By default (0) all pixels will be used by one instance",
             ge=0,

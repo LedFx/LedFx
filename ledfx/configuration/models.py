@@ -603,7 +603,9 @@ class WledPreferences(LedFxModel):
 class VirtualConfig(LedFxModel):
     model_config = ConfigDict(frozen=True)
 
-    name: str = Field(description="Friendly name for the device")
+    name: Annotated[str, InForms(help="What you want to call it.")] = Field(
+        description="Friendly name for the device"
+    )
     mapping: Annotated[
         Literal["span", "copy"],
         InForms(
@@ -617,19 +619,30 @@ class VirtualConfig(LedFxModel):
     complex_segments: Annotated[bool, ADVANCED] = Field(
         False, description="Use complex segment mapping mode for performance"
     )
-    grouping: Annotated[int, ADVANCED] = Field(
+    grouping: Annotated[
+        int,
+        InForms(
+            help="How many LEDs next to each other show the same color.", advanced=True
+        ),
+    ] = Field(
         1,
         ge=0,
         description="Number of physical pixels to combine into larger virtual pixel groups",
         json_schema_extra={X_REQUIRED: True},
     )
-    icon_name: str = Field("mdi:led-strip-variant", description="Icon for the device*")
-    max_brightness: CoercedFloat = Field(
-        1.0, ge=0, le=1, description="Max brightness for the device"
+    icon_name: Annotated[str, InForms(help="The icon of the light.")] = Field(
+        "mdi:led-strip-variant", description="Icon for the device*"
     )
-    center_offset: Annotated[int, ADVANCED] = Field(
-        0, description="Number of pixels from the perceived center of the device"
-    )
+    max_brightness: Annotated[
+        CoercedFloat, InForms(help="The light never gets brighter than this.")
+    ] = Field(1.0, ge=0, le=1, description="Max brightness for the device")
+    center_offset: Annotated[
+        int,
+        InForms(
+            help="By how many pixels the effect is shifted along the light.",
+            advanced=True,
+        ),
+    ] = Field(0, description="Number of pixels from the perceived center of the device")
     preview_only: Annotated[bool, ADVANCED] = Field(
         False, description="Preview the pixels without updating the devices"
     )
@@ -639,21 +652,31 @@ class VirtualConfig(LedFxModel):
     transition_mode: Annotated[str, OneOf(_transition_modes), ADVANCED] = Field(
         "Add", description="Type of transition between effects"
     )
-    frequency_min: Annotated[CoercedInt, ADVANCED] = Field(
+    frequency_min: Annotated[
+        CoercedInt,
+        InForms(
+            help="The lowest sound that the light reacts to, in Hz.", advanced=True
+        ),
+    ] = Field(
         20,
         ge=20,
         le=15000,
         description="Lowest frequency for this virtual's audio reactive effects",
     )
-    frequency_max: Annotated[CoercedInt, ADVANCED] = Field(
+    frequency_max: Annotated[
+        CoercedInt,
+        InForms(
+            help="The highest sound that the light reacts to, in Hz.", advanced=True
+        ),
+    ] = Field(
         15000,
         ge=20,
         le=15000,
         description="Highest frequency for this virtual's audio reactive effects",
     )
-    rows: int = Field(
-        1, ge=1, description="Amount of rows. > 1 if this virtual is a matrix"
-    )
+    rows: Annotated[
+        int, InForms(help="How many rows of LEDs the light has: 1 for a strip.")
+    ] = Field(1, ge=1, description="Amount of rows. > 1 if this virtual is a matrix")
     rotate: CoercedInt = Field(0, ge=0, le=3, description="90 Degree rotations")
 
 
@@ -1258,7 +1281,7 @@ class LedFxConfig(HoldsSecrets):
         " Python, the kind of system, the kind of error, where in the code it"
         " happened, and which steps in the code came before it. Messages are left"
         " out, as they can hold names of devices, addresses, files and settings."
-        " null: nobody has chosen yet, and LedFx sends nothing",
+        " Until you choose, LedFx sends nothing",
         json_schema_extra={X_LEGACY: {"omit": True}},
     )
     check_for_updates: bool = Field(

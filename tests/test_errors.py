@@ -33,10 +33,10 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
     ("error", "status", "problem", "detail"),
     [
         (
-            NotFound("Virtual", "dj bird"),
+            NotFound("Scene", "party"),
             404,
             "not-found",
-            "Virtual 'dj bird' not found",
+            "Scene 'party' not found",
         ),
         (Conflict("Preset 'x' is built in"), 409, "conflict", "Preset 'x' is built in"),
         (Invalid("bad value"), 422, "validation", "bad value"),
@@ -63,6 +63,16 @@ def test_error_status_problem_and_detail(
     assert error.title
     assert str(error) == detail
     assert error.loc == ()
+
+
+async def test_people_read_light_and_v1_keeps_virtual() -> None:
+    error = NotFound("Virtual", "dj bird")
+    assert error.detail == "Light 'dj bird' not found"
+    _status, body = await _v1_call(error)
+    assert body == {
+        "status": "failed",
+        "payload": {"type": "error", "reason": "Virtual 'dj bird' not found"},
+    }
 
 
 async def test_people_read_names_and_v1_keeps_its_text_with_the_ids() -> None:

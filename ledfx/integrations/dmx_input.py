@@ -53,7 +53,6 @@ from pydantic import (
 from typing_extensions import override
 
 from ledfx.configuration.fields import (
-    ADVANCED,
     HIDDEN,
     X_REQUIRED,
     CoercedFloat,
@@ -532,7 +531,9 @@ class DMXInput(Integration):
     SUMMARY = "Buttons and faders of a lighting desk color your lights."
 
     class Config(PluginConfig):
-        name: Annotated[str, ADVANCED] = Field(
+        name: Annotated[
+            str, InForms(help="What you want to call it.", advanced=True)
+        ] = Field(
             "DMX Input",
             description="Name of this integration instance",
             json_schema_extra={X_REQUIRED: True},

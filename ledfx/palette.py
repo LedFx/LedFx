@@ -165,8 +165,8 @@ class PaletteEntries(ABC, Generic[Saved]):
         a light, a scene, a preset or a saved effect uses it."""
         assert_loop_thread(self._ledfx.loop)
         entry = self._own_or_raise(entry_id, "delete")
-        if reason := self.in_use(entry_id):
-            raise Conflict(reason)
+        if refusal := self.in_use(entry_id):
+            raise refusal
         self._ledfx.virtuals.replace_in_effect_history(entry_id, entry.value)
         del self._stored[entry_id]
         _LOGGER.info("Deleted %s: %s", self.kind, entry.name)
@@ -183,13 +183,13 @@ class PaletteEntries(ABC, Generic[Saved]):
             effects=self._ledfx.saved_effects.using(entry_id),
         )
 
-    def in_use(self, entry_id: str) -> str | None:
+    def in_use(self, entry_id: str) -> Conflict | None:
         """Why an entry can't be deleted: what uses it. None if nothing does."""
-        users = self.usage(entry_id).in_words()
-        if not users:
+        usage = self.usage(entry_id)
+        if not usage.in_words():
             return None
-        name = self.get_or_raise(entry_id).name
-        return f'The {self.kind} "{name}" is used by {users}'
+        used = f'The {self.kind} "{self.get_or_raise(entry_id).name}" is used by '
+        return Conflict(used + usage.in_words(), with_ids=used + usage.in_words_of_v1())
 
     def _own_or_raise(self, entry_id: str, action: str) -> PaletteEntry:
         entry = self.get_or_raise(entry_id)
@@ -250,9 +250,10 @@ class PaletteEntries(ABC, Generic[Saved]):
         return None
 
     def in_use_by_name(self, name: str) -> str | None:
-        """in_use for the entry with this name."""
+        """in_use for the entry with this name, in v1's words."""
         entry = self.named(name)
-        return None if entry is None else self.in_use(entry.id)
+        refusal = None if entry is None else self.in_use(entry.id)
+        return None if refusal is None else str(refusal)
 
     def values_by_name(self) -> dict[str, str]:
         """Every entry. The user's own wins over a built-in of its name."""

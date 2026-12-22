@@ -36,6 +36,7 @@ from ledfx.configuration.fields import (
     EnumSource,
     Fps,
     FromSource,
+    InForms,
     LiveIds,
     OutputSetting,
     output_setting_fields,
@@ -233,7 +234,7 @@ class Device(BaseRegistry, Generic[OutputT]):
     ONLY_COUNT_WHEN_ADDED: ClassVar[tuple[str, ...]] = ()
 
     class Config(PluginConfig):
-        name: str = Field(
+        name: Annotated[str, InForms(help="What you want to call it.")] = Field(
             description="Friendly name for the device",
             json_schema_extra={X_REQUIRED: True},
         )

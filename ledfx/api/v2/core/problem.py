@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic_core import from_json
 
 from ledfx.api.v2.core.encode import as_json
-from ledfx.errors import InUse, LedFxError, NotFound
+from ledfx.errors import InUse, LedFxError, NotFound, for_people
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -171,7 +171,9 @@ def problem_for(exc: BaseException, instance: str) -> Problem:
             # The detail names only the first few; each id is listed here.
             errors = [
                 ProblemDetailError(
-                    loc=[], msg=f"{exc.kind} '{i}' not found", type=exc.problem
+                    loc=[],
+                    msg=f"{for_people(exc.kind)} '{i}' not found",
+                    type=exc.problem,
                 )
                 for i in exc.ids[:MAX_PROBLEM_ERRORS]
             ]

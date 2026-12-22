@@ -87,7 +87,7 @@ else:
                     (
                         "frequency_min",
                         self.frequency_min,
-                        "frequency_min must be below frequency_max",
+                        "The lowest frequency must be below the highest",
                     )
                 )
             if self.rotate != 0 and self.rows <= 1:
