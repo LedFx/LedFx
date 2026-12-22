@@ -1,7 +1,7 @@
 import { DESK, expect, SHELF, test, read } from './fixtures/ledfx';
 import { isGreen } from './fixtures/pixels';
 
-test('make a gradient of your own, keep it, and forget it', async ({ page, request }) => {
+test('make a gradient of your own, keep it, and remove it', async ({ page, request }) => {
 	const effect = `/api/v2/virtuals/${SHELF}/effect`;
 	await request.put(effect, { data: { type: 'gradient' } });
 	const stored = async () => (await read(request, effect)).config.gradient;
@@ -40,7 +40,11 @@ test('make a gradient of your own, keep it, and forget it', async ({ page, reque
 	expect(await own()).toContain('Harbour');
 	expect(await stored()).toMatch(/^grd_/);
 
-	await page.getByRole('button', { name: 'Forget “Harbour”' }).click();
+	await page.getByRole('button', { name: 'Remove “Harbour”' }).click();
+	const asks = page.getByRole('dialog', { name: 'Remove Harbour?' });
+	await expect(asks).toContainText('This setting keeps its look.');
+	await asks.getByRole('button', { name: 'Remove', exact: true }).click();
+	await expect(asks).toBeHidden();
 	await expect(trigger).toHaveText('Custom');
 	expect(await own()).not.toContain('Harbour');
 	expect(await stored()).toContain('rgb(255, 128, 0) 51%');
@@ -75,17 +79,25 @@ test('a light follows a saved colour when another light changes it', async ({ pa
 	await expect.poll(() => colorOf(SHELF)).toBe(dusk.id);
 	expect(await colorOf(DESK)).toBe(dusk.id);
 
-	// The desk still uses it, so LedFx keeps it, and this light keeps its look.
-	await page.getByRole('button', { name: 'Forget “Dusk”' }).click();
-	await expect(page.getByText(/“?"?Dusk"?”? is used by/)).toBeVisible();
-	expect(await colorOf(SHELF)).toBe('#6a1b9a');
+	// The desk still uses it, so it can't be removed, and both lights keep it.
+	const asks = page.getByRole('dialog', { name: 'Remove Dusk?' });
+	const uses = asks.getByRole('list', { name: 'What uses it' }).getByRole('listitem');
+	await page.getByRole('button', { name: 'Remove “Dusk”' }).click();
+	await expect(uses).toHaveText(['Shelf strip', 'Desk']);
+	await expect(asks.getByRole('button', { name: 'Remove', exact: true })).toBeDisabled();
+	await asks.getByRole('button', { name: 'Cancel' }).click();
+	expect(await colorOf(SHELF)).toBe(dusk.id);
+
+	// Once only the desk has it, its setting lets go and LedFx removes it.
+	await request.put(effectOf(SHELF), { data: { type: 'rainbow' } });
 	await page.goto(`/#/lights/${DESK}`);
-	await expect(color).toHaveText('#6a1b9a');
 	await color.click();
-	await page.getByRole('button', { name: 'Forget “Dusk”' }).click();
+	await page.getByRole('button', { name: 'Remove “Dusk”' }).click();
+	await asks.getByRole('button', { name: 'Remove', exact: true }).click();
 	await expect
 		.poll(() => read(request, '/api/v2/colors').then((all) => JSON.stringify(all)))
 		.not.toContain('Dusk');
+	expect(await colorOf(DESK)).toBe('#6a1b9a'); // Dusk's look when it went
 	// As they were, for the tests after this one.
 	await request.put(effectOf(SHELF), { data: { type: 'rainbow' } });
 	expect((await request.delete(effectOf(DESK))).ok()).toBe(true);

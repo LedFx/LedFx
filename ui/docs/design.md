@@ -63,7 +63,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   choose. The one that equals the settings now is checked; your own can be renamed and removed while it is. *Save as preset* under a name you have replaces it.
 - **Gradients:** the picker shows your own and LedFx's first. *Edit* opens a bar with draggable stops over one colour area.
 - **Your colours:** *Colours* on Lights, or *All your colours* in a picker → yours first, then LedFx's, which stay as they are. Press one of yours to change its look: it goes to LedFx at once, and the lights
-  that have it show below. A new name is saved on a button. LedFx removes none that a light, a scene, a preset or a saved effect uses, and the dialog shows them by name.
+  that have it show below. A new name is saved on a button. *Remove* there and in a picker asks in one dialog. LedFx removes none that a light, a scene, a preset or a saved effect uses, and the dialog shows them by name; the setting that a picker removes it from keeps the look.
 - **Scenes:** *Save as scene* (on Lights and Scenes) → name it and pick its lights; one that is off goes dark in the scene → a card with a stripe per light → press
   to start. The one the lights show now is marked, as LedFx says it (`active`). When a light didn't get its part, a message says which and why. Removing a scene, a light or a device first says by name what goes or changes with it, as LedFx works it out. Playlists put scenes in order, with times.
 - **Audio input:** Audio → choose the input → a live spectrum beside it, and in words whether LedFx hears sound, silence, or isn't listening because no light

@@ -1,4 +1,4 @@
-<!-- Keeps a colour or gradient under a name, changes one of your own, or forgets it. -->
+<!-- Keeps a colour or gradient under a name, changes one of your own, or removes it. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
@@ -9,6 +9,7 @@
 	import { Submission } from '$lib/state/submission.svelte';
 	import { isSameName } from '$lib/text';
 	import ErrorText from '../error-text.svelte';
+	import SwatchRemove from '../swatch-remove.svelte';
 	import { swatchOf } from './palette';
 
 	interface Props {
@@ -38,12 +39,14 @@
 			await onchange(kept.id);
 			typed = undefined;
 		});
-	const forget = ({ id }: Swatch) =>
-		submission.run(async () => {
-			// This setting keeps the look. LedFx removes none that is in use.
-			if (value === id) await onchange(css);
-			await ledfx.api.removeSwatch(kind, id);
-		});
+
+	/** Kept while the dialog is up: once removed, no saved one is chosen. */
+	let asked = $state.raw<Swatch>();
+	let removing = $state(false);
+	function askToRemove(swatch: Swatch) {
+		asked = swatch;
+		removing = true;
+	}
 </script>
 
 {#if !chosen}
@@ -75,10 +78,17 @@
 	<Button
 		variant="ghost"
 		class="justify-start text-muted-foreground"
-		disabled={submission.busy}
-		onclick={() => forget(chosen)}
+		onclick={() => askToRemove(chosen)}
 	>
-		<Trash2Icon />{m.own_swatch_forget({ name: chosen.name })}
+		<Trash2Icon />{m.own_swatch_remove({ name: chosen.name })}
 	</Button>
-	<ErrorText message={submission.problem} />
+{/if}
+
+{#if asked}
+	<SwatchRemove
+		bind:open={removing}
+		{kind}
+		swatch={asked}
+		release={value === asked.id ? () => onchange(css) : undefined}
+	/>
 {/if}
