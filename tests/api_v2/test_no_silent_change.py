@@ -80,6 +80,7 @@ NEVER_CHANGES = frozenset(
         "/schemas",
         "/schemas/{kind}",
         "/schemas/{kind}/{type}",
+        "/system/crash-report-example",
         "/openapi.json",
         "/asyncapi.json",
         "/docs",

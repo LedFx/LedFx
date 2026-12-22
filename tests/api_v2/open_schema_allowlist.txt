@@ -1,4 +1,5 @@
 # Schemas the spec lint (test_spec_lint.py) lets stay open, empty or unbounded.
 # One per line: <JSON pointer into the built spec><TAB><why this is safe>.
 # Every entry is a hole in the contract: keep the list short.
+/components/schemas/CrashReport	a crash report in Sentry's format, to show to people as it is
 /components/schemas/ConfigFile	an exported config, of this version or an older one: the import migrates and checks it

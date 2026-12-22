@@ -13,6 +13,7 @@ from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.system import (
     ConnectedClient,
+    CrashReport,
     LogLine,
     Notification,
     SerialPort,
@@ -22,6 +23,7 @@ from ledfx.api.v2.models.system import (
     Updates,
 )
 from ledfx.client_log import RateLimited
+from ledfx.crash_reports import example_report
 from ledfx.devices import serial_ports
 from ledfx.errors import Invalid
 from ledfx.notifications import notify
@@ -80,6 +82,17 @@ async def get_updates(ledfx: LedFxDep) -> Updates:
         turned_on=ledfx.settings.stored.check_for_updates,
     )
     return Updates.of(check)
+
+
+@router.get("/system/crash-report-example")
+async def get_crash_report_example() -> CrashReport:
+    """Get an example of a crash report.
+
+    A client can show it when it asks whether LedFx may send crash reports (the
+    setting crash_reports). It is made as a real report is, for an error that
+    did not happen, and LedFx does not send it.
+    """
+    return CrashReport.model_validate(await asyncio.to_thread(example_report))
 
 
 @router.post("/system/shutdown", status=202)

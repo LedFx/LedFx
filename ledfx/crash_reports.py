@@ -25,6 +25,7 @@ from sentry_sdk.integrations.excepthook import ExcepthookIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
 from sentry_sdk.integrations.threading import ThreadingIntegration
 from sentry_sdk.transport import HttpTransport, Transport
+from sentry_sdk.utils import event_from_exception
 from typing_extensions import override
 
 from ledfx.consts import PROJECT_VERSION
@@ -264,3 +265,56 @@ def stop_crash_reports() -> None:
     sentry_sdk.get_global_scope().set_client(None)
     client.close(timeout=0)
     _LOGGER.info("Crash reports are off.")
+
+
+# ---- showing one ----
+
+
+class _Kept(Transport):
+    """Keeps what would be sent."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.reports: list[Event] = []
+
+    @override
+    def capture_envelope(self, envelope: "Envelope") -> None:
+        if (event := envelope.get_event()) is not None:
+            self.reports.append(event)
+
+
+def example_report() -> dict[str, object]:
+    """What LedFx would send for an error, made as a real report is. It is not
+    sent, whatever the user has chosen. Reads files: not for the loop."""
+    kept = _Kept()
+    client = _reporter(kept)
+    line = logging.LogRecord(
+        "ledfx.devices",
+        logging.INFO,
+        __file__,
+        sys._getframe().f_lineno,
+        "Adding device %s at %s",
+        ("Kitchen", "192.0.2.20"),
+        None,
+        "example_report",
+    )
+    try:
+        raise OSError(28, "No space left on device", os.path.expanduser("~/a.png"))
+    except OSError as error:
+        event, hint = event_from_exception(
+            error,
+            client_options=client.options,
+            mechanism={"type": "example", "handled": True},
+        )
+    with sentry_sdk.new_scope() as scope:
+        scope.set_client(client)
+        crumb: Breadcrumb = {
+            "type": "log",
+            "level": "info",
+            "category": line.name,
+            "timestamp": line.created,
+        }
+        scope.add_breadcrumb(crumb, hint={"log_record": line})
+        client.capture_event(event, hint, scope)
+    client.close(timeout=0)
+    return cast("dict[str, object]", kept.reports[0])

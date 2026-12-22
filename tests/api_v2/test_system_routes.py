@@ -61,6 +61,7 @@ async def test_get_answers_what_a_client_needs_at_its_start(v2_client: Client) -
         "api_versions": ["v1", "v2"],
         "github_sha": None,
         "is_release": False,
+        "offline": False,
         "dev_mode": False,
         "python_version": platform.python_version(),
         "platform": platform.platform(),
@@ -303,6 +304,20 @@ async def test_a_client_sees_that_nobody_has_chosen_yet_and_stores_the_answer(
         assert core_of(v2_client).config.crash_reports is answer
     refused = await v2_client.patch(config, json={"crash_reports": "yes"})
     assert refused.status == 422
+
+
+async def test_the_example_shows_a_report(v2_client: Client) -> None:
+    resp = await v2_client.get(f"{SYSTEM}/crash-report-example")
+    assert resp.status == 200
+    report = await resp.json()
+    [error] = report["exception"]["values"]
+    assert error["type"] == "OSError"
+    assert report["contexts"]["os"] == {"name": platform.system()}
+
+
+async def test_get_says_when_ledfx_is_offline(v2_client: Client) -> None:
+    core_of(v2_client).offline_mode = True
+    assert (await (await v2_client.get(SYSTEM)).json())["offline"] is True
 
 
 # --- shutdown and restart -----------------------------------------------------

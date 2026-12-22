@@ -25,6 +25,7 @@ from ledfx.configuration.models import RESTART_FIELDS, LedFxConfig
 from ledfx.configuration.schema import export_schema
 from ledfx.core import LedFxCore
 from ledfx.crash_reports import (
+    example_report,
     start_crash_reports,
     stop_crash_reports,
 )
@@ -272,6 +273,29 @@ async def test_nothing_but_reports_goes_out(sent: list[Envelope]) -> None:
 
     assert sent == []
     assert {"sentry-trace", "baggage"}.isdisjoint(received)
+
+
+def test_the_example_is_what_a_real_report_looks_like(sent: list[Envelope]) -> None:
+    example = example_report()
+    assert sent == []
+
+    start_crash_reports()
+    _LOGGER.info("Adding device %s", "Kitchen")
+    fail(OSError(28, "No space left on device"))
+    [report] = reports(sent)
+    # The example is an error that nobody logged.
+    assert set(example) == set(report) - {"logentry"}
+    text = json.dumps(example)
+    assert "ENOSPC" in text
+    assert "ledfx.devices, example_report, line" in text
+    for personal in ("Kitchen", "192.0.2.20", os.path.expanduser("~")):
+        assert personal not in text
+
+
+def test_an_example_sends_nothing_later_either(sent: list[Envelope]) -> None:
+    example_report()
+    fail(RuntimeError("boom"))
+    assert sent == []
 
 
 # ---- when one goes out ----

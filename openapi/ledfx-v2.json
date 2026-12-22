@@ -2429,6 +2429,13 @@
         "title": "CopyEffectResult",
         "type": "object"
       },
+      "CrashReport": {
+        "additionalProperties": true,
+        "description": "A crash report, in Sentry's format.",
+        "properties": {},
+        "title": "CrashReport",
+        "type": "object"
+      },
       "DeviceConfigView_adalight": {
         "properties": {
           "baudrate": {
@@ -31953,6 +31960,11 @@
             "title": "Name",
             "type": "string"
           },
+          "offline": {
+            "description": "Whether LedFx runs with --offline: it sends no crash reports and doesn't check for updates, whatever the settings say",
+            "title": "Offline",
+            "type": "boolean"
+          },
           "paused": {
             "description": "Whether every virtual is paused",
             "title": "Paused",
@@ -31999,6 +32011,7 @@
           "api_versions",
           "github_sha",
           "is_release",
+          "offline",
           "dev_mode",
           "python_version",
           "platform",
@@ -44962,6 +44975,48 @@
           }
         },
         "summary": "Pause every virtual, or let them all go on.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v2/system/crash-report-example": {
+      "get": {
+        "description": "A client can show it when it asks whether LedFx may send crash reports (the\nsetting crash_reports). It is made as a real report is, for an error that\ndid not happen, and LedFx does not send it.",
+        "operationId": "get_crash_report_example",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashReport"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get an example of a crash report.",
         "tags": [
           "system"
         ]
