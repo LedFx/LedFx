@@ -89,7 +89,11 @@ async def update_trigger(
         TriggerUpdateView(scene_id=trigger.scene_id, song_name=str(trigger.song_name)),
         view=TriggerUpdateView,
     )
-    if body.changed:
+    if update.scene_id == trigger.scene_id:
+        # v1 may have stored a number.
+        if update.song_name != str(trigger.song_name):
+            spotify.rename_song(trigger_id, update.song_name)
+    else:
         _check_scene(ledfx, update.scene_id)
         spotify.move_trigger(
             update.scene_id, trigger.song_id, update.song_name, trigger.song_position
