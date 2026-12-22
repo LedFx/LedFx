@@ -296,8 +296,7 @@ class VenueManager:
             if owner_id is not None:
                 virtual = self._ledfx.virtuals.get_or_raise(virtual_id)
                 raise InUse(
-                    f'"{virtual.name}" is already in the venue '
-                    f'"{self._venues[owner_id].name}"',
+                    f'"{virtual.name}" is already in "{self._venues[owner_id].name}"',
                     "venue",
                     owner_id,
                 )

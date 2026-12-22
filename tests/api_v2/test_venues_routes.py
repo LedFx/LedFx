@@ -107,7 +107,7 @@ async def test_a_venue_name_is_used_once(v2_client: Client, name: str) -> None:
         await v2_client.patch(STAGE, json=moves),
     ):
         problem = await expect_problem(resp, 409, "conflict")
-        assert problem["detail"] == 'A venue called "The Bar" already exists'
+        assert problem["detail"] == 'A set of pads called "The Bar" already exists'
         assert problem["in_use_by"] == {"kind": "venue", "id": BAR_ID}
     assert core_of(v2_client).config.model_dump() == before
 
@@ -310,7 +310,7 @@ async def test_a_virtual_is_in_one_venue(v2_client: Client) -> None:
         STAGE, json={"name": "Hall", "virtual_ids": [IDS.empty, IDS.mirror]}
     )
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == '"Mirror" is already in the venue "The Bar"'
+    assert problem["detail"] == '"Mirror" is already in "The Bar"'
     assert problem["in_use_by"] == {"kind": "venue", "id": BAR_ID}
     resp = await v2_client.patch(STAGE, json={"virtual_ids": [IDS.empty, "ghost"]})
     problem = await expect_problem(resp, 404, "not-found")
@@ -425,7 +425,7 @@ async def test_an_unknown_venue_is_a_404(
 ) -> None:
     resp = await v2_client.request(method, f"{A}/{NO_VENUE}{path}", json=body)
     problem = await expect_problem(resp, 404, "not-found")
-    assert problem["detail"] == f"Venue '{NO_VENUE}' not found"
+    assert problem["detail"] == f"Set of pads '{NO_VENUE}' not found"
 
 
 async def test_safe_mode_refuses_changes_but_not_the_override(

@@ -435,6 +435,9 @@ async def test_a_light_must_be_there(v2_client: Client) -> None:
     problem = await expect_problem(resp, 422, "validation")
     assert problem["errors"][0]["loc"] == ["body", "virtual_id"]
     assert problem["detail"] == "No light has the id 'nosuch'"
+    resp = await v2_client.post(URL, json={**WASH, "venue_id": "nosuch"})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["detail"] == "No set of pads has the id 'nosuch'"
 
 
 async def test_replace_keeps_the_id_and_lets_go_of_the_lights(
