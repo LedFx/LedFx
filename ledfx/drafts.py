@@ -312,7 +312,9 @@ class Drafts:
             ):
                 # It failed where it was, but has just passed the trial, so it is
                 # shown at once.
-                draft.effect.show_revision(draft.revision, *tried)
+                version, pace = tried
+                version = self._with_present_colors(version)
+                draft.effect.show_revision(draft.revision, version, pace)
             self._show(draft, virtual_id)
         self._changed(draft)
         return draft

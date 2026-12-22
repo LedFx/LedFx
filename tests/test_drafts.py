@@ -603,6 +603,22 @@ async def test_what_changes_while_a_failed_draft_is_checked_counts(
     assert draft.effect.status.revision == draft.revision
 
 
+async def test_a_failed_draft_moves_with_the_present_colors(
+    core: MagicMock, checking_takes_long: threading.Event
+) -> None:
+    """A colour changed while it was checked for the new light, and it failed again."""
+    color = core.palette.colors.create("Mine", "#ff0000")
+    draft = await core.drafts.create(_solid(color.id), duration_s=60)
+    move = asyncio.create_task(core.drafts.move(draft.id, BIRD))
+    await asyncio.sleep(0)
+    core.palette.colors.update(color.id, value="#0000ff")
+    draft.effect._dark = True
+    draft.effect._status = draft.effect._present_status()
+    checking_takes_long.set()
+    await move
+    assert _next_color(_light(core)) == BLUE
+
+
 async def test_a_change_that_fails_while_the_draft_moves_is_not_saved(
     core: MagicMock, checking_takes_long: threading.Event
 ) -> None:
