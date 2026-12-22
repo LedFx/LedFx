@@ -32,13 +32,12 @@ class Lavalamp(AudioReactiveEffect, HSVEffect):
 
     def audio_data_updated(self, data):
         self._lows_power = self._lows_filter.update(data.lows_power(filtered=False))
+        self.lows_clock = data.slow_lows_clock()
 
     def render_hsv(self):
         # "Global expression"
-        t1 = self.time(self.config.speed * np.maximum(1, 1 + self._lows_power * 0.004))
-        t2 = self.time(
-            self.config.speed * 2 * np.maximum(1, 1 + self._lows_power * 0.007)
-        )
+        t1 = self.sawtooth("t1", self.config.speed, bass_push=0.004)
+        t2 = self.sawtooth("t2", self.config.speed * 2, bass_push=0.007)
 
         # Vectorised pixel expression
         il = np.linspace(0, 1, self.pixel_count)

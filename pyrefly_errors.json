@@ -4124,13 +4124,6 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "ledfx/effects/crawler.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/crawler.py",
       "name": "missing-override-decorator",
@@ -5286,13 +5279,6 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "ledfx/effects/glitch.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/glitch.py",
       "name": "missing-override-decorator",
@@ -5633,20 +5619,6 @@
       "path": "ledfx/effects/hsv_effect.py",
       "name": "unsupported-operation",
       "concise_description": "`None` is not subscriptable",
-      "severity": "error"
-    },
-    {
-      "column": 20,
-      "path": "ledfx/effects/hsv_effect.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`time` is missing an annotation for parameter `modifier`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/effects/hsv_effect.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`time` is missing an annotation for parameter `timestep`",
       "severity": "error"
     },
     {
@@ -6406,13 +6378,6 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "ledfx/effects/melt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/melt.py",
       "name": "missing-override-decorator",
@@ -6515,13 +6480,6 @@
       "path": "ledfx/effects/melt_and_sparkle.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `MeltSparkle.render_hsv` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/effects/melt_and_sparkle.py",
-      "name": "bad-assignment",
-      "concise_description": "`float` is not assignable to attribute `timestep` with type `int`",
       "severity": "error"
     },
     {

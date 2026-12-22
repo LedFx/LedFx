@@ -1,10 +1,9 @@
-import time
-
 import numpy as np
 from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
 
@@ -33,37 +32,16 @@ class Crawler(AudioReactiveEffect, HSVEffect):
         self.i = np.arange(pixel_count, dtype=np.float64)
         self.i1 = np.linspace(0, 1, pixel_count)
 
-        self.timestep: float = 0
-        self.last_time = time.time_ns()
-        self.dt = 0
-
-    def config_updated(self, config):
-        self._lows_power = 0
-        self._lows_filter = self.create_filter(alpha_decay=0.1, alpha_rise=0.1)
-
     def audio_data_updated(self, data):
-        self._lows_power = self._lows_filter.update(data.lows_power(filtered=False))
+        self.lows_clock = data.slow_lows_clock()
 
     def render_hsv(self):
-        self.dt = time.time_ns() - self.last_time
-        self.timestep += self.dt
-        self.timestep += (
-            self._lows_power * self.config.reactivity * self.config.speed * 1000000000.0
-        )
-        self.last_time = time.time_ns()
+        push = USUAL_FRAME_RATE * self.config.reactivity * self.config.speed
+        chop_pace = self.config.speed * self.config.chop
 
-        t1 = self.time(
-            self.config.speed * self.config.sway,
-            timestep=self.timestep,
-        )
-        t2 = self.time(
-            self.config.speed * self.config.chop,
-            timestep=self.timestep,
-        )
-        t3 = self.time(
-            self.config.speed * self.config.chop
-            + self._lows_power * self.config.reactivity
-        )
+        t1 = self.sawtooth("t1", self.config.speed * self.config.sway, push)
+        t2 = self.sawtooth("t2", chop_pace, push)
+        t3 = self.sawtooth("t3", chop_pace, self.config.reactivity / chop_pace)
 
         h = np.copy(self.i)
         np.add(h, t3 * self.pc, h)

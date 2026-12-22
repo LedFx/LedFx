@@ -1,10 +1,9 @@
-import time
-
 import numpy as np
 from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
 
@@ -33,30 +32,18 @@ class Glitch(AudioReactiveEffect, HSVEffect):
         np.subtract(self.i, pixel_count / 2, out=self.i)
         np.divide(self.i, pixel_count, out=self.i)
 
-        self.timestep: float = 0
-        self.last_time = time.time_ns()
-        self.dt = 0
-
-    def config_updated(self, config):
-        self._lows_power = 0
-
     def audio_data_updated(self, data):
-        self._lows_power = data.lows_power()
+        self.lows_clock = data.lows_clock()
 
     def render_hsv(self):
-        self.dt = time.time_ns() - self.last_time
-        self.timestep += self.dt
-        self.timestep += (
-            self._lows_power * self.config.reactivity / self.config.speed * 1e9
-        )
-        self.last_time = time.time_ns()
+        push = USUAL_FRAME_RATE * self.config.reactivity / self.config.speed
 
-        t1 = self.time(self.config.speed * 0.5, timestep=self.timestep) * np.pi * 2
-        t2 = self.time(self.config.speed * 0.5, timestep=self.timestep)
-        t3 = self.time(self.config.speed * 2.5, timestep=self.timestep)
-        t4 = self.time(self.config.speed * 1.0, timestep=self.timestep) * np.pi * 2
-        t5 = self.time(self.config.speed * 0.25, timestep=self.timestep)
-        t6 = self.time(self.config.speed * 10, timestep=self.timestep)
+        t2 = self.sawtooth("t2", self.config.speed * 0.5, push)
+        t1 = t2 * np.pi * 2
+        t3 = self.sawtooth("t3", self.config.speed * 2.5, push)
+        t4 = self.sawtooth("t4", self.config.speed * 1.0, push) * np.pi * 2
+        t5 = self.sawtooth("t5", self.config.speed * 0.25, push)
+        t6 = self.sawtooth("t6", self.config.speed * 10, push)
 
         h = np.copy(self.i)
         s1 = np.copy(self.i2)

@@ -287,6 +287,11 @@ def smooth(x, sigma):
     return y
 
 
+# How often a second an effect draws at the default settings of a light. What an
+# effect does in each frame it does this often a second, at any frame rate.
+USUAL_FRAME_RATE = 62
+
+
 # Numbers each Effect created (Effect.instance_number). next() on a count is
 # atomic, so effects created on any thread get distinct numbers.
 _instance_numbers = itertools.count(1)
