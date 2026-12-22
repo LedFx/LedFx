@@ -1,7 +1,7 @@
 """The types of node that a built effect is made of, with their settings.
 
 A generator draws an image. A layer lays one image over another. A setting has
-a title and one line of help, which the browser shows as they are.
+a title and one line of help, which a client shows as they are.
 """
 
 from collections.abc import Mapping
@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from ledfx.effect_builder.parameters import (
     CLOSED,
+    IS_PLAIN,
     Choice,
     Choices,
     Color,
@@ -187,7 +188,7 @@ class SpectrumParams(GeneratorParams):
     color_by: Annotated[SpectrumColors, Choices(_SPECTRUM_COLORS)] = Field(
         "place", title="Colours by", description="What chooses the colour"
     )
-    bands: Annotated[int, Field(ge=0, le=128)] = Field(
+    bands: Annotated[int, Field(ge=0, le=128), IS_PLAIN] = Field(
         0, title="Bands", description="How many tones apart. 0: as many as fit"
     )
     mirrored: bool = Field(
@@ -251,9 +252,13 @@ _BLEND_MODES: Mapping[str, Choice] = {
 
 
 class LayerInputs(Inputs):
-    image: NodeId
-    below: NodeId | None = None
-    mask: NodeId | None = None
+    image: NodeId = Field(title="Image", description="What this layer shows")
+    below: NodeId | None = Field(
+        None, title="Below", description="What it lies on, if anything"
+    )
+    mask: NodeId | None = Field(
+        None, title="Mask", description="Shows the image only where this one is bright"
+    )
 
 
 class LayerParams(Params):

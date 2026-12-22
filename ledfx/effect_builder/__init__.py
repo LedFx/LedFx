@@ -1,4 +1,4 @@
-"""The effect builder: effects that people put together in the browser.
+"""The effect builder: effects that people put together themselves.
 
 Such an effect is data, never code: a list of nodes whose settings are values,
 follow the sound, or are formulas. This package checks one and draws it. It

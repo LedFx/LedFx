@@ -29,7 +29,7 @@ from ledfx.effect_builder.frame import (
     look_up,
 )
 from ledfx.effect_builder.node_types import NODE_TYPES, LayerParams, Params, SolidParams
-from ledfx.effect_builder.parameters import X_VARIES, ByFormula
+from ledfx.effect_builder.parameters import ByFormula
 from ledfx.effect_builder.sources import SourceName
 
 STRIP = Grid(1, 100)
@@ -498,7 +498,7 @@ def _any_value(schema: dict[str, object], rng: random.Random) -> object:
     lowest, highest = schema.get("minimum"), schema.get("maximum")
     if isinstance(lowest, (int, float)) and isinstance(highest, (int, float)):
         value = rng.choice((lowest, highest, rng.uniform(lowest, highest)))
-        return float(value) if X_VARIES in schema else int(value)
+        return int(value) if schema["type"] == "integer" else float(value)
     if schema.get("type") == "boolean":
         return rng.random() < 0.5
     return schema["default"]

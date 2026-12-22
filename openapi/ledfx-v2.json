@@ -20772,7 +20772,8 @@
             "maximum": 128,
             "minimum": 0,
             "title": "Bands",
-            "type": "integer"
+            "type": "integer",
+            "x-ledfx-varies": "never"
           },
           "brightness": {
             "anyOf": [
@@ -20851,7 +20852,8 @@
             "maximum": 128,
             "minimum": 0,
             "title": "Bands",
-            "type": "integer"
+            "type": "integer",
+            "x-ledfx-varies": "never"
           },
           "brightness": {
             "anyOf": [
@@ -21138,6 +21140,75 @@
           }
         },
         "title": "EffectNodeParams_waves",
+        "type": "object"
+      },
+      "EffectNodeType": {
+        "description": "A type of node.",
+        "properties": {
+          "help": {
+            "description": "One line about it",
+            "title": "Help",
+            "type": "string"
+          },
+          "inputs": {
+            "description": "Empty for a type that draws an image of its own",
+            "items": {
+              "$ref": "#/components/schemas/NodeInput"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/ObjectSchema",
+            "description": "The params, as JSON Schema (draft 2020-12). A node that leaves one out has its default. A number shows its plain value; x-ledfx-varies says whether it can also follow the sound or be a formula"
+          },
+          "suits": {
+            "$ref": "#/components/schemas/Suits",
+            "description": "The lights it looks best on"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "help",
+          "suits",
+          "inputs",
+          "schema"
+        ],
+        "title": "EffectNodeType",
+        "type": "object"
+      },
+      "EffectNodeTypes": {
+        "description": "What a definition can be made of.",
+        "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/EffectNodeType"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SoundSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "nodes",
+          "sources"
+        ],
+        "title": "EffectNodeTypes",
         "type": "object"
       },
       "EffectNode_bars-Input": {
@@ -27927,9 +27998,11 @@
                 "type": "null"
               }
             ],
+            "description": "What it lies on, if anything",
             "title": "Below"
           },
           "image": {
+            "description": "What this layer shows",
             "pattern": "^[A-Za-z0-9_-]{1,32}$",
             "title": "Image",
             "type": "string"
@@ -27944,6 +28017,7 @@
                 "type": "null"
               }
             ],
+            "description": "Shows the image only where this one is bright",
             "title": "Mask"
           }
         },
@@ -29040,6 +29114,36 @@
       "NoInputs": {
         "properties": {},
         "title": "NoInputs",
+        "type": "object"
+      },
+      "NodeInput": {
+        "description": "A place for the id of another node, whose image this one uses.",
+        "properties": {
+          "help": {
+            "description": "One line about it",
+            "title": "Help",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "help",
+          "required"
+        ],
+        "title": "NodeInput",
         "type": "object"
       },
       "Notification": {
@@ -34665,6 +34769,16 @@
             "description": "The value names a picture, as the src of /images does. Empty: none.",
             "title": "X-Ledfx-Picture",
             "type": "boolean"
+          },
+          "x-ledfx-varies": {
+            "description": "Only in GET /effect-nodes. never: a plain number. time: it can also follow the sound or be a formula, one number for the whole light. pixel: a formula can also differ from pixel to pixel.",
+            "enum": [
+              "never",
+              "time",
+              "pixel"
+            ],
+            "title": "X-Ledfx-Varies",
+            "type": "string"
           }
         },
         "title": "SchemaNode",
@@ -35615,6 +35729,71 @@
         },
         "title": "SnapcastServerUpdate",
         "type": "object"
+      },
+      "SoundSource": {
+        "description": "Something in the sound that a number can follow, and a formula can use.",
+        "properties": {
+          "fall_ms": {
+            "description": "What a follow that gives none gets",
+            "title": "Fall Ms",
+            "type": "number"
+          },
+          "help": {
+            "description": "One line about it",
+            "title": "Help",
+            "type": "string"
+          },
+          "id": {
+            "enum": [
+              "bass",
+              "lows",
+              "mids",
+              "highs",
+              "volume",
+              "pitch",
+              "beat",
+              "bar",
+              "onset",
+              "kick",
+              "snare",
+              "hat"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SourceKind",
+            "description": "level: from 0 to 1 all the time. ramp: from 0 to 1, and again from 0. hit: 1 at a moment, and then it falls"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rise_ms": {
+            "description": "What a follow that gives none gets",
+            "title": "Rise Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "help",
+          "kind",
+          "rise_ms",
+          "fall_ms"
+        ],
+        "title": "SoundSource",
+        "type": "object"
+      },
+      "SourceKind": {
+        "enum": [
+          "level",
+          "ramp",
+          "hit"
+        ],
+        "title": "SourceKind",
+        "type": "string"
       },
       "StopRequest": {
         "additionalProperties": false,
@@ -41939,6 +42118,48 @@
           }
         },
         "summary": "Get what uses a saved effect, before it is changed or deleted.",
+        "tags": [
+          "effects"
+        ]
+      }
+    },
+    "/api/v2/effect-nodes": {
+      "get": {
+        "description": "Each type of node with its settings, and what a setting can follow in the sound.\nThe answer changes only with the version of LedFx.",
+        "operationId": "list_effect_nodes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EffectNodeTypes"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List what a definition can be made of.",
         "tags": [
           "effects"
         ]

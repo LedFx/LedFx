@@ -15,6 +15,7 @@ from ledfx.configuration.fields import (
     CoercedFloat,
     Color,
     Gradient,
+    JsonExtra,
     PaletteSetting,
 )
 from ledfx.effect_builder.description import Description, Dial, Node
@@ -89,7 +90,8 @@ def _field_of(dial: Dial, node: Node) -> tuple[object, object]:
     own = copy.copy(param)
     own.default = default
     own.title = title
-    own.metadata = [data for data in param.metadata if not isinstance(data, Choices)]
+    only_of_the_node = (Choices, JsonExtra)
+    own.metadata = [d for d in param.metadata if not isinstance(d, only_of_the_node)]
     return param.annotation, own
 
 

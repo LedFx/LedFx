@@ -495,7 +495,7 @@ def test_a_broken_document_is_read_or_refused_with_places(seed: int) -> None:
     assert refusals > 30
 
 
-# ---- what the browser makes its forms from ---------------------------------
+# ---- what a client makes its forms from ------------------------------------
 
 
 def _schemas() -> dict[str, dict[str, object]]:

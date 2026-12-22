@@ -96,10 +96,10 @@ SchemaNode = TypedDict(
         "examples": list[Json],
         "minimum": int | float,
         "maximum": int | float,
-        "minLength": int,
-        "maxLength": int,
         "pattern": str,
         "minItems": int,
+        "minLength": int,
+        "maxLength": int,
         "readOnly": bool,
         "writeOnly": Annotated[
             bool,
@@ -120,6 +120,14 @@ SchemaNode = TypedDict(
             Field(
                 description="The value names a picture, as the src of /images does. "
                 "Empty: none."
+            ),
+        ],
+        "x-ledfx-varies": Annotated[
+            Literal["never", "time", "pixel"],
+            Field(
+                description="Only in GET /effect-nodes. never: a plain number. time: "
+                "it can also follow the sound or be a formula, one number for the "
+                "whole light. pixel: a formula can also differ from pixel to pixel."
             ),
         ],
         "x-ledfx-labels": Annotated[
@@ -198,7 +206,7 @@ for _keywords in (SchemaNode, ObjectSchema, Discriminator):
 _OBJECT_SCHEMA = TypeAdapter(ObjectSchema)
 
 
-def _schema_of(model: type[BaseModel]) -> ObjectSchema:
+def schema_of(model: type[BaseModel]) -> ObjectSchema:
     return _OBJECT_SCHEMA.validate_python(export_schema(model, api="v2"))
 
 
@@ -207,7 +215,7 @@ def _schema_of_settings(
 ) -> ObjectSchema:
     """The schema of a plugin's settings. One whose default v2 refuses in a request
     is required, and has no default."""
-    schema = _schema_of(model)
+    schema = schema_of(model)
     required = [
         name
         for name, setting in plugin_variant(kind, type_id, model).model_fields.items()
@@ -434,7 +442,7 @@ class ConfigSchema(_SettingsSchema):
             advanced=_advanced(model),
             changeable=sorted(CHANGEABLE[section]),
             restart=restart,
-            schema=_core_schema() if section == "core" else _schema_of(model),
+            schema=_core_schema() if section == "core" else schema_of(model),
         )
 
 
@@ -457,7 +465,7 @@ def _audio_server_schemas() -> list[SettingsSchema]:
                 advanced=["client_name"],
                 changeable=list(SendspinServerUpdate.model_fields),
                 secret_parts=["server_url"],
-                schema=_schema_of(SendspinServerCreate),
+                schema=schema_of(SendspinServerCreate),
             )
         )
     schemas.append(
@@ -469,7 +477,7 @@ def _audio_server_schemas() -> list[SettingsSchema]:
             advanced=["port", "client_name"],
             changeable=list(SnapcastServerUpdate.model_fields),
             secret_parts=[],
-            schema=_schema_of(SnapcastServerCreate),
+            schema=schema_of(SnapcastServerCreate),
         )
     )
     return schemas
