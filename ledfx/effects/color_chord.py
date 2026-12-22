@@ -22,6 +22,7 @@ from typing_extensions import override  # typing.override is Python 3.12+
 
 from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioAnalysisSource, AudioReactiveEffect, HeldNotes
 
 
@@ -87,7 +88,10 @@ class ColorChord(AudioReactiveEffect):
             self.order = [k for k in self.order if k in held] + [
                 k for k in sorted(held) if k not in self.order
             ]
-            per_frame = 0.5 ** (1.0 / (60.0 * self.config.level_decay_s))
+            # what is left of the levels after this frame: half after level_decay_s
+            per_frame = self.still_there(
+                0.5 ** (1.0 / (USUAL_FRAME_RATE * self.config.level_decay_s))
+            )
             floor = self.config.floor
             loudest = max((float(notes.strengths[held[k]]) for k in held), default=0.0)
             total = sum(float(notes.strengths[held[k]]) for k in self.order)
@@ -122,6 +126,6 @@ class ColorChord(AudioReactiveEffect):
                     1.0,
                 )
                 out[lo:hi] = wheel(float(notes.positions[i])) * (0.15 + 0.85 * b)
-        a = self.config.smoothing
+        a = self.still_there(self.config.smoothing)  # smoothing is per usual frame
         prev = self.pixels if self.pixels is not None else np.zeros((n, 3))
         self.pixels = prev * a + out * (1 - a)

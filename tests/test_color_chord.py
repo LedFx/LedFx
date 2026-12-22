@@ -5,6 +5,7 @@ it is built, that it is fed the analysis's spectrum only while read, and what
 the effect draws for the notes it reports. Not aubio's results."""
 
 import colorsys
+from functools import partial
 from types import SimpleNamespace
 from typing import ClassVar, cast
 
@@ -12,6 +13,7 @@ import numpy as np
 import pytest
 
 from ledfx.configuration.models import AudioConfig
+from ledfx.effects import USUAL_FRAME_RATE, Effect
 from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import AudioAnalysisSource, HeldNotes
 from ledfx.effects.color_chord import ColorChord
@@ -107,13 +109,50 @@ def test_the_note_finder_is_built_on_the_first_read_and_fed_the_spectrum_while_r
     assert len(finder.spectra) == fed  # no reader: not fed
 
 
+def test_held_notes_is_cleared_for_each_audio_block(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        audio_module.aubio, "notefinder", _FakeNoteFinder, raising=False
+    )
+    source = _source(monkeypatch)
+    first = source.held_notes()
+    assert source.held_notes() is first  # one reading per block
+    source._invalidate_caches()  # the next block
+    assert source.held_notes() is not first
+    assert isinstance(source._note_finder, _FakeNoteFinder)
+    assert len(source._note_finder.spectra) == 2
+
+
+def test_the_note_finder_is_fed_between_reads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        audio_module.aubio, "notefinder", _FakeNoteFinder, raising=False
+    )
+    source = _source(monkeypatch)
+    source.held_notes()
+    for _ in range(3):  # blocks no effect reads, within the read window
+        source._invalidate_caches()
+        source._held_notes_tick()
+    assert isinstance(source._note_finder, _FakeNoteFinder)
+    assert len(source._note_finder.spectra) == 4
+
+
 # ---- the effect --------------------------------------------------------------
 
 
-def _effect(n: int = 60) -> SimpleNamespace:
+def _effect(
+    n: int = 60, fps: float = USUAL_FRAME_RATE, config: dict[str, float] | None = None
+) -> SimpleNamespace:
+    """A Color Chord drawing at fps, with Effect's own still_there."""
     effect = SimpleNamespace(
-        pixel_count=n, pixels=np.zeros((n, 3)), config=ColorChord.Config(smoothing=0.0)
+        pixel_count=n,
+        pixels=np.zeros((n, 3)),
+        config=ColorChord.Config.model_validate({"smoothing": 0.0, **(config or {})}),
+        steps_passed=USUAL_FRAME_RATE / fps,
     )
+    effect.still_there = partial(Effect.still_there, cast(Effect, effect))
     ColorChord.on_activate(cast(ColorChord, effect), n)
     return effect
 
@@ -163,3 +202,34 @@ def test_a_fading_chord_lights_less_of_the_strip_and_silence_none() -> None:
     soft = (_draw(effect, _notes((0.15, 0.15))).max(-1) > 20).sum()
     assert soft < loud
     assert not (_draw(effect, None).max(-1) > 20).any()
+
+
+def test_smoothing_keeps_some_of_the_last_frame() -> None:
+    sharp, smooth = _effect(), _effect(config={"smoothing": 0.8})
+    for effect in (sharp, smooth):
+        _draw(effect, _notes((0.6, 0.6)))
+    assert _draw(sharp, None).max() == 0
+    assert _draw(smooth, None).max() > 20
+
+
+def _after_a_loud_note(seconds: float, fps: float, **config: float) -> float:
+    """How bright a softer note is, seconds after a loud one."""
+    effect = _effect(fps=fps, config=config)
+    _draw(effect, _notes((0.6, 0.6)))
+    px = effect.pixels
+    for _ in range(round(seconds * fps)):
+        px = _draw(effect, _notes((0.3, 0.3)))
+    return float(px.max())
+
+
+def test_level_decay_s_sets_how_soon_a_softer_note_is_bright_again() -> None:
+    soon = _after_a_loud_note(1.0, USUAL_FRAME_RATE, level_decay_s=0.5)
+    late = _after_a_loud_note(1.0, USUAL_FRAME_RATE, level_decay_s=10.0)
+    assert soon > late + 20
+
+
+@pytest.mark.parametrize("smoothing", [0.0, 0.5])
+def test_the_levels_fall_as_fast_at_60_and_120_fps(smoothing: float) -> None:
+    at_60 = _after_a_loud_note(2.0, 60.0, smoothing=smoothing)
+    at_120 = _after_a_loud_note(2.0, 120.0, smoothing=smoothing)
+    assert at_60 == pytest.approx(at_120, rel=0.02)
