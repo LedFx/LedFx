@@ -38,8 +38,6 @@ class TestImageCacheGradientIntegration:
             url=url,
             data=image_data,
             content_type="image/png",
-            etag=None,
-            last_modified=None,
         )
 
         # Retrieve cached path
@@ -80,8 +78,6 @@ class TestImageCacheGradientIntegration:
             url=url,
             data=image_data,
             content_type="image/png",
-            etag=None,
-            last_modified=None,
         )
 
         # Image should still be cached
@@ -118,8 +114,6 @@ class TestImageCacheGradientIntegration:
             url=url,
             data=image_data,
             content_type="image/png",
-            etag=None,
-            last_modified=None,
         )
 
         cache_path = cache.get(url)
@@ -162,8 +156,6 @@ class TestImageCacheGradientIntegration:
             url=url,
             data=image_data,
             content_type="image/png",
-            etag=None,
-            last_modified=None,
             params=thumbnail_params,
         )
 

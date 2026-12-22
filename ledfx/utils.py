@@ -32,7 +32,7 @@ from platform import (
 )
 
 # from asyncio import coroutines, ensure_future
-from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar
+from typing import TYPE_CHECKING, ClassVar, Generic, NamedTuple, TypeVar
 
 import aiohttp
 import numpy as np
@@ -1143,10 +1143,11 @@ def image_from_url(
     cached. With force_refresh it is always a download. The timeout is for the
     whole of it, however slowly the server sends.
 
-    Every picture from the web comes through here, for the checks of its
-    address, size and content. The log says why one is refused. Raises Invalid
-    for an address or a file that LedFx doesn't take, and NotReady when the
-    server doesn't give it.
+    Every picture from the web goes through download_picture, for the checks of
+    its address, size and content, and all but the covers of now playing come
+    through here. The log says why one is refused. Raises Invalid for an address
+    or a file that LedFx doesn't take, and NotReady when the server doesn't give
+    it.
     """
     if _image_cache and not force_refresh:
         cached = _cached_image(_image_cache, url)
@@ -1168,9 +1169,20 @@ def download_into_cache(url: str, *, timeout: float) -> ImageFile.ImageFile:
     return image
 
 
-def _download(url: str, timeout: float) -> tuple[ImageFile.ImageFile, bool]:
-    """The picture at an http(s) URL, downloaded and checked, and whether the
-    cache stored it."""
+class DownloadedPicture(NamedTuple):
+    """A picture from the web, and what its server said of it."""
+
+    image: ImageFile.ImageFile
+    data: bytes  # as they were sent
+    content_type: str
+
+
+def download_picture(
+    url: str, *, timeout: float, allow_private: bool = False
+) -> DownloadedPicture:
+    """The whole picture at an http(s) URL, downloaded and checked. It is not
+    cached. allow_private also takes an address on the user's own network. Raises as
+    image_from_url() does."""
     shown = url_for_log(url)
     if not is_allowed_image_extension(url):
         _LOGGER.warning("URL has invalid image extension: %s", shown)
@@ -1178,7 +1190,7 @@ def _download(url: str, timeout: float) -> tuple[ImageFile.ImageFile, bool]:
 
     # SSRF protection. The reason can tell what a name resolves to, so it goes
     # to the log alone.
-    is_safe, reason = validate_url_safety(url)
+    is_safe, reason = validate_url_safety(url, allow_private=allow_private)
     if not is_safe:
         _LOGGER.warning("URL blocked for security: %s - %s", shown, reason)
         raise Invalid(f"LedFx doesn't download from this address: {shown}")
@@ -1187,7 +1199,9 @@ def _download(url: str, timeout: float) -> tuple[ImageFile.ImageFile, bool]:
         f"The picture is larger than {MAX_IMAGE_SIZE_BYTES // 1024**2} MB: {shown}"
     )
     try:
-        with safe_urlopen_within(timeout, build_browser_request(url)) as response:
+        with safe_urlopen_within(
+            timeout, build_browser_request(url), allow_private=allow_private
+        ) as response:
             content_length = response.headers.get("Content-Length")
             if content_length and int(content_length) > MAX_IMAGE_SIZE_BYTES:
                 _LOGGER.warning(
@@ -1225,15 +1239,37 @@ def _download(url: str, timeout: float) -> tuple[ImageFile.ImageFile, bool]:
     if not validate_pil_image(image):
         _LOGGER.warning("Invalid PIL format or dimensions: %s", shown)
         raise Invalid(f"LedFx doesn't take this picture's format or size: {shown}")
+    if not content_length:
+        # Such a server can break off unnoticed: only decoding shows that a part is
+        # missing. After the check above, which limits how much there is to decode.
+        try:
+            _decode_every_frame(data)
+        except Exception as e:
+            _LOGGER.warning("Failed to decode image: %s : %s", shown, error_for_log(e))
+            raise Invalid(f"This is not a picture that LedFx can read: {shown}") from e
 
+    content_type = headers.get("Content-Type", "image/jpeg")
+    return DownloadedPicture(image, data, content_type.split(";")[0].strip().lower())
+
+
+def _decode_every_frame(data: bytes) -> None:
+    """Raises what Pillow raises when a part of the picture is missing or broken.
+    Opens it anew, as decoding a picture takes its bytes from it, which effects
+    read (ImageAsset)."""
+    with Image.open(io.BytesIO(data)) as image:
+        for frame_index in range(getattr(image, "n_frames", 1)):
+            image.seek(frame_index)
+            image.load()
+
+
+def _download(url: str, timeout: float) -> tuple[ImageFile.ImageFile, bool]:
+    """The picture at an http(s) URL, downloaded and checked, and whether the
+    cache stored it."""
+    picture = download_picture(url, timeout=timeout)
     stored = _image_cache is not None and _image_cache.put(
-        url,
-        data,
-        headers.get("Content-Type", "image/jpeg").split(";")[0].strip().lower(),
-        headers.get("ETag"),
-        headers.get("Last-Modified"),
+        url, picture.data, picture.content_type
     )
-    return _with_frame_count(image), stored
+    return _with_frame_count(picture.image), stored
 
 
 def _cached_image(cache: ImageCache, url: str) -> ImageFile.ImageFile | None:

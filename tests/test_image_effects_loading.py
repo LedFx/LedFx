@@ -3,6 +3,7 @@ thread or the loop, and draw nothing (or their previous image) until it
 arrives (#2185). What they then draw keeps to the matrix, whatever the audio
 did and however the matrix changed."""
 
+import io
 import os
 import sys
 import threading
@@ -23,7 +24,9 @@ from ledfx.effects.imagespin import Imagespin
 from ledfx.effects.keybeat2d import Keybeat2d
 from ledfx.effects.utils import image_asset
 from ledfx.effects.utils.image_asset import FrameRecipe, LoadedImage, load_image
+from ledfx.utils import init_image_cache
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
+from tests.test_utilities.fake_web import fake_web
 from tests.test_utilities.loop_in_thread import (
     LoopInThread,
     loop_running_in_another_thread,
@@ -794,6 +797,29 @@ def test_keybeat2d_keeps_the_shape_of_a_gif_it_fits(rendering: Rendering) -> Non
     rendering.frame_once_it_shows(effect, RED)
 
     assert effect.frames[0].size == (4, 4)
+
+
+@pytest.mark.parametrize("states_its_length", [True, False])
+@pytest.mark.parametrize("picture_format", ["PNG", "JPEG", "GIF"])
+def test_a_picture_from_the_web_loads_when_it_is_not_cached_yet(
+    config_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    picture_format: str,
+    states_its_length: bool,
+) -> None:
+    encoded = io.BytesIO()
+    Image.new("RGB", (8, 8), RED).save(encoded, picture_format)
+    url = "https://images.example.com/picture"
+    web = fake_web(monkeypatch, {url: encoded.getvalue()})
+    if not states_its_length:
+        web.stated_lengths[url] = None
+    init_image_cache(str(config_dir))
+
+    loaded = load_image(url, "unused-fallback.gif", str(config_dir))
+
+    assert not loaded.is_fallback
+    assert loaded.encoded == encoded.getvalue()
+    assert loaded.image.size == (8, 8)
 
 
 def test_image_keeps_four_times_the_detail_of_the_matrix(

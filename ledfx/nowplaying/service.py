@@ -60,16 +60,8 @@ from ledfx.nowplaying.normalise import (
     normalise_title,
 )
 from ledfx.utilities.gradient_extraction import extract_gradient_metadata
-from ledfx.utilities.security_utils import (
-    MAX_IMAGE_SIZE_BYTES,
-    build_browser_request,
-    error_for_log,
-    is_allowed_image_extension,
-    safe_urlopen_within,
-    url_for_log,
-    validate_pil_image,
-    validate_url_safety,
-)
+from ledfx.utilities.security_utils import url_for_log
+from ledfx.utils import download_picture
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1063,67 +1055,17 @@ class NowPlayingService:
         return f"{NOW_PLAYING_FOLDER}/{NOW_PLAYING_COVER}{extension}"
 
     def _download_image(self, url: str) -> tuple[bytes, str] | tuple[None, None]:
-        """Download an image from *url* with security validation.
-
-        Returns:
-            Tuple of (data_bytes, content_type) or (None, None) on failure.
-        """
-        if not is_allowed_image_extension(url):
-            _LOGGER.warning("URL has invalid image extension: %s", url_for_log(url))
-            return None, None
-
-        is_safe, error_msg = validate_url_safety(url, allow_private=True)
-        if not is_safe:
-            _LOGGER.warning(
-                "URL blocked for security: %s - %s",
-                url_for_log(url),
-                error_msg,
-            )
-            return None, None
-
+        """A cover's bytes and content type, or (None, None) when it can't be
+        downloaded whole. A music server is often on the user's own network, so
+        an address there is taken too. The log says what went wrong."""
         try:
-            req = build_browser_request(url)
-            with safe_urlopen_within(
-                ARTWORK_DOWNLOAD_SECONDS, req, allow_private=True
-            ) as resp:
-                content_length = resp.headers.get("Content-Length")
-                if content_length and int(content_length) > MAX_IMAGE_SIZE_BYTES:
-                    _LOGGER.warning("Artwork too large: %s bytes", content_length)
-                    return None, None
-
-                data = resp.read(MAX_IMAGE_SIZE_BYTES + 1)
-                content_type = resp.headers.get("Content-Type", "image/jpeg")
-
-            if len(data) > MAX_IMAGE_SIZE_BYTES:
-                _LOGGER.warning("Artwork exceeded size limit during download")
-                return None, None
-
-            content_type = content_type.split(";")[0].strip().lower()
-
-            # Validate the downloaded image
-            try:
-                img = Image.open(io.BytesIO(data))
-                if not validate_pil_image(img):
-                    _LOGGER.warning(
-                        "Downloaded image failed validation: %s",
-                        url_for_log(url),
-                    )
-                    return None, None
-            except Exception:  # noqa: BLE001
-                _LOGGER.warning(
-                    "Downloaded data is not a valid image: %s",
-                    url_for_log(url),
-                )
-                return None, None
-
-            return data, content_type
-        except Exception as exc:  # noqa: BLE001
-            _LOGGER.warning(
-                "Failed to download artwork from %s: %s",
-                url_for_log(url),
-                error_for_log(exc),
+            picture = download_picture(
+                url, timeout=ARTWORK_DOWNLOAD_SECONDS, allow_private=True
             )
+        except LedFxError as error:
+            _LOGGER.warning("No cover: %s", error.detail)
             return None, None
+        return picture.data, picture.content_type
 
     def _update_current_gradient(self) -> None:
         """Resolve ``current_gradient`` from artwork gradients and the
