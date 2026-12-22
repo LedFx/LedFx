@@ -23,9 +23,18 @@ from pydantic import (
 )
 from typing_extensions import TypeAliasType, TypedDict
 
+import ledfx.sendspin
 from ledfx.api.v2.models.config import CHANGEABLE
 from ledfx.api.v2.models.jobs import discoverable_types
 from ledfx.api.v2.models.plugins import PluginKind, plugin_variant
+from ledfx.api.v2.models.sendspin_servers import (
+    SendspinServerCreate,
+    SendspinServerUpdate,
+)
+from ledfx.api.v2.models.snapcast_servers import (
+    SnapcastServerCreate,
+    SnapcastServerUpdate,
+)
 from ledfx.configuration.fields import secret_fields
 from ledfx.configuration.models import RESTART_FIELDS
 from ledfx.configuration.plugin import PluginConfig
@@ -43,7 +52,7 @@ from ledfx.utils import BaseRegistry, RegistryObject
 
 _LOGGER = logging.getLogger(__name__)
 
-SchemaKind = Literal[PluginKind, "config"]
+SchemaKind = Literal[PluginKind, "audio_server", "config"]
 
 # An effect stores in "advanced" whether the UI showed its advanced settings.
 _UI_STATE_KEYS = ("advanced",)
@@ -76,6 +85,9 @@ SchemaNode = TypedDict(
         "examples": list[Json],
         "minimum": int | float,
         "maximum": int | float,
+        "minLength": int,
+        "maxLength": int,
+        "pattern": str,
         "minItems": int,
         "readOnly": bool,
         "writeOnly": Annotated[
@@ -182,6 +194,11 @@ _SecretSettings = Annotated[
 ]
 
 
+_AdvancedSettings = Annotated[
+    list[str], Field(description="Settings to show only on request.")
+]
+
+
 class EffectSchema(_SettingsSchema):
     kind: Literal["effect"]
     type: str
@@ -270,6 +287,25 @@ class IntegrationSchema(_SettingsSchema):
         )
 
 
+class AudioServerSchema(_SettingsSchema):
+    """What it takes to add a server that LedFx can take its audio from."""
+
+    kind: Literal["audio_server"]
+    type: Literal["sendspin", "snapcast"]
+    name: str
+    summary: str = Field(description="What people get from it, in one sentence")
+    advanced: _AdvancedSettings
+    changeable: list[str] = Field(
+        description="Settings that PATCH takes. The others stay as they were when "
+        "the server was added."
+    )
+    secret_parts: list[str] = Field(
+        description="Settings with an address that may have a secret in it. v2 "
+        "answers leave out a login, a query and a fragment, and name in secrets_set "
+        "the settings that have one. Sent back as shown, they keep it."
+    )
+
+
 class ConfigSchema(_SettingsSchema):
     kind: Literal["config"]
     type: ConfigSection
@@ -295,9 +331,40 @@ class ConfigSchema(_SettingsSchema):
 
 
 SettingsSchema = Annotated[
-    EffectSchema | DeviceSchema | IntegrationSchema | ConfigSchema,
+    EffectSchema | DeviceSchema | IntegrationSchema | AudioServerSchema | ConfigSchema,
     Field(discriminator="kind"),
 ]
+
+
+def _audio_server_schemas() -> list[SettingsSchema]:
+    """One for each type of server that this LedFx can use."""
+    schemas: list[SettingsSchema] = []
+    if ledfx.sendspin.SENDSPIN_AVAILABLE:
+        schemas.append(
+            AudioServerSchema(
+                kind="audio_server",
+                type="sendspin",
+                name="Sendspin",
+                summary="Plays what Music Assistant or another Sendspin server plays.",
+                advanced=["client_name"],
+                changeable=list(SendspinServerUpdate.model_fields),
+                secret_parts=["server_url"],
+                schema=_schema_of(SendspinServerCreate),
+            )
+        )
+    schemas.append(
+        AudioServerSchema(
+            kind="audio_server",
+            type="snapcast",
+            name="Snapcast",
+            summary="Plays what a Snapserver plays in several rooms at once.",
+            advanced=["port", "client_name"],
+            changeable=list(SnapcastServerUpdate.model_fields),
+            secret_parts=[],
+            schema=_schema_of(SnapcastServerCreate),
+        )
+    )
+    return schemas
 
 
 @cache  # so that each type is told once, not at every request
@@ -341,6 +408,8 @@ def schemas_of(kind: SchemaKind) -> list[SettingsSchema]:
             return _plugin_schemas(Device, DeviceSchema.of)
         case "integration":
             return _plugin_schemas(Integration, IntegrationSchema.of)
+        case "audio_server":
+            return _audio_server_schemas()
         case "config":
             return [ConfigSchema.of(s, m) for s, m in CONFIG_SECTIONS.items()]
 
@@ -350,6 +419,7 @@ def all_schemas() -> list[SettingsSchema]:
         *schemas_of("effect"),
         *schemas_of("device"),
         *schemas_of("integration"),
+        *schemas_of("audio_server"),
         *schemas_of("config"),
     ]
 
