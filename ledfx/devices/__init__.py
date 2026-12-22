@@ -1650,7 +1650,7 @@ class DeviceManager(RegistryLoader[Device]):
         if device is not None:
             return device
         if self._ledfx.config_store.device_entry(device_id) is not None:
-            raise Conflict(f"Device {device_id} could not be loaded")
+            raise Conflict("The device could not be loaded")
         raise NotFound("Device", device_id)
 
     def not_loaded(self) -> list[DeviceEntry]:
@@ -2067,7 +2067,10 @@ class DeviceManager(RegistryLoader[Device]):
         address, and NotReady when its host does not resolve. Loop only."""
         host = getattr(device.config, "ip_address", None)
         if not host:
-            raise Conflict(f"Device {device.id} has no IP address")
+            raise Conflict(
+                f'"{device.name}" has no IP address',
+                with_ids=f"Device {device.id} has no IP address",
+            )
         try:
             address = await self._context.look_up(host)
         except OutputNotReady as err:

@@ -65,6 +65,16 @@ def test_error_status_problem_and_detail(
     assert error.loc == ()
 
 
+async def test_people_read_names_and_v1_keeps_its_text_with_the_ids() -> None:
+    error = Conflict('"Shelf" is not active', with_ids="Virtual vrt_1 is not active")
+    assert error.detail == '"Shelf" is not active'
+    _status, body = await _v1_call(error)
+    assert body == {
+        "status": "failed",
+        "payload": {"type": "error", "reason": "Virtual vrt_1 is not active"},
+    }
+
+
 def test_error_keeps_its_location() -> None:
     error = Invalid("must be positive", loc=("config", "pixel_count"))
     assert error.loc == ("config", "pixel_count")
@@ -85,6 +95,7 @@ def _pickled(error: LedFxError) -> LedFxError:
         NameInUse("preset", "calm", "Calm", loc=NAME_IN_BODY),
         AddressInUse("Both use 192.0.2.7", "device", "strip"),
         InUse("Taken", "venue", "stage", loc=NAME_IN_BODY),
+        Conflict('"Shelf" is not active', with_ids="Virtual vrt_1 is not active"),
     ],
 )
 @pytest.mark.parametrize("clone", [copy.copy, _pickled])

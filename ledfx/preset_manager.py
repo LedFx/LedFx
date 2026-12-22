@@ -283,7 +283,7 @@ class PresetManager:
         alone it does so even if a user preset has the same id, which v1 can
         save; v1's own routes name the user presets, and change that one."""
         if self.resolve(effect_type, preset_id, "ledfx_presets") is not None:
-            raise Conflict(f"Preset '{preset_id}' is built-in and can't be changed")
+            raise Conflict("The preset is built-in and can't be changed")
 
     def update(
         self,

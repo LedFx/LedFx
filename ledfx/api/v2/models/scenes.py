@@ -204,7 +204,7 @@ def _check_preset(
         preset, ledfx.presets.every_setting(effect.type, effect.config)
     ):
         raise Invalid(
-            f"These are not the settings of preset '{ref.preset_id}': "
+            f'These are not the settings of the preset "{preset.name}": '
             "send preset null to use these settings",
             loc=(*at, "effect"),
         )
@@ -223,9 +223,7 @@ def stored_entries(
         at = ("body", "virtuals", index)
         virtual_id = entry.virtual_id
         if virtual_id in stored:
-            raise Invalid(
-                f"'{virtual_id}' has an entry already", loc=(*at, "virtual_id")
-            )
+            raise Invalid("This virtual has an entry already", loc=(*at, "virtual_id"))
         kept = current.get(virtual_id)
         if kept is not None and _is_as_shown(
             entry, _shown_entry(virtual_id, kept, ledfx)

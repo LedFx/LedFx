@@ -9,14 +9,24 @@ if TYPE_CHECKING:
 
 
 class LedFxError(Exception):
-    """Base domain error: an HTTP status, a Problem type suffix and a title."""
+    """Base domain error: an HTTP status, a Problem type suffix and a title.
+
+    detail is for people, and what v2 answers: it calls a thing by its name.
+    str() is what v1 answers and the log shows. with_ids is that text, where
+    it is another one than detail: it calls things by their ids."""
 
     status: ClassVar[int] = 500
     problem: ClassVar[str] = "internal"
     title: ClassVar[str] = "Internal error"
 
-    def __init__(self, detail: str, *, loc: tuple[str | int, ...] = ()) -> None:
-        super().__init__(detail)
+    def __init__(
+        self,
+        detail: str,
+        *,
+        loc: tuple[str | int, ...] = (),
+        with_ids: str | None = None,
+    ) -> None:
+        super().__init__(detail if with_ids is None else with_ids)
         self.detail = detail
         self.loc = loc
 

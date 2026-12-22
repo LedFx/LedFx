@@ -481,7 +481,7 @@ async def test_one_that_did_not_load_can_not_be_changed(
 ) -> None:
     resp = await v2_client.patch(f"{URL}/old", json=body)
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == "Integration old could not be loaded"
+    assert problem["detail"] == "The integration could not be loaded"
 
 
 @pytest.mark.parametrize(

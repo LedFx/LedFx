@@ -265,7 +265,7 @@ def shown_effect(virtual: "VirtualObject") -> BaseModel:
     none."""
     state = current_effect(virtual)
     if state is None:
-        raise Conflict(f"Virtual {virtual.id} has no active effect")
+        raise Conflict(f'"{virtual.name}" has no active effect')
     return state
 
 

@@ -131,7 +131,7 @@ def test_add_virtual_exclusive_membership(mgr: VenueManager, ledfx: MagicMock) -
     _add_virtual(ledfx, "v1")
 
     mgr.add_virtual(venue_a_id, VirtualIdStr("v1"))
-    with pytest.raises(InUse, match="'v1' is already in the venue 'A'") as caught:
+    with pytest.raises(InUse, match='is already in the venue "A"') as caught:
         mgr.add_virtual(venue_b_id, VirtualIdStr("v1"))
     assert (caught.value.kind, caught.value.holder_id) == ("venue", venue_a_id)
 

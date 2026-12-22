@@ -122,9 +122,21 @@ MAX_ONESHOTS_PER_VIRTUAL = 64
 class EffectRejected(Conflict):
     """The virtual cannot run an effect (no segments, a device error)."""
 
-    def __init__(self, effect: Effect, detail: str) -> None:
-        super().__init__(detail)
+    def __init__(self, effect: Effect, virtual: "Virtual", err: Exception) -> None:
+        super().__init__(_without_id(virtual, err), with_ids=str(err))
         self.effect = effect
+
+
+def _without_id(virtual: "Virtual", err: Exception) -> str:
+    """What virtual raised, without the id that such a text starts with."""
+    return str(err).removeprefix(f"Virtual {virtual.id}: ")
+
+
+def _runs_nothing(virtual: "Virtual") -> Conflict:
+    return Conflict(
+        f'"{virtual.name}" has no active effect',
+        with_ids=f"Virtual {virtual.id} has no active effect",
+    )
 
 
 def _flash(params: OneshotParams) -> Flash:
@@ -3072,10 +3084,12 @@ class VirtualManager:
                     virtual_to_shrink.shrink()
                 except ValueError as err:
                     self._put_segments_back(shrunk)
+                    virtual = virtual_to_shrink.virtual
+                    refused = f"refused its remaining segments: {err}"
                     raise Conflict(
-                        f"Device {device_id} cannot be removed: virtual "
-                        f"{virtual_to_shrink.virtual.id} refused its remaining "
-                        f"segments: {err}"
+                        f'The device cannot be removed: "{virtual.name}" {refused}',
+                        with_ids=f"Device {device_id} cannot be removed: virtual "
+                        f"{virtual.id} {refused}",
                     ) from err
                 except Exception:
                     self._put_segments_back(shrunk)
@@ -3439,7 +3453,7 @@ class VirtualManager:
         except (ValueError, RuntimeError) as err:  # the virtual cannot run
             if effect is not None:
                 self._discard_refused(virtual, effect)
-            raise Conflict(str(err)) from err
+            raise Conflict(_without_id(virtual, err), with_ids=str(err)) from err
         if effect is not None:
             virtual.update_effect_config(effect)
         entry = virtual.entry
@@ -3494,7 +3508,10 @@ class VirtualManager:
         if config is not None:
             self._check_effect_config(type_id, config)
         if fallback is not None and virtual.streaming:
-            raise Conflict(f"Virtual {virtual_id} is being streamed to")
+            raise Conflict(
+                f'"{virtual.name}" is being streamed to',
+                with_ids=f"Virtual {virtual_id} is being streamed to",
+            )
         if config is None:
             config = self._stored_config(virtual, type_id)
         effect = self._create_effect(type_id, config)
@@ -3539,7 +3556,7 @@ class VirtualManager:
                     self.check_and_deactivate_devices()
         except (ValueError, RuntimeError) as err:
             self._discard_refused(virtual, effect)
-            raise EffectRejected(effect, str(err)) from err
+            raise EffectRejected(effect, virtual, err) from err
         effect.runs_unstored = previous.runs_unstored
         return effect
 
@@ -3831,7 +3848,7 @@ class VirtualManager:
                 )
         except (ValueError, RuntimeError) as err:
             self._discard_refused(virtual, effect)
-            raise EffectRejected(effect, str(err)) from err
+            raise EffectRejected(effect, virtual, err) from err
         if fallback is not None:
             self._temporary_effects.start(
                 virtual,
@@ -3900,9 +3917,9 @@ class VirtualManager:
         of_type when one of another type runs."""
         effect = virtual.active_effect
         if not effect or isinstance(effect, DummyEffect):
-            raise Conflict(f"Virtual {virtual.id} has no active effect")
+            raise _runs_nothing(virtual)
         if of_type is not None and effect.type != of_type:
-            raise Conflict(f"Virtual {virtual.id} runs {effect.type}, not {of_type}")
+            raise Conflict(f'"{virtual.name}" runs {effect.type}, not {of_type}')
         return effect
 
     # ---- bulk actions and tools --------------------------------------------
@@ -4048,10 +4065,14 @@ class VirtualManager:
             return
         virtual = self.get_or_raise(virtual_id)
         if not virtual.active:
-            raise Conflict(f"Virtual {virtual_id} is not active")
-        if virtual.add_oneshot(_flash(params)) is False:
             raise Conflict(
-                f"Virtual {virtual_id} already runs {MAX_ONESHOTS_PER_VIRTUAL} flashes"
+                f'"{virtual.name}" is not active',
+                with_ids=f"Virtual {virtual_id} is not active",
+            )
+        if virtual.add_oneshot(_flash(params)) is False:
+            runs = f"already runs {MAX_ONESHOTS_PER_VIRTUAL} flashes"
+            raise Conflict(
+                f'"{virtual.name}" {runs}', with_ids=f"Virtual {virtual_id} {runs}"
             )
 
     def clear_oneshots(self, virtual_id: VirtualIdStr | None) -> bool:
@@ -4120,10 +4141,11 @@ class VirtualManager:
         once."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
-        source = self.get_or_raise(virtual_id).active_effect
+        virtual = self.get_or_raise(virtual_id)
+        source = virtual.active_effect
         self.ensure_known(targets)
         if source is None or isinstance(source, DummyEffect):
-            raise Conflict(f"Virtual {virtual_id} has no active effect")
+            raise _runs_nothing(virtual)
         not_set: dict[str, str] = {}
         target_ids = list(dict.fromkeys(targets))  # a repeated target once
         for target_id in target_ids:

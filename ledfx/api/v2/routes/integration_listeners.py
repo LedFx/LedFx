@@ -173,7 +173,7 @@ async def create_listener(
         ):
             listener_id = event_id_of(event.event_type, event.event_filter)
             raise InUse(
-                f"Listener {listener_id} already listens to this event",
+                "Another listener already listens to this event",
                 "listener",
                 listener_id,
             )
