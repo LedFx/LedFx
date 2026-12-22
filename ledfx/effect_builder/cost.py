@@ -35,6 +35,8 @@ _NODE_TIMES: Mapping[str, _Time] = {
     "noise": _Time(110, 25),
     "spectrum": _Time(80, 20),
     "shape": _Time(60, 35),
+    # Of a line whose letters are drawn: that is once, for a new text or size.
+    "text": _Time(150, 20),
     "layer": _Time(12, 25),
 }
 

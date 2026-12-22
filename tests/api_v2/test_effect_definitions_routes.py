@@ -420,3 +420,24 @@ async def test_the_documents_have_the_nodes(v2_client: Client, half: str) -> Non
         "FollowsSound",
         "ByFormula",
     ]
+
+
+async def test_a_text_that_differs_from_light_to_light(v2_client: Client) -> None:
+    definition: Json = {
+        "version": 1,
+        "nodes": [{"id": "a", "type": "text", "params": {"text": "Hello"}}],
+        "output": "a",
+        "dials": [{"id": "text", "node": "a", "param": "text"}],
+    }
+    saved = await _save(v2_client, "Sign", definition)
+    effect: Json = {"type": saved["id"], "config": {"text": "Good night"}}
+    resp = await v2_client.put(f"{BIRD}/effect", json=effect)
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["config"]["text"] == "Good night"
+
+    effect["config"] = {"text": "Good\nnight"}
+    resp = await v2_client.put(f"{BIRD}/effect", json=effect)
+    assert resp.status == 422
+    [error] = (await resp.json())["errors"]
+    assert error["loc"] == ["body", "config", "text"]
+    assert "one line" in error["msg"]

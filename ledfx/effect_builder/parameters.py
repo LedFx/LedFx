@@ -6,6 +6,7 @@ palette entry. Each type here checks what was sent and says what is wrong where
 it is wrong; in a formula, at the character.
 """
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -225,6 +226,26 @@ Gradient = Annotated[
     Field(min_length=1, max_length=4096),
     AfterValidator(PaletteSetting(IdKind.GRADIENT, "gradients", validate_gradient)),
     JsonExtra({"format": "gradient"}),
+]
+
+
+# Letters stand side by side, so what breaks a line or moves on has no place.
+_NOT_IN_A_LINE = r"\x00-\x1f\x7f-\x9f\u2028\u2029"
+
+
+def _one_line(text: str) -> str:
+    if re.search(f"[{_NOT_IN_A_LINE}]", text):
+        raise PydanticCustomError(
+            "one_line", "The text has to be one line, without tabs"
+        )
+    return text
+
+
+TextLine = Annotated[
+    str,
+    Field(min_length=1, max_length=200),
+    AfterValidator(_one_line),
+    JsonExtra({"pattern": f"^[^{_NOT_IN_A_LINE}]*$"}),
 ]
 
 

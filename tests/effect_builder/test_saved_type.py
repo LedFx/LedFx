@@ -124,6 +124,17 @@ def test_choices_switches_whole_numbers_and_colours() -> None:
     assert "gradient" in palette_settings(saved_type.config_model())
 
 
+def test_a_text_and_its_font() -> None:
+    dials: list[Json] = [{"param": "text"}, {"param": "font"}]
+    model = (saved_type := _type(_document("text", {}, *dials))).config_model()
+    assert _schema(saved_type, "text")["maxLength"] == 200
+    assert "Stop" in _schema(saved_type, "font")["enum"]  # type: ignore[operator]
+    runtime = {"runtime": 1}
+    assert model.model_validate({"text": "Hello"}, context=runtime)
+    with pytest.raises(ValidationError, match="one line"):
+        model.model_validate({"text": "Hel\nlo"}, context=runtime)
+
+
 def test_the_common_settings_are_there_too() -> None:
     model = _type(_document("solid", {})).config_model()
     assert model.model_fields.keys() == Effect.Config.model_fields.keys()

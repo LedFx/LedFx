@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 import numpy as np
+from numpy.typing import NDArray
 from pyfastnoiselite import pyfastnoiselite
 
 from ledfx.effect_builder.formula import Numbers
@@ -24,6 +25,7 @@ from ledfx.effect_builder.frame import (
     per_channel,
     share_left,
 )
+from ledfx.effect_builder.letters import TALLEST, Letters, draw_letters
 from ledfx.effect_builder.node_types import (
     BarsParams,
     BlendMode,
@@ -36,6 +38,7 @@ from ledfx.effect_builder.node_types import (
     SolidParams,
     SparksParams,
     SpectrumParams,
+    TextParams,
     WavesParams,
 )
 
@@ -404,6 +407,110 @@ def _distance(across: Floats, down: Floats) -> Floats:
     return np.sqrt(across * across + down * down)
 
 
+# A strip shows a text as it would look on a matrix this many times as wide as
+# high, each column of it as one pixel.
+_STRIP_IS_WIDER = 8
+
+
+@dataclass
+class TextDrawer(Drawer):
+    # How far the text has moved in the direction it is read in, in widths of the
+    # light.
+    moved: float = 0.0
+    letters: Letters | None = None
+    # What letters are of: the text, the font and the height.
+    _letters_of: tuple[str, str, int] | None = None
+
+    def draw(
+        self, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        assert isinstance(params, TextParams)
+        grid = moment.grid
+        rows = max(1, grid.columns // _STRIP_IS_WIDER) if grid.is_strip else grid.rows
+        height = max(1, round(params.size * rows))
+        letters = self._drawn_letters(params, min(height, TALLEST))
+        width = letters.covers.shape[1]
+        if not width:
+            return DARK
+        enlarged = height / letters.covers.shape[0]
+        columns = self._columns(params, moment, letters, enlarged)
+        color = look_up(
+            moment.colors(params.gradient),
+            np.clip(columns / np.float32(width), np.float32(0), _ONE),
+        )
+        if grid.is_strip:
+            covers = _between(letters.on_a_strip, columns, axis=1)
+        else:
+            covers = _between(letters.covers, columns, axis=1)
+            top = moment.number(params.y) * rows - height / 2
+            if isinstance(params.y, float):
+                top = round(top)
+            places = _places(rows, top) / np.float32(enlarged)
+            covers = _between(covers, places, axis=0)
+        # Two parts of a full 1 can add up to a little more.
+        covers = np.minimum(covers, _ONE)
+        return _painted(params, moment, color[np.newaxis], covers)
+
+    def _drawn_letters(self, params: TextParams, height: int) -> Letters:
+        letters_of = (params.text, params.font, height)
+        if self.letters is None or self._letters_of != letters_of:
+            self.letters = draw_letters(params.text, params.font, height)
+            self._letters_of = letters_of
+        return self.letters
+
+    def _columns(
+        self, params: TextParams, moment: Moment, letters: Letters, enlarged: float
+    ) -> Floats:
+        """For each column of the light, its place along the letters, in their own
+        pixels. Below 0 and beyond their width there is nothing."""
+        across = moment.grid.columns
+        width = letters.covers.shape[1] * enlarged
+        # Only a plain 0. A speed that follows the sound and comes to 0 stops the
+        # text where it is: to its standing place it would jump.
+        if params.speed == 0:
+            left = moment.number(params.x) * across - width / 2
+            # A text that nothing moves is sharp only on whole pixels.
+            if isinstance(params.x, float):
+                left = round(left)
+            return _places(across, left) / np.float32(enlarged)
+        # Room for the first and the last column to fade in, also with no gap.
+        period = width + max(enlarged, moment.number(params.gap) * across)
+        self.moved += moment.number(params.speed) * moment.passed
+        self.moved %= period / across
+        moved = self.moved * across
+        left = across - width + moved if letters.from_the_right else -moved
+        # From half a pixel of the letters before the text, where that begins.
+        places = _places(across, left - enlarged / 2) % np.float32(period)
+        return places / np.float32(enlarged) - _HALF
+
+
+def _places(count: int, start: float) -> Floats:
+    """The middles of count pixels, counted from start."""
+    return np.arange(count, dtype=np.float32) + np.float32(0.5 - start)
+
+
+def _between(image: NDArray[np.uint8] | Floats, places: Floats, axis: int) -> Floats:
+    """The rows (axis 0) or columns (axis 1) of image at places, straight between
+    the two next to each. Outside image there is no light. Bytes become 0 to 1."""
+    count = image.shape[axis]
+    places = np.clip(places + _HALF, np.float32(0), np.float32(count + 1))
+    before = np.floor(places)
+    index = before.astype(np.intp)
+    share = places - before
+    # How much of the one before and the one after: none of one that isn't there.
+    parts = (
+        (index - 1, (_ONE - share) * ((index > 0) & (index <= count))),
+        (index, share * (index < count)),
+    )
+    unit = np.float32(1 / 255 if image.dtype == np.uint8 else 1)
+    first, second = (
+        np.take(image, taken, axis=axis, mode="clip")
+        * np.expand_dims(part * unit, 1 - axis)
+        for taken, part in parts
+    )
+    return first + second
+
+
 # ---- the layer -------------------------------------------------------------
 
 
@@ -463,5 +570,6 @@ DRAWERS: Mapping[str, type[Drawer]] = {
     "noise": NoiseDrawer,
     "spectrum": SpectrumDrawer,
     "shape": ShapeDrawer,
+    "text": TextDrawer,
     "layer": LayerDrawer,
 }

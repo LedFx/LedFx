@@ -20,6 +20,7 @@ from ledfx.effect_builder.parameters import (
     Gradient,
     Number,
     Setting,
+    TextLine,
     Varies,
 )
 
@@ -239,6 +240,63 @@ class ShapeParams(GeneratorParams):
     )
 
 
+Font = Literal[
+    "Press Start 2P",
+    "8bitOperatorPlus8",
+    "Blade-5x8",
+    "Roboto Regular",
+    "Roboto Bold",
+    "Roboto Black",
+    "Stop",
+    "Technique",
+]
+_FONTS: Mapping[str, Choice] = {
+    "Press Start 2P": Choice("Press Start 2P", "Wide pixel letters, clear when small"),
+    "8bitOperatorPlus8": Choice("8bit Operator", "Pixel letters, narrower"),
+    "Blade-5x8": Choice("Blade 5x8", "Pixel letters for very few rows"),
+    "Roboto Regular": Choice("Roboto", "Plain letters, for many rows"),
+    "Roboto Bold": Choice("Roboto Bold", "Plain letters, thicker"),
+    "Roboto Black": Choice("Roboto Black", "Plain letters, very thick"),
+    "Stop": Choice("Stop", "Heavy letters with gaps in them"),
+    "Technique": Choice("Technique", "Round, technical letters"),
+}
+
+
+class TextParams(GeneratorParams):
+    text: TextLine = Field("LedFx", title="Text", description="One line of it")
+    font: Annotated[Font, Choices(_FONTS)] = Field(
+        "Press Start 2P", title="Font", description="How the letters look"
+    )
+    size: Annotated[float, Number(0.1, 4, Varies.NEVER)] = Field(
+        1.0,
+        title="Size",
+        description="How tall a line is. 1: as tall as the light",
+    )
+    gradient: Gradient = Field(
+        _WHITE, title="Colours", description="From one end of the text to the other"
+    )
+    speed: Annotated[Setting, Number(-5, 5)] = Field(
+        0.25,
+        title="Speed",
+        description="How many widths of the light it moves in a second. Below 0, the"
+        " other way. 0: it stands at its place. A speed that follows the sound or is"
+        " a formula stops it where it is",
+    )
+    gap: Annotated[Setting, Number(0, 4)] = Field(
+        1.0,
+        title="Gap",
+        description="How much of the light is free before the text comes again",
+    )
+    x: Annotated[Setting, Number(0, 1)] = Field(
+        0.5,
+        title="Across",
+        description="Where the middle of a text that stands is: 0 left, 1 right",
+    )
+    y: Annotated[Setting, Number(0, 1)] = Field(
+        0.5, title="Down", description="Where its middle is: 0 top, 1 bottom"
+    )
+
+
 # ---- the layer -------------------------------------------------------------
 
 BlendMode = Literal["normal", "add", "screen", "multiply", "lighten"]
@@ -307,6 +365,12 @@ NODE_TYPES: Mapping[str, NodeType] = {
         "A circle, square, ring or line. Good as a mask",
         Suits.BOTH,
         ShapeParams,
+    ),
+    "text": NodeType(
+        "Text",
+        "A line of text that stands or runs. Good as a mask",
+        Suits.MATRIX,
+        TextParams,
     ),
     "layer": NodeType(
         "Layer",
