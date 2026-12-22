@@ -161,6 +161,16 @@ async def test_v1_put_colour_with_a_fallback_arms_the_fallback(
     assert temporary.previous.type == "single_color"
 
 
+async def test_v1_lists_the_effects_while_one_fades_out(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    ledfx.virtuals.set_effect(MIRROR, "rainbow", cfg({}))
+    ledfx.virtuals.clear_effect(BIRD)  # over its transition time
+    async with TestClient(TestServer(build_app(ledfx, (EffectsEndpoint,)))) as client:
+        response = await client.get("/api/effects")
+        assert response.status == 200
+        assert list((await response.json())["effects"]) == [MIRROR]
+
+
 async def test_v1_refused_activations_leave_the_registry_alone(
     ledfx: MagicMock,
 ) -> None:

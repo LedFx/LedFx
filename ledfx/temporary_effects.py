@@ -43,9 +43,9 @@ class PreviousEffect:
 def effect_to_bring_back(virtual: Virtual) -> PreviousEffect | None:
     """The effect running on virtual, as a temporary effect started now
     would bring it back. None when nothing runs, including the blank a
-    clear leaves while it fades out (a DummyEffect, which is no Effect)."""
-    effect = virtual.active_effect
-    if not isinstance(effect, Effect):
+    clear leaves while it fades out."""
+    effect = virtual.running_effect
+    if effect is None:
         return None
     return PreviousEffect(
         type=effect.type,

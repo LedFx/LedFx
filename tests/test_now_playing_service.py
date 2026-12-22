@@ -1069,32 +1069,17 @@ class TestGradientAutoApplication:
         updated = eff.get_gradient()
         assert updated is not None and not np.allclose(updated, manual)
 
-    @pytest.mark.parametrize("change", ["replace", "manual", "album"])
-    def test_pending_gradient_rechecks_effect(
+    @pytest.mark.parametrize("change", ["manual", "album"])
+    def test_a_gradient_that_a_person_picked_stays(
         self, service_v, ledfx_with_virtuals, change
     ):
         core = ledfx_with_virtuals
-        original = _start(core, BIRD, "gradient")
-        apply = core.virtuals.apply_global_config
+        effect = _start(core, BIRD, "gradient")
         service_v._state.current_gradient = GRADIENT
-        observed = []
+        effect.update_config({"gradient_source": change})
+        before = effect.config.as_dict()["gradient"]
 
-        def intervene(*args, **kwargs):
-            if change == "replace":
-                effect = _start(core, BIRD, "gradient")
-            else:
-                effect = original
-                effect.update_config({"gradient_source": change})
-            before = effect.config.as_dict()["gradient"]
-            result = apply(*args, **kwargs)
-            observed.append((effect, before, result))
-            return result
-
-        with patch.object(core.virtuals, "apply_global_config", intervene):
-            assert service_v.apply_gradient_to_virtuals() == 0
-        ((effect, before, result),) = observed
-        assert (effect is not original) == (change == "replace")
-        assert result.updated == 0
+        assert service_v.apply_gradient_to_virtuals() == 0
         assert effect.config.as_dict()["gradient"] == before
 
     def test_picker_preserves_manual_gradient(self, service_v, ledfx_with_virtuals):

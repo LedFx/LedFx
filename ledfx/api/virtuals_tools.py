@@ -9,7 +9,6 @@ from ledfx.api import RestEndpoint
 from ledfx.api.v1_compat import v1_color
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Highlight, OneshotParams
-from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, Invalid, ensure_writable
 
 _LOGGER = logging.getLogger(__name__)
@@ -231,8 +230,7 @@ class VirtualsToolsEndpoint(RestEndpoint):
             # It also answers safe mode, then a source with no effect, before
             # it looks at the targets, so those checks run first here.
             ensure_writable(self._ledfx)
-            source = virtuals.get_or_raise(vid).active_effect
-            if source is None or isinstance(source, DummyEffect):
+            if virtuals.get_or_raise(vid).running_effect is None:
                 return await self.invalid_request(
                     "Virtual copy failed, no active effect on source virtual"
                 )

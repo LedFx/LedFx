@@ -104,6 +104,7 @@ from ledfx.utils import (
 )
 
 if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
     from ledfx.effect_builder.saved_type import EffectChange
 
 _LOGGER = logging.getLogger(__name__)
@@ -417,6 +418,9 @@ class Virtual:
 
         # Initialize transitions - will be resized in _reactivate_effect() when effect activates
         self.transitions = Transitions(0)
+        self.frame_transitions = self.transitions[self._config.transition_mode]
+        self.transition_frame_total: float = 0
+        self.transition_frame_counter: float = 0
 
     def activate_segments(self, segments):
         assert_loop_thread(self._ledfx.loop)
@@ -498,8 +502,7 @@ class Virtual:
             "effective_pixel_count",
             "group_size",
         ]:
-            if hasattr(self, prop):
-                delattr(self, prop)
+            self.__dict__.pop(prop, None)
 
     def _reactivate_effect(self):
         self.clear_transition_effect()
@@ -588,9 +591,6 @@ class Virtual:
                         # The VirtualManager turns off devices only the new
                         # segments activated (check_and_deactivate_devices).
                         raise
-                    # Rebuild override frame if pixel count changed
-                    if self._color_override is not None:
-                        self._apply_color_override_to_effect()
 
                 mode = self._config.transition_mode
                 self.frame_transitions = self.transitions[mode]
@@ -898,7 +898,7 @@ class Virtual:
         assembled_frame = None
         with self.lock:
             # Not a DummyEffect: clear_effect has told of the one it faded out.
-            had_effect = isinstance(self._active_effect, Effect)
+            had_effect = self.running_effect is not None
             self.clear_active_effect()
             self.clear_transition_effect()
             if self._active:
@@ -1207,6 +1207,13 @@ class Virtual:
     @property
     def active_effect(self):
         return self._active_effect
+
+    @property
+    def running_effect(self) -> Effect | None:
+        """The effect that runs. None also while the last one fades out: a
+        DummyEffect is the active effect then."""
+        effect = self._active_effect
+        return None if isinstance(effect, DummyEffect) else effect
 
     def draw_frame(self) -> float | None:
         """Draw one frame and send it: Drawn.draw, on the drawing thread
@@ -1688,10 +1695,6 @@ class Virtual:
         return name_and_id(self.name, self.id)
 
     @property
-    def max_brightness(self):
-        return self._config.max_brightness * 256
-
-    @property
     def active(self):
         return self._active
 
@@ -2007,20 +2010,6 @@ class Virtual:
         """
         return self._config.rows
 
-    @rows.setter
-    def rows(self, rows: int) -> None:
-        """
-        Sets the number of rows in the configuration.
-
-        If the number of rows passed is less than 1, it will be set to 1.
-
-        Args:
-            rows (int): The number of rows to set in the configuration.
-        """
-        assert_loop_thread(self._ledfx.loop)
-        self._config = replace_model(self._config, rows=max(1, rows))
-        self._sync_entry()
-
 
 class _ShrinkingVirtual:
     """A virtual that keeps its segments on the devices that stay, when a
@@ -2331,32 +2320,31 @@ class VirtualManager:
                 slot,
             )
 
-    def create(self, id: str, *args, **kwargs):
+    def create(
+        self,
+        id: str,
+        *,
+        ledfx: "LedFxCore",
+        config: VirtualConfig | Mapping[str, object],
+        is_device: str | Literal[False] = False,
+        auto_generated: bool = False,
+        part_of: DevicePart | None = None,
+    ) -> Virtual:
         """Creates a virtual. Raises ValueError when there is one with this
         id."""
         assert_loop_thread(self._ledfx.loop)
         if id in self._virtuals:
             raise ValueError(f"There is a virtual {id} already")
 
-        # Create the new virtual and validate the schema.
-        _config = kwargs.pop("config", None)
-        _is_device = kwargs.pop("is_device", False)
-        _auto_generated = kwargs.pop("auto_generated", False)
-        _part_of = kwargs.pop("part_of", None)
-
-        if _config is not None:
-            _config = VirtualConfig.model_validate(_config)
-            obj = Virtual(
-                *args, config=_config, device_frames=self._device_frames, **kwargs
-            )
-        else:
-            obj = Virtual(*args, device_frames=self._device_frames, **kwargs)
-
-        # Attach some common properties
+        obj = Virtual(
+            ledfx=ledfx,
+            config=VirtualConfig.model_validate(config),
+            device_frames=self._device_frames,
+        )
         obj._id = id
-        obj.is_device = _is_device
-        obj.auto_generated = _auto_generated
-        obj.part_of = _part_of
+        obj.is_device = is_device
+        obj.auto_generated = auto_generated
+        obj.part_of = part_of
         obj._paused = self._paused
         if self._retired:
             obj.retire()
@@ -2877,19 +2865,16 @@ class VirtualManager:
 
     def _snapshot_transitions(self, changed: Virtual) -> list[_TransitionSnapshot]:
         """The transitions a change to changed's can overwrite: every other
-        virtual that runs transitions (see _share_transition)."""
-        snapshots: list[_TransitionSnapshot] = []
-        for virtual in self.values():
-            if virtual is changed or not hasattr(virtual, "frame_transitions"):
-                continue
-            snapshots.append(
-                _TransitionSnapshot(
-                    virtual,
-                    transition_mode=virtual.config.transition_mode,
-                    transition_time=virtual.config.transition_time,
-                )
+        virtual's (see _share_transition)."""
+        return [
+            _TransitionSnapshot(
+                virtual,
+                transition_mode=virtual.config.transition_mode,
+                transition_time=virtual.config.transition_time,
             )
-        return snapshots
+            for virtual in self.values()
+            if virtual is not changed
+        ]
 
     def _restore_transitions(self, snapshots: list[_TransitionSnapshot]) -> None:
         """Put back each virtual's transition, at runtime and in its entry.
@@ -3324,8 +3309,8 @@ class VirtualManager:
     ) -> Iterator[tuple[str, Mapping[str, object]]]:
         """The type and settings of each."""
         # The effect that fades out goes on with the values it draws.
-        running = virtual.active_effect
-        if isinstance(running, Effect):
+        running = virtual.running_effect
+        if running is not None:
             yield running.type, running.stored_config.as_dict()
         if virtual.entry is not None and virtual.entry.effect is not None:
             yield virtual.entry.effect.type, virtual.entry.effect.config
@@ -3423,17 +3408,8 @@ class VirtualManager:
         return {
             virtual.id: virtual.name
             for virtual in self.values()
-            if type_id in self._types_in_use(virtual)
+            if any(used == type_id for used, _ in self._effects_in_use(virtual))
         }
-
-    def _types_in_use(self, virtual: Virtual) -> Iterator[str]:
-        if isinstance(virtual.active_effect, Effect):
-            yield virtual.active_effect.type
-        if virtual.entry is not None and virtual.entry.effect is not None:
-            yield virtual.entry.effect.type
-        previous = self._temporary_effects.brings_back(virtual)
-        if previous is not None:
-            yield previous.type
 
     def forget_type(self, type_id: str) -> None:
         """A saved effect is about to be deleted, and none of the virtuals uses
@@ -3610,12 +3586,8 @@ class VirtualManager:
     def _share_transition(self, changed: Virtual, config: VirtualConfig) -> None:
         """global_transitions: every other virtual takes config's transition."""
         for virtual in self.values():
-            if virtual is changed:
-                continue
-            if not hasattr(virtual, "frame_transitions"):
-                _LOGGER.info("virtual of %s has no transitions", virtual.log_name)
-                continue
-            virtual.take_transition(config.transition_mode, config.transition_time)
+            if virtual is not changed:
+                virtual.take_transition(config.transition_mode, config.transition_time)
 
     def _check_segments(
         self, segments: Sequence[Segment], current: Sequence[Sequence[object]] = ()
@@ -3702,9 +3674,7 @@ class VirtualManager:
 
     def _set_active(self, virtual: Virtual, active: bool) -> None:
         effect = None
-        if active and (
-            not virtual._active_effect or isinstance(virtual.active_effect, DummyEffect)
-        ):
+        if active and virtual.running_effect is None:
             # Restore the last effect; a stale stored config refuses here too.
             entry = virtual.entry
             last_effect = entry.last_effect if entry is not None else None
@@ -3976,12 +3946,8 @@ class VirtualManager:
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         entry = virtual.entry
-        effect = virtual.active_effect
-        running = (
-            effect is not None
-            and not isinstance(effect, DummyEffect)
-            and effect.type == type_id
-        )
+        effect = virtual.running_effect
+        running = effect is not None and effect.type == type_id
         if not running and (entry is None or type_id not in entry.effects):
             raise NotFound("Effect", type_id)
         _LOGGER.info(
@@ -4192,8 +4158,8 @@ class VirtualManager:
         """The effect that a change of settings changes: while a temporary
         effect runs, that one. Raises Conflict when none runs, and with
         of_type when one of another type runs."""
-        effect = virtual.active_effect
-        if not effect or isinstance(effect, DummyEffect):
+        effect = virtual.running_effect
+        if effect is None:
             raise _runs_nothing(virtual)
         if of_type is not None and effect.type != of_type:
             raise Conflict(f'"{virtual.name}" runs {effect.type}, not {of_type}')
@@ -4226,7 +4192,7 @@ class VirtualManager:
         update: GlobalEffectUpdate,
         virtual_ids: Sequence[VirtualIdStr] | None = None,
         *,
-        auto_targets: Mapping[str, object] | None = None,
+        automatic: bool = False,
     ) -> ApplyConfigResult:
         """Write the given settings into every running effect that has them.
 
@@ -4235,8 +4201,8 @@ class VirtualManager:
         A gradient also sets the colours sampled from it, except those given.
         One given by its id or name stays linked to the lights; the sampled
         colours are values. Raises NotFound for an unknown id.
-        Loop only: auto_targets is checked and written in one step, which
-        nothing else may interleave with.
+        automatic: LedFx does it by itself, so effects whose gradient a person
+        picked are skipped.
         """
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
@@ -4275,7 +4241,7 @@ class VirtualManager:
             if saved is not None:
                 changes["gradient"] = saved.id
         result = _apply_to_running_effects(
-            self.values(), changes, target_ids=virtual_ids, auto_targets=auto_targets
+            self.values(), changes, target_ids=virtual_ids, automatic=automatic
         )
         if result.updated > 0:
             self._ledfx.config_store.request_save()
@@ -4429,9 +4395,9 @@ class VirtualManager:
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
-        source = virtual.active_effect
+        source = virtual.running_effect
         self.ensure_known(targets)
-        if source is None or isinstance(source, DummyEffect):
+        if source is None:
             raise _runs_nothing(virtual)
         not_set: dict[str, str] = {}
         target_ids = list(dict.fromkeys(targets))  # a repeated target once
@@ -4531,7 +4497,7 @@ class VirtualManager:
         effect was cleared meanwhile stays off. Runtime only: its stored pause
         state never changed."""
         assert_loop_thread(self._ledfx.loop)
-        if not isinstance(virtual.active_effect, Effect):
+        if virtual.running_effect is None:
             return
         try:
             virtual.active = True
@@ -4742,13 +4708,13 @@ def _apply_to_running_effects(
     virtuals,
     config_updates: dict,
     target_ids: Collection[str] | None = None,
-    auto_targets: Mapping[str, object] | None = None,
+    automatic: bool = False,
 ) -> ApplyConfigResult:
     """Apply *config_updates* to every active effect on the given virtuals.
 
     For each virtual the function:
     1. Skips virtuals not in *target_ids* (when provided).
-    2. Skips virtuals without an active effect or with a ``DummyEffect``.
+    2. Skips virtuals that run no effect.
     3. Filters *config_updates* against the effect's schema and
        ``HIDDEN_KEYS``.
     4. Calls ``update_config``, and ``update_effect_config`` unless the
@@ -4759,6 +4725,7 @@ def _apply_to_running_effects(
         config_updates: key/value pairs to push into each compatible effect.
         target_ids: when not ``None``, only update virtuals whose ``.id``
             is in this set.
+        automatic: skip effects whose ``gradient_source`` isn't "auto".
 
     Returns:
         The ``ApplyConfigResult`` counts: skipped effects have none of the
@@ -4776,8 +4743,8 @@ def _apply_to_running_effects(
         if target_ids is not None and virtual.id not in target_ids:
             continue
 
-        eff = virtual.active_effect
-        if eff is None or isinstance(eff, DummyEffect):
+        eff = virtual.running_effect
+        if eff is None:
             continue
 
         normalized_keys = set(type(eff).config_model().model_fields)
@@ -4792,31 +4759,15 @@ def _apply_to_running_effects(
                 continue
             effect_config_update[key] = value
 
-        if not effect_config_update:
+        picked = getattr(eff.config, "gradient_source", "auto") != "auto"
+        if not effect_config_update or (automatic and picked):
             skipped += 1
             continue
 
         try:
-            if auto_targets is None:
-                eff.update_config(effect_config_update)
-                if not eff.runs_unstored:
-                    virtual.update_effect_config(eff)
-            else:
-                # Neither a replacement nor a picker edit may inherit a
-                # pending automatic gradient write. Every change of a
-                # virtual's effect or of its settings runs on the loop, as
-                # this does (apply_global_config), so nothing changes between
-                # the check and the write: no lock is needed for them.
-                if (
-                    auto_targets.get(virtual.id) is not eff
-                    or virtual.active_effect is not eff
-                    or getattr(eff.config, "gradient_source", "auto") != "auto"
-                ):
-                    skipped += 1
-                    continue
-                eff.update_config(effect_config_update)
-                if not eff.runs_unstored:
-                    virtual.update_effect_config(eff)
+            eff.update_config(effect_config_update)
+            if not eff.runs_unstored:
+                virtual.update_effect_config(eff)
             updated += 1
         except (ValueError, RuntimeError) as exc:
             _LOGGER.warning(

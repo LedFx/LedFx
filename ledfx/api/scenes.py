@@ -8,7 +8,6 @@ from pydantic import ValidationError
 from ledfx.api import RestEndpoint
 from ledfx.api.presets import v1_category
 from ledfx.configuration.models import Scene
-from ledfx.effects import Effect
 from ledfx.old_effect_types import current_effect_type
 
 if TYPE_CHECKING:
@@ -350,9 +349,9 @@ class ScenesEndpoint(RestEndpoint):
         effect_type, stored = None, dict[str, object]()
         if before is not None:
             effect_type, stored = before.type, before.config or {}
-        elif virtual is not None and isinstance(virtual.active_effect, Effect):
-            effect_type = virtual.active_effect.type
-            stored = virtual.active_effect.stored_config.as_dict()
+        elif virtual is not None and virtual.running_effect is not None:
+            effect_type = virtual.running_effect.type
+            stored = virtual.running_effect.stored_config.as_dict()
         if effect_type != current_effect_type(sent.get("type")):
             return config
         return self._ledfx.palette.with_ids_kept(stored, config)

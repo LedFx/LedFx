@@ -106,6 +106,7 @@ class _Virtual:
         self.active_effect = MagicMock()
         self.active_effect.type = "single_color"
         self.active_effect.config.as_dict.return_value = dict[str, object]()
+        self.running_effect = self.active_effect
         self.entry: object = None
         self.update_segments = MagicMock()
         self.segments: list[object] = []
@@ -712,6 +713,7 @@ async def test_virtual_activation_failure_is_not_a_500() -> None:
 @pytest.mark.parametrize("failure", ["set_effect", "stale_config"])
 async def test_failed_effect_restore_on_activation_is_not_a_202(failure: str) -> None:
     ledfx, virtual = _with_virtual()
+    virtual.running_effect = None
     entry = _entry()
     virtual.entry = entry
     before = entry.model_dump()
