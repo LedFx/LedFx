@@ -386,6 +386,18 @@ async def test_a_pad_that_is_not_there(v2_client: Client, pad_index: object) -> 
     assert await color_override(v2_client) is None
 
 
+async def test_a_refused_pad_says_how_many_there_are(v2_client: Client) -> None:
+    resp = await v2_client.put(OVERRIDE, json={"pad_index": 2})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["detail"] == '"Stage" has 2 pads'
+    one_pad = {"rows": 1, "columns": 1, "pads": [{"color": "red"}]}
+    resp = await v2_client.patch(STAGE, json={"color_pads": one_pad})
+    assert resp.status == 200, await resp.text()
+    resp = await v2_client.put(OVERRIDE, json={"pad_index": 1})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["detail"] == '"Stage" has 1 pad'
+
+
 async def test_delete(v2_client: Client) -> None:
     await v2_client.put(OVERRIDE, json={"pad_index": 0})
     assert (await v2_client.delete(STAGE)).status == 204

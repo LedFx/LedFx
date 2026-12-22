@@ -202,6 +202,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "holding",
         "is_paused",
         "list_venues",
+        "pad_or_raise",
         "shown_on",
     },
     Virtual: {
