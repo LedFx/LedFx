@@ -76,7 +76,8 @@ class RequiredWhen:
     """Annotated metadata: the field needs a value while setting is value, as in
     ``ip_address: Annotated[str | None, RequiredWhen("transmission", "unicast",
     "unicast needs an ip_address")]``. None and "" are no value, and message is
-    the refusal. The JSON Schema says it to forms: x-ledfx-required-when.
+    the refusal. The JSON Schema says it to forms: v2's with if and then, v1's with
+    x-ledfx-required-when.
 
     The model declares setting before the field, and validates defaults
     (LedFxModel does), or a field that is left out goes unnoticed."""
