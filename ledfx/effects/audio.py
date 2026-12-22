@@ -5,6 +5,7 @@ import os
 import queue
 import threading
 import time
+import timeit
 from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -56,6 +57,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.models import AudioConfig, MelbanksConfig, replace_model
 from ledfx.effects import Effect
 from ledfx.effects.demand import Demand
+from ledfx.effects.lows_clock import LowsClock
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE, Melbanks
 from ledfx.events import (
@@ -2354,6 +2356,8 @@ class AudioAnalysisSource(AudioInputSource):
         self.volume_beat_now.cache_clear()
         self._volume_beat_compute.cache_clear()
         self.bar_oscillator.cache_clear()
+        self.lows_clock.cache_clear()
+        self.slow_lows_clock.cache_clear()
 
     def _pitch_tick(self):
         """Keep aubio's pitch detector fed while something reads pitch()."""
@@ -2631,6 +2635,33 @@ class AudioAnalysisSource(AudioInputSource):
         return (
             self.get_freq_power(0, filtered) + self.get_freq_power(1, filtered)
         ) * 0.5
+
+    @cached_property
+    def _lows_clock(self) -> LowsClock:
+        return LowsClock()
+
+    @cached_property
+    def _slow_lows_clock(self) -> LowsClock:
+        return LowsClock()
+
+    @cached_property
+    def _slow_lows_filter(self) -> ExpFilter:
+        return ExpFilter(0.0, alpha_decay=0.1, alpha_rise=0.1)
+
+    @cache  # noqa: B019
+    def lows_clock(self) -> LowsClock:
+        """A clock that runs as fast as lows_power() is high. All effects share it.
+        Get it in each block: it stands still while nobody does."""
+        self._lows_clock.hear(self.lows_power(), timeit.default_timer())
+        return self._lows_clock
+
+    @cache  # noqa: B019
+    def slow_lows_clock(self) -> LowsClock:
+        """lows_clock for bass that rises and falls over about 10 blocks, so that
+        a single beat gives no jerk."""
+        lows = self._slow_lows_filter.update(self.lows_power(filtered=False))
+        self._slow_lows_clock.hear(lows, timeit.default_timer())
+        return self._slow_lows_clock
 
     def mids_power(self, filtered=True):
         """

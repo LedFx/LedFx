@@ -6,7 +6,7 @@ from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects import smooth
+from ledfx.effects import USUAL_FRAME_RATE, smooth
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
 from ledfx.effects.math import triangle
@@ -96,6 +96,7 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
     def audio_data_updated(self, data):
         self._last_lows_power = self._lows_power
         self._lows_power = self._lows_filter.update(data.lows_power(filtered=False))
+        self.lows_clock = data.slow_lows_clock()
         # self._lows_power = 0
         # _LOGGER.debug("bass %s", self._lows_power)
 
@@ -117,14 +118,11 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
             self.last_strobe_time = currentTime
 
     def render_hsv(self):
-        # The bass pushes the effect's own time ahead.
-        seconds = self.since_last_frame + (
-            self._lows_power * self.config.reactivity * self.config.speed * 0.5
-        )
+        push = USUAL_FRAME_RATE * self.config.reactivity * self.config.speed * 0.5
 
         # t1 is used to animate the lava in time. If the direction is reversed
         # we'll go backwards.
-        t1 = self.sawtooth("t1", self.config.speed * 20, seconds * self._direction)
+        t1 = self.sawtooth("t1", self.config.speed * 20 * self._direction, push)
         bass_factor = self._lows_power * self.config.reactivity * 0.5
 
         # Initialization: Hue is a ramp of the gradient from beginning to end,

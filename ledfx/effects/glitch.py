@@ -3,6 +3,7 @@ from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
 
@@ -31,24 +32,18 @@ class Glitch(AudioReactiveEffect, HSVEffect):
         np.subtract(self.i, pixel_count / 2, out=self.i)
         np.divide(self.i, pixel_count, out=self.i)
 
-    def config_updated(self, config):
-        self._lows_power = 0
-
     def audio_data_updated(self, data):
-        self._lows_power = data.lows_power()
+        self.lows_clock = data.lows_clock()
 
     def render_hsv(self):
-        # The bass pushes the effect's own time ahead.
-        seconds = self.since_last_frame + (
-            self._lows_power * self.config.reactivity / self.config.speed
-        )
+        push = USUAL_FRAME_RATE * self.config.reactivity / self.config.speed
 
-        t2 = self.sawtooth("t2", self.config.speed * 0.5, seconds)
+        t2 = self.sawtooth("t2", self.config.speed * 0.5, push)
         t1 = t2 * np.pi * 2
-        t3 = self.sawtooth("t3", self.config.speed * 2.5, seconds)
-        t4 = self.sawtooth("t4", self.config.speed * 1.0, seconds) * np.pi * 2
-        t5 = self.sawtooth("t5", self.config.speed * 0.25, seconds)
-        t6 = self.sawtooth("t6", self.config.speed * 10, seconds)
+        t3 = self.sawtooth("t3", self.config.speed * 2.5, push)
+        t4 = self.sawtooth("t4", self.config.speed * 1.0, push) * np.pi * 2
+        t5 = self.sawtooth("t5", self.config.speed * 0.25, push)
+        t6 = self.sawtooth("t6", self.config.speed * 10, push)
 
         h = np.copy(self.i)
         s1 = np.copy(self.i2)

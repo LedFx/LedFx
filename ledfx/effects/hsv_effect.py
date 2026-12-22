@@ -7,6 +7,7 @@ from pydantic import Field
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Effect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.lows_clock import LowsClock
 
 """
 # Example plots of the wavefunctions
@@ -44,11 +45,16 @@ class HSVEffect(GradientEffect):
 
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
-        # Where each phase of the effect is (see sawtooth), 0 to 1, by its name.
+        # Where each sawtooth of the effect is, 0 to 1, by its name.
         self._phases: dict[str, float] = {}
-        # When the last frame was drawn (self.now), and how long ago that is.
+        # For an effect that follows the bass: set it in audio_data_updated.
+        self.lows_clock: LowsClock | None = None
+        # The time and the lows clock at this frame, and how far each has moved
+        # since the last one.
         self._drawn_at = self.now
-        self.since_last_frame: float = 0.0
+        self._lows_at = 0.0
+        self._time_passed = 0.0
+        self._lows_passed = 0.0
         self.hsv_array = None
         # Pre-allocated working buffers for performance
         self._h_indices: NDArray[np.intp] = np.empty(0, dtype=int)
@@ -72,8 +78,11 @@ class HSVEffect(GradientEffect):
         self._gradient_curve = None
 
     def render(self):
-        self.since_last_frame = self.now - self._drawn_at
+        lows_now = self.lows_clock.read(self.now) if self.lows_clock else 0.0
+        self._time_passed = self.now - self._drawn_at
+        self._lows_passed = lows_now - self._lows_at
         self._drawn_at = self.now
+        self._lows_at = lows_now
         self.render_hsv()
 
         # No copy needed - hsv_array is fully overwritten each frame by child classes
@@ -130,27 +139,24 @@ class HSVEffect(GradientEffect):
         Be sure to update self.hsv_array
         """
 
-    def sawtooth(self, name: str, pace: float, seconds: float | None = None) -> float:
+    def sawtooth(self, name: str, pace: float, bass_push: float = 0.0) -> float:
         """
-        sawtooth 0->1, looping every 65.536/pace seconds. Call it once a frame
-        for each name.
+        sawtooth 0->1, looping every 65.536/pace seconds, and faster with the bass:
+        at the loudest bass it runs 1 + bass_push times as fast. Call it once a
+        frame for each name. An effect with a bass_push sets lows_clock.
 
-        When the pace changes, with a setting or with the music, the phase goes
-        on at the new pace from where it is.
-
-        seconds is how far to move the phase in this frame, for an effect that
-        keeps a time of its own; the phase then starts at 0. Without it the
-        phase moves with the clock, and starts where a phase of this pace is on
-        the clock that all effects share: lights with the same settings move
-        together, whenever each was started.
+        It follows two clocks that all effects share, the time and lows_clock:
+        lights with the same settings show the same, whenever each was started
+        and whatever its frame rate. When the pace changes with a setting, the
+        sawtooth goes on at the new pace from where it is.
         """
         if name in self._phases:
-            moved = self.since_last_frame if seconds is None else seconds
-            position = self._phases[name] + moved * pace / LOOP_SECONDS
+            start = self._phases[name]
+            seconds = self._time_passed + bass_push * self._lows_passed
         else:
-            started = self.now if seconds is None else seconds
-            position = started * pace / LOOP_SECONDS
-        self._phases[name] = position % 1.0
+            start = 0.0
+            seconds = self._drawn_at + bass_push * self._lows_at
+        self._phases[name] = (start + seconds * pace / LOOP_SECONDS) % 1.0
         return self._phases[name]
 
     def triangle(self, x=1.0):

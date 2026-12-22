@@ -34,7 +34,9 @@ def test_hsv_gradient_saturation_and_value_match_scalar_reference(
     )
     effect = SimpleNamespace(
         now=0.0,
+        lows_clock=None,
         _drawn_at=0.0,
+        _lows_at=0.0,
         render_hsv=lambda: None,
         hsv_array=source,
         config=SimpleNamespace(fix_hues=False),

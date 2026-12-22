@@ -4250,13 +4250,6 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "ledfx/effects/crawler.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/crawler.py",
       "name": "missing-override-decorator",
@@ -5412,13 +5405,6 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "ledfx/effects/glitch.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/glitch.py",
       "name": "missing-override-decorator",
@@ -6515,13 +6501,6 @@
       "path": "ledfx/effects/melt.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Melt.config_updated` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/effects/melt.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`",
       "severity": "error"
     },
     {
