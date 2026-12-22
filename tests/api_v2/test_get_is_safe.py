@@ -112,6 +112,7 @@ READ_CALLS = frozenset(
         "serialise",
         "is_running",  # assert_loop_thread asks the loop
         "look_at",  # DerivedChanges compares, and changes none of what it reads
+        "look_soon",  # the same, when a hub that was asked has another answer now
         "__iter__",
         "__contains__",
         "__len__",
@@ -309,6 +310,7 @@ def test_layer_get_routes_are_discovered() -> None:
         "/devices",
         "/devices/{device_id}",
         "/devices/{device_id}/removal",
+        "/hubs/{hub_id}/removal",
         "/virtuals/{virtual_id}/removal",
         "/scenes/{scene_id}/removal",
         "/jobs/{job_id}",

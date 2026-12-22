@@ -74,8 +74,8 @@ HUB_KINDS: Mapping[HubType, HubKind] = {
         name=HUB_NAMES["openrgb"],
         word="server",
         summary="Lights up the RGB parts of a computer that runs OpenRGB.",
-        nothing_behind="OpenRGB has found no devices on this computer. Look for them"
-        " in OpenRGB first.",
+        nothing_behind="OpenRGB has found no devices on its computer. Look for them"
+        " in OpenRGB there first.",
     ),
 }
 
@@ -138,6 +138,26 @@ class HubManager:
         assert_loop_thread(self._ledfx.loop)
         answer = self._answer_of(hub_id)
         return None if answer is None else answer.trouble
+
+    def id_for_device(self, device_id: str) -> str | None:
+        """The hub that a device is behind, or None. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        entry = self._ledfx.config_store.device_entry(device_id)
+        return None if entry is None else entry.hub_id
+
+    def trouble_for_devices(self, hub_id: str) -> Trouble | None:
+        """What each device behind a hub shows while that can't be used: which one it
+        is. The hub says the rest, once for all of them. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        trouble = self.trouble_of(hub_id)
+        if trouble is None:
+            return None
+        hub = self.get_or_raise(hub_id)
+        return Trouble(
+            f'Its {HUB_KINDS[hub.type].word} "{hub.name}" can\'t be used now',
+            trouble.since,
+            TroubleCode.HUB,
+        )
 
     def is_online(self, hub_id: str) -> bool:
         """Whether the hub was there, and usable, when it was last asked. Loop
@@ -246,7 +266,7 @@ class HubManager:
             if device_id in self.device_ids_behind(hub_id):
                 self._ledfx.virtuals.remove_device(DeviceIdStr(device_id))
         self._ledfx.config_store.drop_unused_hubs([hub_id])
-        self._ledfx.derived_changes.look_soon()
+        self._tell()
 
     @contextmanager
     def dropping_those_left_empty(self) -> Iterator[None]:
@@ -259,7 +279,7 @@ class HubManager:
             yield
         finally:
             self._ledfx.config_store.drop_unused_hubs(in_use)
-            self._ledfx.derived_changes.look_soon()
+            self._tell()
 
     def _refuse_known_server(
         self, address: str, port: int, *, moving: HubEntry | None = None
@@ -315,9 +335,13 @@ class HubManager:
             raise Conflict(f'"{hub.name}" was changed meanwhile: try again')
 
     def _changed(self) -> None:
-        """A client may show something else now."""
         self._ledfx.config_store.request_save()
+        self._tell()
+
+    def _tell(self) -> None:
+        """A client may show something else now."""
         self._ledfx.derived_changes.look_soon()
+        self._ledfx.found.hubs_changed()
 
     def _devices_behind(self, hub: HubEntry) -> list[Device]:
         """Those that are loaded."""
@@ -367,13 +391,42 @@ class HubManager:
         try:
             await self._ask(hub)
         except HubTrouble as trouble:
+            self._note(hub, trouble)
+        else:
+            self._note(hub, None)
+
+    def _note(self, hub: HubEntry, trouble: HubTrouble | None) -> None:
+        """What a hub has just answered, or why it didn't."""
+        now = None
+        if trouble is not None:
             before = self.trouble_of(hub.id)
             now = trouble_after_failure(before, trouble.reason, trouble.code)
-        else:
-            now = None
         if self._has(hub):
             self._answers[hub.id] = _Answer(hub, now)
             self._ledfx.derived_changes.look_soon()
+
+    def refusal(self, hub: HubEntry, trouble: HubTrouble) -> NeedsPairing | NotReady:
+        """What to answer to who wants something of a hub that can't be used. The hub
+        shows its trouble from now on. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        self._note(hub, trouble)
+        return _refusal(hub, trouble)
+
+    def answered(self, hub: HubEntry) -> None:
+        """A hub has just done what was asked of it: it is online again. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        self._note(hub, None)
+
+    async def ensure_usable(self, hub: HubEntry) -> None:
+        """Ask a hub before something is done with it: raises NeedsPairing when its
+        bridge doesn't accept LedFx, and NotReady when it can't be used otherwise.
+        Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        try:
+            await self._ask(hub)
+        except HubTrouble as trouble:
+            raise self.refusal(hub, trouble) from trouble
+        self.answered(hub)
 
     async def _ask(self, hub: HubEntry) -> None:
         """Raises HubTrouble when the hub can't be used."""
@@ -604,6 +657,13 @@ def _is_here(host: str) -> bool:
         return is_this_computer(IPv4Address(host))
     except ValueError:  # a name
         return False
+
+
+def _refusal(hub: HubEntry, trouble: HubTrouble) -> NeedsPairing | NotReady:
+    said = f'"{hub.name}": {trouble.reason}'
+    if trouble.code is TroubleCode.WRONG_LOGIN:
+        return NeedsPairing(said)
+    return NotReady(said)
 
 
 def ensure_not_restarting(ledfx: "LedFxCore") -> None:

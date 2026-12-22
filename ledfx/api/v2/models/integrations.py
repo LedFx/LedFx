@@ -131,6 +131,6 @@ def shown_integration(integration: "IntegrationObject") -> Integration:
         active=integration.active,
         status=_status_of(integration),
         trouble=Trouble.of(integration.trouble),
-        secrets_set=secrets_set(integration.config),
+        secrets_set=secrets_set("integration", integration.type, integration.config),
         dmx_paused=integration.paused if isinstance(integration, DMXInput) else None,
     )

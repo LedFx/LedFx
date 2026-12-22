@@ -624,13 +624,14 @@ class ConfigStore:
 
     # ---- adding entries --------------------------------------------------
     def add_device(self, entry: DeviceEntry) -> None:
-        """Store a new device's entry, which has all its settings, and ask for a
-        save. What a hub has of them goes to its hub. The save is
+        """Store a new device's entry, and ask for a save. One that names no hub has
+        all its settings: what a hub has of them goes to its hub. The save is
         debounced, so the entries one add makes are written together.
         Loop only (with no loop running, the thread that owns the store)."""
         assert_loop_thread(self._loop)
         self.data.devices.append(entry)
-        store_settings(self.data, entry, entry.config)
+        if entry.hub_id is None:
+            store_settings(self.data, entry, entry.config)
         self.request_save()
 
     def store_device_settings(

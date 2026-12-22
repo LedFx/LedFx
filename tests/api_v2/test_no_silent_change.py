@@ -114,6 +114,7 @@ NO_NOTICE = frozenset(
         "/effects/{effect_type}/presets/{preset_id}",  # the notice has the type
         "/gradients/{gradient_id}/usage",  # it follows virtuals, scenes and presets
         "/hubs/{hub_id}/behind",  # the bridge or server is asked each time
+        "/hubs/{hub_id}/removal",  # it follows the devices and the virtuals
         "/image-cache",  # LedFx changes it whenever it shows a picture
         "/images/content",  # it follows the asset, or the web
         "/images/frames",  # the same
@@ -420,7 +421,6 @@ NOT_CALLED = frozenset(
         "POST /discovery/lifx",  # it only searches
         "POST /discovery/mqtt",  # it only searches
         "POST /audio/devices/refresh",  # the system's inputs change, not LedFx
-        "POST /discovery/openrgb",  # it only searches
         "POST /discovery/sendspin",  # it only searches
         "POST /effect-definitions/validate",  # it only checks
         "POST /discovery/wled",  # what it adds comes from DeviceManager.add()

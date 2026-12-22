@@ -161,7 +161,6 @@ export async function getSchemas(): Promise<Schemas> {
 			({
 				type,
 				hidden,
-				search_schema,
 				ask_when_adding,
 				found_by_itself,
 				has_to_be_on,
@@ -172,10 +171,7 @@ export async function getSchemas(): Promise<Schemas> {
 				hidden: [...hidden, ...ICONS],
 				askWhenAdding: ask_when_adding,
 				findsItself: found_by_itself,
-				hasToBeOn: has_to_be_on,
-				search: search_schema
-					? { schema: search_schema, about: (search_schema as { description?: string }).description }
-					: undefined
+				hasToBeOn: has_to_be_on
 			})
 		),
 		integrationTypes: of('integration').map(({ type, can_add, schema, ...rest }) => ({

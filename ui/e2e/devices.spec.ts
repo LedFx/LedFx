@@ -234,15 +234,12 @@ test.describe('what LedFx finds by itself', () => {
 		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 	});
 
-	test('a bridge and a server lead to what they need', async ({ page }) => {
+	test('a bridge and a server are listed with what they need', async ({ page }) => {
 		await answerFound(page, { items: [bridge, server] });
 		await page.goto('/#/add-device');
 		await expect(list(page)).toContainText('127.0.0.1 · 3 devices');
-		await page.getByRole('link', { name: 'Choose OpenRGB' }).click();
-		await expect(page.getByRole('region', { name: 'Find what OpenRGB sees' })).toBeVisible();
-		await page.goBack();
-		await page.getByRole('link', { name: 'Set up Hue Bridge' }).click();
-		await expect(page.getByRole('textbox', { name: 'IP address' })).toHaveValue('192.0.2.12');
+		await expect(page.getByRole('link', { name: 'Choose OpenRGB' })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Set up Hue Bridge' })).toBeVisible();
 	});
 
 	test('a search tells what failed, and what to look at', async ({ page }) => {
@@ -290,88 +287,8 @@ test.describe('what LedFx finds by itself', () => {
 				await expect(page.getByRole('button', { name: 'Add Launchpad X' })).toBeVisible();
 				expect(await wider(page)).toBeLessThanOrEqual(0);
 				expect(await faults(page)).toEqual([]);
-				await page.goto('/#/add-device/openrgb');
-				await expect(page.getByRole('region', { name: 'Find what OpenRGB sees' })).toBeVisible();
-				expect(await wider(page)).toBeLessThanOrEqual(0);
-				expect(await faults(page)).toEqual([]);
 			});
 		}
-	});
-});
-
-test.describe('the search of one type', () => {
-	test('OpenRGB is asked at the address that is typed', async ({ page }) => {
-		const fan = {
-			type: 'openrgb',
-			address: 'desk.local',
-			device_id: null,
-			name: 'Case fan',
-			config: { name: 'Case fan', openrgb_id: 0 }
-		};
-		const asked = await answerSearches(page, {
-			openrgb: { result: [fan, { ...fan, name: 'Keyboard', config: { openrgb_id: 1 } }] }
-		});
-		await page.goto('/#/add-device');
-		await page.getByRole('link', { name: 'Find them with OpenRGB' }).click();
-		await page.getByRole('button', { name: 'Search' }).click();
-		await expect(page.getByRole('button', { name: 'Add Keyboard' })).toBeVisible();
-		const search = page.getByRole('region', { name: 'Find what OpenRGB sees' });
-		await search.getByRole('textbox', { name: 'Address' }).fill(' desk.local ');
-		await search.getByRole('spinbutton', { name: 'Port', exact: true }).fill('6800');
-		await page.keyboard.press('Enter');
-		await expect.poll(() => asked.openrgb).toEqual([{}, { ip_address: 'desk.local', port: 6800 }]);
-		await expect(page.getByRole('button', { name: 'Add Case fan' })).toBeVisible();
-	});
-
-	test('a type that LedFx newly says it can search for needs nothing here', async ({ page }) => {
-		// As a later LedFx would say it, of a type that this one can't search for.
-		await page.route('**/api/v2/schemas', async (route) => {
-			const answer = await route.fetch();
-			const all: { kind: string; type: string; schema: { properties: object } }[] =
-				await answer.json();
-			const json = all.map((each) =>
-				each.kind === 'device' && each.type === 'nanoleaf'
-					? {
-							...each,
-							discoverable: true,
-							search_schema: {
-								type: 'object',
-								description: 'Which hub to ask.',
-								properties: { hub: { type: 'string', title: 'Hub' } }
-							},
-							ask_when_adding: ['spread'],
-							schema: {
-								...each.schema,
-								properties: {
-									...each.schema.properties,
-									spread: { type: 'boolean', title: 'Spread out', default: false }
-								}
-							}
-						}
-					: each
-			);
-			await route.fulfill({ response: answer, json });
-		});
-		const panel = { type: 'nanoleaf', name: 'Wall', config: { name: 'Wall' }, device_id: null };
-		const asked = await answerSearches(page, { nanoleaf: { result: [panel] } });
-		const sent: unknown[] = [];
-		await page.route('**/api/v2/devices', async (route) => {
-			if (route.request().method() !== 'POST') return route.fallback();
-			sent.push(route.request().postDataJSON());
-			await route.fulfill({ status: 201, json: { id: 'dev_new', own_virtual_id: null } });
-		});
-		await page.goto('/#/add-device');
-		await page.getByRole('link', { name: 'Find them with Nanoleaf' }).click();
-		const search = page.getByRole('region', { name: 'Find what Nanoleaf sees' });
-		await expect(search).toContainText('Which hub to ask.');
-		await search.getByRole('textbox', { name: 'Hub' }).fill('attic');
-		await search.getByRole('button', { name: 'Search' }).click();
-		await search.getByRole('switch', { name: 'Spread out' }).click();
-		await search.getByRole('button', { name: 'Add Wall' }).click();
-		await expect
-			.poll(() => sent)
-			.toEqual([{ type: 'nanoleaf', config: { name: 'Wall', spread: true } }]);
-		expect(asked).toEqual({ nanoleaf: [{ hub: 'attic' }] });
 	});
 });
 

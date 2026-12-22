@@ -33,7 +33,6 @@ from ledfx.api.v2.models.config import (
 )
 from ledfx.api.v2.models.discovery import (
     INTEGRATION_SEARCHES,
-    SEARCH_BODIES,
     IntegrationSearch,
 )
 from ledfx.api.v2.models.hubs import HueBridgeSettings, OpenRGBServerSettings
@@ -44,7 +43,12 @@ from ledfx.api.v2.models.now_playing import (
     NowPlayingSettings,
     NowPlayingTrackTextUpdate,
 )
-from ledfx.api.v2.models.plugins import PluginKind, plugin_variant
+from ledfx.api.v2.models.plugins import (
+    PluginKind,
+    plugin_variant,
+    secrets_of,
+    settings_of_hub,
+)
 from ledfx.api.v2.models.sendspin_servers import (
     SendspinServerCreate,
     SendspinServerUpdate,
@@ -53,7 +57,7 @@ from ledfx.api.v2.models.snapcast_servers import (
     SnapcastServerCreate,
     SnapcastServerUpdate,
 )
-from ledfx.configuration.fields import InForms, in_forms, secret_fields
+from ledfx.configuration.fields import InForms, in_forms
 from ledfx.configuration.models import (
     RESTART_FIELDS,
     HubType,
@@ -236,9 +240,11 @@ def schema_of(model: type[BaseModel]) -> ObjectSchema:
 def _schema_of_settings(
     kind: PluginKind, type_id: str, model: type[PluginConfig]
 ) -> ObjectSchema:
-    """The schema of a plugin's settings. One whose default v2 refuses in a request
-    is required, and has no default."""
+    """The schema of a plugin's settings, without those that a hub has. One whose
+    default v2 refuses in a request is required, and has no default."""
     schema = schema_of(model)
+    for name in settings_of_hub(kind, type_id):
+        schema["properties"].pop(name, None)
     required = [
         name
         for name, setting in plugin_variant(kind, type_id, model).model_fields.items()
@@ -246,6 +252,7 @@ def _schema_of_settings(
     ]
     for name in required:
         schema["properties"][name].pop("default", None)
+    schema.pop("required", None)
     if required:
         schema["required"] = required
     return schema
@@ -390,11 +397,6 @@ class DeviceSchema(_SettingsSchema):
         description="Whether a search built into LedFx finds these devices, with "
         "POST /discovery/{type}. The search of an extension doesn't count."
     )
-    search_schema: ObjectSchema | None = Field(
-        description="What POST /discovery/{type} takes, as JSON Schema (draft "
-        "2020-12): for OpenRGB, which server to ask. Null when it takes no body, "
-        "or when discoverable is false."
-    )
     found_by_itself: bool = Field(
         description="Whether LedFx looks for these devices by itself, or for the "
         "hub they are behind. GET /found lists them"
@@ -409,23 +411,23 @@ class DeviceSchema(_SettingsSchema):
     )
     hub_type: HubType | None = Field(
         description="The type of the bridge or server that these devices are "
-        "behind. Null for a device that LedFx reaches by itself."
+        "behind, which POST /devices then needs as hub_id. GET /hubs/{hub_id}/behind "
+        "lists what can be added. Null for a device that LedFx reaches by itself."
     )
 
     @classmethod
     def of(cls, type_id: str, device: type[Device]) -> "DeviceSchema":
         model = device.config_model()
-        search_body = SEARCH_BODIES.get(type_id)
+        of_hub = settings_of_hub("device", type_id)
         return cls(
             kind="device",
             type=type_id,
             name=device.NAME or type_id,
             summary=device.SUMMARY,
-            advanced=_advanced(model),
-            hidden=_hidden(model),
-            secret=sorted(secret_fields(model)),
+            advanced=[name for name in _advanced(model) if name not in of_hub],
+            hidden=[name for name in _hidden(model) if name not in of_hub],
+            secret=secrets_of("device", type_id, model),
             discoverable=type_id in discoverable_types(),
-            search_schema=None if search_body is None else schema_of(search_body),
             found_by_itself=device.FINDER is not None,
             has_to_be_on=None if device.FINDER is None else device.FINDER.has_to_be_on,
             ask_when_adding=list(device.ONLY_COUNT_WHEN_ADDED),
@@ -467,7 +469,7 @@ class IntegrationSchema(_SettingsSchema):
             discoverable_with=INTEGRATION_SEARCHES.get(type_id),
             advanced=_advanced(model),
             hidden=_hidden(model),
-            secret=sorted(secret_fields(model)),
+            secret=secrets_of("integration", type_id, model),
             schema=_schema_of_settings("integration", type_id, model),
         )
 

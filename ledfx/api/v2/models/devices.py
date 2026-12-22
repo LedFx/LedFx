@@ -12,11 +12,11 @@ from typing import TYPE_CHECKING, Annotated, Literal, Self
 from icmplib import Host as PingResult
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ledfx.api.v2.models.ids import HubIdParam
 from ledfx.api.v2.models.plugins import (
     DeviceConfigBody,
     Lazy,
     PluginNotLoaded,
-    StoredPlugin,
     TypeId,
     loaded_models,
     loaded_or_not,
@@ -32,6 +32,8 @@ from ledfx.api.v2.models.virtuals import (
     ToolSeconds,
     start_after_end,
 )
+from ledfx.configuration.models import DeviceEntry
+from ledfx.trouble import Trouble as KnownTrouble
 
 if TYPE_CHECKING:
     from ledfx.devices import Device as DeviceObject
@@ -48,6 +50,11 @@ class DeviceCreate(BaseModel):
     model_config = _LAZY
 
     type: TypeId
+    hub_id: HubIdParam | None = Field(
+        None,
+        description="The bridge or server that the device is behind, for a type with "
+        "a hub_type in its schema. Null for any other",
+    )
     config: DeviceConfigBody
 
 
@@ -69,14 +76,20 @@ class DeviceBase(BaseModel):
     available: Literal[True] = Field(
         description="False for one that LedFx could not load (DeviceNotLoaded)"
     )
+    hub_id: str | None = Field(
+        description="The bridge or server that it is behind, which has its address. "
+        "Null for one that LedFx reaches by itself"
+    )
     online: bool = Field(
-        description="False when LedFx last failed to reach the device. LedFx "
+        description="False when LedFx last failed to reach the device, or the bridge "
+        "or server that it is behind. LedFx "
         "only tries while something uses the device, so on an unused one true "
         "means that nothing is known to be wrong."
     )
     trouble: Trouble | None = Field(
         description="Why the device is offline, and since when. Null exactly "
-        "when online is true. It may be old: a device keeps its last trouble "
+        "when online is true. With the code hub, trouble in GET /hubs/{hub_id} says "
+        "why. It may be old: a device keeps its last trouble "
         "while nothing uses it, and since shows how old it is."
     )
     address: str | None = Field(
@@ -115,15 +128,19 @@ class DeviceNotLoaded(PluginNotLoaded):
     gone. LedFx can't tell which of its settings are secret, so it shows none. It
     can only be shown and deleted."""
 
+    hub_id: str | None = Field(
+        description="The bridge or server that it is behind, which can be gone, or null"
+    )
     reason: str = Field(description="Why LedFx could not load it, for people")
 
     @classmethod
-    def because(cls, entry: StoredPlugin, reason: str) -> Self:
+    def because(cls, entry: DeviceEntry, reason: str) -> Self:
         return cls(
             id=entry.id,
             name=shown_name(entry),
             type=entry.type,
             available=False,
+            hub_id=entry.hub_id,
             reason=reason,
         )
 
@@ -140,15 +157,17 @@ def shown_device(
     device: "DeviceObject",
     virtuals: "Sequence[Virtual]",
     own_virtual: "Virtual | None",
+    *,
+    hub_id: str | None,
+    trouble: KnownTrouble | None,
 ) -> Device:
-    # Read once: another thread can take the device offline meanwhile.
-    trouble = device.trouble
     matrix = device.matrix_shape
     return loaded_models("device", DeviceBase)[device.type].model_construct(
         id=device.id,
         name=device.name,
         available=True,
         type=device.type,
+        hub_id=hub_id,
         config=shown_config("device", device.type, device.config.as_dict(mode="json")),
         online=trouble is None,
         trouble=Trouble.of(trouble),
@@ -159,7 +178,7 @@ def shown_device(
         virtual_ids=[virtual.id for virtual in virtuals],
         active_virtual_ids=[virtual.id for virtual in virtuals if virtual.active],
         own_virtual_id=own_virtual.id if own_virtual is not None else None,
-        secrets_set=secrets_set(device.config),
+        secrets_set=secrets_set("device", device.type, device.config),
     )
 
 

@@ -88,6 +88,16 @@ class Hub(BaseModel):
         )
 
 
+class DeviceToAdd(BaseModel):
+    """The body for POST /devices."""
+
+    model_config = _CLOSED
+
+    type: HubType
+    hub_id: str
+    config: dict[str, str | int] = Field(description="With a name that no device has")
+
+
 class BehindHub(BaseModel):
     """An entertainment area of a Hue bridge, or a device of an OpenRGB server."""
 
@@ -114,15 +124,21 @@ class BehindHub(BaseModel):
         description="Whether another app streams to it now, which keeps LedFx out. "
         "Null when that can't be told: for an OpenRGB server"
     )
+    add: DeviceToAdd | None = Field(
+        description="What to send to POST /devices to have a device for it. Null "
+        "while it can't be added"
+    )
+    cannot_add: str | None = Field(
+        description="Why it can't be added, for people to read. Null when it can"
+    )
 
     @classmethod
     def of(cls, known: KnownBehindHub) -> Self:
         return cls.model_validate(asdict(known))
 
 
+# What people enter for a Hue bridge. A docstring would be shown to them.
 class HueBridgeSettings(BaseModel):
-    """What people enter for a Hue bridge."""
-
     model_config = _CLOSED
 
     name: HubName
@@ -145,7 +161,7 @@ class HubUpdateView(HubUpdate):
 
 
 class OpenRGBServerSettings(BaseModel):
-    """What people enter for an OpenRGB server."""
+    """Turn on the SDK server in OpenRGB first."""
 
     model_config = _CLOSED
 
@@ -156,7 +172,10 @@ class OpenRGBServerSettings(BaseModel):
         title="Name",
         json_schema_extra=_without_default,
     )
-    address: HubAddress
+    address: HubAddress = Field(
+        description="The computer that OpenRGB runs on: its host name or IPv4 address. "
+        "127.0.0.1 is the one LedFx runs on"
+    )
     port: HubPort = OPENRGB_PORT
 
 

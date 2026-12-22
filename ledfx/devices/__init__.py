@@ -41,7 +41,13 @@ from ledfx.configuration.fields import (
     output_setting_fields,
     register_enum_source,
 )
-from ledfx.configuration.hubs import all_settings, hub_of, hub_with_same
+from ledfx.configuration.hubs import (
+    all_settings,
+    hub_of,
+    hub_with_same,
+    own_settings,
+    settings_from,
+)
 from ledfx.configuration.models import DeviceEntry, HubEntry, PatternPart
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.device_patterns import DevicePatterns
@@ -2023,14 +2029,22 @@ class DeviceManager(RegistryLoader[Device]):
                     "Device %s: setting it up failed: %s", device.name, result
                 )
 
-    async def add(self, device_type: str, config: dict[str, object]) -> Device:
+    async def add(
+        self, device_type: str, config: dict[str, object], hub: HubEntry | None = None
+    ) -> Device:
         """add_new_device, with the reason for a refusal: a pydantic
         ValidationError or RefusedConfig for a bad config, AddressInUse, a
         Conflict or Invalid for its name, SafeMode, NeedsPairing, or NotReady
-        when the device could not be set up now."""
+        when the device could not be set up now. Behind hub, which has the address
+        and the login, also a Conflict or NotFound when that changed or went
+        meanwhile."""
         ensure_writable(self._ledfx)
+        if hub is not None:
+            await self._ledfx.hubs.ensure_usable(hub)
+            self._ledfx.hubs.ensure_still(hub)
+            config = config | settings_from(hub)
         try:
-            return await self.add_new_device(device_type, config)
+            return await self.add_new_device(device_type, config, hub)
         except (LedFxError, ValidationError):
             raise
         except (OSError, aiohttp.ClientError) as err:
@@ -2049,7 +2063,7 @@ class DeviceManager(RegistryLoader[Device]):
                 raise NotReady(_no_answer(err.__cause__)) from err
             raise NotReady(str(err)) from err
 
-    async def add_new_device(self, device_type, device_config):
+    async def add_new_device(self, device_type, device_config, hub=None):
         """
         Creates a new device, its own virtual and a virtual for each of its
         parts: all of them or, when the add fails or is cancelled, none.
@@ -2206,14 +2220,16 @@ class DeviceManager(RegistryLoader[Device]):
         if self._lights_let_go:
             device.let_go()
         try:
-            hub = hub_with_same(self._ledfx.config, device_type, config.as_dict())
-            if hub is not None:
-                device.keep_to(hub)
+            same = hub or hub_with_same(
+                self._ledfx.config, device_type, config.as_dict()
+            )
+            if same is not None:
+                device.keep_to(same)
             # All the waiting: nothing is registered or stored before it ends.
             if hasattr(device, "async_initialize"):
                 await device.async_initialize()
             sub_virtuals = await device.find_sub_virtuals()
-            self._store_new_device(device, wled_matrix, sub_virtuals)
+            self._store_new_device(device, wled_matrix, sub_virtuals, hub)
         except BaseException:
             start_on_loop(self._ledfx.loop, shut_down(device))
             raise
@@ -2229,6 +2245,7 @@ class DeviceManager(RegistryLoader[Device]):
         device: Device,
         wled_matrix: MatrixShape | None,
         sub_virtuals: Sequence[SubVirtual],
+        hub: HubEntry | None,
     ) -> None:
         """Register and store a device that is set up, with its virtuals, in
         one step: nothing awaits, so nobody sees a part of it. When any of it
@@ -2240,18 +2257,22 @@ class DeviceManager(RegistryLoader[Device]):
             raise ValueError("LedFx is stopping")
         if self._ledfx.config_store.replaced:
             raise ValueError("LedFx restarts with another config")
+        if hub is not None:
+            self._ledfx.hubs.ensure_still(hub)
+        hub_id = None if hub is None else hub.id
+        entry = DeviceEntry(
+            id=device.id,
+            type=device.type,
+            hub_id=hub_id,
+            config={},
+            hardware_id=device.hardware_id,
+        )
+        entry.config = own_settings(entry, device.config.as_dict())
         hubs_before = {hub.id for hub in self._ledfx.config.hubs}
         with self._ledfx.config_store.transaction(virtuals=()):
             self._objects[device.id] = device
             try:
-                self._ledfx.config_store.add_device(
-                    DeviceEntry(
-                        id=device.id,
-                        type=device.type,
-                        config=device.config.as_dict(),
-                        hardware_id=device.hardware_id,
-                    )
-                )
+                self._ledfx.config_store.add_device(entry)
                 self._ledfx.virtuals.add_for_device(device, sub_virtuals, wled_matrix)
             except BaseException:
                 super().destroy(device.id)
@@ -2259,6 +2280,9 @@ class DeviceManager(RegistryLoader[Device]):
                 made = {hub.id for hub in self._ledfx.config.hubs} - hubs_before
                 self._ledfx.config_store.drop_unused_hubs(made)
                 raise
+        if hub is not None:
+            # The bridge can have made a new one while the device was set up.
+            self._ledfx.hubs.share_login_of(device)
         self._ledfx.hubs.check_changed()
 
     def _known_devices(self) -> list[Device]:

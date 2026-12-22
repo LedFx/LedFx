@@ -243,6 +243,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "paused_by",
         "plan_device_removal",
         "plan_removal",
+        "plan_removal_of_devices",
         "references_to",
         "running_effect",
         "running_effect_as_stored",

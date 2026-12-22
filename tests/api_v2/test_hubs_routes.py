@@ -5,6 +5,7 @@ import asyncio
 import json
 import socket
 from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, datetime
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock
 
@@ -15,10 +16,15 @@ from ledfx import behind_hubs, openrgb_discovery
 from ledfx import hubs as hubs_module
 from ledfx.api.device import DeviceEndpoint
 from ledfx.api.virtual import VirtualEndpoint
+from ledfx.configuration.models import HubEntry
 from ledfx.derived_changes import DerivedChanges
+from ledfx.devices import Device, SubVirtual
+from ledfx.devices.openrgb import OpenRGB
+from ledfx.devices.output_supervisor import OutputSupervisor
 from ledfx.events import Event, Resource, ResourceChangedEvent
+from ledfx.finding import Seen
 from ledfx.hue_bridge import Area, BridgeAccess, HubTrouble
-from ledfx.trouble import TroubleCode
+from ledfx.trouble import Trouble, TroubleCode
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_hubs_are_watched import (
     BRIDGE_ID,
@@ -30,13 +36,13 @@ from tests.test_hubs_are_watched import (
 )
 from tests.test_utilities.device_core import ADDRESS_OF_HOST, core_on_a_fake_network
 from tests.test_utilities.fake_openrgb import About, FakeOpenRGB, ServerDevice
-from tests.test_utilities.virtuals_core import enter_safe_mode
+from tests.test_utilities.virtuals_core import add_virtual, enter_safe_mode
 from tests.v1_golden.harness import Step, build_app, replay
 
 HUBS = "/api/v2/hubs"
 BRIDGE = f"{HUBS}/hub_br1dge0000"
 SERVER = f"{HUBS}/hub_server0000"
-LOUNGE, KITCHEN, BOARD = "dev_l0unge0000", "dev_k1tchen000", "dev_b0ard00000"
+LOUNGE, KITCHEN, BOARD = "dev_r00m000000", "dev_k1tchen000", "dev_b0ard00000"
 ELSEWHERE = "192.0.2.77"
 Json = dict[str, object]
 
@@ -154,6 +160,10 @@ async def test_the_areas_of_a_bridge(
         assert str(address) == OLD
         return area_id == "area-1"
 
+    def to_add(name: str, group_name: str) -> Json:
+        config = {"name": name, "group_name": group_name}
+        return {"type": "hue", "hub_id": "hub_br1dge0000", "config": config}
+
     monkeypatch.setattr(behind_hubs, "areas_of", areas_of)
     monkeypatch.setattr(behind_hubs, "is_streamed_here", is_streamed_here)
     assert await behind(v2_client, BRIDGE) == [
@@ -164,6 +174,8 @@ async def test_the_areas_of_a_bridge(
             "led_count": 6,
             "device_id": LOUNGE,
             "used_by_another_app": False,
+            "add": to_add("Cinema", "Cinema"),
+            "cannot_add": None,
         },
         {
             "key": "area-2",
@@ -172,6 +184,8 @@ async def test_the_areas_of_a_bridge(
             "led_count": 1,
             "device_id": KITCHEN,
             "used_by_another_app": False,
+            "add": to_add("kitchen", "kitchen"),
+            "cannot_add": None,
         },
         {
             "key": "area-3",
@@ -180,11 +194,31 @@ async def test_the_areas_of_a_bridge(
             "led_count": 0,
             "device_id": None,
             "used_by_another_app": True,
+            # LedFx has a device by that name, for the first one.
+            "add": None,
+            "cannot_add": behind_hubs.NAME_IS_TAKEN,
         },
     ]
     assert [(a.certificate, a.username) for a in asked] == [(CERTIFICATE, "me")]
     assert "k3y" not in str(await behind(v2_client, BRIDGE))
     assert len(asked) == 2  # each time
+
+
+async def test_of_two_areas_with_one_name_the_first_can_be_added(
+    v2_client: Client, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx finds an area by its name."""
+
+    async def areas_of(access: BridgeAccess, port: int) -> list[Area]:
+        return [
+            Area(key, name, light_count=1, channel_count=1, is_active=False)
+            for key, name in (("a", "Room"), ("b", "room"), ("c", "Hall"))
+        ]
+
+    monkeypatch.setattr(behind_hubs, "areas_of", areas_of)
+    listed = await behind(v2_client, BRIDGE)
+    assert [area["cannot_add"] is None for area in listed] == [True, False, True]
+    assert [area["add"] is None for area in listed] == [False, True, False]
 
 
 async def test_the_devices_of_a_server(
@@ -199,7 +233,7 @@ async def test_the_devices_of_a_server(
     server.install(monkeypatch, openrgb_discovery)
     listed = await behind(v2_client, SERVER)
     shown = [(d["name"], d["led_count"], d["device_id"]) for d in listed]
-    assert shown == [("Fan", 4, BOARD), ("RAM", 8, None), ("RAM", 8, None)]
+    assert shown == [("Fan", 4, BOARD), ("RAM 1", 8, None), ("RAM 2", 8, None)]
     assert {d["light_count"] for d in listed} == {None}
     assert {d["used_by_another_app"] for d in listed} == {None}
     # The fan goes, and the server numbers the others anew. Another stick says the
@@ -281,6 +315,276 @@ async def test_a_hub_that_changes_while_it_is_asked_lists_nothing(
 
 
 # ---- reading ----
+# ---- its devices ----
+DEVICES = "/api/v2/devices"
+
+
+async def added(client: Client, body: Json) -> Json:
+    response = await client.post(DEVICES, json=body)
+    assert response.status == 201, await response.text()
+    device: Json = await response.json()
+    return device
+
+
+@pytest.fixture
+def server(server_port: int, monkeypatch: pytest.MonkeyPatch) -> FakeOpenRGB:
+    fan = ServerDevice(0, "Fan", DeviceType.COOLER, 4)
+    lamp = ServerDevice(1, "Fan", DeviceType.COOLER, 8)
+    server = FakeOpenRGB("127.0.0.1", server_port, fan, lamp)
+    server.install(monkeypatch, openrgb_discovery)
+    return server
+
+
+async def test_a_device_names_its_hub_and_has_no_setting_of_it(
+    v2_client: Client,
+) -> None:
+    for device_id, hub_id in ((LOUNGE, "hub_br1dge0000"), (BOARD, "hub_server0000")):
+        device = await answer_of(v2_client, f"{DEVICES}/{device_id}")
+        assert (device["hub_id"], device["secrets_set"]) == (hub_id, [])
+        of_hub = {"ip_address", "port", "username", "clientkey"}
+        assert not of_hub & as_json(device["config"]).keys()
+
+
+async def test_what_is_behind_a_hub_can_be_added_as_it_is_listed(
+    v2_client: Client,
+    server: FakeOpenRGB,
+    server_port: int,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    core = core_of(v2_client)
+    hubs = list(core.config.hubs)
+    _, lamp = await behind(v2_client, SERVER)
+    device = await added(v2_client, as_json(lamp["add"]))
+    assert (device["hub_id"], device["pixel_count"]) == ("hub_server0000", 8)
+    config = core.devices.get(device["id"]).config
+    assert (config.ip_address, config.port) == ("127.0.0.1", server_port)
+    entry = core.config_store.device_entry(device["id"])
+    assert entry.hub_id == "hub_server0000"
+    assert not {"ip_address", "port"} & entry.config.keys()
+    assert "dropped" not in caplog.text  # nobody has named another address
+    assert core.config.hubs == hubs
+    assert [d["device_id"] for d in await behind(v2_client, SERVER)] == [
+        BOARD,
+        device["id"],
+    ]
+
+
+async def test_all_that_is_behind_a_hub_can_be_added(
+    v2_client: Client, server: FakeOpenRGB
+) -> None:
+    """Two that the server calls the same are listed with two names."""
+    core_of(v2_client).virtuals.remove_device(BOARD)
+    bodies = [as_json(d["add"]) for d in await behind(v2_client, SERVER)]
+    names = [(await added(v2_client, body))["name"] for body in bodies]
+    assert names == ["Fan 1", "Fan 2"]
+
+
+@pytest.mark.parametrize(
+    ("type_id", "hub_id"),
+    [
+        ("hue", None),
+        ("hue", "hub_n0ne000000"),
+        ("hue", "hub_server0000"),  # of the other type
+        ("dummy", "hub_server0000"),
+    ],
+)
+async def test_a_device_needs_the_hub_that_it_is_behind(
+    v2_client: Client, type_id: str, hub_id: str | None
+) -> None:
+    config = {"name": "New", "pixel_count": 1} if type_id == "dummy" else {}
+    body = {"type": type_id, "hub_id": hub_id, "config": config}
+    response = await v2_client.post(DEVICES, json=body)
+    problem = await expect_problem(response, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "hub_id"]
+
+
+@pytest.mark.parametrize("method", ["POST", "PATCH"])
+async def test_a_setting_of_the_hub_is_none_of_a_device(
+    v2_client: Client, method: str
+) -> None:
+    """v2 once took them there. Who still sends one hears where it is now."""
+    config = {"username": "me", "group_name": "Hall", "ip_address": NEW}
+    path, body = f"{DEVICES}/{LOUNGE}", {"config": config}
+    if method == "POST":
+        path, body = DEVICES, {"type": "hue", "config": config}
+    response = await v2_client.request(method, path, json=body)
+    problem = await expect_problem(response, 422, "validation")
+    assert [error["loc"][-1] for error in problem["errors"]] == [
+        "ip_address",
+        "username",
+    ]
+    assert all("hub_id" in error["msg"] for error in problem["errors"])
+    assert addresses(core_of(v2_client))[LOUNGE] == OLD
+
+
+async def test_a_device_can_not_be_added_behind_a_bridge_that_forgot_ledfx(
+    v2_client: Client, network: Network
+) -> None:
+    network.bridges[OLD].knows_login = False
+    config = {"name": "Hall", "group_name": "Hall"}
+    body = {"type": "hue", "hub_id": "hub_br1dge0000", "config": config}
+    response = await v2_client.post(DEVICES, json=body)
+    problem = await expect_problem(response, 409, "needs-pairing")
+    assert "Upstairs" in problem["detail"]
+    del network.bridges[OLD]
+    response = await v2_client.post(DEVICES, json=body)
+    problem = await expect_problem(response, 503, "unavailable")
+    assert "Upstairs" in problem["detail"]
+
+
+async def test_a_hub_that_changes_while_a_device_is_added_gets_none(
+    v2_client: Client, server: FakeOpenRGB, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The device was set up at the address that the hub had."""
+    core = core_of(v2_client)
+    _, lamp = await behind(v2_client, SERVER)
+
+    async def find_sub_virtuals(self: Device) -> list[SubVirtual]:
+        response = await v2_client.patch(SERVER, json={"address": "127.0.0.3"})
+        assert response.status == 200, await response.text()
+        return []
+
+    monkeypatch.setattr(OpenRGB, "find_sub_virtuals", find_sub_virtuals)
+    response = await v2_client.post(DEVICES, json=lamp["add"])
+    await expect_problem(response, 409, "conflict")
+    assert core.hubs.device_ids_behind("hub_server0000") == [BOARD]
+    assert len(core.config.hubs) == 2
+
+
+async def test_a_hub_that_goes_while_a_device_is_added_is_no_such_hub(
+    v2_client: Client, server: FakeOpenRGB, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core = core_of(v2_client)
+    _, lamp = await behind(v2_client, SERVER)
+
+    async def find_sub_virtuals(self: Device) -> list[SubVirtual]:
+        response = await v2_client.delete(SERVER, params={"with_devices": "true"})
+        assert response.status == 204, await response.text()
+        return []
+
+    monkeypatch.setattr(OpenRGB, "find_sub_virtuals", find_sub_virtuals)
+    response = await v2_client.post(DEVICES, json=lamp["add"])
+    problem = await expect_problem(response, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "hub_id"]
+    assert [entry.id for entry in core.config.devices] == [LOUNGE, KITCHEN]
+
+
+async def test_a_hub_that_changed_while_it_was_asked_stops_the_add_there(
+    v2_client: Client, server: FakeOpenRGB, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core = core_of(v2_client)
+    _, lamp = await behind(v2_client, SERVER)
+
+    async def ensure_usable(hub: HubEntry) -> None:
+        core.config.hubs[1] = hub.model_copy(update={"address": "127.0.0.3"})
+
+    monkeypatch.setattr(core.hubs, "ensure_usable", ensure_usable)
+    set_up = AsyncMock()
+    monkeypatch.setattr(core.devices, "add_new_device", set_up)
+    response = await v2_client.post(DEVICES, json=lamp["add"])
+    await expect_problem(response, 409, "conflict")
+    set_up.assert_not_awaited()
+
+
+async def test_a_hub_that_could_not_be_asked_is_offline_at_once(
+    v2_client: Client, network: Network
+) -> None:
+    """Not a minute later, beside a list of its devices that says so."""
+    await core_of(v2_client).hubs.check_all()
+    assert (await answer_of(v2_client))["online"] is True
+    del network.bridges[OLD]
+    response = await v2_client.get(f"{BRIDGE}/behind")
+    problem = await expect_problem(response, 503, "unavailable")
+    hub = await answer_of(v2_client)
+    assert hub["online"] is False
+    assert str(as_json(hub["trouble"])["reason"]) in problem["detail"]
+
+
+async def test_a_hub_that_answers_again_is_online_at_once(
+    v2_client: Client, server: FakeOpenRGB, server_port: int
+) -> None:
+    lamp = as_json((await behind(v2_client, SERVER))[1]["add"])
+
+    async def after_a_failure() -> None:
+        server.at = ("127.0.0.1", 1)
+        response = await v2_client.get(f"{SERVER}/behind")
+        await expect_problem(response, 503, "unavailable")
+        assert (await answer_of(v2_client, SERVER))["online"] is False
+        server.at = ("127.0.0.1", server_port)
+
+    await after_a_failure()
+    await behind(v2_client, SERVER)
+    assert (await answer_of(v2_client, SERVER))["online"] is True
+    await after_a_failure()
+    device = await added(v2_client, lamp)
+    assert (device["online"], device["trouble"]) == (True, None)
+
+
+async def test_the_found_list_tells_when_a_hub_comes_or_goes(
+    v2_client: Client, server_port: int
+) -> None:
+    core = core_of(v2_client)
+    server = {"address": "127.0.0.1", "port": server_port}
+    core.found.note("openrgb", Seen("pc", "OpenRGB", "127.0.0.1", server))
+    told: list[int] = []
+
+    def hear(event: Event) -> None:
+        assert isinstance(event, ResourceChangedEvent)
+        if event.resource is Resource.FOUND:
+            told.append(len(core.found.items()))
+
+    core.events.add_listener(hear, Event.RESOURCE_CHANGED)
+    assert (await v2_client.delete(SERVER, params={"with_devices": "true"})).ok
+    response = await v2_client.post(HUBS, json={"type": "openrgb", **server})
+    assert response.status == 201, await response.text()
+    await asyncio.sleep(0.01)
+    assert told == [1, 0]
+
+
+async def test_the_devices_of_a_hub_in_trouble_point_to_it(
+    v2_client: Client, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core = core_of(v2_client)
+    await core.hubs.check_all()
+    device = await answer_of(v2_client, f"{DEVICES}/{LOUNGE}")
+    assert (device["online"], device["trouble"]) == (True, None)
+    told: list[tuple[object, str | None]] = []
+
+    def hear(event: Event) -> None:
+        assert isinstance(event, ResourceChangedEvent)
+        told.append((event.resource, event.id))
+
+    core.events.add_listener(hear, Event.RESOURCE_CHANGED)
+    stop = core.derived_changes.watch([Resource.DEVICE])
+    del network.bridges[OLD]
+    await core.hubs.check_all()
+    core.derived_changes.look_at(Resource.DEVICE)
+    await asyncio.sleep(0.01)
+    stop()
+    assert told == [(Resource.DEVICE, LOUNGE), (Resource.DEVICE, KITCHEN)]
+
+    of_hub = as_json((await answer_of(v2_client))["trouble"])
+    for device_id in (LOUNGE, KITCHEN):
+        device = await answer_of(v2_client, f"{DEVICES}/{device_id}")
+        assert device["online"] is False
+        assert device["trouble"] == {
+            "code": "hub",
+            "reason": 'Its bridge "Upstairs" can\'t be used now',
+            "since": of_hub["since"],
+        }
+    device = await answer_of(v2_client, f"{DEVICES}/{BOARD}")
+    assert (device["online"], device["trouble"]) == (True, None)
+
+    # One that has trouble of its own points to the hub as well.
+    own = Trouble("Its area is gone", datetime.now(UTC), TroubleCode.NO_ANSWER)
+    monkeypatch.setattr(OutputSupervisor, "trouble", own)
+    troubles = [
+        as_json((await answer_of(v2_client, f"{DEVICES}/{device_id}"))["trouble"])
+        for device_id in (LOUNGE, BOARD)
+    ]
+    assert [trouble["code"] for trouble in troubles] == ["hub", "no_answer"]
+
+
 async def test_a_hub_shows_no_login(v2_client: Client) -> None:
     await core_of(v2_client).hubs.check_all()
     assert await answer_of(v2_client) == {
@@ -632,6 +936,43 @@ async def test_a_hub_with_devices_goes_only_with_them(v2_client: Client) -> None
     assert "k3y" not in core.config.model_dump_json()
 
 
+async def test_removal_says_what_goes_with_a_hub_and_its_devices(
+    v2_client: Client,
+) -> None:
+    """A light on two of its devices would outlive either of them."""
+    core = core_of(v2_client)
+    both, across = "vrt_b0th000000", "vrt_acr0ss0000"
+    for virtual_id, other in ((both, KITCHEN), (across, BOARD)):
+        segments: list[list[object]] = [
+            [LOUNGE, 0, 0, False],
+            [other, 0, 0, False],
+        ]
+        add_virtual(core, virtual_id, virtual_id, segments)
+    before = core.config.model_dump()
+    response = await v2_client.get(f"{BRIDGE}/removal")
+    assert response.status == 200, await response.text()
+    removal: Json = await response.json()
+    own = [device_id.replace("dev_", "vrt_") for device_id in (LOUNGE, KITCHEN)]
+    assert removal["device_ids"] == [LOUNGE, KITCHEN]
+    assert removal["virtual_ids"] == [*own, both]
+    assert removal["shortened_virtual_ids"] == [across]
+    assert core.config.model_dump() == before
+
+    response = await v2_client.delete(BRIDGE, params={"with_devices": "true"})
+    assert response.status == 204
+    board = BOARD.replace("dev_", "vrt_")
+    assert [entry.id for entry in core.config.virtuals] == [board, across]
+
+
+async def test_a_hub_without_devices_takes_nothing_with_it(v2_client: Client) -> None:
+    core_of(v2_client).virtuals.remove_device(BOARD)
+    removal = await answer_of(v2_client, f"{SERVER}/removal")
+    assert set(map(str, removal.values())) == {"[]"}
+    await expect_problem(
+        await v2_client.get(f"{HUBS}/hub_n0ne000000/removal"), 404, "not-found"
+    )
+
+
 async def test_a_hub_stays_without_its_last_device(v2_client: Client) -> None:
     assert (await v2_client.delete(f"/api/v2/devices/{BOARD}")).status == 204
     assert (await answer_of(v2_client, SERVER))["device_ids"] == []
@@ -682,7 +1023,8 @@ async def test_a_change_back_is_told_of_after_an_answer_has_shown_it(
 
     def hear(event: Event) -> None:
         assert isinstance(event, ResourceChangedEvent)
-        told.append((event.id, event.change))
+        if event.resource is Resource.HUB:
+            told.append((event.id, event.change))
 
     core.events.add_listener(hear, Event.RESOURCE_CHANGED)
     stop = core.derived_changes.watch([Resource.HUB])

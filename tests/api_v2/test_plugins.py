@@ -28,6 +28,7 @@ from ledfx.api.v2.models.plugins import (
 )
 from ledfx.configuration.fields import secret_fields
 from ledfx.configuration.jsonshape import as_dict
+from ledfx.configuration.models import HUB_SETTINGS
 from ledfx.devices import Device
 from ledfx.effects import Effect, EffectRegistry
 from ledfx.integrations import Integration
@@ -75,12 +76,14 @@ def test_variant_is_strict_closed_and_complete(kind: PluginKind, type_id: str) -
     assert variant is variants(kind)[type_id]
     assert variant.__name__ == f"{PREFIX[kind]}Config_{type_id}"
     # A setting that LedFx finds out itself is no setting in v2, but a secret is.
+    # Neither is one that a bridge or server has for its devices.
+    of_hub = HUB_SETTINGS.get(type_id, frozenset())
     found_out = {
         name
         for name in model.model_fields
         if name not in model.model_json_schema()["properties"]
     } - secret_fields(model)
-    assert set(variant.model_fields) == set(model.model_fields) - found_out
+    assert set(variant.model_fields) == set(model.model_fields) - found_out - of_hub
 
     defaults = {
         name: value
@@ -139,7 +142,8 @@ def test_no_answer_has_a_field_for_a_secret(kind: PluginKind, type_id: str) -> N
     assert issubclass(view, BaseModel)
     assert not secrets & set(view.model_fields)
     # A request can set one.
-    assert secrets <= set(variants(kind)[type_id].model_fields)
+    of_hub = HUB_SETTINGS.get(type_id, frozenset())
+    assert secrets - of_hub <= set(variants(kind)[type_id].model_fields)
 
 
 def test_effect_state_union_is_discriminated_by_type() -> None:

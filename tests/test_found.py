@@ -21,7 +21,7 @@ from ledfx import launchpad_discovery, lifx_discovery, openrgb_discovery, utils
 from ledfx.api.config import ConfigEndpoint
 from ledfx.configuration.models import DeviceEntry, HubEntry
 from ledfx.core import LedFxCore
-from ledfx.devices import Device
+from ledfx.devices import Device, DeviceManager
 from ledfx.devices.wled import WLEDDevice
 from ledfx.errors import NotFound, Unavailable
 from ledfx.events import (
@@ -515,6 +515,11 @@ def test_a_core_starts_looking(
     start, add_wleds = MagicMock(), MagicMock()
     monkeypatch.setattr(FoundList, "start", start)
     monkeypatch.setattr(WLEDDiscovery, "add_wleds", add_wleds)
+
+    async def one_gets_a_login(devices: DeviceManager) -> None:
+        core.hubs._tell()
+
+    monkeypatch.setattr(DeviceManager, "async_initialize_devices", one_gets_a_login)
     core = LedFxCore(str(tmp_path), offline_mode=offline)
     core.config.scan_on_startup = True
     try:

@@ -318,6 +318,11 @@ class FoundList:
         """The services it announced: more than one after it got a new name."""
         return [name for name, one in self._announced.items() if one.key == key]
 
+    def hubs_changed(self) -> None:
+        """One that LedFx has leaves the list, and one that it lost comes back."""
+        assert_loop_thread(self._ledfx.loop)
+        self._tell()
+
     # ---- listening and searching -------------------------------------------
 
     def start(self) -> None:

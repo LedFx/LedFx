@@ -120,7 +120,7 @@ export async function findDevices(
 ): Promise<void> {
 	// LedFx's schemas say which types can be searched for, and what each search takes. The generated
 	// paths are only those of this version, so the path is taken for one that takes a body.
-	const path = `/api/v2/discovery/${type}` as '/api/v2/discovery/openrgb';
+	const path = `/api/v2/discovery/${type}` as '/api/v2/discovery/wled';
 	await runJob(
 		(signal) => answer(v2.POST(path, { body: takes as never, signal })),
 		(each): each is Item => 'type' in each && each.type === type,

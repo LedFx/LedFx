@@ -295,8 +295,8 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "GET /api/find_lifx": by("POST /discovery/lifx", "POST /devices"),
     # What is at one address: a LIFX device added by its address alone is asked.
     "POST /api/find_lifx": by("POST /devices"),
-    "GET /api/find_openrgb": by("POST /discovery/openrgb"),
-    "POST /api/find_openrgb": by("POST /discovery/openrgb"),
+    "GET /api/find_openrgb": by("POST /hubs", "GET /hubs/{hub_id}/behind"),
+    "POST /api/find_openrgb": by("POST /hubs", "GET /hubs/{hub_id}/behind"),
     "GET /api/find_launchpad": by("POST /discovery/launchpad"),
     "GET /api/sendspin/discover": by("POST /discovery/sendspin"),
     # A Nanoleaf added without a token asks the panel for one.
