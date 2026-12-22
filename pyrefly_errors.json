@@ -14428,20 +14428,6 @@
       "severity": "error"
     },
     {
-      "column": 28,
-      "path": "tests/test_apis.py",
-      "name": "missing-module-attribute",
-      "concise_description": "Could not import `all_effects` from `tests.conftest`",
-      "severity": "error"
-    },
-    {
-      "column": 41,
-      "path": "tests/test_apis.py",
-      "name": "missing-module-attribute",
-      "concise_description": "Could not import `audio_configs` from `tests.conftest`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "tests/test_apis.py",
       "name": "implicit-any-parameter",

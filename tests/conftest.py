@@ -22,7 +22,6 @@ from lifx_emulator.factories import create_device
 from lifx_emulator.repositories import DeviceRepository
 
 from ledfx.loop_thread import raise_off_the_loop
-from tests.test_definitions.all_effects import get_ledfx_effects
 from tests.test_definitions.audio_configs import get_ledfx_audio_configs
 from tests.test_utilities import (
     audio_input_guard,
@@ -34,7 +33,7 @@ from tests.test_utilities.consts import BASE_PORT, SERVER_PATH
 from tests.test_utilities.finished_apps import forget_finished_apps
 from tests.test_utilities.refusals import RECORD_VARIABLE, Refusals
 from tests.test_utilities.running_ledfx import LISTENING
-from tests.test_utilities.test_utils import TEST_CONFIG_DIR
+from tests.test_utilities.test_utils import TEST_CONFIG_DIR, APITestCase
 
 if TYPE_CHECKING:
     from xdist.workermanage import WorkerController
@@ -60,6 +59,7 @@ bind_once.install()
 
 # The live LedFx child process, and where its stdout and stderr go
 ledfx: subprocess.Popen[bytes] | None = None
+audio_configs: dict[str, APITestCase]
 LEDFX_OUT = os.path.join(TEST_CONFIG_DIR, "ledfx-stdout.log")
 
 # LIFX emulator globals
@@ -233,7 +233,7 @@ def _wait_until_ready(proc: subprocess.Popen[bytes], timeout: float = 60) -> Non
 
 
 def _start_ledfx() -> None:
-    global ledfx, all_effects, audio_configs
+    global ledfx, audio_configs
     # A fixed dir (CI), or a dead run that had our pid, may hold an old config.json.
     # Only clear a dir this harness made, so LEDFX_TEST_CONFIG_DIR=~/.ledfx can't wipe a real config.
     marker = os.path.join(TEST_CONFIG_DIR, ".ledfx-test-dir")
@@ -271,12 +271,8 @@ def _start_ledfx() -> None:
         )
     _wait_until_ready(ledfx)
 
-    # Dynamic import of tests happens here
-    # Needs to be done at session start so that the tests are available to pytest
-    # This is a hack to get around the fact that pytest doesn't support dynamic imports
-    all_effects = get_ledfx_effects()
+    # The audio cases need the live schema before pytest collects test_apis.
     audio_configs = get_ledfx_audio_configs()
-    # To add another test group, add it here, and then in test_apis.py
 
 
 @pytest.fixture
