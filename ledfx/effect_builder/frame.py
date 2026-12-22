@@ -44,6 +44,10 @@ class Grid:
         """The middle of each row, from 0 to 1."""
         return _middles(self.rows).reshape(self.rows, 1)
 
+    def halved(self) -> "Grid":
+        """Half the rows and half the columns, rounded up."""
+        return Grid(-(-self.rows // 2), -(-self.columns // 2))
+
     @property
     def is_strip(self) -> bool:
         return self.rows == 1
