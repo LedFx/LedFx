@@ -15,7 +15,7 @@ When launching LedFx from the command line, or by editing properties of a deskto
 - `--offline`: Send no crash reports and don't check for updates, whatever the settings say.
 - `--crash-reports yes|no`: Whether LedFx sends crash reports to its developers. LedFx stores the answer, so once is enough. An option that stays in a shortcut or a service file counts again at each start, also after you changed the setting in a client.
 - `--sentry-crash-test`: Crash LedFx, to test the crash reports of a LedFx that sends them.
-- `--ci-smoke-test`: Launch LedFx and then exit after 5 seconds to sanity check the install. Fails if a part of LedFx is missing, or if LedFx can't watch for audio devices.
+- `--ci-smoke-test`: Launch LedFx, check that it serves both of its web pages, and exit after 5 seconds. Fails if a part of LedFx is missing, or if LedFx can't watch for audio devices.
 - `--clear-config`: Launch LedFx, backup the config, clear the config, and continue with a clean startup.
 - `--clear-effects`: Launch LedFx, load the config, clear all active effects on all virtuals. Effect configurations are persisted, just turned off.
 - `--dump-schemas PATH`: Write every config JSON Schema (as served by /api/schemas) to PATH and exit.

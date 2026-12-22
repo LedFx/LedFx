@@ -57,28 +57,35 @@ const ROUTES: { name: Address['name']; section: string; param?: 'id' | 'type' }[
 	{ name: 'add-device', section: 'add-device', param: 'type' }
 ];
 
-/** Where links to the classic page lead here, by its section. They go with that page, in 3.0.0. */
+/**
+ * Where links to the classic page lead here, by its section, which it takes in any case. They go with
+ * that page, in 3.0.0.
+ */
 const CLASSIC_SECTIONS: Record<string, Address> = {
-	Home: { name: 'lights' },
-	Devices: { name: 'lights' },
+	home: { name: 'lights' },
+	devices: { name: 'lights' },
 	device: { name: 'lights' },
-	Scenes: { name: 'scenes' },
-	Playlists: { name: 'scenes' },
-	Integrations: { name: 'settings' },
-	Settings: { name: 'settings' }
+	scenes: { name: 'scenes' },
+	playlists: { name: 'scenes' },
+	integrations: { name: 'settings' },
+	settings: { name: 'settings' }
 };
 
 export function parseRoute(hash: string): Route {
 	try {
 		const [section = '', value, ...rest] = hash
 			.replace(/^#?\/?/, '')
+			.replace(/\?.*/, '') // Only the classic page has these: #/Settings?...
 			.split('/')
 			.map(decodeURIComponent);
 		const route = ROUTES.find((each) => each.section === section && !each.param === !value);
 		if (route && value !== '' && rest.length === 0) {
 			return { name: route.name, ...(route.param && { [route.param]: value }) } as Route;
 		}
-		if (Object.hasOwn(CLASSIC_SECTIONS, section)) return CLASSIC_SECTIONS[section]!;
+		const classic = section.toLowerCase();
+		if (Object.hasOwn(CLASSIC_SECTIONS, classic) && (value === undefined || classic === 'device')) {
+			return CLASSIC_SECTIONS[classic]!;
+		}
 	} catch {
 		// Not percent-encoded text: no link of ours.
 	}
@@ -119,6 +126,10 @@ class Router {
 			// Not again when somebody has said "leave" and goes to the classic page.
 			if (hasUnsaved() && !this.#allowed) event.preventDefault();
 		});
+		window.addEventListener('pageshow', (event) => {
+			// Back from there the browser may show this page as it was, with what "leave" allowed.
+			if (event.persisted) this.#allowed = false;
+		});
 	}
 
 	replace(address: Address): void {
@@ -153,7 +164,8 @@ class Router {
 		} else {
 			const classic = classicAddress(location.hash);
 			if (classic) {
-				location.replace(classic);
+				// After this event: during it, Firefox keeps the entry, and Back would lead there again.
+				setTimeout(() => location.replace(classic));
 				return;
 			}
 			this.#place = place;
