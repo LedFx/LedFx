@@ -352,6 +352,10 @@ Behaviour worth knowing:
 - A moment of a song has one trigger, and an event with its filter one listener;
   a second one is a 409. The id is made from them, so neither can be changed by a
   `PATCH`: delete it, and create another.
+- `GET …/event-types` lists the events that a QLC+ listener can wait for, with
+  each filter's values and a `label` to show for each. An effect is filtered by
+  its type (`{"name": "effect_type", "value": "rainbow"}`), and a scene by its id:
+  neither changes with the name. Without a filter, every effect or scene counts.
 - A listener sends a `value` from 0 to 255 to a QLC+ slider, and an `action` to any
   other widget. `GET …/widgets` lists the `actions` of each: `press` for a button,
   and `release` too for one that flashes; `on` and `off` for audio triggers. A

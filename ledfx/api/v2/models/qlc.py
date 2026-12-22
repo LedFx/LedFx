@@ -18,7 +18,7 @@ _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
 # The events of ledfx.events.Event that a listener can listen to.
 EventType = Literal["effect_set", "effect_cleared", "scene_activated"]
-FilterName = Literal["effect_name", "scene_id"]
+FilterName = Literal["effect_type", "scene_id"]
 WidgetType = Literal["button", "slider", "audio_triggers"]
 
 # By the names that QLC.console_widgets gives them.

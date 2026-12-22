@@ -27,7 +27,7 @@ CONFIG: dict[str, object] = {
             "type": "qlc",
             "config": {"name": "Desk"},
             "data": [
-                ["effect_set", {"effect_name": "Rainbow"}, True, {"1": 255}],
+                ["effect_set", {"effect_type": "rainbow"}, True, {"1": 255}],
                 # As v1 stores what its caller sends.
                 ["effect_cleared", None, False, {"2": "on", "x": 300, "4": NAN}],
             ],
@@ -118,7 +118,7 @@ async def test_the_list(v2_client: Client) -> None:
     assert rainbow == {
         "id": rainbow["id"],
         "event_type": "effect_set",
-        "filters": [{"name": "effect_name", "value": "Rainbow"}],
+        "filters": [{"name": "effect_type", "value": "rainbow"}],
         "values": [{"widget_id": "1", "value": 255, "action": "press"}],
         "active": True,
     }
@@ -217,7 +217,7 @@ async def test_it_listens_only_while_active(
     [
         {
             "event_type": "effect_set",
-            "filters": [{"name": "effect_name", "value": "Rainbow"}],
+            "filters": [{"name": "effect_type", "value": "rainbow"}],
             "values": [],
         },
         # Stored with null for its filter.
@@ -246,13 +246,28 @@ async def test_without_a_filter_it_is_another_listener(v2_client: Client) -> Non
         ({"event_type": "nosuch"}, ["body", "event_type"]),
         ({"filters": [{"name": "nosuch", "value": "x"}]}, ["filters", 0, "name"]),
         (
-            {"filters": [{"name": "effect_name", "value": "Rainbow"}]},
+            {"filters": [{"name": "effect_type", "value": "rainbow"}]},
             ["filters", 0, "name"],
         ),
         # By its id, not its name.
         (
             {"filters": [{"name": "scene_id", "value": "Party"}]},
             ["filters", 0, "value"],
+        ),
+        # Nor an effect by its name.
+        (
+            {
+                "event_type": "effect_set",
+                "filters": [{"name": "effect_type", "value": "Rainbow"}],
+            },
+            ["filters", 0, "value"],
+        ),
+        (
+            {
+                "event_type": "effect_set",
+                "filters": [{"name": "effect_name", "value": "Rainbow"}],
+            },
+            ["filters", 0, "name"],
         ),
         ({"values": [{"widget_id": "x", "value": 1}]}, ["values", 0, "widget_id"]),
         # It is widget 1, whose action would go unchecked.
@@ -287,7 +302,7 @@ async def test_patch_replaces_the_values(v2_client: Client) -> None:
     assert (changed["values"], changed["active"]) == (values, True)
     data = stored(v2_client)
     assert isinstance(data, list)
-    assert data[0] == ["effect_set", {"effect_name": "Rainbow"}, True, {"7": 9}]
+    assert data[0] == ["effect_set", {"effect_type": "rainbow"}, True, {"7": 9}]
 
 
 async def test_values_that_v2_would_not_take_block_no_switch(
@@ -348,8 +363,10 @@ async def test_event_types(v2_client: Client) -> None:
         for event in event_types
     }
     assert list(choices) == ["effect_set", "effect_cleared", "scene_activated"]
-    rainbow = {"value": "Rainbow", "label": "Rainbow"}
-    assert rainbow in choices["effect_set"]["effect_name"]
+    effects = choices["effect_set"]["effect_type"]
+    assert {"value": "rainbow", "label": "Rainbow"} in effects
+    labels = [effect["label"] for effect in effects]
+    assert labels == sorted(labels, key=str.casefold)
     assert choices["effect_cleared"] == {}
     assert choices["scene_activated"] == {
         "scene_id": [{"value": "party", "label": "Party"}]
@@ -470,7 +487,7 @@ async def test_what_is_shown_is_not_asked_about(v2_client: Client) -> None:
 
 async def test_a_listener_that_goes_while_qlc_answers(v2_client: Client) -> None:
     async def delete_it_meanwhile() -> list[JsonValue]:
-        qlc_of(v2_client).remove_event("effect_set", {"effect_name": "Rainbow"})
+        qlc_of(v2_client).remove_event("effect_set", {"effect_type": "rainbow"})
         return CONSOLE
 
     url = await url_of(v2_client, "effect_set")

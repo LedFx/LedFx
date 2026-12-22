@@ -31,7 +31,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {\"party\": {\"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"Desk\", \"description\": \"Web Api Integration for Q Light Controller Plus\", \"ip_address\": \"127.0.0.1\", \"port\": 1234}}]}"
+    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": false, \"data\": {\"party\": {\"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Spotify\", \"description\": \"Songs\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_type\": \"rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"Desk\", \"description\": \"Web Api Integration for Q Light Controller Plus\", \"ip_address\": \"127.0.0.1\", \"port\": 1234}}]}"
   },
   {
     "request": [
@@ -114,6 +114,6 @@
       null
     ],
     "status": 200,
-    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": true, \"data\": {\"party\": {\"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Renamed\", \"description\": \"Activate scenes with Spotify\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_name\": \"Rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"Desk\", \"description\": \"Web Api Integration for Q Light Controller Plus\", \"ip_address\": \"127.0.0.1\", \"port\": 1234}}]}"
+    "body": "{\"integrations\": [{\"id\": \"spotify\", \"type\": \"spotify\", \"active\": true, \"data\": {\"party\": {\"song1-0\": [\"song1\", \"Song One\", 0]}}, \"config\": {\"name\": \"Renamed\", \"description\": \"Activate scenes with Spotify\"}}, {\"id\": \"qlc\", \"type\": \"qlc\", \"active\": false, \"data\": [[\"effect_set\", {\"effect_type\": \"rainbow\"}, true, {\"1\": 255}]], \"config\": {\"name\": \"Desk\", \"description\": \"Web Api Integration for Q Light Controller Plus\", \"ip_address\": \"127.0.0.1\", \"port\": 1234}}]}"
   }
 ]

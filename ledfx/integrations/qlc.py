@@ -17,6 +17,7 @@ from ledfx.configuration.fields import X_REQUIRED, CoercedInt
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.devices.addresses import address_text, look_up
 from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.effects import Effect
 from ledfx.errors import Conflict, NotFound, NotReady, ensure_writable
 
 # from ledfx.events import Event
@@ -90,6 +91,47 @@ def with_scene_id(
     if isinstance(scene_id, str) and scenes.get(scene_id) is not None:
         return event_filter
     return with_id_of_named_scene(event_filter, scenes)
+
+
+def with_effect_type(event_filter: dict[str, object]) -> dict[str, object]:
+    """event_filter, with an effect's name under "effect_name" replaced by its
+    type under "effect_type": that stays when the effect is renamed. v1's
+    clients send the name. A filter without the name of an effect comes back as
+    it is."""
+    if "effect_type" in event_filter:
+        return event_filter
+    for effect_type, effect in Effect.registry().items():
+        if effect.NAME == event_filter.get("effect_name"):
+            return _with_setting_replaced(
+                event_filter, "effect_name", "effect_type", effect_type
+            )
+    return event_filter
+
+
+def with_effect_name(event_filter: dict[str, object]) -> dict[str, object]:
+    """The reverse of with_effect_type, for v1's answers."""
+    effect_type = event_filter.get("effect_type")
+    if "effect_name" in event_filter or not isinstance(effect_type, str):
+        return event_filter
+    effect = Effect.registry().get(effect_type)
+    if effect is None:
+        return event_filter
+    return _with_setting_replaced(
+        event_filter, "effect_type", "effect_name", effect.NAME
+    )
+
+
+def _with_setting_replaced(
+    event_filter: dict[str, object], old_name: str, new_name: str, value: object
+) -> dict[str, object]:
+    """event_filter with another setting in the place of one that it has."""
+    return {
+        **{
+            (new_name if name == old_name else name): stored
+            for name, stored in event_filter.items()
+        },
+        new_name: value,
+    }
 
 
 class StoredEvent(NamedTuple):
@@ -227,16 +269,32 @@ class QLC(Integration):
         self, event_type: str, event_filter: dict[str, object]
     ) -> dict[str, object]:
         """The filter of the event a request means: event_filter itself when
-        an event has it, else the one with the scene's id."""
+        an event has it, else the one with the scene's id or the effect's
+        type."""
         if self.find_event(event_type, event_filter) is not None:
             return event_filter
-        return with_scene_id(event_filter, self._ledfx.scenes)
+        return with_effect_type(with_scene_id(event_filter, self._ledfx.scenes))
+
+    @property
+    @override
+    def data(self) -> list[object]:
+        """The events as v1 shows them: an effect by its name. stored_data has
+        its type."""
+        return [
+            [
+                event_type,
+                with_effect_name(event_filter) if event_filter else event_filter,
+                active,
+                payload,
+            ]
+            for event_type, event_filter, active, payload in self._data
+        ]
 
     def get_events(self):
         """Get all events in data:
         [(event_type, event_filter, active, qlc_payload), ...]
         event_type : type of event, str
-        event_filter : filter for event, dict eg. {"effect_name": "Scroll"}
+        event_filter : filter for event, dict eg. {"effect_type": "scroll"}
         active : whether there is an active listener for this event
         qlc_payload : the payload that is sent when this event is triggered
         """
@@ -301,7 +359,7 @@ class QLC(Integration):
                 break
         # If it doesn't already exist, add it as a new entry to data
         else:
-            self.data.append([event_type, event_filter, active, qlc_payload])
+            self._data.append([event_type, event_filter, active, qlc_payload])
         # Finally, subscribe to the ledfx event if the listener is now active
         if active:
             self._add_listener(event_type, event_filter, qlc_payload)

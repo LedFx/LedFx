@@ -23358,7 +23358,7 @@
         "properties": {
           "name": {
             "enum": [
-              "effect_name",
+              "effect_type",
               "scene_id"
             ],
             "title": "Name",
@@ -23390,7 +23390,7 @@
           },
           "name": {
             "enum": [
-              "effect_name",
+              "effect_type",
               "scene_id"
             ],
             "title": "Name",
