@@ -5,7 +5,7 @@ import logging
 import math
 import threading
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from ipaddress import IPv4Address
@@ -236,7 +236,7 @@ def _finite_number(value: object) -> float | None:
 
 
 def _order_by_position(
-    channel_ids: tuple[int, ...], pixel_lights: object
+    channel_ids: tuple[int, ...], pixel_lights: Mapping[str, Sequence[float]]
 ) -> tuple[int, ...] | None:
     """Sort channels by their Entertainment-area position: x, then y, then z.
 
@@ -244,18 +244,12 @@ def _order_by_position(
     that order rarely matches the layout. Ties keep channel order. Returns None
     if any channel has no usable stored position.
     """
-    if not isinstance(pixel_lights, Mapping):
-        return None
-    lights = cast(Mapping[str, object], pixel_lights)
-    positions: dict[int, tuple[float, float, float]] = {}
+    positions: dict[int, Sequence[float]] = {}
     for channel_id in channel_ids:
-        point = lights.get(str(channel_id))
-        if not isinstance(point, (list, tuple)) or len(point) != 3:
+        point = pixel_lights.get(str(channel_id), ())
+        if len(point) != 3 or not all(math.isfinite(axis) for axis in point):
             return None
-        x, y, z = (_finite_number(axis) for axis in point)
-        if x is None or y is None or z is None:
-            return None
-        positions[channel_id] = (x, y, z)
+        positions[channel_id] = point
     return tuple(
         sorted(channel_ids, key=lambda channel_id: (*positions[channel_id], channel_id))
     )
@@ -402,19 +396,15 @@ class HueDevice(NetworkedDevice[HueOutput]):
                 self._prepare_again()
 
     def _channel_ids(self) -> tuple[int, ...]:
-        stored = self.config.as_dict()
-        channels = stored.get("channel_ids")
-        if channels is None:
-            ids = tuple(int(k) for k in _object(stored.get("pixel_lights", {})))
-        else:
-            if not isinstance(channels, (list, tuple)):
-                raise TypeError("Invalid Hue channel mapping")
-            values = cast(list[object] | tuple[object, ...], channels)
-            if any(type(value) is not int for value in values):
-                raise ValueError("Invalid Hue channel mapping")
-            ids = cast(tuple[int, ...], tuple(values))
+        """The zone's channels in the order of the pixels. Raises ValueError
+        until the zone is discovered."""
+        ids, lights = self.config.channel_ids, self.config.pixel_lights
+        if ids is None:
+            if lights is None:
+                raise ValueError("Missing Hue configuration")
+            ids = tuple(int(channel_id) for channel_id in lights)
         if self.config.pixel_order == "position":
-            ordered = _order_by_position(ids, stored.get("pixel_lights"))
+            ordered = _order_by_position(ids, lights or {})
             if ordered is not None:
                 return ordered
             if not self._warned_position_fallback:
@@ -426,18 +416,16 @@ class HueDevice(NetworkedDevice[HueOutput]):
         return ids
 
     def _settings_snapshot(self, destination: IPv4Address) -> HueSettings:
-        """The settings to stream with. Raises ValueError or TypeError
+        """The settings to stream with. Raises ValueError
         until the bridge is paired and the zone discovered. The caller
         holds device_lock."""
         return HueSettings(
             destination=destination,
             bridge=self.config.ip_address,
-            username=_text(self.config.as_dict().get("username")),
-            psk_identity=_text(self.config.as_dict().get("hue_application_id")).encode(
-                "utf-8"
-            ),
-            client_key=bytes.fromhex(_text(self.config.as_dict().get("clientkey"))),
-            entertainment_id=_text(self.config.as_dict().get("entertainment_id")),
+            username=_text(self.config.username),
+            psk_identity=_text(self.config.hue_application_id).encode("utf-8"),
+            client_key=bytes.fromhex(_text(self.config.clientkey)),
+            entertainment_id=_text(self.config.entertainment_id),
             channel_ids=self._channel_ids(),
             port=self.config.udp_port,
         )
@@ -458,16 +446,12 @@ class HueDevice(NetworkedDevice[HueOutput]):
     def _control_settings(self, destination: IPv4Address) -> HueControlSettings:
         """The bridge and credentials the control plane uses now. The
         caller holds device_lock: a worker never reads the live config."""
-        stored = self.config.as_dict()
-        username = stored.get("username")
-        clientkey = stored.get("clientkey")
-        application_id = stored.get("hue_application_id")
         return HueControlSettings(
             destination=destination,
             group_name=self.config.group_name,
-            username=_text(username) if username else None,
-            clientkey=_text(clientkey) if clientkey else None,
-            application_id=_text(application_id) if application_id else None,
+            username=self.config.username or None,
+            clientkey=self.config.clientkey or None,
+            application_id=self.config.hue_application_id or None,
         )
 
     def _shutdown_time_left(self) -> float | None:
@@ -731,7 +715,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
                 raise OutputNotReady("superseded while an earlier Hue zone stopped")
             try:
                 settings = self._settings_snapshot(destination)
-            except (ValueError, TypeError):
+            except ValueError:
                 # Until pairing stores the credentials and the zone. The
                 # error can quote a credential: never interpolate it.
                 raise OutputUnsupported(

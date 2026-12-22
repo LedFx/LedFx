@@ -22,7 +22,7 @@ from ledfx.audio_service import AudioService
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.core import LedFxCore
 from ledfx.devices import DeviceManager
-from ledfx.devices.hue import HueDevice, _order_by_position
+from ledfx.devices.hue import HueDevice
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.log_queue import LogQueue
 from ledfx.virtuals import Virtual
@@ -1882,32 +1882,22 @@ def test_position_order_keeps_bridge_order_for_an_unusable_value_on_any_axis(
     ) == (0, 1, 2, 3)
 
 
-@pytest.mark.parametrize("axis", [0, 1, 2])
-@pytest.mark.parametrize("bad", [None, "1.5", True, 10**309])
-def test_position_sort_gives_up_on_a_non_number_on_any_axis(
-    axis: int, bad: object
-) -> None:
-    # The config refuses these when it loads (see the next test), so they
-    # reach the sort only through a raw mapping: it still gives up.
-    point: list[object] = [0.0, 0.5, 0.0]
-    point[axis] = bad
-    assert _order_by_position((0, 1, 2, 3), {**POSITIONS, "2": point}) is None
-
-
-@pytest.mark.parametrize("bad", [None, "1.5", True, 10**309])
-def test_the_config_refuses_a_position_that_is_not_a_number(bad: object) -> None:
+@pytest.mark.parametrize(
+    "point",
+    [
+        [None, 0.0, 0.0],
+        [0.0, "1.5", 0.0],
+        [0.0, 0.0, True],
+        [10**309, 0.0, 0.0],
+        "0,0,0",
+        None,
+    ],
+)
+def test_the_config_refuses_a_position_that_is_not_all_numbers(point: object) -> None:
     # Without strict floats, true would load as 1.0 and "1.5" as 1.5, and be
     # sorted as coordinates.
     with pytest.raises(ValueError):
-        config(
-            pixel_order="position",
-            pixel_lights={"7": [bad, 0.0, 0.0], "12": [0.0, 0.0, 0.0]},
-        )
-
-
-@pytest.mark.parametrize("point", [[True, 0.0, 0.0], "0,0,0", None])
-def test_position_sort_gives_up_on_a_malformed_point(point: object) -> None:
-    assert _order_by_position((0, 1, 2, 3), {**POSITIONS, "2": point}) is None
+        config(pixel_order="position", pixel_lights={"7": point, "12": [0.0, 0.0, 0.0]})
 
 
 def test_position_order_fallback_warns_once_per_device(
