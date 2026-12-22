@@ -35,7 +35,7 @@ Virtuals:
 
 | Method and path | What it does |
 |---|---|
-| `GET /virtuals`, `GET /virtuals/{virtual_id}` | List virtuals, or read one: settings, segments, state and the running effect |
+| `GET /virtuals`, `GET /virtuals/{virtual_id}` | List virtuals, or read one: settings, segments, state, the running effect, and the preset it matches (`matching_preset_id`) |
 | `POST /virtuals` | Create a virtual (`{"config": {"name": "Küche"}}`); the id comes from the name (`k-che`) and is in the `Location` header |
 | `PATCH /virtuals/{virtual_id}` | Change only what you send: `config` settings, `segments`, `active`, `dmx_paused` |
 | `DELETE /virtuals/{virtual_id}` | Delete a virtual |
@@ -468,6 +468,7 @@ Behaviour worth knowing:
   `config` of the effect a virtual runs.
 - A preset is `active` when the running effect has all its settings, so several
   can be, or none. `diag` and `advanced` do not count: only the UI uses them.
+  A virtual's `matching_preset_id` is the first of them, or null.
 - Applying a preset with a stored setting that its effect type no longer takes
   is a 409 naming the setting, and nothing starts.
 - An entry of a scene has an `action`: `activate`, `stop` (clear the effect),
@@ -564,8 +565,8 @@ LedFx   {"type": "ok", "id": 1, "fps": null}
 - **A change notice has no values:** read the resource again. `"id": null` means
   all of them, or a resource that exists once. For a `preset` the id is the
   effect type. A scene's and a preset's `active`, and a device's `virtuals` and
-  `active_virtuals`, follow the virtuals, and what a scene shows of a preset
-  follows that preset. They get no notice of their own.
+  `active_virtuals`, follow the virtuals, and what a scene or a virtual shows of
+  a preset follows that preset. They get no notice of their own.
 - **To miss nothing,** subscribe, wait for the `ok`, then read over REST. After
   a reconnect, do that again. While you are connected no notice is lost: those
   that wait for a slow client are merged.

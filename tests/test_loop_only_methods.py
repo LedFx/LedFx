@@ -122,6 +122,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "every_setting",
         "get_or_raise",
         "matching",
+        "matching_running_effect",
         "is_shown_by",
         "presets_of",
         "resolve",

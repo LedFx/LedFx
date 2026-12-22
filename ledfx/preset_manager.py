@@ -167,6 +167,15 @@ class PresetManager:
                 return preset
         return None
 
+    def matching_running_effect(self, virtual_id: VirtualIdStr) -> ListedPreset | None:
+        """The first preset with the settings of the effect the virtual runs, or
+        None: also when it runs none."""
+        try:
+            effect_type, config = self._ledfx.virtuals.running_effect(virtual_id)
+        except Conflict:  # it runs none
+            return None
+        return self.matching(effect_type, config.as_dict())
+
     def apply(
         self,
         virtual_id: VirtualIdStr,

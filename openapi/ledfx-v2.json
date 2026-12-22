@@ -31163,6 +31163,18 @@
             "title": "Led Count",
             "type": "integer"
           },
+          "matching_preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first preset of the effect's type with the settings of effect, or null",
+            "title": "Matching Preset Id"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -31220,6 +31232,7 @@
           "streaming",
           "last_effect",
           "effect",
+          "matching_preset_id",
           "color_override",
           "dmx_mapped",
           "dmx_paused"
