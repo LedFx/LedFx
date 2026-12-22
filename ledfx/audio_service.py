@@ -28,6 +28,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ledfx.audio_inputs import (
+    WEB_AUDIO,
     AudioInput,
     InputState,
     InputStatus,
@@ -457,6 +458,14 @@ class AudioService:
         source = self.source
         if source is not None:
             source.close_stream(network_device_name(kind, server_id))
+
+    def take_up_web_audio(self, client: str) -> None:
+        """Listen to this browser, which has just become an input, if it is the
+        chosen one and something wants sound. An input that was opened while it was
+        away is closed. Loop only."""
+        source = self.source
+        if source is not None:
+            source.take_up(f"{WEB_AUDIO}: {client}")
 
     @staticmethod
     def device_name(index: int) -> str:

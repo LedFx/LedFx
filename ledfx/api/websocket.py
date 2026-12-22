@@ -7,7 +7,15 @@ import time
 import uuid
 from collections.abc import Callable, Mapping
 from concurrent import futures
-from typing import Annotated, ClassVar, Literal, SupportsInt, TypedDict, get_args
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    ClassVar,
+    Literal,
+    SupportsInt,
+    TypedDict,
+    get_args,
+)
 
 import numpy as np
 import pybase64
@@ -19,17 +27,22 @@ from ledfx.api.jsonutil import default, dumps
 from ledfx.api.websocket_stop import call_on_stop, close_socket
 from ledfx.configuration.fields import coerce
 from ledfx.events import (
+    AudioDeviceListChangedEvent,
     ClientBroadcastEvent,
     ClientConnectedEvent,
     ClientDisconnectedEvent,
     ClientsUpdatedEvent,
     Event,
+    Events,
     FrontendVisualiserDataEvent,
     SongDetectedEvent,
     VisualisationUpdateEvent,
 )
 from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON
 from ledfx.old_effect_types import filter_with_current_type
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
 MAX_PENDING_MESSAGES = 256
@@ -207,6 +220,38 @@ UNMARKED_AUDIO_SAMPLES = 1024
 UNMARKED_AUDIO_BYTES = 2 * UNMARKED_AUDIO_SAMPLES
 
 
+# The connections that each of them comes with, the latest last, with the sample rate
+# that each gave. A browser can be back before its old connection ends, and two
+# browsers can have the same name.
+_WEB_AUDIO_CONNECTIONS: "dict[str, dict[WebsocketConnection, int | None]]" = {}
+
+
+def _list_web_audio(
+    connection: "WebsocketConnection",
+    ledfx: "LedFxCore",
+    client: str,
+    sample_rate: int | None,
+) -> None:
+    """Make a browser one of the sound inputs. If it is a new one, say so, and
+    listen to it if it is the chosen one."""
+    is_new = client not in WEB_AUDIO_CLIENTS
+    WEB_AUDIO_CLIENTS[client] = sample_rate
+    rates = _WEB_AUDIO_CONNECTIONS.setdefault(client, {})
+    rates.pop(connection, None)  # it is the latest now
+    rates[connection] = sample_rate
+    if is_new:
+        ledfx.events.fire_event(AudioDeviceListChangedEvent())
+        ledfx.audio_service.take_up_web_audio(client)
+
+
+def _unlist_web_audio(events: Events, client: str) -> None:
+    """The browser sends no more sound: it is no input, and clients hear of it."""
+    _WEB_AUDIO_CONNECTIONS.pop(client, None)
+    if client in WEB_AUDIO_CLIENTS:
+        del WEB_AUDIO_CLIENTS[client]
+        events.fire_event(AudioDeviceListChangedEvent())
+
+
 class WebsocketEndpoint(RestEndpoint):
     ENDPOINT_PATH = "/api/websocket"
 
@@ -282,6 +327,19 @@ class WebsocketConnection:
         """
         for subscription_id in tuple(self._listeners):
             self._remove_subscription(subscription_id)
+
+    def _stop_web_audio(self) -> None:
+        """The connection has ended, and the sound that came with it. While LedFx
+        stops, the input stays in the list: a restart in this process opens the
+        chosen one before its browser is back."""
+        for client, rates in tuple(_WEB_AUDIO_CONNECTIONS.items()):
+            if self not in rates:
+                continue
+            del rates[self]
+            if rates:
+                WEB_AUDIO_CLIENTS[client] = next(reversed(rates.values()))
+            elif not self._ledfx.stopping:
+                _unlist_web_audio(self._ledfx.events, client)
 
     def _remove_subscription(self, subscription_id: object) -> None:
         previous = self._listeners.pop(subscription_id, None)
@@ -635,6 +693,7 @@ class WebsocketConnection:
 
         finally:
             self.clear_subscriptions()
+            self._stop_web_audio()
             if (
                 self._receiver_error_reply is not None
                 and not self._closed
@@ -1083,13 +1142,13 @@ class WebsocketConnection:
         else:
             _LOGGER.info("Web audio stream opened by client %s", client)
         # Not the rate of an earlier client of that name that sent no stop.
-        WEB_AUDIO_CLIENTS[client] = None
+        _list_web_audio(self, self._ledfx, client, None)
 
     @websocket_handler("audio_stream_stop")
     def audio_stream_stop_handler(self, message):
         client = message.get("client")
         _LOGGER.info("Web audio stream closed by client %s", client)
-        WEB_AUDIO_CLIENTS.pop(client, None)
+        _unlist_web_audio(self._ledfx.events, client)
 
     @websocket_handler("audio_stream_config")
     def audio_stream_config_handler(self, message):
@@ -1107,7 +1166,7 @@ class WebsocketConnection:
             or sample_rate not in WEB_AUDIO_SAMPLE_RATES
         ):
             sample_rate = None
-        WEB_AUDIO_CLIENTS[client] = sample_rate
+        _list_web_audio(self, self._ledfx, client, sample_rate)
         buffer_size = data.get("bufferSize") if isinstance(data, dict) else None
         self._unmarked_audio_client = (
             client if buffer_size == UNMARKED_AUDIO_SAMPLES else None

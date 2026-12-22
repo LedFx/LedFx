@@ -71,7 +71,9 @@ class Browser:
 
 @asynccontextmanager
 async def open_browser() -> AsyncIterator[Browser]:
-    core = SimpleNamespace(loop=asyncio.get_running_loop(), stopping=False)
+    core = SimpleNamespace(
+        loop=asyncio.get_running_loop(), stopping=False, audio_service=MagicMock()
+    )
     core.events = Events(core)
 
     async def handle(request: web.Request) -> web.StreamResponse:
