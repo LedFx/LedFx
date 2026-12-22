@@ -28,8 +28,9 @@ To put the release off, convert the PR back to a draft. Other pull requests run
 CI as drafts too, and marking one ready starts nothing.
 
 Pull requests run the macOS jobs only when they change macOS packaging,
-macOS-only code, `ci.yml` or a dependency with a macOS wheel, because GitHub's
-macOS runners are scarce. The merge queue and main leave jobs out as well:
+macOS-only code, `ci.yml` or a dependency with a macOS wheel or macOS code,
+because GitHub's macOS runners are scarce. The merge queue and main leave jobs
+out as well:
 
 | Run | Jobs |
 | --- | --- |
