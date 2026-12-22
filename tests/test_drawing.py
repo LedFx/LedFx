@@ -551,6 +551,31 @@ def test_one_that_takes_itself_off_does_not_wait_for_its_own_draw(
     assert removed == [True]
 
 
+def test_several_are_taken_off_together(real: Drawing) -> None:
+    """Both draws hang, so each has a thread. The wait is for the last to end."""
+    began = {name: threading.Event() for name in ("first", "last")}
+    let_go = {name: threading.Event() for name in ("first", "last")}
+
+    def light(name: str) -> Drawn:
+        def draw() -> float:
+            began[name].set()
+            let_go[name].wait(WAIT_S)
+            return 0.0
+
+        return Drawn(name, draw)
+
+    first, last = lights = [light("first"), light("last")]
+    for one in lights:
+        real.add(one)
+    assert all(event.wait(WAIT_S) for event in began.values())
+
+    assert real.remove_all(lights, 0.01) == [first, last]
+    threading.Timer(0.1, let_go["first"].set).start()
+    threading.Timer(0.3, let_go["last"].set).start()
+    assert real.remove_all(lights, WAIT_S) == []
+    assert let_go["last"].is_set()
+
+
 def wait_for_the_threads_to_end(real: Drawing) -> None:
     """A thread ends after its last sleep, and tells nobody."""
     give_up_at = time.perf_counter() + WAIT_S

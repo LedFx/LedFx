@@ -1379,23 +1379,29 @@ class Virtual:
         self._ledfx.drawing.add(self._frames)
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
 
-    def deactivate(self):
+    def deactivate(self, *, frame_hangs: bool = False) -> None:
+        """Draw no more frames until the next activate. frame_hangs: one is
+        known to hang, so don't wait for it (again)."""
         assert_loop_thread(self._ledfx.loop)
         self._active = False
         self._os_active = False
         # Waits for a frame that is drawn at this moment, not for the time
         # between two frames.
-        if self._frames is not None and not self._ledfx.drawing.remove(
-            self._frames, FRAME_STOP_SECONDS
+        if (
+            not frame_hangs
+            and self._frames is not None
+            and not self._ledfx.drawing.remove(self._frames, FRAME_STOP_SECONDS)
         ):
-            _LOGGER.warning(
-                "Virtual %s: its frame did not end within %.1f s; "
-                "deactivating without it",
-                self.log_name,
-                FRAME_STOP_SECONDS,
-            )
+            self._log_frame_hangs()
         self.deactivate_segments()
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
+
+    def _log_frame_hangs(self) -> None:
+        _LOGGER.warning(
+            "Virtual %s: its frame did not end within %.1f s; going on without it",
+            self.log_name,
+            FRAME_STOP_SECONDS,
+        )
 
     # @lru_cache(maxsize=32)
     # def _normalized_linspace(self, size):
@@ -2118,9 +2124,12 @@ class VirtualManager:
             self._end_what_is_temporary_for_shutdown()
             # Bringing an effect back, above, was the last start.
             self._retired = True
-            for virtual in list(self.values()):
+            virtuals = list(self.values())
+            for virtual in virtuals:
                 virtual.retire()
-                self._blank_for_shutdown(virtual)
+            hanging = self._stop_drawing(virtuals)
+            for virtual in virtuals:
+                self._blank_for_shutdown(virtual, frame_hangs=virtual in hanging)
             # Devices whose cleared segments were not flushed send black.
             self.check_and_deactivate_devices()
         finally:
@@ -2136,25 +2145,45 @@ class VirtualManager:
             except Exception:  # the lights must go dark all the same
                 _LOGGER.exception("Could not end what is temporary at shutdown")
 
+    def _stop_drawing(self, virtuals: Sequence[Virtual]) -> list[Virtual]:
+        """Draw no more frames of virtuals. Returns those whose frame hangs, and
+        logs them. All are waited for at the same time, as docker stop kills
+        LedFx after 10 s."""
+        frames = {v._frames: v for v in virtuals if v._frames is not None}
+        running = self._ledfx.drawing.remove_all(frames, FRAME_STOP_SECONDS)
+        hanging = [frames[drawn] for drawn in running]
+        for virtual in hanging:
+            virtual._log_frame_hangs()
+        return hanging
+
     @staticmethod
-    def _blank_for_shutdown(virtual: Virtual) -> None:
-        """Send one virtual's last, black frame and stop drawing it."""
+    def _blank_for_shutdown(virtual: Virtual, *, frame_hangs: bool) -> None:
+        """Send one virtual's last, black frame and stop drawing it.
+
+        A frame that hangs holds virtual.lock: do without. What it still sends
+        once it ends goes nowhere, as its devices are closed."""
         # A flash or a calibration pattern would be applied over the black
         # frame, and nothing is sent after it.
-        with virtual.lock:
+        if frame_hangs:
             virtual.oneshots.clear()
+        else:
+            with virtual.lock:
+                virtual.oneshots.clear()
         virtual.set_calibration(False)
         try:
-            virtual.clear_frame()
+            if frame_hangs:
+                virtual.flush(np.zeros((virtual.effective_pixel_count, 3)))
+            else:
+                virtual.clear_frame()
         except Exception:
             _LOGGER.warning(
                 "Could not blank virtual %s at shutdown",
                 virtual.log_name,
                 exc_info=True,
             )
-            if virtual.active:
-                # Its frames would light it again: stop them anyway.
-                virtual.deactivate()
+        if virtual.active:
+            # clear_frame did it, unless it failed.
+            virtual.deactivate(frame_hangs=frame_hangs)
 
     def create_from_config(
         self, config: list[VirtualEntry], pause_all: bool = False
