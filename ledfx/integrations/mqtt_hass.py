@@ -47,6 +47,7 @@ from ledfx.events import (
 )
 from ledfx.integrations import Integration
 from ledfx.integrations.mqtt import MqttClient, payload_text
+from ledfx.old_effect_types import current_effect_type
 from ledfx.presets import ledfx_presets
 from ledfx.utilities.security_utils import host_for_people
 
@@ -376,7 +377,7 @@ class MQTT_HASS(Integration):
         or the way back to the effect types."""
         return (
             text == "back"
-            or text in self._ledfx.effects.classes()
+            or current_effect_type(text) in self._ledfx.effects.classes()
             or self._ledfx.presets.resolve(effect_type, text, "ledfx_presets")
             is not None
         )
@@ -903,7 +904,7 @@ class MQTT_HASS(Integration):
                 # Handle effect selection. effect_list stays None when HA's
                 # light config is not to be republished (a preset).
                 effect_list: list[str] | None = None
-                selected_effect_or_preset = payload.get("effect")
+                selected_effect_or_preset = current_effect_type(payload.get("effect"))
                 if selected_effect_or_preset is not None and not isinstance(
                     selected_effect_or_preset, str
                 ):

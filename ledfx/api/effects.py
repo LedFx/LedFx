@@ -13,6 +13,7 @@ from ledfx.color import resolve_gradient
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import ApplyConfigResult, GlobalEffectUpdate
 from ledfx.errors import Invalid, ensure_writable
+from ledfx.old_effect_types import current_effect_type
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -220,7 +221,7 @@ class EffectsEndpoint(RestEndpoint):
                 'Invalid value for "virtuals": must be a non-empty list of virtual ids'
             )
 
-        effect_type = data.get("type")
+        effect_type = current_effect_type(data.get("type"))
         if not effect_type:
             return await self.invalid_request(
                 'Required attribute "type" was not provided'

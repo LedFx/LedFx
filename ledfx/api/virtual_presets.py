@@ -12,6 +12,7 @@ from ledfx.configuration.presets import (
     preset_category,
 )
 from ledfx.errors import Conflict, NotFound
+from ledfx.old_effect_types import current_effect_type
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -89,7 +90,7 @@ class VirtualPresetsEndpoint(RestEndpoint):
         except JSONDecodeError:
             return await self.json_decode_error()
         category = data.get("category")
-        effect_id = data.get("effect_id")
+        effect_id = current_effect_type(data.get("effect_id"))
         preset_id = data.get("preset_id")
 
         missing_attributes = []

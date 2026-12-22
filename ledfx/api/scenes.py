@@ -9,6 +9,7 @@ from ledfx.api import RestEndpoint
 from ledfx.api.presets import v1_category
 from ledfx.configuration.models import Scene
 from ledfx.effects import Effect
+from ledfx.old_effect_types import current_effect_type
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -294,7 +295,9 @@ class ScenesEndpoint(RestEndpoint):
 
                     # Copy type and config if present (for activate action or legacy)
                     if "type" in virtual_data:
-                        virtual_config["type"] = virtual_data["type"]
+                        virtual_config["type"] = current_effect_type(
+                            virtual_data["type"]
+                        )
                     if "config" in virtual_data:
                         virtual_config["config"] = self._with_ids_kept(
                             scene_id, virtualid, virtual_data
@@ -350,6 +353,6 @@ class ScenesEndpoint(RestEndpoint):
         elif virtual is not None and isinstance(virtual.active_effect, Effect):
             effect_type = virtual.active_effect.type
             stored = virtual.active_effect.stored_config.as_dict()
-        if effect_type != sent.get("type"):
+        if effect_type != current_effect_type(sent.get("type")):
             return config
         return self._ledfx.palette.with_ids_kept(stored, config)

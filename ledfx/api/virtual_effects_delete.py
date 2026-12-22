@@ -5,6 +5,7 @@ from aiohttp import web
 from ledfx.api import RestEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.errors import NotFound
+from ledfx.old_effect_types import current_effect_type
 
 
 class EffectsEndpoint(RestEndpoint):
@@ -28,7 +29,7 @@ class EffectsEndpoint(RestEndpoint):
             data = await request.json()
         except JSONDecodeError:
             return await self.json_decode_error()
-        effect_type = data.get("type", None)
+        effect_type = current_effect_type(data.get("type"))
         if not isinstance(effect_type, str):
             return await self.invalid_request(
                 "Required attribute 'type' was not provided"

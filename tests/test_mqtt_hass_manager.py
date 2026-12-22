@@ -370,7 +370,7 @@ def test_home_assistant_offers_user_presets_by_name(
     assert announced["effect_list"][-1] == "Mine"
 
 
-@pytest.mark.parametrize("name", ["fade", "cascade", "reset", "back"])
+@pytest.mark.parametrize("name", ["fade", "singleColor", "cascade", "reset", "back"])
 def test_a_user_preset_named_like_another_choice_can_be_chosen(
     ledfx: MagicMock, integration: MQTT_HASS, name: str
 ) -> None:

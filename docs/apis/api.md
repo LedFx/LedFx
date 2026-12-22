@@ -834,6 +834,11 @@ Clear the active effect of a virtual
 
 ### Fallback effects
 
+The effect types `multiBar`, `pitchSpectrum` and `singleColor` are called
+`multi_bar`, `pitch_spectrum` and `single_color` since LedFx 3.0.0. Every
+request of this API still takes the old names, and so do the websocket's event
+filters and MQTT. The answers have the new ones.
+
 /api/virtuals/{virtual_id}/effects has been extended for PUT and POST
 with an optional fallback parameter
 
