@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from json import JSONDecodeError
 
 from aiohttp import web
@@ -23,6 +24,22 @@ RUNTIME_KEYS = ("hosts", "ledfx_presets", "configuration_version", "schema_versi
 CONFIG_KEYS = frozenset((*LedFxConfig.model_fields, *RUNTIME_KEYS)) - {
     *V2_ONLY_SETTINGS
 }
+
+
+def _without_v2_settings(section: Mapping[str, object]) -> dict[str, object]:
+    return {
+        name: value for name, value in section.items() if name not in V2_ONLY_SETTINGS
+    }
+
+
+def _refuse_v2_settings(patch: Mapping[str, object]) -> None:
+    """Refuse v2's settings as any other that v1 doesn't know."""
+    for key in V2_ONLY_SETTINGS:
+        if key in patch:
+            raise Invalid(f"Unknown/forbidden core config key: '{key}'")
+    silence_scene = patch.get("silence_scene")
+    if isinstance(silence_scene, dict) and "let_go" in silence_scene:
+        raise Invalid("Unknown/forbidden silence_scene config key: 'let_go'")
 
 
 class ConfigEndpoint(RestEndpoint):
@@ -60,9 +77,8 @@ class ConfigEndpoint(RestEndpoint):
         dumped = json_dump(config)
         # GET has always shown the resolved audio device (the old schema resolved it).
         audio = resolve_audio_config(AudioConfig, json_dump(config.audio))
-        dumped["audio"] = {
-            name: value for name, value in audio.items() if name not in V2_ONLY_SETTINGS
-        }
+        dumped["audio"] = _without_v2_settings(audio)
+        dumped["silence_scene"] = _without_v2_settings(json_dump(config.silence_scene))
         response = {
             key: (self._runtime_value(key) if key in RUNTIME_KEYS else dumped[key])
             for key in keys
@@ -107,9 +123,7 @@ class ConfigEndpoint(RestEndpoint):
         except Exception as e:  # noqa: BLE001 - body read failures are a 500, as before
             return await self.internal_error(str(e))
         try:
-            for key in V2_ONLY_SETTINGS:
-                if key in patch:
-                    raise Invalid(f"Unknown/forbidden core config key: '{key}'")
+            _refuse_v2_settings(patch)
             changed = self._ledfx.settings.update(patch)
         except Invalid as e:
             # The quotes: this text was a KeyError's, which shows its repr.

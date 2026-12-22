@@ -57,6 +57,63 @@ runtime-resolved items, runtime mode/timing overrides, sampled duration, and
 remaining time. Playlist progression is paused during the override and resumes
 without reactivating the current playlist scene.
 
+## Settings in v2
+
+v2's `GET` and `PATCH /config` have one `action` in the place of `scene_id`:
+
+```json
+{
+  "silence_scene": {
+    "enabled": true,
+    "timeout_seconds": 5.0,
+    "action": {"type": "scene", "scene_id": "scn_5h2k9w7qxc"}
+  }
+}
+```
+
+The other two are `{"type": "dark"}`, which is no scene in v1, and
+`{"type": "let_go"}`, which v1 doesn't have. A `PATCH` replaces `action` as a
+whole. Switching `enabled` off keeps it, but deleting the chosen scene switches
+`enabled` off and leaves `dark`.
+
+`config.json` keeps `scene_id`, with `let_go` beside it for v2 alone. While
+LedFx is to let go of the lights, v1 shows `scene_id: null`, as for dark. Sending
+that back changes nothing; a scene chosen in v1 replaces `let_go`.
+
+## Letting Go of the Lights
+
+With the action `let_go`, LedFx stops sending after the timeout in place of
+activating a scene. Another program, or the light itself, lights it until the sound
+is back:
+
+- WLED, UDP Realtime, Hue, Govee and Twinkly go back to what they do by
+  themselves, with no black frame before. A UDP receiver told to wait for ever
+  (a timeout of 255) doesn't, and gets one.
+- LIFX and Zengge are turned off and a Launchpad goes blank, as whenever LedFx
+  closes them. They don't get back what they showed before LedFx.
+- Every other kind gets one black frame, or would keep its last one. A WLED added
+  as a DDP, E1.31 or Art-Net device is one of these, as LedFx can't tell that it
+  is a WLED: it is black for the few seconds until its own effect returns.
+
+The effects and the previews go on, and the active playlist waits. Nothing has to
+be restored, so there is no recovery journal. `Device.let_go` closes the output of
+a device that stays in use; `DeviceManager` does it for all, also for one added
+meanwhile. A test pattern still shows on a light that is let go.
+
+An effect, a scene or a playlist that somebody starts takes all lights back at
+once, through v1, v2 or an integration. So do a virtual that is switched on, a
+flash, a forced colour, a venue's colour pad, and a DMX wash that changes to
+something lit (a desk that goes on sending the same wash doesn't count). What
+nobody does takes nothing back: the end of a temporary effect, or the playlist's
+own steps. Neither do a change of the brightness, LedFx's pause, a cleared effect
+and a deleted device or virtual: they show once the lights are back.
+
+As after a silence scene, the playlist then stays paused, except after a skip. The
+lights stay taken until the next silence. `lights_let_go` in v2's `GET /system`
+says whether they are let go now.
+
+After a restart in the silence, the lights come on until the timeout is over.
+
 ## Recovery Journal
 
 The controller writes `silence_scene_recovery.json` in the configuration

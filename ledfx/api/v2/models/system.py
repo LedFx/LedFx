@@ -59,6 +59,14 @@ class SilenceSceneStatus(BaseModel):
         bool,
         Field(description="Whether LedFx has yet to bring back what played before"),
     ]
+    lights_let_go: Annotated[
+        bool,
+        Field(
+            description="Whether LedFx has stopped sending to the lights until the "
+            "sound is back (the action let_go in the settings). What runs on them goes on, and "
+            "so do the previews"
+        ),
+    ]
 
 
 class SystemInfo(BaseModel):

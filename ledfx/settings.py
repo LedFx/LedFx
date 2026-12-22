@@ -212,7 +212,10 @@ class Settings:
         if audio:
             sent["audio"] = audio
         if silence_scene:
-            sent["silence_scene"] = silence_scene
+            # Without let_go, which v1's event of the change doesn't show.
+            sent["silence_scene"] = {
+                name: value for name, value in silence_scene.items() if name != "let_go"
+            }
         try:
             if audio:
                 self._ledfx.audio_service.apply_audio_config(candidate.audio)

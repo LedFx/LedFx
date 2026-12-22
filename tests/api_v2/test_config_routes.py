@@ -9,6 +9,8 @@ from aiohttp.client import ClientResponse
 
 from ledfx.api.v2.models.config import ConfigUpdate
 from ledfx.audio_inputs import input_id
+from ledfx.configuration.fields import _ENUM_SOURCES, EnumSource, LiveIds
+from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import AudioConfig, LedFxConfig
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.configuration.store import ConfigStore
@@ -101,6 +103,148 @@ async def test_patch_changes_only_what_it_sends(v2_client: Client) -> None:
     assert body["config"]["melbanks"]["max_frequencies"] == [500, 4000, 9000]
     assert body["config"]["melbanks"]["samples"] == 24
     assert stored(v2_client).audio.min_volume == 0.4
+
+
+QUIET = {"type": "scene", "scene_id": "quiet"}
+
+
+@pytest.fixture
+def scenes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The only scene is "quiet"."""
+    source = EnumSource(options=list, validate=LiveIds("scene", lambda: ["quiet"]))
+    monkeypatch.setitem(_ENUM_SOURCES, "scenes", source)
+
+
+async def in_silence(client: Client) -> dict[str, object]:
+    """What GET /config shows of silence_scene."""
+    response = await client.get(CONFIG, params={"key": "silence_scene"})
+    assert response.status == 200, await response.text()
+    shown: dict[str, object] = (await response.json())["silence_scene"]
+    return shown
+
+
+async def change_silence(client: Client, changes: object) -> ClientResponse:
+    return await client.patch(CONFIG, json={"silence_scene": changes})
+
+
+@pytest.mark.parametrize("action", [QUIET, {"type": "dark"}, {"type": "let_go"}])
+@pytest.mark.parametrize("before", [QUIET, {"type": "dark"}, {"type": "let_go"}])
+@pytest.mark.usefixtures("scenes")
+async def test_an_action_for_silence_replaces_the_one_before(
+    v2_client: Client, before: dict[str, str], action: dict[str, str]
+) -> None:
+    await change_silence(v2_client, {"enabled": True, "action": before})
+
+    response = await change_silence(v2_client, {"action": action})
+
+    assert response.status == 200, await response.text()
+    expected = {"enabled": True, "timeout_seconds": 5.0, "action": action}
+    assert (await response.json())["config"]["silence_scene"] == expected
+    assert await in_silence(v2_client) == expected
+    assert stored(v2_client).silence_scene.action == action["type"]
+
+
+@pytest.mark.parametrize("action", [QUIET, {"type": "let_go"}])
+@pytest.mark.usefixtures("scenes")
+async def test_switching_silence_off_keeps_the_action(
+    v2_client: Client, action: dict[str, str]
+) -> None:
+    await change_silence(v2_client, {"enabled": True, "action": action})
+
+    await change_silence(v2_client, {"enabled": False, "timeout_seconds": 9.0})
+
+    shown = await in_silence(v2_client)
+    assert shown == {"enabled": False, "timeout_seconds": 9.0, "action": action}
+
+
+@pytest.mark.parametrize(
+    ("changes", "loc"),
+    [
+        ({"action": {"type": "scene"}}, ["action", "scene", "scene_id"]),
+        (
+            {"action": {"type": "scene", "scene_id": "ghost"}},
+            ["action", "scene", "scene_id"],
+        ),
+        (
+            {"action": {"type": "scene", "scene_id": ""}},
+            ["action", "scene", "scene_id"],
+        ),
+        (
+            {"action": {"type": "dark", "scene_id": "quiet"}},
+            ["action", "dark", "scene_id"],
+        ),
+        ({"action": {"type": "other"}}, ["action"]),
+        ({"action": None}, ["action"]),
+        ({"scene_id": "quiet"}, ["scene_id"]),
+        ({"let_go": True}, ["let_go"]),
+    ],
+)
+@pytest.mark.usefixtures("scenes")
+async def test_a_wrong_action_for_silence_changes_nothing(
+    v2_client: Client, changes: dict[str, object], loc: list[str]
+) -> None:
+    await change_silence(v2_client, {"action": QUIET})
+    before = await in_silence(v2_client)
+
+    response = await change_silence(v2_client, changes)
+
+    body = await expect_problem(response, 422, "validation")
+    assert body["errors"][0]["loc"] == ["body", "silence_scene", *loc]
+    assert await in_silence(v2_client) == before
+
+
+@pytest.mark.usefixtures("scenes")
+async def test_a_silence_scene_that_is_gone_stays_as_it_is(v2_client: Client) -> None:
+    """As it was stored: only a new choice must name a scene."""
+    core_of(v2_client).settings.update({"silence_scene": {"scene_id": "ghost"}})
+    ghost = {"type": "scene", "scene_id": "ghost"}
+
+    response = await change_silence(v2_client, {"timeout_seconds": 9.0})
+
+    assert response.status == 200, await response.text()
+    assert (await in_silence(v2_client))["action"] == ghost
+
+
+@pytest.mark.parametrize(
+    ("flat", "action"),
+    [
+        ({"enabled": True, "scene_id": "quiet"}, QUIET),
+        ({"enabled": True, "scene_id": None}, {"type": "dark"}),
+        ({"enabled": True, "scene_id": ""}, {"type": "dark"}),
+        ({}, {"type": "dark"}),
+    ],
+)
+async def test_v2_shows_a_silence_scene_stored_before_the_actions(
+    v2_client: Client, flat: dict[str, object], action: dict[str, str]
+) -> None:
+    imported = {
+        "schema_version": CURRENT_SCHEMA_VERSION,
+        "silence_scene": {**flat, "timeout_seconds": 7.0},
+    }
+    await core_of(v2_client).settings.import_config(
+        imported, take_access_settings=False
+    )
+
+    assert await in_silence(v2_client) == {
+        "enabled": flat.get("enabled", False),
+        "timeout_seconds": 7.0,
+        "action": action,
+    }
+
+
+async def test_v1_changes_the_action_only_with_a_scene(v2_client: Client) -> None:
+    """v1 shows "let go" as no scene, so sending that back changes nothing."""
+    update = core_of(v2_client).settings.update
+    await change_silence(v2_client, {"enabled": True, "action": {"type": "let_go"}})
+
+    update({"silence_scene": {"scene_id": None, "timeout_seconds": 9}})
+    assert (await in_silence(v2_client))["action"] == {"type": "let_go"}
+
+    update({"silence_scene": {"scene_id": "quiet"}})
+    assert (await in_silence(v2_client))["action"] == QUIET
+
+    update({"silence_scene": {"scene_id": None}})
+    assert (await in_silence(v2_client))["action"] == {"type": "dark"}
 
 
 async def test_patch_says_when_a_restart_is_needed_and_does_not_restart(
@@ -378,8 +522,12 @@ def test_patch_takes_exactly_the_settings_that_can_be_changed() -> None:
     fields = ConfigUpdate.model_fields
 
     assert set(fields) == set(PERMITTED_KEYS["core"]) | SECTIONS
-    names = {name: set(PERMITTED_KEYS[name]) for name in SECTIONS}
-    for section, settings in {**names, "audio": AUDIO_SETTINGS}.items():
+    settings_of = {
+        "audio": AUDIO_SETTINGS,
+        "melbanks": set(PERMITTED_KEYS["melbanks"]),
+        "silence_scene": {"enabled", "timeout_seconds", "action"},
+    }
+    for section, settings in settings_of.items():
         model = fields[section].annotation
         assert isinstance(model, type)
         assert set(model.model_fields) == settings

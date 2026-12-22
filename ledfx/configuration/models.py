@@ -400,27 +400,30 @@ class AudioConfig(AudioInputConfig, AudioAnalysisConfig):
     model_config = ConfigDict(extra="allow", frozen=True)
 
 
+# What LedFx does in silence: activate a scene, clear every virtual, or stop sending
+# to the lights, so that a WLED or another program lights them.
+SilenceAction = Literal["scene", "dark", "let_go"]
+
+
 class SilenceSceneConfig(LedFxModel):
     """Settings for temporarily activating a scene while audio is silent."""
 
     enabled: Annotated[
         bool,
         InForms(
-            title="Start a scene when the sound stops",
+            title="Change the lights when the sound stops",
             help="When the sound is back, the lights go on with what they did before.",
             leads=True,
         ),
     ] = Field(False, description="Enable automatic silence scene handling")
-    scene_id: Annotated[
-        SceneId | None, InForms(title="Scene", help="Without one, the lights go dark.")
-    ] = Field(
+    scene_id: SceneId | None = Field(
         None, description="Scene to activate after the configured silence timeout"
     )
     timeout_seconds: Annotated[
         CoercedFloat,
         InForms(
             title="Seconds of silence",
-            help="How long LedFx waits before it starts the scene.",
+            help="How long LedFx waits before it changes the lights.",
         ),
     ] = Field(
         5.0,
@@ -428,6 +431,21 @@ class SilenceSceneConfig(LedFxModel):
         allow_inf_nan=False,
         description="Continuous silence duration before activating the scene",
     )
+    # What to do with no scene: let go of the lights, or make them dark. v1 doesn't
+    # show it (V2_ONLY_SETTINGS), and v2 shows it and scene_id as one action.
+    let_go: bool = False
+
+    @field_validator("let_go")
+    @classmethod
+    def _until_a_scene_is_chosen(cls, value: bool, info: ValidationInfo) -> bool:
+        # v1 knows only scene_id: a scene chosen there ends it for good.
+        return value and not info.data.get("scene_id")
+
+    @property
+    def action(self) -> SilenceAction:
+        if self.scene_id:
+            return "scene"
+        return "let_go" if self.let_go else "dark"
 
 
 # "gain": one shared gain for all bands; "pcen": aubio.pcen per band (melbank.py).

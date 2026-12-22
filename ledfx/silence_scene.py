@@ -25,15 +25,17 @@ from ledfx.events import (
     ResourceChangedEvent,
     SilenceSceneEnteredEvent,
     SilenceSceneExitedEvent,
+    VirtualPauseEvent,
 )
 from ledfx.fsutil import fsync_directory, write_atomically
-from ledfx.loop_thread import call_on_loop
+from ledfx.loop_thread import assert_loop_thread, call_on_loop
 from ledfx.playlists import CheckpointRefused, PlaylistRecoveryCheckpoint
 from ledfx.scenes import sets_its_virtual
 from ledfx.temporary_effects import PreviousEffect
 from ledfx.virtuals import EffectRejected, Virtual
 
 if TYPE_CHECKING:
+    from ledfx.configuration.models import SilenceSceneConfig
     from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
@@ -69,6 +71,8 @@ class ShownSilence(NamedTuple):
     audio_silent: bool | None  # None until the audio was heard
     reason: str | None  # what last changed audio_silent
     recovery_pending: bool
+    # Whether LedFx sends to no light until the sound is back (let_go).
+    lights_let_go: bool
 
 
 class StartupRecoveryOutcome(Enum):
@@ -131,6 +135,9 @@ class SilenceSceneController:
         self._resume_after_activation = False
         self._journal: SilenceRecoverySnapshot | None = None
         self._recovery_failed = False
+        # Whether the silence let go of the lights, and holds the playlist too.
+        self._lights_let_go = False
+        self._playlist_waits = False
         self._last_reason: str | None = None
         self._last_reported_active: bool | None = None
         self._source_forced_silence = False
@@ -149,6 +156,7 @@ class SilenceSceneController:
             Event.PLAYLIST_ADVANCED,
         ):
             ledfx.events.add_listener(self._on_user_operation, event_type)
+        ledfx.events.add_listener(self._on_virtual_switched, Event.VIRTUAL_PAUSE)
         ledfx.events.add_listener(self._on_config_update, Event.BASE_CONFIG_UPDATE)
         ledfx.events.add_listener(
             self._on_audio_device_change, Event.AUDIO_INPUT_DEVICE_CHANGED
@@ -350,9 +358,12 @@ class SilenceSceneController:
         operation = asyncio.current_task()
         try:
             async with self._operation_lock:
-                if self._journal is not None:
+                then_wait_for = self._last_reason or "audio"
+                if self._lights_let_go:
+                    await self._take_lights_back(then_wait_for=then_wait_for)
+                elif self._journal is not None:
                     await self._restore_snapshot(
-                        self._journal, then_wait_for=self._last_reason or "audio"
+                        self._journal, then_wait_for=then_wait_for
                     )
         finally:
             if self._operation is operation:
@@ -365,6 +376,9 @@ class SilenceSceneController:
         scene_id = settings.scene_id
         if not settings.enabled:
             self._set_state("normal")
+            return
+        if settings.action == "let_go":
+            await self._let_go_of_lights()
             return
         if scene_id and self._ledfx.scenes.get(scene_id) is None:
             _LOGGER.warning(
@@ -440,6 +454,42 @@ class SilenceSceneController:
                 "Silence scene activation failed; restoring previous state"
             )
             await self._restore_snapshot(snapshot)
+
+    async def _let_go_of_lights(self) -> None:
+        """Stop sending, for something else to light the lights. What runs on
+        them goes on, so nothing has to come back but the playlist, and a
+        restart needs no journal."""
+        self._set_state("activating")
+        self._lights_let_go = True
+        try:
+            self._ledfx.devices.let_go()
+            playlist = self._ledfx.playlists.recovery_checkpoint()
+            if playlist["active"] and not playlist["paused"]:
+                self._playlist_waits = True
+                with self._ledfx.events.automated():
+                    await self._ledfx.playlists.pause()
+        except Exception:
+            _LOGGER.exception("Could not let go of the lights; taking them back")
+            await self._take_lights_back()
+            return
+        self._set_state("silence_active")
+        if self._resume_after_activation or self._silent is False:
+            self._resume_after_activation = False
+            await self._take_lights_back(then_wait_for=self._last_reason or "audio")
+
+    async def _take_lights_back(self, *, then_wait_for: str | None = None) -> None:
+        """Send again to the lights that were let go, and let the playlist go
+        on."""
+        self._ledfx.devices.take_back()
+        self._lights_let_go = False
+        self._set_state("restoring")
+        if self._playlist_waits:
+            with self._ledfx.events.automated():
+                await self._ledfx.playlists.resume()
+            self._playlist_waits = False
+        self._set_state("normal")
+        if then_wait_for and self._silent is True:
+            self._handle_activity(False, then_wait_for)
 
     def _silence_scene_is_due(self) -> bool:
         """Whether the timeout has passed, and nothing has called it off or begun it
@@ -731,6 +781,11 @@ class SilenceSceneController:
             _LOGGER.error("Failed to clear silence recovery journal: %s", err)
             return False
 
+    def _on_virtual_switched(self, event: VirtualPauseEvent) -> None:
+        """Who switches a virtual on wants to see it, also in the silence."""
+        if self._lights_let_go and not event.paused:
+            self._on_user_operation(event)
+
     def _on_user_operation(self, event: Event) -> None:
         if getattr(event, "_automated", False):
             return
@@ -742,6 +797,8 @@ class SilenceSceneController:
             return
         if self._state not in ("activating", "silence_active", "restoring"):
             return
+        if self._lights_let_go and event.event_type == Event.EFFECT_CLEARED:
+            return  # it asks for no light, as when a device or virtual is deleted
         # Playlist-driven scene changes are automatic; an explicit playlist
         # start/stop/skip or direct scene/effect operation is a deliberate override.
         if (
@@ -754,6 +811,18 @@ class SilenceSceneController:
             "Silence override superseded by user operation (event=%s)",
             event.event_type,
         )
+        self._start_cancelling_override(skip)
+
+    def someone_asks_for_light(self) -> None:
+        """Take the lights back for something a person asks to see that is no
+        effect, scene or playlist: a flash, a forced colour, a DMX wash. A
+        silence scene stays on, as LedFx sends then and it shows. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        if self._lights_let_go:
+            _LOGGER.info("Taking the lights back: somebody asks to see something")
+            self._start_cancelling_override(None)
+
+    def _start_cancelling_override(self, skip: PlaylistAdvancedEvent | None) -> None:
         if self._operation and not self._operation.done():
             self._operation.cancel()
         self._operation = asyncio.create_task(self._cancel_override(skip))
@@ -766,7 +835,14 @@ class SilenceSceneController:
             # Before the disk's work, so that nothing brings it back meanwhile.
             given_up, self._journal = self._journal, None
             self._cancel_timer()
+            if self._lights_let_go:
+                self._ledfx.devices.take_back()
+                self._lights_let_go = False
             self._set_state("normal")
+            playlist_waited, self._playlist_waits = self._playlist_waits, False
+            if playlist_waited and skip is not None:
+                with self._ledfx.events.automated():
+                    await self._ledfx.playlists.resume()
             if given_up is not None:
                 if skip is not None:
                     await self._go_on_from(skip.scene_id, given_up)
@@ -819,10 +895,8 @@ class SilenceSceneController:
                 self._ensure_audio_monitor()
             else:
                 self._release_audio_monitor()
-        if self._state in ("silence_active", "activating") and (
-            not settings.enabled
-            or self._journal is not None
-            and self._journal.get("silence_scene_id") != settings.scene_id
+        if self._state in ("silence_active", "activating") and not self._still_shows(
+            settings
         ):
             if self._operation and not self._operation.done():
                 self._operation.cancel()
@@ -834,11 +908,23 @@ class SilenceSceneController:
         elif self._state == "normal" and settings.enabled and self._silent is True:
             self._handle_activity(False, "configuration")
 
+    def _still_shows(self, settings: SilenceSceneConfig) -> bool:
+        """Whether what the silence did to the lights is what settings ask for."""
+        lets_go = settings.action == "let_go"
+        if not settings.enabled or lets_go != self._lights_let_go:
+            return False
+        return (
+            self._journal is None
+            or self._journal.get("silence_scene_id") == settings.scene_id
+        )
+
     async def _restore_for_config_change(self) -> None:
         operation = asyncio.current_task()
         try:
             async with self._operation_lock:
-                if self._journal is not None:
+                if self._lights_let_go:
+                    await self._take_lights_back(then_wait_for="configuration")
+                elif self._journal is not None:
                     await self._restore_snapshot(
                         self._journal, then_wait_for="configuration"
                     )
@@ -879,6 +965,7 @@ class SilenceSceneController:
             audio_silent=self._silent,
             reason=self._last_reason,
             recovery_pending=self.recovery_pending,
+            lights_let_go=self._lights_let_go,
         )
 
     def _show(self) -> None:

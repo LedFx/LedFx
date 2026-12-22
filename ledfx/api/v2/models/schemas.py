@@ -25,7 +25,11 @@ from pydantic import (
 from typing_extensions import TypeAliasType, TypedDict
 
 import ledfx.sendspin
-from ledfx.api.v2.models.config import CHANGEABLE
+from ledfx.api.v2.models.config import (
+    CHANGEABLE,
+    SilenceSceneSettings,
+    silence_scene_view,
+)
 from ledfx.api.v2.models.jobs import discoverable_types
 from ledfx.api.v2.models.plugins import PluginKind, plugin_variant
 from ledfx.api.v2.models.sendspin_servers import (
@@ -37,7 +41,11 @@ from ledfx.api.v2.models.snapcast_servers import (
     SnapcastServerUpdate,
 )
 from ledfx.configuration.fields import InForms, in_forms, secret_fields
-from ledfx.configuration.models import RESTART_FIELDS
+from ledfx.configuration.models import (
+    RESTART_FIELDS,
+    LedFxConfig,
+    SilenceSceneConfig,
+)
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.schema import (
     CONFIG_SECTIONS,
@@ -132,6 +140,11 @@ SchemaNode = TypedDict(
         ],
         "$ref": str,
         "anyOf": "list[SchemaNode]",
+        "oneOf": "list[SchemaNode]",
+        "discriminator": Annotated[
+            "Discriminator",
+            Field(description="Which of oneOf it is, as in OpenAPI."),
+        ],
         "items": "SchemaNode",
         "propertyNames": "SchemaNode",
         "additionalProperties": "bool | SchemaNode",
@@ -143,6 +156,12 @@ SchemaNode = TypedDict(
     },
     total=False,
 )
+
+
+class Discriminator(TypedDict):
+    propertyName: str
+    mapping: dict[str, str]
+
 
 ObjectSchema = TypedDict(
     "ObjectSchema",
@@ -173,7 +192,7 @@ ObjectSchema = TypedDict(
     },
     total=False,
 )
-for _keywords in (SchemaNode, ObjectSchema):
+for _keywords in (SchemaNode, ObjectSchema, Discriminator):
     with_config(ConfigDict(extra="forbid"))(_keywords)
 _OBJECT_SCHEMA = TypeAdapter(ObjectSchema)
 
@@ -198,6 +217,29 @@ def _schema_of_settings(
     if required:
         schema["required"] = required
     return schema
+
+
+def _core_schema() -> ObjectSchema:
+    """The schema of LedFxConfig, with silence_scene as PATCH /config takes it: it
+    is stored in another shape."""
+    stored = export_schema(LedFxConfig, api="v2")
+    form = export_schema(SilenceSceneSettings, api="v2")
+    name = SilenceSceneSettings.__name__
+    definitions = {
+        **stored["$defs"],
+        **form["$defs"],
+        name: {k: v for k, v in form.items() if k not in ("$schema", "$defs")},
+    }
+    del definitions[SilenceSceneConfig.__name__]
+    setting = {
+        **stored["properties"]["silence_scene"],
+        "$ref": f"#/$defs/{name}",
+        "default": silence_scene_view(SilenceSceneConfig()),
+    }
+    properties = {**stored["properties"], "silence_scene": setting}
+    return _OBJECT_SCHEMA.validate_python(
+        {**stored, "properties": properties, "$defs": definitions}
+    )
 
 
 class _SettingsSchema(BaseModel):
@@ -379,7 +421,7 @@ class ConfigSchema(_SettingsSchema):
             advanced=_advanced(model),
             changeable=sorted(CHANGEABLE[section]),
             restart=restart,
-            schema=_schema_of(model),
+            schema=_core_schema() if section == "core" else _schema_of(model),
         )
 
 

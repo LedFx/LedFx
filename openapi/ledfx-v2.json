@@ -30,6 +30,51 @@
         "title": "AcceptedPictures",
         "type": "object"
       },
+      "ActivateScene": {
+        "description": "Activate a scene. What ran before comes back with the sound.",
+        "properties": {
+          "scene_id": {
+            "title": "Scene",
+            "type": "string",
+            "x-ledfx-enum-source": "scenes"
+          },
+          "type": {
+            "const": "scene",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "scene_id"
+        ],
+        "title": "ActivateScene",
+        "type": "object"
+      },
+      "ActivateSceneBody": {
+        "additionalProperties": false,
+        "description": "Activate a scene. What ran before comes back with the sound.",
+        "properties": {
+          "scene_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Scene",
+            "type": "string",
+            "x-ledfx-enum-source": "scenes"
+          },
+          "type": {
+            "const": "scene",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "scene_id"
+        ],
+        "title": "ActivateSceneBody",
+        "type": "object"
+      },
       "ApplyConfig": {
         "additionalProperties": false,
         "description": "POST /virtuals/apply-config: write these settings into every running\neffect that has them (default: on all virtuals). gradient is a gradient,\nor the id or name of a saved or built-in one; background_color a colour or\nthe id of one. flip and mirror are explicit booleans: v2 has no\n\"toggle\".",
@@ -9944,6 +9989,27 @@
           "config"
         ],
         "title": "Device_zengee",
+        "type": "object"
+      },
+      "Discriminator": {
+        "properties": {
+          "mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Mapping",
+            "type": "object"
+          },
+          "propertyName": {
+            "title": "Propertyname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "propertyName",
+          "mapping"
+        ],
+        "title": "Discriminator",
         "type": "object"
       },
       "EffectConfig_bands": {
@@ -23053,6 +23119,21 @@
         "title": "FoundWLED",
         "type": "object"
       },
+      "GoDark": {
+        "description": "Clear every virtual, so that the lights go dark. What ran before comes back\nwith the sound.",
+        "properties": {
+          "type": {
+            "const": "dark",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "GoDark",
+        "type": "object"
+      },
       "Gradient": {
         "description": "A gradient, as CSS.",
         "properties": {
@@ -24743,6 +24824,21 @@
           "settings"
         ],
         "title": "LeftOutSecrets",
+        "type": "object"
+      },
+      "LetGo": {
+        "description": "Stop sending to the lights, so that a WLED or another program lights them.\nA light with no effect of its own goes dark. The effects go on, and show again\nwith the sound.",
+        "properties": {
+          "type": {
+            "const": "let_go",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "LetGo",
         "type": "object"
       },
       "Listener": {
@@ -30871,6 +30967,10 @@
             "title": "Description",
             "type": "string"
           },
+          "discriminator": {
+            "$ref": "#/components/schemas/Discriminator",
+            "description": "Which of oneOf it is, as in OpenAPI."
+          },
           "enum": {
             "items": {
               "$ref": "#/components/schemas/Json"
@@ -30929,6 +31029,13 @@
               }
             ],
             "title": "Minimum"
+          },
+          "oneOf": {
+            "items": {
+              "$ref": "#/components/schemas/SchemaNode"
+            },
+            "title": "Oneof",
+            "type": "array"
           },
           "pattern": {
             "title": "Pattern",
@@ -31567,65 +31674,104 @@
       },
       "SilenceSceneSettings": {
         "properties": {
+          "action": {
+            "description": "What LedFx does in silence",
+            "discriminator": {
+              "mapping": {
+                "dark": "#/components/schemas/GoDark",
+                "let_go": "#/components/schemas/LetGo",
+                "scene": "#/components/schemas/ActivateScene"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActivateScene"
+              },
+              {
+                "$ref": "#/components/schemas/GoDark"
+              },
+              {
+                "$ref": "#/components/schemas/LetGo"
+              }
+            ],
+            "title": "What to do",
+            "x-ledfx-choice-help": {
+              "let_go": "They show their own effects, or another program. The rest goes dark."
+            },
+            "x-ledfx-labels": {
+              "dark": "Make the lights dark",
+              "let_go": "Let go of the lights",
+              "scene": "Start a scene"
+            }
+          },
           "enabled": {
             "default": false,
             "description": "When the sound is back, the lights go on with what they did before.",
-            "title": "Start a scene when the sound stops",
+            "title": "Change the lights when the sound stops",
             "type": "boolean",
             "x-ledfx-leads": true
           },
-          "scene_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "x-ledfx-enum-source": "scenes"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Without one, the lights go dark.",
-            "title": "Scene"
-          },
           "timeout_seconds": {
             "default": 5.0,
-            "description": "How long LedFx waits before it starts the scene.",
+            "description": "How long LedFx waits before it changes the lights.",
             "minimum": 0.0,
             "title": "Seconds of silence",
             "type": "number"
           }
         },
+        "required": [
+          "action"
+        ],
         "title": "SilenceSceneSettings",
         "type": "object"
       },
       "SilenceSceneSettingsUpdate": {
         "additionalProperties": false,
         "properties": {
+          "action": {
+            "description": "What LedFx does in silence",
+            "discriminator": {
+              "mapping": {
+                "dark": "#/components/schemas/GoDark",
+                "let_go": "#/components/schemas/LetGo",
+                "scene": "#/components/schemas/ActivateSceneBody"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActivateSceneBody"
+              },
+              {
+                "$ref": "#/components/schemas/GoDark",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/LetGo",
+                "unevaluatedProperties": false
+              }
+            ],
+            "title": "What to do",
+            "x-ledfx-choice-help": {
+              "let_go": "They show their own effects, or another program. The rest goes dark."
+            },
+            "x-ledfx-labels": {
+              "dark": "Make the lights dark",
+              "let_go": "Let go of the lights",
+              "scene": "Start a scene"
+            }
+          },
           "enabled": {
             "default": false,
             "description": "When the sound is back, the lights go on with what they did before.",
-            "title": "Start a scene when the sound stops",
+            "title": "Change the lights when the sound stops",
             "type": "boolean",
             "x-ledfx-leads": true
           },
-          "scene_id": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "type": "string",
-                "x-ledfx-enum-source": "scenes"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Scene to activate after the configured silence timeout",
-            "title": "Scene Id"
-          },
           "timeout_seconds": {
             "default": 5.0,
-            "description": "How long LedFx waits before it starts the scene.",
+            "description": "How long LedFx waits before it changes the lights.",
             "maximum": 86400,
             "minimum": 0.0,
             "title": "Seconds of silence",
@@ -31633,7 +31779,7 @@
           }
         },
         "required": [
-          "scene_id"
+          "action"
         ],
         "title": "SilenceSceneSettingsUpdate",
         "type": "object"
@@ -31641,28 +31787,47 @@
       "SilenceSceneSettingsUpdatePartial": {
         "additionalProperties": false,
         "properties": {
+          "action": {
+            "description": "What LedFx does in silence",
+            "discriminator": {
+              "mapping": {
+                "dark": "#/components/schemas/GoDark",
+                "let_go": "#/components/schemas/LetGo",
+                "scene": "#/components/schemas/ActivateSceneBody"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActivateSceneBody"
+              },
+              {
+                "$ref": "#/components/schemas/GoDark",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/LetGo",
+                "unevaluatedProperties": false
+              }
+            ],
+            "title": "What to do",
+            "x-ledfx-choice-help": {
+              "let_go": "They show their own effects, or another program. The rest goes dark."
+            },
+            "x-ledfx-labels": {
+              "dark": "Make the lights dark",
+              "let_go": "Let go of the lights",
+              "scene": "Start a scene"
+            }
+          },
           "enabled": {
             "description": "When the sound is back, the lights go on with what they did before.",
-            "title": "Start a scene when the sound stops",
+            "title": "Change the lights when the sound stops",
             "type": "boolean",
             "x-ledfx-leads": true
           },
-          "scene_id": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "type": "string",
-                "x-ledfx-enum-source": "scenes"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Scene to activate after the configured silence timeout",
-            "title": "Scene Id"
-          },
           "timeout_seconds": {
-            "description": "How long LedFx waits before it starts the scene.",
+            "description": "How long LedFx waits before it changes the lights.",
             "maximum": 86400,
             "minimum": 0.0,
             "title": "Seconds of silence",
@@ -31686,6 +31851,11 @@
             ],
             "description": "null until LedFx has listened to the audio",
             "title": "Audio Silent"
+          },
+          "lights_let_go": {
+            "description": "Whether LedFx has stopped sending to the lights until the sound is back (the action let_go in the settings). What runs on them goes on, and so do the previews",
+            "title": "Lights Let Go",
+            "type": "boolean"
           },
           "reason": {
             "anyOf": [
@@ -31722,7 +31892,8 @@
           "state",
           "audio_silent",
           "reason",
-          "recovery_pending"
+          "recovery_pending",
+          "lights_let_go"
         ],
         "title": "SilenceSceneStatus",
         "type": "object"
@@ -35458,7 +35629,7 @@
         ]
       },
       "patch": {
-        "description": "Only the settings sent change; a section (audio, melbanks, silence_scene)\nkeeps the ones that are not sent, and an array replaces the stored one.\nAll or nothing: a 4xx means nothing changed. audio_device_id takes an id of\nGET /audio/devices, or null for the default input. An unknown one is a 422;\nthe one that is chosen already can be sent while the input is unplugged.\nSending it again also tries again to open an input that failed.\n\nLedFx never restarts by itself: restart_required says when a changed\nsetting waits for a restart.",
+        "description": "Only the settings sent change; a section (audio, melbanks, silence_scene)\nkeeps the ones that are not sent. An array replaces the stored one, and so does\nthe action of silence_scene: send all of it.\nAll or nothing: a 4xx means nothing changed. audio_device_id takes an id of\nGET /audio/devices, or null for the default input. An unknown one is a 422;\nthe one that is chosen already can be sent while the input is unplugged.\nSending it again also tries again to open an input that failed.\n\nLedFx never restarts by itself: restart_required says when a changed\nsetting waits for a restart.",
         "operationId": "update_config",
         "requestBody": {
           "content": {
