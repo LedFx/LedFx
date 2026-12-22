@@ -24,6 +24,7 @@ def _core() -> LedFxCore:
     core.loop = MagicMock()
     core.events = MagicMock()
     core.preview_sampler = MagicMock()
+    core.drawing = Drawing()
     core._smtc_now_playing = None
     core._mpris_now_playing = None
     core.audio_service = MagicMock(spec=AudioService)
@@ -52,7 +53,6 @@ async def test_nothing_is_drawn_once_the_core_has_stopped() -> None:
     """A restart in place makes a new core: the old one draws no more."""
     core = _core()
     core.audio_device_monitor = None
-    core.drawing = Drawing()
     drew = threading.Event()
 
     def draw() -> float:

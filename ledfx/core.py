@@ -861,8 +861,6 @@ class LedFxCore:
         self.asset_work.shut_down()
 
     async def async_stop(self, exit_code):
-        if not self.loop:
-            return
         if self._stopping:
             _LOGGER.debug("LedFx is already stopping (exit code %s).", exit_code)
             return
@@ -923,10 +921,7 @@ class LedFxCore:
                 # The lights are dark and the devices closed: nothing draws
                 # from now on. Its threads are daemons, so a frame that
                 # hangs can't keep LedFx running.
-                drawing = getattr(self, "drawing", None)
-                if drawing is not None and not await asyncio.to_thread(
-                    drawing.stop, DRAWING_STOP_SECONDS
-                ):
+                if not await asyncio.to_thread(self.drawing.stop, DRAWING_STOP_SECONDS):
                     _LOGGER.warning(
                         "A frame did not end within %s s of stopping",
                         DRAWING_STOP_SECONDS,
