@@ -313,6 +313,9 @@ class Virtual:
     part_of: DevicePart | None = None
 
     _paused = False
+    # Whether a pause turns this light black once more, when the frame that was
+    # being drawn has ended (VirtualManager._black_after). Loop only.
+    black_is_due = False
     _active = False
     _retired = False  # set by retire
     _output_thread = None
@@ -918,6 +921,7 @@ class Virtual:
         Use for pre-clearing in calibration scenarios
         """
         assert_loop_thread(self._ledfx.loop)
+        self.black_is_due = False
         with self.lock:  # as the drawing thread draws its frames
             self.assembled_frame = np.full((self.effective_pixel_count, 3), color)
             self.flush(self.assembled_frame)
@@ -2415,19 +2419,25 @@ class VirtualManager:
         for virtual in virtuals:
             virtual.show_black_while_paused()
         self._send_black(self._ledfx.devices.values())
+        for virtual in drawing:
+            virtual.black_is_due = True
         if drawing:
             self._black_after(drawing)
 
     def _black_after(self, drawing: Sequence[Virtual]) -> None:
         """Turn what each of drawing lights black once its frame has ended,
-        unless LedFx goes on before."""
+        unless LedFx goes on before, or the light gets a colour of its own."""
         if not self._paused or self._retired:
             return
         still_drawing: list[Virtual] = []
         for virtual in drawing:
+            if not virtual.black_is_due:
+                continue
             if virtual.is_drawing_a_frame():
                 still_drawing.append(virtual)
-            elif virtual.active:
+                continue
+            virtual.black_is_due = False
+            if virtual.active:
                 virtual.show_black_while_paused()
                 self._send_black(virtual._devices)
         if still_drawing:

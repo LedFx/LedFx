@@ -284,6 +284,48 @@ async def test_black_follows_a_frame_that_ends_while_the_black_is_sent(
     assert len(frames) == 3 and frames[1].any() and is_black(frames[2])
 
 
+@pytest.mark.parametrize("meanwhile", ["nothing", "a colour", "switched off"])
+async def test_what_follows_when_the_frame_has_ended(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, meanwhile: str
+) -> None:
+    """Black in the previews too, unless the light got a colour of its own or
+    was switched off since the pause."""
+    ledfx.loop = asyncio.get_running_loop()
+    frames = lamp(ledfx, monkeypatch)
+    strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
+    held, let_go = threading.Event(), threading.Event()
+
+    def hold_the_lock() -> None:
+        with strip.lock:
+            held.set()
+            let_go.wait(5)
+
+    renderer = threading.Thread(target=hold_the_lock)
+    renderer.start()
+    assert held.wait(5)
+    ledfx.virtuals.set_paused(True)
+    let_go.set()
+    renderer.join(5)
+
+    # Before the loop has looked again.
+    if meanwhile == "a colour":
+        ledfx.virtuals.force_color(VirtualIdStr("strip"), "#ff0000")
+    elif meanwhile == "switched off":
+        ledfx.virtuals.set_active(VirtualIdStr("strip"), False)
+    sent = len(frames)
+    previews = MagicMock()
+    monkeypatch.setattr(strip, "_fire_update_event", previews)
+    await asyncio.sleep(0.2)
+
+    again = 1 if meanwhile == "nothing" else 0
+    assert len(frames) == sent + again
+    assert previews.call_count == again
+    assert frames[-1].any() == (meanwhile == "a colour")
+    # The look at the frame gave the lock back: the light can be drawn.
+    assert strip.lock.acquire(timeout=1)
+    strip.lock.release()
+
+
 async def test_no_black_comes_late_once_ledfx_goes_on(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
