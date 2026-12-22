@@ -390,6 +390,7 @@ async def test_a_removed_server_is_not_replaced_by_another_device(
     await delete(core)
 
     assert not AudioInputSource.stream_active()
+    assert AudioInputSource.active_device_name() is None
     assert hosts_opened(streams) == ["192.0.2.12"]
     assert core.config.audio.audio_device_name == "SNAPCAST: living-room"
     assert "snapcast_device_not_found" in errors_told(core)

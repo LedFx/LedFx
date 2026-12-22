@@ -1955,6 +1955,8 @@ class AudioInputSource:
     def active_device_name() -> str | None:
         """The name of the device the open stream uses, or None."""
         with AudioInputSource._class_lock:
+            if not AudioInputSource._audio_stream_active:
+                return None
             return AudioInputSource._last_device_name
 
     @staticmethod
