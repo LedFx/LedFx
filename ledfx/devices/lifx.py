@@ -1,8 +1,10 @@
 import asyncio
 import logging
+import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from ipaddress import IPv4Address
+from itertools import combinations
 from typing import Annotated, Protocol
 
 import numpy as np
@@ -21,6 +23,7 @@ from lifx import (
     find_by_ip,
 )
 from lifx import Device as LifxApiDevice
+from lifx.animation import FrameBuffer
 from lifx.const import LIFX_UDP_PORT
 from lifx.devices.base import DeviceState
 from lifx.exceptions import LifxNetworkError, LifxTimeoutError
@@ -142,38 +145,37 @@ def numpy_rgb_to_hsbk(rgb_array: np.ndarray, kelvin: int = 3500) -> list:
     ]
 
 
-@dataclass
-class MatrixLayout:
-    """Where a matrix's pixels sit: its width and height, and for each LIFX
-    pixel (tile by tile), its index in LedFx's row-major frame."""
-
-    permutation: NDArray[np.int64]
-    width: int
-    height: int
+# LIFX chains up to 5 tiles. A picture this many tile widths wide or high has room
+# for two tiles and more between each of them.
+MOST_TILE_WIDTHS = 16
 
 
-def matrix_layout(tiles: list[TileInfo]) -> MatrixLayout:
-    """Map LedFx's row-major pixel order to the LIFX tile layout, using
-    each tile's position (user_x, user_y)."""
-    coords = []
-    for tile in tiles:
-        tile_x = int(tile.user_x)
-        tile_y = int(tile.user_y)
-        for local_idx in range(tile.width * tile.height):
-            local_x = local_idx % tile.width
-            local_y = local_idx // tile.width
-            coords.append((tile_x + local_x, tile_y + local_y))
+def are_arranged(tiles: list[TileInfo]) -> bool:
+    """Whether the places of a chain's tiles can be where they hang. Not if one
+    lies on another by more than a fifth: nobody has arranged them in the LIFX
+    app. Less is only an arrangement by hand, and leaves a chain of 5 so many
+    pixels that a virtual on 64 for each tile still has some."""
+    places = [(tile.user_x, tile.user_y) for tile in tiles]
+    if not all(math.isfinite(x) and math.isfinite(y) for x, y in places):
+        return False
+    distances = [
+        max(abs(x - other_x), abs(y - other_y))
+        for (x, y), (other_x, other_y) in combinations(places, 2)
+    ]
+    return all(0.8 <= distance <= MOST_TILE_WIDTHS - 1 for distance in distances)
 
-    positions = np.array(coords, dtype=np.float32)
-    x_min, x_max = positions[:, 0].min(), positions[:, 0].max()
-    y_min, y_max = positions[:, 1].min(), positions[:, 1].max()
-    width = int(x_max - x_min + 1)
-    height = int(y_max - y_min + 1)
 
-    cols = (positions[:, 0] - x_min).astype(np.int32)
-    rows = (positions[:, 1] - y_min).astype(np.int32)
-    raster_idx = rows * width + cols
-    return MatrixLayout(raster_idx.astype(np.int64), width, height)
+def put_in_a_row_unless_arranged(tiles: list[TileInfo]) -> bool:
+    """Give the tiles of a chain that nobody has arranged places side by side,
+    in the chain's order. lifx-async lays a frame out by this very list, if it is
+    a device's own. Returns whether they needed it."""
+    if are_arranged(tiles):
+        return False
+    tiles[:] = [
+        replace(tile, user_x=float(number), user_y=0.0)
+        for number, tile in enumerate(tiles)
+    ]
+    return True
 
 
 def mirror_positions(layout: MirrorComponentLayout) -> NDArray[np.intp]:
@@ -192,7 +194,8 @@ class LifxSize:
     pixel_count: int = 0
     zone_count: int = 0
     front_zone_count: int = 0
-    # Set when the matrix reported its tiles.
+    # Set when the matrix reported its tiles: the size of the picture they are
+    # parts of. Its pixel_count includes the gaps between them.
     matrix_width: int = 0
     matrix_height: int = 0
     extended_multizone: bool = False
@@ -255,19 +258,25 @@ async def read_size(device: LifxApiDevice[DeviceState], name: str) -> LifxSize:
         tiles = await device.get_device_chain()
         if not tiles:
             raise NoTilesYet("the matrix reported no tiles")
-        layout = matrix_layout(tiles)
-        pixel_count = sum(tile.width * tile.height for tile in tiles)
+        if put_in_a_row_unless_arranged(tiles):
+            _LOGGER.warning(
+                "LIFX %s: its tiles are not arranged in the LIFX app, so LedFx "
+                "takes them to hang side by side",
+                name,
+            )
+        # What the Animator cuts each tile's part of a frame out of.
+        canvas = await FrameBuffer.for_matrix(device)
         _LOGGER.info(
             "LIFX %s: Matrix %dx%d (%d pixels)",
             name,
-            layout.width,
-            layout.height,
-            pixel_count,
+            canvas.canvas_width,
+            canvas.canvas_height,
+            canvas.canvas_size,
         )
         return LifxSize(
-            pixel_count=pixel_count,
-            matrix_width=layout.width,
-            matrix_height=layout.height,
+            pixel_count=canvas.canvas_size,
+            matrix_width=canvas.canvas_width,
+            matrix_height=canvas.canvas_height,
         )
     if isinstance(device, MultiZoneLight):
         zone_count = await device.get_zone_count()
@@ -801,6 +810,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             animator = await Animator.for_matrix(device)
             return LifxAnimatorOutput(device, animator, self.name, positions)
         if isinstance(device, MatrixLight):
+            put_in_a_row_unless_arranged(await device.get_device_chain())
             animator = await Animator.for_matrix(device)
             return LifxAnimatorOutput(device, animator, self.name)
         if isinstance(device, MultiZoneLight):

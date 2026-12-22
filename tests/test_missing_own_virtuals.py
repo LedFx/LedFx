@@ -4,7 +4,7 @@ removed there. LedFx gives it one when it loads its config."""
 import asyncio
 import json
 import logging
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import IO
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -15,6 +15,8 @@ from ledfx.configuration.fields import DeviceIdStr
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.store import QUARANTINE_FILE_NAME, ConfigStore
 from ledfx.core import LedFxCore
+from ledfx.devices.dummy import DummyDevice
+from ledfx.devices.hue import HueDevice
 from ledfx.devices.wled import WLEDDevice
 from ledfx.events import Events
 from ledfx.ids import IdKind, is_id
@@ -326,9 +328,11 @@ class VirtualsAreLoaded(Exception):
     """Ends a core's start before it loads integrations and opens its port."""
 
 
-def test_a_starting_core_does_it(
+@pytest.fixture
+def start_core(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+) -> Iterator[Callable[[Mapping[str, object]], LedFxCore]]:
+    """Starts a real core from a config, up to where its virtuals are loaded."""
     monkeypatch.setattr(LogQueue, "install", MagicMock())
     integrations = MagicMock()
     integrations.create_from_config.side_effect = VirtualsAreLoaded
@@ -345,13 +349,116 @@ def test_a_starting_core_does_it(
         "register_enum_source",
     ):
         monkeypatch.setattr(f"ledfx.core.{name}", MagicMock())
-    write_config(tmp_path, {"devices": [STRIP]})
-    core = LedFxCore(str(tmp_path), offline_mode=True)
-    try:
+    cores: list[LedFxCore] = []
+
+    def start(config: Mapping[str, object]) -> LedFxCore:
+        write_config(tmp_path, config)
+        core = LedFxCore(str(tmp_path), offline_mode=True)
+        cores.append(core)
         with pytest.raises(VirtualsAreLoaded):
             core.loop.run_until_complete(core.async_start())
-        assert [virtual.name for virtual in core.virtuals.values()] == ["Strip"]
-    finally:
+        return core
+
+    yield start
+    for core in cores:
         core.thread_executor.shutdown()
         core.loop.close()
-        asyncio.set_event_loop(None)
+    asyncio.set_event_loop(None)
+
+
+def test_a_starting_core_does_it(
+    start_core: Callable[[Mapping[str, object]], LedFxCore],
+) -> None:
+    core = start_core({"devices": [STRIP]})
+    assert [virtual.name for virtual in core.virtuals.values()] == ["Strip"]
+
+
+@pytest.mark.parametrize(
+    ("segments", "segments_now"),
+    [
+        pytest.param([[0, 9, False]], [[0, 14, False]], id="whole"),
+        pytest.param([[0, 9, True]], [[0, 14, True]], id="whole, reversed"),
+        pytest.param([[0, 7, False]], [[0, 7, False]], id="a part"),
+        pytest.param(
+            [[0, 4, False], [5, 9, True]], [[0, 4, False], [5, 9, True]], id="in parts"
+        ),
+    ],
+)
+def test_a_device_that_finds_more_pixels_at_the_start(
+    start_core: Callable[[Mapping[str, object]], LedFxCore],
+    monkeypatch: pytest.MonkeyPatch,
+    segments: list[list[object]],
+    segments_now: list[list[object]],
+) -> None:
+    """Its own virtual spans them all, if it spanned all it had. One that the
+    user laid out otherwise, and one that is not its own, stay as they are."""
+
+    async def find_more_pixels(device: DummyDevice) -> None:
+        device._set_config_values(pixel_count=15)
+
+    monkeypatch.setattr(
+        DummyDevice, "async_initialize", find_more_pixels, raising=False
+    )
+    saved: list[object] = []
+
+    def note_what_is_saved(store: ConfigStore) -> None:
+        saved.append(store.data.virtuals[0].segments)
+
+    monkeypatch.setattr(ConfigStore, "request_save", note_what_is_saved)
+    own = own_virtual_entry("strip", "Strip", 9)
+    own["segments"] = [["strip", *segment] for segment in segments]
+    other = own_virtual_entry("strip", "Other", 9) | {"id": "other", "is_device": False}
+    core = start_core({"devices": [STRIP], "virtuals": [own, other]})
+    assert {virtual.name: virtual.segments for virtual in core.virtuals.values()} == {
+        "Strip": [["strip", *segment] for segment in segments_now],
+        "Other": [["strip", 0, 9, False]],
+    }
+    assert saved[-1] == [["strip", *segment] for segment in segments_now]
+
+
+def test_a_device_that_corrects_its_pixels_as_it_is_created(
+    start_core: Callable[[Mapping[str, object]], LedFxCore],
+) -> None:
+    """Twinkly Squares have 64 for each panel, whatever config.json says."""
+    config = {"name": "Squares", "ip_address": "127.0.0.1", "panel_count": 2}
+    squares = {
+        "id": "squares",
+        "type": "twinkly_squares",
+        "config": {**config, "pixel_count": 64},
+    }
+    own = own_virtual_entry("squares", "Squares", 63)
+    core = start_core({"devices": [squares], "virtuals": [own]})
+    (virtual,) = core.virtuals.values()
+    assert virtual.segments == [["squares", 0, 127, False]]
+
+
+def test_a_device_that_was_never_reached_until_now(
+    start_core: Callable[[Mapping[str, object]], LedFxCore],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It has no count in config.json, and its virtual has one pixel."""
+
+    async def find_the_lights(device: HueDevice) -> None:
+        device._set_config_values(pixel_count=7)
+
+    monkeypatch.setattr(HueDevice, "async_initialize", find_the_lights)
+    own = own_virtual_entry("hue", "Hue", 0)
+    core = start_core({"devices": [HUE], "virtuals": [own]})
+    (virtual,) = core.virtuals.values()
+    assert virtual.segments == [["hue", 0, 6, False]]
+
+
+def test_the_virtual_of_a_device_that_cannot_be_created_is_left_alone(
+    start_core: Callable[[Mapping[str, object]], LedFxCore],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail(device: DummyDevice, *_args: object) -> None:
+        raise ValueError("no such thing")
+
+    monkeypatch.setattr(DummyDevice, "__init__", fail)
+    own = own_virtual_entry("strip", "Strip", 9)
+    core = start_core({"devices": [STRIP], "virtuals": [own]})
+    assert core.devices.get("strip") is None
+    assert [virtual.segments for virtual in core.virtuals.values()] == [
+        [["strip", 0, 9, False]]
+    ]

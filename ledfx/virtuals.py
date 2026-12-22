@@ -38,6 +38,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.models import (
     ApplyConfigResult,
+    DeviceEntry,
     DevicePart,
     EffectEntry,
     GlobalEffectUpdate,
@@ -216,6 +217,16 @@ class VirtualChanges:
     segments: list[Segment] | None = None
     active: bool | None = None
     dmx_paused: bool | None = None
+
+
+def stored_pixel_counts(devices: Sequence[DeviceEntry]) -> dict[DeviceIdStr, int]:
+    """How many pixels config.json gives each device, by id: 1 for one that LedFx
+    has never reached (a Hue zone, a WLED), as such a device has."""
+    counts: dict[DeviceIdStr, int] = {}
+    for entry in devices:
+        count = entry.config.get("pixel_count")
+        counts[entry.id] = count if isinstance(count, int) else 1
+    return counts
 
 
 def unknown_device(device_id: str) -> str:
@@ -2220,6 +2231,30 @@ class VirtualManager:
         if virtual.active:
             # clear_frame did it, unless it failed.
             virtual.deactivate(frame_hangs=frame_hangs)
+
+    def keep_own_virtuals_whole(
+        self, pixel_counts_before: Mapping[DeviceIdStr, int]
+    ) -> None:
+        """A device may find out at the start that it has more pixels than
+        config.json says. The stored own virtual that spanned all of them then
+        spans all it has now, as fit_to_device does it for one that is loaded.
+        The core calls this between setting up the devices and loading their
+        virtuals, with what stored_pixel_counts gave before it created the
+        devices. Fewer pixels need nothing: loading shortens the segments."""
+        assert_loop_thread(self._ledfx.loop)
+        for entry in self._ledfx.config.virtuals:
+            device_id = entry.is_device
+            device = self._ledfx.devices.get(device_id) if device_id else None
+            if device is None:
+                continue  # none of its own, or one that could not be created
+            last_then = pixel_counts_before[device.id] - 1
+            last_now = device.pixel_count - 1
+            if last_now > last_then and entry.segments in (
+                [[device.id, 0, last_then, False]],
+                [[device.id, 0, last_then, True]],
+            ):
+                entry.segments = [[device.id, 0, last_now, entry.segments[0][3]]]
+                self._ledfx.config_store.request_save()
 
     def create_from_config(
         self, config: list[VirtualEntry], pause_all: bool = False

@@ -78,7 +78,7 @@ from ledfx.utils import (
     init_image_cache,
 )
 from ledfx.venues import VenueManager
-from ledfx.virtuals import VirtualManager
+from ledfx.virtuals import VirtualManager, stored_pixel_counts
 from ledfx.web_pages import check_web_pages
 
 _LOGGER = logging.getLogger(__name__)
@@ -657,6 +657,9 @@ class LedFxCore:
         self.reconcile_now_playing_runtime("startup")
 
         # TODO: Deferr
+        # What the devices themselves say may differ: Twinkly Squares correct their
+        # count as they are created.
+        pixel_counts_before = stored_pixel_counts(self.config.devices)
         self.devices.create_from_config(self.config.devices)
         await self.devices.async_initialize_devices()
 
@@ -666,6 +669,7 @@ class LedFxCore:
         self.snapcast_servers.load()
 
         self.zeroconf = ZeroConfRunner(ledfx=self)
+        self.virtuals.keep_own_virtuals_whole(pixel_counts_before)
         self.virtuals.create_from_config(self.config.virtuals, pause_all=pause_all)
         self.virtuals.add_missing_own_virtuals()
         self.integrations.create_from_config(self.config.integrations)
