@@ -97,6 +97,7 @@ NEVER_CHANGES = frozenset(
 # These change without a notice of their own.
 NO_NOTICE = frozenset(
     {
+        "/assets/usage",  # it follows virtuals, scenes, presets and playlists
         "/colors/{color_id}/usage",  # it follows virtuals, scenes and presets
         "/effect-definitions/{effect_id}/usage",  # the same
         "/config/export",  # it holds everything

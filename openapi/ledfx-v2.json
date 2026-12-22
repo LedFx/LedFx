@@ -35009,6 +35009,14 @@
             "title": "Definition Ids",
             "type": "array"
           },
+          "playlist_ids": {
+            "description": "The playlists that have a picture as their image. Nothing else is used by a playlist",
+            "items": {
+              "type": "string"
+            },
+            "title": "Playlist Ids",
+            "type": "array"
+          },
           "presets": {
             "description": "The user's presets that use it",
             "items": {
@@ -35018,7 +35026,7 @@
             "type": "array"
           },
           "scene_ids": {
-            "description": "The scenes with an effect that uses it",
+            "description": "The scenes with an effect that uses it. For a picture also those that have it as their image",
             "items": {
               "type": "string"
             },
@@ -35038,7 +35046,8 @@
           "virtual_ids",
           "scene_ids",
           "presets",
-          "definition_ids"
+          "definition_ids",
+          "playlist_ids"
         ],
         "title": "Usage",
         "type": "object"
@@ -36829,7 +36838,7 @@
   "paths": {
     "/api/v2/assets": {
       "delete": {
-        "description": "LedFx doesn't check whether something uses it: effects that show the picture\nlose it, and so do presets and scenes with such an effect. A folder that this\nleaves empty goes too. The built-in pictures can't be deleted.",
+        "description": "LedFx doesn't check whether something uses it, which GET /assets/usage tells:\neffects that show the picture lose it, and so do presets and scenes with such\nan effect. A folder that this leaves empty goes too. The built-in pictures\ncan't be deleted.",
         "operationId": "delete_asset",
         "parameters": [
           {
@@ -37135,6 +37144,79 @@
           }
         },
         "summary": "Get what POST /assets takes, for a file picker.",
+        "tags": [
+          "images"
+        ]
+      }
+    },
+    "/api/v2/assets/usage": {
+      "get": {
+        "operationId": "get_asset_usage",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get what uses a picture of the user's: what loses it when it is deleted.",
         "tags": [
           "images"
         ]

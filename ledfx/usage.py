@@ -20,6 +20,7 @@ class UsedBy:
     presets: Mapping[PresetKey, str] = field(default_factory=dict[PresetKey, str])
     # Saved effects.
     effects: Mapping[str, str] = field(default_factory=dict[str, str])
+    playlists: Mapping[str, str] = field(default_factory=dict[str, str])
 
     def in_words(self) -> str:
         """Each by its name, as in 'light "Shelf", scene "Party"'. Empty when
@@ -38,6 +39,7 @@ class UsedBy:
                 ("scene", self.scenes),
                 ("preset", self.presets),
                 ("effect", self.effects),
+                ("playlist", self.playlists),
             )
             for name in names.values()
         )

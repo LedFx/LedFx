@@ -220,6 +220,7 @@ async def test_what_uses_an_entry(v2_client: Client) -> None:
                 {"effect_type": "melt", "preset_id": "soft"},
             ],
             "definition_ids": [],
+            "playlist_ids": [],
         },
         # A built-in that nothing uses.
         f"{COLORS}/{RED}": {
@@ -227,6 +228,7 @@ async def test_what_uses_an_entry(v2_client: Client) -> None:
             "scene_ids": [],
             "presets": [],
             "definition_ids": [],
+            "playlist_ids": [],
         },
     }
     problem = await expect_problem(

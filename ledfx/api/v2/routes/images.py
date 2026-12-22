@@ -24,6 +24,7 @@ from ledfx.api.v2.models.images import (
     RefreshPicture,
     SizePx,
 )
+from ledfx.api.v2.models.usage import Usage
 from ledfx.errors import NotFound, NotReady
 from ledfx.utilities.security_utils import ALLOWED_IMAGE_EXTENSIONS, MAX_IMAGE_FRAMES
 
@@ -88,11 +89,18 @@ async def upload_asset(body: AssetUpload, ledfx: LedFxDep) -> Asset:
 async def delete_asset(path: AssetPath, ledfx: LedFxDep) -> None:
     """Delete a picture of the user's.
 
-    LedFx doesn't check whether something uses it: effects that show the picture
-    lose it, and so do presets and scenes with such an effect. A folder that this
-    leaves empty goes too. The built-in pictures can't be deleted.
+    LedFx doesn't check whether something uses it, which GET /assets/usage tells:
+    effects that show the picture lose it, and so do presets and scenes with such
+    an effect. A folder that this leaves empty goes too. The built-in pictures
+    can't be deleted.
     """
     await images.delete_asset(ledfx, path)
+
+
+@router.get("/assets/usage", errors=[NotFound])
+async def get_asset_usage(path: AssetPath, ledfx: LedFxDep) -> Usage:
+    """Get what uses a picture of the user's: what loses it when it is deleted."""
+    return Usage.of(await images.asset_usage(ledfx, path))
 
 
 @router.get(

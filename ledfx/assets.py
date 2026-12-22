@@ -430,6 +430,17 @@ def listed_path(path: str) -> str:
     return posixpath.normpath(path.strip().replace("\\", "/"))
 
 
+def is_same_asset(config_dir: str, src: str, path: str) -> bool:
+    """Whether src, as a setting has it, is the user's picture at path. It can be
+    the whole path of the file, in old configs."""
+    folder = get_assets_directory(config_dir)
+    files = {
+        os.path.normcase(os.path.normpath(os.path.join(folder, listed_path(name))))
+        for name in (src, path)
+    }
+    return len(files) == 1
+
+
 def listed_src(src: str) -> str:
     """What find_asset() finds a picture by, as the list shows it."""
     if src.startswith(BUILTIN_PREFIX):

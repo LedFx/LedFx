@@ -209,6 +209,7 @@ Pictures:
 | `GET /assets/accepted` | The file types and the size that an upload may have |
 | `POST /assets` | Store a picture: a form (`multipart/form-data`) with the parts `path` (`icons/led.png`) and `file`, up to 10 MB. When the path is taken it gets a free one, such as `icons/led (2).png`: use the `src` of the answer. The part `overwrite=true` replaces the picture instead |
 | `DELETE /assets?path=` | Delete a picture of the user's. Effects that use it lose it |
+| `GET /assets/usage?path=` | What uses a picture of the user's, as for a colour, and the playlists that have it as their image |
 | `GET /images/content?src=` | The picture as it is stored |
 | `GET /images/thumbnail?src=` | A small copy, `size_px` (128) at its longer side; `dimension` and `animated` change that |
 | `GET /images/frames?src=` | The frames of an animated picture as JPEGs in base64, at most `max_frames`, made smaller than `size_px` (128) |

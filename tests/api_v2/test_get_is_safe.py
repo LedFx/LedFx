@@ -86,7 +86,10 @@ _INTEGRATION_WITH: dict[str, str] = {
 }
 
 # The value of each query parameter that a route can't do without.
-QUERY_PARAM_FIXTURES: dict[str, str] = {"src": "builtin://skull.gif"}
+QUERY_PARAM_FIXTURES: dict[str, str] = {
+    "src": "builtin://skull.gif",
+    "path": "led.png",  # test_get_is_safe puts it there
+}
 
 # The only calls a GET may make on the fake core (the last name of each
 # recorded call). Anything else (save, fire_event, destroy, create, flush,
@@ -335,6 +338,8 @@ async def test_get_is_safe(
     await _seed(v2_client.app, monkeypatch)
     v2_client.app[LEDFX_KEY].config_dir = str(tmp_path)
     init_image_cache(str(tmp_path))
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / QUERY_PARAM_FIXTURES["path"]).write_bytes(b"a picture")
     blocked = _block_outbound(monkeypatch, v2_client)
     core = v2_client.app[LEDFX_KEY]
     assert isinstance(core, MagicMock)  # tests/api_v2/conftest.py: fake_ledfx()

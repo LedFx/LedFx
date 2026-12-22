@@ -30,11 +30,18 @@ class Usage(BaseModel):
         description="The virtuals whose effect uses it. An effect that a temporary "
         "one covers counts, and so does that of a virtual that is off"
     )
-    scene_ids: list[str] = Field(description="The scenes with an effect that uses it")
+    scene_ids: list[str] = Field(
+        description="The scenes with an effect that uses it. For a picture also "
+        "those that have it as their image"
+    )
     presets: list[PresetInUsage] = Field(description="The user's presets that use it")
     definition_ids: list[str] = Field(
         description="The saved effects that draw with a colour or a gradient, "
         "whatever their settings"
+    )
+    playlist_ids: list[str] = Field(
+        description="The playlists that have a picture as their image. Nothing "
+        "else is used by a playlist"
     )
 
     @classmethod
@@ -47,4 +54,5 @@ class Usage(BaseModel):
                 for key in usage.presets
             ],
             definition_ids=list(usage.effects),
+            playlist_ids=list(usage.playlists),
         )
