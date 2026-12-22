@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Literal
 from unittest.mock import MagicMock
 
 import pytest
@@ -182,6 +183,119 @@ async def test_an_entry_has_the_name_its_thing_has_now(
     )
     (removed,) = (await (await v2_client.get(REPORT)).json())["removed"]
     assert removed["thing"] == {"effect_type": None, **thing, "name": "Now"}
+
+
+# As main wrote it at e763f4cdb, for a Govee light with 300 segments and two
+# equal gradients. No release wrote one like it, but people run main.
+BEFORE_THE_CODES = """{
+    "from": 6,
+    "to": 9,
+    "created": "2026-12-22T12:38:39+11:00",
+    "backup": "config_backup_VERSION_20261222-123839.json",
+    "ids": {
+        "devices": {},
+        "virtuals": {},
+        "scenes": {},
+        "playlists": {},
+        "integrations": {},
+        "venues": {},
+        "user_presets": {}
+    },
+    "renamed": [],
+    "removed": [
+        {
+            "path": "devices.lamp.config.pixel_count",
+            "reason": "a Govee light has at most 255 segments: it had 300, and has 255 now"
+        }
+    ],
+    "kept": [
+        {
+            "path": "user_gradients.Second",
+            "reason": "It equals another saved gradient, which lights refer to now",
+            "value": "First"
+        }
+    ]
+}"""
+
+
+async def test_a_report_from_before_the_codes_is_served(
+    v2_client: Client, v2_ledfx: MagicMock
+) -> None:
+    report_file(v2_ledfx).write_text(BEFORE_THE_CODES, encoding="utf-8")
+    resp = await v2_client.get(REPORT)
+    assert resp.status == 200
+    report = await resp.json()
+    assert report["removed"] == [
+        {
+            "path": "devices.lamp.config.pixel_count",
+            "code": None,
+            "reason": "a Govee light has at most 255 segments: "
+            "it had 300, and has 255 now",
+            "missing": None,
+            "thing": None,
+        }
+    ]
+    assert report["kept"] == [
+        {
+            "path": "user_gradients.Second",
+            "code": None,
+            "reason": "It equals another saved gradient, which lights refer to now",
+            "missing": None,
+            "thing": None,
+            "value": "First",
+        }
+    ]
+    assert (await v2_client.patch(REPORT, json=SEEN)).status == 200
+
+
+@pytest.mark.parametrize("kind", ["device", "virtual", "integration"])
+async def test_of_two_things_with_one_id_the_first_is_named(
+    v2_client: Client,
+    v2_ledfx: MagicMock,
+    kind: Literal["device", "virtual", "integration"],
+) -> None:
+    """It is the one that runs."""
+    config = v2_ledfx.config
+    for name in ("Runs", "Doesn't"):
+        named: dict[str, object] = {"name": name}
+        config.devices.append(DeviceEntry(id="lamp", type="govee", config=named))
+        config.virtuals.append(
+            VirtualEntry.model_validate({"id": "lamp", "config": named})
+        )
+        config.integrations.append(
+            IntegrationEntry(id="lamp", type="qlc", config=named)
+        )
+    report = MigrationReport()
+    lamp: Thing = {"kind": kind, "id": "lamp"}
+    report.add_removed("somewhere", Cause("became_gap", "why"), lamp)
+    v2_ledfx.config.migration_report = write_report(
+        v2_ledfx.config_dir, report, 6, None
+    )
+    (removed,) = (await (await v2_client.get(REPORT)).json())["removed"]
+    assert removed["thing"]["name"] == "Runs"
+
+
+async def test_a_virtual_reported_by_its_old_id_is_found(
+    v2_client: Client, v2_ledfx: MagicMock
+) -> None:
+    """The gaps of the matrix editor are reported before the new ids."""
+    v2_ledfx.config.virtuals.append(
+        VirtualEntry.model_validate(
+            {"id": "vrt_desk000000", "config": {"name": "Desk"}}
+        )
+    )
+    report = MigrationReport()
+    report.ids["virtuals"]["desk"] = "vrt_desk000000"
+    desk: Thing = {"kind": "virtual", "id": "desk"}
+    report.add_removed("virtuals.desk.segments", Cause("became_gap", "why"), desk)
+    v2_ledfx.config.migration_report = write_report(
+        v2_ledfx.config_dir, report, 0, None
+    )
+    (removed,) = (await (await v2_client.get(REPORT)).json())["removed"]
+    assert (removed["thing"]["id"], removed["thing"]["name"]) == (
+        "vrt_desk000000",
+        "Desk",
+    )
 
 
 async def test_a_patch_says_that_the_user_has_seen_it(

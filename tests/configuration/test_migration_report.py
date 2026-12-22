@@ -23,7 +23,7 @@ from ledfx.configuration.migrations import (
     ReportingStep,
 )
 from ledfx.configuration.migrations.new_ids import give_new_ids
-from ledfx.configuration.migrations.report import MigrationReport
+from ledfx.configuration.migrations.report import MigrationReport, no_such
 from ledfx.configuration.models import MigrationReportFile
 from ledfx.configuration.store import ConfigStore
 from ledfx.ids import IdKind, is_id
@@ -332,6 +332,20 @@ async def test_a_step_before_the_new_ids_reports_a_thing_that_has_one_now(
     ]
     assert isinstance(served, dict)
     assert served["removed"] == [{"path": removed.path, "reason": removed.reason}]
+
+
+async def test_v1_shows_what_a_kept_reference_names(tmp_path: Path) -> None:
+    report = MigrationReport()
+    report.add_kept("somewhere", no_such("scene"), None, "gone")
+    core = core_with(ConfigStore.load(str(tmp_path)))
+    core.config.migration_report = write_report(str(tmp_path), report, 6, None)
+    served = (await body_of(await MigrationReportEndpoint(core).get()))[
+        "migration_report"
+    ]
+    assert isinstance(served, dict)
+    assert served["kept"] == [
+        {"path": "somewhere", "reason": "no such scene", "value": "gone"}
+    ]
 
 
 async def test_without_a_report_v1_says_failed(tmp_path: Path) -> None:
