@@ -436,9 +436,14 @@ class LedFxCore:
                 "LedFx",
             )
         status, latest = check_for_update(offline=self.offline_mode)
-        if status == "check_failed":
+        nothing_new = {
+            "check_failed": "Unable to get update information",
+            "up_to_date": "LedFx is up to date",
+            "not_a_release": "This LedFx is not a release: no updates to look for",
+        }.get(status)
+        if nothing_new is not None:
             if asked_by_user and self.icon and self.icon.HAS_NOTIFICATION:
-                self.icon.notify("Unable to get update information", "LedFx")
+                self.icon.notify(nothing_new, "LedFx")
             return
         if (
             status == "available"
