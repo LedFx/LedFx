@@ -300,6 +300,18 @@ def test_an_advance_change_keeps_the_running_tracker(
     assert (source._tempo, tracker.advance_ms) == (tracker, 0)
 
 
+def test_a_min_volume_change_keeps_the_running_tracker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = _live_source(monkeypatch)
+    tracker = _fake(source)
+
+    source.update_config({"min_volume": 0.4})
+
+    assert source._tempo is tracker
+    assert source.min_volume == 0.4
+
+
 def test_an_oscillator_source_change_keeps_the_running_tracker(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
