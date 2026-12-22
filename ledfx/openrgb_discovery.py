@@ -89,7 +89,7 @@ async def find_openrgb_devices(
     can't drive: without LEDs, or without a direct mode. Adds no device. Raises
     Unavailable when no OpenRGB server answers there."""
     try:
-        address = await look_up_host(server, ledfx.thread_executor)
+        address = await look_up_host(server)
         devices = await _ask_for_devices(address_text(address), port)
     except (OutputNotReady, OSError) as error:
         reason = str(error) or "it did not answer as one"

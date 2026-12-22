@@ -2,7 +2,6 @@
 
 import asyncio
 from collections.abc import AsyncIterator
-from concurrent.futures import Executor
 from contextlib import asynccontextmanager
 from ipaddress import IPv4Address
 from unittest.mock import MagicMock, patch
@@ -121,9 +120,7 @@ class FakeDns:
     def __init__(self) -> None:
         self.answers: dict[str, IPv4Address] = {}
 
-    async def look_up(
-        self, host: Host, executor: Executor | None, timeout: float = 3
-    ) -> IPv4Address:
+    async def look_up(self, host: Host, timeout: float = 3) -> IPv4Address:
         if host in self.answers:
             return self.answers[host]
         return IPv4Address(host)

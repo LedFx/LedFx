@@ -4,7 +4,6 @@ closed when it stops."""
 
 import asyncio
 from collections.abc import Iterator
-from concurrent.futures import Executor
 from contextlib import contextmanager
 from ipaddress import IPv4Address
 from typing import Self
@@ -199,7 +198,7 @@ class AddressMovedDuringTheLookUp:
         self.device = device
         self.looked_up: list[str] = []
 
-    async def look_up(self, address: Host, executor: Executor | None) -> IPv4Address:
+    async def look_up(self, address: Host) -> IPv4Address:
         self.looked_up.append(address)
         if len(self.looked_up) == 1:
             self.device.update_config({"ip_address": self.MOVED_TO})

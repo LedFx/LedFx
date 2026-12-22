@@ -3,7 +3,7 @@
 import asyncio
 import threading
 from collections.abc import AsyncIterator, Awaitable, Callable
-from concurrent.futures import Executor, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, patch
@@ -191,7 +191,7 @@ async def test_two_adds_of_one_wled_address_register_one_device() -> None:
         )
         return reply
 
-    async def resolve(host: str, executor: Executor | None) -> IPv4Address:
+    async def resolve(host: str) -> IPv4Address:
         return IPv4Address(host)
 
     with (
@@ -227,7 +227,7 @@ def kitchen_reply(url: str, *, timeout: float) -> requests.Response:
     return reply
 
 
-async def resolve_to_one_address(host: str, executor: Executor | None) -> IPv4Address:
+async def resolve_to_one_address(host: str) -> IPv4Address:
     return IPv4Address("192.0.2.7")
 
 

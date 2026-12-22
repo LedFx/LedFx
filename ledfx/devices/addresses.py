@@ -11,7 +11,6 @@ through address_text, at the call into the library.
 import asyncio
 import re
 import socket
-from concurrent.futures import Executor
 from ipaddress import IPv4Address, IPv6Address
 from typing import Annotated
 
@@ -82,19 +81,15 @@ OptionalHost = Annotated[
 ]
 
 
-async def look_up(
-    host: Host, executor: Executor | None, timeout: float = LOOKUP_TIMEOUT_S
-) -> IPv4Address:
+async def look_up(host: Host, timeout: float = LOOKUP_TIMEOUT_S) -> IPv4Address:
     """The address host names: host itself if it is an IPv4 address, or
-    else the first IPv4 address it resolves to, looked up in executor
-    (the core's thread_executor). Raises OutputNotReady if it does not
-    resolve within timeout seconds. Loop only.
+    else the first IPv4 address it resolves to. Raises OutputNotReady if it
+    does not resolve within timeout seconds. Loop only.
 
-    A lookup that times out stops waiting, but its call keeps one of the
-    executor's threads until the system resolver gives up by itself (its
-    own timeouts and retries: tens of seconds at worst). The executor's
-    fixed number of threads bounds how many such calls can run at once;
-    work after them waits for a free thread."""
+    A lookup that times out stops waiting, but it goes on until the system
+    resolver gives up by itself (its own timeouts and retries: tens of
+    seconds at worst). LedFx's loop (LedFxLoop) runs it on a thread that the
+    exit doesn't wait for, and the next look_up of the same host joins it."""
     try:
         return IPv4Address(host)
     except ValueError:
@@ -102,13 +97,8 @@ async def look_up(
     loop = asyncio.get_running_loop()
     try:
         async with asyncio.timeout(timeout):
-            answers = await loop.run_in_executor(
-                executor,
-                socket.getaddrinfo,
-                host,
-                None,
-                socket.AF_INET,
-                socket.SOCK_DGRAM,
+            answers = await loop.getaddrinfo(
+                host, None, family=socket.AF_INET, type=socket.SOCK_DGRAM
             )
     except TimeoutError as error:
         raise OutputNotReady(

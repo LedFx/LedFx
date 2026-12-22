@@ -5,7 +5,6 @@ name (finding 18 of the ids plan: renames never checked names)."""
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
-from concurrent.futures import Executor
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -164,7 +163,7 @@ async def test_a_rename_in_safe_mode_is_refused(core: MagicMock) -> None:
     assert (desk(core).name, own_virtual_name(core)) == ("Desk", "Desk")
 
 
-async def resolve_as_given(host: str, executor: Executor | None) -> IPv4Address:
+async def resolve_as_given(host: str) -> IPv4Address:
     return IPv4Address(host)
 
 

@@ -650,7 +650,7 @@ class QLC(Integration):
 
     async def _find_domain(self) -> str:
         """The address and port of QLC+, for a URL. Raises OutputNotReady."""
-        ip = await look_up(self.config.ip_address, self._ledfx.thread_executor)
+        ip = await look_up(self.config.ip_address)
         return f"{address_text(ip)}:{self.config.port}"
 
     async def _stay_connected(self, client: "QLCWebsocketClient") -> None:

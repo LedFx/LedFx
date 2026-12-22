@@ -18,6 +18,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ledfx.consts import PROJECT_VERSION
+from ledfx.name_lookup import LedFxLoop
 from ledfx.nowplaying.providers.sendspin import (
     LedFxNowPlaying,
     SendspinNowPlayingProvider,
@@ -954,7 +955,7 @@ class SendspinAudioStream:
         Creates a dedicated event loop, runs the reconnect task, and
         ensures clean shutdown even if stop() cancels the task mid-flight.
         """
-        self._loop = asyncio.new_event_loop()
+        self._loop = LedFxLoop()
         asyncio.set_event_loop(self._loop)
 
         try:

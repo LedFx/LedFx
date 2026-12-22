@@ -251,7 +251,7 @@ async def test_a_device_being_added_holds_the_address_it_looked_up(
 
     addresses = iter([IPv4Address("192.0.2.7"), IPv4Address("192.0.2.8")])
 
-    async def answer_with_the_next(host: str, executor: object) -> IPv4Address:
+    async def answer_with_the_next(host: str) -> IPv4Address:
         return next(addresses, IPv4Address("192.0.2.8"))
 
     with (

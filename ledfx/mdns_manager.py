@@ -294,7 +294,7 @@ class ZeroConfRunner:
         .local need mDNS in the operating system, and a container has none."""
         if host.addresses:
             try:
-                await look_up(host.name, self._ledfx.thread_executor)
+                await look_up(host.name)
             except OutputNotReady as reason:
                 _LOGGER.info(
                     "Using the WLED's address %s: %s", host.reachable_at, reason

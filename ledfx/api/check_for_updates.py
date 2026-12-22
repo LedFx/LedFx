@@ -1,9 +1,7 @@
-import asyncio
-
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.updates import check_for_update
+from ledfx.updates import look_for_update
 
 
 class CheckLedFxUpdatesEndPoint(RestEndpoint):
@@ -16,8 +14,7 @@ class CheckLedFxUpdatesEndPoint(RestEndpoint):
         Returns:
             web.Response: The response containing update information.
         """
-        status, latest = await asyncio.to_thread(
-            check_for_update,
+        status, latest = await look_for_update(
             offline=self._ledfx.offline_mode,
             turned_on=self._ledfx.settings.stored.check_for_updates,
         )

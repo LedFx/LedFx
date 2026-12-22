@@ -4,7 +4,7 @@ import asyncio
 import logging
 import threading
 from collections.abc import AsyncIterator
-from concurrent.futures import Executor, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from ipaddress import IPv4Address, IPv6Address
 from unittest.mock import MagicMock
@@ -176,7 +176,7 @@ async def test_a_wled_whose_name_resolves_only_once_is_listed_once(
 ) -> None:
     lookups = iter([{"wled-kitchen.local": "127.0.0.2"}, {}])
 
-    async def look_up(host: str, executor: Executor | None) -> IPv4Address:
+    async def look_up(host: str) -> IPv4Address:
         address = next(lookups).get(host)
         if address is None:
             raise OutputNotReady(f"{host} did not resolve")
