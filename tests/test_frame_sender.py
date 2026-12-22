@@ -19,9 +19,9 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import Device, Preparation
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.frame_sender import WaitingFrame
-from ledfx.devices.output_supervisor import OpenAttempt
+from ledfx.devices.output_supervisor import OpenAttempt, OutputLost
 from ledfx.utils import BaseRegistry, RegistryLoader
-from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_context import RecordingEvents, device_context
 from tests.test_utilities.device_output import flush_and_wait, settle
 
 # Seconds a test waits for a thread before it fails; one that works waits less.
@@ -291,6 +291,31 @@ async def test_sends_that_fail_are_logged_once_and_the_next_goes_out(
     device.deactivate()
     await settle(device)
     assert output.happened[-1] == "closed"
+
+
+@pytest.mark.parametrize(
+    "failure", [OutputLost("the cable is out"), RuntimeError("a bug in the driver")]
+)
+async def test_a_deleted_device_does_not_say_that_its_last_send_failed(
+    failure: Exception,
+) -> None:
+    device = await strip()
+    output = device.outputs[0]
+    events = device._context.events
+    assert isinstance(events, RecordingEvents)
+    output.hold()
+    output.failure = failure
+    device.flush(frame(1))
+    output.wait_for("sending 1")
+    events.fired.clear()
+
+    # As DeviceManager.destroy() does, while the frame is still being sent.
+    device.mark_deleted()
+    threading.Timer(0.1, output.release).start()  # the shutdown waits for it
+    await device.async_shutdown()
+
+    assert output.failure is None  # the send did fail
+    assert events.fired == []
 
 
 async def test_shutdown_ends_the_sender() -> None:
