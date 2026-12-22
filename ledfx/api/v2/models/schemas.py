@@ -2,9 +2,10 @@
 section of LedFx's own config.
 
 The schemas are v1's (ledfx/configuration/schema.py exports them for both), but
-for the audio input, which v2 chooses by its id, and for a setting that v2 needs
-and v1 leaves empty (MQTT's topic). They describe the stored
-settings, which may hold keys no schema names; v2 requests refuse such keys.
+for the audio input, which v2 chooses by its id, for the settings that only v1
+has, and for a setting that v2 needs and v1 leaves empty (MQTT's topic). They
+describe the stored settings, which may hold keys no schema names; v2 requests
+refuse such keys.
 """
 
 import logging
@@ -35,11 +36,12 @@ from ledfx.api.v2.models.snapcast_servers import (
     SnapcastServerCreate,
     SnapcastServerUpdate,
 )
-from ledfx.configuration.fields import in_forms, secret_fields
+from ledfx.configuration.fields import InForms, in_forms, secret_fields
 from ledfx.configuration.models import RESTART_FIELDS
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.schema import (
     CONFIG_SECTIONS,
+    V1_ONLY_SETTINGS,
     ConfigSection,
     export_schema,
     registered,
@@ -230,12 +232,22 @@ _AdvancedSettings = Annotated[
 _HiddenSettings = Annotated[list[str], Field(description="Settings not to show.")]
 
 
+def _in_v2_forms(model: type[BaseModel]) -> dict[str, InForms]:
+    """How forms show the settings of model, by name, without those that its
+    schema leaves out in v2."""
+    return {
+        name: shown
+        for name, shown in in_forms(model).items()
+        if name not in V1_ONLY_SETTINGS
+    }
+
+
 def _advanced(model: type[BaseModel]) -> list[str]:
-    return [name for name, shown in in_forms(model).items() if shown.advanced]
+    return [name for name, shown in _in_v2_forms(model).items() if shown.advanced]
 
 
 def _hidden(model: type[BaseModel]) -> list[str]:
-    return [name for name, shown in in_forms(model).items() if shown.hidden]
+    return [name for name, shown in _in_v2_forms(model).items() if shown.hidden]
 
 
 class EffectSchema(_SettingsSchema):

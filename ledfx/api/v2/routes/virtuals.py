@@ -89,18 +89,14 @@ async def update_virtual(
     effect.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
-    update = body.apply(
-        VirtualUpdate.of(ledfx.virtuals.get_or_raise(virtual_id)),
-        view=VirtualUpdateView,
-    )
+    virtual = ledfx.virtuals.get_or_raise(virtual_id)
+    update = body.apply(VirtualUpdate.of(virtual), view=VirtualUpdateView)
     changed = {path[0] for path in body.changed}
+    # Over the stored settings, which have some that v2 doesn't show.
+    config = {**virtual.config.model_dump(), **update.config.model_dump()}
     changes = VirtualChanges(
         segments=_to_store(update.segments) if "segments" in changed else None,
-        config=(
-            VirtualConfig.model_validate(update.config.model_dump())
-            if "config" in changed
-            else None
-        ),
+        config=VirtualConfig.model_validate(config) if "config" in changed else None,
         active=update.active if "active" in changed else None,
         dmx_paused=update.dmx_paused if "dmx_paused" in changed else None,
     )

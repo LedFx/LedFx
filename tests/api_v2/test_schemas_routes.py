@@ -13,7 +13,7 @@ from typing import get_args
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from ledfx.__main__ import main
 from ledfx.api.schema import SchemaEndpoint
@@ -21,8 +21,19 @@ from ledfx.api.schemas import SchemasEndpoint, build_schemas
 from ledfx.api.schemas_kind import SchemasKindEndpoint
 from ledfx.api.v2.core.registry import build_standalone_spec, load_plugin_registries
 from ledfx.api.v2.core.router import discover_routers
+from ledfx.api.v2.models.config import (
+    AudioSettingsUpdate,
+    ConfigUpdate,
+    MelbankSettingsUpdate,
+    MelbanksSettingsUpdate,
+)
+from ledfx.api.v2.models.plugins import PluginKind, plugin_variant
 from ledfx.api.v2.models.schemas import ConfigSchema, DeviceSchema, SchemaKind
+from ledfx.api.v2.models.sendspin_servers import SendspinServerCreate
+from ledfx.api.v2.models.snapcast_servers import SnapcastServerCreate
+from ledfx.api.v2.models.virtuals import VirtualConfig
 from ledfx.configuration.fields import (
+    REQUIRED_WHEN_ERROR,
     X_CHOICE_HELP,
     X_LABELS,
     X_LEADS,
@@ -231,10 +242,22 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
         assert list(as_dict(sent["properties"])) == list(settings), key
 
 
+def _without_complex_segments(section: str, schema: object) -> object:
+    """A copy of v1's schema of a section, without the setting that only v1 has."""
+    copy = as_dict(json.loads(json.dumps(schema)))
+    if section == "virtuals":
+        del as_dict(copy["properties"])["complex_segments"]
+    elif section == "core":
+        virtual = as_dict(as_dict(copy["$defs"])["VirtualConfig"])
+        del as_dict(virtual["properties"])["complex_segments"]
+    return copy
+
+
 async def test_a_form_chooses_the_audio_input_as_patch_config_takes_it(
     v2_client: Client,
 ) -> None:
-    """By its id. The rest of the config's schemas is v1's, but for the texts."""
+    """By its id. The rest of the config's schemas is v1's, but for the texts
+    and complex_segments."""
     for section, model in CONFIG_SECTIONS.items():
         [item] = [
             item
@@ -242,7 +265,9 @@ async def test_a_form_chooses_the_audio_input_as_patch_config_takes_it(
             if item["type"] == section
         ]
         schema = item["schema"]
-        v1_schema = _as_v2_says(export_schema(model), model)
+        v1_schema = _without_complex_segments(
+            section, _as_v2_says(export_schema(model), model)
+        )
         audio, v1_audio = (
             _audio_settings(item),
             _audio_settings({**item, "schema": v1_schema}),
@@ -379,6 +404,61 @@ async def test_every_kind_names_what_to_show_on_request_and_what_to_hide(
             assert as_list(item["advanced"]) == ["center_offset", "refresh_rate"]
         if item["kind"] == "integration" and "description" in settings:
             assert item["hidden"] == ["description"]
+
+
+def _request_for(item: dict[str, object]) -> type[BaseModel]:
+    """What checks the settings of this form when a client sends them."""
+    kind, type_id = item["kind"], str(item["type"])
+    if kind == "audio_server":
+        return {"sendspin": SendspinServerCreate, "snapcast": SnapcastServerCreate}[
+            type_id
+        ]
+    if kind == "config":
+        return {
+            "audio": AudioSettingsUpdate,
+            "melbanks": MelbanksSettingsUpdate,
+            "melbank_collection": MelbankSettingsUpdate,
+            "virtuals": VirtualConfig,
+            "core": ConfigUpdate,
+        }[type_id]
+    plugin_kind = TypeAdapter[PluginKind](PluginKind).validate_python(kind)
+    return plugin_variant(plugin_kind, type_id, _model(plugin_kind, type_id))
+
+
+async def test_a_whole_form_can_be_sent(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A request takes every setting that its form shows, at its default. One
+    without a default is the client's to fill in."""
+    monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
+    seen: set[object] = set()
+    for item in await _get(v2_client, SCHEMAS):
+        form = f"{item['kind']}/{item['type']}"
+        if form == "config/wled_preferences":
+            continue  # no request changes these
+        seen.add(item["kind"])
+        shown = as_dict(as_dict(item["schema"])["properties"])
+        if item["kind"] == "config" and item["type"] != "virtuals":
+            # A section of core with a form of its own is sent as that form says.
+            shown = {
+                name: shown[str(name)]
+                for name in as_list(item["changeable"])
+                if name not in CONFIG_SECTIONS
+            }
+        request = _request_for(item)
+        assert set(shown) <= set(request.model_fields), form
+        defaults = {
+            name: as_dict(setting)["default"]
+            for name, setting in shown.items()
+            if "default" in as_dict(setting)
+        }
+        try:
+            request.model_validate(defaults)
+        except ValidationError as err:
+            to_fill_in = ("missing", REQUIRED_WHEN_ERROR)
+            refused = [e for e in err.errors() if e["type"] not in to_fill_in]
+            assert refused == [], form
+    assert seen == set(get_args(SchemaKind)) | set(get_args(PluginKind))
 
 
 async def test_the_config_shows_the_everyday_settings_first(v2_client: Client) -> None:

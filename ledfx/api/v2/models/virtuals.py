@@ -40,6 +40,7 @@ from ledfx.api.v2.models.plugins import (
 from ledfx.color import validate_color
 from ledfx.configuration.fields import PaletteSetting
 from ledfx.configuration.models import VirtualConfig as StoredVirtualConfig
+from ledfx.configuration.schema import V1_ONLY_SETTINGS
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict
 from ledfx.ids import IdKind
@@ -68,6 +69,7 @@ else:
             "center_offset": (Ge(-MAX_PIXEL), Le(MAX_PIXEL)),
             "rows": (Ge(1), Le(MAX_ROWS)),
         },
+        leave_out=V1_ONLY_SETTINGS,
     )
 
     class VirtualConfig(_VirtualConfigFields):
@@ -108,7 +110,11 @@ else:
 
 if not TYPE_CHECKING:
 
-    class VirtualConfigView(strict_variant(StoredVirtualConfig, "VirtualConfigView")):
+    class VirtualConfigView(
+        strict_variant(
+            StoredVirtualConfig, "VirtualConfigView", leave_out=V1_ONLY_SETTINGS
+        )
+    ):
         # What a response holds: strict and closed, without the request bounds,
         # so a config stored by v1 or an old file still validates. A response
         # has every setting, so the spec says that each is required.
