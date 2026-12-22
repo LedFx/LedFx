@@ -57,7 +57,7 @@ async def test_add(v2_client: Client) -> None:
     assert await followed.json() == added
     core = core_of(v2_client)
     core.config_store.request_save.assert_called_once()
-    core.load_sendspin_servers.assert_called_once()
+    core.sendspin_servers.load.assert_called_once()
     assert told(v2_client) == [(Resource.SENDSPIN_SERVER, "bath-room", "changed")]
 
 

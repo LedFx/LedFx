@@ -5,8 +5,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import ClassVar
 
+from typing_extensions import override
+
+from ledfx import sendspin
 from ledfx.configuration.models import SendspinServerConfig
-from ledfx.effects.audio import NetworkSourceKind
+from ledfx.effects.audio import SENDSPIN_SERVERS, NetworkSourceKind
 from ledfx.errors import Invalid
 from ledfx.events import Resource
 from ledfx.loop_thread import assert_loop_thread
@@ -20,12 +23,19 @@ class SendspinServers(NetworkAudioServers[SendspinServerConfig]):
 
     kind: ClassVar[NetworkSourceKind] = "Sendspin"
     resource: ClassVar[Resource] = Resource.SENDSPIN_SERVER
+    listed: ClassVar[dict[str, dict[str, object]]] = SENDSPIN_SERVERS
 
     def all(self) -> dict[str, SendspinServerConfig]:
         return self._ledfx.config.sendspin_servers
 
-    def _load(self) -> None:
-        self._ledfx.load_sendspin_servers()
+    @override
+    def load(self) -> None:
+        assert_loop_thread(self._ledfx.loop)
+        if sendspin.SENDSPIN_AVAILABLE:
+            super().load()
+
+    def _reconcile_always_on(self) -> None:
+        self._ledfx.audio_service.reconcile_sendspin_always_on()
 
     def id_of_url(self, server_url: str) -> str | None:
         """The id of the server at server_url, or None. A login or a token in

@@ -55,7 +55,7 @@ def no_portaudio() -> None:
 
 
 def load_servers(core: MagicMock) -> None:
-    """What LedFxCore.load_sendspin_servers does to the device list."""
+    """What SendspinServers.load does to the device list."""
     SENDSPIN_SERVERS.clear()
     for name, server in core.config.sendspin_servers.items():
         SENDSPIN_SERVERS[name] = server.model_dump()
@@ -91,7 +91,7 @@ def make_core(always_on: bool) -> MagicMock:
     )
     core.loop = FakeLoop()
     core.stopping = False
-    core.load_sendspin_servers.side_effect = partial(load_servers, core)
+    core.sendspin_servers.load.side_effect = partial(load_servers, core)
     load_servers(core)
     core.audio_service.reconcile_sendspin_always_on()  # as at startup
     return core

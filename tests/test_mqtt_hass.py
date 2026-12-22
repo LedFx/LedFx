@@ -94,7 +94,6 @@ def _switch_play(paused: bool, payload: bytes) -> tuple[bool, MagicMock, MagicMo
         return value
 
     virtuals.set_paused.side_effect = set_paused
-    virtuals.pause_all.side_effect = lambda: set_paused(not virtuals.paused)
     integration._handle_message(
         client, mqtt_message("ha/switch/ledfxplay/set", payload)
     )

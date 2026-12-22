@@ -95,7 +95,7 @@ def test_a_started_core_reads_the_players_only_with_the_switch_on(
     ):
         monkeypatch.setattr(f"ledfx.core.{name}", MagicMock(return_value=player))
     monkeypatch.setattr(
-        "ledfx.core.LedFxCore.load_sendspin_servers",
+        "ledfx.core.SendspinServers.load",
         MagicMock(side_effect=NowPlayingIsUp),
     )
     left_by_a_crash = tmp_path / "assets" / "now_playing" / "now_playing.png"

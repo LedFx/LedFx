@@ -4,18 +4,26 @@ ledfx.snapcast_servers."""
 
 from __future__ import annotations
 
+import logging
 import re
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar
 
 from ledfx.configuration.models import SendspinServerConfig, SnapcastServerConfig
-from ledfx.effects.audio import NetworkSourceKind
+from ledfx.effects.audio import AudioInputSource, NetworkSourceKind
 from ledfx.errors import InUse, NotFound
-from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
+from ledfx.events import (
+    AudioDeviceListChangedEvent,
+    Resource,
+    ResourceChange,
+    ResourceChangedEvent,
+)
 from ledfx.loop_thread import assert_loop_thread
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
+
+_LOGGER = logging.getLogger(__name__)
 
 ServerConfigT = TypeVar("ServerConfigT", SendspinServerConfig, SnapcastServerConfig)
 
@@ -35,6 +43,8 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
 
     kind: ClassVar[NetworkSourceKind]
     resource: ClassVar[Resource]
+    # The servers that AudioInputSource lists as audio devices, by id.
+    listed: ClassVar[dict[str, dict[str, object]]]
 
     def __init__(self, ledfx: LedFxCore) -> None:
         self._ledfx = ledfx
@@ -44,8 +54,23 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
         """Every server by its id."""
 
     @abstractmethod
-    def _load(self) -> None:
-        """List the servers as audio devices, as the config has them now."""
+    def _reconcile_always_on(self) -> None:
+        """Open the chosen server's stream if it is always on, or let go of one
+        that nothing uses."""
+
+    def load(self) -> None:
+        """List the servers as audio devices, as the config has them now. The
+        start calls it, and each change here."""
+        assert_loop_thread(self._ledfx.loop)
+        devices_before = AudioInputSource.valid_device_indexes()
+        self.listed.clear()
+        for server_id, server in self.all().items():
+            self.listed[server_id] = server.model_dump()
+        if self.listed:
+            _LOGGER.info("Loaded %s servers: %s", self.kind, ", ".join(self.listed))
+        if AudioInputSource.valid_device_indexes() != devices_before:
+            self._ledfx.events.fire_event(AudioDeviceListChangedEvent())
+        self._reconcile_always_on()
 
     def get_or_raise(self, server_id: str) -> ServerConfigT:
         server = self.all().get(server_id)
@@ -97,4 +122,4 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
 
     def _save_and_load(self) -> None:
         self._ledfx.config_store.request_save()
-        self._load()
+        self.load()

@@ -164,4 +164,4 @@ async def test_a_stop_during_recovery_starts_no_output() -> None:
     scene.assert_not_called()
     playlist.assert_not_awaited()
     core.silence_scene.start_monitoring.assert_not_called()
-    core.virtuals.pause_all.assert_not_called()
+    core.virtuals.set_paused.assert_not_called()
