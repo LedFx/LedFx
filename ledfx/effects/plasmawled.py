@@ -98,7 +98,7 @@ class Plasmawled(Twod, GradientEffect):
         self.power_func = self.POWER_FUNCS_MAPPING[self.config.frequency_range]
         self.speedb = 0
         self.sizeb = 0
-        self.time_modifier = 0
+        self.time_modifier = 0.0
 
     def do_once(self):
         super().do_once()
@@ -117,7 +117,7 @@ class Plasmawled(Twod, GradientEffect):
         data = np.zeros((self.r_height, self.r_width), dtype=np.uint8)
 
         if self.speed_multiplication > 0.0:
-            self.time_modifier += self.speedb
+            self.time_modifier += self.speedb * self.steps_passed
             time_val = int(self.time_modifier * 1000)
         else:
             time_val = int(self.now * 1000)

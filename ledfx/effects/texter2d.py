@@ -361,7 +361,9 @@ class Texter2d(Twod, GradientEffect):
         self.sentence.d_word_focus = 1 / (max(0.01, self.value_option_1) * 5)
 
     def spokes_func(self):
-        self.spoke_spin += self.lows_impulse * self.multiplier * 0.01
+        self.spoke_spin += (
+            self.lows_impulse * self.multiplier * 0.01 * self.steps_passed
+        )
         self.spoke_spin %= 2 * np.pi
         for idx, word in enumerate(self.sentence.wordblocks):
             impulse = self.impulses3[idx % 3] * self.multiplier
