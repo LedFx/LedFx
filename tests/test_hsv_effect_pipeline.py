@@ -15,12 +15,13 @@ def test_hsv_gradient_saturation_and_value_match_scalar_reference(
     count: int, order: Literal["C", "F"]
 ) -> None:
     rng = np.random.default_rng(72)
-    gradient = np.array(rng.uniform(0, 255, (3, count)), order=order)
+    colors = max(count, 256)
+    gradient = np.array(rng.uniform(0, 255, (3, colors)), order=order)
     hues = rng.uniform(-2, 2, count)
     saturations = rng.uniform(-0.1, 1.1, count)
     values = rng.uniform(0, 1, count)
     source = np.column_stack((hues, saturations, values))
-    indices = np.floor((hues % 1) * (count - 1)).astype(int)
+    indices = np.floor((hues % 1) * (colors - 1)).astype(int)
     expected = np.array(
         [
             [
@@ -43,7 +44,8 @@ def test_hsv_gradient_saturation_and_value_match_scalar_reference(
         _pixel_max=np.empty((count, 1)),
         _saturation_work=np.empty(count),
         _inverse_saturation=np.empty(count),
-        get_gradient=lambda: gradient,
+        _assert_gradient=lambda: None,
+        _gradient_curve=gradient,
         roll_gradient=lambda: None,
     )
     HSVEffect.render(cast(HSVEffect, effect))

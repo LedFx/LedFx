@@ -89,15 +89,19 @@ class HSVEffect(GradientEffect):
         pixels = self.pixels
         assert pixels is not None
 
+        # Look the hues up in the whole gradient, not in one sampled to the
+        # pixel count: a light of one pixel shows every hue in turn.
+        self._assert_gradient()
+        gradient = self._gradient_curve
+        assert gradient is not None
+
         # Convert hues to gradient indexes using pre-allocated buffer
         np.mod(h, 1, out=h)
-        np.multiply(h, self.pixel_count - 1, out=h)
+        np.multiply(h, gradient.shape[1] - 1, out=h)
         np.floor(h, out=h)
         self._h_indices[:] = h.astype(int, copy=False)
 
         # Grab the colors from the gradient
-        gradient = self.get_gradient()
-        assert gradient is not None
         np.take(gradient.T, self._h_indices, axis=0, out=pixels)
 
         # Three explicit channels avoid the costly short-axis reduction and

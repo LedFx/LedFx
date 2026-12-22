@@ -1,4 +1,4 @@
-"""How the phases of an HSV effect move with time."""
+"""How the phases of an HSV effect move with time, and what its hues become."""
 
 from typing import TypeVar
 
@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from ledfx.effects.crawler import Crawler
+from ledfx.effects.energy2 import Energy2
 from ledfx.effects.hsv_effect import LOOP_SECONDS, HSVEffect
 from ledfx.effects.lava_lamp import Lavalamp
 from ledfx.effects.marching import Marching
@@ -78,3 +79,19 @@ def test_lights_with_the_same_settings_move_together() -> None:
         draw(first)
         draw(second)
     assert first._phases == pytest.approx(second._phases)
+
+
+@pytest.mark.parametrize("pixels", [1, 2, 3])
+def test_a_short_light_shows_every_hue(pixels: int) -> None:
+    """The hue of Energy 2 moves through the whole gradient. It used to be
+    rounded to as many steps as the light has pixels."""
+    effect = drawing(Energy2, now=0.0, pixels=pixels, speed=1.0)
+    colors: set[bytes] = set()
+    for _ in range(200):
+        effect.now += LOOP_SECONDS / 200
+        effect.render()
+        assert effect.pixels is not None
+        brightest = effect.pixels.max(axis=1, keepdims=True)
+        if (brightest > 0).all():
+            colors.add(np.round(effect.pixels / brightest * 8).tobytes())
+    assert len(colors) > 10
