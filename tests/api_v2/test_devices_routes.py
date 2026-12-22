@@ -12,6 +12,7 @@ import serial
 from icmplib import Host
 
 from ledfx.configuration.hubs import all_settings
+from ledfx.configuration.jsonshape import as_dict
 from ledfx.configuration.models import DeviceEntry
 from ledfx.devices import Device, DeviceManager, MatrixShape, NetworkedDevice
 from ledfx.devices.addresses import LOOKUP_TIMEOUT_S
@@ -20,6 +21,7 @@ from ledfx.devices.hue import HueDevice
 from ledfx.errors import SafeMode
 from ledfx.ids import IdKind, is_id
 from ledfx.utils import WLED
+from tests.api_v2.live_client import greeted
 from tests.api_v2.virtuals_client import (
     Client,
     core_of,
@@ -1076,6 +1078,27 @@ async def test_a_device_that_did_not_load_can_not_be_used(
     resp = await v2_client.request(method, f"{D}/{GONE}{path}", json={"config": {}})
     problem = await expect_problem(resp, 409, "conflict")
     assert problem["detail"] == "The device could not be loaded"
+
+
+async def test_a_segment_can_not_go_on_a_device_that_did_not_load(
+    v2_client: Client,
+) -> None:
+    segment = {"device_id": GONE, "start": 3, "end": 4}
+    resp = await v2_client.patch(
+        f"/api/v2/virtuals/{SHELF}", json={"segments": [segment]}
+    )
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "segments", 0, "device_id"]
+    assert problem["detail"] == "The device could not be loaded"
+
+
+async def test_a_device_that_did_not_load_has_no_preview(v2_client: Client) -> None:
+    live = await greeted(await v2_client.ws_connect("/api/v2/websocket"))
+    answer = await live.ask("subscribe_device_preview", 1, device_id=GONE)
+    problem = as_dict(answer["problem"])
+    assert problem["status"] == 409
+    assert problem["detail"] == "The device could not be loaded"
+    await live.socket.close()
 
 
 @pytest.mark.parametrize(

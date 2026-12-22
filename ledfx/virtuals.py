@@ -65,7 +65,14 @@ from ledfx.effects.melbank import (
     FrequencyRange,
 )
 from ledfx.effects.oneshots.oneshot import Flash, Oneshot
-from ledfx.errors import Conflict, Invalid, NotFound, ensure_writable
+from ledfx.errors import (
+    Conflict,
+    Invalid,
+    NotFound,
+    UnknownId,
+    ensure_writable,
+    reason_for_people,
+)
 from ledfx.events import (
     DeviceGeometryChangedEvent,
     EffectClearedEvent,
@@ -210,7 +217,11 @@ def stale_stored(err: ValidationError) -> Conflict:
 def _invalid_config(err: ValidationError) -> Invalid:
     """The first problem of a config that failed its type's model, as Invalid."""
     first = err.errors()[0]
-    return Invalid(first["msg"], loc=("body", "config", *first["loc"]))
+    return Invalid(
+        reason_for_people(first),
+        loc=("body", "config", *first["loc"]),
+        with_ids=first["msg"],
+    )
 
 
 @dataclass(frozen=True)
@@ -233,11 +244,6 @@ def stored_pixel_counts(devices: Sequence[DeviceEntry]) -> dict[DeviceIdStr, int
     return counts
 
 
-def unknown_device(device_id: str) -> str:
-    """The reason for a device id that names no device."""
-    return f"Unknown device: {device_id}"
-
-
 def is_gap(device_id: str) -> bool:
     """Whether a segment with this device id is a gap: pixels of the effect
     that go to no device."""
@@ -245,18 +251,34 @@ def is_gap(device_id: str) -> bool:
 
 
 def segment_problem(
-    devices, device_id: str, start: int, end: int, *, exempt_gaps: bool = True
-) -> tuple[str, str] | None:
-    """The first thing wrong with a run of a device's pixels: (field, reason),
-    or None. Gaps (see is_gap) are exempt from the checks unless exempt_gaps
-    is False (a highlight lights real pixels). The one rule behind the strict
-    request checks (segments, highlight) and the load path's repair."""
+    devices,
+    device_id: str,
+    start: int,
+    end: int,
+    *,
+    loc: tuple[str | int, ...] = (),
+    exempt_gaps: bool = True,
+) -> Invalid | None:
+    """The first thing wrong with a run of a device's pixels, or None. loc is
+    where the run is in the request. Gaps (see is_gap) are exempt from the checks
+    unless exempt_gaps is False (a highlight lights real pixels). The one rule
+    behind the strict request checks (segments, highlight) and the load path's
+    repair."""
     if exempt_gaps and is_gap(device_id):
         return None
-    device = devices.get(device_id)
-    if device is None:
-        return "device_id", unknown_device(device_id)
-    return pixel_range_problem(device.pixel_count, start, end)
+    device_loc = (*loc, "device_id")
+    v1_text = f"Unknown device: {device_id}"
+    try:
+        device = devices.get_or_raise(device_id)
+    except NotFound:
+        return UnknownId("device", device_id, loc=device_loc, with_ids=v1_text)
+    except Conflict as not_loaded:
+        return Invalid(not_loaded.detail, loc=device_loc, with_ids=v1_text)
+    problem = pixel_range_problem(device.pixel_count, start, end)
+    if problem is None:
+        return None
+    field, reason = problem
+    return Invalid(reason, loc=(*loc, field))
 
 
 def repaired_frequency(config: VirtualConfig) -> VirtualConfig:
@@ -1221,11 +1243,15 @@ class Virtual:
         assert_loop_thread(self._ledfx.loop)
         device_id = h.device_id.lower()
         problem = segment_problem(
-            self._ledfx.devices, device_id, h.start, h.end, exempt_gaps=False
+            self._ledfx.devices,
+            device_id,
+            h.start,
+            h.end,
+            loc=("body",),
+            exempt_gaps=False,
         )
         if problem is not None:
-            field, reason = problem
-            raise Invalid(reason, loc=("body", field))
+            raise problem
         if not self.calibrating:
             raise Conflict(
                 f"Cannot set highlight when {self.name} is not in calibration mode"
@@ -2837,12 +2863,10 @@ class VirtualManager:
         part (part_of): a part that has a virtual is found by that link,
         never by name. add_for_device calls this once the device and its own
         virtual exist; like the rest of device creation it runs in safe
-        mode, where the save is not written. Raises NotFound for an unknown
-        device."""
+        mode, where the save is not written. Raises what get_or_raise of the
+        devices raises."""
         assert_loop_thread(self._ledfx.loop)
-        device = self._ledfx.devices.get(device_id)
-        if device is None:
-            raise NotFound("Device", device_id)
+        device = self._ledfx.devices.get_or_raise(device_id)
         for sub_virtual in sub_virtuals:
             if self.part_virtual(device_id, sub_virtual.part) is None:
                 self._add_sub_virtual(device, sub_virtual)
@@ -3753,8 +3777,9 @@ class VirtualManager:
         ]
         gap_pixels = 0
         for index, segment in enumerate(segments):
+            loc = ("body", "segments", index)
             problem = segment_problem(
-                devices, segment.device_id, segment.start, segment.end
+                devices, segment.device_id, segment.start, segment.end, loc=loc
             )
             if list(segment) in may_stay:
                 may_stay.remove(list(segment))
@@ -3762,17 +3787,18 @@ class VirtualManager:
             if is_gap(segment.device_id):
                 gap_pixels += segment.end - segment.start + 1
                 if segment.start > segment.end:
-                    problem = "start", "start must not be after end"
+                    problem = Invalid(
+                        "start must not be after end", loc=(*loc, "start")
+                    )
                 elif gap_pixels > MAX_GAP_PIXELS:
                     limit = f"gaps take at most {MAX_GAP_PIXELS} pixels"
                     raise Invalid(
                         f"a light's {limit}",
-                        loc=("body", "segments", index, "end"),
+                        loc=(*loc, "end"),
                         with_ids=f"a virtual's {limit}",
                     )
             if problem is not None:
-                field, reason = problem
-                raise Invalid(reason, loc=("body", "segments", index, field))
+                raise problem
 
     def _apply_segments(self, virtual: Virtual, segments: Sequence[Segment]) -> None:
         """Apply segments as they are; callers check request input first."""
@@ -4505,9 +4531,7 @@ class VirtualManager:
             and is_id(IdKind.COLOR, color)
             and self._ledfx.palette.colors.get(color) is None
         ):
-            raise Invalid(
-                f"No color has the id '{color}'", loc=("body", "background_color")
-            )
+            raise UnknownId("color", color, loc=("body", "background_color"))
         changes: dict[str, object] = {}
         for key, value in given.items():
             if key != "gradient":

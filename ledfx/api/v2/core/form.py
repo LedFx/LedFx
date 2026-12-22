@@ -61,7 +61,6 @@ async def read_form(
         raise ProblemError(
             413,
             "too-large",
-            "Request too large",
             f"This {largest.kind} is larger than {largest.max_bytes // 1024**2} MB.",
         ) from None
     except (ValueError, RuntimeError, AssertionError, HttpProcessingError):
@@ -70,7 +69,6 @@ async def read_form(
         raise ProblemError(
             400,
             "malformed",
-            "Malformed request",
             f"The request body is not valid {FORM_MEDIA_TYPE}",
         ) from None
     return parts

@@ -93,6 +93,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "entries_for_virtuals",
         "get_of_type",
         "get_or_raise",
+        "loaded_of_type",
         "not_loaded",
     },
     NowPlayingService: {
@@ -208,6 +209,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "holding",
         "is_paused",
         "list_venues",
+        "pad_or_raise",
         "shown_on",
     },
     Virtual: {

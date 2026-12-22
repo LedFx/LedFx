@@ -434,6 +434,36 @@ async def test_a_light_must_be_there(v2_client: Client) -> None:
     resp = await v2_client.post(URL, json={**WASH, "virtual_id": "nosuch"})
     problem = await expect_problem(resp, 422, "validation")
     assert problem["errors"][0]["loc"] == ["body", "virtual_id"]
+    assert problem["detail"] == "No light has the id 'nosuch'"
+    resp = await v2_client.post(URL, json={**WASH, "venue_id": "nosuch"})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["detail"] == "No set of pads has the id 'nosuch'"
+
+
+@pytest.mark.parametrize(
+    ("gone", "change"),
+    [
+        ({"virtual_id": "vrt_g0ne000000"}, {"venue_id": "ven_stage00000"}),
+        ({"venue_id": "ven_g0ne000000"}, {"virtual_id": IDS.bird}),
+    ],
+)
+async def test_patch_checks_only_the_lights_that_it_changes(
+    v2_client: Client, gone: dict[str, object], change: dict[str, object]
+) -> None:
+    load(v2_client, {**STORED_COLOR, "virtual_id": None, **gone})
+    [color] = await listed(v2_client)
+    resp = await v2_client.patch(f"{URL}/{color['id']}", json=change)
+    assert resp.status == 200, await resp.text()
+    assert await resp.json() == {**color, **change}
+
+
+async def test_a_pad_of_a_venue_that_is_gone_is_refused(v2_client: Client) -> None:
+    load(v2_client, {**STORED_BUTTON, "venue_id": "ven_g0ne000000"})
+    [button] = await listed(v2_client)
+    resp = await v2_client.patch(f"{URL}/{button['id']}", json={"pad_index": 0})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "pad_index"]
+    assert problem["detail"] == "No set of pads has the id 'ven_g0ne000000'"
 
 
 async def test_replace_keeps_the_id_and_lets_go_of_the_lights(

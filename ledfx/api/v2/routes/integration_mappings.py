@@ -1,6 +1,7 @@
 """v2 mappings of a DMX input: which DMX channels control which lights, and
 the DMX that it hears."""
 
+from collections.abc import Collection
 from typing import TYPE_CHECKING
 
 from ledfx.api.v2.core.binding import LedFxDep
@@ -23,7 +24,7 @@ from ledfx.api.v2.models.dmx_input import (
     stored_channels,
 )
 from ledfx.api.v2.models.ids import IntegrationIdParam, MappingIdParam
-from ledfx.errors import Conflict, Invalid, ensure_writable
+from ledfx.errors import Conflict, Invalid, UnknownId, ensure_writable
 from ledfx.integrations.dmx_input import DMXInput
 
 if TYPE_CHECKING:
@@ -32,34 +33,30 @@ if TYPE_CHECKING:
 router = Router(tag="integrations")
 
 
-def dmx_input_of(ledfx: "LedFxCore", integration_id: str) -> DMXInput:
-    """Raises NotFound for an integration of another type, and Conflict for one
-    that LedFx could not load."""
-    ledfx.integrations.get_or_raise(integration_id)
-    return ledfx.integrations.get_of_type(integration_id, DMXInput)
+_LIGHTS = frozenset({"venue_id", "virtual_id", "pad_index"})
 
 
-def _check_lights(ledfx: "LedFxCore", body: MappingBody) -> None:
-    """Raises Invalid for a venue, a virtual or a pad that is not there."""
-    venues = ledfx.venues.list_venues()
-    if body.venue_id is not None and body.venue_id not in venues:
-        raise Invalid(f"There is no venue {body.venue_id}", loc=("body", "venue_id"))
+def _check_lights(
+    ledfx: "LedFxCore", body: MappingBody, changed: Collection[str] = _LIGHTS
+) -> None:
+    """Raises Invalid for a venue, a virtual or a pad that is not there, of those
+    that changed names. The others may be gone: they were stored before."""
+    has_venue = body.venue_id in ledfx.venues.list_venues()
+    if "venue_id" in changed and body.venue_id is not None and not has_venue:
+        raise UnknownId("venue", body.venue_id, loc=("body", "venue_id"))
     match body:
         case (
             ColorMappingBody(virtual_id=str(virtual_id))
             | FixtureMappingBody(virtual_id=str(virtual_id))
-        ) if ledfx.virtuals.get(virtual_id) is None:
-            raise Invalid(f"There is no light {virtual_id}", loc=("body", "virtual_id"))
+        ) if "virtual_id" in changed and ledfx.virtuals.get(virtual_id) is None:
+            raise UnknownId("virtual", virtual_id, loc=("body", "virtual_id"))
         case TriggerMappingBody(venue_id=None, pad_index=int()):
             # v1 stores one, which does nothing.
             raise Invalid("A pad needs a venue_id", loc=("body", "pad_index"))
         case TriggerMappingBody(venue_id=str(venue_id), pad_index=int(pad_index)):
-            venue = venues[venue_id]
-            pads = venue.color_pads.pads
-            if pad_index >= len(pads):
-                raise Invalid(
-                    f'"{venue.name}" has {len(pads)} pads', loc=("body", "pad_index")
-                )
+            if not has_venue:
+                raise UnknownId("venue", venue_id, loc=("body", "pad_index"))
+            ledfx.venues.pad_or_raise(venue_id, pad_index)
 
 
 def _stored(mapping: MappingBody | MappingView) -> dict[str, object]:
@@ -82,7 +79,7 @@ async def list_mappings(
     stored, with the type unusable. An integration of another type has none: a
     404.
     """
-    integration = dmx_input_of(ledfx, integration_id)
+    integration = ledfx.integrations.loaded_of_type(integration_id, DMXInput)
     return [shown_mapping(mapping) for mapping in integration.stored_mappings()]
 
 
@@ -97,7 +94,7 @@ async def create_mapping(
     lights, and must be there.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
-    integration = dmx_input_of(ledfx, integration_id)
+    integration = ledfx.integrations.loaded_of_type(integration_id, DMXInput)
     _check_lights(ledfx, body)
     mapping_id = integration.create_mapping(_without_nulls(_stored(body)))
     return shown_mapping(integration.stored_mapping(mapping_id))
@@ -108,7 +105,7 @@ async def get_mapping(
     integration_id: IntegrationIdParam, mapping_id: MappingIdParam, ledfx: LedFxDep
 ) -> Mapping:
     """Read one mapping of a DMX input."""
-    integration = dmx_input_of(ledfx, integration_id)
+    integration = ledfx.integrations.loaded_of_type(integration_id, DMXInput)
     return shown_mapping(integration.stored_mapping(mapping_id))
 
 
@@ -124,7 +121,7 @@ async def replace_mapping(
     The lights that the old one held go back to their effects.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
-    integration = dmx_input_of(ledfx, integration_id)
+    integration = ledfx.integrations.loaded_of_type(integration_id, DMXInput)
     integration.stored_mapping(mapping_id)  # a 404 before a 422
     _check_lights(ledfx, body)
     integration.update_mapping(mapping_id, _without_nulls(_stored(body)))
@@ -159,7 +156,7 @@ async def update_mapping(
     them again. A mapping that LedFx can't use is a 409: PUT one in its place.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
-    integration = dmx_input_of(ledfx, integration_id)
+    integration = ledfx.integrations.loaded_of_type(integration_id, DMXInput)
     mapping = integration.stored_mapping(mapping_id)
     if mapping.settings is None:
         raise Conflict("LedFx can't use this mapping. Put another in its place.")
@@ -170,8 +167,8 @@ async def update_mapping(
     changes = {
         name: value for name, value in _stored(update).items() if value != was[name]
     }
-    if changes.keys() & {"venue_id", "virtual_id", "pad_index"}:
-        _check_lights(ledfx, update)
+    if changes.keys() & _LIGHTS:
+        _check_lights(ledfx, update, changes.keys())
     if changes:
         integration.update_mapping(
             mapping_id, _without_nulls({**mapping.stored, **changes})
@@ -185,7 +182,9 @@ async def delete_mapping(
 ) -> None:
     """Delete a mapping. Its lights go back to their effects."""
     ensure_writable(ledfx)  # safe mode answers before a 404
-    dmx_input_of(ledfx, integration_id).remove_mapping(mapping_id)
+    ledfx.integrations.loaded_of_type(integration_id, DMXInput).remove_mapping(
+        mapping_id
+    )
 
 
 @router.get("/integrations/{integration_id}/dmx")
@@ -195,4 +194,6 @@ async def get_live_dmx(integration_id: IntegrationIdParam, ledfx: LedFxDep) -> L
     It shows the channels of a light while it is set up. It changes many times a
     second: to follow it, send subscribe_dmx over the websocket.
     """
-    return LiveDmx.of(dmx_input_of(ledfx, integration_id).get_live_dmx())
+    return LiveDmx.of(
+        ledfx.integrations.loaded_of_type(integration_id, DMXInput).get_live_dmx()
+    )

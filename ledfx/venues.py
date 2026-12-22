@@ -296,8 +296,7 @@ class VenueManager:
             if owner_id is not None:
                 virtual = self._ledfx.virtuals.get_or_raise(virtual_id)
                 raise InUse(
-                    f'"{virtual.name}" is already in the venue '
-                    f'"{self._venues[owner_id].name}"',
+                    f'"{virtual.name}" is already in "{self._venues[owner_id].name}"',
                     "venue",
                     owner_id,
                 )
@@ -377,24 +376,32 @@ class VenueManager:
         venue = self._venues.get(venue_id)
         return venue is not None and venue.paused
 
+    def pad_or_raise(self, venue_id: str, pad_index: int) -> VenuePad:
+        """The venue's pad with this index. Raises Invalid (loc body.pad_index)
+        when there is no such pad, and NotFound when there is no such venue."""
+        venue = self.get_or_raise(venue_id)
+        pads = venue.color_pads.pads
+        if 0 <= pad_index < len(pads):
+            return pads[pad_index]
+        count = "1 pad" if len(pads) == 1 else f"{len(pads)} pads"
+        raise Invalid(
+            f'"{venue.name}" has {count}',
+            loc=("body", "pad_index"),
+            with_ids=f"Pad index {pad_index} out of range (0-{len(pads) - 1})",
+        )
+
     # Nothing about an override is saved, so it works in safe mode too.
 
     def activate_override(
         self, venue_id: str, pad_index: int, *, without: Collection[str] = ()
     ) -> None:
         """Give the venue's virtuals the pad's colour or gradient, but not those
-        in without. Raises Invalid (loc body.pad_index) when there is no such
-        pad."""
+        in without. Raises what get_or_raise and pad_or_raise raise."""
         assert_loop_thread(self._ledfx.loop)
         venue = self.get_or_raise(venue_id)
-        pads = venue.color_pads.pads
-        if not 0 <= pad_index < len(pads):
-            raise Invalid(
-                f"Pad index {pad_index} out of range (0-{len(pads) - 1})",
-                loc=("body", "pad_index"),
-            )
+        pad = self.pad_or_raise(venue_id, pad_index)
         was_on = self.active_pad(venue_id)
-        pressed = ActivePad(pad_index, pad_shows(pads[pad_index]))
+        pressed = ActivePad(pad_index, pad_shows(pad))
         self._active_pads[venue_id] = pressed
         self._show([v for v in venue.virtual_ids if v not in without], pressed.shown)
         if was_on != pad_index:

@@ -189,6 +189,18 @@ async def test_patch_changes_the_name_alone(v2_client: Client) -> None:
     assert changed["position_ms"] == 1.5
 
 
+@pytest.mark.parametrize("scene", [{}, {"scene_id": "scn_g0ne000000"}])
+async def test_patch_changes_the_name_also_when_the_scene_is_gone(
+    v2_client: Client, scene: dict[str, str]
+) -> None:
+    store_as_v1(v2_client, {"scn_g0ne000000": {"song2-0": ["song2", "Song Two", 0]}})
+    body = {**scene, "song_name": "Two"}
+    resp = await v2_client.patch(f"{URL}/song2-0", json=body)
+    assert resp.status == 200, await resp.text()
+    data = stored(v2_client)
+    assert data == {"scn_g0ne000000": {"song2-0": ["song2", "Two", 0]}}
+
+
 @pytest.mark.parametrize(
     ("body", "loc"),
     [
@@ -207,8 +219,20 @@ async def test_a_refused_patch_changes_nothing(
     assert await listed(v2_client) == before
 
 
-async def test_an_empty_patch_saves_nothing(v2_client: Client) -> None:
-    resp = await v2_client.patch(f"{URL}/song1-0", json={})
+async def test_a_name_that_v1_stored_as_a_number_stays_one(v2_client: Client) -> None:
+    store_as_v1(v2_client, {"scn_party00000": {"song2-0": ["song2", 5, 0]}})
+    resp = await v2_client.patch(f"{URL}/song2-0", json={})
+    assert (await resp.json())["song_name"] == "5"
+    core_of(v2_client).config_store.request_save.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "body", [{}, {"scene_id": "scn_party00000", "song_name": "Song One"}]
+)
+async def test_what_is_there_already_saves_nothing(
+    v2_client: Client, body: dict[str, str]
+) -> None:
+    resp = await v2_client.patch(f"{URL}/song1-0", json=body)
     assert resp.status == 200, await resp.text()
     core_of(v2_client).config_store.request_save.assert_not_called()
 

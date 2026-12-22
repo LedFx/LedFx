@@ -287,7 +287,7 @@ async def test_calibration_and_highlight(v2_client: Client) -> None:
         f"{BIRD}/highlight", json={**HIGHLIGHT, "device_id": NO_DEVICE}
     )
     body = await expect_problem(resp, 422, "validation")
-    assert body["detail"] == f"Unknown device: {NO_DEVICE}"
+    assert body["detail"] == f"No device has the id '{NO_DEVICE}'"
     assert body["errors"][0]["loc"] == ["body", "device_id"]
     resp = await v2_client.put(f"{BIRD}/highlight", json={**HIGHLIGHT, "end": 99})
     body = await expect_problem(resp, 422, "validation")

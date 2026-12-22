@@ -8,8 +8,8 @@ from ledfx.api.v2.core.live_connection import Connection
 from ledfx.api.v2.models.dmx_input import LiveDmx
 from ledfx.api.v2.models.ids import IntegrationIdParam
 from ledfx.api.v2.models.live import ClientMessage, Dmx, Ok
-from ledfx.api.v2.routes.integration_mappings import dmx_input_of
 from ledfx.events import DmxHeardEvent, Event
+from ledfx.integrations.dmx_input import DMXInput
 
 live = LiveRouter(tag="dmx")
 
@@ -27,7 +27,8 @@ class SubscribeDmx(ClientMessage):
 
 @live.on(sends=[Dmx])
 def subscribe_dmx(message: SubscribeDmx, connection: Connection, ledfx: LedFxDep) -> Ok:
-    sent = dmx_input_of(ledfx, message.integration_id).get_live_dmx()
+    dmx_input = ledfx.integrations.loaded_of_type(message.integration_id, DMXInput)
+    sent = dmx_input.get_live_dmx()
 
     def send(universes: dict[str, list[int]]) -> None:
         shown = LiveDmx.of(universes).universes

@@ -30,7 +30,7 @@ from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import Segment, VirtualEntry
 from ledfx.configuration.store import ConfigStore
-from ledfx.errors import Invalid
+from ledfx.errors import Invalid, NotFound
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import VirtualManager
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
@@ -159,6 +159,11 @@ class _DummyDeviceManager:
 
     def get(self, device_id: str) -> _DummyDevice | None:
         return self._objects.get(device_id)
+
+    def get_or_raise(self, device_id: str) -> _DummyDevice:
+        if device_id not in self._objects:
+            raise NotFound("Device", device_id)
+        return self._objects[device_id]
 
     def values(self):
         return self._objects.values()

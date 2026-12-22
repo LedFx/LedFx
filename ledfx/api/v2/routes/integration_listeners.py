@@ -31,13 +31,6 @@ if TYPE_CHECKING:
 router = Router(tag="integrations")
 
 
-def _qlc(ledfx: "LedFxCore", integration_id: str) -> QLC:
-    """Raises NotFound for an integration of another type, and Conflict for one
-    that LedFx could not load."""
-    ledfx.integrations.get_or_raise(integration_id)
-    return ledfx.integrations.get_of_type(integration_id, QLC)
-
-
 def _event_types(ledfx: "LedFxCore") -> list[ListenerEventType]:
     effects = sorted(
         (
@@ -139,7 +132,7 @@ async def list_listener_event_types(
 
     Each comes with the filters that a listener to it can have, and their values.
     """
-    _qlc(ledfx, integration_id)
+    ledfx.integrations.loaded_of_type(integration_id, QLC)
     return _event_types(ledfx)
 
 
@@ -152,7 +145,7 @@ async def list_widgets(
     LedFx asks QLC+ each time. A 409 when the integration is not connected, and
     a 503 when QLC+ does not answer.
     """
-    qlc = _qlc(ledfx, integration_id)
+    qlc = ledfx.integrations.loaded_of_type(integration_id, QLC)
     return [Widget.of(widget) for widget in await qlc.console_widgets()]
 
 
@@ -164,7 +157,10 @@ async def list_listeners(
 
     An integration of another type has none: a 404.
     """
-    return [Listener.of(event) for event in _qlc(ledfx, integration_id).events()]
+    return [
+        Listener.of(event)
+        for event in ledfx.integrations.loaded_of_type(integration_id, QLC).events()
+    ]
 
 
 @router.post("/integrations/{integration_id}/listeners", status=201)
@@ -179,9 +175,11 @@ async def create_listener(
     the events and filters, and GET .../widgets the widgets.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
-    await _check_actions(_qlc(ledfx, integration_id), body.values)
+    await _check_actions(
+        ledfx.integrations.loaded_of_type(integration_id, QLC), body.values
+    )
     # From here on nothing awaits, so nothing changes in between.
-    qlc = _qlc(ledfx, integration_id)
+    qlc = ledfx.integrations.loaded_of_type(integration_id, QLC)
     _check_filters(ledfx, body.event_type, body.filters)
     event_filter = _filter_of(body.filters)
     _check_nobody_listens(qlc, body.event_type, event_filter)
@@ -208,12 +206,12 @@ async def update_listener(
     that another listener has are a 409.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
-    qlc = _qlc(ledfx, integration_id)
+    qlc = ledfx.integrations.loaded_of_type(integration_id, QLC)
     update = _updated(qlc.event_with_id(listener_id), body)
     if ("values",) in body.changed:
         await _check_actions(qlc, update.values)
         # The listener may have changed or gone while QLC+ answered.
-        qlc = _qlc(ledfx, integration_id)
+        qlc = ledfx.integrations.loaded_of_type(integration_id, QLC)
     event = qlc.event_with_id(listener_id)
     changed = _changed(ledfx, qlc, event, _updated(event, body))
     if changed != event:
@@ -254,6 +252,6 @@ async def delete_listener(
 ) -> None:
     """Delete an event listener."""
     ensure_writable(ledfx)  # safe mode answers before a 404
-    qlc = _qlc(ledfx, integration_id)
+    qlc = ledfx.integrations.loaded_of_type(integration_id, QLC)
     event = qlc.event_with_id(listener_id)
     qlc.remove_event(event.event_type, event.event_filter)

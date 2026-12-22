@@ -647,6 +647,14 @@ class IntegrationManager(RegistryLoader[Integration]):
             raise NotFound(f"{integration_class.__name__} integration", integration_id)
         return integration
 
+    def loaded_of_type(
+        self, integration_id: str, integration_class: type[_OneType]
+    ) -> _OneType:
+        """As get_of_type, but Conflict when the integration is stored and
+        could not be loaded."""
+        self.get_or_raise(integration_id)
+        return self.get_of_type(integration_id, integration_class)
+
     def _entry(self, integration_id: str) -> IntegrationEntry | None:
         """The stored entry of an integration, if it has one."""
         for entry in self._ledfx.config.integrations:

@@ -180,6 +180,20 @@ class Spotify(Integration):
         self.add_trigger(scene_id, song_id, song_name, song_position)
         self._ledfx.integrations.store_data(self.id)
 
+    def rename_song(self, trigger_id: str, song_name: str) -> None:
+        """Store another name for the song of a trigger, which goes on
+        activating its scene, also one that is gone.
+
+        Raises NotFound when there is no such trigger."""
+        trigger = self.song_trigger(trigger_id)
+        ensure_writable(self._ledfx)
+        self._data[trigger.scene_id][trigger.id] = [
+            trigger.song_id,
+            song_name,
+            trigger.song_position,
+        ]
+        self._ledfx.integrations.store_data(self.id)
+
     def remove_trigger(self, trigger_id: str) -> None:
         """Delete a trigger, and store that.
 

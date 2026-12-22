@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import Literal
 
 import pytest
+from aiohttp import web
 
 from ledfx.api.v2.core.binding import BuildError, LedFxDep
 from ledfx.api.v2.core.live import (
@@ -11,7 +12,7 @@ from ledfx.api.v2.core.live import (
     LiveRouter,
 )
 from ledfx.api.v2.core.live_connection import Connection
-from ledfx.api.v2.core.problem import ProblemError
+from ledfx.api.v2.core.problem import ProblemError, problem_for
 from ledfx.api.v2.models.live import ClientMessage, Ok, ServerMessage
 
 
@@ -77,6 +78,9 @@ def test_a_message_over_64_kb_is_too_large() -> None:
     with pytest.raises(ProblemError) as refused:
         LiveMessages([routed(ping)]).parse(text)
     assert refused.value.status == 413
+    too_large_body = web.HTTPRequestEntityTooLarge(max_size=1, actual_size=2)
+    assert refused.value.title == "Too large"
+    assert problem_for(too_large_body, "req-1").title == "Too large"
 
 
 def test_a_type_has_one_handler() -> None:

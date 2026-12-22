@@ -23,6 +23,7 @@ from ledfx.errors import (
     NotFound,
     SafeMode,
     Unavailable,
+    UnknownId,
     ensure_writable,
 )
 from ledfx.names import NAME_IN_BODY, NameInUse
@@ -106,6 +107,8 @@ def _pickled(error: LedFxError) -> LedFxError:
         AddressInUse("Both use 192.0.2.7", "device", "strip"),
         InUse("Taken", "venue", "stage", loc=NAME_IN_BODY),
         Conflict('"Shelf" is not active', with_ids="Virtual vrt_1 is not active"),
+        UnknownId("virtual", "vrt_1", loc=("body", "virtual_id")),
+        UnknownId("device", "dev_1", with_ids="Unknown device: dev_1"),
     ],
 )
 @pytest.mark.parametrize("clone", [copy.copy, _pickled])

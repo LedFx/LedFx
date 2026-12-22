@@ -20,7 +20,7 @@ from ledfx.configuration.models import Playlist as StoredPlaylist
 from ledfx.configuration.models import PlaylistItem as StoredItem
 from ledfx.configuration.models import PlaylistTiming as StoredTiming
 from ledfx.configuration.models import replace_model
-from ledfx.errors import Invalid
+from ledfx.errors import Invalid, UnknownId
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
@@ -255,9 +255,8 @@ def _items(
         known = {*scene_ids, *(item.scene_id for item in before)}
         for index, item in enumerate(items):
             if item.scene_id not in known:
-                raise Invalid(
-                    f"There is no scene '{item.scene_id}'",
-                    loc=("body", "items", index, "scene_id"),
+                raise UnknownId(
+                    "scene", item.scene_id, loc=("body", "items", index, "scene_id")
                 )
         return [
             StoredItem(scene_id=item.scene_id, duration_ms=item.duration_ms)

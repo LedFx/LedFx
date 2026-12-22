@@ -150,7 +150,7 @@ def test_add_virtual_exclusive_membership(mgr: VenueManager, ledfx: MagicMock) -
     _add_virtual(ledfx, "v1")
 
     mgr.add_virtual(venue_a_id, VirtualIdStr("v1"))
-    with pytest.raises(InUse, match='is already in the venue "A"') as caught:
+    with pytest.raises(InUse, match='is already in "A"') as caught:
         mgr.add_virtual(venue_b_id, VirtualIdStr("v1"))
     assert (caught.value.kind, caught.value.holder_id) == ("venue", venue_a_id)
 
@@ -220,8 +220,11 @@ def test_activate_override_invalid_pad_index_raises(
     _add_virtual(ledfx, "v1")
     mgr.add_virtual(venue_id, VirtualIdStr("v1"))
 
-    with pytest.raises(Invalid):
+    with pytest.raises(
+        Invalid, match=r"^Pad index 99 out of range \(0-0\)$"
+    ) as refused:
         mgr.activate_override(venue_id, 99)
+    assert refused.value.detail == '"H" has 1 pad'
     assert mgr.active_pad(venue_id) is None
 
 

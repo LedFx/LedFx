@@ -26,9 +26,7 @@ def _bundled(name: str) -> Path:
     middleware has returned, so a missing file would be an empty 404."""
     path = DOCS_DIR / name
     if not path.is_file():
-        raise ProblemError(
-            500, "internal", "Internal error", "the API reference is not installed"
-        )
+        raise ProblemError(500, "internal", "the API reference is not installed")
     return path
 
 

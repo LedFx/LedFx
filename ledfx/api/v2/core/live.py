@@ -163,7 +163,6 @@ class LiveMessages:
             raise ProblemError(
                 413,
                 "too-large",
-                "Message too large",
                 f"A JSON message can take {MAX_TEXT_BYTES} bytes",
             )
         message = json_body(raw, "The message")  # a 400 for invalid JSON

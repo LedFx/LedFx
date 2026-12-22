@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Literal
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import NowPlayingConfig
-from ledfx.errors import Invalid
+from ledfx.errors import Invalid, UnknownId
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -36,9 +36,8 @@ def ensure_references_exist(
     ):
         for index, virtual_id in enumerate(new_ids):
             if virtual_id not in stored_ids and ledfx.virtuals.get(virtual_id) is None:
-                raise Invalid(
-                    f"No light has the id {virtual_id!r}",
-                    loc=(*loc, section, "virtual_ids", index),
+                raise UnknownId(
+                    "virtual", virtual_id, loc=(*loc, section, "virtual_ids", index)
                 )
     preset = settings.track_text.preset
     if (

@@ -2,10 +2,11 @@
 
 import json
 import re
+from typing import Annotated
 
 import pytest
 from aiohttp import web
-from pydantic import BaseModel, ValidationError
+from pydantic import AfterValidator, BaseModel, ValidationError
 
 from ledfx.api.v2.core.partial import PatchValidationError
 from ledfx.api.v2.core.problem import (
@@ -22,6 +23,7 @@ from ledfx.api.v2.core.problem import (
     validation_errors,
     validation_problem,
 )
+from ledfx.configuration.fields import LiveIds
 from ledfx.errors import (
     Conflict,
     InUse,
@@ -36,6 +38,10 @@ from ledfx.names import NameInUse
 
 class _Body(BaseModel):
     count: int
+
+
+def _refuse(speed: int) -> int:
+    raise ValueError("Too fast")
 
 
 def _validation_error() -> ValidationError:
@@ -122,6 +128,24 @@ def test_an_escaped_validation_error_is_a_500_without_field_names() -> None:
     assert "count" not in problem.model_dump_json()
 
 
+def test_a_validators_reason_stands_alone_and_calls_a_virtual_a_light() -> None:
+    class Settings(BaseModel):
+        mask: Annotated[str, AfterValidator(LiveIds("virtual", list))]
+        speed: Annotated[int, AfterValidator(_refuse)]
+        count: int
+
+    with pytest.raises(ValidationError) as refused:
+        Settings.model_validate({"mask": "ghost", "speed": 1, "count": "many"})
+    assert [error.msg for error in validation_errors(refused.value)] == [
+        "No light has the id 'ghost'",
+        "Too fast",
+        "Input should be a valid integer, unable to parse string as an integer",
+    ]
+    # v1's text
+    first = refused.value.errors()[0]["msg"]
+    assert first == "Value error, No virtual has the id 'ghost'"
+
+
 def test_validation_errors_prefixes_locs() -> None:
     errors = validation_errors(_validation_error(), ("body", "config"))
     assert [e.loc for e in errors] == [["body", "config", "count"]]
@@ -164,7 +188,7 @@ def test_method_not_allowed_keeps_the_allow_header() -> None:
 
 def test_problem_error_passes_through() -> None:
     errors = [ProblemDetailError(loc=["query", "n"], msg="bad", type="int_parsing")]
-    exc = ProblemError(422, "validation", "Validation failed", "1 bad", errors)
+    exc = ProblemError(422, "validation", "1 bad", errors)
     problem = problem_for(exc, "req-1")
     assert (problem.status, problem.detail, problem.errors) == (422, "1 bad", errors)
 

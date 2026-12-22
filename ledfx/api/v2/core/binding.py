@@ -132,7 +132,6 @@ class BoundRoute:
             raise ProblemError(
                 415,
                 "unsupported-media-type",
-                "Unsupported media type",
                 f"Send the request body as {self.body_media_type}",
             )
 
