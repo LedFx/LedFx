@@ -1178,6 +1178,14 @@ async def test_settings_that_people_did_not_get_say_what_they_do(
             assert new["description"] != old.get("description"), (path, name)
 
 
+async def test_forms_leave_out_the_timeout_of_a_wled(v2_client: Client) -> None:
+    """Nothing uses it. That of a UDP device is sent to it."""
+    wled = await _get_one(v2_client, "device/wled")
+    assert wled["hidden"] == ["timeout"]
+    assert "timeout" in as_dict(as_dict(wled["schema"])["properties"])
+    assert (await _get_one(v2_client, "device/udp"))["hidden"] == []
+
+
 def test_every_device_type_has_a_name_of_its_own() -> None:
     names = [device.NAME for device in registered(Device).values()]
     assert all(names)

@@ -14619,7 +14619,9 @@
       "center_offset",
       "refresh_rate"
     ],
-    "hidden": [],
+    "hidden": [
+      "timeout"
+    ],
     "secret": [],
     "discoverable": true,
     "search_schema": null,
