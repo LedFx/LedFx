@@ -140,9 +140,27 @@ def _transition_modes() -> list[str]:
 class AudioInputConfig(LedFxModel):
     model_config = ConfigDict(extra="allow")
 
-    sample_rate: int = Field(60, json_schema_extra=_RO)
-    mic_rate: int = Field(44100, json_schema_extra=_RO)
-    fft_size: int = Field(4096, json_schema_extra=_RO)
+    sample_rate: Annotated[
+        int,
+        InForms(
+            title="Analyses per second",
+            help="How many times a second LedFx analyses the sound.",
+        ),
+    ] = Field(60, json_schema_extra=_RO)
+    mic_rate: Annotated[
+        int,
+        InForms(
+            title="Microphone rate (Hz)",
+            help="LedFx doesn't use this setting.",
+        ),
+    ] = Field(44100, json_schema_extra=_RO)
+    fft_size: Annotated[
+        int,
+        InForms(
+            title="FFT size",
+            help="How many samples of the sound each analysis looks at.",
+        ),
+    ] = Field(4096, json_schema_extra=_RO)
     min_volume: Annotated[
         CoercedFloat,
         InForms(
@@ -156,7 +174,9 @@ class AudioInputConfig(LedFxModel):
     # config from before the ids. v1 doesn't show it (V2_ONLY_SETTINGS).
     audio_device_id: str | None = Field(
         None,
-        description="The id of an audio input in GET /audio/devices, or null for the default one",
+        title="Audio input",
+        description="Where LedFx hears the music. Without one, it takes the "
+        "computer's default input.",
         json_schema_extra={
             X_ENUM_SOURCE: "audio_devices",
             X_LEGACY: {"omit": True},
@@ -219,7 +239,12 @@ class AudioAnalysisConfig(LedFxModel):
         str,
         Field(examples=["default", "beatnn"]),
         JsonExtra({X_LEGACY_SOURCE: "tempo_methods"}),
-        ADVANCED,
+        InForms(
+            help="How beats are found. default: aubio's beat tracker. beatnn: the same "
+            "tracker led by a small neural network, better on most music but worse on "
+            "some songs.",
+            advanced=True,
+        ),
     ] = Field(
         "default",
         description=(
@@ -256,6 +281,7 @@ class AudioAnalysisConfig(LedFxModel):
     onset_low_latency: Annotated[
         Literal["auto", "on", "off"],
         InForms(
+            title="Faster onsets",
             help="Reports each onset 40 to 60 ms sooner, without waiting to confirm it.",
             labels={"auto": "Automatic", "on": "On", "off": "Off"},
             choice_help={"auto": "For each method that gains from it."},
@@ -343,7 +369,15 @@ class AudioAnalysisConfig(LedFxModel):
             "few beats."
         ),
     )
-    beat_advance_ms: Annotated[CoercedInt, ADVANCED] = Field(
+    beat_advance_ms: Annotated[
+        CoercedInt,
+        InForms(
+            title="Show beats early (ms)",
+            help="Makes up for the time that LedFx and your lights take. Raise it "
+            "while beat effects light late. 0: off.",
+            advanced=True,
+        ),
+    ] = Field(
         0,
         ge=0,
         le=200,

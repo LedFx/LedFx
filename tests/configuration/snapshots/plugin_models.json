@@ -11868,7 +11868,11 @@
     "minimum": 0,
     "title": "Openrgb Id",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "Which of the OpenRGB server's devices this is. The first is 0.",
+     "title": "Device number in OpenRGB"
+    }
    },
    "pixel_count": {
     "default": 1,

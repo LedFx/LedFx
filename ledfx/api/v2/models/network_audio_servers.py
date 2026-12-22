@@ -11,7 +11,7 @@ ServerName = Annotated[
         min_length=1,
         max_length=128,
         title="Name",
-        description="What you call the server. Its id is made from it and stays the same.",
+        description="What you call the server. It can't be changed later.",
     ),
 ]
 ClientName = Annotated[

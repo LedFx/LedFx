@@ -11,7 +11,7 @@ from openrgb.orgb import Device as OpenRGBServerDevice
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, OutputSetting
+from ledfx.configuration.fields import X_REQUIRED, InForms, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice, SubVirtual
 from ledfx.devices.context import DeviceContext
@@ -161,7 +161,14 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
             description="Friendly name for the device",
             json_schema_extra={X_REQUIRED: True},
         )
-        openrgb_id: Annotated[int, OutputSetting()] = Field(
+        openrgb_id: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                title="Device number in OpenRGB",
+                help="Which of the OpenRGB server's devices this is. The first is 0.",
+            ),
+        ] = Field(
             0,
             description="ID of OpenRGB device (within OpenRGB).",
             ge=0,
