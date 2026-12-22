@@ -158,6 +158,20 @@ def test_lights_are_back_in_step_after_a_change_of_speed(
         assert apart(position, other[name]) == pytest.approx(0.0, abs=1e-6), name
 
 
+@pytest.mark.parametrize("effect_type", [Crawler, Glitch, Melt])
+def test_a_new_reactivity_makes_no_jump(effect_type: type[HSVEffect]) -> None:
+    effect = started(effect_type, now=A_DAY, reactivity=0.2)
+    effect.lows_clock = LowsClock()
+    for tenth in range(1000, -1, -1):  # the bass was loud for 100 s
+        effect.lows_clock.hear(1.0, A_DAY - tenth / 10)
+    draw(effect)
+    before = steps_of_next_frame(effect)
+    effect.update_config({"reactivity": 0.4})
+    for name, step in steps_of_next_frame(effect).items():
+        # Twice the push, and at most twice the step.
+        assert step <= 2.001 * before[name]
+
+
 def test_a_light_glides_back_in_step() -> None:
     effect = started(Marching, now=A_DAY, speed=0.2)
     draw(effect)
