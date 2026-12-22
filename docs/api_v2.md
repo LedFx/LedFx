@@ -101,11 +101,15 @@ Colours and gradients:
 |---|---|
 | `GET`, `POST /colors` | List the colours, built-in ones first, or save one (`{"name": "Dusk", "value": "#4b0082"}`) |
 | `GET`, `PATCH`, `DELETE /colors/{color_id}` | Read a colour, change its name or value, or delete it |
-| `GET`, `POST /gradients`, and `GET`, `PATCH`, `DELETE /gradients/{gradient_id}` | The same for gradients |
+| `GET /colors/{color_id}/usage` | What uses a colour: the ids of the virtuals, scenes and presets |
+| `GET`, `POST /gradients`, `GET`, `PATCH`, `DELETE /gradients/{gradient_id}`, and `GET /gradients/{gradient_id}/usage` | The same for gradients |
 
 An entry is `{"id", "name", "value", "builtin"}`. A built-in one can't be changed
 or deleted (409), and neither can one be deleted that a light, a scene or a
-preset uses. The answer says what uses it.
+preset uses. The answer says what uses it, and so does `GET …/usage` before
+anything changes: `{"virtual_ids", "scene_ids", "presets", "definition_ids"}`,
+each preset as `{"effect_type", "preset_id"}`. `definition_ids` is for saved
+effects, which LedFx doesn't have yet, so it is empty.
 
 A setting of an effect that holds a colour or a gradient takes a value (`#ff8800`,
 `linear-gradient(90deg, …)`) or the id of a saved or built-in one

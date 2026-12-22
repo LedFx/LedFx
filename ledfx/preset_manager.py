@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Preset
@@ -29,6 +29,14 @@ from ledfx.utils import generate_default_config, generate_id
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
     from ledfx.virtuals import Virtual
+
+
+class PresetKey(NamedTuple):
+    """What finds a preset. An id alone would not do: two effect types can each
+    have a preset with it."""
+
+    effect_type: str
+    preset_id: str
 
 
 @dataclass(frozen=True)
@@ -80,14 +88,14 @@ class PresetManager:
             category=category,
         )
 
-    def using(self, palette_id: str) -> list[str]:
+    def using(self, palette_id: str) -> dict[PresetKey, str]:
         """The names of the user's presets that use a colour or gradient."""
-        return [
-            preset.name
-            for presets in self._user_presets.values()
-            for preset in presets.values()
+        return {
+            PresetKey(effect_type, preset_id): preset.name
+            for effect_type, presets in self._user_presets.items()
+            for preset_id, preset in presets.items()
             if palette_id in preset.config.values()
-        ]
+        }
 
     def presets_of(self, effect_type: str) -> list[ListedPreset]:
         """Every preset of a registered effect type: the built-in ones, of which

@@ -3071,18 +3071,18 @@ class VirtualManager:
         config = self._ledfx.config
         config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
 
-    def using(self, palette_id: str) -> list[str]:
-        """The names of the virtuals whose effect uses a colour or gradient:
-        the running one, the stored one, or one that comes back later. The
-        effect history doesn't count."""
-        return [
-            virtual.name
+    def using(self, palette_id: str) -> dict[str, str]:
+        """The names, by id, of the virtuals whose effect uses a colour or
+        gradient: the running one, the stored one, or one that comes back
+        later. The effect history doesn't count."""
+        return {
+            virtual.id: virtual.name
             for virtual in self.values()
             if any(
                 palette_id in settings.values()
                 for settings in self._settings_in_use(virtual)
             )
-        ]
+        }
 
     def _settings_in_use(self, virtual: Virtual) -> Iterator[Mapping[str, object]]:
         # The effect that fades out goes on with the values it draws.
