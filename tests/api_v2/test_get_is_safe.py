@@ -142,7 +142,7 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     # history and a stored effect whose plugin is gone, so nothing runs.
     core = app[LEDFX_KEY]
     assert isinstance(core, MagicMock)
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     install_virtuals(core)
     core.config.devices = [
         DeviceEntry(

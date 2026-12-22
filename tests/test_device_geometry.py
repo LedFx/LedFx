@@ -45,7 +45,7 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     """A core with real events, the real VirtualManager and DeviceManager,
     and a 50-pixel dummy device "lamp" with its own virtual "lamp" and a
     virtual "half" on its last 25 pixels."""
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     core = fake_ledfx()
     deliver_events(core)
     # The devices' blocking calls run in the loop's default executor.

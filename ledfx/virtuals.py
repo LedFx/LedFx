@@ -9,6 +9,7 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Literal
 
 import numpy as np
+from numpy.typing import NDArray
 from pydantic import ValidationError
 
 from ledfx import now_playing_references
@@ -46,6 +47,7 @@ from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.configuration.store import QUARANTINE_FILE_NAME
 from ledfx.devices import Device, SegmentPixels, SubVirtual
+from ledfx.drawing import Drawn
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
 from ledfx.effects.melbank import (
@@ -106,10 +108,13 @@ RESERVED_IDS = frozenset({"oneshot", "force-color"})
 # of 512 x 512. No device bounds a gap, and the effect draws its pixels too.
 MAX_GAP_PIXELS = 512 * 512
 
-# How long Virtual.deactivate waits for the render thread to finish its
-# frame. The slowest frame rate sleeps 0.1 s between frames, so only a frame
-# stuck in a flush (a device that does not answer) takes this long.
-RENDER_THREAD_STOP_SECONDS = 1.0
+# How long Virtual.deactivate waits for a frame that is drawn at that moment.
+# Only a frame that hangs takes this long.
+FRAME_STOP_SECONDS = 1.0
+
+# How long the drawing thread waits before it tries a frame again whose
+# virtual's lock the loop holds: it never waits for the lock.
+LOCK_RETRY_S = 0.001
 
 # The most one-shots (flashes) a virtual runs at once. Each runs on every
 # frame inside the virtual's lock, so a flood of them slows the render thread
@@ -287,8 +292,9 @@ class Virtual:
     _active_effect = None
     _transition_effect = None
 
-    _min_time = time.get_clock_info("perf_counter").resolution
     _last_render_error = float("-inf")
+    # Its frames on the drawing thread, made at the first activate.
+    _frames: Drawn | None = None
 
     def _checked_frequency_range(self, config: VirtualConfig) -> VirtualConfig:
         """Set frequency_range from config, repaired (see repaired_frequency);
@@ -1132,88 +1138,82 @@ class Virtual:
     def active_effect(self):
         return self._active_effect
 
-    def thread_function(self):
-        while True:
-            if not self._active:
-                break
-            start_time = time.perf_counter()
+    def draw_frame(self) -> float | None:
+        """Draw one frame and send it: Drawn.draw, on the drawing thread
+        (ledfx/drawing.py). Returns the seconds until the next frame is due,
+        or None once the virtual is no longer active.
 
-            # An exception here would end the thread and freeze the virtual
-            # while it still reports active; log it (rate-limited) and carry on.
-            try:
-                # we need to lock before we test, or we could deactivate
-                # between test and execution
-                with self.lock:
-                    if (
-                        self._active_effect
-                        and self._active_effect.is_active
-                        and hasattr(self._active_effect, "pixels")
-                    ):
-                        # self.assembled_frame = await self._ledfx.loop.run_in_executor(
-                        #     self._ledfx.thread_executor, self.assemble_frame
-                        # )
-                        self._take_up_followed_color()
-                        self.assembled_frame = self.assemble_frame()
-                        if self.assembled_frame is not None and not self._paused:
-                            wash = self._dmx_wash
-                            # DMX wash takeover (fixture mode) wins over everything:
-                            # replace the frame with a solid colour × dimmer.
-                            if wash is not None:
-                                self.assembled_frame = np.tile(
-                                    wash, (len(self.assembled_frame), 1)
-                                )
-                            # Apply color override as a gel/tint keeping the effect's animation.
-                            elif self._color_override_lut is not None:
-                                # Gradient override: map each pixel's hue to the gradient LUT,
-                                # preserving the effect's per-pixel brightness (animation).
-                                self.assembled_frame = _apply_gradient_override(
-                                    self.assembled_frame,
-                                    self._color_override_lut,
-                                    self._GRADIENT_LUT_SIZE,
-                                )
-                            elif self._color_override_frame is not None:
-                                # Solid colour override: tint by per-pixel luminance so the
-                                # effect's brightness pattern (beats, pulses) is preserved.
-                                luminance = (
-                                    np.max(self.assembled_frame, axis=1, keepdims=True)
-                                    / 255.0
-                                )
-                                self.assembled_frame = (
-                                    self._color_override_frame * luminance
-                                )
-                            if not self._config.preview_only:
-                                # self._ledfx.thread_executor.submit(self.flush)
-                                # await self._ledfx.loop.run_in_executor(
-                                #     self._ledfx.thread_executor, self.flush
-                                # )
-                                self.flush()
+        Never waits for self.lock: while the loop holds it (a new effect, new
+        segments), the frame is tried again LOCK_RETRY_S later."""
+        if not self._active:
+            return None
+        start_time = time.perf_counter()
+        if not self.lock.acquire(blocking=False):
+            return LOCK_RETRY_S
+        try:
+            if self._has_something_to_draw():
+                self._take_up_followed_color()
+                self.assembled_frame = self.assemble_frame()
+                if self.assembled_frame is not None and not self._paused:
+                    wash = self._dmx_wash
+                    # DMX wash takeover (fixture mode) wins over everything:
+                    # replace the frame with a solid colour × dimmer.
+                    if wash is not None:
+                        self.assembled_frame = np.tile(
+                            wash, (len(self.assembled_frame), 1)
+                        )
+                    # Apply color override as a gel/tint keeping the effect's animation.
+                    elif self._color_override_lut is not None:
+                        # Gradient override: map each pixel's hue to the gradient LUT,
+                        # preserving the effect's per-pixel brightness (animation).
+                        self.assembled_frame = _apply_gradient_override(
+                            self.assembled_frame,
+                            self._color_override_lut,
+                            self._GRADIENT_LUT_SIZE,
+                        )
+                    elif self._color_override_frame is not None:
+                        # Solid colour override: tint by per-pixel luminance so the
+                        # effect's brightness pattern (beats, pulses) is preserved.
+                        luminance = (
+                            np.max(self.assembled_frame, axis=1, keepdims=True) / 255.0
+                        )
+                        self.assembled_frame = self._color_override_frame * luminance
+                    if not self._config.preview_only:
+                        self.flush()
 
-                            self._fire_update_event()
-            except Exception:
-                if start_time - self._last_render_error >= 5:
-                    self._last_render_error = start_time
-                    _LOGGER.exception("Virtual %s: frame render failed", self.log_name)
+                    self._fire_update_event()
+        except Exception:
+            # One frame's failure must not end the others: logged, at most
+            # every 5 s.
+            if start_time - self._last_render_error >= 5:
+                self._last_render_error = start_time
+                _LOGGER.exception("Virtual %s: frame render failed", self.log_name)
+        finally:
+            self.lock.release()
 
-            # adjust for the frame assemble time, min allowed sleep 1 ms
-            # this will be more frame accurate on high res sleep systems
-            run_time = time.perf_counter() - start_time
-            sleep_time = max(0.001, fps_to_sleep_interval(self.refresh_rate) - run_time)
-            time.sleep(sleep_time)
+        # adjust for the frame assemble time, min allowed sleep 1 ms
+        run_time = time.perf_counter() - start_time
+        return max(0.001, fps_to_sleep_interval(self.refresh_rate) - run_time)
 
-            # use an aggressive check for did we sleep against expected min clk
-            # for all high res scenarios this will be passive
-            # for unexpected high res sleep on windows scenarios it will adapt
-            pass_time = time.perf_counter() - start_time
-            if pass_time < (self._min_time / 2):
-                time.sleep(max(0.001, self._min_time - pass_time))
+    def _has_something_to_draw(self) -> bool:
+        """Whether a frame can be drawn now. The caller holds self.lock."""
+        effect = self._active_effect
+        return bool(effect and effect.is_active and hasattr(effect, "pixels"))
+
+    def _draw_effect(self) -> NDArray[np.floating] | None:
+        """The active effect's next pixels, which the frame starts from. The
+        caller holds self.lock."""
+        effect = self._active_effect
+        if effect is None:
+            return None
+        effect._render()
+        return effect.get_pixels()
 
     def assemble_frame(self):
         """
         Assembles the frame to be flushed.
         """
-        # Get and process active effect frame
-        self._active_effect._render()
-        frame = self._active_effect.get_pixels()
+        frame = self._draw_effect()
         if frame is not None:
             frame[frame > 255] = 255
             frame[frame < 0] = 0
@@ -1281,8 +1281,7 @@ class Virtual:
         """LedFx is stopping: refuse every effect and activation from now on.
 
         The loop still runs for seconds after the lights have gone dark. An
-        effect started then would light them again, and the process would wait
-        for its render thread for ever."""
+        effect started then would light them again."""
         assert_loop_thread(self._ledfx.loop)
         self._retired = True
 
@@ -1309,9 +1308,6 @@ class Virtual:
                 f"Virtual {self.id}: Cannot activate, no configured effect"
             )
 
-        if hasattr(self, "_thread"):
-            self._thread.join()
-
         if not self._active:
             self._active = True
             try:
@@ -1320,29 +1316,28 @@ class Virtual:
                 _LOGGER.error("%s", e)
             self._os_active = False
 
-        # self.thread_function()
-
-        self._thread = threading.Thread(
-            name=f"Virtual: {self.id}", target=self.thread_function
-        )
-        self._thread.start()
+        # Drawn on the drawing thread from now on. A frame from before that
+        # still hangs is drawn to its end first.
+        if self._frames is None:
+            self._frames = Drawn(f"Virtual {self.log_name}", self.draw_frame)
+        self._ledfx.drawing.add(self._frames)
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
-        # self._task = self._ledfx.loop.create_task(self.thread_function())
-        # self._task.add_done_callback(lambda task: task.result())
 
     def deactivate(self):
         assert_loop_thread(self._ledfx.loop)
         self._active = False
         self._os_active = False
-        if hasattr(self, "_thread"):
-            self._thread.join(timeout=RENDER_THREAD_STOP_SECONDS)
-            if self._thread.is_alive():
-                _LOGGER.warning(
-                    "Virtual %s: render thread did not stop within %.1f s; "
-                    "deactivating without it",
-                    self.log_name,
-                    RENDER_THREAD_STOP_SECONDS,
-                )
+        # Waits for a frame that is drawn at this moment, not for the time
+        # between two frames.
+        if self._frames is not None and not self._ledfx.drawing.remove(
+            self._frames, FRAME_STOP_SECONDS
+        ):
+            _LOGGER.warning(
+                "Virtual %s: its frame did not end within %.1f s; "
+                "deactivating without it",
+                self.log_name,
+                FRAME_STOP_SECONDS,
+            )
         self.deactivate_segments()
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
 
@@ -2087,7 +2082,7 @@ class VirtualManager:
 
     @staticmethod
     def _blank_for_shutdown(virtual: Virtual) -> None:
-        """Send one virtual's last, black frame and stop its render thread."""
+        """Send one virtual's last, black frame and stop drawing it."""
         # A flash or a calibration pattern would be applied over the black
         # frame, and nothing is sent after it.
         with virtual.lock:
@@ -2102,7 +2097,7 @@ class VirtualManager:
                 exc_info=True,
             )
             if virtual.active:
-                # Its render thread is not a daemon: stop it anyway.
+                # Its frames would light it again: stop them anyway.
                 virtual.deactivate()
 
     def create_from_config(

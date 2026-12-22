@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.plugin import PluginConfig
+from ledfx.drawing import Drawn
 from ledfx.events import Events
 
 if TYPE_CHECKING:
@@ -117,6 +118,20 @@ class AudioFeed(Protocol):
         ...
 
 
+class DrawingList(Protocol):
+    """What the drawing thread draws (ledfx/drawing.py), for effects that
+    change with time on their own. Safe from any thread."""
+
+    def add(self, drawn: Drawn, /) -> None:
+        """Draw drawn from now on, until it is removed."""
+        ...
+
+    def remove(self, drawn: Drawn, /, timeout: float) -> bool:
+        """Draw drawn no more. A draw that runs at that moment is waited for,
+        at most timeout seconds. Returns whether none runs any more."""
+        ...
+
+
 class EffectHost(Protocol):
     """What an effect may use of the core."""
 
@@ -144,6 +159,11 @@ class EffectHost(Protocol):
     def audio_service(self) -> AudioFeed:
         """The audio frames to subscribe to, and the readings: min volume,
         tempo, the stream and its device."""
+        ...
+
+    @property
+    def drawing(self) -> DrawingList:
+        """The drawing thread, to run an effect's steps on."""
         ...
 
     @property

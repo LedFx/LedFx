@@ -13273,13 +13273,6 @@
       "severity": "error"
     },
     {
-      "column": 17,
-      "path": "ledfx/virtuals.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `Virtual` has no attribute `virtual_cfg`",
-      "severity": "error"
-    },
-    {
       "column": 26,
       "path": "ledfx/virtuals.py",
       "name": "implicit-any-parameter",
@@ -13319,13 +13312,6 @@
       "path": "ledfx/virtuals.py",
       "name": "missing-attribute",
       "concise_description": "Object of class `NoneType` has no attribute `_render`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/virtuals.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `get_pixels`",
       "severity": "error"
     },
     {

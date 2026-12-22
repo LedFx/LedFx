@@ -175,7 +175,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "assemble_frame",
         "flush",
         "render_calibration",
-        "thread_function",
+        "draw_frame",
         "get_effects_config",
         "is_dmx_paused",
         "shown_effects",

@@ -28,7 +28,7 @@ SOLID: Mapping[str, object] = {"type": "singleColor", "config": {}}
 
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     core = install_virtuals(fake_ledfx({"flush_on_deactivate": True}))
     core.devices = DeviceManager(core, context_of_core(core))
     yield core

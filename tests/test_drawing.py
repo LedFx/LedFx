@@ -6,15 +6,19 @@ move it, and a draw moves it to take time. Hangs run on real threads and
 events."""
 
 import logging
+import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
 from itertools import pairwise
+from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
 from ledfx import drawing
+from ledfx.core import LedFxCore
 from ledfx.drawing import (
     AFTER_AN_ERROR_S,
     BACK_APART_S,
@@ -22,10 +26,12 @@ from ledfx.drawing import (
     HANG_AFTER_S,
     LOOK_AGAIN_AFTER_S,
     QUICK_DRAW_S,
+    SWITCH_INTERVAL_S,
     Drawing,
     Drawn,
     WhenItHangs,
 )
+from ledfx.log_queue import LogQueue
 
 # Seconds a test waits for a thread before it fails; one that works waits less.
 WAIT_S = 10.0
@@ -571,6 +577,19 @@ def test_a_stop_draws_nothing_more_and_does_not_wait_for_a_hang(
 
     assert len(log.times("light")) <= drawn + 1
     wait_for_the_threads_to_end(real)
+
+
+def test_a_core_has_threads_give_way_to_each_other_sooner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Beside late work that computes, each frame waits for the interpreter lock."""
+    set_interval = MagicMock()
+    monkeypatch.setattr(sys, "setswitchinterval", set_interval)
+    monkeypatch.setattr(LogQueue, "install", MagicMock())
+
+    LedFxCore(str(tmp_path), offline_mode=True).loop.close()
+
+    set_interval.assert_called_once_with(SWITCH_INTERVAL_S)
 
 
 def test_the_threads_end_when_nothing_is_left(real: Drawing) -> None:

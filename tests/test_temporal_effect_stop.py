@@ -1,6 +1,7 @@
-"""A temporal effect draws on a thread of its own, and stopping it does not wait
-out that thread's sleep: the render thread or the loop is what would wait."""
+"""A temporal effect's steps run on the drawing thread, and stopping it does not
+wait until the next step is due: the loop is what would wait."""
 
+import logging
 import threading
 import time
 from collections.abc import Iterator
@@ -27,17 +28,15 @@ class CountingEffect(TemporalEffect):
         self._seconds_between_loops = seconds_between_loops
         self.loop_times: list[float] = []
         self.looped = threading.Semaphore(0)
-
-    @override
-    def on_activate(self, pixel_count: int) -> None:
-        # Effect.activate calls the base's on_activate and then the effect's
-        # own: without one here, the base's would run twice.
-        pass
+        # Raised by each step, when set.
+        self.failure: Exception | None = None
 
     @override
     def effect_loop(self) -> float:
         self.loop_times.append(time.perf_counter())
         self.looped.release()
+        if self.failure is not None:
+            raise self.failure
         # The effect's own unit: 1 is a tenth of a second at speed 1.
         return self._seconds_between_loops * 10
 
@@ -47,20 +46,9 @@ def virtual() -> MagicMock:
     return MagicMock(spec=Virtual, effective_pixel_count=8)
 
 
-def effect_threads() -> list[threading.Thread]:
-    return [t for t in threading.enumerate() if t.name == "Effect: Counting"]
-
-
-@pytest.fixture(autouse=True)
-def no_thread_left() -> Iterator[None]:
-    yield
-    assert effect_threads() == []
-
-
 @contextmanager
 def running(effect: CountingEffect, virtual: MagicMock) -> Iterator[None]:
-    """Stops the effect's thread when a check fails too: it would keep pytest
-    from exiting."""
+    """Stops the effect when a check fails too: its steps would go on."""
     effect.activate(virtual)
     try:
         yield
@@ -75,19 +63,86 @@ def test_a_stop_does_not_wait_for_the_next_loop(virtual: MagicMock) -> None:
         asked_at = time.perf_counter()
 
     assert time.perf_counter() - asked_at < 1
-    assert effect_threads() == []
 
 
-def test_an_effect_started_again_draws_on_one_thread(virtual: MagicMock) -> None:
+def test_an_effect_that_is_stopped_steps_no_more(virtual: MagicMock) -> None:
     effect = CountingEffect(seconds_between_loops=0.01)
     with running(effect, virtual):
-        pass
+        assert effect.looped.acquire(timeout=5)
+    loops = len(effect.loop_times)
+
+    time.sleep(0.05)
+
+    assert len(effect.loop_times) == loops
+
+
+def test_an_effect_started_again_steps_at_its_own_speed(virtual: MagicMock) -> None:
+    effect = CountingEffect(seconds_between_loops=0.05)
+    with running(effect, virtual):
+        assert effect.looped.acquire(timeout=5)
     loops_before = len(effect.loop_times)
+    while effect.looped.acquire(blocking=False):
+        pass
 
     with running(effect, virtual):
-        assert len(effect_threads()) == 1
-        for _ in range(loops_before + 2):
+        for _ in range(4):
             assert effect.looped.acquire(timeout=5)
+
+    # Stepped once each time, not once for each time it was started.
+    first, *_, last = effect.loop_times[loops_before : loops_before + 4]
+    assert last - first >= 3 * 0.05 * 0.9
+
+
+def test_a_step_that_raises_is_logged_and_the_effect_goes_on(
+    virtual: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    effect = CountingEffect(seconds_between_loops=0.01)
+    effect.failure = RuntimeError("an effect's bug")
+    with (
+        caplog.at_level(logging.ERROR, logger="ledfx.effects.temporal"),
+        running(effect, virtual),
+    ):
+        for _ in range(3):
+            assert effect.looped.acquire(timeout=5)
+
+    assert caplog.text.count("a step failed") == 1
+
+
+def test_a_step_that_outlives_a_stop_leaves_its_pixels_behind(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The effect was started again meanwhile, on a light of another size."""
+    monkeypatch.setattr("ledfx.effects.temporal.STEP_STOP_SECONDS", 0.05)
+    effect = CountingEffect(seconds_between_loops=0.01)
+    began, let_go = threading.Event(), threading.Event()
+
+    def draws_what_it_read_before() -> None:
+        pixels = effect.pixels
+        if not began.is_set():
+            began.set()
+            let_go.wait(5)
+        effect.pixels = pixels
+        effect.looped.release()
+
+    monkeypatch.setattr(effect, "effect_loop", draws_what_it_read_before)
+    before, after = (MagicMock(spec=Virtual, effective_pixel_count=n) for n in (8, 5))
+    effect.activate(before)
+    assert began.wait(5)
+    effect._deactivate()
+
+    with running(effect, after):
+        let_go.set()
+        for _ in range(3):
+            assert effect.looped.acquire(timeout=5)
+        assert effect.pixels is not None
+        assert effect.pixels.shape == (5, 3)
+
+
+def test_a_faster_effect_steps_more_often(virtual: MagicMock) -> None:
+    effect = CountingEffect(seconds_between_loops=1.0)
+    assert effect.step() == pytest.approx(1.0, abs=0.09)
+    effect.update_config({"speed": 4.0})
+    assert effect.step() == pytest.approx(0.25, abs=0.09)
 
 
 @pytest.mark.parametrize("seconds_between_loops", [0.01, 0.1])
