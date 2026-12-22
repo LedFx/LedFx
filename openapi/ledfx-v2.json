@@ -31837,7 +31837,7 @@
       },
       "RefreshPicture": {
         "additionalProperties": false,
-        "description": "POST /image-cache/refresh: the picture to download again.",
+        "description": "POST /image-cache/refresh: the picture to download.",
         "properties": {
           "url": {
             "maxLength": 2048,
@@ -41786,7 +41786,7 @@
     },
     "/api/v2/image-cache": {
       "delete": {
-        "description": "204 whether or not it was cached. LedFx downloads a picture again when\nsomething needs it.",
+        "description": "204 whether or not it was cached. LedFx downloads a picture again when an\neffect shows it.",
         "operationId": "clear_image_cache",
         "parameters": [
           {
@@ -41931,7 +41931,7 @@
     },
     "/api/v2/image-cache/refresh": {
       "post": {
-        "description": "Its thumbnails are made again when they are asked for. 503 when the download\nfails; the picture that LedFx had stays then.",
+        "description": "LedFx keeps it, and makes its thumbnails when they are asked for. 503 when the\ndownload fails or takes longer than 10 seconds; a picture that LedFx had stays\nthen.",
         "operationId": "refresh_cached_image",
         "requestBody": {
           "content": {
@@ -42035,7 +42035,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Download a picture again, because it has changed on the web.",
+        "summary": "Download a picture from the web, for the first time or because it changed.",
         "tags": [
           "images"
         ]
@@ -42043,7 +42043,7 @@
     },
     "/api/v2/images/content": {
       "get": {
-        "description": "503 when it is on the web and isn't there within 10 seconds.",
+        "description": "Looking at a picture downloads nothing, here and in the other GET /images/\u2026\nroutes: one from the web is a 404 until an effect has shown it, or POST\n/image-cache/refresh has fetched it.",
         "operationId": "get_image",
         "parameters": [
           {

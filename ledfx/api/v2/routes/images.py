@@ -111,7 +111,9 @@ async def get_asset_usage(path: AssetPath, ledfx: LedFxDep) -> Usage:
 async def get_image(src: PictureSrc, ledfx: LedFxDep) -> web.Response:
     """Get a picture as it is stored.
 
-    503 when it is on the web and isn't there within 10 seconds.
+    Looking at a picture downloads nothing, here and in the other GET /images/…
+    routes: one from the web is a 404 until an effect has shown it, or POST
+    /image-cache/refresh has fetched it.
     """
     return _response(await images.picture(ledfx, src))
 
@@ -177,8 +179,8 @@ async def get_image_cache() -> ImageCacheState:
 async def clear_image_cache(url: PictureUrl | None = None) -> None:
     """Empty the cache, or with url drop that picture and its thumbnails.
 
-    204 whether or not it was cached. LedFx downloads a picture again when
-    something needs it.
+    204 whether or not it was cached. LedFx downloads a picture again when an
+    effect shows it.
     """
     cache = images.image_cache()
     if url is None:
@@ -189,12 +191,13 @@ async def clear_image_cache(url: PictureUrl | None = None) -> None:
 
 @router.post("/image-cache/refresh", errors=[NotReady])
 async def refresh_cached_image(body: RefreshPicture) -> CachedPicture:
-    """Download a picture again, because it has changed on the web.
+    """Download a picture from the web, for the first time or because it changed.
 
-    Its thumbnails are made again when they are asked for. 503 when the download
-    fails; the picture that LedFx had stays then.
+    LedFx keeps it, and makes its thumbnails when they are asked for. 503 when the
+    download fails or takes longer than 10 seconds; a picture that LedFx had stays
+    then.
     """
-    return CachedPicture.of(await images.download_again(body.url))
+    return CachedPicture.of(await images.download(body.url))
 
 
 def _response(picture: images.PictureFile) -> web.Response:

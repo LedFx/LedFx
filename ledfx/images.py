@@ -28,7 +28,6 @@ from ledfx.utilities.gradient_extraction import (
     extract_gradient_metadata,
 )
 from ledfx.utilities.security_utils import (
-    DOWNLOAD_TIMEOUT,
     error_for_log,
     url_for_log,
     validate_pil_image,
@@ -45,7 +44,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-# How long a client waits for a picture, its download included
+# How long a client waits for a picture, or for its download
 TIME_LIMIT_S = 10
 
 # How large a thumbnail can be, in pixels
@@ -59,17 +58,26 @@ def is_url(src: str) -> bool:
     return src.startswith(("http://", "https://"))
 
 
-def find_picture(
-    config_dir: str, src: str, *, download_timeout: float = DOWNLOAD_TIMEOUT
-) -> str:
+def find_picture(config_dir: str, src: str) -> str:
     """The file of a picture: the user's ("icons/led.png"), a built-in one
-    ("builtin://skull.gif"), or one from the web, which is downloaded unless it is
-    cached. Raises as assets.find_asset() and image_from_url() do."""
+    ("builtin://skull.gif"), or LedFx's copy of one from the web. Raises as
+    assets.find_asset() does, and NotFound without a copy: looking at a picture
+    downloads nothing."""
     if not is_url(src):
         return assets.find_asset(config_dir, src)
+    path = image_cache().get(src)
+    if path is None:
+        raise NotFound("A copy of", url_for_log(src))
+    return path
 
+
+def find_or_download_picture(config_dir: str, src: str) -> str:
+    """find_picture() for v1, which downloads a picture from the web that LedFx
+    has no copy of. Raises as image_from_url() does, too."""
+    if not is_url(src):
+        return assets.find_asset(config_dir, src)
     cache = image_cache()
-    image_from_url(src, timeout=download_timeout).close()
+    image_from_url(src).close()
     path = cache.get(src)
     if path is None:
         raise NotReady(f"LedFx could not store {url_for_log(src)}")
@@ -235,11 +243,12 @@ async def gradients(ledfx: "LedFxCore", src: str) -> PictureGradients:
     return found
 
 
-async def download_again(url: str) -> CachedImage:
-    """Replace the cached picture of a URL, and drop the thumbnails made from
-    it. If the download fails they all stay."""
+async def download(url: str) -> CachedImage:
+    """Download the picture of a URL into the cache, in place of the one that is
+    there, and drop the thumbnails made from that. If the download fails they all
+    stay."""
     async with _time_limit(url):
-        return await asyncio.to_thread(_download_again, url)
+        return await asyncio.to_thread(_download, url)
 
 
 async def asset_usage(ledfx: "LedFxCore", path: str) -> UsedBy:
@@ -301,9 +310,7 @@ def image_cache() -> ImageCache:
 
 
 async def _find(ledfx: "LedFxCore", src: str) -> str:
-    path = await asyncio.to_thread(
-        find_picture, ledfx.config_dir, src, download_timeout=TIME_LIMIT_S
-    )
+    path = await asyncio.to_thread(find_picture, ledfx.config_dir, src)
     _check_is_picture(path)
     return path
 
@@ -345,7 +352,7 @@ def _gradients(config_dir: str, src: str, path: str) -> PictureGradients:
     return extract_gradient_metadata(assets.read_picture(path))
 
 
-def _download_again(url: str) -> CachedImage:
+def _download(url: str) -> CachedImage:
     cache = image_cache()
     download_into_cache(url, timeout=TIME_LIMIT_S).close()
     # Under this lock, make_and_cache_thumbnail() stores no more thumbnails of

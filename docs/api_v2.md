@@ -216,14 +216,17 @@ Pictures:
 | `GET /images/gradients?src=` | Gradients made of the picture's colours |
 | `GET /image-cache` | What LedFx keeps of pictures from the web, and of thumbnails |
 | `DELETE /image-cache` | Empty the cache, or with `?url=` drop one picture and its thumbnails |
-| `POST /image-cache/refresh` | Download a picture again (`{"url": "https://…"}`) |
+| `POST /image-cache/refresh` | Download a picture, for the first time or again (`{"url": "https://…"}`) |
 
 A `src` is a path in the user's assets (`icons/led.png`), a built-in picture
 (`builtin://skull.gif`) or an http(s) URL. Listed pictures have one, and the
 effect settings for pictures take the same. The cover of the track that plays is
-not in the list: `GET /now-playing` has its `src`. LedFx downloads a URL once and
-keeps the picture. It answers 503 when that, or making what was asked for, takes
-longer than 10 seconds.
+not in the list: `GET /now-playing` has its `src`.
+
+Looking at a picture downloads nothing. LedFx fetches a URL when an effect shows it,
+or when you ask with `POST /image-cache/refresh`, and keeps the picture. Until then
+`GET /images/…` answers 404 for it. LedFx answers 503 when a download, or making
+what was asked for, takes longer than 10 seconds.
 
 Discovery and jobs:
 

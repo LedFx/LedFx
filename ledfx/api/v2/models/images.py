@@ -52,7 +52,7 @@ PictureSrc = Annotated[
         min_length=1,
         max_length=_MAX_SRC_LENGTH,
         description="A picture: `icons/led.png` in the user's assets,"
-        " `builtin://skull.gif`, or an http(s) URL, which is downloaded once.",
+        " `builtin://skull.gif`, or the http(s) URL of one that LedFx has a copy of.",
     ),
     BeforeValidator(_with_plain_scheme),
     AfterValidator(_no_folder_above),
@@ -220,7 +220,7 @@ class ImageCacheState(BaseModel):
 
 
 class RefreshPicture(BaseModel):
-    """POST /image-cache/refresh: the picture to download again."""
+    """POST /image-cache/refresh: the picture to download."""
 
     model_config = _CLOSED
 
