@@ -1,5 +1,5 @@
 import { DESK, expect, PANEL, SHELF, test } from './fixtures/ledfx';
-import { addScene, removeScene } from './fixtures/scenes';
+import { addScene, removeScene, startScene } from './fixtures/scenes';
 
 test('save the lights as a scene, get them back, change it, remove it', async ({
 	page,
@@ -20,8 +20,20 @@ test('save the lights as a scene, get them back, change it, remove it', async ({
 	await expect(dialog.getByRole('checkbox', { name: 'Shelf strip' })).toBeChecked();
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('Evening');
 	await dialog.getByRole('checkbox', { name: 'Whole room' }).click();
+	// The scene is there before the dialog has faded, and its name is no other's.
+	const said = await dialog.getByRole('status').evaluateHandle((status) => {
+		const texts: string[] = [];
+		const listen = () => texts.push(status.textContent!.trim());
+		new MutationObserver(listen).observe(status, {
+			childList: true,
+			characterData: true,
+			subtree: true
+		});
+		return texts;
+	});
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(dialog).toBeHidden();
+	expect((await said.jsonValue()).filter(Boolean)).toEqual([]);
 
 	await page.getByRole('link', { name: 'Scenes' }).click();
 	const evening = page.getByRole('button', { name: 'Evening', exact: true });
@@ -109,6 +121,40 @@ test('says which lights a scene missed, and what goes when it is removed', async
 	await removeScene(request, id);
 	await removeScene(request, other);
 	await expect(page.getByRole('heading', { name: 'No scenes yet' })).toBeVisible();
+});
+
+test('scenes are read again when one is on no more, not at each change of a light', async ({
+	page,
+	request
+}) => {
+	const effect = `/api/v2/virtuals/${SHELF}/effect`;
+	const id = await addScene(request, 'Calm', SHELF, 'rainbow');
+	await startScene(request, id);
+	await page.goto('/#/scenes');
+	const calm = page.getByRole('button', { name: 'Calm', exact: true });
+	await expect(calm).toHaveAttribute('aria-pressed', 'true');
+
+	const reads = { scenes: 0, virtuals: 0 };
+	page.on('request', (asked) => {
+		const { pathname } = new URL(asked.url());
+		if (pathname === '/api/v2/scenes') reads.scenes++;
+		if (pathname === '/api/v2/virtuals') reads.virtuals++;
+	});
+	// Another light than the scene's.
+	for (const brightness of [0.5, 0.6, 0.7]) {
+		const data = { type: 'rainbow', config: { brightness } };
+		const before = reads.virtuals;
+		await request.put(`/api/v2/virtuals/${DESK}/effect`, { data });
+		await expect.poll(() => reads.virtuals).toBeGreaterThan(before);
+	}
+	await page.waitForTimeout(500); // LedFx tells of a scene up to a quarter of a second later
+	expect(reads.scenes).toBe(0);
+
+	await request.put(effect, { data: { type: 'single_color' } });
+	await expect(calm).toHaveAttribute('aria-pressed', 'false');
+	await removeScene(request, id);
+	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
+	await request.put(effect, { data: { type: 'rainbow' } });
 });
 
 test('the picture of a scene has a stripe for a light that goes dark', async ({

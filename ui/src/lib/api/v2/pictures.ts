@@ -18,6 +18,9 @@ export function nameOfPicture(path: string): string {
 	return file.replace(/\.\w{2,4}$/, '').replace(/[_-]+/g, ' ');
 }
 
+/** A setting can hold the address of one instead: LedFx takes them, this page gives none. */
+export const isFromWeb = (path: string) => /^https?:\/\//i.test(path);
+
 export async function getPictures(): Promise<Picture[]> {
 	const assets = await answer(v2.GET('/api/v2/assets'));
 	return assets.map(({ src, source, animated, modified_at }) => ({

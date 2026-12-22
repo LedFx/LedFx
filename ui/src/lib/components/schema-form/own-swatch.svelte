@@ -85,10 +85,11 @@
 {/if}
 
 {#if asked}
+	{@const { id } = asked}
 	<SwatchRemove
 		bind:open={removing}
 		{kind}
 		swatch={asked}
-		release={value === asked.id ? () => onchange(css) : undefined}
+		hold={value === id ? (isHeld) => onchange(isHeld ? id : css) : undefined}
 	/>
 {/if}

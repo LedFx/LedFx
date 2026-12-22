@@ -8,7 +8,6 @@
 	import { nameOfPicture, namesakeOf } from '$lib/api/v2/pictures';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
-	import { Input } from '$lib/components/ui/input';
 	import { Submission } from '$lib/state/submission.svelte';
 	import { byName } from '$lib/text';
 	import ConfirmDialog from '../confirm-dialog.svelte';
@@ -23,7 +22,6 @@
 	}
 	let { open = $bindable(), path, onchange }: Props = $props();
 	const ledfx = useLedFx();
-	const uid = $props.id();
 
 	let pictures = $state.raw<Picture[]>([]);
 	const submission = new Submission();
@@ -45,7 +43,6 @@
 			{ title: m.picture_dialog_ledfx(), items: pictures.filter(({ isMine }) => !isMine) }
 		].filter(({ items }) => items.length > 0)
 	);
-	const isWeb = (text: string) => /^https?:\/\//.test(text);
 
 	let picker = $state<HTMLInputElement>();
 	/** One whose name is taken: it waits for what to do with it. */
@@ -131,22 +128,6 @@
 					</div>
 				</section>
 			{/each}
-		</div>
-		<div class="grid gap-1.5 border-t pt-4">
-			<label for="{uid}-address" class="text-sm">{m.picture_dialog_address()}</label>
-			<Input
-				id="{uid}-address"
-				type="url"
-				placeholder={m.picture_dialog_address_start()}
-				autocomplete="off"
-				value={isWeb(path) ? path : ''}
-				oninput={(event) => event.stopPropagation()}
-				onchange={({ currentTarget }) => {
-					const address = currentTarget.value.trim();
-					if (isWeb(address)) onchange(address);
-				}}
-			/>
-			<p class="text-sm text-muted-foreground">{m.picture_dialog_copy()}</p>
 		</div>
 	</Dialog.Content>
 </Dialog.Root>

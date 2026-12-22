@@ -103,6 +103,31 @@ test('a light follows a saved colour when another light changes it', async ({ pa
 	expect((await request.delete(effectOf(DESK))).ok()).toBe(true);
 });
 
+test('a setting keeps its saved colour when another of the light has it too', async ({
+	page,
+	request
+}) => {
+	const effect = `/api/v2/virtuals/${SHELF}/effect`;
+	const data = { name: 'Dusk', value: '#4b0082' };
+	const dusk = await (await request.post('/api/v2/colors', { data })).json();
+	const config = { color_lows: dusk.id, color_mids: dusk.id };
+	expect((await request.put(effect, { data: { type: 'energy', config } })).ok()).toBe(true);
+	await page.goto(`/#/lights/${SHELF}`);
+	await page.getByRole('button', { name: 'Color lows', exact: true }).click();
+	await page.getByRole('button', { name: 'Remove “Dusk”' }).click();
+	const asks = page.getByRole('dialog', { name: 'Remove Dusk?' });
+	await asks.getByRole('button', { name: 'Remove', exact: true }).click();
+	// LedFx names the light only, so just its refusal tells.
+	await expect(asks.getByRole('alert')).toBeVisible();
+	await expect
+		.poll(async () => (await read(request, effect)).config)
+		.toMatchObject({ color_lows: dusk.id, color_mids: dusk.id });
+	await asks.getByRole('button', { name: 'Cancel' }).click();
+
+	await request.put(effect, { data: { type: 'rainbow' } });
+	expect((await request.delete(`/api/v2/colors/${dusk.id}`)).ok()).toBe(true);
+});
+
 test('your own colours have a page, where a light that has one follows it', async ({
 	page,
 	request
