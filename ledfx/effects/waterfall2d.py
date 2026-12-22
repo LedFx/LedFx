@@ -214,7 +214,9 @@ class Waterfall(Twod, GradientEffect):
         ticks, self.drop_remainder = divmod(total_time, self.drop_tick)
 
         # _LOGGER.info("Waterfall dropping %s ticks", ticks)
-        for _ in range(int(ticks)):
+        # After as many as it has rows, the history is all one row: more ticks,
+        # as after a pause, change nothing.
+        for _ in range(min(int(ticks), self.r_height)):
             if self.center:
                 self.scroll_center_history_one_row()
             else:
