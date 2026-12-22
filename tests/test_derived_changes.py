@@ -5,11 +5,23 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.configuration.models import Scene, Segment
 from ledfx.derived_changes import LOOK_EVERY_S, DerivedChanges
 from ledfx.effect_builder.description import read_description
-from ledfx.events import Event, Events, Resource, ResourceChangedEvent
+from ledfx.events import (
+    DeviceGeometryChangedEvent,
+    EffectClearedEvent,
+    EffectSetEvent,
+    EffectUpdatedEvent,
+    Event,
+    Events,
+    Resource,
+    ResourceChangedEvent,
+    VirtualConfigUpdateEvent,
+    VirtualPauseEvent,
+    VirtualRemovedEvent,
+)
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_loop import FakeLoop
 from tests.test_utilities.virtuals_core import cfg, running_core
@@ -147,13 +159,11 @@ def test_a_watch_that_fails_leaves_nothing_behind(
 ) -> None:
     listeners = dict(lights.core.events._listeners)
     with monkeypatch.context() as broken:
-        broken.setattr(
-            lights.core.presets, "presets_of", MagicMock(side_effect=OSError)
-        )
+        broken.setattr(lights.core.presets, "drawn", MagicMock(side_effect=OSError))
         with pytest.raises(OSError):
             lights.changes.watch(DERIVED)
     assert lights.core.events._listeners == listeners
-    lights.changes.look()
+    lights.changes.look_at(Resource.SCENE)
     assert lights.said() == []
     lights.speed(2.0)
     lights.changes.watch(DERIVED)()  # one that comes and goes
@@ -173,7 +183,7 @@ def test_a_change_back_from_what_a_client_read_is_said(lights: Lights) -> None:
     """It read active: true between two looks."""
     lights.changes.watch([Resource.SCENE])
     lights.speed(2.0)
-    lights.changes.look()  # as the route does
+    lights.changes.look_at(Resource.SCENE)  # as the route does
     assert lights.said() == [("scene", "calm")]
     lights.speed(3.0)
     assert lights.said(after=LOOK_EVERY_S) == [("scene", "calm")]
@@ -210,13 +220,56 @@ def test_what_is_new_is_said_by_whoever_made_it(lights: Lights) -> None:
     assert lights.said(after=LOOK_EVERY_S) == [("scene", "new")]
 
 
-def test_a_change_of_a_saved_effect_is_looked_into(lights: Lights) -> None:
+@pytest.mark.parametrize(
+    "cause",
+    [
+        DeviceGeometryChangedEvent(DeviceIdStr("strip")),
+        EffectClearedEvent(BIRD),
+        EffectSetEvent("Rainbow", "rainbow", BIRD, "rainbow", True, False),
+        EffectUpdatedEvent("rainbow", BIRD),
+        VirtualConfigUpdateEvent(BIRD, {}),
+        VirtualPauseEvent(BIRD, True),
+        VirtualRemovedEvent(BIRD),
+        ResourceChangedEvent(Resource.COLOR, "usr_red0000000"),
+        ResourceChangedEvent(Resource.EFFECT_DEFINITION, "usr_waves00000"),
+        ResourceChangedEvent(Resource.GRADIENT, "usr_dusk000000"),
+        ResourceChangedEvent(Resource.PRESET, "rainbow"),
+        ResourceChangedEvent(Resource.SCENE, "calm"),
+        ResourceChangedEvent(Resource.VIRTUAL, BIRD),
+    ],
+    ids=lambda cause: getattr(cause, "resource", cause.event_type),
+)
+def test_what_can_move_one_of_them_is_looked_into(lights: Lights, cause: Event) -> None:
     lights.changes.watch(DERIVED)
-    lights.core.events.fire_event(
-        ResourceChangedEvent(Resource.EFFECT_DEFINITION, "usr_waves00000")
-    )
+    lights.core.events.fire_event(cause)
     lights.loop.run_ready()
     assert lights.loop.armed_timers
+
+
+def test_two_lights_that_swap_a_preset(lights: Lights) -> None:
+    """Each of them has a list of presets that changes."""
+    matrix = VirtualIdStr("matrix")
+    lights.core.presets.create("rainbow", "Fast", {"speed": 9.0})
+    lights.core.virtuals.set_effect(matrix, "rainbow", cfg({"speed": 9.0}))
+    lights.changes.watch([Resource.PRESET])
+    lights.said()
+    lights.speed(9.0)
+    lights.core.virtuals.patch_effect(matrix, cfg({"speed": 1.0}))
+    assert lights.said(after=LOOK_EVERY_S) == [("preset", "rainbow")]
+
+
+def test_a_read_looks_only_at_what_it_shows(
+    lights: Lights, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lights.changes.watch(DERIVED)
+    lights.said()
+    compared = MagicMock(wraps=lights.core.scenes.active_ids)
+    monkeypatch.setattr(lights.core.scenes, "active_ids", compared)
+    lights.speed(2.0)
+    lights.changes.look_at(Resource.DEVICE)
+    compared.assert_not_called()
+    # The scene's own notice still comes.
+    assert ("scene", "calm") in lights.said(after=LOOK_EVERY_S)
 
 
 def test_what_moves_none_of_them_is_not_looked_into(lights: Lights) -> None:
@@ -226,7 +279,7 @@ def test_what_moves_none_of_them_is_not_looked_into(lights: Lights) -> None:
     assert lights.loop.armed_timers == []
 
 
-def test_a_look_compares_the_light_that_changed_first(
+def test_a_look_compares_first_what_differed_the_last_time(
     lights: Lights, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """With many lights and scenes that is most of the work saved."""
@@ -238,12 +291,15 @@ def test_a_look_compares_the_light_that_changed_first(
         VirtualIdStr("matrix"), "rainbow", cfg({"speed": 1.0})
     )
     lights.changes.watch([Resource.SCENE])
-    lights.said()
-    compared = MagicMock(wraps=lights.core.scenes._activate_settings)
-    monkeypatch.setattr(lights.core.scenes, "_activate_settings", compared)
     lights.speed(3.0)
     assert lights.said(after=LOOK_EVERY_S) == [("scene", "both")]
+    compared = MagicMock(wraps=lights.core.scenes.started_effect)
+    monkeypatch.setattr(lights.core.scenes, "started_effect", compared)
+    lights.speed(4.0)
+    assert lights.said(after=LOOK_EVERY_S) == []
     assert compared.call_count == 2  # dj bird's entry in each of the two scenes
+    lights.speed(1.0)
+    assert lights.said(after=LOOK_EVERY_S) == [("scene", "both")]
 
 
 def test_other_resources_are_not_watched(lights: Lights) -> None:

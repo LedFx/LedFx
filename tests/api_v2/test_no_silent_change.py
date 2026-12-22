@@ -669,19 +669,19 @@ async def test_a_change_is_said(v2_client: Client, operation: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "path",
+    ("path", "resource"),
     [
-        "/scenes",
-        "/scenes/scn_party00000",
-        "/devices",
-        f"/devices/{IDS.strip}",
-        f"/virtuals/{IDS.bird}/presets",
+        ("/scenes", Resource.SCENE),
+        ("/scenes/scn_party00000", Resource.SCENE),
+        ("/devices", Resource.DEVICE),
+        (f"/devices/{IDS.strip}", Resource.DEVICE),
+        (f"/virtuals/{IDS.bird}/presets", Resource.PRESET),
     ],
 )
 async def test_a_change_after_a_read_is_one_from_what_it_showed(
-    v2_client: Client, path: str
+    v2_client: Client, path: str, resource: Resource
 ) -> None:
     core = core_of(v2_client)
-    with patch.object(core.derived_changes, "look") as look:
+    with patch.object(core.derived_changes, "look_at") as look_at:
         assert (await v2_client.get(f"/api/v2{path}")).ok
-    look.assert_called_once_with()
+    look_at.assert_called_once_with(resource)

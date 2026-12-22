@@ -3,7 +3,7 @@ import logging
 import unicodedata
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, cached_property
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
@@ -11,7 +11,6 @@ from pydantic import ValidationError
 from ledfx.configuration.fields import EnumSource, LiveIds, SceneIdStr, VirtualIdStr
 from ledfx.configuration.models import Scene, SceneVirtual, replace_model
 from ledfx.configuration.presets import (
-    configs_match,
     filter_config_for_comparison,
     resolve_preset,
 )
@@ -37,7 +36,9 @@ from ledfx.names import (
 from ledfx.utils import generate_default_config
 
 if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
     from ledfx.effect_builder.saved_type import EffectChange
+    from ledfx.preset_manager import DrawnPresets
     from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
@@ -131,6 +132,47 @@ class SceneRemoval:
     takes_startup_playlist: bool
 
 
+@dataclass(frozen=True, eq=False)
+class StartedEffect:
+    """The effect that an entry of a scene starts. SceneManager.started_effect
+    answers the same object until something it follows from changes: what
+    somebody works out with it holds that long."""
+
+    # What it follows from: the entry's own, and its effect type's presets.
+    stored: tuple[str | None, dict[str, object] | None]
+    presets: "DrawnPresets"
+
+    settings: Mapping[str, object]
+    # Every setting that counts, as it is drawn, for a comparison.
+    drawn: dict[str, object]
+
+    @cached_property
+    def matching_preset_id(self) -> str | None:
+        """The first preset with these settings."""
+        shown = self.presets.shown_by(self.drawn)
+        return shown[0].id if shown else None
+
+
+class _Now:
+    """What scenes are compared with, each worked out once and only when it is
+    needed. For one moment: the loop must not run on meanwhile."""
+
+    def __init__(self, ledfx: "LedFxCore") -> None:
+        self.presets_of = cache(ledfx.presets.drawn)
+        # It looks at the pixels of every virtual.
+        self.paused_by = cache(ledfx.virtuals.paused_by)
+        self._settings_on: dict[str, dict[str, object]] = {}
+
+    def settings_on(self, virtual: "Virtual") -> dict[str, object]:
+        """Those of the effect that runs, for a comparison."""
+        settings = self._settings_on.get(virtual.id)
+        if settings is None:
+            config = getattr(virtual.active_effect, "config", None)
+            settings = filter_config_for_comparison(config)
+            self._settings_on[virtual.id] = settings
+        return settings
+
+
 class SceneManager:
     """Manages the stored scenes."""
 
@@ -142,6 +184,10 @@ class SceneManager:
         self._pending: dict[str, asyncio.TimerHandle] = {}
         # See last_activated.
         self._last_activated_id: str | None = None
+        # What started_effect answered last, by scene and virtual.
+        self._started: dict[str, dict[str, StartedEffect]] = {}
+        # The virtual in which a scene that isn't active differed the last time.
+        self._differs_in: dict[str, VirtualIdStr] = {}
 
     @property
     def _scenes(self) -> dict[str, Scene]:
@@ -455,6 +501,42 @@ class SceneManager:
             return None
         return self._ledfx.effects.fitting(entry.type, settings)
 
+    def started_effect(
+        self,
+        scene_id: str,
+        virtual_id: VirtualIdStr,
+        presets_of: "Callable[[str], DrawnPresets] | None" = None,
+    ) -> StartedEffect | None:
+        """What activating the scene starts on the virtual, or None when that is
+        nothing or an effect whose type is gone. Remembered until it changes.
+        presets_of is PresetManager.drawn, for a caller that asks for many
+        entries at once and remembers its answers for that long."""
+        entry = self._scenes[scene_id].virtuals[virtual_id]
+        if entry.type is None or scene_action(entry) != "activate":
+            return None
+        if not self._ledfx.effects.knows(entry.type):
+            return None
+        presets = (presets_of or self._ledfx.presets.drawn)(entry.type)
+        started = self._started.setdefault(scene_id, {})
+        known = started.get(virtual_id)
+        if (
+            known is not None
+            and known.presets is presets
+            and known.stored == (entry.preset, entry.config)
+        ):
+            return known
+        settings = self.settings_started_by(entry)
+        if settings is None:
+            return None
+        drawn = self._ledfx.presets.every_setting(entry.type, settings)
+        now = started[virtual_id] = StartedEffect(
+            stored=(entry.preset, None if entry.config is None else dict(entry.config)),
+            presets=presets,
+            settings=settings,
+            drawn=filter_config_for_comparison(drawn),
+        )
+        return now
+
     def _activate_settings(
         self,
         effect_type: str,
@@ -622,17 +704,13 @@ class SceneManager:
             if changed:
                 self._tell_changed(scene_id)
 
-    def active_ids(self, compare_first: Collection[str] = ()) -> set[str]:
-        """The ids of the scenes that are active (is_active). Which virtuals
-        pause each other is worked out once for all scenes. compare_first names
-        the virtuals that changed lately, by id: most scenes that aren't active
-        differ in those, and the others needn't be compared then."""
-        paused_by = cache(self._ledfx.virtuals.paused_by)
-        return {
-            scene_id
-            for scene_id in self._scenes
-            if self._matches(scene_id, paused_by, compare_first)
-        }
+    def active_ids(self) -> set[str]:
+        """The ids of the scenes that are active (is_active)."""
+        for remembered in (self._started, self._differs_in):
+            for gone in remembered.keys() - self._scenes.keys():
+                del remembered[gone]
+        now = _Now(self._ledfx)
+        return {scene_id for scene_id in self._scenes if self._matches(scene_id, now)}
 
     def is_active(self, scene_id: str) -> bool:
         """Return True when the current virtual state matches the scene definition.
@@ -647,100 +725,59 @@ class SceneManager:
         A virtual that no longer exists is not compared. A scene with no
         virtual left has nothing to match, so it is not active.
         """
-        return self._matches(scene_id, self._ledfx.virtuals.paused_by)
+        return self._matches(scene_id, _Now(self._ledfx))
 
-    def _matches(
-        self,
-        scene_id: str,
-        paused_by: Callable[[], Mapping[str, Collection[str]]],
-        compare_first: Collection[str] = (),
-    ) -> bool:
-        """is_active, with VirtualManager.paused_by. It is called only when the
-        effects match, as it looks at the pixels of every virtual."""
+    def _matches(self, scene_id: str, now: _Now) -> bool:
+        """is_active, at the moment now."""
         scene = self.get(scene_id)
         if not scene:
             return False
 
-        present = [
-            (virtual, virtual_config)
-            for virtual_id, virtual_config in scene.virtuals.items()
-            if (virtual := self._ledfx.virtuals.get(virtual_id)) is not None
-        ]
-        if not present:
-            return False
-
-        in_turn = sorted(present, key=lambda entry: entry[0].id not in compare_first)
-        for virtual, virtual_config in in_turn:
-            current_effect = virtual.active_effect
-            action = scene_action(virtual_config)
-
-            # Process action
-            if action == "ignore":
-                # Virtual should remain unchanged - always matches
+        # A scene that is not active mostly differs in the same virtual as the
+        # last time: with that one first, the others needn't be compared.
+        last = self._differs_in.get(scene_id)
+        in_turn = [last] if last in scene.virtuals else []
+        in_turn += [virtual_id for virtual_id in scene.virtuals if virtual_id != last]
+        run: dict[str, Virtual] = {}
+        compared = False
+        for virtual_id in in_turn:
+            virtual = self._ledfx.virtuals.get(virtual_id)
+            if virtual is None:
                 continue
+            compared = True
+            if not self._shows_its_entry(scene_id, virtual, now):
+                self._differs_in[scene_id] = virtual_id
+                return False
+            if starts_an_effect(scene.virtuals[virtual_id]):
+                run[virtual_id] = virtual
+        if not compared:
+            return False
+        started = [
+            run[virtual_id] for virtual_id in scene.virtuals if virtual_id in run
+        ]
+        return not started or _on_as_started(started, now.paused_by())
 
-            elif action == "stop":
-                if shows_an_effect(virtual):
-                    return False
-
-            elif action == "forceblack":
-                # Virtual should have single_color effect with #000000
-                if current_effect is None:
-                    return False
-                if getattr(current_effect, "type", None) != "single_color":
-                    return False
-                current_config = getattr(current_effect, "config", None)
-                if (
-                    filter_config_for_comparison(current_config).get("color")
-                    != "#000000"
-                ):
-                    return False
-
-            elif action == "activate":
-                # Virtual should have matching effect type and config
-                expected_type = virtual_config.type
-                if not expected_type:
-                    # Invalid config, can't be active
-                    return False
-
-                if current_effect is None:
-                    return False
-
-                if getattr(current_effect, "type", None) != expected_type:
-                    return False
-
-                stored = self._activate_settings(
-                    expected_type, virtual_config, warn_if_preset_is_gone=False
-                )
-                if stored is None:
-                    # Invalid config, can't be active
-                    return False
-                expected_config = self._ledfx.effects.fitting(expected_type, stored)
-
-                current_config = getattr(current_effect, "config", None) or {}
-
-                # Normalize the expected config by filling in defaults for missing keys
-                # This ensures legacy scenes (with fewer keys) match current effects (with new keys)
-                # The current config doesn't need normalization as it's the running effect with all keys
-                default_config = generate_default_config(
-                    self._ledfx.effects, expected_type
-                )
-                # A saved colour or gradient is compared by its value.
-                normalized_expected = {
-                    **default_config,
-                    **self._ledfx.palette.plain_settings(
-                        expected_type, expected_config
-                    ),
-                }
-
-                if not configs_match(current_config, normalized_expected):
-                    return False
-
-            # Unknown actions are skipped during activation, so they don't affect active state
-            # (treat as "ignore")
-
-        started = [virtual for virtual, entry in present if starts_an_effect(entry)]
-        return not started or _on_as_started(started, paused_by())
+    def _shows_its_entry(self, scene_id: str, virtual: "Virtual", now: _Now) -> bool:
+        """Whether virtual shows what the scene has for it. An action that LedFx
+        doesn't know does nothing, as "ignore"."""
+        entry = self._scenes[scene_id].virtuals[virtual.id]
+        action = scene_action(entry)
+        if action == "stop":
+            return not shows_an_effect(virtual)
+        if action == "forceblack":
+            return (
+                getattr(virtual.active_effect, "type", None) == "single_color"
+                and now.settings_on(virtual).get("color") == "#000000"
+            )
+        if action != "activate":
+            return True
+        if not entry.type or getattr(virtual.active_effect, "type", None) != entry.type:
+            return False
+        # None for an entry that starts nothing. A setting that the entry leaves
+        # out counts as its default, and a saved colour or gradient is compared
+        # by its value.
+        started = self.started_effect(scene_id, virtual.id, now.presets_of)
+        return started is not None and started.drawn == now.settings_on(virtual)
 
     def using(self, palette_id: str) -> dict[str, str]:
         """The names, by id, of the scenes with an effect that uses a colour or

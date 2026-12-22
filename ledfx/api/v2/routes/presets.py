@@ -27,6 +27,7 @@ from ledfx.api.v2.models.virtuals import EffectHistoryItem, shown_effect
 from ledfx.configuration.models import Preset as StoredPreset
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.errors import Conflict, ensure_writable
+from ledfx.events import Resource
 from ledfx.virtuals import stale_stored
 
 if TYPE_CHECKING:
@@ -134,7 +135,7 @@ async def list_virtual_presets(
     Empty when it runs no effect. More than one is active when presets have
     the same settings, and none after a setting was changed.
     """
-    ledfx.derived_changes.look()  # they show active
+    ledfx.derived_changes.look_at(Resource.PRESET)  # they show active
     try:
         effect_type, running_config = ledfx.virtuals.running_effect(virtual_id)
     except Conflict:  # it runs none

@@ -101,7 +101,7 @@ READ_CALLS = frozenset(
         "device_entry",
         "serialise",
         "is_running",  # assert_loop_thread asks the loop
-        "look",  # DerivedChanges compares, and changes none of what it reads
+        "look_at",  # DerivedChanges compares, and changes none of what it reads
         "__iter__",
         "__contains__",
         "__len__",

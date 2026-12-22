@@ -1,8 +1,11 @@
 """The user's effect presets, and the one place that changes them."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple
+from weakref import ref
+
+from pydantic import BaseModel
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Preset
@@ -11,6 +14,7 @@ from ledfx.configuration.presets import (
     RESET_PRESET_ID,
     PresetCategory,
     configs_match,
+    filter_config_for_comparison,
     resolve_preset,
 )
 from ledfx.errors import Conflict, NotFound, ensure_writable
@@ -48,6 +52,35 @@ class ListedPreset:
     config: dict[str, object]
 
 
+class _MadeOf(NamedTuple):
+    """All that the presets of an effect type, as they are drawn, follow from,
+    besides the built-in ones: equal to an earlier one while none of it changed.
+    A setting's value is replaced and never changed in place, so a copy of the
+    settings will do."""
+
+    # A saved effect gets a new one with each change, and the old one is to go.
+    model: ref[type[BaseModel]]
+    users: dict[str, tuple[str, dict[str, object]]]  # name and settings, by id
+    palette: dict[str, str]
+
+
+@dataclass(frozen=True, eq=False)
+class DrawnPresets:
+    """The presets of an effect type as they are drawn. PresetManager.drawn
+    answers the same object until a preset, the type or a saved colour or
+    gradient changes: what somebody works out with it holds that long."""
+
+    effect_type: str
+    made_of: _MadeOf
+    # Each with its settings, for a comparison.
+    presets: Sequence[tuple[ListedPreset, dict[str, object]]]
+
+    def shown_by(self, drawn: Mapping[str, object]) -> list[ListedPreset]:
+        """Those that look as an effect with these settings, as drawn. drawn has
+        every setting that counts (filter_config_for_comparison)."""
+        return [preset for preset, settings in self.presets if settings == drawn]
+
+
 def _with_defaults(
     settings: Mapping[str, object], defaults: Mapping[str, object]
 ) -> dict[str, object]:
@@ -64,6 +97,7 @@ class PresetManager:
 
     def __init__(self, ledfx: "LedFxCore") -> None:
         self._ledfx = ledfx
+        self._drawn: dict[str, DrawnPresets] = {}
 
     @property
     def _user_presets(self) -> dict[str, dict[str, Preset]]:
@@ -136,6 +170,41 @@ class PresetManager:
                 return preset
         raise NotFound("Preset", preset_id)
 
+    def drawn(self, effect_type: str) -> DrawnPresets:
+        """presets_of(effect_type), as they are drawn. Raises as that does."""
+        self.ensure_effect_type(effect_type)
+        config = self._ledfx.config
+        made_of = _MadeOf(
+            ref(self._ledfx.effects.get_class(effect_type).config_model()),
+            {
+                preset_id: (preset.name, dict(preset.config))
+                for preset_id, preset in self._user_presets.get(effect_type, {}).items()
+            },
+            {
+                entry_id: entry.value
+                for entries in (config.user_colors, config.user_gradients)
+                for entry_id, entry in entries.items()
+            },
+        )
+        known = self._drawn.get(effect_type)
+        if known is not None and known.made_of == made_of:
+            return known
+        plain_settings = self._ledfx.palette.plain_settings
+        now = self._drawn[effect_type] = DrawnPresets(
+            effect_type,
+            made_of,
+            [
+                (
+                    preset,
+                    filter_config_for_comparison(
+                        plain_settings(effect_type, preset.config)
+                    ),
+                )
+                for preset in self.presets_of(effect_type)
+            ],
+        )
+        return now
+
     def is_shown_by(
         self, preset: ListedPreset, settings: Mapping[str, object] | PluginConfig
     ) -> bool:
@@ -168,11 +237,10 @@ class PresetManager:
         isn't registered: a stored scene can name one that is gone."""
         if not self._ledfx.effects.knows(effect_type):
             return None
-        every_setting = self.every_setting(effect_type, settings)
-        for preset in self.presets_of(effect_type):
-            if self.is_shown_by(preset, every_setting):
-                return preset
-        return None
+        shown = self.drawn(effect_type).shown_by(
+            filter_config_for_comparison(self.every_setting(effect_type, settings))
+        )
+        return shown[0] if shown else None
 
     def matching_running_effect(self, virtual_id: VirtualIdStr) -> ListedPreset | None:
         """The first preset with the settings of the effect the virtual runs, or
