@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import re
 import ssl
 from collections.abc import AsyncIterator, Iterator, Mapping
@@ -13,7 +14,7 @@ from typing import Literal
 
 import aiohttp
 import requests
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from requests.adapters import HTTPAdapter
 from typing_extensions import override
 
@@ -22,6 +23,8 @@ from ledfx.devices.addresses import Host, address_text, look_up
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.names import reported_name
 from ledfx.trouble import TroubleCode
+
+_LOGGER = logging.getLogger(__name__)
 
 # Seconds for one question, with its connection.
 TIMEOUT_S = 5.0
@@ -33,6 +36,8 @@ ANOTHER_BRIDGE = (
 _BRIDGE_ID = re.compile(r"[0-9a-f]{16}")
 # The answer that is read has some hundred bytes.
 _MOST_BYTES = 64 * 1024
+# Of its areas, with the place of each light in them.
+_MOST_BYTES_OF_AREAS = 4 * 1024 * 1024
 # The type of error that a bridge answers until somebody presses its button.
 _BUTTON_NOT_PRESSED = 101
 
@@ -52,6 +57,26 @@ class _PairingReply(BaseModel):
 
 
 _PAIRING_REPLIES = TypeAdapter(list[_PairingReply])
+
+
+class _AreaMetadata(BaseModel):
+    name: str
+
+
+class _AreaLocations(BaseModel):
+    service_locations: list[object]
+
+
+class _AreaReply(BaseModel):
+    id: str = Field(min_length=1)
+    metadata: _AreaMetadata
+    locations: _AreaLocations
+    channels: list[object]
+    status: str
+
+
+class _AreasReply(BaseModel):
+    data: list[object]
 
 
 class _OnlyTo(HTTPAdapter):
@@ -175,6 +200,70 @@ async def takes_login(access: BridgeAccess, port: int) -> bool:
     raise HubTrouble("It answers, but with an error", TroubleCode.OTHER)
 
 
+@dataclass(frozen=True)
+class Area:
+    """An entertainment area of a bridge, made in the Hue app."""
+
+    id: str
+    name: str
+    light_count: int
+    # A light can have several, each with a colour of its own: a gradient strip.
+    channel_count: int
+    # Whether an app streams to it now, LedFx or another one.
+    is_active: bool
+
+
+async def areas_of(access: BridgeAccess, port: int) -> list[Area]:
+    """The entertainment areas of a known bridge. Raises HubTrouble."""
+    if access.certificate is None or access.username is None:
+        raise ValueError("Only a known bridge is asked for its areas")
+    address, certificate = address_text(access.address), access.certificate
+    path = "/clip/v2/resource/entertainment_configuration"
+    with _told_as_trouble():
+        async with (
+            asyncio.timeout(TIMEOUT_S),
+            _ask(
+                address, port, certificate, "GET", path, username=access.username
+            ) as answer,
+        ):
+            if answer.status in (401, 403):
+                raise not_accepted()
+            text = await _read(answer, at_most=_MOST_BYTES_OF_AREAS)
+    try:
+        areas = _AreasReply.model_validate_json(text).data
+    except ValueError as error:
+        raise HubTrouble(
+            "It answers, but LedFx can't read its areas", TroubleCode.OTHER
+        ) from error
+    return [area for area in map(_area_from, areas) if area is not None]
+
+
+def _area_from(reply: object) -> Area | None:
+    """None for one that can't be read: the others can be used."""
+    try:
+        area = _AreaReply.model_validate(reply)
+    except ValidationError as error:
+        wrong = [".".join(map(str, each["loc"])) for each in error.errors()]
+        _LOGGER.warning(
+            "Left out an entertainment area of a Hue bridge: can't read its %s",
+            ", ".join(wrong) or "answer",
+        )
+        return None
+    return Area(
+        id=area.id,
+        name=area.metadata.name,
+        light_count=len(area.locations.service_locations),
+        channel_count=len(area.channels),
+        is_active=area.status == "active",
+    )
+
+
+def not_accepted() -> HubTrouble:
+    return HubTrouble(
+        "It no longer accepts LedFx: pair it again", TroubleCode.WRONG_LOGIN
+    )
+
+
 async def new_login(address: str, port: int, *, certificate: str) -> HubLogin | None:
     """The login that the bridge with this certificate makes for LedFx, or None as
     long as nobody has pressed its button. Raises HubTrouble."""
@@ -242,12 +331,13 @@ async def _ask(
         yield answer
 
 
-async def _read(answer: aiohttp.ClientResponse) -> bytes:
+async def _read(answer: aiohttp.ClientResponse, *, at_most: int | None = None) -> bytes:
     """The whole answer, which can come in pieces."""
+    at_most = _MOST_BYTES if at_most is None else at_most
     text = b""
     async for piece in answer.content.iter_any():
         text += piece
-        if len(text) > _MOST_BYTES:
+        if len(text) > at_most:
             raise HubTrouble("It is not a Hue bridge", TroubleCode.NOT_THIS_SERVICE)
     return text
 

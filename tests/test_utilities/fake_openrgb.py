@@ -17,6 +17,12 @@ class Mode:
 
 
 @dataclass(frozen=True)
+class About:
+    serial: str = ""
+    location: str = ""
+
+
+@dataclass(frozen=True)
 class ServerDevice:
     """A device of an OpenRGB server, with so many LEDs."""
 
@@ -25,6 +31,7 @@ class ServerDevice:
     type: DeviceType
     led_count: int
     modes: tuple[Mode, ...] = (Mode("Direct"), Mode("Rainbow"))
+    metadata: About = About()
 
     @property
     def leds(self) -> list[None]:

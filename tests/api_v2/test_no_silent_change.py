@@ -113,6 +113,7 @@ NO_NOTICE = frozenset(
         "/devices/{device_id}/removal",  # it follows the device and the virtuals
         "/effects/{effect_type}/presets/{preset_id}",  # the notice has the type
         "/gradients/{gradient_id}/usage",  # it follows virtuals, scenes and presets
+        "/hubs/{hub_id}/behind",  # the bridge or server is asked each time
         "/image-cache",  # LedFx changes it whenever it shows a picture
         "/images/content",  # it follows the asset, or the web
         "/images/frames",  # the same

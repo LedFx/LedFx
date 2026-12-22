@@ -1,6 +1,7 @@
 """v2 hubs: the bridges and servers that devices are behind."""
 
 from collections.abc import Sequence
+from dataclasses import asdict
 from typing import Annotated, Literal, Self
 
 from annotated_types import MaxLen, MinLen
@@ -8,6 +9,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from pydantic.json_schema import JsonSchemaValue, SkipJsonSchema
 
 from ledfx.api.v2.models.trouble import Trouble
+from ledfx.behind_hubs import BehindHub as KnownBehindHub
 from ledfx.configuration.models import HubEntry, HubType
 from ledfx.devices.addresses import normalise_host
 from ledfx.trouble import Trouble as KnownTrouble
@@ -84,6 +86,38 @@ class Hub(BaseModel):
             and trouble.code is TroubleCode.WRONG_LOGIN,
             device_ids=list(device_ids),
         )
+
+
+class BehindHub(BaseModel):
+    """An entertainment area of a Hue bridge, or a device of an OpenRGB server."""
+
+    model_config = _CLOSED
+
+    key: str = Field(
+        description="Tells it from the others behind this hub. It stays the same "
+        "when others come or go, except among devices of an OpenRGB server that are "
+        "alike in name, serial number and place"
+    )
+    name: str
+    light_count: int | None = Field(
+        description="The lights in an entertainment area. Null for a device of an "
+        "OpenRGB server"
+    )
+    led_count: int = Field(
+        description="The LEDs that LedFx can give a colour of their own: a "
+        "gradient light in an entertainment area has several"
+    )
+    device_id: str | None = Field(
+        description="The device that LedFx has for it, or null"
+    )
+    used_by_another_app: bool | None = Field(
+        description="Whether another app streams to it now, which keeps LedFx out. "
+        "Null when that can't be told: for an OpenRGB server"
+    )
+
+    @classmethod
+    def of(cls, known: KnownBehindHub) -> Self:
+        return cls.model_validate(asdict(known))
 
 
 class HueBridgeSettings(BaseModel):
