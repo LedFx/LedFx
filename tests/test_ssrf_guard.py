@@ -321,6 +321,18 @@ def test_redirect_to_non_http_scheme_is_refused(public_port: int) -> None:
         safe_urlopen(url, timeout=5)
 
 
+@pytest.mark.parametrize("scheme", ["http", "https"])
+def test_a_connection_checks_the_address_it_goes_to(scheme: str) -> None:
+    inside = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.1", 443))]
+    with (
+        patch.object(security_utils.socket, "getaddrinfo", return_value=inside),
+        patch.object(security_utils.socket, "socket") as sock,
+        pytest.raises(urllib.error.URLError, match="blocked IP"),
+    ):
+        safe_urlopen(f"{scheme}://inside.test/a.png", timeout=2)
+    sock.assert_not_called()
+
+
 def test_dns_rebinding_cannot_swap_the_validated_address() -> None:
     public = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 80))]
     internal = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 80))]
