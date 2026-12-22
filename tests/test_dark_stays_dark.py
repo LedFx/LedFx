@@ -268,6 +268,45 @@ async def test_a_light_lit_in_the_dark_keeps_the_pixels_it_shares(
     controller.stop_monitoring()
 
 
+async def test_a_light_that_still_fades_out_takes_no_pixels_when_the_sound_is_back(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    lamp, other = lamps(), lamps("other")
+    room = add_virtual(
+        ledfx,
+        "room",
+        "Room",
+        [["lamp", 0, 3, False], ["other", 0, 3, False]],
+        effect=RAINBOW,
+    )
+    controller = await the_lights_go_dark(ledfx)
+    ledfx.virtuals.set_effect(STRIP, "single_color", cfg({}))
+    await settle()
+    ledfx.virtuals.clear_effect(STRIP)
+    assert ledfx.virtuals.get_or_raise(STRIP).active  # it fades
+
+    await sound(controller)
+    assert controller.shown.state == "normal"
+    assert room.active
+    assert effect_on(ledfx, room.id) == "rainbow"
+    assert lamp.device.is_active() and other.device.is_active()
+    controller.stop_monitoring()
+
+
+async def test_a_changed_setting_leaves_the_others_in_the_dark(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    _, other, controller = await two_dark_lights(ledfx, lamps)
+    ledfx.virtuals.set_effect(STRIP, "single_color", cfg({}))
+    await settle()
+    # Not a colour: that starts the effect anew.
+    ledfx.virtuals.patch_effect(STRIP, cfg({"brightness": 0.5}))
+    await settle()
+    assert controller.shown.state == "silence_active"
+    assert await other.is_black()
+    controller.stop_monitoring()
+
+
 async def test_a_restart_in_the_dark_keeps_what_somebody_lit(
     ledfx: MagicMock, lamps: Callable[..., Lamp]
 ) -> None:

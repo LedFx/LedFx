@@ -586,7 +586,10 @@ class SilenceSceneController:
         changed_since = [
             virtual
             for virtual in self._ledfx.virtuals.values()
-            if virtual.active and virtual.id not in virtuals
+            if virtual.id not in virtuals
+            and virtual.active
+            # One that was just cleared still fades out, and wants no pixels.
+            and isinstance(virtual.active_effect, Effect)
         ]
         with self._ledfx.events.automated():
             for stored_id, saved in virtuals.items():
