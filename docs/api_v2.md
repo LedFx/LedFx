@@ -736,16 +736,20 @@ LedFx   <binary: 12 bytes of header, then the pixels>
 | Bytes | Type (little-endian) | Meaning |
 |---|---|---|
 | 0 | uint8 | The kind: 1 for a preview |
-| 1 | uint8 | 0 |
+| 1 | uint8 | Reserved |
 | 2-3 | uint16 | Rows (1 for a strip) |
 | 4-5 | uint16 | Columns |
-| 6-7 | uint16 | 0 |
+| 6-7 | uint16 | Reserved |
 | 8-11 | uint32 | The `id` of the subscription |
 | 12- | uint8 | Red, green, blue of each pixel, row by row |
 
 The AsyncAPI document says this for a program: `x-ledfx-binary-kind`,
-`x-ledfx-binary-header` and `x-ledfx-binary-data` of each binary message. A byte
-that no field of the header has is 0.
+`x-ledfx-binary-header` and `x-ledfx-binary-data` of each binary message.
+
+A binary message has no version. **The layout of a kind never changes:** another
+layout gets a kind of its own, which comes only to a client that asks for it when
+it subscribes. Bytes 1, 6 and 7 are reserved: LedFx sends them as 0, and a client
+ignores what they hold.
 
 The colours are those the lights get: `ui_brightness_boost`,
 `visualisation_fps` and `visualisation_maxlen` are for v1 only. The setting

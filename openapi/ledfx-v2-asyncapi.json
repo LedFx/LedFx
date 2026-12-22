@@ -108,7 +108,7 @@
       },
       "PreviewFrame": {
         "contentType": "application/octet-stream",
-        "description": "Little-endian. Byte 0: 1, the kind. 1: 0. 2-3: rows. 4-5: columns. 6-7: 0. 8-11: the id of the message that opened it. From 12: the pixels, row by row, a byte each for red, green and blue.",
+        "description": "Little-endian. Byte 0: 1, the kind, whose layout never changes. 1: reserved. 2-3: rows. 4-5: columns. 6-7: reserved. 8-11: the id of the message that opened it. From 12: the pixels, row by row, a byte each for red, green and blue.",
         "name": "PreviewFrame",
         "payload": {
           "format": "binary",
@@ -163,7 +163,7 @@
       },
       "SpectrumFrame": {
         "contentType": "application/octet-stream",
-        "description": "Little-endian. Byte 0: 2, the kind. 1: 0. 2-3: rows. 4-5: columns. 6-7: 0. 8-11: the id of the message that opened it. From 12: a 32-bit float for each band, from low to high: 0 in silence, and rarely above 1. One row, with a column for each band.",
+        "description": "Little-endian. Byte 0: 2, the kind, whose layout never changes. 1: reserved. 2-3: rows. 4-5: columns. 6-7: reserved. 8-11: the id of the message that opened it. From 12: a 32-bit float for each band, from low to high: 0 in silence, and rarely above 1. One row, with a column for each band.",
         "name": "SpectrumFrame",
         "payload": {
           "format": "binary",
@@ -1231,7 +1231,7 @@
   },
   "defaultContentType": "application/json",
   "info": {
-    "description": "What changes in LedFx while it happens, over one websocket. Clients must ignore message types, resources and fields they do not know: new ones are additive. LedFx answers a message it does not know with an error.",
+    "description": "What changes in LedFx while it happens, over one websocket. Clients must ignore message types, resources and fields they do not know: new ones are additive. LedFx answers a message it does not know with an error. The first byte of a binary message is its kind. The layout of a kind never changes: another layout gets a kind of its own, which comes only to a client that asks for it when it subscribes. Bytes that no field of the header has are reserved: LedFx sends 0, and clients must ignore what they hold.",
     "title": "LedFx live API",
     "version": "2.0.0"
   },

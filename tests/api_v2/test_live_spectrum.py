@@ -71,6 +71,31 @@ async def test_the_bands_are_said_once_and_then_only_how_loud_they_are(
     await client.expect_nothing_more()
 
 
+async def test_the_bytes_of_kind_2_never_change(server: LiveServer) -> None:
+    """If this fails, don't change what it expects: clients read these bytes.
+    Another layout needs a kind of its own."""
+    client = await server.connect()
+    await client.ask("subscribe_spectrum", 0x01020304)
+    [watcher] = server.connections[0]._ledfx.spectrum._watchers
+    watcher.on_spectrum(np.array([0.0, 0.5, 1.5]), np.array([40, 400, 4000]))
+    assert (await client.receive())["type"] == "spectrum_bands"
+
+    message = await client.socket.receive(timeout=5)
+
+    assert message.data == bytes(
+        [
+            *(2, 0),  # the kind, and a reserved byte
+            *(1, 0),  # rows
+            *(3, 0),  # columns
+            *(0, 0),  # reserved
+            *(4, 3, 2, 1),  # the id
+            *(0, 0, 0, 0),  # 0.0 as a 32-bit float
+            *(0, 0, 0, 0x3F),  # 0.5
+            *(0, 0, 0xC0, 0x3F),  # 1.5
+        ]
+    )
+
+
 async def test_other_bands_are_said_before_their_first_frame(
     server: LiveServer,
 ) -> None:

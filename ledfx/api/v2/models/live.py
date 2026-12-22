@@ -24,8 +24,9 @@ _STRUCT_CODES: dict[BinaryType, str] = {
     "uint32": "I",
     "float32": "f",
 }
-# What each binary message begins with. None: always 0. The data starts at byte
-# 12, where a Float32Array can begin.
+# What each binary message begins with. None: reserved, sent as 0. The data
+# starts at byte 12, where a Float32Array can begin. There is no version: the
+# layout of a kind never changes, and another layout gets a kind of its own.
 _HEADER_FIELDS: tuple[tuple[str | None, BinaryType], ...] = (
     ("kind", "uint8"),
     (None, "uint8"),
@@ -38,8 +39,9 @@ _BINARY_HEADER = struct.Struct(
     "<" + "".join(_STRUCT_CODES[type] for _, type in _HEADER_FIELDS)
 )
 _HEADER_LAYOUT = (
-    "Little-endian. Byte 0: {kind}, the kind. 1: 0. 2-3: rows. 4-5: columns."
-    " 6-7: 0. 8-11: the id of the message that opened it. From 12: "
+    "Little-endian. Byte 0: {kind}, the kind, whose layout never changes. 1:"
+    " reserved. 2-3: rows. 4-5: columns. 6-7: reserved. 8-11: the id of the"
+    " message that opened it. From 12: "
 )
 
 
