@@ -148,12 +148,13 @@ class Imagespin(Twod):
         image_h = int(self.r_height * size)
 
         if image_w > 0 and image_h > 0:
-            # make a copy of the original that we will manipulate
-            spin_img = self.bass_image
-
+            # A copy to manipulate: thumbnail() below resizes in place, and
+            # bass_image keeps its size for the next frame.
             if self.do_spin:
                 self.spin = (self.spin + spin) % 360.0
-                spin_img = spin_img.rotate(self.spin, expand=self.clip)
+                spin_img = self.bass_image.rotate(self.spin, expand=self.clip)
+            else:
+                spin_img = self.bass_image.copy()
 
             # resize bass_image to fit in the target
             spin_img.thumbnail(
