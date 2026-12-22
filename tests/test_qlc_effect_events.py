@@ -12,9 +12,9 @@ from ledfx.api.integrations import IntegrationsEndpoint
 from ledfx.effects.rainbow import RainbowEffect
 from ledfx.events import EffectSetEvent
 from ledfx.integrations.qlc import QLC
-from tests.test_api_validation_responses import _call
 from tests.test_qlc_scene_events import BLACKOUT, qlc_core, request
 from tests.test_utilities.stored_listeners import without_ids
+from tests.test_utilities.v1_requests import call_v1
 
 BY_NAME = {"effect_name": "Rainbow"}
 BY_TYPE = {"effect_type": "rainbow"}
@@ -37,7 +37,7 @@ async def sent_when_set(core: MagicMock, qlc: QLC, effect_type: str) -> list[str
 
 async def shown_in_v1(core: MagicMock) -> object:
     """The listeners in v1's answers, which are the same in both."""
-    _, qlc = await _call(QLCEndpoint(core), "GET", {}, integration_id="qlc")
+    _, qlc = await call_v1(QLCEndpoint(core), "GET", {}, integration_id="qlc")
     # Without a body, as a browser asks.
     request = MagicMock(body_exists=False)
     response = await IntegrationsEndpoint(core).get(request)
@@ -80,7 +80,7 @@ async def test_v1_switches_and_deletes_a_listener_by_the_name() -> None:
 @pytest.mark.parametrize("method", ["PUT", "DELETE"])
 async def test_v1_is_told_the_name_it_sent(method: str) -> None:
     core, _qlc = await qlc_core([])
-    _, answer = await _call(
+    _, answer = await call_v1(
         QLCEndpoint(core), method, RAINBOW_SET, integration_id="qlc"
     )
     assert answer["payload"]["reason"] == (

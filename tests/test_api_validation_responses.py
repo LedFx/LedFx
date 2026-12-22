@@ -53,37 +53,7 @@ from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 from tests.test_utilities.palette import saved_colors
-
-
-def _request(method: str, body: object = None, raw: str | None = None) -> MagicMock:
-    request = MagicMock(spec=web.Request, method=method, path="/api/test")
-    request.headers = dict[str, str]()
-    request.has_body = True
-    request.content_type = "application/json"
-    if raw is None:
-        request.json = AsyncMock(return_value=body)
-    else:
-        request.json = AsyncMock(side_effect=json.JSONDecodeError("bad", raw, 0))
-        request.text = AsyncMock(return_value=raw)
-    return request
-
-
-async def _call(
-    endpoint: RestEndpoint,
-    method: str,
-    body: object = None,
-    raw: str | None = None,
-    **match_info: str,
-):
-    """Go through RestEndpoint.handler, like a real request."""
-    request = _request(method, body, raw)
-    request.match_info = match_info
-    response = await endpoint.handler(request)
-    return response.status, json.loads(response.text or "")
-
-
-def _reason(body: dict[str, dict[str, str]]) -> str:
-    return body["payload"]["reason"]
+from tests.test_utilities.v1_requests import call_v1, v1_reason, v1_request
 
 
 def _devices(ledfx: MagicMock) -> DeviceManager:
@@ -152,7 +122,7 @@ async def test_device_without_name_is_a_validation_error() -> None:
     ledfx = fake_ledfx()
     _devices(ledfx)
     body = {"type": "dummy", "config": {"pixel_count": 10}}
-    status, response = await _call(DevicesEndpoint(ledfx), "POST", body)
+    status, response = await call_v1(DevicesEndpoint(ledfx), "POST", body)
     assert status == 400
     assert [e["loc"] for e in response["errors"]] == [["name"]]
     assert not ledfx.config.devices
@@ -172,7 +142,7 @@ async def test_creating_a_device_on_an_absent_port_is_a_400(
     _devices(ledfx)
     config = {"name": "Strip", "pixel_count": 10, "com_port": "/dev/absent"}
     body = {"type": "adalight", "config": config}
-    status, response = await _call(DevicesEndpoint(ledfx), "POST", body)
+    status, response = await call_v1(DevicesEndpoint(ledfx), "POST", body)
     assert status == 400
     assert [e["loc"] for e in response["errors"]] == [["com_port"]]
 
@@ -198,7 +168,7 @@ async def test_moving_a_device_to_an_absent_port_is_a_400(
     device = _serial_device(ledfx, "")
     config = device.config.as_dict() if full_body else {}
     body = {"config": {**config, "com_port": "/dev/absent"}}
-    status, response = await _call(
+    status, response = await call_v1(
         DeviceEndpoint(ledfx), "PUT", body, device_id="strip"
     )
     assert status == 400
@@ -218,7 +188,7 @@ async def test_moving_a_device_to_a_present_port_succeeds(
     ledfx = fake_ledfx()
     device = _serial_device(ledfx, "")
     body = {"config": {"com_port": "/dev/ttyUSB0"}}
-    status, _ = await _call(DeviceEndpoint(ledfx), "PUT", body, device_id="strip")
+    status, _ = await call_v1(DeviceEndpoint(ledfx), "PUT", body, device_id="strip")
     assert status == 200
     assert device.config.com_port == "/dev/ttyUSB0"
 
@@ -238,7 +208,7 @@ async def test_renaming_a_device_whose_port_is_unplugged_succeeds(
     assert entry is not None
     config = device.config.as_dict() if full_body else {}
     body = {"config": {**config, "name": "Renamed"}}
-    status, _ = await _call(DeviceEndpoint(ledfx), "PUT", body, device_id="strip")
+    status, _ = await call_v1(DeviceEndpoint(ledfx), "PUT", body, device_id="strip")
     assert status == 200
     assert device.config.name == "Renamed"
     assert device.config.com_port == "/dev/unplugged"
@@ -255,7 +225,7 @@ async def test_comports_lists_only_the_ports(monkeypatch: pytest.MonkeyPatch) ->
 
     ports = [types.SimpleNamespace(device=d) for d in ("/dev/ttyUSB0", "COM3")]
     monkeypatch.setattr(serial.tools.list_ports, "comports", lambda: ports)
-    status, body = await _call(ComPortsEndpoint(fake_ledfx()), "GET")
+    status, body = await call_v1(ComPortsEndpoint(fake_ledfx()), "GET")
     assert (status, body) == (200, ["/dev/ttyUSB0", "COM3"])  # no "" (none)
 
 
@@ -263,17 +233,17 @@ async def test_integration_config_that_is_not_an_object_is_a_validation_error() 
     ledfx = fake_ledfx()
     ledfx.integrations.get_class.return_value = Spotify
     body = {"type": "spotify", "config": 5}
-    status, response = await _call(IntegrationsEndpoint(ledfx), "POST", body)
+    status, response = await call_v1(IntegrationsEndpoint(ledfx), "POST", body)
     assert status == 400 and response["errors"][0]["type"] == "model_type"
     ledfx.integrations.create.assert_not_called()
 
 
 async def test_virtual_put_without_active_points_to_the_config_endpoint() -> None:
     ledfx, _ = _with_virtual()
-    status, response = await _call(
+    status, response = await call_v1(
         VirtualEndpoint(ledfx), "PUT", {"config": {"name": "x"}}, virtual_id="v1"
     )
-    assert status == 200 and "POST it to /api/virtuals" in _reason(response)
+    assert status == 200 and "POST it to /api/virtuals" in v1_reason(response)
 
 
 # RestEndpoint.handler
@@ -282,34 +252,39 @@ async def test_virtual_put_without_active_points_to_the_config_endpoint() -> Non
 @pytest.mark.parametrize("body", [[], "x", 5, None])
 async def test_a_body_that_is_not_an_object_is_rejected(body: object) -> None:
     ledfx, virtual = _with_virtual()
-    status, response = await _call(VirtualEndpoint(ledfx), "PUT", body, virtual_id="v1")
+    status, response = await call_v1(
+        VirtualEndpoint(ledfx), "PUT", body, virtual_id="v1"
+    )
     assert status == 200
-    assert _reason(response) == "Request body must be a JSON object"
+    assert v1_reason(response) == "Request body must be a JSON object"
     assert virtual.active is False
 
 
 async def test_colors_delete_still_takes_a_list() -> None:
     colors = saved_colors({"my_red": "#ff0000", "keep": "#00ff00"})
     ledfx = fake_ledfx({"user_colors": colors})
-    status, response = await _call(ColorEndpoint(ledfx), "DELETE", ["my_red"])
+    status, response = await call_v1(ColorEndpoint(ledfx), "DELETE", ["my_red"])
     assert status == 200 and response["status"] == "success"
     assert ledfx.palette.colors.own == {"keep": "#00ff00"}
-    _, response = await _call(ColorEndpoint(ledfx), "DELETE", {"keep": 1})
-    assert _reason(response) == "Request body must be a JSON list of color names"
+    _, response = await call_v1(ColorEndpoint(ledfx), "DELETE", {"keep": 1})
+    assert v1_reason(response) == "Request body must be a JSON list of color names"
     assert ledfx.palette.colors.own == {"keep": "#00ff00"}
 
 
 async def test_a_get_body_may_still_be_a_list() -> None:
     ledfx = fake_ledfx()
     ledfx.hosts = ["10.0.0.2"]
-    status, response = await _call(ConfigEndpoint(ledfx), "GET", ["global_brightness"])
+    status, response = await call_v1(
+        ConfigEndpoint(ledfx), "GET", ["global_brightness"]
+    )
     assert status == 200 and set(response) == {"global_brightness"}
 
 
 async def test_importing_a_non_object_config_says_so() -> None:
-    status, response = await _call(ConfigEndpoint(fake_ledfx()), "POST", [1, 2])
+    status, response = await call_v1(ConfigEndpoint(fake_ledfx()), "POST", [1, 2])
     assert (
-        status == 200 and _reason(response) == "Imported config is not a LedFx config."
+        status == 200
+        and v1_reason(response) == "Imported config is not a LedFx config."
     )
 
 
@@ -323,17 +298,17 @@ async def test_a_validation_error_with_an_unencodable_input_is_still_a_400() -> 
 
 async def test_invalid_json_carries_a_snackbar_reason() -> None:
     ledfx, _ = _with_virtual()
-    status, response = await _call(
+    status, response = await call_v1(
         VirtualEndpoint(ledfx), "PUT", raw="not json", virtual_id="v1"
     )
-    assert status == 400 and _reason(response) == "Request body is not valid JSON"
+    assert status == 400 and v1_reason(response) == "Request body is not valid JSON"
 
 
 async def test_an_escaped_validation_error_is_a_400_and_saves_nothing() -> None:
     # Saving a preset named 5: Preset() raises inside the PresetManager.
     ledfx, _ = _with_virtual()
     ledfx.presets = PresetManager(ledfx)
-    status, response = await _call(
+    status, response = await call_v1(
         VirtualPresetsEndpoint(ledfx), "POST", {"name": 5}, virtual_id="v1"
     )
     assert status == 400 and response["errors"][0]["loc"] == ["name"]
@@ -346,7 +321,7 @@ async def test_http_exceptions_are_not_turned_into_202() -> None:
         async def get(self):
             raise web.HTTPBadRequest()
 
-    request = _request("GET")
+    request = v1_request("GET")
     request.has_body = False
     request.match_info = dict[str, str]()
     with pytest.raises(web.HTTPBadRequest):
@@ -378,8 +353,8 @@ async def test_a_refused_log_websocket_does_not_break_the_next_one() -> None:
 async def test_bad_device_posts_are_named(body: object, reason: str) -> None:
     ledfx = fake_ledfx()
     _devices(ledfx)
-    status, response = await _call(DevicesEndpoint(ledfx), "POST", body)
-    assert status == 200 and reason in _reason(response)
+    status, response = await call_v1(DevicesEndpoint(ledfx), "POST", body)
+    assert status == 200 and reason in v1_reason(response)
     assert not ledfx.config.devices
 
 
@@ -492,10 +467,10 @@ async def test_a_multicast_update_onto_another_devices_universes_is_refused() ->
     )
     devices._objects = {"old": old, "moving": moving}
     ledfx.devices = devices
-    _, response = await _call(
+    _, response = await call_v1(
         DeviceEndpoint(ledfx), "PUT", {"config": {"universe": 2}}, device_id="moving"
     )
-    assert "with existing device Old" in _reason(response)
+    assert "with existing device Old" in v1_reason(response)
     assert moving.config.universe == 5
 
 
@@ -527,8 +502,8 @@ async def test_updates_that_add_no_shared_universe_are_applied() -> None:
     b = registered_multicast_e131(ledfx, "b", "B", 2)
     devices._objects = {"a": a, "b": b}
     endpoint = DeviceEndpoint(ledfx)
-    await _call(endpoint, "PUT", {"config": {"name": "A renamed"}}, device_id="a")
-    await _call(endpoint, "PUT", {"config": {"refresh_rate": 30}}, device_id="b")
+    await call_v1(endpoint, "PUT", {"config": {"name": "A renamed"}}, device_id="a")
+    await call_v1(endpoint, "PUT", {"config": {"refresh_rate": 30}}, device_id="b")
     assert a.config.name == "A renamed" and b.config.refresh_rate == 30
 
 
@@ -539,10 +514,10 @@ async def test_an_update_onto_a_third_devices_universe_is_refused() -> None:
     b = registered_multicast_e131(ledfx, "b", "B", 2)
     c = registered_multicast_e131(ledfx, "c", "C", 3)
     devices._objects = {"a": a, "b": b, "c": c}
-    _, response = await _call(
+    _, response = await call_v1(
         DeviceEndpoint(ledfx), "PUT", {"config": {"universe": 3}}, device_id="a"
     )
-    assert "universes [3] with existing device C" in _reason(response)
+    assert "universes [3] with existing device C" in v1_reason(response)
     assert a.config.universe == 1
 
 
@@ -553,7 +528,7 @@ async def test_clearing_the_address_of_a_multicast_device_stores_none() -> None:
     device = registered_multicast_e131(ledfx, "a", "A", 1)
     device.update_config({"ip_address": "10.0.0.5"})
     devices._objects = {"a": device}
-    status, response = await _call(
+    status, response = await call_v1(
         DeviceEndpoint(ledfx), "PUT", {"config": {"ip_address": ""}}, device_id="a"
     )
     assert (status, response["status"]) == (200, "success")
@@ -618,23 +593,23 @@ async def test_a_multicast_device_shares_no_address_with_a_unicast_one() -> None
 async def test_device_update_rejects_a_config_that_is_not_an_object() -> None:
     ledfx = fake_ledfx()
     device = ledfx.devices.get.return_value
-    _, response = await _call(
+    _, response = await call_v1(
         DeviceEndpoint(ledfx), "PUT", {"config": 5}, device_id="d1"
     )
-    assert _reason(response) == "'config' must be an object"
+    assert v1_reason(response) == "'config' must be an object"
     device.update_config.assert_not_called()
 
 
 async def test_device_update_errors_are_not_500s_and_name_the_device() -> None:
     ledfx = fake_ledfx()
     ledfx.devices.update_device_config.side_effect = ValueError("busy")
-    status, response = await _call(
+    status, response = await call_v1(
         DeviceEndpoint(ledfx), "PUT", {"config": {}}, device_id="d1"
     )
-    assert status == 200 and "busy" in _reason(response)
+    assert status == 200 and "busy" in v1_reason(response)
     ledfx.devices.get.return_value = None
-    _, response = await _call(DeviceEndpoint(ledfx), "PUT", {}, device_id="d1")
-    assert _reason(response) == "Device with ID d1 not found"
+    _, response = await call_v1(DeviceEndpoint(ledfx), "PUT", {}, device_id="d1")
+    assert v1_reason(response) == "Device with ID d1 not found"
 
 
 # Integrations
@@ -645,8 +620,8 @@ async def test_integration_update_cannot_change_type() -> None:
     ledfx.integrations.get_class.return_value = Spotify
     ledfx.integrations.get.return_value.type = "qlc"
     body = {"id": "sp", "type": "spotify", "config": {"name": "x"}}
-    _, response = await _call(IntegrationsEndpoint(ledfx), "POST", body)
-    assert "is a qlc integration" in _reason(response)
+    _, response = await call_v1(IntegrationsEndpoint(ledfx), "POST", body)
+    assert "is a qlc integration" in v1_reason(response)
     ledfx.integrations.destroy.assert_not_called()
 
 
@@ -655,10 +630,10 @@ async def test_integration_toggle_and_delete_name_the_missing_id(method: str) ->
     ledfx = fake_ledfx()
     ledfx.integrations.get.return_value = None
     endpoint = IntegrationsEndpoint(ledfx)
-    _, response = await _call(endpoint, method, {"id": "nope"})
-    assert _reason(response) == "Integration with id nope not found"
-    _, response = await _call(endpoint, method, {"id": {}})
-    assert _reason(response) == "Required attribute 'id' was not provided"
+    _, response = await call_v1(endpoint, method, {"id": "nope"})
+    assert v1_reason(response) == "Integration with id nope not found"
+    _, response = await call_v1(endpoint, method, {"id": {}})
+    assert v1_reason(response) == "Required attribute 'id' was not provided"
 
 
 @pytest.mark.parametrize(
@@ -667,7 +642,7 @@ async def test_integration_toggle_and_delete_name_the_missing_id(method: str) ->
 async def test_integration_post_rejects_unhashable_ids(body: object) -> None:
     ledfx = fake_ledfx()
     ledfx.integrations.get_class.return_value = Spotify
-    status, response = await _call(IntegrationsEndpoint(ledfx), "POST", body)
+    status, response = await call_v1(IntegrationsEndpoint(ledfx), "POST", body)
     assert status == 200 and response["status"] == "failed"
     ledfx.integrations.create.assert_not_called()
     ledfx.integrations.destroy.assert_not_called()
@@ -675,11 +650,12 @@ async def test_integration_post_rejects_unhashable_ids(body: object) -> None:
 
 async def test_integration_info_filter_needs_an_object() -> None:
     ledfx = fake_ledfx()
-    request = _request("GET", [])
+    request = v1_request("GET", [])
     request.body_exists = True
     response = await IntegrationsEndpoint(ledfx).get(request)
     assert (
-        _reason(json.loads(response.text or "")) == "Request body must be a JSON object"
+        v1_reason(json.loads(response.text or ""))
+        == "Request body must be a JSON object"
     )
 
 
@@ -689,10 +665,10 @@ async def test_integration_info_filter_needs_an_object() -> None:
 async def test_virtual_put_rejects_a_non_bool_active() -> None:
     ledfx, virtual = _with_virtual()
     for active in ("false", 1):
-        _, response = await _call(
+        _, response = await call_v1(
             VirtualEndpoint(ledfx), "PUT", {"active": active}, virtual_id="v1"
         )
-        assert _reason(response) == '"active" must be true or false'
+        assert v1_reason(response) == '"active" must be true or false'
     assert virtual.active is False
 
 
@@ -701,10 +677,10 @@ async def test_virtual_activation_failure_is_not_a_500() -> None:
     entry = _entry()
     virtual.entry = entry
     before = entry.model_dump()
-    status, response = await _call(
+    status, response = await call_v1(
         VirtualEndpoint(ledfx), "PUT", {"active": False}, virtual_id="v1"
     )
-    assert status == 200 and "Cannot activate" in _reason(response)
+    assert status == 200 and "Cannot activate" in v1_reason(response)
     ledfx.config_store.request_save.assert_not_called()
     assert entry.model_dump() == before
 
@@ -724,10 +700,10 @@ async def test_failed_effect_restore_on_activation_is_not_a_202(failure: str) ->
         ledfx.effects.create.side_effect = ValidationError.from_exception_data(
             "Preset", [{"type": "missing", "loc": ("name",), "input": {}}]
         )
-    status, response = await _call(
+    status, response = await call_v1(
         VirtualEndpoint(ledfx), "PUT", {"active": True}, virtual_id="v1"
     )
-    assert status == 200 and _reason(response).startswith("Unable to set virtual v1")
+    assert status == 200 and v1_reason(response).startswith("Unable to set virtual v1")
     ledfx.config_store.request_save.assert_not_called()
     virtual.update_effect_config.assert_not_called()
     assert entry.model_dump() == before
@@ -739,10 +715,10 @@ async def test_segment_errors_are_not_500s() -> None:
     ledfx.devices.get.return_value = None  # a gap has no device
     virtual.update_segments.side_effect = ValueError("bad")
     segments = [["gap", 0, 1, False]]
-    status, response = await _call(
+    status, response = await call_v1(
         VirtualEndpoint(ledfx), "POST", {"segments": segments}, virtual_id="v1"
     )
-    assert status == 200 and "bad" in _reason(response)
+    assert status == 200 and "bad" in v1_reason(response)
     # update_segments restores itself; the endpoint doesn't call it again.
     virtual.update_segments.assert_called_once_with([Segment("gap", 0, 1, False)])
     ledfx.config_store.request_save.assert_not_called()
@@ -768,13 +744,13 @@ def test_malformed_segments_are_a_value_error(segments: object) -> None:
 )
 async def test_bad_virtual_posts_are_named(body: object, reason: str) -> None:
     ledfx = fake_ledfx()
-    _, response = await _call(VirtualsEndpoint(ledfx), "POST", body)
-    assert _reason(response) == reason
+    _, response = await call_v1(VirtualsEndpoint(ledfx), "POST", body)
+    assert v1_reason(response) == reason
 
 
 async def test_new_virtual_is_validated_before_its_id_is_made() -> None:
     ledfx = fake_ledfx()
-    status, response = await _call(VirtualsEndpoint(ledfx), "POST", {"config": {}})
+    status, response = await call_v1(VirtualsEndpoint(ledfx), "POST", {"config": {}})
     assert status == 400 and response["errors"][0]["loc"] == ["name"]
     ledfx.virtuals.create.assert_not_called()
 
@@ -792,10 +768,10 @@ async def test_new_virtual_is_validated_before_its_id_is_made() -> None:
 )
 async def test_bad_effect_posts_are_named(body: object, reason: str) -> None:
     ledfx, _ = _with_virtual()
-    _, response = await _call(
+    _, response = await call_v1(
         VirtualEffectsEndpoint(ledfx), "POST", body, virtual_id="v1"
     )
-    assert _reason(response) == reason
+    assert v1_reason(response) == reason
     ledfx.effects.create.assert_not_called()
 
 
@@ -810,7 +786,7 @@ async def test_effect_put_without_type_updates_the_active_effect() -> None:
     )
     virtual.active_effect.name = "Single Color"
     body = {"config": {"brightness": 0.5}}
-    _, response = await _call(
+    _, response = await call_v1(
         VirtualEffectsEndpoint(ledfx), "PUT", body, virtual_id="v1"
     )
     assert response["status"] == "success"
@@ -820,28 +796,28 @@ async def test_effect_put_without_type_updates_the_active_effect() -> None:
 
 async def test_effect_put_rejects_a_config_that_is_not_an_object() -> None:
     ledfx, virtual = _with_virtual()
-    _, response = await _call(
+    _, response = await call_v1(
         VirtualEffectsEndpoint(ledfx), "PUT", {"config": [1]}, virtual_id="v1"
     )
-    assert _reason(response) == "'config' must be an object"
+    assert v1_reason(response) == "'config' must be an object"
     virtual.active_effect.update_config.assert_not_called()
 
 
 async def test_effect_set_failure_is_not_a_500() -> None:
     ledfx, virtual = _with_virtual()
     virtual.set_effect.side_effect = ValueError("no segments")
-    status, response = await _call(
+    status, response = await call_v1(
         VirtualEffectsEndpoint(ledfx), "POST", {"type": "single_color"}, virtual_id="v1"
     )
-    assert status == 200 and "no segments" in _reason(response)
+    assert status == 200 and "no segments" in v1_reason(response)
 
 
 async def test_effect_delete_needs_a_string_type() -> None:
     ledfx, _ = _with_virtual()
-    _, response = await _call(
+    _, response = await call_v1(
         EffectsDeleteEndpoint(ledfx), "POST", {"type": {}}, virtual_id="v1"
     )
-    assert _reason(response) == "Required attribute 'type' was not provided"
+    assert v1_reason(response) == "Required attribute 'type' was not provided"
 
 
 @pytest.mark.parametrize(
@@ -859,27 +835,27 @@ async def test_effect_delete_needs_a_string_type() -> None:
 )
 async def test_bad_preset_activations_are_named(body: object, reason: str) -> None:
     ledfx, _ = _with_virtual()
-    _, response = await _call(
+    _, response = await call_v1(
         VirtualPresetsEndpoint(ledfx), "PUT", body, virtual_id="v1"
     )
-    assert _reason(response) == reason
+    assert v1_reason(response) == reason
     ledfx.effects.create.assert_not_called()
 
 
 async def test_renaming_a_preset_of_an_effect_without_user_presets() -> None:
     ledfx = fake_ledfx()
     body = {"category": "user_presets", "preset_id": "p", "name": "n"}
-    _, response = await _call(PresetsEndpoint(ledfx), "PUT", body, effect_id="energy")
-    assert "Preset p does not exist" in _reason(response)
+    _, response = await call_v1(PresetsEndpoint(ledfx), "PUT", body, effect_id="energy")
+    assert "Preset p does not exist" in v1_reason(response)
 
 
 async def test_preset_delete_needs_a_string_id() -> None:
     ledfx = fake_ledfx({"user_presets": {"energy": {}}})
     body = {"category": "user_presets", "preset_id": ["p"]}
-    _, response = await _call(
+    _, response = await call_v1(
         PresetsEndpoint(ledfx), "DELETE", body, effect_id="energy"
     )
-    assert _reason(response) == 'Required attribute "preset_id" was not provided'
+    assert v1_reason(response) == 'Required attribute "preset_id" was not provided'
 
 
 # Scenes
@@ -888,15 +864,15 @@ async def test_preset_delete_needs_a_string_id() -> None:
 @pytest.mark.parametrize("method", ["PUT", "DELETE"])
 async def test_scene_requests_without_an_id_are_named(method: str) -> None:
     ledfx = fake_ledfx()
-    _, response = await _call(ScenesEndpoint(ledfx), method, {"action": "activate"})
-    assert _reason(response) == 'Required attribute "id" was not provided'
+    _, response = await call_v1(ScenesEndpoint(ledfx), method, {"action": "activate"})
+    assert v1_reason(response) == 'Required attribute "id" was not provided'
 
 
 async def test_deleting_a_missing_scene_names_it() -> None:
     ledfx = fake_ledfx()
     ledfx.scenes = SceneManager(ledfx)
-    _, response = await _call(ScenesEndpoint(ledfx), "DELETE", {"id": "nope"})
-    assert _reason(response) == "Scene nope does not exist"
+    _, response = await call_v1(ScenesEndpoint(ledfx), "DELETE", {"id": "nope"})
+    assert v1_reason(response) == "Scene nope does not exist"
 
 
 @pytest.mark.parametrize(
@@ -909,8 +885,8 @@ async def test_deleting_a_missing_scene_names_it() -> None:
 )
 async def test_bad_scene_posts_are_named(body: object, reason: str) -> None:
     ledfx = fake_ledfx()
-    _, response = await _call(ScenesEndpoint(ledfx), "POST", body)
-    assert _reason(response) == reason
+    _, response = await call_v1(ScenesEndpoint(ledfx), "POST", body)
+    assert v1_reason(response) == reason
     assert not ledfx.config.scenes
 
 
@@ -918,8 +894,8 @@ async def test_scene_delay_is_in_seconds() -> None:
     ledfx = fake_ledfx({"scenes": {"s1": {"name": "S1"}}})
     ledfx.scenes = SceneManager(ledfx)
     body = {"id": "s1", "action": "activate_in", "ms": 5}
-    _, response = await _call(ScenesEndpoint(ledfx), "PUT", body)
-    assert _reason(response) == "Scene S1 will activate in 5s"
+    _, response = await call_v1(ScenesEndpoint(ledfx), "PUT", body)
+    assert v1_reason(response) == "Scene S1 will activate in 5s"
     assert ledfx.loop.call_later.call_args.args[0] == 5
 
 
@@ -934,7 +910,7 @@ def _playlists(ledfx: MagicMock) -> PlaylistsEndpoint:
 async def test_invalid_playlist_is_a_validation_error() -> None:
     ledfx = fake_ledfx()
     body = {"name": "p", "mode": "sideways"}
-    status, response = await _call(_playlists(ledfx), "POST", body)
+    status, response = await call_v1(_playlists(ledfx), "POST", body)
     assert status == 400
     assert ["mode"] in [e["loc"] for e in response["errors"]]
     assert not ledfx.config.playlists
@@ -942,14 +918,14 @@ async def test_invalid_playlist_is_a_validation_error() -> None:
 
 async def test_playlist_name_must_be_a_string() -> None:
     ledfx = fake_ledfx()
-    _, response = await _call(_playlists(ledfx), "POST", {"name": 5})
-    assert "'id' or 'name'" in _reason(response)
+    _, response = await call_v1(_playlists(ledfx), "POST", {"name": 5})
+    assert "'id' or 'name'" in v1_reason(response)
 
 
 async def test_invalid_playlist_timing_is_a_validation_error() -> None:
     ledfx = fake_ledfx()
     body = {"action": "start", "id": "p", "timing": {"jitter": "lots"}}
-    status, response = await _call(_playlists(ledfx), "PUT", body)
+    status, response = await call_v1(_playlists(ledfx), "PUT", body)
     assert status == 400 and response["errors"]
 
 
@@ -959,8 +935,8 @@ async def test_invalid_playlist_timing_is_a_validation_error() -> None:
 )
 async def test_playlist_ids_must_be_strings(method: str, body: object) -> None:
     ledfx = fake_ledfx()
-    status, response = await _call(_playlists(ledfx), method, body)
-    assert status == 200 and "id required" in _reason(response)
+    status, response = await call_v1(_playlists(ledfx), method, body)
+    assert status == 200 and "id required" in v1_reason(response)
 
 
 async def test_playlist_start_is_refused_in_safe_mode() -> None:
@@ -972,9 +948,9 @@ async def test_playlist_start_is_refused_in_safe_mode() -> None:
     )
     ledfx.config_store.error = "the config could not be backed up"
     endpoint = _playlists(ledfx)
-    status, response = await _call(endpoint, "PUT", {"action": "start", "id": "p"})
+    status, response = await call_v1(endpoint, "PUT", {"action": "start", "id": "p"})
     assert status == 200
-    assert _reason(response).startswith("Config changes are disabled in safe mode")
+    assert v1_reason(response).startswith("Config changes are disabled in safe mode")
     assert (await ledfx.playlists.get_state())["active_playlist"] is None
 
 
@@ -982,11 +958,12 @@ async def test_playlist_start_is_refused_in_safe_mode() -> None:
 
 
 async def test_asset_upload_must_be_multipart() -> None:
-    request = _request("POST", raw="not json")
+    request = v1_request("POST", raw="not json")
     request.match_info = dict[str, str]()
     response = await AssetsEndpoint(fake_ledfx()).handler(request)
     assert (
-        _reason(json.loads(response.text or "")) == "Upload must be multipart/form-data"
+        v1_reason(json.loads(response.text or ""))
+        == "Upload must be multipart/form-data"
     )
 
 
@@ -1043,11 +1020,11 @@ async def test_wrong_typed_fields_are_named(
     endpoint: type[RestEndpoint], method: str, body: object, reason: str
 ) -> None:
     ledfx = fake_ledfx()
-    request = _request(method, body)
+    request = v1_request(method, body)
     request.query = dict[str, str]()
     request.match_info = dict[str, str]()
     response = await endpoint(ledfx).handler(request)
-    assert _reason(json.loads(response.text or "")) == reason
+    assert v1_reason(json.loads(response.text or "")) == reason
 
 
 async def test_audio_device_index_cannot_be_a_bool() -> None:
@@ -1055,14 +1032,14 @@ async def test_audio_device_index_cannot_be_a_bool() -> None:
         "ledfx.api.audio_devices.AudioInputSource.valid_device_indexes",
         return_value=[0, 1],
     ):
-        _, response = await _call(
+        _, response = await call_v1(
             AudioDevicesEndpoint(fake_ledfx()), "PUT", {"audio_device": True}
         )
-    assert _reason(response) == "Invalid device index [True]"
+    assert v1_reason(response) == "Invalid device index [True]"
 
 
 @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
 async def test_sendspin_server_id_must_be_a_string(_) -> None:
     body = {"id": 5, "server_url": "ws://192.168.1.12:8927/sendspin"}
-    _, response = await _call(SendspinServersEndpoint(fake_ledfx()), "POST", body)
-    assert _reason(response) == "Required key not provided: 'id'"
+    _, response = await call_v1(SendspinServersEndpoint(fake_ledfx()), "POST", body)
+    assert v1_reason(response) == "Required key not provided: 'id'"

@@ -26,8 +26,8 @@ from ledfx.events import EffectClearedEvent
 from ledfx.scenes import SceneManager
 from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
-from tests.test_api_validation_responses import _call, _reason
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.v1_requests import call_v1, v1_reason
 from tests.test_utilities.virtuals_core import (
     FakeDevice,
     add_virtual,
@@ -83,7 +83,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 
 async def delete_through_v1_route(ledfx: MagicMock) -> None:
-    status, body = await _call(DeviceEndpoint(ledfx), "DELETE", {}, device_id="strip")
+    status, body = await call_v1(DeviceEndpoint(ledfx), "DELETE", {}, device_id="strip")
     assert (status, body) == (200, {"status": "success"})
 
 
@@ -218,9 +218,9 @@ async def test_an_emptied_device_virtual_takes_its_device_too(
 async def test_v1_route_refuses_in_safe_mode(ledfx: MagicMock) -> None:
     """As removing a virtual does: nothing could be saved."""
     enter_safe_mode(ledfx)
-    status, body = await _call(DeviceEndpoint(ledfx), "DELETE", {}, device_id="strip")
+    status, body = await call_v1(DeviceEndpoint(ledfx), "DELETE", {}, device_id="strip")
     assert (status, body["status"]) == (200, "failed")
-    assert _reason(body) == (
+    assert v1_reason(body) == (
         "Config changes are disabled in safe mode: config.json is not valid JSON"
     )
     assert ledfx.devices.get("strip") is not None

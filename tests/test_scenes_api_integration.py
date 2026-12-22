@@ -14,8 +14,8 @@ from ledfx.events import SceneDeletedEvent
 from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
-from tests.test_api_validation_responses import _call
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.v1_requests import call_v1
 from tests.test_utilities.virtuals_core import enter_safe_mode
 
 BUILTIN_PRESETS = {
@@ -401,7 +401,7 @@ async def send_to_scenes_route(
     ledfx: MagicMock, method: str, body: Mapping[str, object]
 ) -> V1Reply:
     """Send a request to /api/scenes, as a client would."""
-    http_status, reply = await _call(ScenesEndpoint(ledfx), method, body)
+    http_status, reply = await call_v1(ScenesEndpoint(ledfx), method, body)
     payload = reply.get("payload", {})
     return V1Reply(http_status, reply["status"], payload.get("reason"))
 
@@ -412,7 +412,7 @@ async def delete_scene_through_v1(
     """DELETE a scene through one of V1_DELETE_ROUTES, as a request would."""
     if route == "/api/scenes":
         return await send_to_scenes_route(ledfx, "DELETE", {"id": scene_id})
-    http_status, reply = await _call(
+    http_status, reply = await call_v1(
         SceneEndpoint(ledfx), "DELETE", {}, scene_id=scene_id
     )
     payload = reply.get("payload", {})

@@ -24,10 +24,10 @@ from ledfx.effects.audio import (
     PortAudioDevices,
 )
 from ledfx.sendspin import SENDSPIN_AVAILABLE
-from tests.test_api_validation_responses import _call
 from tests.test_snapcast_server_change import local_inputs
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
+from tests.test_utilities.v1_requests import call_v1
 
 __all__ = ["local_inputs"]  # a fixture
 
@@ -103,7 +103,7 @@ def opened_with(streams: MagicMock, key: str) -> list[str]:
 
 
 async def put(core: MagicMock, server_id: str, body: dict[str, str]) -> None:
-    _, response = await _call(
+    _, response = await call_v1(
         SendspinServerEndpoint(core), "PUT", body, server_id=server_id
     )
     assert response["status"] == "success"
@@ -179,7 +179,7 @@ async def test_removing_the_server_closes_its_stream_for_good(
     core = make_core(always_on=True)
     core.audio_service.subscribe(an_effect_callback)
 
-    _, response = await _call(
+    _, response = await call_v1(
         SendspinServerEndpoint(core), "DELETE", {}, server_id="living-room"
     )
 
@@ -224,7 +224,7 @@ async def test_removing_the_old_server_leaves_the_newly_chosen_one_open(
     core.audio_service.apply_audio_config(
         AudioConfig(audio_device=1, audio_device_name="SENDSPIN: kitchen")
     )
-    _, response = await _call(
+    _, response = await call_v1(
         SendspinServerEndpoint(core), "DELETE", {}, server_id="living-room"
     )
     assert stopping.is_alive()  # the close still blocks: all three wait
@@ -262,7 +262,7 @@ async def test_choosing_a_server_and_removing_it_during_a_close_leaves_no_stream
         AudioConfig(audio_device=1, audio_device_name="SENDSPIN: kitchen")
     )
     core.audio_service.apply_audio_config(living_room)
-    _, response = await _call(
+    _, response = await call_v1(
         SendspinServerEndpoint(core), "DELETE", {}, server_id="living-room"
     )
     assert stopping.is_alive()  # the close still blocks: all four wait
@@ -282,7 +282,7 @@ async def test_the_stream_reports_to_the_audio_service(streams: MagicMock) -> No
 
 
 async def delete(core: MagicMock, server_id: str = "living-room") -> None:
-    _, response = await _call(
+    _, response = await call_v1(
         SendspinServerEndpoint(core), "DELETE", {}, server_id=server_id
     )
     assert response["status"] == "success", response
@@ -291,7 +291,7 @@ async def delete(core: MagicMock, server_id: str = "living-room") -> None:
 async def post(core: MagicMock, url: str = OLD_URL) -> None:
     """Add the living room through v1."""
     body = {"id": "living-room", "server_url": url}
-    _, response = await _call(SendspinServersEndpoint(core), "POST", body)
+    _, response = await call_v1(SendspinServersEndpoint(core), "POST", body)
     assert response["status"] == "success", response
 
 

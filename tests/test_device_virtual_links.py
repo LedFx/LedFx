@@ -12,9 +12,10 @@ from ledfx.api.virtual import VirtualEndpoint
 from ledfx.api.virtuals import VirtualsEndpoint
 from ledfx.configuration.fields import DeviceIdStr
 from ledfx.virtuals import Virtual
-from tests.test_api_validation_responses import _call, _devices
+from tests.test_api_validation_responses import _devices
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.v1_requests import call_v1
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     install_virtuals,
@@ -54,14 +55,14 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 
 async def test_a_device_names_its_own_virtual(ledfx: MagicMock) -> None:
-    _, body = await _call(DevicesEndpoint(ledfx), "GET")
+    _, body = await call_v1(DevicesEndpoint(ledfx), "GET")
     assert body["devices"]["kitchen"]["own_virtual_id"] == "kitchen-1"
     assert body["devices"]["porch"]["own_virtual_id"] is None
 
 
 async def test_a_new_device_names_its_own_virtual(ledfx: MagicMock) -> None:
     config = {"name": "New ring", "pixel_count": 10}
-    _, body = await _call(
+    _, body = await call_v1(
         DevicesEndpoint(ledfx), "POST", {"type": "dummy", "config": config}
     )
     assert body["status"] == "success"
@@ -72,11 +73,11 @@ async def test_a_new_device_names_its_own_virtual(ledfx: MagicMock) -> None:
 
 async def test_a_part_names_its_device(ledfx: MagicMock) -> None:
     part_of = {"device_id": "kitchen", "part": "front"}
-    _, body = await _call(VirtualsEndpoint(ledfx), "GET")
+    _, body = await call_v1(VirtualsEndpoint(ledfx), "GET")
     assert body["virtuals"]["ring"]["part_of"] == part_of
     assert body["virtuals"]["kitchen-1"]["part_of"] is None
 
-    _, body = await _call(VirtualEndpoint(ledfx), "GET", virtual_id="ring")
+    _, body = await call_v1(VirtualEndpoint(ledfx), "GET", virtual_id="ring")
     assert body["ring"]["part_of"] == part_of
 
 
@@ -84,5 +85,5 @@ async def test_info_has_no_migration_report(ledfx: MagicMock) -> None:
     """No update has changed ids."""
     ledfx.http.base_url = "http://127.0.0.1:8888"
     ledfx.silence_scene = None
-    _, body = await _call(InfoEndpoint(ledfx), "GET")
+    _, body = await call_v1(InfoEndpoint(ledfx), "GET")
     assert body["migration_report"] is None

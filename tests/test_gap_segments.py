@@ -13,9 +13,10 @@ from ledfx.configuration.models import Segment
 from ledfx.devices import Device
 from ledfx.errors import Invalid
 from ledfx.virtuals import MAX_GAP_PIXELS, Virtual
-from tests.test_api_validation_responses import _call, _devices
+from tests.test_api_validation_responses import _devices
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.v1_requests import call_v1
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -88,7 +89,7 @@ async def test_v1_takes_an_old_gap(ledfx: MagicMock, sent: str) -> None:
     """Clients up to 2.2.0 send "gap-<virtual id>". It is stored as every gap."""
     body = {"segments": [["strip", 0, 4, False], [sent, 5, 9, False]]}
     endpoint = VirtualEndpoint(ledfx)
-    _, reply = await _call(endpoint, "POST", body, virtual_id=SIGN)
+    _, reply = await call_v1(endpoint, "POST", body, virtual_id=SIGN)
     segments = [["strip", 0, 4, False], ["gap", 5, 9, False]]
     assert reply == {"status": "success", "segments": segments}
     entry = ledfx.virtuals.get_or_raise(SIGN).entry

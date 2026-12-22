@@ -32,10 +32,10 @@ from ledfx.events import (
 )
 from ledfx.log_queue import LogQueue
 from ledfx.snapcast_servers import SnapcastServers
-from tests.test_api_validation_responses import _call
 from tests.test_utilities import fake_sounddevice
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
+from tests.test_utilities.v1_requests import call_v1
 
 LIVING_ROOM = {"audio_device": 0, "audio_device_name": "SNAPCAST: living-room"}
 SERVERS = {"living-room": {"host": "192.0.2.12"}, "kitchen": {"host": "192.0.2.30"}}
@@ -110,14 +110,14 @@ def errors_told(core: MagicMock) -> list[str]:
 
 
 async def put(core: MagicMock, body: dict[str, object]) -> None:
-    _, response = await _call(
+    _, response = await call_v1(
         SnapcastServerEndpoint(core), "PUT", body, server_id="living-room"
     )
     assert response["status"] == "success"
 
 
 async def delete(core: MagicMock) -> None:
-    _, response = await _call(
+    _, response = await call_v1(
         SnapcastServerEndpoint(core), "DELETE", {}, server_id="living-room"
     )
     assert response["status"] == "success"
@@ -126,7 +126,7 @@ async def delete(core: MagicMock) -> None:
 async def post(core: MagicMock, host: str = "192.0.2.12") -> None:
     """Add the living room through v1."""
     body = {"id": "living-room", "host": host}
-    _, response = await _call(SnapcastServersEndpoint(core), "POST", body)
+    _, response = await call_v1(SnapcastServersEndpoint(core), "POST", body)
     assert response["status"] == "success", response
 
 
@@ -216,7 +216,7 @@ async def test_choosing_a_server_connects_to_it_with_no_effect(
     )
     assert hosts_opened(streams) == []
 
-    _, response = await _call(AudioDevicesEndpoint(core), "PUT", {"audio_device": 1})
+    _, response = await call_v1(AudioDevicesEndpoint(core), "PUT", {"audio_device": 1})
 
     assert response["status"] == "success"
     assert core.config.audio.audio_device_name == "SNAPCAST: kitchen"
