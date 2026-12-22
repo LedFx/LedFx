@@ -147,6 +147,9 @@ def test_of_two_equal_gradients_the_first_is_taken_and_reported() -> None:
         {
             "path": "user_gradients.Second",
             "reason": "It equals another saved gradient, which lights refer to now",
+            "code": "equal_gradient",
+            "missing": None,
+            "thing": {"kind": "gradient", "id": id_of(config, "Second")},
             "value": "First",
         }
     ]

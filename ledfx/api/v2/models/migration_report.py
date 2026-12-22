@@ -4,8 +4,8 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ledfx.configuration.migration_report import StoredReport
-from ledfx.configuration.migrations.report import ReportedKind
+from ledfx.configuration.migration_report import MigrationReports, StoredReport
+from ledfx.configuration.migrations.report import ReportCode, ReportedKind, ThingKind
 
 
 class ChangedIds(BaseModel):
@@ -29,18 +29,50 @@ class RenamedThing(BaseModel):
     to_name: str = Field(alias="to")
 
 
+class ReportedThing(BaseModel):
+    """What an entry of the report is about, as it is now."""
+
+    kind: ThingKind
+    id: str | None = Field(description="Null when it is gone.")
+    name: str | None = Field(
+        default=None, description="Null when it is gone, or has no name."
+    )
+    effect_type: str | None = Field(
+        default=None, description="A user preset's: its id is unique in this type."
+    )
+
+
 class RemovedReference(BaseModel):
     """An entry, a reference or a value that is gone."""
 
     path: str = Field(description="Where it was in the old config.json.")
-    reason: str
+    code: ReportCode = Field(
+        description=(
+            "Why. missing_reference: it names a thing that isn't there. "
+            "became_gap: pixels of a virtual are a gap now, not on a device. "
+            "gap_device: a device or virtual that only stood for a gap. "
+            "second_own_virtual: another virtual is the device's own already. "
+            "too_many_segments: a Govee light can't have as many. "
+            "equal_gradient: another saved gradient has the same value, and "
+            "lights refer to that one. A later version can have more codes: "
+            "show the reason for one you don't know."
+        )
+    )
+    reason: str = Field(description="The same in words, for people.")
+    missing: ReportedKind | None = Field(
+        description="For missing_reference: the kind of the thing that isn't there."
+    )
+    thing: ReportedThing | None = Field(
+        description=(
+            "What the path is in, such as the scene that had the reference. "
+            "Null for a setting of LedFx itself, and when it can't be told."
+        )
+    )
 
 
-class KeptReference(BaseModel):
+class KeptReference(RemovedReference):
     """A reference that names nothing, and stays."""
 
-    path: str = Field(description="Where it was in the old config.json.")
-    reason: str
     value: str | None = Field(
         default=None, description="Null when it is too long for an id."
     )
@@ -64,9 +96,27 @@ class MigrationReport(BaseModel):
     kept: list[KeptReference]
 
     @classmethod
-    def of(cls, stored: StoredReport, *, acknowledged: bool) -> Self:
-        """Raises ValidationError when the file held something else."""
-        return cls.model_validate({**stored, "acknowledged": acknowledged})
+    def of(
+        cls, stored: StoredReport, reports: MigrationReports, *, acknowledged: bool
+    ) -> Self:
+        """The report, with its things as they are now. Raises ValidationError
+        when the file held something else."""
+        report = cls.model_validate({**stored, "acknowledged": acknowledged})
+        for entry in (*report.removed, *report.kept):
+            if entry.thing is not None:
+                _bring_up_to_date(entry.thing, stored, reports)
+        return report
+
+
+def _bring_up_to_date(
+    thing: ReportedThing, stored: StoredReport, reports: MigrationReports
+) -> None:
+    """Give thing the id and the name that it has now."""
+    current = reports.current(
+        stored["ids"], thing.kind, thing.id or "", thing.effect_type
+    )
+    thing.id = None if current is None else current.id
+    thing.name = None if current is None else current.name
 
 
 class MigrationReportUpdate(BaseModel):

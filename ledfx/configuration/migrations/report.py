@@ -14,6 +14,44 @@ ReportedKind = Literal[
     "device", "virtual", "scene", "user_preset", "playlist", "integration"
 ]
 
+ThingKind = Literal[ReportedKind, "venue", "gradient"]
+
+ReportCode = Literal[
+    "missing_reference",
+    "became_gap",
+    "gap_device",
+    "second_own_virtual",
+    "too_many_segments",
+    "equal_gradient",
+]
+"""Why an entry is in the report, for a program: the reason is for people."""
+
+
+@dataclass(frozen=True)
+class Cause:
+    code: ReportCode
+    reason: str
+    missing: ReportedKind | None = None
+    """What kind of thing a reference names that isn't there."""
+
+
+def no_such(kind: ReportedKind) -> Cause:
+    """A reference names a thing of this kind that isn't there."""
+    word = "preset" if kind == "user_preset" else kind
+    return Cause("missing_reference", f"no such {word}", kind)
+
+
+class Thing(TypedDict):
+    """What an entry of the report is about, such as the scene that had the
+    reference."""
+
+    kind: ThingKind
+    id: str
+    """Its id when the step ran. A later step may have changed it: then
+    ChangedIds has the new one."""
+    effect_type: NotRequired[str]
+    """A user preset's: two effect types can have a preset with one id."""
+
 
 class ChangedIds(TypedDict):
     """The new id of each thing by its old one. One that isn't here kept its
@@ -53,13 +91,15 @@ class Removed(TypedDict):
 
     path: str
     reason: str
+    code: ReportCode
+    missing: ReportedKind | None
+    thing: Thing | None
+    """None for a setting of LedFx itself, and when the id may be anything."""
 
 
-class Kept(TypedDict):
+class Kept(Removed):
     """A reference that names nothing, and stays."""
 
-    path: str
-    reason: str
     value: NotRequired[str]
     """Left out when it is too long for an id, so may be anything."""
 
@@ -89,14 +129,38 @@ class MigrationReport:
             {"kind": kind, "id": new_id, "from": old_name, "to": new_name}
         )
 
-    def add_removed(self, path: str, reason: str) -> None:
-        self.removed.append({"path": path, "reason": reason})
+    def add_removed(self, path: str, cause: Cause, thing: Thing | None) -> None:
+        self.removed.append(
+            {
+                "path": path,
+                "reason": cause.reason,
+                "code": cause.code,
+                "missing": cause.missing,
+                "thing": thing,
+            }
+        )
 
-    def add_kept(self, path: str, reason: str, value: str | None = None) -> None:
-        kept: Kept = {"path": path, "reason": reason}
+    def add_kept(
+        self, path: str, cause: Cause, thing: Thing | None, value: str | None = None
+    ) -> None:
+        kept: Kept = {
+            "path": path,
+            "reason": cause.reason,
+            "code": cause.code,
+            "missing": cause.missing,
+            "thing": thing,
+        }
         if value is not None and len(value) <= _LONGEST_ID:
             kept["value"] = value
         self.kept.append(kept)
+
+
+def thing_with_old_id(kind: ThingKind, old_id: str) -> Thing | None:
+    """The thing that has old_id. None for one too long for an id, which may
+    be anything, so isn't stored."""
+    if len(old_id) > _LONGEST_ID:
+        return None
+    return {"kind": kind, "id": old_id}
 
 
 def id_in_path(old_id: str) -> str:

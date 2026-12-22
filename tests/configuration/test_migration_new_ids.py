@@ -431,7 +431,14 @@ def test_a_segment_on_an_unknown_device_stays() -> None:
     migrated = Migrated({"virtuals": [virtual("desk", "Desk", segments)]})
     assert migrated.segment_devices(0) == ["gone", "gone"]
     assert migrated.report.kept == [
-        {"path": "virtuals.desk.segments", "reason": "no such device", "value": "gone"}
+        {
+            "path": "virtuals.desk.segments",
+            "reason": "no such device",
+            "code": "missing_reference",
+            "missing": "device",
+            "thing": {"kind": "virtual", "id": migrated.config.virtuals[0].id},
+            "value": "gone",
+        }
     ]
 
 
@@ -458,6 +465,9 @@ def test_the_settings_of_an_unknown_effect_follow_too() -> None:
         {
             "path": "virtuals.desk.effects.gone2d.config.foreground",
             "reason": "no such virtual",
+            "code": "missing_reference",
+            "missing": "virtual",
+            "thing": {"kind": "virtual", "id": migrated.config.virtuals[0].id},
             "value": "gone",
         }
     ]
@@ -505,6 +515,35 @@ def test_settings_that_name_nothing_are_cleared() -> None:
         "now_playing.track_text.virtual_ids[0]",
         "now_playing.track_text.preset",
     ]
+    assert [removed["thing"] for removed in migrated.report.removed] == [
+        {"kind": "scene", "id": party_id},
+        {"kind": "playlist", "id": mix.id},
+        *[None] * 6,
+    ]
+    assert [removed["missing"] for removed in migrated.report.removed] == [
+        *["virtual", "scene", "scene", "playlist", "scene"],
+        *["virtual", "virtual", "user_preset"],
+    ]
+
+
+def test_a_preset_in_the_report_has_its_effect_type() -> None:
+    preset: Raw = {"name": "Mine", "config": {"mask": "gone"}}
+    migrated = Migrated({"user_presets": {"blender": {"mine": preset}}})
+    (kept,) = migrated.report.kept
+    assert kept["thing"] == {
+        "kind": "user_preset",
+        "id": migrated.report.ids["user_presets"]["blender"]["mine"],
+        "effect_type": "blender",
+    }
+
+
+def test_the_second_thing_with_an_id_is_reported_by_its_own() -> None:
+    lost: list[list[object]] = [["gone", 0, 4, False]]
+    migrated = Migrated(
+        {"virtuals": [virtual("desk", "Desk"), virtual("desk", "Shelf", lost)]}
+    )
+    (kept,) = migrated.report.kept
+    assert kept["thing"] == {"kind": "virtual", "id": migrated.virtual_ids()[1]}
 
 
 # ---- venues ----
@@ -659,6 +698,9 @@ def test_a_scenes_preset_that_is_gone_stays(effect_type: str, preset: str) -> No
         {
             "path": "scenes.party.virtuals.desk.preset",
             "reason": "no such preset",
+            "code": "missing_reference",
+            "missing": "user_preset",
+            "thing": {"kind": "scene", "id": next(iter(migrated.config.scenes))},
             "value": preset,
         }
     ]
