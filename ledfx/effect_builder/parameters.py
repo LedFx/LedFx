@@ -28,7 +28,12 @@ from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import InitErrorDetails, PydanticCustomError, core_schema
 
 from ledfx.color import validate_color, validate_gradient
-from ledfx.configuration.fields import JsonExtra, PaletteSetting
+from ledfx.configuration.fields import (
+    X_CHOICE_HELP,
+    X_LABELS,
+    JsonExtra,
+    PaletteSetting,
+)
 from ledfx.effect_builder.formula import (
     Formula,
     FormulaProblem,
@@ -39,9 +44,6 @@ from ledfx.effect_builder.sources import SOURCES, SourceName
 from ledfx.ids import IdKind
 
 X_VARIES = "x-ledfx-varies"
-# By value, beside an enum.
-X_LABELS = "x-ledfx-labels"
-X_CHOICE_HELP = "x-ledfx-choice-help"
 
 # What a formula can use besides the sources.
 TIME = "t"
@@ -201,6 +203,10 @@ class Number:
             "maximum": self.highest,
             X_VARIES: str(self.varies),
         }
+
+
+# On a whole number, which has no Number: it says that it stays as it is too.
+IS_PLAIN = JsonExtra({X_VARIES: str(Varies.NEVER)})
 
 
 def number_of(field: FieldInfo) -> Number | None:

@@ -2,7 +2,7 @@
 inputs.
 
 read_description checks one and finds everything wrong with it at once. The
-document itself is kept as it was sent, so that a browser gets back exactly what
+document itself is kept as it was sent, so that a client gets back exactly what
 it wrote.
 """
 

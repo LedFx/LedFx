@@ -116,6 +116,7 @@ def test_choices_switches_whole_numbers_and_colours() -> None:
     assert _schema(saved_type, "color_by")["enum"] == ["place", "level"]
     assert _schema(saved_type, "bands")["type"] == "integer"
     assert _schema(saved_type, "bands")["maximum"] == 128
+    assert "x-ledfx-varies" not in _schema(saved_type, "bands")
     with pytest.raises(ValidationError):
         saved_type.config_model().model_validate({"bands": 200}, context={"runtime": 1})
     assert _schema(saved_type, "mirrored")["type"] == "boolean"

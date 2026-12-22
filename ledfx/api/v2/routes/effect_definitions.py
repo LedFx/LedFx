@@ -16,6 +16,7 @@ from ledfx.api.v2.models.effect_definitions import (
     shown_change,
     shown_definition,
 )
+from ledfx.api.v2.models.effect_node_types import EffectNodeTypes, effect_node_types
 from ledfx.api.v2.models.ids import SavedEffectIdParam
 from ledfx.api.v2.models.usage import Usage
 from ledfx.configuration.fields import RUNTIME_CONTEXT
@@ -60,6 +61,16 @@ async def list_effect_definitions(ledfx: LedFxDep) -> list[AnyEffectDefinition]:
     are its settings (GET /schemas/effect/{effect_id}).
     """
     return [shown_definition(entry) for entry in ledfx.saved_effects.entries()]
+
+
+@router.get("/effect-nodes")
+async def list_effect_nodes() -> EffectNodeTypes:
+    """List what a definition can be made of.
+
+    Each type of node with its settings, and what a setting can follow in the sound.
+    The answer changes only with the version of LedFx.
+    """
+    return effect_node_types()
 
 
 @router.get("/effect-recipes")
