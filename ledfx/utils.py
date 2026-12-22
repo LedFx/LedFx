@@ -1241,6 +1241,13 @@ def download_picture(
     if not validate_pil_image(image):
         _LOGGER.warning("Invalid PIL format or dimensions: %s", shown)
         raise Invalid(f"LedFx doesn't take this picture's format or size: {shown}")
+    # A server that states no length can break off unnoticed: only decoding shows
+    # that a part is missing. After the check of its size, which decoding needs.
+    try:
+        image.load()
+    except Exception as e:
+        _LOGGER.warning("Failed to decode image: %s : %s", shown, error_for_log(e))
+        raise Invalid(f"This is not a picture that LedFx can read: {shown}") from e
 
     content_type = headers.get("Content-Type", "image/jpeg")
     return DownloadedPicture(image, data, content_type.split(";")[0].strip().lower())

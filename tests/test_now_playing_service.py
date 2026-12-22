@@ -380,16 +380,20 @@ class TestNowPlayingServiceSetArtworkBytes:
         assert time.monotonic() - started < 3
         assert "Not done within 0.3 s" in caplog.text
 
+    @pytest.mark.parametrize("states_its_length", [True, False])
     def test_a_cover_that_is_cut_short_is_not_taken(
-        self, service: NowPlayingService, monkeypatch: pytest.MonkeyPatch
+        self,
+        service: NowPlayingService,
+        monkeypatch: pytest.MonkeyPatch,
+        states_its_length: bool,
     ) -> None:
         """Its first half opens as a picture, and would be stored."""
         blocked = [ipaddress.ip_network("192.0.2.0/24")]
         monkeypatch.setattr(security_utils, "ALWAYS_BLOCKED_IP_NETWORKS", blocked)
         cover = png_bytes(200, 200)
+        length = f"Content-Length: {len(cover)}\r\n" if states_its_length else ""
         headers = (
-            "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n"
-            f"Content-Length: {len(cover)}\r\n\r\n"
+            f"HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n{length}\r\n"
         ).encode()
         half = headers + cover[: len(cover) // 2]
 
