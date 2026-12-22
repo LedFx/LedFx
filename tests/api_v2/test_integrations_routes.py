@@ -162,6 +162,7 @@ async def test_no_answer_holds_a_secret(v2_client: Client) -> None:
     answers = [
         await v2_client.get(URL),
         await v2_client.get(path),
+        await v2_client.patch(path, json={"config": {"username": "you"}}),
         await v2_client.patch(path, json={"config": {"port": 1884}}),
         await v2_client.patch(path, json={"config": {"nosuch": SECRET}}),
         await v2_client.patch(path, json={"config": {"password": [SECRET]}}),
@@ -175,13 +176,71 @@ async def test_no_answer_holds_a_secret(v2_client: Client) -> None:
 async def test_a_secret_is_kept_until_it_is_sent(
     v2_client: Client, empty: str | None
 ) -> None:
-    changed = await patch(v2_client, "int_br0ker0000", {"config": {"port": 1884}})
+    changed = await patch(v2_client, "int_br0ker0000", {"config": {"username": "you"}})
     assert changed["secrets_set"] == ["password"]
     assert stored(v2_client, "int_br0ker0000").config["password"] == SECRET
 
     changed = await patch(v2_client, "int_br0ker0000", {"config": {"password": empty}})
     assert changed["secrets_set"] == []
     assert stored(v2_client, "int_br0ker0000").config["password"] == ""
+
+
+ELSEWHERE = [
+    ({"ip_address": "192.0.2.9"}, "the address has changed"),
+    ({"port": 1884}, "the address has changed"),
+    ({"tls": False}, "TLS is off now"),
+]
+
+
+@pytest.mark.parametrize(("change", "why"), ELSEWHERE)
+async def test_a_stored_secret_goes_only_to_the_address_it_was_entered_for(
+    v2_client: Client, change: dict[str, object], why: str
+) -> None:
+    broker = "int_br0ker0000"
+    await patch(v2_client, broker, {"config": {"tls": True, "username": "you"}})
+    before = dict(stored(v2_client, broker).config)
+    assert before["password"] == SECRET  # switching TLS on kept it
+
+    resp = await v2_client.patch(f"{URL}/{broker}", json={"config": change})
+
+    assert resp.status == 422
+    assert (await resp.json())["errors"] == [
+        {
+            "loc": ["body", "config", "password"],
+            "msg": f"Enter the password again: {why}",
+            "type": "secret_needed",
+        }
+    ]
+    assert stored(v2_client, broker).config == before
+
+    for sent in ("entered again", "", None):
+        await patch(v2_client, broker, {"config": {**change, "password": sent}})
+        assert stored(v2_client, broker).config["password"] == (sent or "")
+        await core_of(v2_client).integrations.update(broker, before)
+
+
+@pytest.mark.parametrize(("change", "why"), ELSEWHERE)
+async def test_without_a_stored_secret_there_is_none_to_send(
+    v2_client: Client, change: dict[str, object], why: str
+) -> None:
+    broker = "int_br0ker0000"
+    await patch(v2_client, broker, {"config": {"tls": True, "password": None}})
+    changed = await patch(v2_client, broker, {"config": change})
+    assert changed["secrets_set"] == []
+
+
+async def test_the_host_of_an_address_with_a_login_is_no_other_address(
+    v2_client: Client,
+) -> None:
+    """v2 shows the host alone, and a client may send it back."""
+    broker = "int_br0ker0000"
+    integration = core_of(v2_client).integrations.get(broker)
+    settings = integration.config.as_dict()
+    await core_of(v2_client).integrations.update(
+        broker, {**settings, "ip_address": "mqtt://me@broker.test"}
+    )
+    changed = await patch(v2_client, broker, {"config": {"ip_address": "broker.test"}})
+    assert changed["secrets_set"] == ["password"]
 
 
 @pytest.mark.parametrize(
@@ -253,7 +312,8 @@ async def test_an_address_without_a_login_is_shown_as_it_is(
 
 @pytest.mark.parametrize("host", ["küche_1.local", "192.0.2.7", "::1", "fe80::1%eth0"])
 async def test_an_address_can_be_any_host(v2_client: Client, host: str) -> None:
-    changed = await patch(v2_client, "int_br0ker0000", {"config": {"ip_address": host}})
+    config = {"ip_address": host, "password": SECRET}
+    changed = await patch(v2_client, "int_br0ker0000", {"config": config})
     assert changed["config"]["ip_address"] == host
 
 
@@ -519,8 +579,9 @@ async def test_a_refused_patch_changes_nothing(
 
 
 async def test_a_stored_empty_topic_blocks_no_other_change(v2_client: Client) -> None:
-    changed = await patch(v2_client, "int_br0ker0000", {"config": {"port": 1884}})
-    assert (changed["config"]["topic"], changed["config"]["port"]) == ("", 1884)
+    changed = await patch(v2_client, "int_br0ker0000", {"config": {"username": "you"}})
+    config = changed["config"]
+    assert (config["topic"], config["username"]) == ("", "you")
 
 
 # Deleting

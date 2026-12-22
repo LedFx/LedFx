@@ -39663,7 +39663,7 @@
     },
     "/api/v2/discovery/mqtt": {
       "post": {
-        "description": "Answers at once with a job, which runs for about 3 seconds, and for 6 at\nmost when one is slow to answer; read it with GET /jobs/{job_id}. Its result\ngrows as they answer; found says which of the two each one is. The search\nadds nothing. To connect to a broker, create an integration of type mqtt or\nmqtt_hass with its address as ip_address, and its port; one of type mqtt\nneeds a topic too. Home Assistant does not say which broker it uses: that is\noften one on the same address, at port 1883. Many brokers don't announce\nthemselves, so an empty result does not mean that there is none. While a\nsearch runs, another request gets the same job.",
+        "description": "Answers at once with a job, which runs for about 3 seconds, and for 6 at\nmost when one is slow to answer; read it with GET /jobs/{job_id}. Its result\ngrows as they answer; found says which of the two each one is. The search\nadds nothing. To connect to a broker, create an integration of type mqtt or\nmqtt_hass with its address as ip_address, and its port; one of type mqtt\nneeds a topic too. One at port 8883 usually needs tls as well, and as its\nip_address the name in its certificate. Home Assistant does not say which\nbroker it uses: that is often one on the same address, at port 1883. Many\nbrokers don't announce themselves, so an empty result does not mean that\nthere is none. While a search runs, another request gets the same job.",
         "operationId": "discover_mqtt",
         "responses": {
           "202": {
@@ -42713,7 +42713,7 @@
         ]
       },
       "patch": {
-        "description": "Only what is sent changes, all or nothing. The settings are checked against\nthe integration's type; one the change leaves alone is kept even if it lies\noutside the bounds v2 accepts in a request. A secret that is not sent keeps\nits value; null clears it. A change of settings closes the connection of one\nthat is on, and opens it again with the new ones. The answer does not wait\nfor the connection: its status is then connecting.\n\ndmx_paused lets go of the lights of a DMX input, which goes on listening. For\nan integration of another type it is a 422.",
+        "description": "Only what is sent changes, all or nothing. The settings are checked against\nthe integration's type; one the change leaves alone is kept even if it lies\noutside the bounds v2 accepts in a request. A secret that is not sent keeps\nits value; null clears it. A stored secret goes only to the address it was\nentered for: with another ip_address or port, or with tls switched off, send\nit too, or null. Without it, the answer is a 422. A change of settings closes\nthe connection of one that is on, and opens it again with the new ones. The\nanswer does not wait for the connection: its status is then connecting.\n\ndmx_paused lets go of the lights of a DMX input, which goes on listening. For\nan integration of another type it is a 422.",
         "operationId": "update_integration",
         "parameters": [
           {

@@ -12,6 +12,7 @@ from ledfx.api.v2.models.integrations import (
     shown_integration,
 )
 from ledfx.api.v2.models.plugins import (
+    check_secrets_came_along,
     checked_change,
     checked_new_config,
     plugin_checks_config,
@@ -78,9 +79,11 @@ async def update_integration(
     Only what is sent changes, all or nothing. The settings are checked against
     the integration's type; one the change leaves alone is kept even if it lies
     outside the bounds v2 accepts in a request. A secret that is not sent keeps
-    its value; null clears it. A change of settings closes the connection of one
-    that is on, and opens it again with the new ones. The answer does not wait
-    for the connection: its status is then connecting.
+    its value; null clears it. A stored secret goes only to the address it was
+    entered for: with another ip_address or port, or with tls switched off, send
+    it too, or null. Without it, the answer is a 422. A change of settings closes
+    the connection of one that is on, and opens it again with the new ones. The
+    answer does not wait for the connection: its status is then connecting.
 
     dmx_paused lets go of the lights of a DMX input, which goes on listening. For
     an integration of another type it is a 422.
@@ -102,6 +105,7 @@ async def update_integration(
     if update.config:
         variant = registered_variant("integration", integration.type)
         changes = checked_change(variant, integration.config, update.config)
+        check_secrets_came_along(integration.config, changes)
         with plugin_checks_config():
             integration = await ledfx.integrations.update(
                 integration_id,

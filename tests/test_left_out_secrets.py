@@ -162,6 +162,52 @@ def test_a_stored_secret_never_goes_to_another_destination(
     ]
 
 
+MQTT_OVER_TLS = entry(
+    "mqtt", name="M", ip_address="10.0.0.2", port=1883, password="hunter2", tls=True
+)
+
+
+@pytest.mark.parametrize("off", [False, None, "false", 0, "maybe"])
+def test_a_stored_secret_does_not_come_back_without_tls(off: object) -> None:
+    file = exported(a_config(MQTT_OVER_TLS))
+    if off is None:
+        del the_config_of(file)["tls"]
+    else:
+        the_config_of(file)["tls"] = off
+
+    config, to_enter = imported(file, stored=a_config(MQTT_OVER_TLS))
+
+    assert "hunter2" not in str(config)
+    assert to_enter == [
+        SecretsToEnter("integrations", "my-mqtt", "mqtt", ("password",))
+    ]
+
+
+@pytest.mark.parametrize("on", ["true", 1, "on"])
+def test_tls_that_is_written_another_way_is_on_too(on: object) -> None:
+    file = exported(a_config(MQTT_OVER_TLS))
+    the_config_of(file)["tls"] = on
+    config, to_enter = imported(file, stored=a_config(MQTT_OVER_TLS))
+    assert the_config_of(config)["password"] == "hunter2"
+    assert to_enter == []
+
+    # Stored that way too, by hand.
+    stored = a_config(MQTT_OVER_TLS)
+    the_config_of(stored)["tls"] = on
+    the_config_of(file)["tls"] = False
+    config, to_enter = imported(file, stored=stored)
+    assert "hunter2" not in str(config)
+    assert [secrets.settings for secrets in to_enter] == [("password",)]
+
+
+def test_a_stored_secret_comes_back_when_the_file_switches_tls_on() -> None:
+    config, to_enter = imported(
+        exported(a_config(MQTT_OVER_TLS)), stored=a_config(MQTT)
+    )
+    assert the_config_of(config)["password"] == "hunter2"
+    assert to_enter == []
+
+
 @pytest.mark.parametrize("setting", ["ip_address", "port"])
 def test_a_destination_the_file_leaves_out_is_another_one(setting: str) -> None:
     file = exported(a_config(MQTT))

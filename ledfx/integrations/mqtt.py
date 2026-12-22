@@ -39,7 +39,7 @@ from ledfx.utilities.security_utils import host_for_people
 
 _LOGGER = logging.getLogger(__name__)
 
-# Seconds that connect_to_publish waits for the broker to accept it.
+# Seconds that connect_to_publish takes at most, until the broker accepts it.
 PUBLISH_CONNECT_TIMEOUT = 5
 
 # paho's names for a broker's answer to a wrong user name or password.
@@ -52,6 +52,10 @@ _CERTIFICATE_NOT_YET_VALID = 9
 _CERTIFICATE_SIGNED_BY_ITSELF = 18
 _CERTIFICATE_NOT_TRUSTED = (2, 19, 20, 21, 24, 27)
 _CERTIFICATE_FOR_ANOTHER_ADDRESS = (62, 64)
+
+
+# How a handshake fails. A broker without TLS may just reset the connection.
+TlsFailure = ssl.SSLError | ConnectionResetError
 
 
 @dataclass(frozen=True)
@@ -109,9 +113,7 @@ def _is_network_or_device_path(path: str) -> bool:
     return path.replace("\\", "/").startswith(("//", "/??/"))
 
 
-def tls_failure_reason(
-    shown_host: str, error: ssl.SSLError | ConnectionResetError, own_authority: bool
-) -> str:
+def tls_failure_reason(shown_host: str, error: TlsFailure, own_authority: bool) -> str:
     """A sentence for people about a connection whose TLS handshake failed.
     own_authority: whether the certificate is checked against a certificate
     authority in the settings rather than against this computer's."""
@@ -156,7 +158,7 @@ class StartedClient:
         self.own_authority = own_authority
         # The error of the latest attempt to connect, if it failed in TLS: paho
         # says only that an attempt reached no broker (on_connect_fail).
-        self.tls_failure: ssl.SSLError | ConnectionResetError | None = None
+        self.tls_failure: TlsFailure | None = None
         # The generation it was started in: current until the next start
         # or stop.
         self.generation = generation
@@ -236,18 +238,28 @@ class MqttClient:
         it subscribes to nothing. Returns it once the broker accepts it.
 
         Returns None when the broker has not accepted it within
-        PUBLISH_CONNECT_TIMEOUT seconds, having let it go; it stops in the
+        PUBLISH_CONNECT_TIMEOUT seconds of the call, having let it go; it stops in the
         background, as paho's thread may be stuck in a lookup. Returns None
         too when something newer was started or stopped meanwhile, which
         is then left alone."""
-        started = await self._start(
-            host, port, username, password, hands_over_to_integration=False, tls=tls
-        )
-        if started is None:
-            return None
+        started = None
         try:
-            await asyncio.wait_for(started.accepted.wait(), PUBLISH_CONNECT_TIMEOUT)
+            async with asyncio.timeout(PUBLISH_CONNECT_TIMEOUT):
+                # Cut short, it has started no client: it waits only before that.
+                started = await self._start(
+                    host,
+                    port,
+                    username,
+                    password,
+                    hands_over_to_integration=False,
+                    tls=tls,
+                )
+                if started is None:
+                    return None
+                await started.accepted.wait()
         except TimeoutError:
+            if started is None:
+                return None
             if started.latest_failure is not None:
                 _LOGGER.warning("%s", started.latest_failure)
             if started.is_current():
@@ -303,6 +315,7 @@ class MqttClient:
             own_authority=tls is not None and bool(tls.ca_certificate.strip()),
         )
         self._current = started
+        client.user_data_set(started)  # for on_connect_fail
         if context is not None:
             _keep_tls_failure(client, started)
         client.connect_async(host, port, 60)
@@ -353,8 +366,12 @@ class MqttClient:
 
     def on_connect_fail(self, client: mqtt.Client, userdata: object) -> None:
         """paho network thread: hand to the loop that the broker could not be
-        reached. paho tries again."""
-        call_on_loop(self._loop, self._not_reached, client)
+        reached, and the TLS error of this attempt: the next one clears it, and
+        can begin before the loop gets here. paho tries again."""
+        tls_failure = (
+            userdata.tls_failure if isinstance(userdata, StartedClient) else None
+        )
+        call_on_loop(self._loop, self._not_reached, client, tls_failure)
 
     def on_disconnect(
         self,
@@ -410,16 +427,16 @@ class MqttClient:
         if started.hands_over_to_integration:
             self._show_connected(False)
 
-    def _not_reached(self, client: mqtt.Client) -> None:
+    def _not_reached(self, client: mqtt.Client, tls_failure: TlsFailure | None) -> None:
         started = self._started_as_current(client)
         if started is None:
             return
-        if started.tls_failure is not None:
+        if tls_failure is not None:
             self._tell_failed(
                 started,
                 TroubleCode.SETTINGS,
                 tls_failure_reason(
-                    started.shown_host, started.tls_failure, started.own_authority
+                    started.shown_host, tls_failure, started.own_authority
                 ),
             )
             return

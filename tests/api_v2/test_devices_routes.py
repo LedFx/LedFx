@@ -380,6 +380,15 @@ async def test_a_secret_is_kept_until_it_is_sent(
         assert not stored()
 
 
+async def test_a_device_with_a_new_address_keeps_its_secrets(v2_client: Client) -> None:
+    """The router gave it one: it must not need pairing again."""
+    resp = await v2_client.patch(
+        f"{D}/{BRIDGE}", json={"config": {"ip_address": "127.0.0.9"}}
+    )
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["secrets_set"] == ["clientkey", "username"]
+
+
 async def test_what_ledfx_found_out_itself_is_not_a_setting(
     v2_client: Client,
 ) -> None:
