@@ -8,10 +8,14 @@ import io
 import os
 from unittest.mock import MagicMock, patch
 
+import numpy as np
+import pytest
 from PIL import Image
 
+from ledfx.errors import Invalid
 from ledfx.utilities.security_utils import is_allowed_image_extension
-from ledfx.utils import init_image_cache, open_gif, open_image
+from ledfx.utils import image_from_url, init_image_cache, open_gif, open_image
+from tests.test_utilities.fake_web import fake_web
 from tests.test_utilities.naughty_strings import (
     naughty_filenames,
     naughty_paths,
@@ -204,6 +208,26 @@ class TestIntegrationOpenGif:
         assert isinstance(result, Image.Image)
         assert hasattr(result, "n_frames")
         assert result.n_frames == 1
+
+
+def test_an_animation_that_breaks_off_in_a_later_frame_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The server states no length, so nothing but decoding tells."""
+    noise = np.random.default_rng(0).integers(0, 255, (3, 40, 40), dtype=np.uint8)
+    frames = [Image.fromarray(frame) for frame in noise]
+    encoded = io.BytesIO()
+    frames[0].save(encoded, "GIF", save_all=True, append_images=frames[1:])
+    cut_short = encoded.getvalue()[:-200]
+    with Image.open(io.BytesIO(cut_short)) as image:
+        assert getattr(image, "n_frames", 1) == 3
+        image.load()  # the first frame is whole
+    url = "https://images.example.com/bird.gif"
+    web = fake_web(monkeypatch, {url: cut_short})
+    web.stated_lengths[url] = None
+
+    with pytest.raises(Invalid, match="not a picture that LedFx can read"):
+        image_from_url(url, force_refresh=True)
 
 
 class TestSSRFProtection:

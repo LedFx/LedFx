@@ -1241,16 +1241,27 @@ def download_picture(
     if not validate_pil_image(image):
         _LOGGER.warning("Invalid PIL format or dimensions: %s", shown)
         raise Invalid(f"LedFx doesn't take this picture's format or size: {shown}")
-    # A server that states no length can break off unnoticed: only decoding shows
-    # that a part is missing. After the check of its size, which decoding needs.
-    try:
-        image.load()
-    except Exception as e:
-        _LOGGER.warning("Failed to decode image: %s : %s", shown, error_for_log(e))
-        raise Invalid(f"This is not a picture that LedFx can read: {shown}") from e
+    if not content_length:
+        # Such a server can break off unnoticed: only decoding shows that a part is
+        # missing. After the check above, which limits how much there is to decode.
+        try:
+            _decode_every_frame(data)
+        except Exception as e:
+            _LOGGER.warning("Failed to decode image: %s : %s", shown, error_for_log(e))
+            raise Invalid(f"This is not a picture that LedFx can read: {shown}") from e
 
     content_type = headers.get("Content-Type", "image/jpeg")
     return DownloadedPicture(image, data, content_type.split(";")[0].strip().lower())
+
+
+def _decode_every_frame(data: bytes) -> None:
+    """Raises what Pillow raises when a part of the picture is missing or broken.
+    Opens it anew, as decoding a picture takes its bytes from it, which effects
+    read (ImageAsset)."""
+    with Image.open(io.BytesIO(data)) as image:
+        for frame_index in range(getattr(image, "n_frames", 1)):
+            image.seek(frame_index)
+            image.load()
 
 
 def _download(url: str, timeout: float) -> tuple[ImageFile.ImageFile, bool]:
