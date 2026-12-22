@@ -19,11 +19,12 @@ name: PR title
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]
+  merge_group: # an entry of main's merge queue
 
 permissions: {}
 
 concurrency:
-  group: pr-title-${{ github.event.pull_request.number }}
+  group: pr-title-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,7 +35,10 @@ jobs:
     # is a required check, and a skipped run counts as passing, so a description
     # edit after a failed title would otherwise turn it green. Re-checking an
     # unchanged title is cheap.
-    if: github.event.pull_request.state == 'open'
+    #
+    # The merge queue asks for this check as well. There it reads the subjects of
+    # the commits that would go to main: one for each PR.
+    if: github.event_name == 'merge_group' || github.event.pull_request.state == 'open'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -44,7 +48,22 @@ jobs:
           sparse-checkout: .github/scripts/pr_title.py
           sparse-checkout-cone-mode: false
 
+      - name: Check the commits of the merge queue
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.merge_group.base_sha }}
+          HEAD: ${{ github.event.merge_group.head_sha }}
+        run: |
+          subjects=$(gh api "repos/$REPO/compare/$BASE...$HEAD" --jq '.commits[].commit.message | split("\n")[0]')
+          test -n "$subjects"
+          while IFS= read -r subject; do
+            TITLE="$subject" python3 .github/scripts/pr_title.py "$RUNNER_TEMP/comment.md"
+          done <<< "$subjects"
+
       - name: Check the title
+        if: github.event_name == 'pull_request'
         id: check
         continue-on-error: true
         env:
