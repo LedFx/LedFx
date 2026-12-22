@@ -62,7 +62,7 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	const press = part.getByRole('switch', { name: 'Pad 2 of Stage' });
 	await press.click();
 	await expect(press).not.toBeChecked();
-	expect(await presses()).toBe(false);
+	await expect.poll(presses).toBe(false);
 	await press.click();
 	await expect.poll(() => presses()).toBe(true);
 	const all = part.getByRole('switch', { name: 'The desk has the lights' });

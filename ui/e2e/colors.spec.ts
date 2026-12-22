@@ -38,7 +38,7 @@ test('make a gradient of your own, keep it, and remove it', async ({ page, reque
 	await keep.click();
 	await expect(trigger).toHaveText('Harbour');
 	expect(await own()).toContain('Harbour');
-	expect(await stored()).toMatch(/^grd_/);
+	await expect.poll(stored).toMatch(/^grd_/);
 
 	await page.getByRole('button', { name: 'Remove “Harbour”' }).click();
 	const asks = page.getByRole('dialog', { name: 'Remove Harbour?' });
