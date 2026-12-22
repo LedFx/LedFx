@@ -18,6 +18,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ledfx.consts import PROJECT_VERSION
+from ledfx.loop_thread import call_on_loop, log_failure_of
 from ledfx.name_lookup import LedFxLoop
 from ledfx.nowplaying.providers.sendspin import (
     LedFxNowPlaying,
@@ -94,12 +95,6 @@ class _FlacDecoder(Protocol):
     def process(self, data: bytes) -> None: ...
 
     def finish(self) -> None: ...
-
-
-def _log_failure(task: asyncio.Task[None]) -> None:
-    """Log what ended a task that nothing awaits while the stream is open."""
-    if not task.cancelled() and (error := task.exception()) is not None:
-        _LOGGER.error("Sendspin's %s failed", task.get_name(), exc_info=error)
 
 
 class SendspinAudioStream:
@@ -878,27 +873,17 @@ class SendspinAudioStream:
         )
         self._active = False
 
+        loop = self._loop
+        if loop is None:
+            return
         # Signal the stop event so sleeping coroutines wake immediately.
-        if self._stop_event and self._loop and self._loop.is_running():
-            try:
-                self._loop.call_soon_threadsafe(self._stop_event.set)
-            except Exception as exc:  # noqa: BLE001
-                _LOGGER.debug("Exception in stop_event.set: %r", exc)
-
+        if self._stop_event is not None:
+            call_on_loop(loop, self._stop_event.set)
         # Cancel the reconnect task so blocked connect() / sleep() are
         # interrupted via CancelledError rather than waiting for timeout.
-        if self._reconnect_task and self._loop and self._loop.is_running():
-            try:
-                self._loop.call_soon_threadsafe(self._reconnect_task.cancel)
-            except Exception as exc:  # noqa: BLE001
-                _LOGGER.debug("Exception in reconnect_task.cancel: %r", exc)
-
-        # Cancel heartbeat task if running
-        if self._heartbeat_task and self._loop and self._loop.is_running():
-            try:
-                self._loop.call_soon_threadsafe(self._heartbeat_task.cancel)
-            except Exception as exc:  # noqa: BLE001
-                _LOGGER.debug("Exception in heartbeat_task.cancel: %r", exc)
+        for task in (self._reconnect_task, self._heartbeat_task):
+            if task is not None:
+                call_on_loop(loop, task.cancel)
 
     def close(self) -> None:
         """Clean shutdown of the stream.
@@ -924,8 +909,8 @@ class SendspinAudioStream:
                     "force-stopping event loop (id=%s)",
                     id(self),
                 )
-                if self._loop and self._loop.is_running():
-                    self._loop.call_soon_threadsafe(self._loop.stop)
+                if self._loop is not None:
+                    call_on_loop(self._loop, self._loop.stop)
                 thread.join(timeout=3.0)
                 if thread.is_alive():
                     _LOGGER.error(
@@ -965,14 +950,12 @@ class SendspinAudioStream:
             self._reconnect_task = self._loop.create_task(self._reconnect_loop())
             # Start heartbeat/watchdog task
             self._heartbeat_task = self._loop.create_task(
-                self._heartbeat_watchdog_loop(), name="watchdog"
+                self._heartbeat_watchdog_loop()
             )
-            self._heartbeat_task.add_done_callback(_log_failure)
+            log_failure_of(self._heartbeat_task)
             # Silence whenever no audio arrives, for the stream's lifetime.
-            self._silence_task = self._loop.create_task(
-                self._feed_silence(), name="silence feed"
-            )
-            self._silence_task.add_done_callback(_log_failure)
+            self._silence_task = self._loop.create_task(self._feed_silence())
+            log_failure_of(self._silence_task)
             self._loop.run_until_complete(self._reconnect_task)
         except asyncio.CancelledError:
             _LOGGER.info("Sendspin reconnect task cancelled (id=%s)", id(self))

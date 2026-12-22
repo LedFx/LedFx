@@ -536,12 +536,9 @@ class TestSnapcastStream:
             run_stream(server, 20, until=lambda _: len(server.hellos) >= 2)
         assert len(server.hellos) >= 2
 
-    @pytest.mark.parametrize(
-        ("loop", "name"),
-        [("_time_sync_loop", "time sync"), ("_playback_scheduler", "playback")],
-    )
+    @pytest.mark.parametrize("loop", ["_time_sync_loop", "_playback_scheduler"])
     def test_a_failed_loop_is_logged_and_the_stream_reconnects(
-        self, loop: str, name: str, caplog: pytest.LogCaptureFixture
+        self, loop: str, caplog: pytest.LogCaptureFixture
     ) -> None:
         works = getattr(SnapcastAudioStream, loop)
         failed: list[bool] = []
@@ -562,7 +559,8 @@ class TestSnapcastStream:
             # holds up for too long are left out, so any 20 will do.
             _, recorder = run_stream(server, 20, until=lambda r: len(r.loud()) >= 20)
 
-        assert f"Snapcast's {name} failed" in caplog.text
+        logged = [r.getMessage() for r in caplog.records if r.exc_info]
+        assert any("fails_once" in m and m.endswith("failed") for m in logged)
         assert "boom" in caplog.text
         assert len(server.hellos) == 2
         assert len(recorder.loud()) >= 20
