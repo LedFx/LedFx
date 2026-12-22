@@ -150,6 +150,45 @@ async def test_a_certificate_signed_by_itself_is_not_accepted(
 
 
 @both_kinds
+async def test_each_failure_keeps_its_own_reason_when_the_loop_lags(
+    kind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second attempt begins, and fails, before the loop hears of the first."""
+    may_connect, third_began = threading.Event(), threading.Event()
+    attempts: list[mqtt.Client] = []
+
+    def reconnect(client: mqtt.Client) -> None:
+        may_connect.wait(5)
+        attempts.append(client)
+        if len(attempts) == 1:
+            error = ssl.SSLCertVerificationError(1, "certificate verify failed")
+            error.verify_code = 18
+            raise error
+        if len(attempts) == 3:
+            third_began.set()
+        raise ConnectionRefusedError
+
+    monkeypatch.setattr(mqtt.Client, "reconnect", reconnect)
+    integration = _integration(kind, 1)
+    told: list[str] = []
+
+    def tell(code: TroubleCode, reason: str) -> None:
+        told.append(reason)
+
+    monkeypatch.setattr(integration._mqtt, "_failed", tell)
+    await integration.activate()
+    await _until(lambda: integration._mqtt._current is not None)
+    may_connect.set()
+    assert third_began.wait(5)  # the loop does nothing meanwhile
+    await _until(lambda: len(told) >= 2)
+    assert told[:2] == [
+        "The MQTT broker at 127.0.0.1 presented a certificate signed by itself",
+        "No answer from 127.0.0.1",
+    ]
+    await integration.deactivate_and_wait()
+
+
+@both_kinds
 async def test_a_broker_that_stops_is_not_blamed_on_its_certificate(
     kind: str, tmp_path: Path
 ) -> None:
