@@ -4,6 +4,9 @@
     "websocket": {
       "address": "/api/v2/websocket",
       "messages": {
+        "AudioLevel": {
+          "$ref": "#/components/messages/AudioLevel"
+        },
         "Changes": {
           "$ref": "#/components/messages/Changes"
         },
@@ -34,6 +37,9 @@
         "SpectrumFrame": {
           "$ref": "#/components/messages/SpectrumFrame"
         },
+        "SubscribeAudioLevel": {
+          "$ref": "#/components/messages/SubscribeAudioLevel"
+        },
         "SubscribeChanges": {
           "$ref": "#/components/messages/SubscribeChanges"
         },
@@ -63,6 +69,13 @@
   },
   "components": {
     "messages": {
+      "AudioLevel": {
+        "name": "audio_level",
+        "payload": {
+          "$ref": "#/components/schemas/AudioLevel"
+        },
+        "summary": "How loud the sound is that LedFx hears now."
+      },
       "Changes": {
         "name": "changes",
         "payload": {
@@ -202,6 +215,14 @@
         },
         "x-ledfx-binary-kind": 2
       },
+      "SubscribeAudioLevel": {
+        "description": "The first comes at once. It is what LedFx compares with the audio setting\nmin_volume, and it comes below that too, so that a client can show both on one\nscale. It doesn't open the input: LedFx listens to sound while an effect needs\nit.",
+        "name": "subscribe_audio_level",
+        "payload": {
+          "$ref": "#/components/schemas/SubscribeAudioLevel"
+        },
+        "summary": "Hear ten times a second how loud the sound is."
+      },
       "SubscribeChanges": {
         "description": "To miss nothing, wait for the ok and then read the resources over REST;\nafter a reconnect, do the same again. A notice has no values: read the\nresource again. A scene has a notice too when it becomes active or no longer\nis, a preset (by its effect type) when a light begins or ceases to show it,\nand a device when its virtuals or active_virtuals change. These come up to a\nquarter of a second later. What a scene or a virtual shows of a preset\nfollows that preset, and has no notice of its own.",
         "name": "subscribe_changes",
@@ -267,6 +288,42 @@
       }
     },
     "schemas": {
+      "AudioLevel": {
+        "description": "How loud the sound is that LedFx hears now.",
+        "properties": {
+          "id": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 to 1, on the scale of the audio setting min_volume: 1 plus a hundredth of the level in dB, so 1 is 0 dB, as loud as an input can be, and 0.2 is -80 dB. The dB are of the average power of the latest block of sound, which is as long as 1 / sample_rate, after LedFx's filter for min_volume, which smooths it hardly at all. null when LedFx hears nothing: no input is open, or it sends no sound. null comes once, and the numbers go on with the sound",
+            "title": "Level"
+          },
+          "type": {
+            "const": "audio_level",
+            "default": "audio_level",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "level"
+        ],
+        "title": "AudioLevel",
+        "type": "object"
+      },
       "Changes": {
         "description": "What changed since the last one of these, each thing once.",
         "properties": {
@@ -847,6 +904,30 @@
         "title": "SpectrumBands",
         "type": "object"
       },
+      "SubscribeAudioLevel": {
+        "additionalProperties": false,
+        "description": "Hear ten times a second how loud the sound is.\n\nThe first comes at once. It is what LedFx compares with the audio setting\nmin_volume, and it comes below that too, so that a client can show both on one\nscale. It doesn't open the input: LedFx listens to sound while an effect needs\nit.",
+        "properties": {
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "type": {
+            "const": "subscribe_audio_level",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "SubscribeAudioLevel",
+        "type": "object"
+      },
       "SubscribeChanges": {
         "additionalProperties": false,
         "description": "Hear which resources change.\n\nTo miss nothing, wait for the ok and then read the resources over REST;\nafter a reconnect, do the same again. A notice has no values: read the\nresource again. A scene has a notice too when it becomes active or no longer\nis, a preset (by its effect type) when a light begins or ceases to show it,\nand a device when its virtuals or active_virtuals change. These come up to a\nquarter of a second later. What a scene or a virtual shows of a preset\nfollows that preset, and has no notice of its own.",
@@ -1277,6 +1358,53 @@
         }
       ],
       "summary": "The first message of a connection."
+    },
+    "subscribe_audio_level": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SubscribeAudioLevel"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Hear ten times a second how loud the sound is.",
+      "tags": [
+        {
+          "name": "audio level"
+        }
+      ]
+    },
+    "subscribe_audio_level.sends": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/AudioLevel"
+        }
+      ],
+      "summary": "What subscribe_audio_level opens.",
+      "tags": [
+        {
+          "name": "audio level"
+        }
+      ]
     },
     "subscribe_changes": {
       "action": "receive",
