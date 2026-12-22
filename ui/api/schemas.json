@@ -15534,6 +15534,14 @@
           "type": "boolean",
           "default": false
         },
+        "hubs": {
+          "title": "Hubs",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/HubEntry"
+          }
+        },
         "devices": {
           "title": "Devices",
           "type": "array",
@@ -16116,6 +16124,18 @@
               "title": "Type",
               "type": "string"
             },
+            "hub_id": {
+              "title": "Hub Id",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "config": {
               "title": "Config",
               "type": "object",
@@ -16196,6 +16216,93 @@
           "required": [
             "type"
           ]
+        },
+        "HubEntry": {
+          "title": "HubEntry",
+          "description": "A bridge or a server with devices behind it (ledfx.configuration.hubs).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "type": {
+              "title": "Type",
+              "type": "string",
+              "enum": [
+                "hue",
+                "openrgb"
+              ]
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "address": {
+              "title": "Address",
+              "type": "string"
+            },
+            "port": {
+              "title": "Port",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "login": {
+              "title": "Login",
+              "default": null,
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HubLogin"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "name",
+            "address",
+            "port"
+          ]
+        },
+        "HubLogin": {
+          "title": "HubLogin",
+          "description": "What a Hue bridge gave LedFx when its button was pressed.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "username": {
+              "title": "Username",
+              "default": null,
+              "writeOnly": true,
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "clientkey": {
+              "title": "Clientkey",
+              "default": null,
+              "writeOnly": true,
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
         },
         "ImageCacheConfig": {
           "title": "ImageCacheConfig",
