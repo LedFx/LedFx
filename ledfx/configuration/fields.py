@@ -39,6 +39,7 @@ X_WRITEONLY = "writeOnly"  # JSON Schema 2020-12: a secret; v2 takes it, never s
 X_RESTART = "x-ledfx-restart"  # changing this core field requires a restart
 X_LEGACY_SOURCE = "x-ledfx-legacy-source"  # legacy: list this EnumSource's options
 X_REQUIRED_WHEN = "x-ledfx-required-when"  # the settings that make this one required
+X_V2 = "x-ledfx-v2"  # keywords that v2's schemas have beside or in place of v1's
 BACKEND_ONLY_KEYS = (
     X_REQUIRED,
     X_OMIT_DEFAULT,
@@ -46,6 +47,7 @@ BACKEND_ONLY_KEYS = (
     X_RESTART,
     X_LEGACY_SOURCE,
     X_V1_DESCRIPTION,
+    X_V2,
 )
 
 
