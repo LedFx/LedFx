@@ -66,12 +66,15 @@ REPORTED_NAME_LENGTH = 64
 
 
 def reported_name(name: object, otherwise: str) -> str:
-    """The name a device on the network says it has, fit to show and to send:
-    without surrounding spaces, cut short, and with "?" for what UTF-8 can't
-    hold. otherwise, if name is no text or blank."""
-    if not isinstance(name, str) or is_blank(name):
+    """The name a device on the network says it has, as a name that v2 takes: a space
+    for a control character, no surrounding spaces, cut short, and "?" for what UTF-8
+    can't hold. otherwise, if name is no text or shows nothing."""
+    if not isinstance(name, str):
         return otherwise
-    shown = name.strip()[:REPORTED_NAME_LENGTH]
+    spaced = "".join(" " if is_control_character(char) else char for char in name)
+    shown = spaced.strip()[:REPORTED_NAME_LENGTH].strip()
+    if shows_nothing(shown):
+        return otherwise
     return shown.encode("utf-8", "replace").decode("utf-8")
 
 
