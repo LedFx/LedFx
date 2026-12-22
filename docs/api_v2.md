@@ -77,7 +77,7 @@ Venues:
 | Method and path | What it does |
 |---|---|
 | `GET /venues`, `GET /venues/{venue_id}` | List venues, or read one: its virtuals, its colour pads, and which pad is on (`active_pad`) |
-| `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "cols": 4}`) with a rainbow on its pads, and with the virtuals in `virtual_ids`. A name another venue has is a 409, also in a `PATCH` |
+| `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "columns": 4}`) with a rainbow on its pads, and with the virtuals in `virtual_ids`. A name another venue has is a 409, also in a `PATCH` |
 | `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list; with `"move": true` also those in another venue), `color_pads` (`pads` has one pad for each cell), `dmx_paused` |
 | `DELETE /venues/{venue_id}` | Delete a venue; its virtuals stay |
 | `PUT`, `DELETE /venues/{venue_id}/override` | Press a pad (`{"pad_index": 0}`), or clear its colour |
@@ -770,8 +770,8 @@ LedFx   {"type": "ok", "id": 1, "fps": null}
   all of them, or a resource that exists once. For a `preset` the id is the
   effect type. A scene has a notice too when it becomes `active` or no longer is,
   a preset when a light begins or ceases to show it, and a device when its
-  `virtuals` or `active_virtuals` change. LedFx looks for these at most four
-  times a second, so they come up to a quarter of a second after the virtual's.
+  `virtual_ids` or `active_virtual_ids` change. LedFx looks for these at most
+  four times a second, so they come up to a quarter of a second after the virtual's.
   What a scene or a virtual shows of a preset follows that preset and has no
   notice of its own, and neither has the time left of a playlist's scene.
 - **To miss nothing,** subscribe, wait for the `ok`, then read over REST. After

@@ -1,8 +1,9 @@
 """v2 models of what plays now, and of what LedFx does with it."""
 
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.models.ids import ListedVirtualIdParam
 from ledfx.configuration.fields import (
@@ -54,7 +55,7 @@ class NowPlayingTrackTextSettings(BaseModel):
     model_config = _CLOSED
 
     enabled: bool
-    duration: int = Field(description="In seconds; 0 leaves the text on")
+    duration_s: int = Field(description="0 leaves the text on")
     virtual_ids: list[VirtualIdStr] = Field(
         description="The virtuals to show it on; an empty list means none"
     )
@@ -70,7 +71,7 @@ class NowPlayingAlbumArtSettings(BaseModel):
     model_config = _CLOSED
 
     enabled: bool
-    duration: int = Field(description="In seconds; 0 leaves the cover on")
+    duration_s: int = Field(description="0 leaves the cover on")
     virtual_ids: list[VirtualIdStr] = Field(
         description="The virtuals to show it on; an empty list means none"
     )
@@ -102,13 +103,13 @@ class NowPlayingSettings(BaseModel):
             ),
             track_text=NowPlayingTrackTextSettings(
                 enabled=track_text.enabled,
-                duration=track_text.duration,
+                duration_s=track_text.duration,
                 virtual_ids=track_text.virtual_ids,
                 preset_id=track_text.preset or None,
             ),
             album_art=NowPlayingAlbumArtSettings(
                 enabled=album_art.enabled,
-                duration=album_art.duration,
+                duration_s=album_art.duration,
                 virtual_ids=album_art.virtual_ids,
             ),
         )
@@ -154,7 +155,7 @@ class NowPlayingTrackTextUpdate(NowPlayingTrackTextSettings):
             leads=True,
         ),
     ]
-    duration: Annotated[
+    duration_s: Annotated[
         Seconds,
         InForms(
             title="Seconds",
@@ -188,7 +189,7 @@ class NowPlayingAlbumArtUpdate(NowPlayingAlbumArtSettings):
             leads=True,
         ),
     ]
-    duration: Annotated[
+    duration_s: Annotated[
         Seconds,
         InForms(
             title="Seconds",
@@ -226,13 +227,13 @@ def to_store(
         ),
         track_text=NowPlayingTrackText(
             enabled=settings.track_text.enabled,
-            duration=settings.track_text.duration,
+            duration=settings.track_text.duration_s,
             virtual_ids=settings.track_text.virtual_ids,
             preset=settings.track_text.preset_id or "",
         ),
         album_art=NowPlayingAlbumArt(
             enabled=settings.album_art.enabled,
-            duration=settings.album_art.duration,
+            duration=settings.album_art.duration_s,
             virtual_ids=settings.album_art.virtual_ids,
         ),
     )
@@ -361,8 +362,8 @@ class NowPlaying(BaseModel):
     gradient: str | None = Field(
         description="The cover's gradient of the variant in use"
     )
-    updated_at: float | None = Field(
-        description="When the source last sent something, in seconds since 1970"
+    updated_at: AwareDatetime | None = Field(
+        description="When the source last sent something"
     )
     local_players: LocalPlayers
     config: NowPlayingSettings
@@ -375,7 +376,9 @@ class NowPlaying(BaseModel):
             track=Track.of(state.metadata) if state.metadata else None,
             artwork=Artwork.of(state.artwork) if state.artwork else None,
             gradient=state.current_gradient,
-            updated_at=state.updated_at,
+            updated_at=None
+            if state.updated_at is None
+            else datetime.fromtimestamp(state.updated_at, UTC),
             local_players=ledfx.settings.stored.now_playing_enabled,
             config=_settings_of(ledfx.now_playing),
         )

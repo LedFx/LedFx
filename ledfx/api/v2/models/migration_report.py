@@ -2,7 +2,7 @@
 
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from ledfx.configuration.migration_report import MigrationReports, StoredReport
 from ledfx.configuration.migrations.report import ReportCode, ReportedKind, ThingKind
@@ -97,9 +97,7 @@ class MigrationReport(BaseModel):
 
     from_version: int = Field(alias="from", description="The old schema version.")
     to_version: int = Field(alias="to", description="The new schema version.")
-    created: str = Field(
-        description="When, in ISO 8601. It tells one report from another."
-    )
+    created_at: AwareDatetime = Field(description="It tells one report from another.")
     backup: str | None = Field(
         description="The file, beside config.json, that holds the old config."
     )
@@ -115,7 +113,9 @@ class MigrationReport(BaseModel):
     ) -> Self:
         """The report, with its things as they are now. Raises ValidationError
         when the file held something else."""
-        report = cls.model_validate({**stored, "acknowledged": acknowledged})
+        report = cls.model_validate(
+            {**stored, "created_at": stored["created"], "acknowledged": acknowledged}
+        )
         for entry in (*report.removed, *report.kept):
             if entry.thing is not None:
                 _bring_up_to_date(entry.thing, stored, reports)

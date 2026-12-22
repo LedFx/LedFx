@@ -94,11 +94,9 @@ class DeviceBase(BaseModel):
     columns: int | None = Field(
         description="The columns of that grid. Null exactly when rows is."
     )
-    virtuals: list[str] = Field(
-        description="The ids of the virtuals with pixels on the device"
-    )
-    active_virtuals: list[str] = Field(
-        description="The ids of the active virtuals on the device"
+    virtual_ids: list[str] = Field(description="The virtuals with pixels on the device")
+    active_virtual_ids: list[str] = Field(
+        description="The active virtuals on the device"
     )
     own_virtual_id: str | None = Field(
         description="The id of the virtual that LedFx made for the whole device"
@@ -143,8 +141,8 @@ def shown_device(
         pixel_count=device.known_pixel_count,
         rows=matrix.rows if matrix is not None else None,
         columns=matrix.columns if matrix is not None else None,
-        virtuals=[virtual.id for virtual in virtuals],
-        active_virtuals=[virtual.id for virtual in virtuals if virtual.active],
+        virtual_ids=[virtual.id for virtual in virtuals],
+        active_virtual_ids=[virtual.id for virtual in virtuals if virtual.active],
         own_virtual_id=own_virtual.id if own_virtual is not None else None,
         secrets_set=secrets_set(device.config),
     )

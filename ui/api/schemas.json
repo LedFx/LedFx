@@ -14726,7 +14726,7 @@
           "default": false,
           "x-ledfx-leads": true
         },
-        "duration": {
+        "duration_s": {
           "title": "Seconds",
           "description": "How long the text stays. 0: until another effect starts.",
           "type": "integer",
@@ -14786,7 +14786,7 @@
           "default": false,
           "x-ledfx-leads": true
         },
-        "duration": {
+        "duration_s": {
           "title": "Seconds",
           "description": "How long the cover stays. 0: until another effect starts.",
           "type": "integer",
@@ -15584,7 +15584,7 @@
           "title": "Silence Scene",
           "default": {
             "enabled": false,
-            "timeout_seconds": 5.0,
+            "timeout_s": 5.0,
             "action": {
               "type": "dark"
             }
@@ -17593,7 +17593,7 @@
               "default": false,
               "x-ledfx-leads": true
             },
-            "timeout_seconds": {
+            "timeout_s": {
               "title": "Seconds of silence",
               "description": "How long LedFx waits before it changes the lights.",
               "type": "number",

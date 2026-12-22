@@ -34,7 +34,7 @@
 	const values = $derived(
 		draft.over({ ...ledfx.nowPlaying!.uses[use] }) as unknown as NowPlayingUses[Use]
 	);
-	const seconds = $derived('duration' in values ? values.duration : undefined);
+	const seconds = $derived('duration_s' in values ? values.duration_s : undefined);
 
 	/** Null: every light, also those to come. */
 	const chosen = $derived<VirtualId[] | null>(values.virtual_ids);
@@ -102,7 +102,8 @@
 						min={0}
 						max={60}
 						step={1}
-						onchange={(value) => set('duration', Math.min(60, Math.max(0, Math.round(value ?? 0))))}
+						onchange={(value) =>
+							set('duration_s', Math.min(60, Math.max(0, Math.round(value ?? 0))))}
 					/>
 				</div>
 			{/if}

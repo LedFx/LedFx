@@ -164,7 +164,7 @@ async def set_highlight(
 ) -> None:
     """Light a device's pixels on a calibrating virtual (409 otherwise)."""
     ledfx.virtuals.set_highlight(
-        virtual_id, HighlightParams(body.device_id, body.start, body.end, body.flip)
+        virtual_id, HighlightParams(body.device_id, body.start, body.end, body.invert)
     )
 
 

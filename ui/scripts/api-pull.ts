@@ -10,9 +10,6 @@ const out = resolve(import.meta.dirname, '../api');
 const dir = ledfxDir();
 mkdirSync(out, { recursive: true });
 
-const save = (name: string, value: unknown, space = '\t') =>
-	writeFileSync(join(out, name), JSON.stringify(value, null, space) + '\n');
-
 // The settings schemas: LedFx exports them itself. The same as GET /api/v2/schemas.
 execFileSync(
 	ledfxPython(),
@@ -23,11 +20,4 @@ execFileSync(
 const schemas = readFileSync(join(out, 'schemas.json'), 'utf8');
 writeFileSync(join(out, 'schemas.json'), schemas.replace(/\b192\.168\.\d+\.\d+\b/g, '192.0.2.1'));
 
-// The last one that changed LedFx itself: one of the UI's own can still get another name.
-const commit = execFileSync(
-	'git',
-	['-C', dir, 'log', '-1', '--format=%H', '--', 'ledfx', 'openapi'],
-	{ encoding: 'utf8' }
-).trim();
-save('SOURCE.json', { repository: 'LedFx/LedFx', commit });
-console.log(`API snapshot of LedFx ${commit.slice(0, 9)} saved in api/`);
+console.log('API snapshot saved in api/');

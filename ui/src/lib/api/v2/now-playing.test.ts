@@ -3,8 +3,8 @@ import { readNowPlaying } from './now-playing';
 
 const config = {
 	gradient: { enabled: false, variant: 'led_punchy' as const, virtual_ids: null },
-	track_text: { enabled: true, duration: 60, virtual_ids: [], preset_id: null },
-	album_art: { enabled: true, duration: 10, virtual_ids: [] }
+	track_text: { enabled: true, duration_s: 60, virtual_ids: [], preset_id: null },
+	album_art: { enabled: true, duration_s: 10, virtual_ids: [] }
 };
 const nothing = {
 	source: null,

@@ -29,7 +29,7 @@ test('make a venue, colour its lights, change its pads, size and lights, and rem
 	const { pads: old } = before.color_pads;
 	expect((await stored())[0].color_pads).toMatchObject({
 		rows: 2,
-		cols: 2,
+		columns: 2,
 		pads: [0, 1, 4, 5].map((i) => old[i])
 	});
 

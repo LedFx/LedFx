@@ -1077,7 +1077,7 @@ async def test_the_now_playing_forms_have_the_limits_and_defaults(
         assert all("description" in as_dict(setting) for setting in part.values())
 
     for name in ("track_text", "album_art"):
-        duration = as_dict(settings[name]["duration"])
+        duration = as_dict(settings[name]["duration_s"])
         assert (duration["minimum"], duration["maximum"]) == (0, 60)
         lights = as_dict(settings[name]["virtual_ids"])
         assert (lights["type"], lights["maxItems"]) == ("array", 1024)
@@ -1195,10 +1195,10 @@ async def test_the_form_of_silence_scene_has_what_a_patch_takes(
     shown = as_dict(definitions[str(setting["$ref"]).rsplit("/", 1)[-1]])
     action = as_dict(as_dict(shown["properties"])["action"])
 
-    assert set(as_dict(shown["properties"])) == {"enabled", "timeout_seconds", "action"}
+    assert set(as_dict(shown["properties"])) == {"enabled", "timeout_s", "action"}
     assert setting["default"] == {
         "enabled": False,
-        "timeout_seconds": 5.0,
+        "timeout_s": 5.0,
         "action": {"type": "dark"},
     }
     refs = [f"#/$defs/{name}" for name in SILENCE_ACTIONS]

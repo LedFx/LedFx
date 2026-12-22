@@ -188,7 +188,7 @@ LedFx's ids say nothing about a name (`dev_…`, `vrt_…`, `scn_…`), and a de
 
 ## 8. Types and the API
 
-Generated, never written by hand. API v2 comes from the spec beside this folder; the rest from a snapshot in `api/` that names its LedFx commit:
+Generated, never written by hand. API v2 comes from the spec beside this folder; the rest from a snapshot in `api/`:
 
 | File | Made from |
 |---|---|

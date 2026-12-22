@@ -9,7 +9,9 @@
 	const ledfx = useLedFx();
 
 	// A light that never had an effect has nothing to show.
-	const canTurnOn = $derived(light.active || light.effect !== null || light.last_effect !== null);
+	const canTurnOn = $derived(
+		light.active || light.effect !== null || light.last_effect_type !== null
+	);
 </script>
 
 <QuickSwitch

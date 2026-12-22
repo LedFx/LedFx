@@ -21,7 +21,7 @@ class SubscribeChanges(ClientMessage):
     after a reconnect, do the same again. A notice has no values: read the
     resource again. A scene has a notice too when it becomes active or no longer
     is, a preset (by its effect type) when a light begins or ceases to show it,
-    and a device when its virtuals or active_virtuals change. These come up to a
+    and a device when its virtual_ids or active_virtual_ids change. These come up to a
     quarter of a second later. What a scene or a virtual shows of a preset
     follows that preset, and has no notice of its own.
     """

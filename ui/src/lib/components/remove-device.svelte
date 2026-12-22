@@ -23,7 +23,7 @@
 		sentences={ledfx.api
 			.deviceRemoval(id)
 			.then((removal) =>
-				removalSentences(removal, ledfx.nameOf, (light) => ledfx.virtual(light)?.is_device === id)
+				removalSentences(removal, ledfx.nameOf, (light) => ledfx.virtual(light)?.device_id === id)
 			)}
 	/>
 </RemoveButton>

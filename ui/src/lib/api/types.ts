@@ -27,13 +27,13 @@ export const GAP = 'gap';
 
 export type Virtual = Omit<
 	V2['schemas']['Virtual'],
-	'id' | 'is_device' | 'segments' | 'effect' | 'matching_preset_id'
+	'id' | 'device_id' | 'segments' | 'effect' | 'matching_preset_id'
 > & {
 	id: VirtualId;
 	/** The first preset with the settings that its effect has now. */
 	matching_preset_id: PresetId | null;
 	/** The device whose own virtual this is. */
-	is_device: DeviceId | null;
+	device_id: DeviceId | null;
 	segments: Segment[];
 	effect: Effect | null;
 };

@@ -68,7 +68,7 @@ test('a scene starts when the sound stops, and goes when it is back', async ({
 	await silence.getByRole('switch', { name: 'Change the lights when the sound stops' }).click();
 	await expect
 		.poll(stored)
-		.toEqual({ enabled: true, action: { type: 'scene', scene_id: scene }, timeout_seconds: 0.5 });
+		.toEqual({ enabled: true, action: { type: 'scene', scene_id: scene }, timeout_s: 0.5 });
 
 	const patience = { timeout: 15_000 };
 	const desk = page.getByRole('article').filter({ hasText: 'Desk' });

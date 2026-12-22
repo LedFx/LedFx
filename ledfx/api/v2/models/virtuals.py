@@ -308,8 +308,9 @@ class Virtual(BaseModel):
     id: str
     name: str
     config: VirtualConfigView
-    is_device: str | None = Field(
-        description="The device's id when this is a device's own virtual"
+    device_id: str | None = Field(
+        description="The device whose own virtual this is. Null for any other, "
+        "whichever devices its segments are on"
     )
     part_of: DevicePart | None = Field(
         description="The part of a device that this virtual was made for"
@@ -326,7 +327,7 @@ class Virtual(BaseModel):
     )
     active: bool
     streaming: bool
-    last_effect: str | None
+    last_effect_type: str | None
     effect: EffectState | UnknownPlugin | None
     matching_preset_id: str | None = Field(
         description="The first preset of the effect's type with the settings of "
@@ -358,7 +359,7 @@ class Virtual(BaseModel):
             id=virtual.id,
             name=virtual.name,
             config=VirtualConfigView.model_construct(**virtual.config.model_dump()),
-            is_device=virtual.is_device or None,
+            device_id=virtual.is_device or None,
             part_of=_device_part(virtual),
             auto_generated=virtual.auto_generated,
             segments=_segments(virtual),
@@ -366,7 +367,7 @@ class Virtual(BaseModel):
             led_count=virtual.led_count,
             active=virtual.active,
             streaming=virtual.streaming,
-            last_effect=entry.last_effect if entry is not None else None,
+            last_effect_type=entry.last_effect if entry is not None else None,
             effect=current_effect(virtual, effects),
             matching_preset_id=matching_preset_id,
             color_override=virtual.color_override,
@@ -515,7 +516,7 @@ class Highlight(BaseModel):
     device_id: DeviceIdParam
     start: Pixel
     end: Pixel
-    flip: bool = False
+    invert: bool = False
 
     @model_validator(mode="after")
     def _ordered(self) -> Self:

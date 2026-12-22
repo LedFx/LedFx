@@ -8,7 +8,7 @@ type Thing = NonNullable<Removed['thing']>;
 const NOTHING: UpdateReport = {
 	from: 5,
 	to: 6,
-	created: '2026-12-21T10:15:00+10:00',
+	created_at: '2026-12-21T10:15:00+10:00',
 	backup: null,
 	acknowledged: false,
 	ids: {

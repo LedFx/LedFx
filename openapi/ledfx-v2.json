@@ -2523,12 +2523,12 @@
       "DeviceBase": {
         "description": "What every loaded device has, besides its type and its config.",
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
+          "active_virtual_ids": {
+            "description": "The active virtuals on the device",
             "items": {
               "type": "string"
             },
-            "title": "Active Virtuals",
+            "title": "Active Virtual Ids",
             "type": "array"
           },
           "address": {
@@ -2629,12 +2629,12 @@
             ],
             "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
+          "virtual_ids": {
+            "description": "The virtuals with pixels on the device",
             "items": {
               "type": "string"
             },
-            "title": "Virtuals",
+            "title": "Virtual Ids",
             "type": "array"
           }
         },
@@ -2648,8 +2648,8 @@
           "pixel_count",
           "rows",
           "columns",
-          "virtuals",
-          "active_virtuals",
+          "virtual_ids",
+          "active_virtual_ids",
           "own_virtual_id",
           "secrets_set"
         ],
@@ -24803,8 +24803,8 @@
             "title": "End",
             "type": "integer"
           },
-          "flip": {
-            "title": "Flip",
+          "invert": {
+            "title": "Invert",
             "type": "boolean"
           },
           "start": {
@@ -27291,9 +27291,10 @@
             "description": "The file, beside config.json, that holds the old config.",
             "title": "Backup"
           },
-          "created": {
-            "description": "When, in ISO 8601. It tells one report from another.",
-            "title": "Created",
+          "created_at": {
+            "description": "It tells one report from another.",
+            "format": "date-time",
+            "title": "Created At",
             "type": "string"
           },
           "from": {
@@ -27334,7 +27335,7 @@
         "required": [
           "from",
           "to",
-          "created",
+          "created_at",
           "backup",
           "acknowledged",
           "ids",
@@ -27476,13 +27477,14 @@
           "updated_at": {
             "anyOf": [
               {
-                "type": "number"
+                "format": "date-time",
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "When the source last sent something, in seconds since 1970",
+            "description": "When the source last sent something",
             "title": "Updated At"
           }
         },
@@ -27501,9 +27503,9 @@
       "NowPlayingAlbumArtSettings": {
         "description": "Show the cover when it changes.",
         "properties": {
-          "duration": {
-            "description": "In seconds; 0 leaves the cover on",
-            "title": "Duration",
+          "duration_s": {
+            "description": "0 leaves the cover on",
+            "title": "Duration S",
             "type": "integer"
           },
           "enabled": {
@@ -27521,7 +27523,7 @@
         },
         "required": [
           "enabled",
-          "duration",
+          "duration_s",
           "virtual_ids"
         ],
         "title": "NowPlayingAlbumArtSettings",
@@ -27530,7 +27532,7 @@
       "NowPlayingAlbumArtUpdate": {
         "additionalProperties": false,
         "properties": {
-          "duration": {
+          "duration_s": {
             "description": "How long the cover stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
@@ -27558,7 +27560,7 @@
         },
         "required": [
           "enabled",
-          "duration",
+          "duration_s",
           "virtual_ids"
         ],
         "title": "NowPlayingAlbumArtUpdate",
@@ -27567,7 +27569,7 @@
       "NowPlayingAlbumArtUpdatePartial": {
         "additionalProperties": false,
         "properties": {
-          "duration": {
+          "duration_s": {
             "description": "How long the cover stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
@@ -27869,9 +27871,9 @@
       "NowPlayingTrackTextSettings": {
         "description": "Show the artist, album and title when another track starts.",
         "properties": {
-          "duration": {
-            "description": "In seconds; 0 leaves the text on",
-            "title": "Duration",
+          "duration_s": {
+            "description": "0 leaves the text on",
+            "title": "Duration S",
             "type": "integer"
           },
           "enabled": {
@@ -27901,7 +27903,7 @@
         },
         "required": [
           "enabled",
-          "duration",
+          "duration_s",
           "virtual_ids",
           "preset_id"
         ],
@@ -27911,7 +27913,7 @@
       "NowPlayingTrackTextUpdate": {
         "additionalProperties": false,
         "properties": {
-          "duration": {
+          "duration_s": {
             "description": "How long the text stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
@@ -27954,7 +27956,7 @@
         },
         "required": [
           "enabled",
-          "duration",
+          "duration_s",
           "virtual_ids",
           "preset_id"
         ],
@@ -27964,7 +27966,7 @@
       "NowPlayingTrackTextUpdatePartial": {
         "additionalProperties": false,
         "properties": {
-          "duration": {
+          "duration_s": {
             "description": "How long the text stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
@@ -33828,7 +33830,7 @@
             "type": "boolean",
             "x-ledfx-leads": true
           },
-          "timeout_seconds": {
+          "timeout_s": {
             "default": 5.0,
             "description": "How long LedFx waits before it changes the lights.",
             "minimum": 0.0,
@@ -33885,7 +33887,7 @@
             "type": "boolean",
             "x-ledfx-leads": true
           },
-          "timeout_seconds": {
+          "timeout_s": {
             "default": 5.0,
             "description": "How long LedFx waits before it changes the lights.",
             "maximum": 86400,
@@ -33942,7 +33944,7 @@
             "type": "boolean",
             "x-ledfx-leads": true
           },
-          "timeout_seconds": {
+          "timeout_s": {
             "description": "How long LedFx waits before it changes the lights.",
             "maximum": 86400,
             "minimum": 0.0,
@@ -35102,8 +35104,8 @@
       "VenueColorPads": {
         "description": "The grid of pads, row by row.",
         "properties": {
-          "cols": {
-            "title": "Cols",
+          "columns": {
+            "title": "Columns",
             "type": "integer"
           },
           "pads": {
@@ -35120,7 +35122,7 @@
         },
         "required": [
           "rows",
-          "cols",
+          "columns",
           "pads"
         ],
         "title": "VenueColorPads",
@@ -35128,12 +35130,12 @@
       },
       "VenueColorPadsPut": {
         "additionalProperties": false,
-        "description": "The grid of pads, row by row: exactly rows x cols of them.",
+        "description": "The grid of pads, row by row: exactly rows x columns of them.",
         "properties": {
-          "cols": {
+          "columns": {
             "maximum": 16,
             "minimum": 1,
-            "title": "Cols",
+            "title": "Columns",
             "type": "integer"
           },
           "pads": {
@@ -35162,7 +35164,7 @@
         },
         "required": [
           "rows",
-          "cols",
+          "columns",
           "pads"
         ],
         "title": "VenueColorPadsPut",
@@ -35170,12 +35172,12 @@
       },
       "VenueColorPadsPutPartial": {
         "additionalProperties": false,
-        "description": "The grid of pads, row by row: exactly rows x cols of them.",
+        "description": "The grid of pads, row by row: exactly rows x columns of them.",
         "properties": {
-          "cols": {
+          "columns": {
             "maximum": 16,
             "minimum": 1,
-            "title": "Cols",
+            "title": "Columns",
             "type": "integer"
           },
           "pads": {
@@ -35200,10 +35202,10 @@
         "additionalProperties": false,
         "description": "POST /venues.",
         "properties": {
-          "cols": {
+          "columns": {
             "maximum": 16,
             "minimum": 1,
-            "title": "Cols",
+            "title": "Columns",
             "type": "integer"
           },
           "move": {
@@ -35433,6 +35435,18 @@
           },
           "config": {
             "$ref": "#/components/schemas/VirtualConfigView"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The device whose own virtual this is. Null for any other, whichever devices its segments are on",
+            "title": "Device Id"
           },
           "dmx_mapped": {
             "description": "Whether a DMX input controls this virtual, itself or by its venue",
@@ -35735,7 +35749,7 @@
             "title": "Id",
             "type": "string"
           },
-          "is_device": {
+          "last_effect_type": {
             "anyOf": [
               {
                 "type": "string"
@@ -35744,19 +35758,7 @@
                 "type": "null"
               }
             ],
-            "description": "The device's id when this is a device's own virtual",
-            "title": "Is Device"
-          },
-          "last_effect": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Effect"
+            "title": "Last Effect Type"
           },
           "led_count": {
             "description": "How many device pixels the segments hold, without the gaps; a pixel that two segments share counts once",
@@ -35811,7 +35813,7 @@
           "id",
           "name",
           "config",
-          "is_device",
+          "device_id",
           "part_of",
           "auto_generated",
           "segments",
@@ -35819,7 +35821,7 @@
           "led_count",
           "active",
           "streaming",
-          "last_effect",
+          "last_effect_type",
           "effect",
           "matching_preset_id",
           "color_override",
@@ -49133,7 +49135,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A name another venue has, ignoring\ncase and surrounding spaces, is a 409. A virtual in another venue is a\n409 that names that venue; with move, it leaves that venue in the same\nstep. While a pad is on, a virtual that joins gets its colour at once, and\none that leaves loses it. A pads list that does not have one pad for each\ncell is a 422, so new rows or cols need new pads with them. Changed pads\ncount from the next press.\n\ndmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears\nthe pad that is on.",
+        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A name another venue has, ignoring\ncase and surrounding spaces, is a 409. A virtual in another venue is a\n409 that names that venue; with move, it leaves that venue in the same\nstep. While a pad is on, a virtual that joins gets its colour at once, and\none that leaves loses it. A pads list that does not have one pad for each\ncell is a 422, so new rows or columns need new pads with them. Changed pads\ncount from the next press.\n\ndmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears\nthe pad that is on.",
         "operationId": "update_venue",
         "parameters": [
           {

@@ -13,7 +13,6 @@ from ledfx.api.v2.models.venues import (
     VenueUpdate,
     VenueUpdateView,
 )
-from ledfx.configuration.models import VenueColorPads
 from ledfx.errors import NotFound, ensure_writable
 from ledfx.integrations.dmx_input import compute_dmx_mapped
 
@@ -55,7 +54,7 @@ async def create_venue(body: VenueCreate, ledfx: LedFxDep) -> Venue:
     venue_id, _ = ledfx.venues.create(
         body.name,
         rows=body.rows,
-        cols=body.cols,
+        cols=body.columns,
         virtual_ids=body.virtual_ids,
         move=body.move,
     )
@@ -80,7 +79,7 @@ async def update_venue(
     409 that names that venue; with move, it leaves that venue in the same
     step. While a pad is on, a virtual that joins gets its colour at once, and
     one that leaves loses it. A pads list that does not have one pad for each
-    cell is a 422, so new rows or cols need new pads with them. Changed pads
+    cell is a 422, so new rows or columns need new pads with them. Changed pads
     count from the next press.
 
     dmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears
@@ -96,11 +95,7 @@ async def update_venue(
         venue_id,
         name=update.name if "name" in changed else None,
         virtual_ids=update.virtual_ids if "virtual_ids" in changed else None,
-        color_pads=(
-            VenueColorPads.model_validate(update.color_pads.model_dump())
-            if "color_pads" in changed
-            else None
-        ),
+        color_pads=update.color_pads.stored() if "color_pads" in changed else None,
         paused=update.dmx_paused if "dmx_paused" in changed else None,
         move=update.move,
     )

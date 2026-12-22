@@ -152,7 +152,7 @@ async def test_an_action_for_silence_replaces_the_one_before(
     response = await change_silence(v2_client, {"action": action})
 
     assert response.status == 200, await response.text()
-    expected = {"enabled": True, "timeout_seconds": 5.0, "action": action}
+    expected = {"enabled": True, "timeout_s": 5.0, "action": action}
     assert (await response.json())["config"]["silence_scene"] == expected
     assert await in_silence(v2_client) == expected
     assert stored(v2_client).silence_scene.action == action["type"]
@@ -165,10 +165,10 @@ async def test_switching_silence_off_keeps_the_action(
 ) -> None:
     await change_silence(v2_client, {"enabled": True, "action": action})
 
-    await change_silence(v2_client, {"enabled": False, "timeout_seconds": 9.0})
+    await change_silence(v2_client, {"enabled": False, "timeout_s": 9.0})
 
     shown = await in_silence(v2_client)
-    assert shown == {"enabled": False, "timeout_seconds": 9.0, "action": action}
+    assert shown == {"enabled": False, "timeout_s": 9.0, "action": action}
 
 
 @pytest.mark.parametrize(
@@ -191,6 +191,7 @@ async def test_switching_silence_off_keeps_the_action(
         ({"action": None}, ["action"]),
         ({"scene_id": "quiet"}, ["scene_id"]),
         ({"let_go": True}, ["let_go"]),
+        ({"timeout_seconds": 9.0}, ["timeout_seconds"]),
     ],
 )
 @pytest.mark.usefixtures("scenes")
@@ -213,9 +214,10 @@ async def test_a_silence_scene_that_is_gone_stays_as_it_is(v2_client: Client) ->
     core_of(v2_client).settings.update({"silence_scene": {"scene_id": "ghost"}})
     ghost = {"type": "scene", "scene_id": "ghost"}
 
-    response = await change_silence(v2_client, {"timeout_seconds": 9.0})
+    response = await change_silence(v2_client, {"timeout_s": 9.0})
 
     assert response.status == 200, await response.text()
+    assert stored(v2_client).silence_scene.timeout_seconds == 9.0
     assert (await in_silence(v2_client))["action"] == ghost
 
 
@@ -241,7 +243,7 @@ async def test_v2_shows_a_silence_scene_stored_before_the_actions(
 
     assert await in_silence(v2_client) == {
         "enabled": flat.get("enabled", False),
-        "timeout_seconds": 7.0,
+        "timeout_s": 7.0,
         "action": action,
     }
 
@@ -557,7 +559,7 @@ def test_patch_takes_exactly_the_settings_that_can_be_changed() -> None:
     settings_of = {
         "audio": AUDIO_SETTINGS,
         "melbanks": set(PERMITTED_KEYS["melbanks"]),
-        "silence_scene": {"enabled", "timeout_seconds", "action"},
+        "silence_scene": {"enabled", "timeout_s", "action"},
     }
     for section, settings in settings_of.items():
         model = fields[section].annotation
