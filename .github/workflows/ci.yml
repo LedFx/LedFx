@@ -850,6 +850,14 @@ jobs:
             pyproject.toml
           sparse-checkout-cone-mode: false
           path: release-tools
+      # Before "prepare", which freezes the files of the release
+      - name: Write the checksums of the archives
+        working-directory: release-assets
+        env:
+          CHECKSUMS: LedFx-${{ needs.plan.outputs.version }}-SHA256SUMS.txt
+        run: |
+          sha256sum -- LedFx-*.zip LedFx-*.tar.gz > "$RUNNER_TEMP/$CHECKSUMS"
+          mv "$RUNNER_TEMP/$CHECKSUMS" .
       - name: Mint the publication token
         id: release-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0

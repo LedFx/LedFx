@@ -103,6 +103,6 @@ For the next patch, backport fixes from main to `release/2.2` and repeat this pr
 
 ## Verify the published release
 
-Confirm the GitHub release is public and has four frozen archives: Windows portable, Windows installer, macOS ARM64, and macOS Intel. Check PyPI's version and both registries' versioned Docker manifests, including AMD64 and ARM64. Open the packaged UI and verify that it reports the patch version. For 2.2.1, confirm `/api/v2` is absent and the existing v1 API still works.
+Confirm the GitHub release is public and has four frozen archives: Windows portable, Windows installer, macOS ARM64, and macOS Intel, and the file with their checksums. Check PyPI's version and both registries' versioned Docker manifests, including AMD64 and ARM64. Open the packaged UI and verify that it reports the patch version. For 2.2.1, confirm `/api/v2` is absent and the existing v1 API still works.
 
 If a job fails, fix or rerun the failed jobs before claiming the release is complete. Retry publishing from the same tag run so it uses the tested artifacts. Published versions and release tags are permanent identifiers; do not move a tag to different code to retry a release.

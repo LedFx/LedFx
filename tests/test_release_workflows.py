@@ -225,6 +225,7 @@ def test_shared_policy_and_same_run_inputs_are_explicit() -> None:
         "LedFx-{tag_version}-win-x64-setup.zip",
         "LedFx-{tag_version}-osx-arm64.tar.gz",
         "LedFx-{tag_version}-osx-intel.tar.gz",
+        "LedFx-{tag_version}-SHA256SUMS.txt",
     ]
     images = settings["oci"]
     assert isinstance(images, list)
@@ -296,6 +297,42 @@ def test_a_release_build_needs_the_version_that_its_tag_names(
 
     assert (result.returncode == 0) is passes, result.stdout + result.stderr
     assert ("release=true" in output.read_text().splitlines()) is passes
+
+
+@on_linux
+def test_the_release_gets_checksums_of_every_archive_before_it_is_frozen(
+    tmp_path: Path,
+) -> None:
+    steps = steps_for(path(workflow("ci.yml"), "jobs", "publish-release"))
+    step = next(step for step in steps if "SHA256SUMS" in str(step.get("env")))
+    prepare = next(step for step in steps if step.get("id") == "prepare")
+    assert steps.index(step) < steps.index(prepare)
+    config = mapping(tomllib.loads((ROOT / "pyproject.toml").read_text()))
+    assets = path(config, "tool", "release-ci", "assets")
+    assert isinstance(assets, list)
+    names = [text(name).format(tag_version="3.0.0") for name in assets]
+    checksums = text(path(step, "env", "CHECKSUMS")).replace(
+        "${{ needs.plan.outputs.version }}", "3.0.0"
+    )
+    archives = [name for name in names if name != checksums]
+    assert len(archives) == len(names) - 1
+    release = tmp_path / text(step["working-directory"])
+    release.mkdir()
+    for name in archives:
+        (release / name).write_text(name)
+
+    subprocess.run(
+        ["bash", "-e", "-c", text(step["run"])],
+        cwd=release,
+        env=os.environ | {"CHECKSUMS": checksums, "RUNNER_TEMP": str(tmp_path)},
+        check=True,
+    )
+
+    listed = [
+        line.split()[1] for line in (release / checksums).read_text().splitlines()
+    ]
+    assert sorted(listed) == sorted(archives)
+    subprocess.run(["sha256sum", "--check", checksums], cwd=release, check=True)
 
 
 def test_upload_sidecars_leave_frozen_inputs_unchanged(tmp_path: Path) -> None:

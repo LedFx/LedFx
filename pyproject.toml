@@ -206,6 +206,7 @@ assets = [
     "LedFx-{tag_version}-win-x64-setup.zip",
     "LedFx-{tag_version}-osx-arm64.tar.gz",
     "LedFx-{tag_version}-osx-intel.tar.gz",
+    "LedFx-{tag_version}-SHA256SUMS.txt",
 ]
 
 [[tool.release-ci.oci]]
