@@ -60,8 +60,22 @@ class FakeMdns:
             def __init__(self) -> None:
                 mdns.open_zeroconfs += 1
                 self.zeroconf = self
+                loop = asyncio.get_running_loop()
+                self._started: asyncio.Future[None] = loop.create_future()
+                loop.call_soon(self._start)
+
+            def _start(self) -> None:
+                if not self._started.done():
+                    self._started.set_result(None)
+
+            async def async_wait_for_start(self) -> None:
+                """As in zeroconf, this cancels the start itself when the task
+                that waits for it is cancelled."""
+                await self._started
 
             async def async_close(self) -> None:
+                # Raises when the start was cancelled: it then stays open.
+                await self._started
                 mdns.open_zeroconfs -= 1
 
             async def __aenter__(self) -> Self:
@@ -81,6 +95,17 @@ class FakeMdns:
                 handlers: list[Callable[..., None]],
             ) -> None:
                 mdns.open_browsers += 1
+                self._browsing = asyncio.create_task(
+                    self._browse(zeroconf, service_types, handlers)
+                )
+
+            async def _browse(
+                self,
+                zeroconf: Zeroconf,
+                service_types: list[str],
+                handlers: list[Callable[..., None]],
+            ) -> None:
+                await zeroconf.async_wait_for_start()
                 loop = asyncio.get_running_loop()
                 for name in mdns.services:
                     service_type = name.partition(".")[2]
@@ -103,6 +128,7 @@ class FakeMdns:
                             loop.call_soon(report)
 
             async def async_cancel(self) -> None:
+                self._browsing.cancel()
                 mdns.open_browsers -= 1
 
             async def __aenter__(self) -> Self:
