@@ -1,8 +1,8 @@
 """Playlist manager for LedFx
 
-This file provides a small PlaylistManager that stores playlist definitions
-in the main config under the `playlists` key. It does not persist any runtime
-state (active index, remaining_ms, etc.).
+PlaylistManager stores the playlists in the config and plays one at a time.
+What plays, and how far it is, is not in the config: the silence scene keeps it
+over a restart (recovery_checkpoint).
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ from ledfx.configuration.models import (
 )
 from ledfx.errors import Conflict, NotFound, SafeMode, ensure_writable
 from ledfx.events import (
+    Event,
     PlaylistAdvancedEvent,
     PlaylistPausedEvent,
     PlaylistResumedEvent,
@@ -94,7 +95,6 @@ def _base_duration_ms(item: PlaylistItem, playlist: Playlist) -> int:
 
 class PlaylistManager:
     def __init__(self, core):
-        # core is expected to hold `config` (dict) and `config_dir`
         self._core = core
         # Commands take turns: each public one that changes a playlist or what
         # runs holds this from start to end, as they await the old runner's end
@@ -160,7 +160,7 @@ class PlaylistManager:
         """The stored playlist, or NotFound."""
         playlist: Playlist | None = self._core.config.playlists.get(playlist_id)
         if playlist is None:
-            raise NotFound("playlist", playlist_id)
+            raise NotFound("Playlist", playlist_id)
         return playlist
 
     def missing_scene_ids(self, playlist: Playlist) -> list[str]:
@@ -218,37 +218,22 @@ class PlaylistManager:
             else:
                 self._order = list(range(len(items)))
 
-    def _current_item_info(
-        self,
-    ) -> tuple[dict | None, list, list | None, int | None, str | None, int | None]:
-        """Return (playlist, items, order, item_idx, scene_id, base_duration_ms)
-        for the current active position. Values may be None when not
-        applicable.
-        """
-        pid = self._active_playlist_id
-        if not pid:
-            return None, [], None, None, None, None
-        playlist = self._playlists.get(pid)
+    def _current_scene_id(self) -> str | None:
+        """The scene of the item that is up, or None when no playlist runs."""
         items = self._runtime_items
-        if not items:
-            return playlist, [], None, None, None, None
-        if self._order and len(self._order) == len(items):
-            order = list(self._order)
-            item_idx = order[self._active_index % len(order)]
-        else:
-            order = None
-            item_idx = self._active_index % len(items)
-        scene_id = None
-        base_duration_ms = None
+        if not self._active_playlist_id or not items:
+            return None
+        position = self._active_index % len(items)
+        if len(self._order) == len(items):
+            position = self._order[position]
+        return items[position].get("scene_id")
+
+    def _fire(self, event: Event) -> None:
+        """Tell the clients. The playlist goes on when that fails."""
         try:
-            scene_id = items[item_idx].get("scene_id")
-            base_duration_ms = items[item_idx].get(
-                "duration_ms", playlist.get("default_duration_ms", 500)
-            )
-        except Exception:  # noqa: BLE001
-            scene_id = None
-            base_duration_ms = None
-        return playlist, items, order, item_idx, scene_id, base_duration_ms
+            self._core.events.fire_event(event)
+        except Exception:
+            _LOGGER.exception("Could not send the event %s", event.event_type)
 
     def _get_timing_for_playlist(self, playlist: dict | None) -> dict:
         """Return the effective timing dict for a playlist, honoring runtime override."""
@@ -603,20 +588,15 @@ class PlaylistManager:
                 "Playlist scene %s failed", self._core.scenes.log_name(scene_id)
             )
 
-        # Emit an event that we activated a scene / advanced
-        try:
-            with nullcontext() if skipped_to else automated():
-                self._core.events.fire_event(
-                    PlaylistAdvancedEvent(
-                        pid,
-                        order_pos,
-                        scene_id,
-                        effective_duration_ms=self._item_effective_duration_ms,
-                    )
+        with nullcontext() if skipped_to else automated():
+            self._fire(
+                PlaylistAdvancedEvent(
+                    pid,
+                    order_pos,
+                    scene_id,
+                    effective_duration_ms=self._item_effective_duration_ms,
                 )
-        except Exception:  # noqa: BLE001, S110
-            # don't let event failures break playlist
-            pass
+            )
 
     # Runtime controls
     async def _runner(
@@ -853,35 +833,19 @@ class PlaylistManager:
 
         # start runner
         self._task = asyncio.create_task(self._runner(pid))
-        try:
-            # fire playlist started event (include scene_id if available)
-            scene_id = None
-            try:
-                if self._order:
-                    # derive actual item index from concrete order
-                    order_pos = self._active_index % len(self._order)
-                    item_idx = self._order[order_pos]
-                    scene_id = items[item_idx].get("scene_id")
-            except Exception:  # noqa: BLE001
-                scene_id = None
-            try:
-                self._core.events.fire_event(
-                    PlaylistStartedEvent(
-                        pid,
-                        self._active_index,
-                        scene_id,
-                        effective_duration_ms=self._item_effective_duration_ms,
-                        remaining_ms=(
-                            self._remaining_ms
-                            if self._remaining_for_order_pos == self._active_index
-                            else None
-                        ),
-                    )
-                )
-            except Exception:  # noqa: BLE001, S110
-                pass
-        except Exception:  # noqa: BLE001, S110
-            pass
+        self._fire(
+            PlaylistStartedEvent(
+                pid,
+                self._active_index,
+                self._current_scene_id(),
+                effective_duration_ms=self._item_effective_duration_ms,
+                remaining_ms=(
+                    self._remaining_ms
+                    if self._remaining_for_order_pos == self._active_index
+                    else None
+                ),
+            )
+        )
         return True
 
     async def stop(self) -> None:
@@ -891,13 +855,7 @@ class PlaylistManager:
 
     async def _stop(self) -> None:
         pid = self._active_playlist_id
-        # compute scene_id before clearing active playlist
-        scene_id = None
-        if pid:
-            try:
-                _, _, _, _, scene_id, _ = self._current_item_info()
-            except Exception:  # noqa: BLE001
-                scene_id = None
+        scene_id = self._current_scene_id()
 
         self._active_playlist_id = None
         self._paused = False
@@ -909,11 +867,8 @@ class PlaylistManager:
         effective_duration_ms = self._item_effective_duration_ms
         remaining_ms = self._remaining_ms
 
-        # clear timing state
         self._item_start_ts = None
-        self._item_effective_duration_ms = None
-        self._remaining_ms = None
-        self._remaining_for_order_pos = None
+        self._forget_time_left()
         # clear any runtime-only overrides and resolved items
         self._mode_override = None
         self._timing_override = None
@@ -921,18 +876,15 @@ class PlaylistManager:
         self._playing = None
         self._skip_scene_on_resume = False
 
-        try:
-            if pid:
-                self._core.events.fire_event(
-                    PlaylistStoppedEvent(
-                        pid,
-                        scene_id,
-                        effective_duration_ms=effective_duration_ms,
-                        remaining_ms=remaining_ms,
-                    )
+        if pid:
+            self._fire(
+                PlaylistStoppedEvent(
+                    pid,
+                    scene_id,
+                    effective_duration_ms=effective_duration_ms,
+                    remaining_ms=remaining_ms,
                 )
-        except Exception:  # noqa: BLE001, S110
-            pass
+            )
 
     async def set_paused(self, paused: bool) -> bool:
         """Pause the running playlist, or let it go on. False when none is
@@ -972,23 +924,15 @@ class PlaylistManager:
         except Exception:  # noqa: BLE001, S110
             # leave remaining as-is
             pass
-        try:
-            if self._active_playlist_id:
-                try:
-                    _, _, _, _, scene_id, _ = self._current_item_info()
-                except Exception:  # noqa: BLE001
-                    scene_id = None
-                self._core.events.fire_event(
-                    PlaylistPausedEvent(
-                        self._active_playlist_id,
-                        self._active_index,
-                        scene_id,
-                        effective_duration_ms=self._item_effective_duration_ms,
-                        remaining_ms=self._remaining_ms,
-                    )
-                )
-        except Exception:  # noqa: BLE001, S110
-            pass
+        self._fire(
+            PlaylistPausedEvent(
+                self._active_playlist_id,
+                self._active_index,
+                self._current_scene_id(),
+                effective_duration_ms=self._item_effective_duration_ms,
+                remaining_ms=self._remaining_ms,
+            )
+        )
         return True
 
     async def resume(self) -> bool:
@@ -1004,24 +948,15 @@ class PlaylistManager:
         # restart runner if needed; runner will use _remaining_ms if present
         if not self._task:
             self._task = asyncio.create_task(self._runner(self._active_playlist_id))
-        try:
-            # include scene_id where possible
-            scene_id = None
-            try:
-                _, _, _, _, scene_id, _ = self._current_item_info()
-            except Exception:  # noqa: BLE001
-                scene_id = None
-            self._core.events.fire_event(
-                PlaylistResumedEvent(
-                    self._active_playlist_id,
-                    self._active_index,
-                    scene_id,
-                    effective_duration_ms=self._item_effective_duration_ms,
-                    remaining_ms=self._remaining_ms,
-                )
+        self._fire(
+            PlaylistResumedEvent(
+                self._active_playlist_id,
+                self._active_index,
+                self._current_scene_id(),
+                effective_duration_ms=self._item_effective_duration_ms,
+                remaining_ms=self._remaining_ms,
             )
-        except Exception:  # noqa: BLE001, S110
-            pass
+        )
         return True
 
     def recovery_checkpoint(self) -> PlaylistRecoveryCheckpoint:

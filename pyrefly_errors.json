@@ -11236,24 +11236,10 @@
       "severity": "error"
     },
     {
-      "column": 29,
-      "path": "ledfx/playlists.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_T` for generic class `list[_T]`",
-      "severity": "error"
-    },
-    {
       "column": 35,
       "path": "ledfx/playlists.py",
       "name": "implicit-any-type-argument",
       "concise_description": "Cannot determine the type parameter `_T` for generic class `list[_T]`",
-      "severity": "error"
-    },
-    {
-      "column": 32,
-      "path": "ledfx/playlists.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `get`",
       "severity": "error"
     },
     {
