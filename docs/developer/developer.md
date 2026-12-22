@@ -181,6 +181,16 @@ schemas. To run the drift check locally:
 $ LEDFX_CANONICAL_SPEC=1 uv run pytest tests/api_v2/test_committed_spec.py
 ```
 
+The web page in `ui/` has its types and a copy of the schemas from there. Renew
+them in the same pull request, or its `Web UI` job fails. You need Node, see
+`ui/README.md`:
+
+``` console
+$ cd ui
+$ npm ci
+$ npm run api:pull
+```
+
 Changes within v2 must be additive: new routes, new optional request fields,
 new response fields. CI runs `oasdiff breaking` against the base branch's copy,
 and only a PR labelled `api-break` skips that check.

@@ -22,6 +22,29 @@ test('the start page shows every light, live', async ({ page }) => {
 	await expect(page.locator('main')).not.toContainText(/(vrt|dev)_/);
 });
 
+test('an effect that somebody builds, renames or removes meanwhile', async ({ page, request }) => {
+	await page.goto(`/#/lights/${DESK}`);
+	const own = page.getByRole('region', { name: 'My effects' });
+	await expect(page.getByRole('button', { name: 'Rainbow', exact: true })).toBeVisible();
+	await expect(own).toHaveCount(0);
+
+	const effects = '/api/v2/effect-definitions';
+	const [{ definition }] = await (await request.get('/api/v2/effect-recipes')).json();
+	const made = await request.post(effects, { data: { name: 'Lagoon', definition } });
+	const { id } = await made.json();
+	await expect(own.getByRole('button', { name: 'Lagoon' })).toBeVisible();
+	// Another client starts it: it has its name here, not its id.
+	expect(await request.put(`/api/v2/virtuals/${DESK}/effect`, { data: { type: id } })).toBeOK();
+	await expect(own.getByRole('button', { name: 'Lagoon' })).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('main')).not.toContainText(id);
+
+	await request.put(`${effects}/${id}`, { data: { name: 'Reef', definition } });
+	await expect(own.getByRole('button', { name: 'Reef' })).toBeVisible();
+	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
+	expect(await request.delete(`${effects}/${id}`)).toBeOK();
+	await expect(own).toHaveCount(0);
+});
+
 test('asks LedFx for no more of a picture than shows, and only while it shows', async ({
 	page
 }) => {
