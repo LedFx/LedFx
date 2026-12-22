@@ -2,10 +2,9 @@
 
 import re
 
-from zeroconf import IPVersion
 from zeroconf.asyncio import AsyncServiceInfo
 
-from ledfx.finding import Announcement, Finder, Seen, has_device_at
+from ledfx.finding import Announcement, Finder, Seen, announced_address, has_device_at
 
 HUE_SERVICE = "_hue._tcp.local."
 HTTPS_PORT = 443
@@ -25,16 +24,16 @@ def bridge_id_of(info: AsyncServiceInfo) -> str | None:
 
 async def _read_announcement(info: AsyncServiceInfo) -> Seen | None:
     bridge_id = bridge_id_of(info)
-    addresses = info.parsed_addresses(IPVersion.V4Only)
-    if bridge_id is None or not addresses:
+    address = announced_address(info)
+    if bridge_id is None or address is None:
         return None
     if info.decoded_properties.get("modelid") == FIRST_BRIDGE_MODEL:
         return None
     return Seen(
         id=bridge_id,
         name=info.name.removesuffix(f".{HUE_SERVICE}"),
-        address=addresses[0],
-        to_add={"address": addresses[0], "port": info.port or HTTPS_PORT},
+        address=address,
+        to_add={"address": address, "port": info.port or HTTPS_PORT},
     )
 
 

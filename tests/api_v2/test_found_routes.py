@@ -19,8 +19,8 @@ FOUND = "/api/v2/found"
 BRIDGE = Seen(
     id="001788fffe123456",
     name="Hue Bridge - 123456",
-    address="127.0.0.3",
-    to_add={"address": "127.0.0.3", "port": 443},
+    address="192.0.2.3",
+    to_add={"address": "192.0.2.3", "port": 443},
 )
 THE_BRIDGE = "hue_001788fffe123456"
 LISTED: dict[str, object] = {
@@ -28,9 +28,9 @@ LISTED: dict[str, object] = {
     "kind": "hub",
     "type": "hue",
     "name": "Hue Bridge - 123456",
-    "address": "127.0.0.3",
+    "address": "192.0.2.3",
     "next_step": "pair",
-    "add": {"address": "127.0.0.3", "port": 443},
+    "add": {"address": "192.0.2.3", "port": 443},
     "device_count": None,
     "ignored": False,
 }

@@ -2,7 +2,6 @@
 itself while it runs, and adds nothing: people do."""
 
 import asyncio
-import ipaddress
 import logging
 from collections.abc import Mapping
 from contextlib import AsyncExitStack
@@ -16,10 +15,17 @@ from zeroconf.asyncio import AsyncServiceInfo
 from ledfx.configuration.models import IgnoredFind
 from ledfx.errors import NotFound, Unavailable, ensure_writable
 from ledfx.events import Event, Resource, ResourceChangedEvent
-from ledfx.finding import Announcement, Finder, FoundKind, NextStep, Seen
+from ledfx.finding import (
+    Announcement,
+    Finder,
+    FoundKind,
+    NextStep,
+    Seen,
+    can_be_a_device,
+)
 from ledfx.loop_thread import assert_loop_thread, log_failure_of
 from ledfx.names import reported_name
-from ledfx.utils import own_networks, runs_in_container
+from ledfx.utils import runs_in_container
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -204,8 +210,8 @@ class FoundList:
         """Something of this type answered, or announced itself. Returns its
         key, or None for one that isn't kept."""
         assert_loop_thread(self._ledfx.loop)
-        if seen.address is not None and not _is_on_our_network(seen.address):
-            _LOGGER.debug("Leaving out %s %r: not on this network", type_id, seen.id)
+        if not self._can_be_there(type_id, seen.address):
+            _LOGGER.debug("Leaving out %s %r at %s", type_id, seen.id, seen.address)
             return None
         key = f"{type_id}_{seen.id}"[:MOST_ID_LENGTH] if seen.id else type_id
         known = self._entries.get(key)
@@ -220,6 +226,11 @@ class FoundList:
         self._entries[key] = _Entry(type_id, seen)
         self._tell()
         return key
+
+    def _can_be_there(self, type_id: str, address: str | None) -> bool:
+        if address is None or self._finders()[type_id].is_on_this_computer:
+            return True
+        return can_be_a_device(address)
 
     def _forget(self, key: str) -> None:
         self._entries.pop(key, None)
@@ -422,14 +433,3 @@ def announced_by_devices(classes: Mapping[str, type["Device"]]) -> list[str]:
         for finder in finders_of(classes).values()
         if finder.announcement is not None
     ]
-
-
-def _is_on_our_network(address: str) -> bool:
-    """Not one elsewhere on the internet, whatever an announcement says."""
-    try:
-        ip = ipaddress.ip_address(address)
-    except ValueError:  # a host name, of one whose address was lost
-        return address.endswith(".local")
-    if not ip.is_global:
-        return True
-    return any(ip in network.network for network in own_networks())

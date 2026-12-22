@@ -16,13 +16,12 @@ from lifx.devices.base import DeviceState
 from lifx.network import create_message, parse_message
 from lifx.protocol import packets
 from typing_extensions import TypedDict
-from zeroconf import IPVersion
 from zeroconf.asyncio import AsyncServiceInfo
 
 from ledfx.configuration.fields import DeviceIdStr
 from ledfx.devices.addresses import Host
 from ledfx.errors import Unavailable
-from ledfx.finding import Announcement, Finder, Seen
+from ledfx.finding import Announcement, Finder, Seen, announced_address
 from ledfx.mdns import Mdns, address_of_service
 from ledfx.names import is_blank, reported_name
 from ledfx.udp_search import Question, ask_the_network
@@ -290,15 +289,15 @@ def _has_lifx(ledfx: "LedFxCore", seen: Seen) -> bool:
 async def _read_announcement(info: AsyncServiceInfo) -> Seen | None:
     """What a LIFX device says of itself by mDNS, without asking it for more."""
     serial = (info.decoded_properties.get("id") or "").lower()
-    addresses = info.parsed_addresses(IPVersion.V4Only)
-    if not re.fullmatch("[0-9a-f]{12}", serial) or not addresses:
+    address = announced_address(info)
+    if not re.fullmatch("[0-9a-f]{12}", serial) or address is None:
         return None
     name = f"LIFX {serial[-6:]}"
     return Seen(
         id=serial,
         name=name,
-        address=addresses[0],
-        to_add={"name": name, "ip_address": addresses[0]},
+        address=address,
+        to_add={"name": name, "ip_address": address},
     )
 
 

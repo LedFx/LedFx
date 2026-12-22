@@ -555,7 +555,7 @@ async def v2_ledfx(
         core.scenes = SceneManager(core)
         core.derived_changes = DerivedChanges(core)
         core.playlists = PlaylistManager(core)
-        core.found.note("wled", Seen("aabbccddeeff", "Kitchen", "127.0.0.2", {}))
+        core.found.note("wled", Seen("aabbccddeeff", "Kitchen", "192.0.2.2", {}))
         core.silence_scene = SilenceSceneController(core)
         core.venues = VenueManager(core)
         core.integrations = IntegrationManager(core)

@@ -48,5 +48,6 @@ OPENRGB_FINDER = Finder(
     next_step="choose",
     is_in_use=_uses_openrgb,
     search=_look_for_openrgb,
+    is_on_this_computer=True,
     has_to_be_on="Start the SDK server in OpenRGB, on the computer that runs LedFx",
 )

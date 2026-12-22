@@ -5,7 +5,7 @@ import logging
 import threading
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, replace
-from ipaddress import IPv4Address
+from ipaddress import IPv4Address, IPv4Network
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -13,7 +13,7 @@ from openrgb.utils import DeviceType
 
 import ledfx.mdns
 from ledfx import found as found_module
-from ledfx import launchpad_discovery, lifx_discovery, openrgb_discovery
+from ledfx import launchpad_discovery, lifx_discovery, openrgb_discovery, utils
 from ledfx.configuration.models import DeviceEntry
 from ledfx.errors import NotFound, Unavailable
 from ledfx.events import (
@@ -74,6 +74,8 @@ def network(monkeypatch: pytest.MonkeyPatch) -> Network:
     resolve_only(monkeypatch, {"wled-kitchen.local": "127.0.0.2"})
     monkeypatch.setattr(WLED, "get_config", AsyncMock(side_effect=AssertionError))
     monkeypatch.setattr(found_module, "runs_in_container", lambda: False)
+    # The others stand in for addresses in the network.
+    monkeypatch.setattr(utils, "LOOPBACK", IPv4Network("127.0.0.1/32"))
     return Network(lifx.mdns, lifx, openrgb)
 
 
@@ -262,6 +264,52 @@ async def test_a_wled_that_ledfx_has_by_its_name_is_not_offered_before_it_resolv
     network.mdns.appear(replace(KITCHEN, properties={}))
     add_device(core, "wled", {"ip_address": "wled-kitchen.local"})
     assert await searched(core) == {}
+
+
+def with_address(monkeypatch: pytest.MonkeyPatch, address: str) -> None:
+    """Give LedFx's computer this one, in a /24."""
+    own = utils._OwnAddress(address, "255.255.255.0", is_point_to_point=False)
+    monkeypatch.setattr(utils, "_own_addresses", lambda: [own])
+
+
+@pytest.mark.parametrize("service", [KITCHEN, BRIDGE, announced(LAMP)])
+@pytest.mark.parametrize(
+    "address",
+    [
+        "0.0.0.0",
+        "255.255.255.255",
+        "192.0.2.255",
+        "224.0.0.251",
+        "169.254.7.7",
+        "127.0.0.1",
+        "192.0.2.7",
+    ],
+)
+async def test_an_address_that_no_device_can_have_is_passed_over(
+    core: MagicMock,
+    network: Network,
+    monkeypatch: pytest.MonkeyPatch,
+    service: Advertised,
+    address: str,
+) -> None:
+    """Nobody can add such an entry, and LedFx is no light."""
+    with_address(monkeypatch, "192.0.2.7")
+    bad = replace(service, address=IPv4Address(address))
+    network.mdns.appear(bad)
+    assert await searched(core) == {}
+    network.mdns.appear(replace(bad, second_address=IPv4Address("192.0.2.9")))
+    [item] = (await searched(core)).values()
+    assert item.address == "192.0.2.9"
+
+
+async def test_a_network_without_a_router_has_addresses_of_its_own(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Of 169.254.x.x: a WLED at the end of a cable."""
+    own = utils._OwnAddress("169.254.1.1", "255.255.0.0", is_point_to_point=False)
+    monkeypatch.setattr(utils, "_own_addresses", lambda: [own])
+    network.mdns.appear(replace(KITCHEN, address=IPv4Address("169.254.7.7")))
+    assert set(await searched(core)) == {THE_KITCHEN}
 
 
 async def test_a_stranger_can_not_fill_the_memory(

@@ -17,7 +17,7 @@ from ledfx.devices.addresses import Host, address_text, look_up, normalise_host
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Unavailable
 from ledfx.events import Event
-from ledfx.finding import Announcement, Finder, Seen, has_device
+from ledfx.finding import Announcement, Finder, Seen, announced_address, has_device
 from ledfx.loop_thread import log_failure_of, start_on_loop
 from ledfx.names import reported_name
 from ledfx.utils import WLED
@@ -132,15 +132,17 @@ async def config_to_add(host: WLEDHost) -> WLEDConfigToAdd:
 async def read_announcement(info: AsyncServiceInfo) -> Seen | None:
     """What a WLED says of itself by mDNS, without asking it for more."""
     host = read_wled_host(info)
-    if host is None or not host.addresses:
+    address = announced_address(info)
+    if host is None or address is None:
         return None
     # Not by its name: anybody can announce one, and LedFx would look it up.
-    return _seen(info, host, {"ip_address": host.reachable_at})
+    return _seen(info, host, address, {"ip_address": address})
 
 
 def _seen(
     info: AsyncServiceInfo,
     host: WLEDHost,
+    address: Host,
     config: WLEDConfigToAdd,
     its_name: str | None = None,
 ) -> Seen:
@@ -148,7 +150,7 @@ def _seen(
     return Seen(
         id=mac_or_none(info.decoded_properties.get("mac")) or host.name,
         name=announced_name if its_name is None else its_name,
-        address=host.reachable_at,
+        address=address,
         to_add={"ip_address": config["ip_address"]},
         host_name=host.name,
         said_its_name=its_name is not None,
@@ -187,7 +189,8 @@ class WLEDDiscovery:
                 return
             wled = await self._describe(host)
             self._ledfx.found.note(
-                "wled", _seen(info, host, wled.config, its_name=wled.name)
+                "wled",
+                _seen(info, host, wled.address, wled.config, its_name=wled.name),
             )
             # One WLED can be seen under two service names.
             if host.name not in reported:

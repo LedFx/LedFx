@@ -6,7 +6,10 @@ from dataclasses import dataclass
 from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, Literal
 
+from zeroconf import IPVersion
 from zeroconf.asyncio import AsyncServiceInfo
+
+from ledfx.utils import is_this_computer, own_networks
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -57,11 +60,39 @@ class Finder:
     # Whether LedFx has it already, also at another address.
     is_in_use: Callable[["LedFxCore", Seen], bool]
     announcement: Announcement | None = None
+    # Whether it runs on LedFx's own computer, as OpenRGB does. All else that has
+    # this computer's address is LedFx itself, or not there.
+    is_on_this_computer: bool = False
     # A search that asks, for what mDNS doesn't tell. It notes all it finds in
     # the found list (FoundList.note). Raises Unavailable when it can't ask.
     search: Callable[["LedFxCore"], Awaitable[None]] | None = None
     # What people have to turn on before LedFx can find it.
     has_to_be_on: str | None = None
+
+
+def can_be_a_device(address: str) -> bool:
+    """Whether something else in this network can have this address, whatever an
+    announcement says. Not one on the internet, this computer's own, or one that
+    stands for nobody or everybody. An address of 169.254.x.x, which a device
+    takes when it gets none, only where this computer has one too."""
+    try:
+        ip = IPv4Address(address)
+    except ValueError:
+        return False
+    if ip.is_unspecified or ip.is_multicast or ip.is_reserved or is_this_computer(ip):
+        return False  # 255.255.255.255 is a reserved one
+    networks = own_networks()
+    if any(ip == own.network.broadcast_address for own in networks):
+        return False
+    if any(ip in own.network for own in networks):
+        return True
+    return not ip.is_global and not ip.is_link_local
+
+
+def announced_address(info: AsyncServiceInfo) -> str | None:
+    """The first address in an announcement that a device can have, if any."""
+    addresses = info.parsed_addresses(IPVersion.V4Only)
+    return next(filter(can_be_a_device, addresses), None)
 
 
 def has_device(ledfx: "LedFxCore", type_id: str, seen: Seen) -> bool:
