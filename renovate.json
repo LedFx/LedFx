@@ -58,6 +58,17 @@
       "enabled": false
     },
     {
+      "description": "The Windows smoke test stays on v1.0.4: with v1.0.5, WASAPI loopback of its virtual cable records silence (see ci.yml). Lift this when a newer cable records again: .github/scripts/check_loopback.py shows it.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepNames": [
+        "LABSN/sound-ci-helpers"
+      ],
+      "matchCurrentValue": "/^v1\\.0\\.4$/",
+      "allowedVersions": "/^v1\\.0\\.[0-4]$/"
+    },
+    {
       "description": "The compose file is an example users copy. Pinning :latest to a digest would freeze their image, so leave it alone.",
       "matchFileNames": [
         "ledfx_docker/docker-compose-example.yml"
