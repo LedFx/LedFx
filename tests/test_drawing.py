@@ -183,10 +183,11 @@ def test_a_draw_that_raises_stays_and_so_do_the_others(
 
     with caplog.at_level(logging.ERROR, logger="ledfx.drawing"):
         clock.start()
-        log.wait_for(lambda: len(log.times("failing")) == 2)
+        # Both are due at 0.1 s, in no order.
+        log.wait_for(lambda: len(log.drawn) == 6)
 
     assert log.times("failing") == pytest.approx([0, AFTER_AN_ERROR_S])
-    assert log.times("light")[:3] == pytest.approx([0, 0.05, 0.1])
+    assert log.times("light") == pytest.approx([0, 0.05, 0.1, 0.15])
     assert caplog.text.count("failing: drawing failed") == 1
 
 
