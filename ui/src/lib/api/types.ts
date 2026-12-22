@@ -38,7 +38,7 @@ export type Virtual = Omit<
 	effect: Effect | null;
 };
 
-export type { Device, DeviceSearch, FoundDevice, ServerAddress } from './v2/devices';
+export type { Device, FoundDevice } from './v2/devices';
 export type { Removal, SceneRemoval } from './v2/removal';
 export type { CoverStyle, NowPlaying, NowPlayingUses } from './v2/now-playing';
 export type { Audio, AudioInput } from './v2/audio';

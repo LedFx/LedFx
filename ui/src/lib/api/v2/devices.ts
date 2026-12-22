@@ -1,4 +1,4 @@
-import type { components, paths } from '../generated/v2';
+import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 import type { DeviceId, PatternPart, Settings, VirtualId } from '../types';
 import type { Trouble } from './integrations';
@@ -92,13 +92,6 @@ export async function endPattern(id: DeviceId): Promise<void> {
 	);
 }
 
-type SearchFor<Path> = Path extends `/api/v2/discovery/${infer Type}` ? Type : never;
-/** The types that LedFx can search for. Its other searches find sound servers and brokers. */
-export type DeviceSearch = Exclude<SearchFor<keyof paths>, 'sendspin' | 'mqtt'>;
-
-/** Where an OpenRGB server listens. LedFx takes its own computer and OpenRGB's port for the rest. */
-export type ServerAddress = components['schemas']['OpenRGBServer'];
-
 export interface FoundDevice {
 	/** Tells the results of one search apart. */
 	key: string;
@@ -117,21 +110,19 @@ type Item = Extract<Found, { type: string }>;
 /**
  * Searches for devices of one type, and adds none. Resolves when the search is over.
  * tell: gets all that were found so far, again and again.
- * server: for 'openrgb' only.
+ * takes: for a type whose search takes something, as its search schema says.
  */
 export async function findDevices(
-	type: DeviceSearch,
+	type: string,
 	tell: (found: FoundDevice[]) => void,
 	signal: AbortSignal,
-	server: ServerAddress = {}
+	takes?: Settings
 ): Promise<void> {
+	// LedFx's schemas say which types can be searched for, and what each search takes. The generated
+	// paths are only those of this version, so the path is taken for one that takes a body.
+	const path = `/api/v2/discovery/${type}` as '/api/v2/discovery/openrgb';
 	await runJob(
-		(signal) =>
-			answer(
-				type === 'openrgb'
-					? v2.POST('/api/v2/discovery/openrgb', { body: server, signal })
-					: v2.POST(`/api/v2/discovery/${type}`, { signal })
-			),
+		(signal) => answer(v2.POST(path, { body: takes as never, signal })),
 		(each): each is Item => 'type' in each && each.type === type,
 		(found) => tell(found.map(readFound)),
 		signal
