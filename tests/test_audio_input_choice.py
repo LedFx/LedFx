@@ -134,6 +134,30 @@ def test_a_change_of_the_config_says_the_input_when_it_chooses_another(
     assert resources.count(Resource.AUDIO_DEVICE) == (1 if said else 0)
 
 
+@pytest.mark.parametrize(
+    ("inputs_now", "index"),
+    [({0: LINE}, 0), ({0: LINE, 1: MIC}, 1)],
+    ids=["another input at the same index", "the same input at another index"],
+)
+def test_a_choice_after_the_list_changed_is_said(
+    monkeypatch: pytest.MonkeyPatch, inputs_now: dict[int, str], index: int
+) -> None:
+    """Only the id differs from the choice before, or only the index."""
+    list_devices(monkeypatch, {0: MIC})
+    core = core_with({})
+    core.settings.update({"audio": {"audio_device": 0}})
+    list_devices(monkeypatch, inputs_now)
+    core.events = MagicMock()
+
+    core.settings.update({"audio": {"audio_device": index}})
+
+    told = [call.args[0] for call in core.events.fire_event.call_args_list]
+    resources = [
+        event.resource for event in told if isinstance(event, ResourceChangedEvent)
+    ]
+    assert resources.count(Resource.AUDIO_DEVICE) == 1
+
+
 def test_a_client_of_v1_cannot_set_the_id(monkeypatch: pytest.MonkeyPatch) -> None:
     list_devices(monkeypatch, {0: MIC})
     with pytest.raises(Invalid):
