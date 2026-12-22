@@ -10,14 +10,20 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+  schedule:
+    - cron: "37 16 * * *" # the nightly run (see plan)
 
 concurrency:
-  # A PR other than the release PR runs nothing when it is marked ready for
-  # review (see plan): in a group of its own, that doesn't cancel its CI run.
+  # A new run takes the place of one that waits in its group. The nightly run
+  # and a manual run have groups of their own, so merges to main leave them
+  # alone. So does a PR other than the release PR that is marked ready for
+  # review: it runs nothing (see plan), and must not cancel its CI run.
   group: >-
     ${{ github.workflow }}-${{ github.ref }}${{
-    github.event.action == 'ready_for_review' &&
-    !startsWith(github.head_ref, 'release-please--') && '-ready' || '' }}
+    (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    && format('-{0}', github.event_name)
+    || github.event.action == 'ready_for_review'
+    && !startsWith(github.head_ref, 'release-please--') && '-ready' || '' }}
   # Never cancel main or tag runs: they publish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -32,22 +38,25 @@ env:
 jobs:
   # Decides which jobs a PR needs, here rather than with paths-ignore: a
   # workflow skipped by paths-ignore never reports, so the required "CI passed"
-  # check would wait forever. Skipped jobs count as passed. Pushes (main,
-  # tags) and manual runs always run everything.
+  # check would wait forever. Skipped jobs count as passed.
+  #
+  # Tags, manual runs and the release PR run everything. A merge to main runs
+  # lint, the OpenAPI spec, the Linux tests on the oldest and newest Python, the
+  # Windows tests on the newest, and Docker, which publishes edge. The rest runs
+  # once a night (schedule), if main has changed since a run that had it all.
+  # When the nightly run fails, runner-retry.yml opens an issue.
   #
   # A PR runs the macOS jobs only when it changes something macOS-specific
   # (see the case below) or a dependency with a macOS wheel or build
   # (.github/scripts/macos_deps.py). GitHub's macOS arm64 runners are scarce:
   # in December 2026 PRs waited one to two hours for one and were cancelled
-  # before any ran, and no macOS job failed on code. Pushes to main run them,
-  # and before merging a release PR, run this workflow on main by hand
-  # (workflow_dispatch) so macOS is proven on the release tree.
+  # before any ran, and no macOS job failed on code.
   #
   # Runners are few for the other jobs too. A PR runs its Linux tests on the
   # oldest and newest Python and its Windows tests on the newest, and builds
   # Docker images, installers and packages only when it changes what they are
   # made from. One that changes pyproject.toml, uv.lock or this workflow tests
-  # every Python on both. Main runs all of it after every merge.
+  # every Python on both.
   #
   # release-please pushes to its release PR after every merge too. While that
   # PR is a draft, nothing runs for it, and "CI passed" isn't reported (see
@@ -63,13 +72,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read # earlier runs on the same commit, for the nightly run
       contents: read
       pull-requests: read  # reads PR metadata (changed paths) to decide which jobs run
     outputs:
       code: ${{ steps.plan.outputs.code }} # lint
       tests: ${{ steps.plan.outputs.tests }} # Linux tests
       platform: ${{ steps.plan.outputs.platform }} # Windows tests, macOS smoke
-      build: ${{ steps.plan.outputs.build }} # package, frozen builds, Docker
+      build: ${{ steps.plan.outputs.build }} # package, frozen builds
+      docker: ${{ steps.plan.outputs.docker }} # Docker images
       macos: ${{ steps.plan.outputs.macos }} # macOS smoke and frozen builds too
       pythons: ${{ steps.plan.outputs.pythons }} # Linux test matrix
       windows_pythons: ${{ steps.plan.outputs.windows_pythons }} # Windows test matrix
@@ -115,11 +126,27 @@ jobs:
           else
             echo "release=false" >> "$GITHUB_OUTPUT"
           fi
-          code=true tests=true platform=true build=true macos=true
+          # Everything, unless one of the cases below says less.
+          code=true tests=true platform=true build=true docker=true macos=true
           pythons='["3.11", "3.12", "3.13", "3.14"]'
           windows_pythons='["3.11", "3.14"]' # oldest and newest supported
           # previous_filename: moving code out of ledfx/ into docs/ is still a code change
-          if [ -n "$PR" ] && ! files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)'); then
+          if [[ "$EVENT" == push && "$REF" == refs/heads/main ]]; then
+            build=false macos=false
+            pythons='["3.11", "3.14"]' windows_pythons='["3.14"]'
+          elif [ "$EVENT" = schedule ]; then
+            # What a merge to main leaves out.
+            docker=false
+            pythons='["3.12", "3.13"]' windows_pythons='["3.11"]'
+            complete=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" -f head_sha="$GITHUB_SHA" -f status=success \
+              --jq '[.workflow_runs[] | select(.event | IN("schedule", "workflow_dispatch"))] | length') || complete=0
+            if [ "$complete" != 0 ]; then
+              echo "::notice::main has not changed since the last complete run"
+              code=false
+            fi
+          elif [[ "$HEAD_REF" == release-please--* ]]; then
+            : # everything
+          elif [ -n "$PR" ] && ! files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)'); then
             echo "::warning::Could not read the pull request's changed files: running every job"
           elif [ -n "$PR" ]; then
             # What the PR changes against main. For a PR on another PR's branch
@@ -176,7 +203,7 @@ jobs:
 
             # macOS: see the comment above this job. A maintenance branch's
             # PRs are release candidates and run it.
-            macos=false
+            docker=$build macos=false
             if [[ "$BASE_REF" == release/* || -z "$all_files" ]]; then
               macos=true
             fi
@@ -205,12 +232,13 @@ jobs:
           fi
           [ "$code" = true ] || tests=false
           [ "$tests" = true ] || platform=false
-          [ "$code" = true ] || build=false
+          [ "$code" = true ] || build=false docker=false
           {
             echo "code=$code"
             echo "tests=$tests"
             echo "platform=$platform"
             echo "build=$build"
+            echo "docker=$docker"
             echo "macos=$macos"
             echo "pythons=$pythons"
             echo "windows_pythons=$windows_pythons"
@@ -250,7 +278,7 @@ jobs:
   openapi:
     name: OpenAPI spec
     needs: [plan, lint]
-    if: needs.plan.outputs.tests == 'true'
+    if: needs.plan.outputs.tests == 'true' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -725,7 +753,7 @@ jobs:
   docker:
     name: Docker (${{ matrix.arch }})
     needs: [plan, lint]
-    if: needs.plan.outputs.build == 'true'
+    if: needs.plan.outputs.docker == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     # NOTE: deliberately no environment here. This job runs on PRs;
@@ -811,8 +839,11 @@ jobs:
     name: Docker edge manifest
     needs: [plan, ci-passed]
     # Tag runs publish through publish-release; moving edge there could roll it
-    # back to an older commit.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'LedFx/LedFx'
+    # back to an older commit. !cancelled(): without it, GitHub skips this job
+    # because main skips the jobs of the nightly run.
+    if: >-
+      !cancelled() && needs.ci-passed.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'LedFx/LedFx'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -865,14 +896,12 @@ jobs:
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
       # GitHub cancels a job that no runner took, and needs doesn't tell: this
-      # check passed without the macOS jobs. A release needs every job. Other
-      # PRs may be merged without them, as macOS runners are scarce.
-      - name: Fail a release if any job did not run
+      # check passed without the macOS jobs. A release needs every job, and so
+      # does the nightly run. PRs other than the release PR may be merged
+      # without them, as macOS runners are scarce.
+      - name: Fail if any job did not run
         id: every-job
-        if: >-
-          startsWith(github.ref, 'refs/tags/')
-          || github.event_name == 'workflow_dispatch'
-          || startsWith(github.head_ref, 'release-please--')
+        if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--')
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

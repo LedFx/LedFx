@@ -16,8 +16,9 @@ check `CI passed` is then missing, and GitHub doesn't merge a draft.
 To release:
 
 1. Run the full CI on main, as described below.
-2. Mark the PR ready for review. That starts CI on its newest commit. A merge
-   to main pushes to the PR again, and CI then starts again too.
+2. Mark the PR ready for review. That starts the full CI on its newest commit,
+   with the macOS jobs. A merge to main pushes to the PR again, and CI then
+   starts again too.
 3. Merge the PR once `CI passed` is green on its newest commit.
 
 To put the release off, convert the PR back to a draft. Other pull requests run
@@ -25,9 +26,19 @@ CI as drafts too, and marking one ready starts nothing.
 
 Pull requests run the macOS jobs only when they change macOS packaging,
 macOS-only code, `ci.yml` or a dependency with a macOS wheel, because GitHub's
-macOS runners are scarce. The release PR changes only version files, so it
-runs none. Before merging it, run the full CI on main, which runs every
-platform, and merge only once it passes:
+macOS runners are scarce. A merge to main leaves jobs out as well:
+
+| Run | Jobs |
+| --- | --- |
+| Merge to main | Lint, OpenAPI spec, tests on Ubuntu (Python 3.11 and 3.14) and Windows (3.14), and Docker, which publishes `edge` |
+| Once a night, if main has changed | Lint, all macOS jobs, tests on Ubuntu (3.12 and 3.13) and Windows (3.11), the Windows build and the Python package |
+| Tag, manual run, release PR marked ready | Everything |
+
+If the nightly run fails, an issue named "The nightly CI run on main fails" is
+opened or updated. The next nightly run that passes closes it.
+
+So a fault on macOS can be up to a day old when you want to release. Run the full
+CI on main first, and merge the release PR only once it passes:
 
 ```bash
 gh workflow run ci.yml --repo LedFx/LedFx --ref main
@@ -36,11 +47,11 @@ gh workflow run ci.yml --repo LedFx/LedFx --ref main
 The tag run then builds every platform again, and nothing is published unless
 all of them pass.
 
-On the release PR, on this manual run and on the tag run, `CI passed` also fails
-when a job got no machine and GitHub cancelled it. `runner-retry.yml` re-runs
-such jobs up to twice. After that, choose **Re-run failed jobs** on the run's
-page. On other pull requests `CI passed` doesn't wait for a macOS machine that
-never comes.
+On the release PR and on every run that isn't for a pull request, `CI passed`
+also fails when a job got no machine and GitHub cancelled it. `runner-retry.yml`
+re-runs such jobs up to twice. After that, choose **Re-run failed jobs** on the
+run's page. On other pull requests `CI passed` doesn't wait for a macOS machine
+that never comes.
 
 ## Credentials and approvals
 

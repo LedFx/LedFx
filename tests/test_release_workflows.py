@@ -262,6 +262,161 @@ def test_shared_policy_and_same_run_inputs_are_explicit() -> None:
 on_linux = pytest.mark.skipif(sys.platform != "linux", reason="runs on Linux in CI")
 
 
+def github_answers(tmp_path: Path, answer: dict[str, object]) -> dict[str, str]:
+    """The environment of a step whose `gh api ... --jq <filter>` gets answer.
+    Other gh commands are written to gh.log."""
+    (tmp_path / "answer.json").write_text(json.dumps(answer))
+    gh = tmp_path / "gh"
+    gh.write_text(
+        "#!/bin/sh\n"
+        f'if [ "$1" != api ]; then echo "$@" >> {tmp_path / "gh.log"}; exit; fi\n'
+        "for filter; do :; done\n"
+        f'exec jq -r "$filter" {tmp_path / "answer.json"}\n'
+    )
+    gh.chmod(0o755)
+    return os.environ | {"PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
+
+
+def planned(
+    tmp_path: Path,
+    event: str,
+    ref: str = "refs/heads/main",
+    head_ref: str = "",
+    complete_runs: tuple[str, ...] = (),
+) -> dict[str, str]:
+    """What Plan answers. complete_runs: the events of the runs that passed on
+    the same commit."""
+    plan = steps_for(path(workflow("ci.yml"), "jobs", "plan"))
+    script = text(next(step for step in plan if step.get("id") == "plan")["run"])
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "3.0.0"\n')
+    output = tmp_path / "output"
+    output.unlink(missing_ok=True)
+    runs = [{"event": complete} for complete in complete_runs]
+    subprocess.run(
+        ["bash", "-e", "-c", script],
+        cwd=tmp_path,
+        env=github_answers(tmp_path, {"workflow_runs": runs})
+        | {
+            "REF": ref,
+            "EVENT": event,
+            "PR": "1" if head_ref else "",
+            "HEAD_REF": head_ref,
+            "REPO": "LedFx/LedFx",
+            "GITHUB_SHA": "abc",
+            "GITHUB_OUTPUT": str(output),
+        },
+        check=True,
+    )
+    return dict(line.split("=", 1) for line in output.read_text().splitlines())
+
+
+KINDS = ("code", "tests", "platform", "build", "docker", "macos")
+
+
+@on_linux
+@pytest.mark.parametrize(
+    ("event", "ref", "head_ref"),
+    [
+        pytest.param("push", "refs/tags/v3.0.0", "", id="tag"),
+        pytest.param("workflow_dispatch", "refs/heads/main", "", id="manual run"),
+        pytest.param(
+            "pull_request",
+            "refs/pull/1/merge",
+            "release-please--branches--main--components--ledfx",
+            id="release PR",
+        ),
+    ],
+)
+def test_a_release_runs_everything(
+    tmp_path: Path, event: str, ref: str, head_ref: str
+) -> None:
+    plan = planned(tmp_path, event, ref, head_ref)
+    assert {kind: plan[kind] for kind in KINDS} == dict.fromkeys(KINDS, "true")
+    assert json.loads(plan["pythons"]) == ["3.11", "3.12", "3.13", "3.14"]
+    assert json.loads(plan["windows_pythons"]) == ["3.11", "3.14"]
+
+
+@on_linux
+def test_the_nightly_run_has_what_a_merge_to_main_leaves_out(tmp_path: Path) -> None:
+    merge = planned(tmp_path, "push")
+    nightly = planned(tmp_path, "schedule", complete_runs=("push",))
+    everything = planned(tmp_path, "workflow_dispatch")
+
+    assert (merge["docker"], merge["build"], merge["macos"]) == ("true",) + (
+        "false",
+    ) * 2
+    assert (nightly["docker"], nightly["build"], nightly["macos"]) == (
+        "false",
+        "true",
+        "true",
+    )
+    for tests in ("pythons", "windows_pythons"):
+        both = json.loads(merge[tests]) + json.loads(nightly[tests])
+        assert sorted(both) == json.loads(everything[tests])
+
+
+@on_linux
+@pytest.mark.parametrize("complete", ["schedule", "workflow_dispatch"])
+def test_the_nightly_run_does_nothing_when_main_has_not_changed(
+    tmp_path: Path, complete: str
+) -> None:
+    plan = planned(tmp_path, "schedule", complete_runs=("push", complete))
+    kinds = [kind for kind in KINDS if kind != "macos"]  # alone it starts nothing
+    assert {kind: plan[kind] for kind in kinds} == dict.fromkeys(kinds, "false")
+
+
+@on_linux
+@pytest.mark.parametrize(
+    ("conclusion", "open_issues", "command"),
+    [
+        ("failure", [], "issue create"),
+        ("failure", [7], "issue edit 7"),
+        ("success", [7], "issue close 7"),
+        ("success", [], None),
+    ],
+)
+def test_a_nightly_run_that_fails_has_one_issue(
+    tmp_path: Path, conclusion: str, open_issues: list[int], command: str | None
+) -> None:
+    steps = steps_for(path(workflow("runner-retry.yml"), "jobs", "nightly-issue"))
+    script = text(next(step for step in steps if step.get("id") == "issue")["run"])
+    # One answer for both questions: the open issues, and the run's jobs.
+    script = script.replace(
+        ".[] | select(.pull_request", ".issues[] | select(.pull_request"
+    )
+    title = "The nightly CI run on main fails"
+    issues = [{"title": "Another one", "number": 3}]
+    issues += [{"title": title, "number": number} for number in open_issues]
+    jobs = [
+        {"name": "Smoke test (macOS arm64, py3.14)", "conclusion": "cancelled"},
+        {"name": "Lint (prek)", "conclusion": "success"},
+        {"name": "CI passed", "conclusion": "failure"},
+    ]
+
+    subprocess.run(
+        ["bash", "-e", "-c", script],
+        env=github_answers(tmp_path, {"issues": issues, "jobs": jobs})
+        | {
+            "REPO": "LedFx/LedFx",
+            "RUN_ID": "1",
+            "RUN_URL": "https://example.com/run/1",
+            "SHA": "abc",
+            "CONCLUSION": conclusion,
+        },
+        check=True,
+    )
+
+    log = tmp_path / "gh.log"
+    if command is None:
+        assert not log.exists()
+        return
+    said = log.read_text()
+    assert said.startswith(command)
+    if conclusion == "failure":
+        assert "- Smoke test (macOS arm64, py3.14): cancelled" in said
+        assert "Lint" not in said and "CI passed" not in said
+
+
 @on_linux
 @pytest.mark.parametrize(
     ("tag", "version", "passes"),
@@ -315,20 +470,11 @@ def test_a_release_does_not_pass_without_a_job_that_got_no_runner(
         {"name": "Smoke test (macOS arm64, py3.14)", "conclusion": macos_job},
         {"name": "CI passed", "conclusion": None},
     ]
-    (tmp_path / "jobs.json").write_text(json.dumps({"jobs": jobs}))
-    # Answers as `gh api --paginate <path> --jq <filter>` does.
-    gh = tmp_path / "gh"
-    gh.write_text(f'#!/bin/sh\nexec jq -r "$5" {tmp_path / "jobs.json"}\n')
-    gh.chmod(0o755)
 
     result = subprocess.run(
         ["bash", "-e", "-c", text(step["run"])],
-        env=os.environ
-        | {
-            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
-            "REPO": "LedFx/LedFx",
-            "RUN_ID": "1",
-        },
+        env=github_answers(tmp_path, {"jobs": jobs})
+        | {"REPO": "LedFx/LedFx", "RUN_ID": "1"},
         capture_output=True,
         text=True,
         check=False,

@@ -7,9 +7,13 @@
 # It re-runs only when every failed job is such a cancellation, apart from
 # the "CI passed" gate that fails because of them, so a real failure is never
 # retried; at most twice for one run (run_attempt 1 and 2); and only the
-# newest CI run of its branch or tag. A re-run joins CI's concurrency group
-# again, so re-running an older run would cancel a newer one waiting there
-# (2026-12-16: a re-run of an old weekly run cancelled main's pending run).
+# newest CI run of its branch or tag and its kind (push, nightly, manual). A
+# re-run joins CI's concurrency group again, so re-running an older run would
+# cancel a newer one waiting there (2026-12-16: a re-run of an old weekly run
+# cancelled main's pending run).
+#
+# When the nightly run fails and isn't run again, it opens an issue, or updates
+# the one that is open. The next nightly run that passes closes it.
 #
 # workflow_run, so the default-branch version of this file runs. It checks
 # out nothing and sends only run and job ids to the API. workflow_dispatch
@@ -42,25 +46,30 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'failure' &&
        github.event.workflow_run.run_attempt < 3)
+    outputs:
+      again: ${{ steps.rerun.outputs.again }}
     permissions:
       actions: write # re-runs the failed jobs
       checks: read # reads the cancelled jobs' annotations
     steps:
       - name: Re-run when every failure is a runner that never came
+        id: rerun
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
         run: |
           set -euo pipefail
-          run="$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '{attempt: .run_attempt, branch: .head_branch, workflow: .workflow_id}')"
+          run="$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '{attempt: .run_attempt, branch: .head_branch, event: .event, workflow: .workflow_id}')"
           attempt="$(jq -r .attempt <<< "$run")"
           branch="$(jq -r .branch <<< "$run")"
+          event="$(jq -r .event <<< "$run")"
           workflow="$(jq -r .workflow <<< "$run")"
           newest="$(gh api -X GET "repos/$REPO/actions/workflows/$workflow/runs" \
-            -f branch="$branch" -F per_page=1 --jq '.workflow_runs[0].id')"
+            -f branch="$branch" -f event="$event" -F per_page=20 \
+            --jq '[.workflow_runs[] | select(.conclusion != "skipped")][0].id')"
           if [ "$newest" != "$RUN_ID" ]; then
-            echo "Run $RUN_ID is not the newest CI run of $branch ($newest is); not re-running it."
+            echo "Run $RUN_ID is not the newest $event run of $branch ($newest is); not re-running it."
             exit 0
           fi
           jobs="$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/attempts/$attempt/jobs?per_page=100" \
@@ -92,3 +101,51 @@ jobs:
           fi
           echo "Re-running the failed jobs of run $RUN_ID (attempt $attempt)."
           gh run rerun "$RUN_ID" --failed --repo "$REPO"
+          echo "again=true" >> "$GITHUB_OUTPUT"
+
+  nightly-issue:
+    name: Issue about the nightly run
+    needs: retry
+    if: >-
+      always() && github.event.workflow_run.event == 'schedule' &&
+      github.event.workflow_run.conclusion != 'cancelled' &&
+      needs.retry.outputs.again != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # the outcome of the run's jobs
+      issues: write # opens, updates and closes the issue
+    steps:
+      - name: Open, update or close it
+        id: issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          title="The nightly CI run on main fails"
+          issues="$(gh api --paginate "repos/$REPO/issues?state=open&creator=github-actions%5Bbot%5D" \
+            --jq ".[] | select(.pull_request == null and .title == \"$title\") | .number")"
+          issue="${issues%%$'\n'*}"
+          if [ "$CONCLUSION" = success ]; then
+            if [ -n "$issue" ]; then
+              gh issue close "$issue" --repo "$REPO" --comment "The nightly run passes again: $RUN_URL"
+            fi
+            exit 0
+          fi
+          jobs="$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs" \
+            --jq '.jobs[] | select(.conclusion | IN("success", "skipped") | not) | select(.name != "CI passed") | "- \(.name): \(.conclusion)"')"
+          body="$(printf '%s\n' \
+            "[The last nightly run]($RUN_URL) failed on $SHA. It runs the tests and builds that a merge to main leaves out." \
+            "" "${jobs:-No single job failed: see the run.}" "" \
+            "A cancelled job ran out of time, or got no machine from GitHub in three tries. Each nightly run that fails updates this text. The next one that passes closes the issue.")"
+          # An edit, not a comment: that sends no mail.
+          if [ -n "$issue" ]; then
+            gh issue edit "$issue" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "$title" --body "$body"
+          fi
