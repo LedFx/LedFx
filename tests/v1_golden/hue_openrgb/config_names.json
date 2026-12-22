@@ -1,0 +1,11 @@
+[
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      null
+    ],
+    "status": 200,
+    "body": "[\"allow_null_origin\", \"allowed_hosts\", \"allowed_origins\", \"audio\", \"configuration_version\", \"create_segments\", \"debug_asyncio\", \"dev_mode\", \"devices\", \"flush_on_deactivate\", \"global_brightness\", \"global_transitions\", \"host\", \"hosts\", \"image_cache\", \"instance_id\", \"integrations\", \"ledfx_presets\", \"lifx_broadcast_address\", \"lifx_discovery_timeout\", \"melbank_collection\", \"melbanks\", \"migration_report\", \"now_playing\", \"now_playing_enabled\", \"openrgb_create_segments\", \"playlists\", \"port\", \"port_s\", \"scan_on_startup\", \"scenes\", \"schema_version\", \"sendspin_always_on\", \"sendspin_servers\", \"silence_scene\", \"snapcast_always_on\", \"snapcast_servers\", \"startup_playlist_id\", \"startup_scene_id\", \"transmission_mode\", \"ui_brightness_boost\", \"user_colors\", \"user_gradients\", \"user_presets\", \"venues\", \"virtuals\", \"visualisation_fps\", \"visualisation_maxlen\", \"wled_preferences\"]"
+  }
+]

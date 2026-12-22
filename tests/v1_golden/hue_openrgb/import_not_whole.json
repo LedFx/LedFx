@@ -1,0 +1,64 @@
+[
+  {
+    "request": [
+      "POST",
+      "/api/config",
+      {
+        "devices": [
+          {
+            "id": "unpaired",
+            "type": "hue",
+            "config": {
+              "name": "Unpaired",
+              "ip_address": "127.0.0.1",
+              "group_name": "Room"
+            }
+          },
+          {
+            "id": "board",
+            "type": "openrgb",
+            "config": {
+              "icon_name": "mdi:led-strip",
+              "center_offset": 0,
+              "refresh_rate": 62,
+              "ip_address": "127.0.0.9",
+              "name": "Board",
+              "openrgb_id": 0,
+              "pixel_count": 2,
+              "port": 6742,
+              "create_segments": false
+            }
+          },
+          {
+            "id": "again",
+            "type": "openrgb",
+            "config": {
+              "icon_name": "mdi:led-strip",
+              "center_offset": 0,
+              "refresh_rate": 62,
+              "ip_address": "127.0.0.9",
+              "name": "Again",
+              "openrgb_id": 0,
+              "pixel_count": 2,
+              "port": 6742,
+              "create_segments": false
+            }
+          }
+        ]
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\"}"
+  },
+  {
+    "request": [
+      "GET",
+      "/api/config",
+      [
+        "devices"
+      ]
+    ],
+    "status": 200,
+    "body": "{\"devices\": [{\"id\": \"dev_8nykk61417\", \"type\": \"hue\", \"config\": {\"name\": \"Unpaired\", \"ip_address\": \"127.0.0.1\", \"group_name\": \"Room\"}}, {\"id\": \"dev_cm0ecfwepd\", \"type\": \"openrgb\", \"config\": {\"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.9\", \"name\": \"Board\", \"openrgb_id\": 0, \"pixel_count\": 2, \"port\": 6742, \"create_segments\": false}}, {\"id\": \"dev_nkkhpyzz06\", \"type\": \"openrgb\", \"config\": {\"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"127.0.0.9\", \"name\": \"Again\", \"openrgb_id\": 0, \"pixel_count\": 2, \"port\": 6742, \"create_segments\": false}}]}"
+  }
+]

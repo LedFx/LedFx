@@ -28,6 +28,7 @@ ADDRESS_OF_HOST = {
     "wled.test": "127.0.0.2",
     "silent.test": "127.0.0.4",
     "printer.test": "127.0.0.5",
+    "hue.test": "127.0.0.7",
 }
 
 real_getaddrinfo = socket.getaddrinfo
