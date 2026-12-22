@@ -168,6 +168,34 @@ class TestPhotosAreStoredUpright:
         [listed] = list_assets(temp_config_dir)
         assert (listed["width"], listed["height"]) == (64, 32)
 
+    @pytest.mark.parametrize("name", ["photo.jpg", "photo.webp"])
+    def test_of_what_the_camera_noted_only_the_colour_profile_is_kept(
+        self, temp_config_dir: str, name: str
+    ) -> None:
+        picture_format = "JPEG" if name.endswith(".jpg") else "WEBP"
+        data = photo(
+            6,
+            picture_format,
+            icc_profile=b"a colour profile",
+            comment=b"at home",
+            xmp=b"<x:xmpmeta/>",
+        )
+        after = Image.open(io.BytesIO(stored_photo(temp_config_dir, data, name)))
+        assert after.info["icc_profile"] == b"a colour profile"
+        assert not {"comment", "exif", "xmp"} & after.info.keys()
+
+    def test_a_png_stays_a_png(self, temp_config_dir: str) -> None:
+        data = photo(6, "PNG")
+        assert stored_photo(temp_config_dir, data, "photo.png") == data
+
+    def test_a_file_that_is_no_picture_is_refused_and_logged_once(
+        self, temp_config_dir: str, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        with pytest.raises(Invalid, match="Not a valid image file"):
+            store_asset(temp_config_dir, "photo.jpg", b"no picture")
+        [message] = caplog.messages
+        assert message.endswith("no known format")
+
     def test_a_picture_that_is_upright_is_stored_as_it_came(
         self, temp_config_dir: str, sample_jpeg_data: bytes
     ) -> None:

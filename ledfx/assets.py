@@ -619,6 +619,7 @@ def _upright(data: bytes, max_size: int) -> bytes:
             turned = io.BytesIO()
             upright = ImageOps.exif_transpose(photo)
             profile = photo.info.get("icc_profile")
+            upright.info.clear()  # save() would write the comment again
             if isinstance(photo, JpegImageFile):
                 # As much detail as it had, and so about the same size
                 upright.save(
@@ -630,6 +631,8 @@ def _upright(data: bytes, max_size: int) -> bytes:
                 )
             else:
                 upright.save(turned, "WEBP", quality=95, icc_profile=profile)
+    except UnidentifiedImageError:  # stage_asset() says so
+        return data
     except Exception as e:  # noqa: BLE001
         _LOGGER.warning("Can't read an uploaded photo to store it upright: %s", e)
         return data
