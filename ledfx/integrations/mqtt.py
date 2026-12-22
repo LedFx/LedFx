@@ -4,7 +4,7 @@ import logging
 import os
 import socket
 import ssl
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, NamedTuple
 
@@ -598,6 +598,19 @@ def payload_text(message: mqtt.MQTTMessage) -> str | None:
         return None
 
 
+def wildcard_in_topic(config: Mapping[str, object], called: str) -> dict[str, str]:
+    """For Integration.unusable_settings: + and # are for subscribing, and paho
+    raises ValueError for a message to a topic with one. called is what people
+    call the setting."""
+    topic = str(config.get("topic", ""))
+    if "+" not in topic and "#" not in topic:
+        return {}
+    return {
+        "topic": f"{called} can't have + or # in it: a broker takes no message for "
+        "it then"
+    }
+
+
 # v2 needs a topic, so that two LedFx on one broker don't share the default one.
 _TOPIC_IN_V2: dict[str, JsonValue] = {
     "description": "First part of the topics LedFx uses. With 'ledfx', it starts "
@@ -679,6 +692,11 @@ class MQTT(Integration):
         )
 
     config = TypedConfig(Config)
+
+    @classmethod
+    @override
+    def unusable_settings(cls, config: Mapping[str, object]) -> dict[str, str]:
+        return wildcard_in_topic(config, "The topic")
 
     def __init__(self, ledfx, config, active, data):
         super().__init__(ledfx, config, active, data)

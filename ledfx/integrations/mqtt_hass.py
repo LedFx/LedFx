@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 import random
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from typing import (
     TYPE_CHECKING,
@@ -51,6 +51,7 @@ from ledfx.integrations.mqtt import (
     TlsSettings,
     TlsSettingsError,
     payload_text,
+    wildcard_in_topic,
 )
 from ledfx.names import first_free_name, name_and_id
 from ledfx.old_effect_types import current_effect_type
@@ -197,6 +198,11 @@ class MQTT_HASS(Integration):
         )
 
     config = TypedConfig(Config)
+
+    @classmethod
+    @override
+    def unusable_settings(cls, config: Mapping[str, object]) -> dict[str, str]:
+        return wildcard_in_topic(config, "The discovery prefix")
 
     TRANSITION_MAPPING: ClassVar[dict[str, str]] = {
         "ledfxtransitiontype": "transition_mode",

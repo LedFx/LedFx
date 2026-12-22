@@ -15,7 +15,7 @@ import pytest
 
 import ledfx.integrations.mqtt as mqtt_module
 import ledfx.integrations.mqtt_hass as hass_module
-from ledfx.integrations import Status
+from ledfx.integrations import IntegrationManager, Status
 from ledfx.integrations.mqtt import MQTT
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -224,6 +224,30 @@ async def test_a_stopped_client_sends_nothing_more(
     await deleting
 
     assert broker.published_topics == []
+
+
+async def test_one_with_a_stored_wildcard_is_deleted_without_an_error(
+    broker: LoopbackBroker,
+) -> None:
+    entry = {
+        "id": "int_st0red0000",
+        "type": "mqtt_hass",
+        "active": True,
+        "config": {"topic": "home/#", "ip_address": "127.0.0.1", "port": broker.port},
+    }
+    ledfx = fake_ledfx({"integrations": [entry]})
+    ledfx.loop = asyncio.get_running_loop()
+    ledfx.scenes.names.return_value = list[str]()  # published as JSON
+    ledfx.scenes.last_activated.return_value = None
+    manager = ledfx.integrations = IntegrationManager(ledfx)
+    manager.create_from_config(ledfx.config.integrations)
+    await manager.activate_integrations()
+    await asyncio.sleep(0.2)  # as long as connecting takes here
+
+    await manager.remove("int_st0red0000")
+
+    assert manager.get("int_st0red0000") is None
+    assert broker.connections_seen == 0
 
 
 def test_hanging_up_a_connection_that_has_ended_already() -> None:

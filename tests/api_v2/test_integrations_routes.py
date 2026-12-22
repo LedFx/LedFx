@@ -584,6 +584,69 @@ async def test_a_stored_empty_topic_blocks_no_other_change(v2_client: Client) ->
     assert (config["topic"], config["username"]) == ("", "you")
 
 
+# A topic with a wildcard: LedFx could not publish to it
+
+NO_WILDCARD = {
+    "mqtt": "The topic can't have + or # in it: a broker takes no message for it then",
+    "mqtt_hass": "The discovery prefix can't have + or # in it: a broker takes no "
+    "message for it then",
+}
+both_kinds = pytest.mark.parametrize("kind", ["mqtt", "mqtt_hass"])
+
+
+@both_kinds
+@pytest.mark.parametrize("topic", ["home/#", "+/ledfx", "a+b"])
+async def test_add_refuses_a_wildcard_in_the_topic(
+    v2_client: Client, kind: str, topic: str
+) -> None:
+    before = core_of(v2_client).config.model_dump()
+    body = {"type": kind, "config": {"name": "New", "topic": topic}}
+    resp = await v2_client.post(URL, json=body)
+    problem = await expect_problem(resp, 422, "validation")
+    [error] = problem["errors"]
+    assert error["loc"] == ["body", "config", "topic"]
+    assert error["msg"] == NO_WILDCARD[kind]
+    assert core_of(v2_client).config.model_dump() == before
+
+
+async def test_patch_refuses_a_wildcard_in_the_topic(v2_client: Client) -> None:
+    before = await get(v2_client, "int_br0ker0000")
+    body = {"config": {"topic": "ledfx/#"}}
+    resp = await v2_client.patch(f"{URL}/int_br0ker0000", json=body)
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "config", "topic"]
+    assert await get(v2_client, "int_br0ker0000") == before
+
+
+@both_kinds
+async def test_a_stored_wildcard_loads_says_why_and_can_be_mended(
+    v2_client: Client, kind: str
+) -> None:
+    core = core_of(v2_client)
+    config: dict[str, object] = {"name": "Stored", "topic": "home/#"}
+    entry = IntegrationEntry(id="int_st0red0000", type=kind, active=True, config=config)
+    core.config.integrations.append(entry)
+    core.integrations.create_from_config([entry])
+    await core.integrations.activate_integrations()
+    await asyncio.sleep(0)
+
+    shown = await get(v2_client, entry.id)
+    assert (shown["active"], shown["status"]) == (True, "failed")
+    trouble = shown["trouble"]
+    assert trouble is not None
+    assert (trouble["code"], trouble["reason"]) == ("settings", NO_WILDCARD[kind])
+
+    renamed = await patch(v2_client, entry.id, {"config": {"name": "Renamed"}})
+    assert (renamed["name"], renamed["config"]["topic"]) == ("Renamed", "home/#")
+    connect = core.integrations.get(entry.id).connect
+    connect.assert_not_awaited()
+
+    mended = await patch(v2_client, entry.id, {"config": {"topic": "home"}})
+    assert (mended["status"], mended["trouble"]) == ("connecting", None)
+    await asyncio.sleep(0)
+    connect.assert_awaited_once()
+
+
 # Deleting
 
 
