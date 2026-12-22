@@ -18,11 +18,6 @@ section tracker (AudioAnalysisSource.sections).
   a low-end jump), as bright as the music's energy, and snares and hi-hats
   (or onsets, where LedFx reads no drums) sparkle in white.
 
-FlashGuard aims to keep large areas to three flashes in any second, whatever the
-music does, unless fast_flashes is turned on. It is no guarantee. The limit comes
-before the kicks: from about 170 bpm, a kick on every beat is more than three a
-second, and some of them come up to 50 ms late, or are held back.
-
 Without a section tracker in the installed aubio-ledfx, the effect still shows
 the bars, jumping on the beat, and finds only the clearest drops.
 """
@@ -45,15 +40,12 @@ from ledfx.effects.audio import (
     AudioReactiveEffect,
 )
 from ledfx.effects.drop_build import BuildBlock, BuildUp
-from ledfx.effects.flash_guard import MAX_FLASHES, FlashGuard
 
 HOT = np.array([[255, 30, 0], [255, 0, 150], [255, 150, 0]], dtype=float)
 WHITE = np.array([255.0, 255.0, 255.0])
 RING_S = 0.45  # how long a kick's ring takes to reach the ends
 KICK_S = 0.3  # how long a kick's flash takes to fade
 KICK_GAP_S = 0.18  # no two low-end kicks closer than this
-BAR_S = 0.05  # how long a kick holds the bass bar full,
-BAR_HELD_S = 3.0  # for this long after a drop, to keep its first kicks
 SPARK_S = 0.08  # how long a sparkle lasts
 BASS_S = 1.5  # the bass level is smoothed over this long
 MIN_BASS = 0.02  # a low end under this is no bass at all
@@ -82,16 +74,10 @@ DROP_GAP_S = 8.0  # one drop, one shockwave: no other sooner than this
 TENSION_S = 2.0
 TENSION_MAX_S = 20.0  # it adds up to this, and fades at a quarter of the pace
 AWAY_S = 4.0  # in the drop look, the tracker's drop hits after this long out of one
-STRONG_KICK = 0.5  # of the song's kicks: a kick over it may use the last flash
 BACK_S = 4.0  # a breakdown or build the tracker hears for this long ends a drop
 BUILD_BEATS = 32  # how many beats of a breakdown or build fill the strip
 BUILD_MIN_S = 8.0  # and in no less than this
 BUILD_SINK_S = 3.0  # how long a full build takes to sink when the music lets go
-# The drop and its kicks may use the second's last flash, for this long
-FLASH_KEEP_S = 0.1
-# From this far into a build the build-up gets no flash (FlashGuard.apply with most 0):
-# one in the second before the drop would cost the drop a kick
-RIPE = 0.5
 
 
 def _reads(data: AudioAnalysisSource, name: str) -> bool:
@@ -123,10 +109,6 @@ class DropPulse(AudioReactiveEffect):
             ge=0.1,
             le=1.5,
         )
-        fast_flashes: bool = Field(
-            False,
-            description="WARNING: turns off the limit that aims for at most three large flashes a second. Fast flashing can trigger seizures in people with photosensitive epilepsy. The limit lowers that risk, but is no guarantee",
-        )
 
     config = TypedConfig(Config)
 
@@ -157,7 +139,6 @@ class DropPulse(AudioReactiveEffect):
         self.beat_period = 0.5
         self.last_beat = 0.0
         self.last_kick = -9.0
-        self.strong_kick = False
         self.drop_look = False
         self.hit_t = -99.0  # when the drop's shockwave started
         self.rings: list[tuple[float, int]] = []  # (start, colour) of each kick's ring
@@ -166,8 +147,6 @@ class DropPulse(AudioReactiveEffect):
         # each LED's distance from the middle: 0 there, 1 at the ends
         middle = (pixel_count - 1) / 2
         self.idx = np.abs(np.arange(pixel_count) - middle) / (pixel_count / 2)
-        rows = getattr(getattr(self, "_virtual", None), "rows", 1)
-        self.guard = FlashGuard(pixel_count, rows)
         self.build_up = BuildUp(self.idx)
 
     @override
@@ -296,7 +275,6 @@ class DropPulse(AudioReactiveEffect):
                 self.spark_t[self.rng.integers(0, n, max(1, n // 24))] = now
         if kick:
             self.last_kick = now
-            self.strong_kick = low >= STRONG_KICK * self.kick_peak
         self.rings = [r for r in self.rings if now - r[0] < RING_S]
 
         self.build_up.audio(
@@ -333,13 +311,7 @@ class DropPulse(AudioReactiveEffect):
             hot = HOT[self.color_i % len(HOT)]
             out = np.tile(hot * 0.03, (len(idx), 1))
             level = 0.7 + 0.3 * self.energy
-            # (full from the start of a drop's first kicks: were it to dim with the
-            # shockwave or a kick's flash and come up after it, that would be a second
-            # flash. Not later on: where the song's own bass comes a little after its
-            # kick, the bar let go and came up again, a second flash all the same)
-            held = now - self.last_kick < BAR_S and now - self.hit_t < BAR_HELD_S
-            bass = 1.0 if held else self.bass
-            bar = np.clip((0.45 * bass - idx) / 0.1, 0, 1) * bass
+            bar = np.clip((0.45 * self.bass - idx) / 0.1, 0, 1) * self.bass
             out = np.maximum(out, bar[:, None] * hot * level)
             for start, colour in self.rings:
                 age = min(1.0, (now - start) / RING_S)
@@ -356,24 +328,11 @@ class DropPulse(AudioReactiveEffect):
         else:
             out = self.build_up.render(now)
         # the drop's shockwave: the whole strip white, and the white runs out from
-        # the middle, fading behind its front. No LED brightens twice, so it is
-        # one flash and leaves the kicks after it theirs
+        # the middle, fading behind its front, so that it is one wave
         age = (now - self.hit_t) / self.config.drop_hit_s
         if 0 <= age < 1:
             ahead = np.clip((idx - age * 1.2) / 0.15 + 1, 0, 1)
             wash = (1 - age) ** 2
             white = np.maximum(ahead * (1 - age * 0.5), wash)
             out = np.maximum(out, white[:, None] * WHITE)
-        if self.config.fast_flashes:
-            self.pixels = out
-            return
-        # the second's last flash is kept for the drop before it, and for its
-        # strong kicks in it
-        hit = now - self.hit_t < FLASH_KEEP_S
-        kicked = self.strong_kick and now - self.last_kick < FLASH_KEEP_S
-        kicked = kicked and self.drop_look
-        most = MAX_FLASHES if hit or kicked else MAX_FLASHES - 1
-        if self.build >= RIPE:  # it is 0 in the drop
-            most = 0
-        # by the clock as the frame goes out, not as its drawing began
-        self.pixels = self.guard.apply(out, time.monotonic() - self.t0, most)
+        self.pixels = np.clip(out, 0.0, 255.0)

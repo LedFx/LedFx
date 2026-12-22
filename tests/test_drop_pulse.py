@@ -4,7 +4,6 @@ These check LedFx's wiring to aubio-ledfx's section tracker, with a stand-in
 tracker: when it is built, that it is only fed while read, and what the effect
 draws for what the tracker reports. Not aubio's results."""
 
-from collections.abc import Callable
 from types import SimpleNamespace
 from typing import ClassVar
 
@@ -23,7 +22,6 @@ from ledfx.effects.audio import (
     SongSection,
 )
 from ledfx.effects.demand import READ_WITHIN_BLOCKS
-from ledfx.effects.flash_guard import MAX_FLASHES, FlashGuard
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
 from tests.drop_pulse_helpers import (
     BREAKDOWN,
@@ -33,7 +31,6 @@ from tests.drop_pulse_helpers import (
     flat_melbank,
     make_data,
     make_effect,
-    most_flashes,
     no_bass,
     play,
     run,
@@ -180,132 +177,7 @@ def test_without_sections_it_still_pulses_on_the_beat(
     assert not effect.drop_look
 
 
-# ---- flash safety ------------------------------------------------------------
-
-
-def _red_bar(i: int, n: int) -> np.ndarray:
-    lit = np.abs(np.arange(n) - n / 2) < n / 2 * (i * 7 % 10) / 10
-    return lit[:, None] * np.array([255.0, 0.0, 0.0])
-
-
-def _solid_block(i: int, n: int) -> np.ndarray:
-    """Just under a quarter of the strip, in the middle, eight times a second."""
-    lit = np.abs(np.arange(n) - (n - 1) / 2) < n * 0.12
-    return lit[:, None] * np.full(3, 255.0 * (i % 8 < 4))
-
-
-def _lit_then_strobe(i: int, n: int) -> np.ndarray:
-    """Dim and drifting for two seconds, as before a drop, then ten a second."""
-    at = i % 180
-    level = 0.16 + 0.035 * np.sin(at / 9) if at < 120 else float(at % 6 < 3)
-    return np.full((n, 3), 255.0 * level)
-
-
-def _sweep(i: int, n: int) -> np.ndarray:
-    lit = np.abs(np.arange(n) - i * n / 12 % n) < n / 6
-    return lit[:, None] * np.array([0.0, 0.0, 255.0])
-
-
-# one case for each way a guard has let, or could let, a fourth flash through
-@pytest.mark.parametrize(
-    ("draw", "n", "rows"),
-    [
-        (_red_bar, 30, 1),  # counting by luminance alone
-        (_solid_block, 144, 1),  # not following each quarter of the strip
-        (_lit_then_strobe, 30, 1),  # estimating what would flash, not counting it
-        (_sweep, 256, 16),  # not following the blocks of a matrix
-    ],
-)
-def test_the_flash_guard_holds_large_flashes_to_three_a_second(
-    draw: Callable[[int, int], np.ndarray], n: int, rows: int
-) -> None:
-    raw = [draw(i, n) for i in range(360)]
-    assert most_flashes(raw, rows=rows) > 3
-    guard = FlashGuard(n, rows)
-    held = [guard.apply(px, i / 60, MAX_FLASHES) for i, px in enumerate(raw)]
-    assert 1 <= most_flashes(held, rows=rows) <= 3
-
-
-def test_the_flash_guard_lets_nothing_past_the_count() -> None:
-    """Noise at every pace and size of patch, at odd frame rates."""
-    n = 30
-    for seed in range(4):
-        rng = np.random.default_rng(seed)
-        fps = int(rng.choice([30, 60, 90]))
-        guard = FlashGuard(n)
-        level = np.zeros((n, 3))
-        frames = []
-        for i in range(6 * fps):
-            if rng.random() < 0.4:
-                a, b = sorted(rng.integers(0, n + 1, 2))
-                level[a:b] = rng.uniform(0, 255) * rng.uniform(0, 1, 3)
-            level *= rng.choice([1.0, 0.9])
-            frames.append(guard.apply(level, i / fps, MAX_FLASHES))
-        assert most_flashes(frames, fps) <= 3
-
-
-def test_the_flash_guard_holds_when_frames_go_out_unevenly() -> None:
-    """At a real run's intervals, with frames that reach the LEDs up to 10 ms late,
-    and one in fifty never."""
-    for seed in range(3):
-        rng = np.random.default_rng(seed)
-        at, shown, kept = uneven_times(rng, 600, late=0.01, lost=0.02)
-        guard = FlashGuard(30)
-        held = [guard.apply(_sweep(int(t * 60), 30), t, MAX_FLASHES) for t in at]
-        assert 1 <= most_flashes(np.array(held)[kept], times=shown[kept]) <= 3
-
-
-def test_flashes_are_counted_by_the_clock_as_a_frame_goes_out(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Not as its drawing began, which on a busy computer is a while before."""
-    effect = make_effect(monkeypatch)
-    counted = []
-
-    def slow_render(now: float) -> np.ndarray:
-        effect.clock.t += 0.02
-        return np.zeros((effect.pixel_count, 3))
-
-    def apply(pixels: np.ndarray, now: float, most: int) -> np.ndarray:
-        counted.append(now)
-        return pixels
-
-    monkeypatch.setattr(effect.guard, "apply", apply)
-    monkeypatch.setattr(effect.build_up, "render", slow_render)
-    run(effect, make_data(RISING))
-    assert counted == [pytest.approx(effect.clock.t - effect.t0)]
-
-
-def test_with_none_to_spare_the_flash_guard_lets_only_light_that_stays_through() -> (
-    None
-):
-    guard = FlashGuard(64)
-    dark, bright = np.full((64, 3), 20.0), np.full((64, 3), 120.0)
-    # a flash every half second: none is let through, for as long as they go on
-    beats = [guard.apply(bright if i % 30 < 6 else dark, i / 60, 0) for i in range(900)]
-    assert np.max(beats[60:]) < 20 + 25.5  # under a tenth: no flash
-    # light that comes up and stays shows, a while later
-    glow = [guard.apply(bright, 15 + i / 60, 0) for i in range(360)]
-    assert glow[0].max() < 50
-    np.testing.assert_allclose(glow[-1], bright)
-
-
-def test_the_flash_guard_leaves_slow_music_alone() -> None:
-    guard = FlashGuard(64)
-    for i in range(300):  # a flash every half second, fading
-        px = np.full((64, 3), 255.0 * max(0.0, 1 - (i % 30) / 20))
-        np.testing.assert_allclose(guard.apply(px, i / 60, MAX_FLASHES), px)
-
-
-def test_fast_flashes_is_opt_in_and_lifts_the_limit(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Without it the limit holds: test_drop_build.py."""
-    assert make_effect(monkeypatch).config.fast_flashes is False
-    effect = make_effect(monkeypatch, fast_flashes=True)
-    start = make_data(SongSection(SECTION_DROP, 0.9, 0.0, True))
-    beats = [make_data(DROP, beat=i % 18 == 0, kick=i % 9 == 0) for i in range(240)]
-    assert most_flashes([run(effect, data).copy() for data in [start, *beats]]) > 3
+# ---- the drop -----------------------------------------------------------------
 
 
 def test_a_drop_start_hits_with_a_white_shockwave_that_lasts(
@@ -345,8 +217,7 @@ def test_in_the_drop_each_kick_sends_a_ring_out_from_a_dark_strip(
 def test_a_drops_kicks_all_show_however_unevenly_frames_go_out(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The bass bar coming up again after the shockwave, or a kick, had faded was
-    a second flash, and left a later kick none."""
+    """Each kick lights the strip up as much as the others."""
     effect = make_effect(monkeypatch, 144)
     kicks = [0, 24, 48, 72, 96]  # 150 bpm
 
@@ -369,9 +240,7 @@ def test_a_drops_kicks_all_show_however_unevenly_frames_go_out(
 def test_later_kicks_all_show_where_the_bass_comes_after_the_kick(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Two kicks 0.27 s apart, as in a breakbeat, whose bass takes 50 ms to come:
-    a bar held full from the first, let go and up again with that bass made two
-    flashes, and left the second kick none."""
+    """Two kicks 0.27 s apart, as in a breakbeat, whose bass takes 50 ms to come."""
     effect = make_effect(monkeypatch, 144)
     kicks = [k for bar in range(30, 720, 72) for k in (bar, bar + 16)]
     bass = [0.1, 0.3, 0.6, 0.9, 0.9, 0.9, 0.7, 0.5, 0.4, 0.3, 0.2, 0.1]

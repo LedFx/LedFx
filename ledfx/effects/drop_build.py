@@ -1,21 +1,18 @@
 """Drop Pulse before a drop: Energy's level bars, building up to it.
 
-Drop Pulse decides how far a build has come and when the drop starts, draws the
-drop itself, and holds what goes out to its flash limit (FlashGuard). This draws
-the rest.
+Drop Pulse decides how far a build has come and when the drop starts, and draws
+the drop itself. This draws the rest.
 
 Three bars from the middle for the lows, mids and highs, as Energy draws them.
 They jump to the music's level on the beat, at most twice a second, and between
-jumps every hit runs outwards through them as a ripple: Energy's own jumps, several
-a second, are more than FlashGuard lets through, and it would dim them. As a build
-climbs the bars tighten, their colours go from cool to hot, and a faint glow
-fills the strip around them. Small white marks step in from the ends, one step a
-beat, then an eighth, then a sixteenth note: too few LEDs to be a flash.
+jumps every hit runs outwards through them as a ripple. As a build climbs the
+bars tighten, their colours go from cool to hot, and a faint glow fills the strip
+around them. Small white marks step in from the ends, one step a beat, then an
+eighth, then a sixteenth note.
 
 Late in a build the bars stop jumping: their length holds steady and the ripples
-bunch up, so that the light stays even and the flashes are left for the drop and
-its first kicks. The bars stay well under full brightness, so the drop is
-brighter. First written as the energy_plus build style (LedFx #2421)."""
+bunch up, so that the light stays even before the drop. The bars stay well under
+full brightness, so the drop is brighter. First written as the energy_plus build style (LedFx #2421)."""
 
 from dataclasses import dataclass
 
@@ -55,7 +52,7 @@ RIPPLE_AREA = 0.3
 TIGHT_AREA = 0.2  # once they bunch up
 RIPPLES = 128  # audio blocks of music kept for them: two seconds
 # Over this much of a build the bars go from jumping to holding steady, so that
-# nothing right before the drop takes a flash from it or its first kicks
+# the light is even right before the drop
 STEADY = (0.4, 0.7)
 STEADY_S = 1.5  # how slowly they then follow the music
 STEADY_WHITE = 0.08  # and how far a beat still takes them towards white
@@ -64,7 +61,7 @@ STEADY_REACH = 0.16  # and however loud the music, no further than this once ste
 CALM_LEVEL = 0.75  # how bright the bars are in a calm part,
 TOP_LEVEL = 0.8  # and at the top of a build
 GLOW = 0.08  # how bright the strip around them glows at the top,
-FLARE = 0.04  # and how much brighter on a jump: too little to be a flash
+FLARE = 0.04  # and how much brighter on a jump
 FLARE_S = 0.3  # how long a jump's flare takes to fade
 # The marks' steps per beat, by how far the build has come: quarter notes, then
 # eighths, then sixteenths

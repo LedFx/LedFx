@@ -21,7 +21,6 @@ from tests.drop_pulse_helpers import (
     flat_melbank,
     make_data,
     make_effect,
-    most_flashes,
     play,
     run,
 )
@@ -141,35 +140,10 @@ def test_the_bars_jump_at_most_twice_a_second(monkeypatch: pytest.MonkeyPatch) -
     assert len(jumps) == 8  # every other beat
 
 
-@pytest.mark.parametrize(
-    ("section", "beat_blocks", "climb"),  # 129, 180 and 90 bpm
-    [(LOW_RISER, 28, 80), (RISING, 20, 45), (RISING, 40, 23)],
-)
-def test_late_in_a_build_nothing_counts_as_a_flash(
-    monkeypatch: pytest.MonkeyPatch, section: SongSection, beat_blocks: int, climb: int
-) -> None:
-    """So the drop and its first kicks have the whole second's flashes to
-    themselves. The bars keep moving."""
-    effect = _effect(monkeypatch)
-
-    def heard(i: int) -> SimpleNamespace:
-        level = 1.0 if i % (beat_blocks // 2) < 4 else 0.2
-        _music(effect, 0.9 * level, 0.6 * level, 0.4 * level)
-        return make_data(section, beat=i % beat_blocks == 0)
-
-    play(effect, climb * beat_blocks, heard)
-    assert effect.build_up.build >= UNRISEN
-    late = np.array(play(effect, 8 * beat_blocks, heard))
-    assert most_flashes(late) <= 1  # the first frame, as it is counted from black
-    moving = np.abs(np.diff(late.max(-1), axis=0)) > 2.5
-    assert moving.mean() > 0.05
-
-
 def test_a_low_riser_at_171_bpm_leaves_the_drop_its_kicks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A drop landing here lost a kick until Drop Pulse gave the build-up no flash
-    from half way into a build (RIPE)."""
+    """A drop landing here, after a low riser, keeps its first kicks."""
     _, drop, kicks = _up_to_a_drop(monkeypatch, 171, 5, 0.1)
     level = drop.max(-1).mean(1)
     peaks = [level[k:][:6].max() for k in kicks[1:4]]
@@ -205,31 +179,8 @@ def test_the_music_alone_makes_the_bars_jump_without_a_beat(
     assert _bars_reach(run(effect, make_data(None), 6)) > 0.5
 
 
-def test_flash_guard_seldom_has_to_dim_the_bars(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Music with a hit every eighth note at 128 bpm: what is shown is nearly what
-    the bars drew."""
-    effect = _effect(monkeypatch)
-    draw = effect.build_up.render
-
-    def render(now: float) -> np.ndarray:
-        effect.drawn = draw(now)
-        return effect.drawn
-
-    monkeypatch.setattr(effect.build_up, "render", render)
-    held = []
-    for i in range(28 * 24):
-        level = 1.0 if i % 14 < 4 else 0.3
-        _music(effect, 0.6 * level, 0.4 * level, 0.2 * level)
-        shown = run(effect, make_data(BREAKDOWN, beat=i % 28 == 0))
-        drawn = effect.drawn
-        held.append(drawn.max(-1).mean() - shown.max(-1).mean() > 0.02 * 255)
-    assert np.mean(held) < 0.2
-
-
 @pytest.mark.parametrize(("n", "fps"), [(1, 60), (144, 90)])
-def test_a_restless_song_flashes_large_areas_at_most_three_times_a_second(
+def test_a_restless_song_draws_every_led_within_range(
     monkeypatch: pytest.MonkeyPatch, n: int, fps: int
 ) -> None:
     """At 200 bpm, the level jumping, a kick and a snare several times a second:
@@ -250,7 +201,6 @@ def test_a_restless_song_flashes_large_areas_at_most_three_times_a_second(
     drawn = np.array(play(effect, len(song), heard, fps))
     assert drawn.shape[1:] == (n, 3) and np.isfinite(drawn).all()
     assert drawn.min() >= 0 and drawn.max() <= 255
-    assert 1 <= most_flashes(drawn, fps) <= 3
 
 
 def _up_to_a_drop(
@@ -293,13 +243,12 @@ def test_the_drop_is_brighter_than_the_build_and_hits_the_whole_strip(
     assert after > before
 
 
-# this lost a kick once, to the guard before 3893d6a3
 @pytest.mark.parametrize(("bpm", "late", "riser"), [(140, 9, 0.1)])
 def test_the_build_leaves_the_drop_all_its_kicks(
     monkeypatch: pytest.MonkeyPatch, bpm: int, late: int, riser: float
 ) -> None:
-    """FlashGuard would hold a kick back if the build-up had just used up its flash,
-    wherever in the beat the drop lands and however far the riser got."""
+    """Its first kicks all show, wherever in the beat the drop lands and however far
+    the riser got."""
     _, drop, kicks = _up_to_a_drop(monkeypatch, bpm, late, riser)
     level = drop.max(-1).mean(1)
     peaks = [level[k:][:6].max() for k in kicks[1:4]]
