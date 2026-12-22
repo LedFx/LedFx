@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 env:
-  UV_PYTHON: "3.12" # frozen builds, wheel; test jobs override
+  UV_PYTHON: "3.12" # wheel, OpenAPI spec; test jobs and frozen builds override
   GHCR_IMAGE: ghcr.io/ledfx/ledfx
   DOCKERHUB_IMAGE: ledfxorg/ledfx
 
@@ -457,8 +457,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # LedFx.exe ships this Python: python.org's, whose files are signed. uv's
+      # own builds aren't. Move on when python.org makes no more installers for it.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        with:
+          python-version: "3.14"
+          check-latest: true
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          python-version: ${{ steps.python.outputs.python-path }}
           enable-cache: ${{ needs.plan.outputs.release != 'true' }} # zizmor: ignore[cache-poisoning] off on release runs
       - name: Install NSIS
         shell: pwsh
@@ -475,7 +483,7 @@ jobs:
         run: uv sync --extra hue --group build --no-binary-package pyinstaller
       - name: Check that the bootloader isn't the common one
         run: |
-          version=$(uv pip show pyinstaller 2>/dev/null | sed -n 's/^Version: //p')
+          version=$(uv pip show --python .venv pyinstaller 2>/dev/null | sed -n 's/^Version: //p')
           uv pip install --no-deps --only-binary :all: --target "$RUNNER_TEMP/common" "pyinstaller==$version"
           file=PyInstaller/bootloader/Windows-64bit-intel/run.exe
           test -f ".venv/Lib/site-packages/$file"
@@ -554,14 +562,24 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       SUFFIX: ${{ matrix.suffix }}
       CFLAGS: -Wno-incompatible-function-pointer-types
+      # What numpy needs. Without it, python-rtmidi is compiled for the runner's macOS.
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Install system dependencies
         run: brew install portaudio
+      # As on Windows. By itself uv may take Homebrew's, which needs a macOS as
+      # new as the runner's.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        with:
+          python-version: "3.14"
+          check-latest: true
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          python-version: ${{ steps.python.outputs.python-path }}
           enable-cache: ${{ needs.plan.outputs.release != 'true' }} # zizmor: ignore[cache-poisoning] off on release runs
       - name: Install LedFx
         run: |
