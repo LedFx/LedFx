@@ -151,6 +151,9 @@ class _File:
     path: str
     changed_ns: int
     bytes: int
+    # Two files written within a tick of the clock, 16 ms on Windows, can have the
+    # same time and size. An upload is a new file, so its number is another one.
+    number: int
 
 
 def _find(config_dir: str, src: str) -> _File:
@@ -158,7 +161,7 @@ def _find(config_dir: str, src: str) -> _File:
     stat = os.stat(path)
     if stat.st_size > assets.DEFAULT_MAX_ASSET_SIZE_BYTES:
         raise ValueError("the file is larger than 10 MB")
-    return _File(path, stat.st_mtime_ns, stat.st_size)
+    return _File(path, stat.st_mtime_ns, stat.st_size, stat.st_ino)
 
 
 def _read(file: _File) -> Picture:

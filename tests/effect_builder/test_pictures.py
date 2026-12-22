@@ -4,6 +4,7 @@ import asyncio
 import gc
 import io
 import logging
+import os
 import re
 import weakref
 from collections.abc import Iterator, Sequence
@@ -425,7 +426,8 @@ async def on_the_loop(core: MagicMock) -> MagicMock:
 def _upload(core: MagicMock, name: str, *frames: PilImage.Image) -> None:
     kind = "GIF" if len(frames) > 1 else "PNG"
     path = Path(core.config_dir, "assets", name)
-    path.write_bytes(_file(*frames, kind=kind).getvalue())
+    path.with_suffix(".new").write_bytes(_file(*frames, kind=kind).getvalue())
+    path.with_suffix(".new").replace(path)
 
 
 def _version(core: MagicMock, *srcs: str) -> Version:
@@ -586,6 +588,23 @@ async def test_a_replaced_file_is_another_picture(on_the_loop: MagicMock) -> Non
     after = (await core.pictures.load({"a.png"}))["a.png"]
     assert before.sizes[0].frames[0, 0, 0].tolist() == [255, 0, 0, 255]
     assert after.sizes[0].frames[0, 0, 0].tolist() == [0, 255, 0, 255]
+
+
+async def test_a_file_replaced_within_a_tick_of_the_clock_is_another_picture(
+    on_the_loop: MagicMock,
+) -> None:
+    """Of the same size, too. A tick is 16 ms on Windows."""
+    core = on_the_loop
+    path = Path(core.config_dir, "assets", "a.png")
+    shown = []
+    for color in (RED, GREEN):
+        data = _file(_plain(color)).getvalue().ljust(500, b"\0")
+        path.with_suffix(".new").write_bytes(data)
+        path.with_suffix(".new").replace(path)
+        os.utime(path, (1_700_000_000, 1_700_000_000))
+        shown.append((await core.pictures.load({"a.png"}))["a.png"])
+    colors = [picture.sizes[0].frames[0, 0, 0].tolist() for picture in shown]
+    assert colors == [[255, 0, 0, 255], [0, 255, 0, 255]]
 
 
 async def test_an_effect_that_starts_afresh_keeps_its_picture(
