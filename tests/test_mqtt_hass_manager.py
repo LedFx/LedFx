@@ -479,6 +479,7 @@ def test_a_transition_applies_to_every_virtual_without_a_leaked_toggle(
         ("ledfxtransitiontype", b"Sideways"),
         ("ledfxtransitiontime", b"abc"),
         ("ledfxtransitiontime", b'{"a": 1}'),
+        pytest.param("ledfxtransitiontime", b"1" * 400, id="more than a float holds"),
     ],
 )
 def test_a_bad_transition_is_a_warning(
@@ -501,6 +502,52 @@ def test_a_bad_transition_is_a_warning(
     # One warning for the payload, not one per virtual.
     ours = [r for r in caplog.records if r.name == hass_module.__name__]
     assert [r.levelno for r in ours] == [logging.WARNING]
+
+
+LONG = "x" * 100_000
+
+
+@pytest.mark.parametrize(
+    ("target", "payload"),
+    [
+        ("ledfxplay", LONG),
+        ("ledfxtransitiontype", LONG),
+        ("ledfxtransitiontime", LONG),
+        ("ledfxsceneselect", LONG),
+        ("dj bird", {"color": LONG}),
+        ("dj bird", {"color": {LONG: 1}}),
+        ("dj bird", {"effect": [LONG]}),
+        ("dj bird", {"effect": "rainbow", "effect_config": LONG}),
+        ("dj bird", {"effect": "rainbow", "effect_config": {"speed": LONG}}),
+    ],
+    # Not the payload: Windows refuses so long a name of a test.
+    ids=[
+        "play",
+        "transition type",
+        "transition time",
+        "scene",
+        "colour",
+        "colour as an object",
+        "effect",
+        "effect settings",
+        "an effect setting",
+    ],
+)
+def test_the_log_quotes_only_the_start_of_a_refused_payload(
+    ledfx: MagicMock,
+    integration: MQTT_HASS,
+    caplog: pytest.LogCaptureFixture,
+    target: str,
+    payload: object,
+) -> None:
+    ledfx.scenes = SceneManager(ledfx)
+    integration._handle_message(
+        MagicMock(), mqtt_message(f"ha/any/{target}/set", json.dumps(payload).encode())
+    )
+
+    told = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(told) == 1, [line[:300] for line in told]
+    assert len(told[0]) < 600, told[0][:300]
 
 
 def test_commands_go_through_the_manager(

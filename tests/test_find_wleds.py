@@ -1,6 +1,7 @@
 """ZeroConfRunner.find_wleds: which WLEDs are on the network, adding none."""
 
 import asyncio
+import logging
 import threading
 from collections.abc import AsyncIterator
 from concurrent.futures import Executor, ThreadPoolExecutor
@@ -31,7 +32,9 @@ KITCHEN = Advertised(
 )
 PORCH = Advertised("porch._wled._tcp.local.", "wled-porch.local.")
 SHY = Advertised("shy._wled._tcp.local.", None)
-ODD = Advertised("odd._wled._tcp.local.", "my lamp.local.", IPv4Address("127.0.0.4"))
+# WLED lets a user save a space in its mDNS name (wled/WLED#5999).
+ODD = Advertised("odd._wled._tcp.local.", "lamp .local.", IPv4Address("127.0.0.4"))
+ODD_WITHOUT_ADDRESS = replace(ODD, address=None)
 
 
 @pytest.fixture
@@ -81,6 +84,14 @@ async def test_it_reports_each_wled_and_adds_none(
             config={"ip_address": "wled-kitchen.local"},
             device_id=None,
         ),
+        # Nothing can look up its host name, so it goes by its address.
+        FoundWLED(
+            type="wled",
+            name="127.0.0.4",
+            address="127.0.0.4",
+            config={"ip_address": "127.0.0.4"},
+            device_id=None,
+        ),
         # It gave no address and no name: it goes by its host name.
         FoundWLED(
             type="wled",
@@ -92,6 +103,18 @@ async def test_it_reports_each_wled_and_adds_none(
     ]
     assert core.config.devices == []
     assert (mdns.open_browsers, mdns.open_zeroconfs) == (0, 0)
+
+
+async def test_a_wled_ledfx_cant_send_to_is_named_in_the_log(
+    core: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    FakeMdns(ODD_WITHOUT_ADDRESS).install(monkeypatch, mdns_manager)
+    assert await search(core) == []
+    (record,) = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert "odd._wled._tcp.local." in record.getMessage()
+    assert "'lamp .local.' is not an IP address or a host name" in record.getMessage()
 
 
 @pytest.mark.parametrize(

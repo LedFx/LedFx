@@ -58,13 +58,16 @@ from ledfx.api.v2.core.partial import PatchValidationError
 from ledfx.api.v2.core.problem import validation_errors, validation_problem
 from ledfx.api.v2.core.stored import validate_stored
 from ledfx.configuration.fields import (
+    REQUIRED_WHEN_ERROR,
     RUNTIME_CONTEXT,
     Coercion,
     JsonExtra,
     OneOf,
+    RequiredWhen,
     secret_fields,
 )
 from ledfx.configuration.plugin import PluginConfig
+from ledfx.devices.addresses import empty_text_as_no_host
 from ledfx.errors import Invalid
 from ledfx.utilities.security_utils import address_without_login, is_host
 from ledfx.utils import BaseRegistry
@@ -146,6 +149,9 @@ def _strict_metadata(metadata: Sequence[object]) -> list[object]:
             func = item.func
             if isinstance(func, Coercion) and func.target in _TYPE_COERCIONS:
                 continue  # a type coercion: strict validation replaces it
+            if func is empty_text_as_no_host:
+                kept.append(item)  # "" stays a way to say null
+                continue
             # A check: run it on the strictly typed value.
             item = AfterValidator(func)
         kept.append(item)
@@ -229,6 +235,8 @@ def strict_variant(
         variant.metadata = metadata
         if _has_unusable_default(info, field_limits):
             variant.default = PydanticUndefined
+        if any(isinstance(item, RequiredWhen) for item in metadata):
+            variant.validate_default = True  # leaving it out is refused too
         fields[field_name] = (annotation, variant)
     return _model(name, fields)
 
@@ -426,11 +434,8 @@ def partial_variant(variant: type[BaseModel]) -> type[BaseModel]:
     fields: dict[str, tuple[object, object]] = {}
     for name, info in variant.model_fields.items():
         optional = copy.copy(info)
-        # A default_factory, which the schema leaves out: what is not sent
-        # keeps its value, and a TypeScript client made from the spec would
-        # have to send every setting that shows a default.
-        optional.default = PydanticUndefined
-        optional.default_factory = lambda: None
+        if optional.is_required():
+            optional.default = None
         fields[name] = (info.annotation, optional)
     return _model(f"{variant.__name__}_Partial", fields)
 
@@ -496,8 +501,9 @@ def checked_config(
 ) -> dict[str, object]:
     """Validate config strictly as variant; return the sent settings, as
     validated (colours normalised). A failing sent setting is the client's
-    error (422 at its place in the config, which the request has at at). A stored setting of the wrong type is a
-    409; one outside its bounds is kept as it is (the response shows it)."""
+    error (422 at its place in the config, which the request has at at), and so is
+    one that a sent setting makes necessary. A stored setting of the wrong type is
+    a 409; one outside its bounds is kept as it is (the response shows it)."""
     # A sent setting that names a virtual (blender's mask) must name one that
     # exists; a stored one is not checked again.
     context = {**RUNTIME_CONTEXT, "fields": frozenset(sent)}
@@ -506,7 +512,15 @@ def checked_config(
     except ValidationError as err:
         errors = validation_errors(err, prefix=at)
         name_at = len(at)
-        mine = [e for e in errors if len(e.loc) <= name_at or e.loc[name_at] in sent]
+        # The stored settings go together, so one that is missing now is missing
+        # because of what was sent.
+        mine = [
+            e
+            for e in errors
+            if len(e.loc) <= name_at
+            or e.loc[name_at] in sent
+            or e.type == REQUIRED_WHEN_ERROR
+        ]
         if mine:
             raise PatchValidationError(mine, None) from None
         wrong = [e for e in errors if e.type not in _BOUNDS]
@@ -514,9 +528,9 @@ def checked_config(
             stored = ".".join(str(part) for part in wrong[0].loc[1:])
             raise PatchValidationError([], stored) from None
         # Only stored settings are out of bounds: check the rest without them,
-        # also without one the variant requires, such as a device's name. No
-        # variant has a rule between settings, so the rest cannot fail on a
-        # sent key (those are in mine above); a failure is stored.
+        # also without one the variant requires, such as a device's name. The
+        # rest cannot fail on a sent key (those are in mine above); a failure
+        # is stored.
         beyond = {e.loc[name_at] for e in errors}
         rest = {name: value for name, value in config.items() if name not in beyond}
         try:

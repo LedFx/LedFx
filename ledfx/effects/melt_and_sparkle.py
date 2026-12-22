@@ -6,7 +6,7 @@ from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects import smooth
+from ledfx.effects import USUAL_FRAME_RATE, smooth
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
 from ledfx.effects.math import triangle
@@ -60,6 +60,9 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self.onsets_queue = queue.Queue()
+        # The way the lava moved in the last frame, and where it turned around.
+        self._last_direction = self._direction
+        self._turned_at = 0.0
 
     def on_activate(self, pixel_count):
         # This initial wave depends only on pixel count. Cache its exact
@@ -70,10 +73,6 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
         self.h = np.empty(pixel_count)
         self.s = np.ones(pixel_count)
         self.v = np.empty(pixel_count)
-
-        self.timestep = 0
-        self.last_time = time.time_ns()
-        self.dt = 0
 
         self.strobe_overlay = np.zeros(self.pixel_count)
         self.onsets_queue = queue.Queue()
@@ -100,6 +99,7 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
     def audio_data_updated(self, data):
         self._last_lows_power = self._lows_power
         self._lows_power = self._lows_filter.update(data.lows_power(filtered=False))
+        self.lows_clock = data.slow_lows_clock()
         # self._lows_power = 0
         # _LOGGER.debug("bass %s", self._lows_power)
 
@@ -121,18 +121,16 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
             self.last_strobe_time = currentTime
 
     def render_hsv(self):
-        now_ns = time.time_ns()
-        self.dt = now_ns - self.last_time
-        self.last_time = now_ns
-
-        self.timestep += self.dt * self._direction
-        self.timestep += (
-            self._lows_power * self.config.reactivity * self.config.speed * 500000000.0
-        ) * self._direction
+        push = USUAL_FRAME_RATE * self.config.reactivity * self.config.speed * 0.5
 
         # t1 is used to animate the lava in time. If the direction is reversed
-        # we'll go backwards (because the timestep counting down instead of up).
-        t1 = self.time(self.config.speed * 20, timestep=self.timestep)
+        # we'll go backwards.
+        position = self.sawtooth("t1", self.config.speed * 20, push)
+        if self._direction != self._last_direction:
+            # The other way from where it is.
+            self._turned_at += 2 * self._last_direction * position
+            self._last_direction = self._direction
+        t1 = (self._direction * position + self._turned_at) % 1.0
         bass_factor = self._lows_power * self.config.reactivity * 0.5
 
         # Initialization: Hue is a ramp of the gradient from beginning to end,
@@ -188,6 +186,8 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
         self.hsv_array[:, 1] = self.s
         self.hsv_array[:, 2] = self.v
 
-        # Blur and decay the strobe
-        self.strobe_overlay *= self.strobe_decay_rate
-        self.strobe_overlay = smooth(self.strobe_overlay, self.strobe_blur)
+        # Blur and decay the strobe. The squares of blurs add up.
+        self.strobe_overlay *= self.still_there(self.strobe_decay_rate)
+        self.strobe_overlay = smooth(
+            self.strobe_overlay, self.strobe_blur * np.sqrt(self.steps_passed)
+        )

@@ -158,7 +158,10 @@ def triangle(a):
 
 
 class ExpFilter:
-    """Simple exponential smoothing filter"""
+    """Simple exponential smoothing filter
+
+    alpha_rise and alpha_decay are how far one update moves the value towards a
+    higher and a lower one: 0 not at all, 1 all the way."""
 
     def __init__(self, val=None, alpha_decay=0.5, alpha_rise=0.5):
         assert 0.0 < alpha_decay < 1.0, "Invalid decay smoothing factor"
@@ -167,15 +170,17 @@ class ExpFilter:
         self.alpha_rise = alpha_rise
         self.value = val
 
-    def update(self, value, times: int = 1):
-        """Smooth towards value, as this many updates with it would."""
+    def update(self, value, times: float = 1):
+        """Smooth towards value, as this many updates with it would. An effect
+        that updates a filter in each frame passes its steps_passed, so that the
+        filter takes as long at any frame rate."""
         # Handle deferred initilization
         if self.value is None:
             self.value = value
             return self.value
 
         alpha_rise, alpha_decay = self.alpha_rise, self.alpha_decay
-        if times > 1:
+        if times != 1:
             alpha_rise = 1.0 - (1.0 - alpha_rise) ** times
             alpha_decay = 1.0 - (1.0 - alpha_decay) ** times
 

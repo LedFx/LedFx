@@ -102,45 +102,36 @@ class CurrentThing(NamedTuple):
     name: str | None
 
 
-def _current_id(
-    ids: ChangedIds, kind: ThingKind, reported_id: str, effect_type: str | None
-) -> str:
-    """The id of a thing after every step: a step before the one that gave new
-    ids reported it by its old one."""
-    changed: dict[str, str]
+def _current_id(ids: ChangedIds, kind: ThingKind, reported_id: str) -> str:
+    """The id of a thing after every step. Only devices and virtuals are
+    reported before the step that gives new ids, so by an old one."""
     match kind:
         case "device":
-            changed = ids["devices"]
+            return ids["devices"].get(reported_id, reported_id)
         case "virtual":
-            changed = ids["virtuals"]
-        case "scene":
-            changed = ids["scenes"]
-        case "playlist":
-            changed = ids["playlists"]
-        case "integration":
-            changed = ids["integrations"]
-        case "venue":
-            changed = ids["venues"]
-        case "user_preset":
-            changed = ids["user_presets"].get(effect_type or "", {})
-        case "gradient":
-            # The palette step gives these their ids, and reports the new ones.
-            changed = {}
-    return changed.get(reported_id, reported_id)
+            return ids["virtuals"].get(reported_id, reported_id)
+        case _:
+            return reported_id
 
 
 def _names_of(
     config: LedFxConfig, kind: ThingKind, effect_type: str | None
 ) -> dict[str, object]:
     """The name of everything of this kind that there is now, by its id. For
-    user presets, those of effect_type."""
+    user presets, those of effect_type. Of two with one id, LedFx runs the
+    first, so that is the one named."""
     match kind:
         case "device":
-            return {entry.id: entry.config.get("name") for entry in config.devices}
+            return {
+                entry.id: entry.config.get("name") for entry in reversed(config.devices)
+            }
         case "virtual":
-            return {entry.id: entry.config.name for entry in config.virtuals}
+            return {entry.id: entry.config.name for entry in reversed(config.virtuals)}
         case "integration":
-            return {entry.id: entry.config.get("name") for entry in config.integrations}
+            return {
+                entry.id: entry.config.get("name")
+                for entry in reversed(config.integrations)
+            }
         case "scene":
             return {key: scene.name for key, scene in config.scenes.items()}
         case "playlist":
@@ -180,7 +171,7 @@ class MigrationReports:
         """What a report with these ids calls reported_id, as it is now. None
         when it is gone."""
         names = _names_of(self._ledfx.config, kind, effect_type)
-        thing_id = _current_id(ids, kind, reported_id, effect_type)
+        thing_id = _current_id(ids, kind, reported_id)
         if thing_id not in names:
             return None
         name = names[thing_id]

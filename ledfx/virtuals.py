@@ -75,7 +75,7 @@ from ledfx.names import (
     keeps_its_name,
     name_and_id,
 )
-from ledfx.preview import DeviceFrames
+from ledfx.preview import DeviceFrames, PreviewKind
 from ledfx.temporary_effects import (
     PreviousEffect,
     TemporaryEffects,
@@ -860,6 +860,13 @@ class Virtual:
         if assembled_frame is not None:
             self.deactivate()
 
+    def show_black_while_paused(self) -> None:
+        """Wait for a frame that was being drawn as the pause came, and show
+        black in the previews. The devices get theirs from the manager."""
+        assert_loop_thread(self._ledfx.loop)
+        with self.lock:
+            self._fire_update_event(np.zeros((self.effective_pixel_count, 3)))
+
     def force_frame(self, color):
         """
         Force all pixels in device to color
@@ -1064,7 +1071,7 @@ class Virtual:
         sampler = self._ledfx.preview_sampler
         if sampler.wants_virtual(self.id):
             # The renderer reuses its buffer, so the sampler gets its own copy.
-            sampler.submit(False, self.id, physical.copy(), self.rows)
+            sampler.submit(PreviewKind.VIRTUAL, self.id, physical.copy(), self.rows)
         if self._ledfx.events.has_listeners(Event.VIRTUAL_UPDATE):
             self._ledfx.events.fire_event(
                 VirtualUpdateEvent(self.id, physical, rows=self.rows)
@@ -2226,6 +2233,7 @@ class VirtualManager:
         obj.is_device = _is_device
         obj.auto_generated = _auto_generated
         obj.part_of = _part_of
+        obj._paused = self._paused
         if self._retired:
             obj.retire()
 
@@ -2240,7 +2248,7 @@ class VirtualManager:
         # Its temporary effect's timer must not run once it is gone.
         self._temporary_effects.drop(self._virtuals[id])
         self._temporary_effects.no_longer_displaced(self._virtuals[id])
-        self._ledfx.preview_sampler.forget(False, id)
+        self._ledfx.preview_sampler.forget(PreviewKind.VIRTUAL, id)
         del self._virtuals[id]
 
     def __iter__(self):
@@ -2306,13 +2314,31 @@ class VirtualManager:
         return self._paused
 
     def set_paused(self, paused: bool) -> bool:
-        """Pause or resume every virtual. Runtime only, so allowed in safe mode."""
+        """Pause or resume every virtual. Runtime only, so allowed in safe mode.
+
+        A pause leaves the lights as they are, or turns them black when the
+        setting "Deactivate to black" (flush_on_deactivate) is on."""
         assert_loop_thread(self._ledfx.loop)
+        pauses_now = paused and not self._paused
         self._paused = paused
         for virtual in self.values():
             virtual._paused = paused
+        if pauses_now and self._ledfx.config.flush_on_deactivate:
+            self._turn_lights_black()
         self._ledfx.events.fire_event(GlobalPauseEvent(paused))
         return paused
+
+    def _turn_lights_black(self) -> None:
+        """Send black to every device in use, after everything was paused."""
+        for virtual in self.values():
+            if virtual.active:
+                virtual.show_black_while_paused()
+        # Only now: no virtual draws any more, so none puts its picture back
+        # on a device that several share.
+        for device in self._ledfx.devices.values():
+            sent_frame = device.send_black()
+            if sent_frame is not None:
+                self._device_frames.publish(device.id, sent_frame)
 
     def ensure_known(self, ids: Sequence[VirtualIdStr] | None) -> None:
         """Raise one NotFound naming every unknown id once, before any change."""
@@ -3045,18 +3071,18 @@ class VirtualManager:
         config = self._ledfx.config
         config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
 
-    def using(self, palette_id: str) -> list[str]:
-        """The names of the virtuals whose effect uses a colour or gradient:
-        the running one, the stored one, or one that comes back later. The
-        effect history doesn't count."""
-        return [
-            virtual.name
+    def using(self, palette_id: str) -> dict[str, str]:
+        """The names, by id, of the virtuals whose effect uses a colour or
+        gradient: the running one, the stored one, or one that comes back
+        later. The effect history doesn't count."""
+        return {
+            virtual.id: virtual.name
             for virtual in self.values()
             if any(
                 palette_id in settings.values()
                 for settings in self._settings_in_use(virtual)
             )
-        ]
+        }
 
     def _settings_in_use(self, virtual: Virtual) -> Iterator[Mapping[str, object]]:
         # The effect that fades out goes on with the values it draws.
@@ -3098,10 +3124,16 @@ class VirtualManager:
         for virtual in self.values():
             if virtual.entry is None:
                 continue
+            changed = False
             for effect in virtual.entry.effects.values():
                 for setting, stored_value in effect.config.items():
                     if stored_value == palette_id:
                         effect.config[setting] = value
+                        changed = True
+            if changed:
+                self._ledfx.events.fire_event(
+                    ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
+                )
 
     def _forget_references(self, virtual_id: VirtualIdStr) -> None:
         """Drop a deleted virtual from all that names it: the scenes, its

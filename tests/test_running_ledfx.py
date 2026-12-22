@@ -7,13 +7,19 @@ from pathlib import Path
 import pytest
 
 from tests.test_utilities.consts import PortPicker
-from tests.test_utilities.running_ledfx import RunningLedFx, start_ledfx
+from tests.test_utilities.running_ledfx import (
+    RunningLedFx,
+    lost_its_port,
+    start_ledfx,
+)
 
-pytestmark = pytest.mark.skipif(
+starts_ledfx = pytest.mark.skipif(
     sys.platform == "win32", reason="the tests that start LedFx run on POSIX only"
 )
 
 PRIVILEGED_PORT = 80
+STOPS = "Shutting down - Failed to create HTTP server at port 8888: "
+BIND = "error while attempting to bind on address ('0.0.0.0', 8888)"
 
 
 class TakenPort:
@@ -39,6 +45,34 @@ def binding_is_denied(port: int) -> bool:
     return False
 
 
+@pytest.mark.parametrize(
+    "reason",
+    [
+        pytest.param(f"[Errno 98] {BIND}: address already in use.", id="Linux"),
+        pytest.param(f"[Errno 48] {BIND}: address already in use.", id="macOS"),
+        pytest.param(
+            f"[Errno 10048] {BIND}: [winerror 10048] only one usage of each socket "
+            "address (protocol/network address/port) is normally permitted.",
+            id="Windows",
+        ),
+    ],
+)
+def test_a_lost_port_is_seen_on_every_system(reason: str) -> None:
+    assert lost_its_port(f"[INFO] Starting\n[ERROR] {STOPS}{reason}\n")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        pytest.param(f"{STOPS}[Errno 13] {BIND}: permission denied.", id="denied"),
+        pytest.param("DMX input: [Errno 98] address already in use", id="not its port"),
+    ],
+)
+def test_another_error_is_not_a_lost_port(line: str) -> None:
+    assert not lost_its_port(f"[INFO] Starting\n[ERROR] {line}\n")
+
+
+@starts_ledfx
 @pytest.mark.timeout(120)
 def test_a_ledfx_that_cannot_bind_its_port_fails_with_its_log(tmp_path: Path) -> None:
     # Not a lost port: starting it again on another would hide the error.
@@ -52,6 +86,7 @@ def test_a_ledfx_that_cannot_bind_its_port_fails_with_its_log(tmp_path: Path) ->
         ledfx.kill()
 
 
+@starts_ledfx
 @pytest.mark.timeout(120)
 def test_a_port_lost_on_every_try_fails_with_the_last_log(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

@@ -2650,7 +2650,7 @@ ledfx_presets: dict[str, dict[str, BuiltinPreset]] = {
                 "background_color": "#000000",
                 "blur": 0,
                 "brightness": 1,
-                "color": "#ffc800",
+                "color": "#ff7800",
                 "decay": 1,
                 "flip": False,
                 "mirror": True,

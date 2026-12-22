@@ -14,6 +14,7 @@ from ledfx.configuration.fields import (
     X_LEGACY_SOURCE,
     X_OMIT_DEFAULT,
     X_REQUIRED,
+    X_V1_DESCRIPTION,
     get_enum_source,
 )
 from ledfx.configuration.jsonshape import as_dict as _obj
@@ -31,9 +32,10 @@ from ledfx.utils import RegistryObject, generate_title
 _LOGGER = logging.getLogger(__name__)
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
 # v1 chooses the audio input by its index, and v2 by its id, which stays the same
-# when the input is plugged in again. Each shows only its own.
+# when the input is plugged in again. preview_max_fps is for v2's previews. Each
+# shows only its own.
 V1_ONLY_SETTINGS = ("audio_device",)
-V2_ONLY_SETTINGS = ("audio_device_id",)
+V2_ONLY_SETTINGS = ("audio_device_id", "preview_max_fps")
 
 ConfigSection = Literal[
     "audio",
@@ -83,6 +85,18 @@ def _without_keys(node: object, keys: Sequence[str]) -> object:
     return node
 
 
+def _with_v1_descriptions(node: object) -> object:
+    """node with v1's description of each setting that v2 describes anew."""
+    if isinstance(node, dict):
+        described = {k: _with_v1_descriptions(v) for k, v in node.items()}
+        if X_V1_DESCRIPTION in node:
+            described["description"] = node[X_V1_DESCRIPTION]
+        return described
+    if isinstance(node, list):
+        return [_with_v1_descriptions(v) for v in node]
+    return node
+
+
 def strip_backend_keys(node: object) -> object:
     """node with every BACKEND_ONLY_KEYS key removed, at any depth."""
     return _without_keys(node, BACKEND_ONLY_KEYS)
@@ -128,7 +142,10 @@ def export_schema(
     """
     others = V2_ONLY_SETTINGS if api == "v1" else V1_ONLY_SETTINGS
     hidden = (*BACKEND_ONLY_KEYS, *others)
-    return {"$schema": DRAFT, **_obj(_without_keys(_generated_schema(model), hidden))}
+    schema: object = _generated_schema(model)
+    if api == "v1":
+        schema = _with_v1_descriptions(schema)
+    return {"$schema": DRAFT, **_obj(_without_keys(schema, hidden))}
 
 
 # ---- legacy (pre-overhaul convertToJsonSchema) shape --------------------------
@@ -230,7 +247,7 @@ def _legacy_object(
                 raise ValueError(f"{schema.get('title')}.{name}: {exc}") from exc
         prop["title"] = raw.get("title", generate_title(name))
         if "description" in raw:
-            prop["description"] = raw["description"]
+            prop["description"] = raw.get(X_V1_DESCRIPTION, raw["description"])
         if not raw.get(X_OMIT_DEFAULT):
             if "default" in raw:
                 prop["default"] = raw["default"]

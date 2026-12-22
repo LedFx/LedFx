@@ -280,7 +280,7 @@ class SceneManager:
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         if scene_id not in self._scenes:
-            _LOGGER.error("No scene found with id: %s", scene_id)
+            _LOGGER.error("No scene found with id: %.200s", scene_id)
             return False
         not_set = self.start(scene_id, save_config_after, persist)
         return not (strict and not_set)
@@ -624,17 +624,17 @@ class SceneManager:
             for other in self._ledfx.virtuals.running_in_the_way_of(virtual)
         )
 
-    def using(self, palette_id: str) -> list[str]:
-        """The names of the scenes with an effect that uses a colour or
+    def using(self, palette_id: str) -> dict[str, str]:
+        """The names, by id, of the scenes with an effect that uses a colour or
         gradient."""
-        return [
-            scene.name
-            for scene in self._scenes.values()
+        return {
+            scene_id: scene.name
+            for scene_id, scene in self._scenes.items()
             if any(
                 palette_id in (effect.config or {}).values()
                 for effect in scene.virtuals.values()
             )
-        ]
+        }
 
     def ids(self) -> list[str]:
         """The id of every scene, in stored order."""

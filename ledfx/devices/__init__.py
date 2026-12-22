@@ -87,6 +87,7 @@ from ledfx.names import (
     name_and_id,
     stored_name_and_id,
 )
+from ledfx.preview import PreviewKind
 from ledfx.trouble import Trouble
 from ledfx.utils import (
     AVAILABLE_FPS,
@@ -302,6 +303,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         self._frame_sender: FrameSender[OutputT] | None = None
         # When the sender last logged a send that failed with a bug.
         self._send_error_logged_at = float("-inf")
+        self._deleted = False  # see mark_deleted
         # Whether _prepare succeeded, so _connect may run.
         # Advanced by _prepare_again: what _prepare found out is out of
         # date (a new address).
@@ -881,8 +883,15 @@ class Device(BaseRegistry, Generic[OutputT]):
         return self.address
 
     def _announce_online_state(self) -> None:
-        """Tell the frontend the device's online state may have changed."""
-        self._context.events.fire_event(DevicesUpdatedEvent(self.id))
+        """Tell the frontend the device's online state may have changed,
+        unless the device is deleted."""
+        if not self._deleted:
+            self._context.events.fire_event(DevicesUpdatedEvent(self.id))
+
+    def mark_deleted(self) -> None:
+        """The device has left the registry: what its output still reports
+        while it closes is told to nobody. Loop only."""
+        self._deleted = True
 
     def _interrupt_open(self) -> None:
         """End an open in flight early, if it can be: a device whose
@@ -1050,6 +1059,33 @@ class Device(BaseRegistry, Generic[OutputT]):
                 self.name,
                 exc_info=True,
             )
+
+    def send_black(self) -> NDArray[np.float64] | None:
+        """Turn every pixel black and send that, once: everything was just
+        paused, so no renderer sends another frame. The segments stay. A test
+        pattern goes on in place of the black, which shows once it ends.
+
+        Returns a black frame for the previews: also when the light is offline,
+        as after any other frame, and under a test pattern, as nothing gives
+        them another when it ends. None for a device in no use, or when the
+        send raised."""
+        if not self.is_active() or self._pixels is None:
+            return None
+        self._pixels[:] = 0
+        frame = self.assemble_frame()
+        if frame is None:
+            return None
+        try:
+            # A copy: some senders convert the frame in place.
+            self.flush(frame.copy())
+        except Exception:
+            _LOGGER.warning(
+                "Device %s: could not send black when paused",
+                self.log_name,
+                exc_info=True,
+            )
+            return None
+        return np.zeros((len(frame), 3))
 
     def clear_segments(self):
         self._segments = []
@@ -1572,9 +1608,10 @@ class DeviceManager(RegistryLoader[Device]):
         assert_loop_thread(self._ledfx.loop)
         device = self.get(id)
         self._patterns.end(DeviceIdStr(id))
-        self._ledfx.preview_sampler.forget(True, id)
+        self._ledfx.preview_sampler.forget(PreviewKind.DEVICE, id)
         super().destroy(id)
         if isinstance(device, Device):
+            device.mark_deleted()
             start_on_loop(self._ledfx.loop, shut_down(device))
 
     async def show_pattern(

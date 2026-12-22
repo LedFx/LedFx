@@ -49,8 +49,9 @@ the core-owned `PreviewSampler` (`ledfx/preview.py`):
   (in `update_pixels`, before `flush`) ask the sampler whether a
   `visualisation_update` subscriber could match that source. Only then do
   they copy the frame and submit the copy, from the render thread.
-- The sampler keeps only the newest frame per source, keyed by
-  `(is_device, id)`. Older frames that were not yet sent are dropped.
+- The sampler keeps only the newest frame per source, keyed by what it is (a
+  virtual or a device) and its id. Older frames that were not yet sent are
+  dropped.
 - One tick on the event loop encodes each due frame and fires it, at most
   `visualisation_fps` times a second per source. The schedule advances on a
   fixed grid, so a 62 FPS source still previews at 60 FPS, and a source that
@@ -62,5 +63,8 @@ the core-owned `PreviewSampler` (`ledfx/preview.py`):
   read when encoding, so changing them needs no restart.
 - When the last matching subscriber leaves, the pending frame is dropped at
   the next tick. Deleting a virtual or device drops its pending frame.
+- A draft, an effect that is being made before it is on a light, is a third
+  kind of source. Only a `PreviewStream` shows it, never an event. Its id is
+  not used again, so `forget` also ends its watchers.
 - The raw `virtual_update` and `device_update` events are built only when an
   in-process listener has subscribed to them.

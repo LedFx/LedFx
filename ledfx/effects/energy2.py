@@ -31,7 +31,7 @@ class Energy2(AudioReactiveEffect, HSVEffect):
     def render_hsv(self):
         # "Global expression"
 
-        t1 = self.time(self.config.speed)
+        t1 = self.sawtooth("t1", self.config.speed)
 
         # Vectorised pixel expression
         self.v = np.linspace(0, 1, self.pixel_count)

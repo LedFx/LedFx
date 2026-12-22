@@ -453,9 +453,25 @@ async def test_a_wled_needs_its_address_only(v2_client: Client) -> None:
             {"type": "wled", "config": {"ip_address": "printer.test"}},
             ["body", "config", "ip_address"],
         ),
-        # Unicast needs an address: a rule between two settings.
-        ({"type": "e131", "config": {"name": "New"}}, ["body", "config"]),
-        # The universes end at 63999: a rule between two settings, too.
+        # Unicast, the default, needs an address.
+        (
+            {"type": "e131", "config": {"name": "New"}},
+            ["body", "config", "ip_address"],
+        ),
+        (
+            {"type": "e131", "config": {"name": "New", "ip_address": None}},
+            ["body", "config", "ip_address"],
+        ),
+        (
+            {"type": "e131", "config": {"name": "New", "ip_address": ""}},
+            ["body", "config", "ip_address"],
+        ),
+        # Only multicast sends to this one.
+        (
+            {"type": "e131", "config": {"name": "New", "ip_address": "239.255.0.1"}},
+            ["body", "config", "ip_address"],
+        ),
+        # The universes end at 63999: a rule between two settings.
         (
             {
                 "type": "e131",
@@ -484,6 +500,28 @@ async def test_add_refuses_a_bad_body(
     )
     assert problem["errors"][0]["loc"] == loc
     assert core.config.model_dump() == before
+
+
+@pytest.mark.parametrize("address", [{}, {"ip_address": None}, {"ip_address": ""}])
+async def test_a_missing_address_is_told_with_the_other_mistakes(
+    v2_client: Client, address: dict[str, object]
+) -> None:
+    config = {"name": "New", "pixel_count": 0, **address}
+    resp = await v2_client.post(D, json={"type": "e131", "config": config})
+    problem = await expect_problem(resp, 422, "validation")
+    told = {error["loc"][-1]: error["msg"] for error in problem["errors"]}
+    assert set(told) == {"ip_address", "pixel_count"}
+    assert told["ip_address"] == "unicast needs an ip_address"
+
+
+@pytest.mark.parametrize("address", [{}, {"ip_address": None}, {"ip_address": ""}])
+async def test_multicast_needs_no_address(
+    v2_client: Client, address: dict[str, object]
+) -> None:
+    config = {"name": "New", "transmission": "multicast", "universe": 99, **address}
+    resp = await v2_client.post(D, json={"type": "e131", "config": config})
+    assert resp.status == 201, await resp.text()
+    assert (await resp.json())["config"]["ip_address"] is None
 
 
 @pytest.mark.parametrize(
@@ -735,7 +773,12 @@ async def test_a_new_name_renames_the_devices_own_virtual(v2_client: Client) -> 
         (DESK, {"nosuch": 1}, ["body", "config", "nosuch"]),
         (STRIP, {"ip_address": "::1"}, ["body", "config", "ip_address"]),
         # Rules between settings, one sent and one stored.
-        (ARCH, {"transmission": "unicast"}, ["body", "config"]),
+        (ARCH, {"transmission": "unicast"}, ["body", "config", "ip_address"]),
+        (
+            ARCH,
+            {"transmission": "unicast", "ip_address": ""},
+            ["body", "config", "ip_address"],
+        ),
         (TREE, {"universe": 63999}, ["body", "config"]),
     ],
 )

@@ -17,7 +17,11 @@ from numpy.typing import NDArray
 from ledfx.effects.audio import AudioInputSource
 from tests.test_definitions.audio_configs import get_ledfx_audio_configs
 from tests.test_utilities import fake_sounddevice
-from tests.test_utilities.audio_input_guard import WITHOUT_THE_FAKE, StartsPortAudio
+from tests.test_utilities.audio_input_guard import (
+    NO_PIPEWIRE,
+    WITHOUT_THE_FAKE,
+    StartsPortAudio,
+)
 from tests.test_utilities.consts import SERVER_PATH
 from tests.test_utilities.refusals import Refusals
 from tests.test_utilities.running_ledfx import RunningLedFx, start_ledfx
@@ -166,6 +170,16 @@ def test_an_audio_effect_in_the_live_ledfx_hears_the_fake_input(
     try:
         show_an_audio_effect(ledfx)
         wait_for_log(ledfx, f"Audio source opened: {DEFAULT_INPUT}")
+    finally:
+        ledfx.kill()
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="PipeWire is Linux's")
+@pytest.mark.timeout(120)
+def test_the_live_ledfx_looks_for_pipewire_and_finds_none(tmp_path: Path) -> None:
+    ledfx = start_ledfx(tmp_path, log_level="-vv")
+    try:
+        wait_for_log(ledfx, f"There is no PipeWire at {NO_PIPEWIRE}")
     finally:
         ledfx.kill()
 

@@ -2,7 +2,7 @@
 
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ledfx.configuration.migration_report import MigrationReports, StoredReport
 from ledfx.configuration.migrations.report import ReportCode, ReportedKind, ThingKind
@@ -46,9 +46,10 @@ class RemovedReference(BaseModel):
     """An entry, a reference or a value that is gone."""
 
     path: str = Field(description="Where it was in the old config.json.")
-    code: ReportCode = Field(
+    code: ReportCode | None = Field(
         description=(
-            "Why. missing_reference: it names a thing that isn't there. "
+            "Why. Null in a report that a development build wrote before there "
+            "were codes: show the reason. missing_reference: it names a thing that isn't there. "
             "became_gap: pixels of a virtual are a gap now, not on a device. "
             "gap_device: a device or virtual that only stood for a gap. "
             "second_own_virtual: another virtual is the device's own already. "
@@ -68,6 +69,15 @@ class RemovedReference(BaseModel):
             "Null for a setting of LedFx itself, and when it can't be told."
         )
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _without_a_code(cls, stored: object) -> object:
+        """An entry that a build from before the codes wrote has only its path
+        and reason, and maybe a value."""
+        if isinstance(stored, dict) and "code" not in stored:
+            return {**stored, "code": None, "missing": None, "thing": None}
+        return stored
 
 
 class KeptReference(RemovedReference):

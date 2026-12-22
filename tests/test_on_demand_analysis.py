@@ -280,3 +280,32 @@ def test_the_graph_keeps_its_melbank_computed(player: Player) -> None:
     assert len(graphs) == 3
     assert any(graphs[-1].melbank)
     assert blocks_computed(player) == [2, 2, 8]
+
+
+@pytest.mark.parametrize("slow", [False, True])
+def test_all_effects_share_a_lows_clock_that_each_block_moves_on_once(
+    player: Player, monkeypatch: pytest.MonkeyPatch, slow: bool
+) -> None:
+    now = 100.0
+    monkeypatch.setattr("ledfx.effects.audio.timeit.default_timer", lambda: now)
+    source = player.source
+    monkeypatch.setattr(source, "lows_power", lambda filtered=True: 1.0)
+    # What an effect calls in each block.
+    get_clock = source.slow_lows_clock if slow else source.lows_clock
+
+    clock = get_clock()
+    # Longer than a clock runs on by itself without a block.
+    blocks = 12
+    for _ in range(blocks):
+        now += 1 / 60
+        player.play_noise(1)
+        assert get_clock() is clock
+        once = clock.read(now + 1 / 60)
+        get_clock()  # another effect, in the same block
+        assert clock.read(now + 1 / 60) == once
+    heard = sum(1 - 0.9**block for block in range(1, blocks + 1)) if slow else blocks
+    assert clock.read(now) == pytest.approx(heard / 60)
+
+    source.initialise_analysis()  # as new audio settings do
+    source._invalidate_caches()
+    assert get_clock() is clock

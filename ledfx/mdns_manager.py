@@ -47,7 +47,8 @@ class WLEDConfigToAdd(TypedDict):
 @dataclass(frozen=True)
 class WLEDHost:
     """Where a WLED is: its host name, and the addresses it gave for that name
-    (none when that answer was lost)."""
+    (none when that answer was lost). When nothing can look up its host name,
+    name is its first address."""
 
     name: Host
     addresses: tuple[IPv4Address, ...]
@@ -97,21 +98,38 @@ def browse_for_wleds(
 
 async def read_wled_host(zeroconf: AsyncZeroconf, service_name: str) -> WLEDHost | None:
     """Ask the WLED seen as service_name which host it is on. None when it
-    does not say, or names one that LedFx cannot send to."""
+    does not say, or gives only a name that LedFx cannot send to."""
     info = AsyncServiceInfo(WLED_SERVICE, service_name)
     # async_request returns False on timeout. An SRV record alone still sets
     # info.server, and that host name can be resolved without mDNS's address.
     await info.async_request(zeroconf.zeroconf, HOST_REPLY_TIMEOUT_MS)
     if not info.server:
         return None
+    addresses = tuple(
+        IPv4Address(address) for address in info.parsed_addresses(IPVersion.V4Only)
+    )
     try:
         name = normalise_host(info.server)
     except ValueError as reason:
-        _LOGGER.debug("Ignoring the WLED %s: %s", service_name, reason)
-        return None
+        # WLED lets a user save such a name, for one with a space at its end.
+        if not addresses:
+            _LOGGER.warning(
+                "Can't use the WLED %r: it gave no IPv4 address, and its host name %s",
+                service_name,
+                reason,
+            )
+            return None
+        name = address_text(addresses[0])
+        _LOGGER.warning(
+            "Using the address %s of the WLED %r: its host name %s. "
+            "If that address changes, LedFx loses it. Correct the mDNS name "
+            "in the WLED's WiFi settings.",
+            name,
+            service_name,
+            reason,
+        )
     _LOGGER.info("Found WLED device: %s", name)
-    addresses = info.parsed_addresses(IPVersion.V4Only)
-    return WLEDHost(name, tuple(IPv4Address(address) for address in addresses))
+    return WLEDHost(name, addresses)
 
 
 class ZeroConfRunner:

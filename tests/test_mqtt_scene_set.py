@@ -57,6 +57,16 @@ def test_a_scene_starts_by_its_id_or_its_name(
     activate.assert_called_once_with(started)
 
 
+def test_a_scene_that_is_no_text_starts_nothing(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    integration, activate = listening_with_scenes(monkeypatch)
+    integration._handle_message(MagicMock(), mqtt_message("led/SCENE", b"\xff\xfe"))
+    activate.assert_not_called()
+    (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert "led/SCENE" in warning.getMessage()
+
+
 @pytest.mark.parametrize("sent", ["Films", "", " "])
 def test_an_unknown_scene_only_warns(
     sent: str, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
@@ -67,6 +77,15 @@ def test_an_unknown_scene_only_warns(
     activate.assert_not_called()
     (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert f'Scene "{sent}" does not exist' in warning.getMessage()
+
+
+def test_the_warning_quotes_only_the_start_of_a_long_scene_name(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    integration, _activate = listening_with_scenes(monkeypatch)
+    integration._handle_message(MagicMock(), mqtt_message("led/SCENE", b"x" * 100_000))
+    (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert warning.getMessage() == f'Scene "{"x" * 200}" does not exist'
 
 
 def listening_with_scenes(monkeypatch: pytest.MonkeyPatch) -> tuple[MQTT, MagicMock]:

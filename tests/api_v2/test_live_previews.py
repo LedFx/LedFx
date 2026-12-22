@@ -1,0 +1,213 @@
+"""subscribe_virtual_preview and subscribe_device_preview over the websocket."""
+
+import asyncio
+import struct
+from collections.abc import AsyncIterator
+from unittest.mock import MagicMock
+
+import numpy as np
+import pytest
+from aiohttp import WSMsgType
+
+from ledfx.configuration.fields import DeviceIdStr
+from ledfx.events import LedFxShutdownEvent
+from ledfx.preview import PreviewKind, PreviewSampler
+from tests.api_v2.live_client import LiveClient, greeted, until
+from tests.api_v2.virtuals_client import Client
+from tests.test_utilities.virtuals_core import deliver_events, running_core
+
+PATH = "/api/v2/websocket"
+HEADER = struct.Struct("<BBHHHI")
+
+
+@pytest.fixture
+async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
+    for core in running_core(monkeypatch):
+        deliver_events(core)
+        core.preview_sampler = PreviewSampler(core)
+        yield core
+
+
+@pytest.fixture
+async def live(v2_client: Client, v2_ledfx: MagicMock) -> AsyncIterator[LiveClient]:
+    client = await greeted(await v2_client.ws_connect(PATH))
+    yield client
+    v2_ledfx.events.fire_event(LedFxShutdownEvent())
+
+
+def render(ledfx: MagicMock, colour: int, rows: int = 1, count: int = 50) -> None:
+    """What dj bird's render thread does with a frame it made."""
+    ledfx.preview_sampler.submit(
+        PreviewKind.VIRTUAL, "dj bird", np.full((count, 3), colour, float), rows
+    )
+
+
+async def receive_frame(live: LiveClient) -> tuple[tuple[int, ...], bytes]:
+    """The header and the data of a binary message."""
+    message = await live.socket.receive(timeout=5)
+    assert message.type is WSMsgType.BINARY, message
+    return HEADER.unpack_from(message.data), message.data[HEADER.size :]
+
+
+async def test_a_virtuals_frames_come_as_binary_messages(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    answer = await live.ask(
+        "subscribe_virtual_preview", 2**32 - 1, virtual_id="dj bird"
+    )
+    assert answer == {"type": "ok", "id": 2**32 - 1, "fps": 30}
+
+    render(v2_ledfx, 9, rows=5)
+
+    header, rgb = await receive_frame(live)
+    assert header == (1, 0, 5, 10, 0, 2**32 - 1)
+    assert rgb == bytes([9]) * 150
+
+
+async def test_a_device_shows_what_it_sent(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    await live.ask("subscribe_device_preview", 1, device_id="matrix", max_pixels=16)
+    v2_ledfx.virtuals.set_device_rows(DeviceIdStr("matrix"), 8)
+
+    v2_ledfx.preview_sampler.submit_device("matrix", np.full((64, 3), 7.0))
+
+    header, rgb = await receive_frame(live)
+    assert header == (1, 0, 4, 4, 0, 1)
+    assert rgb == bytes([7]) * 48
+
+
+async def test_two_previews_of_one_light_each_have_their_size(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    await live.ask("subscribe_virtual_preview", 1, virtual_id="dj bird")
+    await live.ask("subscribe_virtual_preview", 2, virtual_id="dj bird", max_pixels=10)
+    render(v2_ledfx, 1)
+    sizes = {}
+    for _ in range(2):
+        header, rgb = await receive_frame(live)
+        sizes[header[-1]] = (header[2], header[3], len(rgb))
+    assert sizes == {1: (1, 50, 150), 2: (1, 10, 30)}
+
+
+async def test_the_same_id_again_changes_the_size(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    await live.ask("subscribe_virtual_preview", 1, virtual_id="dj bird")
+    await live.ask("subscribe_virtual_preview", 1, virtual_id="dj bird", max_pixels=5)
+    render(v2_ledfx, 1)
+    header, _ = await receive_frame(live)
+    assert header[3] == 5
+    await live.expect_nothing_more()
+
+
+@pytest.mark.parametrize(
+    ("message_type", "message", "status", "loc"),
+    [
+        ("subscribe_virtual_preview", {"virtual_id": "ghost"}, 404, None),
+        ("subscribe_device_preview", {"device_id": "ghost"}, 404, None),
+        ("subscribe_virtual_preview", {}, 422, ["virtual_id"]),
+        *(
+            (
+                "subscribe_virtual_preview",
+                {"virtual_id": "dj bird", field: value},
+                422,
+                [field],
+            )
+            for field, value in [
+                ("fps", 0),
+                ("fps", 121),
+                ("fps", 29.5),
+                ("max_pixels", 0),
+                ("max_pixels", 2**24 + 1),
+            ]
+        ),
+    ],
+)
+async def test_a_wrong_preview_is_refused(
+    live: LiveClient,
+    v2_ledfx: MagicMock,
+    message_type: str,
+    message: dict[str, object],
+    status: int,
+    loc: list[str] | None,
+) -> None:
+    answer = await live.ask(message_type, 1, **message)
+    problem = answer["problem"]
+    assert isinstance(problem, dict)
+    assert problem["status"] == status
+    assert loc is None or problem["errors"][0]["loc"] == loc
+    assert not v2_ledfx.preview_sampler.wants_virtual("dj bird")
+
+
+async def test_the_settings_cap_is_in_the_answer_and_holds_at_once(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    v2_ledfx.config.preview_max_fps = 20
+    answer = await live.ask(
+        "subscribe_virtual_preview", 1, virtual_id="dj bird", fps=60
+    )
+    assert answer["fps"] == 20
+    answer = await live.ask("subscribe_virtual_preview", 1, virtual_id="dj bird", fps=5)
+    assert answer["fps"] == 5
+    await live.ask("subscribe_virtual_preview", 1, virtual_id="dj bird", fps=60)
+
+    v2_ledfx.config.preview_max_fps = 1
+    for colour in (1, 2):
+        render(v2_ledfx, colour)
+        await asyncio.sleep(0.1)
+    _, rgb = await receive_frame(live)
+    assert rgb[0] == 1
+    await live.expect_nothing_more()  # the second waits for its turn
+
+
+async def test_the_answer_says_no_more_than_the_light_is_drawn_at(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    v2_ledfx.config.preview_max_fps = 120
+    strip = v2_ledfx.devices.get("strip")
+    answers = {}
+    for refresh_rate in (125, 62):
+        strip.max_refresh_rate = refresh_rate
+        v2_ledfx.virtuals.get("dj bird").invalidate_cached_props()
+        for name, light in [
+            ("subscribe_virtual_preview", {"virtual_id": "dj bird"}),
+            ("subscribe_device_preview", {"device_id": "strip"}),
+        ]:
+            answer = await live.ask(name, 1, **light, fps=120)
+            answers[name, refresh_rate] = answer["fps"]
+    assert answers == {
+        ("subscribe_virtual_preview", 125): 120,
+        ("subscribe_device_preview", 125): 120,
+        ("subscribe_virtual_preview", 62): 62,
+        ("subscribe_device_preview", 62): 62,
+    }
+
+
+async def test_a_large_matrix_comes_whole_or_at_the_size_asked_for(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    await live.ask("subscribe_virtual_preview", 1, virtual_id="dj bird")
+    await live.ask(
+        "subscribe_virtual_preview", 2, virtual_id="dj bird", max_pixels=300 * 300
+    )
+    render(v2_ledfx, 1, rows=512, count=512 * 512)
+    sizes = {}
+    for _ in range(2):
+        header, rgb = await receive_frame(live)
+        sizes[header[-1]] = (header[2], header[3], len(rgb))
+    # v1 has at most 64 on a side.
+    assert sizes == {1: (512, 512, 786432), 2: (300, 300, 270000)}
+
+
+@pytest.mark.parametrize("ends", ["close", "gone"])
+async def test_an_ended_preview_costs_nothing_more(
+    live: LiveClient, v2_ledfx: MagicMock, ends: str
+) -> None:
+    await live.ask("subscribe_virtual_preview", 1, virtual_id="dj bird")
+    assert v2_ledfx.preview_sampler.wants_virtual("dj bird")
+    if ends == "close":
+        await live.ask("close", 1)
+    else:
+        await live.socket.close()
+    await until(lambda: not v2_ledfx.preview_sampler.wants_virtual("dj bird"))

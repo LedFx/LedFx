@@ -665,10 +665,12 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
     @property
     @override
     def matrix_shape(self) -> MatrixShape | None:
-        """A LIFX matrix's tiles, once detected."""
+        """A LIFX matrix's tiles, once detected, and while the device is at
+        the address it was detected at."""
         with self.device_lock:
             detection = self._detection
-        if detection is None or detection.lifx_type != "matrix":
+            detected_here = self._detected_at == self.destination
+        if detection is None or not detected_here or detection.lifx_type != "matrix":
             return None
         size = detection.size
         if size.matrix_height < 1 or size.matrix_width < 1:

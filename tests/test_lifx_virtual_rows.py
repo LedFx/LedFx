@@ -88,4 +88,7 @@ async def test_a_detected_matrix_is_the_devices_shape(
     with a_matrix_on_the_network(tiles):
         await device.async_initialize()
     assert device.matrix_shape == shape
+    # At another address it may be another device.
+    device.update_config({"ip_address": "192.0.2.2"})
+    assert device.matrix_shape is None
     await device.async_shutdown()

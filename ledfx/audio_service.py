@@ -17,6 +17,7 @@ API and MQTT both call.
 from __future__ import annotations
 
 import logging
+import sys
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -49,6 +50,7 @@ from ledfx.events import (
     ResourceChangedEvent,
 )
 from ledfx.loop_thread import assert_loop_thread, off_the_loop
+from ledfx.pipewire_watch import PipeWireWatch, pipewire_socket
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
 from ledfx.sound_watch import SoundWatch
 
@@ -94,6 +96,7 @@ class AudioService:
         self._core = core
         self._silence_observer: SilenceObserver | None = None
         self._sound = SoundWatch(self._say_running_or_silent)
+        self._pipewire: PipeWireWatch | None = None
         self._source: AudioAnalysisSource | None = None
         # Effects subscribe from the loop and from render threads, so two
         # first subscribers must not both create a source. Creating one opens
@@ -274,6 +277,17 @@ class AudioService:
             return
         source.handle_device_list_change_in_turn()
 
+    def watch_pipewire(self) -> None:
+        """Refresh the device list and open the stream again when PipeWire has
+        restarted, as when a device is plugged in. Loop only: the core calls it
+        as it starts."""
+        if sys.platform != "linux":
+            return
+        self._pipewire = PipeWireWatch(
+            pipewire_socket(), on_restart=self.handle_device_list_change
+        )
+        self._pipewire.start()
+
     def _refresh_without_a_source(self) -> None:
         """Refresh the device list. Off the loop."""
         AudioInputSource.refresh_device_list(self._core)
@@ -322,6 +336,8 @@ class AudioService:
             self.reconcile_sendspin_always_on()
             self.reconcile_snapcast_always_on()
         self._core.config_store.request_save()
+        for resource in (Resource.CONFIG, Resource.AUDIO_DEVICE):
+            self._core.events.fire_event(ResourceChangedEvent(resource, None))
 
     @staticmethod
     def ensure_input_device(index: int, *, loc: tuple[str | int, ...] = ()) -> None:
@@ -513,6 +529,8 @@ class AudioService:
         """Close the stream for good: LedFx is stopping. Loop only: the stop
         awaits it before it shuts the executor down. Waits at most
         SHUTDOWN_CLOSE_SECONDS (AudioInputSource.close_for_shutdown)."""
+        if self._pipewire is not None:
+            await self._pipewire.stop()
         source = self._source
         if source is not None:
             await source.close_for_shutdown()

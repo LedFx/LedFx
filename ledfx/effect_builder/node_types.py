@@ -1,0 +1,313 @@
+"""The types of node that a built effect is made of, with their settings.
+
+A generator draws an image. A layer lays one image over another. A setting has
+a title and one line of help, which the browser shows as they are.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field
+
+from ledfx.effect_builder.parameters import (
+    CLOSED,
+    Choice,
+    Choices,
+    Color,
+    Gradient,
+    Number,
+    Setting,
+    Varies,
+)
+
+NODE_ID_PATTERN = r"^[A-Za-z0-9_-]{1,32}$"
+NodeId = Annotated[str, Field(pattern=NODE_ID_PATTERN)]
+
+_RAINBOW = "grd_0000000001"
+_OCEAN = "grd_0000000004"
+_WHITE = "linear-gradient(90deg, #ffffff 0%, #ffffff 100%)"
+
+
+class Suits(StrEnum):
+    STRIP = "strip"
+    MATRIX = "matrix"
+    BOTH = "both"
+
+
+class Params(BaseModel):
+    """The settings of a node."""
+
+    model_config = CLOSED
+
+
+class Inputs(BaseModel):
+    """The nodes whose images a node uses, by their ids."""
+
+    model_config = CLOSED
+
+
+class NoInputs(Inputs):
+    pass
+
+
+# ---- settings that several types have --------------------------------------
+
+_Angle = Annotated[
+    Setting,
+    Number(0, 360),
+    Field(description="Where it goes on a matrix: 0 to the right, 90 down"),
+]
+_Speed = Annotated[
+    Setting,
+    Number(-5, 5),
+    Field(description="How often it passes in a second. Below 0, the other way"),
+]
+
+
+class GeneratorParams(Params):
+    brightness: Annotated[Setting, Number(0, 1, Varies.PIXEL)] = Field(
+        1.0, title="Brightness", description="Darkens the image"
+    )
+
+
+# ---- the generators --------------------------------------------------------
+
+
+class SolidParams(GeneratorParams):
+    color: Color = Field("#ffffff", title="Colour", description="The colour")
+
+
+class GradientParams(GeneratorParams):
+    gradient: Gradient = Field(_RAINBOW, title="Colours", description="The gradient")
+    repeat: Annotated[Setting, Number(0.1, 20)] = Field(
+        1.0, title="Repeat", description="How often the gradient fits on the light"
+    )
+    speed: _Speed = Field(0.1, title="Speed")
+    angle: _Angle = Field(0.0, title="Angle")
+    offset: Annotated[Setting, Number(-1, 1, Varies.PIXEL)] = Field(
+        0.0, title="Offset", description="Moves the colours along the gradient"
+    )
+    mirrored: bool = Field(
+        False,
+        title="There and back",
+        description="Runs through the gradient and back, so there is no hard edge",
+    )
+
+
+class WavesParams(GeneratorParams):
+    gradient: Gradient = Field(
+        _OCEAN, title="Colours", description="From between the waves to their crests"
+    )
+    width: Annotated[Setting, Number(0.02, 4)] = Field(
+        0.5, title="Width", description="How much of the light one wave takes"
+    )
+    speed: _Speed = Field(0.2, title="Speed")
+    angle: _Angle = Field(0.0, title="Angle")
+    depth: Annotated[Setting, Number(0, 1, Varies.PIXEL)] = Field(
+        1.0, title="Depth", description="How clear the light is between the waves"
+    )
+
+
+class BarsParams(GeneratorParams):
+    gradient: Gradient = Field(
+        _RAINBOW, title="Colours", description="Along the light, from bar to bar"
+    )
+    count: Annotated[Setting, Number(1, 32)] = Field(
+        4.0, title="Bars", description="How many bars fit on the light"
+    )
+    fill: Annotated[Setting, Number(0, 1)] = Field(
+        0.5, title="Filled", description="How much of its place each bar takes"
+    )
+    softness: Annotated[Setting, Number(0, 1)] = Field(
+        0.0, title="Softness", description="How softly a bar ends"
+    )
+    speed: _Speed = Field(0.0, title="Speed")
+    angle: _Angle = Field(0.0, title="Angle")
+
+
+SparksOn = Literal["never", "onset", "kick", "snare", "hat"]
+_SPARKS_ON: Mapping[str, Choice] = {
+    "never": Choice("Nothing", "Only the steady sparks"),
+    "onset": Choice("Any hit", "When any new sound starts"),
+    "kick": Choice("Kick", "When the bass drum is hit"),
+    "snare": Choice("Snare", "When the snare drum is hit, or hands clap"),
+    "hat": Choice("Hi-hat", "When a hi-hat or cymbal is hit"),
+}
+
+
+class SparksParams(GeneratorParams):
+    gradient: Gradient = Field(
+        _WHITE, title="Colours", description="Each spark takes one of these"
+    )
+    rate: Annotated[Setting, Number(0, 5)] = Field(
+        0.1,
+        title="Steady sparks",
+        description="How often each place lights up in a second",
+    )
+    on: Annotated[SparksOn, Choices(_SPARKS_ON)] = Field(
+        "never", title="Burst on", description="What sets off a burst of sparks"
+    )
+    burst: Annotated[Setting, Number(0, 1)] = Field(
+        0.1, title="Burst", description="How much of the light a burst takes"
+    )
+    fade_ms: Annotated[Setting, Number(20, 5000)] = Field(
+        400.0, title="Fade", description="How long a spark takes to go out, in ms"
+    )
+    size: Annotated[float, Number(0, 0.25, Varies.NEVER)] = Field(
+        0.0, title="Size", description="How much of the light a spark takes. 0: a pixel"
+    )
+
+
+class NoiseParams(GeneratorParams):
+    gradient: Gradient = Field(
+        _OCEAN, title="Colours", description="From the lowest to the highest places"
+    )
+    scale: Annotated[Setting, Number(0.1, 10)] = Field(
+        2.0, title="Detail", description="How many patches fit on the light"
+    )
+    speed: Annotated[Setting, Number(0, 5)] = Field(
+        0.3, title="Speed", description="How fast it changes"
+    )
+    contrast: Annotated[Setting, Number(0, 1)] = Field(
+        0.5, title="Contrast", description="How far low and high places are apart"
+    )
+
+
+SpectrumColors = Literal["place", "level"]
+_SPECTRUM_COLORS: Mapping[str, Choice] = {
+    "place": Choice("Place", "Low tones have the first colours, high tones the last"),
+    "level": Choice("Loudness", "Quiet tones have the first colours, loud the last"),
+}
+
+
+class SpectrumParams(GeneratorParams):
+    gradient: Gradient = Field(_RAINBOW, title="Colours", description="The gradient")
+    color_by: Annotated[SpectrumColors, Choices(_SPECTRUM_COLORS)] = Field(
+        "place", title="Colours by", description="What chooses the colour"
+    )
+    bands: Annotated[int, Field(ge=0, le=128)] = Field(
+        0, title="Bands", description="How many tones apart. 0: as many as fit"
+    )
+    mirrored: bool = Field(
+        False, title="Mirrored", description="Low tones in the middle"
+    )
+    rise_ms: Annotated[float, Number(0, 5000, Varies.NEVER)] = Field(
+        0.0, title="Rise", description="How long a tone takes to come up, in ms"
+    )
+    fall_ms: Annotated[float, Number(0, 5000, Varies.NEVER)] = Field(
+        200.0, title="Fall", description="How long a tone takes to go down, in ms"
+    )
+
+
+ShapeName = Literal["circle", "square", "diamond", "ring", "line"]
+_SHAPES: Mapping[str, Choice] = {
+    "circle": Choice("Circle", "A filled circle. On a strip, a piece of it"),
+    "square": Choice("Square", "A filled square"),
+    "diamond": Choice("Diamond", "A square on its corner"),
+    "ring": Choice("Ring", "The edge of a circle"),
+    "line": Choice("Line", "A line across the light, at the angle"),
+}
+
+
+class ShapeParams(GeneratorParams):
+    shape: Annotated[ShapeName, Choices(_SHAPES)] = Field(
+        "circle", title="Shape", description="The shape"
+    )
+    gradient: Gradient = Field(
+        _WHITE, title="Colours", description="From the middle to the edge"
+    )
+    x: Annotated[Setting, Number(0, 1)] = Field(
+        0.5, title="Across", description="Where its middle is: 0 left, 1 right"
+    )
+    y: Annotated[Setting, Number(0, 1)] = Field(
+        0.5, title="Down", description="Where its middle is: 0 top, 1 bottom"
+    )
+    size: Annotated[Setting, Number(0, 2)] = Field(
+        0.5, title="Size", description="How much of the light it takes"
+    )
+    thickness: Annotated[Setting, Number(0.01, 1)] = Field(
+        0.1, title="Thickness", description="Of a ring or a line"
+    )
+    angle: Annotated[Setting, Number(0, 360)] = Field(
+        0.0, title="Angle", description="Of a line: 0 is upright"
+    )
+    softness: Annotated[Setting, Number(0, 1)] = Field(
+        0.1, title="Softness", description="How softly its edge ends"
+    )
+
+
+# ---- the layer -------------------------------------------------------------
+
+BlendMode = Literal["normal", "add", "screen", "multiply", "lighten"]
+_BLEND_MODES: Mapping[str, Choice] = {
+    "normal": Choice("Normal", "Covers what is below"),
+    "add": Choice("Add", "Adds its light, for sparks and flashes"),
+    "screen": Choice("Screen", "Lightens, and never gets too bright"),
+    "multiply": Choice("Multiply", "Darkens: only what both have stays"),
+    "lighten": Choice("Lighten", "Shows whichever is brighter"),
+}
+
+
+class LayerInputs(Inputs):
+    image: NodeId
+    below: NodeId | None = None
+    mask: NodeId | None = None
+
+
+class LayerParams(Params):
+    mode: Annotated[BlendMode, Choices(_BLEND_MODES)] = Field(
+        "normal", title="Mix", description="How it mixes with what is below"
+    )
+    opacity: Annotated[Setting, Number(0, 1, Varies.PIXEL)] = Field(
+        1.0, title="Opacity", description="How much of it shows"
+    )
+    invert_mask: bool = Field(
+        False, title="Invert the mask", description="Shows where the mask is dark"
+    )
+    hidden: bool = Field(False, title="Hidden", description="Leaves this layer out")
+
+
+@dataclass(frozen=True)
+class NodeType:
+    label: str
+    help: str
+    suits: Suits
+    params: type[Params]
+    inputs: type[Inputs] = NoInputs
+
+
+NODE_TYPES: Mapping[str, NodeType] = {
+    "solid": NodeType("Colour", "One colour", Suits.BOTH, SolidParams),
+    "gradient": NodeType(
+        "Gradient", "Colours that move along the light", Suits.BOTH, GradientParams
+    ),
+    "waves": NodeType("Waves", "Soft waves, clear in between", Suits.BOTH, WavesParams),
+    "bars": NodeType(
+        "Bars", "Bars side by side. One that fills is a meter", Suits.BOTH, BarsParams
+    ),
+    "sparks": NodeType(
+        "Sparks", "Places that light up and fade", Suits.BOTH, SparksParams
+    ),
+    "noise": NodeType("Noise", "Slow patches, like clouds", Suits.BOTH, NoiseParams),
+    "spectrum": NodeType(
+        "Spectrum",
+        "Every tone of the sound beside the next",
+        Suits.BOTH,
+        SpectrumParams,
+    ),
+    "shape": NodeType(
+        "Shape",
+        "A circle, square, ring or line. Good as a mask",
+        Suits.BOTH,
+        ShapeParams,
+    ),
+    "layer": NodeType(
+        "Layer",
+        "Lays an image over what is below",
+        Suits.BOTH,
+        LayerParams,
+        LayerInputs,
+    ),
+}

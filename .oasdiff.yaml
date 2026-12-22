@@ -1,2 +1,5 @@
 # Read by oasdiff-action from the workspace root (see .github/workflows/ci.yml).
 severity-levels: openapi/oasdiff-levels.txt
+# An answer refers to a component inside allOf, with what it always has beside it
+# (_hide_request_defaults in ledfx/api/v2/core/openapi.py).
+flatten-allof: true

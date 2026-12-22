@@ -12,6 +12,9 @@ from ledfx.effects.utils.pose import Pose, biased_round
 
 _LOGGER = logging.getLogger(__name__)
 
+# In pixels at full size. Text that fills a matrix of 96 rows is this tall.
+TALL_WORD = 96
+
 FONT_MAPPINGS = {
     "Roboto Regular": os.path.join(LEDFX_ASSETS_PATH, "fonts", "Roboto-Regular.ttf"),
     "Roboto Bold": os.path.join(LEDFX_ASSETS_PATH, "fonts", "Roboto-Bold.ttf"),
@@ -136,16 +139,7 @@ class Textblock:
             e_x = round(abs(pose_x) * half_width) - c_width / 2
             e_y = round(abs(pose_y) * half_height) - c_height / 2
             if e_x < half_width and e_y < half_height:
-                resized = self.image.rotate(
-                    self.pose.ang * 360, expand=True, resample=resize_method
-                )
-                resized = resized.resize(
-                    (
-                        max(1, round(resized.width * self.pose.size)),
-                        max(1, round(resized.height * self.pose.size)),
-                    ),
-                    resample=resize_method,
-                )
+                resized = self._rotated_and_resized(resize_method)
                 # self.pos is a scalar for x and y in the range -1 to 1
                 # the pos position is for the center of the image
                 # here we will convert it to a pixel position within target which is a PIL image object
@@ -169,11 +163,30 @@ class Textblock:
                     )
                     resized = Image.fromarray(modified_array, mode="L")
 
-                if color is not None:
-                    color_img = Image.new("RGBA", resized.size, color)
-                    r, g, b, _ = color_img.split()
-                    resized = Image.merge("RGBA", (r, g, b, resized))
-                target.paste(resized, (x, y), resized)
+                corners = (x, y, x + resized.width, y + resized.height)
+                target.paste(resized if color is None else color, corners, resized)
+
+    def _rotated_and_resized(self, resample: Image.Resampling) -> Image.Image:
+        """The word's mask, at the angle and size of its pose."""
+        size = self.pose.size
+        mask = self.image
+        # To rotate a mask costs by its area. Shrunk first, a small word would
+        # come out softer, but not a large one, which is what costs.
+        shrink_first = size < 1 and self.height >= TALL_WORD
+        if shrink_first:
+            mask = _resized(mask, size, resample)
+        mask = mask.rotate(self.pose.ang * 360, expand=True, resample=resample)
+        return mask if shrink_first else _resized(mask, size, resample)
+
+
+def _resized(
+    image: Image.Image, scale: float, resample: Image.Resampling
+) -> Image.Image:
+    size = (
+        max(1, round(image.width * scale)),
+        max(1, round(image.height * scale)),
+    )
+    return image.resize(size, resample=resample)
 
 
 def reads_right_to_left(text: str) -> bool:

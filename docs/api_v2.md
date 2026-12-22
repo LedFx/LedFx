@@ -13,6 +13,10 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
   additions, major for a break).
 - Requests are strict, and responses may gain fields: ignore response fields
   you do not know.
+- In a client made with openapi-typescript, take the type of an answer from the
+  answer: `Virtual["config"]` has every setting, while
+  `components["schemas"]["VirtualConfig"]` is what a request may send, so its
+  settings are optional.
 - Errors are RFC 9457 problems (`application/problem+json`) with a stable
   `type` such as `urn:ledfx:problem:not-found`. A 409 for something that is in
   use, such as a name or an address, says what uses it in `in_use_by`:
@@ -97,11 +101,15 @@ Colours and gradients:
 |---|---|
 | `GET`, `POST /colors` | List the colours, built-in ones first, or save one (`{"name": "Dusk", "value": "#4b0082"}`) |
 | `GET`, `PATCH`, `DELETE /colors/{color_id}` | Read a colour, change its name or value, or delete it |
-| `GET`, `POST /gradients`, and `GET`, `PATCH`, `DELETE /gradients/{gradient_id}` | The same for gradients |
+| `GET /colors/{color_id}/usage` | What uses a colour: the ids of the virtuals, scenes and presets |
+| `GET`, `POST /gradients`, `GET`, `PATCH`, `DELETE /gradients/{gradient_id}`, and `GET /gradients/{gradient_id}/usage` | The same for gradients |
 
 An entry is `{"id", "name", "value", "builtin"}`. A built-in one can't be changed
 or deleted (409), and neither can one be deleted that a light, a scene or a
-preset uses. The answer says what uses it.
+preset uses. The answer says what uses it, and so does `GET …/usage` before
+anything changes: `{"virtual_ids", "scene_ids", "presets", "definition_ids"}`,
+each preset as `{"effect_type", "preset_id"}`. `definition_ids` is for saved
+effects, which LedFx doesn't have yet, so it is empty.
 
 A setting of an effect that holds a colour or a gradient takes a value (`#ff8800`,
 `linear-gradient(90deg, …)`) or the id of a saved or built-in one
@@ -133,7 +141,8 @@ Pictures:
 | Method and path | What it does |
 |---|---|
 | `GET /assets` | List the user's pictures and the built-in ones, or with `?source=user` or `?source=builtin` only those |
-| `POST /assets` | Store a picture: a form (`multipart/form-data`) with the parts `path` (`icons/led.png`) and `file`, up to 10 MB. 409 when the path is taken; the part `overwrite=true` replaces that picture |
+| `GET /assets/accepted` | The file types and the size that an upload may have |
+| `POST /assets` | Store a picture: a form (`multipart/form-data`) with the parts `path` (`icons/led.png`) and `file`, up to 10 MB. When the path is taken it gets a free one, such as `icons/led (2).png`: use the `src` of the answer. The part `overwrite=true` replaces the picture instead |
 | `DELETE /assets?path=` | Delete a picture of the user's. Effects that use it lose it |
 | `GET /images/content?src=` | The picture as it is stored |
 | `GET /images/thumbnail?src=` | A small copy, `size_px` (128) at its longer side; `dimension` and `animated` change that |
@@ -145,9 +154,10 @@ Pictures:
 
 A `src` is a path in the user's assets (`icons/led.png`), a built-in picture
 (`builtin://skull.gif`) or an http(s) URL. Listed pictures have one, and the
-effect settings for pictures take the same. LedFx downloads a URL once and keeps
-the picture. It answers 503 when that, or making what was asked for, takes longer
-than 10 seconds.
+effect settings for pictures take the same. The cover of the track that plays is
+not in the list: `GET /now-playing` has its `src`. LedFx downloads a URL once and
+keeps the picture. It answers 503 when that, or making what was asked for, takes
+longer than 10 seconds.
 
 Discovery and jobs:
 
@@ -260,12 +270,20 @@ Settings schemas, for making forms:
 
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
   shows them. It is the schema v1 has at `/api/schemas`, but for the audio input,
-  which has `audio_device_id` in place of `audio_device`. What
-  `x-ledfx-enum-source`, `readOnly` and the frame rate `examples` mean is the
-  same too. `writeOnly` marks a secret, such as a password: `secrets_set` on the
-  device or integration says whether it has a value.
+  which has `audio_device_id` in place of `audio_device`, and a clearer
+  `description` of a few settings. What `x-ledfx-enum-source`, `readOnly` and
+  the frame rate `examples` mean is the same too. `writeOnly` marks a secret,
+  such as a password: `secrets_set` on the device or integration says whether it
+  has a value.
 - A setting with `x-ledfx-picture` takes a picture: a `src` from `GET /assets`, or
   an http(s) URL. Empty means none.
+- `x-ledfx-required-when` on a setting names another setting and a value: while
+  that one has the value, this one needs a value too. An E1.31 device's
+  `ip_address` has `{"transmission": "unicast"}`. If the other setting has no
+  value, its default counts; `null` and `""` here are no value. A config without
+  it is a 422 at `body.config.<setting>`, together with whatever else is wrong.
+- A plugin type whose schema can't be made, or has a keyword the spec doesn't
+  know, is left out, and the log names it.
 - Beside it is what a form needs to know about the settings: `hidden` names those
   not to show, `advanced` those to show on request, and `restart` those that need
   a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the
@@ -534,10 +552,10 @@ itself go over REST. Every message is a JSON object with a `type`.
 ```text
 LedFx   {"type": "hello", "client_id": "0f3c…", "api_version": "2.0.0"}
 client  {"type": "subscribe_changes", "id": 1, "resources": ["virtual", "scene"]}
-LedFx   {"type": "ok", "id": 1}
+LedFx   {"type": "ok", "id": 1, "fps": null}
 LedFx   {"type": "changes", "id": 1, "changes": [{"resource": "virtual", "id": "desk", "change": "changed"}]}
 client  {"type": "close", "id": 1}
-LedFx   {"type": "ok", "id": 1}
+LedFx   {"type": "ok", "id": 1, "fps": null}
 ```
 
 - **The client chooses each `id`** (0 to 4294967295). It names what the message
@@ -562,6 +580,38 @@ LedFx   {"type": "ok", "id": 1}
   1 MB or more. Connect again after the first three. A JSON message can take
   64 KB. LedFx pings every 20 seconds.
 
+**Previews** are binary messages, `PreviewFrame`, for a subscription such as:
+
+```text
+client  {"type": "subscribe_virtual_preview", "id": 7, "virtual_id": "matrix", "max_pixels": 1024, "fps": 30}
+LedFx   {"type": "ok", "id": 7, "fps": 30}
+LedFx   <binary: 12 bytes of header, then the pixels>
+```
+
+| Bytes | Type (little-endian) | Meaning |
+|---|---|---|
+| 0 | uint8 | The kind: 1 for a preview |
+| 1 | uint8 | 0 |
+| 2-3 | uint16 | Rows (1 for a strip) |
+| 4-5 | uint16 | Columns |
+| 6-7 | uint16 | 0 |
+| 8-11 | uint32 | The `id` of the subscription |
+| 12- | uint8 | Red, green, blue of each pixel, row by row |
+
+The colours are those the lights get: `ui_brightness_boost`,
+`visualisation_fps` and `visualisation_maxlen` are for v1 only. The setting
+`preview_max_fps` (1 to 120, by default 120) caps the rate of every v2 preview:
+a lower value saves work on a small computer. A preview is never faster than its
+light is drawn, so the `ok` says the lowest of the rate asked for, that setting
+and the light's refresh rate. An effect that takes longer to draw gives fewer
+frames. A page that shows a large light small asks for `max_pixels` near the size
+of the picture: at 120 frames a second, every pixel of a 512x512 light is 94 MB a
+second for the network and the browser. A slow client gets only the newest frame.
+A light that shows nothing new sends no frames.
+
+**Diagnostics** (`subscribe_virtual_diagnostics`) come once a second, in
+milliseconds, while the virtual runs an effect whose setting `diag` is on.
+
 The messages and their fields are in an AsyncAPI 3.1 document, at
 `/api/v2/asyncapi.json` and in the repository at
 `openapi/ledfx-v2-asyncapi.json`. Every client message also has its `type` and
@@ -573,13 +623,18 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 |---|---|---|---|
 | `close` | - | End what the message with this id opened. | - |
 | `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
+| `subscribe_device_preview` | `max_pixels`, `fps`, `device_id` | Watch what a device is sent. | `PreviewFrame` |
+| `subscribe_virtual_diagnostics` | `virtual_id` | Hear once a second how fast a virtual renders. | `virtual_diagnostics` |
+| `subscribe_virtual_preview` | `max_pixels`, `fps`, `virtual_id` | Watch what a virtual shows. | `PreviewFrame` |
 
 | LedFx message | Fields | What it says |
 |---|---|---|
+| `PreviewFrame` | binary | What a light shows now. |
 | `changes` | `changes` | What changed since the last one of these, each thing once. |
 | `error` | `problem` | A message was refused, and changed nothing. The connection stays open. |
 | `hello` | `client_id`, `api_version` | Always the first message. |
-| `ok` | - | The message with this id was accepted. |
+| `ok` | `fps` | The message with this id was accepted. |
+| `virtual_diagnostics` | `fps`, `render_ms_average`, `render_ms_min`, `render_ms_max`, `cycle_ms`, `sleep_ms`, `light` | How fast a virtual rendered in the last second. |
 
 <!-- websocket messages: end -->
 
@@ -612,7 +667,7 @@ than one call. The options of a call can differ.
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
-| `GET /api/websocket` | `GET /websocket`. Not there yet: The previews, the spectrum, the diagnostics, messages between clients, and sound and visualiser frames from the browser |
+| `GET /api/websocket` | `GET /websocket`. Not there yet: The spectrum, messages between clients, and sound and visualiser frames from the browser |
 | `GET /api/log` | `GET /websocket`. Not there yet: The log |
 
 ### Covered by v2

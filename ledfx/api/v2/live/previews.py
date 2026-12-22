@@ -1,0 +1,102 @@
+"""What the lights show, as binary messages."""
+
+from typing import Annotated, Literal
+
+from pydantic import Field
+
+from ledfx.api.v2.core.binding import LedFxDep
+from ledfx.api.v2.core.live import LiveRouter
+from ledfx.api.v2.core.live_connection import Connection
+from ledfx.api.v2.models.ids import DeviceIdParam, VirtualIdParam
+from ledfx.api.v2.models.live import BinaryMessage, ClientMessage, Ok
+from ledfx.errors import NotFound
+from ledfx.preview import MAX_FPS, PreviewFrame, PreviewKind, PreviewStream
+
+live = LiveRouter(tag="previews")
+
+MAX_PIXELS = 2**24  # a sane end to what a client can ask for, not a target
+
+PREVIEW_FRAME = BinaryMessage(
+    kind=1,
+    name="PreviewFrame",
+    summary="What a light shows now.",
+    data="the pixels, row by row, a byte each for red, green and blue.",
+)
+
+
+class _SubscribePreview(ClientMessage):
+    max_pixels: Annotated[int, Field(ge=1, le=MAX_PIXELS)] | None = Field(
+        default=None,
+        description="The most pixels in a frame. A larger light is scaled down in"
+        " its own proportions; a smaller one is never enlarged. Null for"
+        " as many as the light has.",
+    )
+    fps: Annotated[int, Field(ge=1, le=MAX_FPS)] = Field(
+        default=30,
+        description="The most frames a second. LedFx's setting preview_max_fps can"
+        " lower it, and so does a light that is drawn at a lower rate: the ok"
+        " says what it gets.",
+    )
+
+
+class SubscribeVirtualPreview(_SubscribePreview):
+    """Watch what a virtual shows.
+
+    The colours are those its lights get. Only the newest frame waits for a
+    slow client, and a light that shows nothing new sends none. When the
+    virtual is deleted the frames stop; they go on if one with its id is made.
+    """
+
+    type: Literal["subscribe_virtual_preview"]
+    virtual_id: VirtualIdParam
+
+
+class SubscribeDevicePreview(_SubscribePreview):
+    """Watch what a device is sent.
+
+    As for a virtual, with the frames of whichever virtuals stream to it, in
+    the rows of the device's own virtual.
+    """
+
+    type: Literal["subscribe_device_preview"]
+    device_id: DeviceIdParam
+
+
+@live.on(sends=[PREVIEW_FRAME])
+def subscribe_virtual_preview(
+    message: SubscribeVirtualPreview, connection: Connection, ledfx: LedFxDep
+) -> Ok:
+    virtual = ledfx.virtuals.get_or_raise(message.virtual_id)
+    stream = PreviewStream(
+        PreviewKind.VIRTUAL, message.virtual_id, message.max_pixels, message.fps
+    )
+    return _send_frames(message, stream, virtual.refresh_rate, connection, ledfx)
+
+
+@live.on(sends=[PREVIEW_FRAME])
+def subscribe_device_preview(
+    message: SubscribeDevicePreview, connection: Connection, ledfx: LedFxDep
+) -> Ok:
+    device = ledfx.devices.get(message.device_id)
+    if device is None:
+        raise NotFound("Device", message.device_id)
+    stream = PreviewStream(
+        PreviewKind.DEVICE, message.device_id, message.max_pixels, message.fps
+    )
+    return _send_frames(message, stream, device.max_refresh_rate, connection, ledfx)
+
+
+def _send_frames(
+    message: _SubscribePreview,
+    stream: PreviewStream,
+    light_fps: int,
+    connection: Connection,
+    ledfx: LedFxDep,
+) -> Ok:
+    def send(frame: PreviewFrame) -> None:
+        connection.send_newest(message.id, PREVIEW_FRAME.pack(message.id, *frame))
+
+    connection.on_close(ledfx.preview_sampler.watch(stream, send))
+    fps = ledfx.preview_sampler.fps_of(stream)
+    # A virtual without a device is not drawn, and has no rate.
+    return Ok(id=message.id, fps=min(fps, light_fps) if light_fps else fps)

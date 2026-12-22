@@ -309,6 +309,8 @@ def test_one_virtual_is_the_devices_own() -> None:
     assert first.is_device == migrated.config.devices[0].id
     assert second.is_device is False
     assert migrated.removed_paths() == ["virtuals.b.is_device"]
+    (removed,) = migrated.report.removed
+    assert removed["code"] == "second_own_virtual"
 
 
 def test_a_part_follows_its_device() -> None:
@@ -367,6 +369,10 @@ def test_a_gap_needs_no_device() -> None:
         strip_entry.id,
     ]
     assert migrated.removed_paths() == ["devices.gap-matrix", "virtuals.gap-matrix"]
+    assert [(gone["code"], gone["thing"]) for gone in migrated.report.removed] == [
+        ("gap_device", {"kind": "device", "id": "gap-matrix"}),
+        ("gap_device", {"kind": "virtual", "id": "gap-matrix"}),
+    ]
 
 
 def test_a_scene_loses_the_virtual_of_a_gap_without_a_word() -> None:
@@ -414,6 +420,9 @@ def test_a_real_device_called_gap_matrix_keeps_its_pixels() -> None:
     assert migrated.segment_devices(2) == [device_entry.id]
     # Someone may have put the pixels there by hand, so the report has it.
     assert migrated.removed_paths() == ["virtuals.matrix.segments"]
+    (removed,) = migrated.report.removed
+    assert removed["code"] == "became_gap"
+    assert removed["thing"] == {"kind": "virtual", "id": "matrix"}
 
 
 def test_a_dummy_device_of_the_user_stays() -> None:
@@ -538,6 +547,22 @@ def test_a_preset_in_the_report_has_its_effect_type() -> None:
     }
 
 
+def test_a_very_long_effect_type_is_not_in_the_report() -> None:
+    preset: Raw = {"name": "Mine", "config": {"mask": "gone"}}
+    migrated = Migrated({"user_presets": {"x" * 101: {"mine": preset}}})
+    (kept,) = migrated.report.kept
+    assert kept["path"] == "user_presets.....mine.config.mask"
+    assert kept["thing"] is None
+
+
+def test_the_second_integration_with_an_id_is_reported_by_its_own() -> None:
+    lost: Raw = {"id": "one", "type": "spotify", "data": {"gone": NOTHING}}
+    migrated = Migrated({"integrations": [{**lost, "data": NOTHING}, lost]})
+    (removed,) = migrated.report.removed
+    second = migrated.config.integrations[1]
+    assert removed["thing"] == {"kind": "integration", "id": second.id}
+
+
 def test_the_second_thing_with_an_id_is_reported_by_its_own() -> None:
     lost: list[list[object]] = [["gone", 0, 4, False]]
     migrated = Migrated(
@@ -582,6 +607,8 @@ def test_a_venue_whose_only_virtual_is_gone_stays_empty() -> None:
         venue_id: {"name": "Stage", "virtual_ids": [], "color_pads": PADS}
     }
     assert migrated.removed_paths() == ["venues.stage.virtual_ids[0]"]
+    (removed,) = migrated.report.removed
+    assert removed["thing"] == {"kind": "venue", "id": venue_id}
 
 
 def test_a_member_of_a_venue_that_is_no_text_is_set_aside() -> None:
@@ -737,6 +764,9 @@ def test_spotify_triggers_follow_their_scene() -> None:
     party_id = migrated.report.ids["scenes"]["party"]
     assert migrated.config.integrations[0].data == {party_id: {"1-0": song}}
     assert migrated.removed_paths() == ["integrations.one.data.gone"]
+    (removed,) = migrated.report.removed
+    one_id = migrated.config.integrations[0].id
+    assert removed["thing"] == {"kind": "integration", "id": one_id}
 
 
 def test_qlc_events_follow_their_scene() -> None:

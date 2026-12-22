@@ -176,9 +176,9 @@ class QLCEndpoint(RestEndpoint):
             )
 
         # Create a link between ledfx event and sending the payload
-        event_filter = with_effect_type(
-            with_id_of_named_scene(event_filter, self._ledfx.scenes)
-        )
+        event_filter = with_id_of_named_scene(event_filter, self._ledfx.scenes)
+        if integration.find_event(event_type, event_filter) is None:
+            event_filter = with_effect_type(event_filter)
         integration.save_event(
             event_type, event_filter, active=True, payload=qlc_payload
         )

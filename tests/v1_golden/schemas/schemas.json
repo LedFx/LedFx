@@ -61,7 +61,7 @@
           },
           {
             "e131": {
-              "schema": "b1d0fc0b361c43e65f237933f4a67ae0b3799dbf882cb2d1f3dfcd0d8f24578f",
+              "schema": "bfb9430d017f6b0aa06861316c2741c494484a9e689895bbfa7e67b2282499e9",
               "id": "e131"
             }
           },
@@ -417,6 +417,18 @@
                 "background_mode",
                 "tail_segments",
                 "impulse_decay"
+              ]
+            }
+          },
+          {
+            "drop_pulse": {
+              "schema": "bf5305777616e1fdd3d2dd5eaae1443e066247caa1f8600090c561a6f1c55400",
+              "id": "drop_pulse",
+              "name": "Drop Pulse",
+              "category": "Classic",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
               ]
             }
           },

@@ -54,9 +54,10 @@ class ModulateEffect(Effect):
             return pixels
 
         if self.config.modulation_effect == "sine":
-            self._counter += 0.1 * self.config.modulation_speed / np.pi
-            if self._counter >= 2 * np.pi:
-                self._counter = 0
+            self._counter += (
+                0.1 * self.config.modulation_speed / np.pi * self.steps_passed
+            )
+            self._counter %= 2 * np.pi
             overlay = np.linspace(
                 self._counter + np.pi, self._counter, self.pixel_count
             )
@@ -64,9 +65,8 @@ class ModulateEffect(Effect):
             return pixels * overlay
 
         elif self.config.modulation_effect == "breath":
-            self._counter += self.config.modulation_speed
-            if int(self._counter) >= 9 * _rate - 1:
-                self._counter = 0
+            self._counter += self.config.modulation_speed * self.steps_passed
+            self._counter %= 9 * _rate - 1
 
             pixels[
                 int(self._breath_cycle[int(self._counter)] * self.pixel_count) :,

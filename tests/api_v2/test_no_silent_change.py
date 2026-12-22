@@ -1,0 +1,568 @@
+"""Whatever a v2 route changes in what LedFx answers, LedFx also says it in a
+change notice. Otherwise an open page shows the old state until a reload."""
+
+import asyncio
+from collections.abc import AsyncIterator, Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import cast
+from unittest.mock import MagicMock
+from urllib.parse import quote
+
+import pytest
+from aiohttp import FormData
+
+from ledfx.api.v2.core.router import discover_routers
+from ledfx.api.v2.models.live import ResourceNotice
+from ledfx.api.v2.resource_notices import event_types_about, notices_of
+from ledfx.assets import Assets
+from ledfx.audio_inputs import input_id
+from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.migration_report import write_report
+from ledfx.configuration.migrations.report import MigrationReport
+from ledfx.events import Event, Resource
+from ledfx.integrations import IntegrationManager
+from ledfx.integrations.qlc import event_id_of
+from ledfx.nowplaying.service import NowPlayingService
+from ledfx.playlists import PlaylistManager
+from ledfx.scenes import SceneManager
+from ledfx.silence_scene import SilenceSceneController
+from ledfx.venues import VenueManager
+from tests.api_v2.live_client import Json
+from tests.api_v2.test_images_routes import png, upload
+from tests.api_v2.virtuals_client import Client, core_of
+from tests.test_audio_input_choice import list_devices
+from tests.test_utilities.devices_core import devices_core
+from tests.test_utilities.palette import color_id, gradient_id
+from tests.test_utilities.virtuals_core import cfg
+
+# What each GET shows.
+SHOWS: Mapping[str, Resource] = {
+    "/assets": Resource.ASSET,
+    "/audio/devices": Resource.AUDIO_DEVICE,
+    "/clients": Resource.CLIENT,
+    "/colors": Resource.COLOR,
+    "/colors/{color_id}": Resource.COLOR,
+    "/config": Resource.CONFIG,
+    "/devices": Resource.DEVICE,
+    "/devices/{device_id}": Resource.DEVICE,
+    "/effects/{effect_type}/presets": Resource.PRESET,
+    "/gradients": Resource.GRADIENT,
+    "/gradients/{gradient_id}": Resource.GRADIENT,
+    "/integrations": Resource.INTEGRATION,
+    "/integrations/{integration_id}": Resource.INTEGRATION,
+    "/integrations/{integration_id}/listeners": Resource.INTEGRATION,
+    "/integrations/{integration_id}/mappings": Resource.INTEGRATION,
+    "/integrations/{integration_id}/triggers": Resource.INTEGRATION,
+    "/now-playing": Resource.NOW_PLAYING,
+    "/scenes": Resource.SCENE,
+    "/scenes/{scene_id}": Resource.SCENE,
+    "/sendspin-servers": Resource.SENDSPIN_SERVER,
+    "/sendspin-servers/{server_id}": Resource.SENDSPIN_SERVER,
+    "/snapcast-servers": Resource.SNAPCAST_SERVER,
+    "/snapcast-servers/{server_id}": Resource.SNAPCAST_SERVER,
+    "/system": Resource.SYSTEM,
+    "/system/migration-report": Resource.MIGRATION_REPORT,
+    "/venues": Resource.VENUE,
+    "/venues/{venue_id}": Resource.VENUE,
+    "/virtuals": Resource.VIRTUAL,
+    "/virtuals/{virtual_id}": Resource.VIRTUAL,
+    "/virtuals/{virtual_id}/effect": Resource.VIRTUAL,
+    "/virtuals/{virtual_id}/effects": Resource.VIRTUAL,
+}
+# These show nothing that changes while LedFx runs.
+NEVER_CHANGES = frozenset(
+    {
+        "/assets/accepted",
+        "/schemas",
+        "/schemas/{kind}",
+        "/schemas/{kind}/{type}",
+        "/openapi.json",
+        "/asyncapi.json",
+        "/docs",
+        "/docs/",
+        "/docs/scalar.standalone.js",
+        "/websocket",
+    }
+)
+# These change without a notice of their own.
+NO_NOTICE = frozenset(
+    {
+        "/colors/{color_id}/usage",  # it follows virtuals, scenes and presets
+        "/config/export",  # it holds everything
+        "/devices/{device_id}/removal",  # it follows the device and the virtuals
+        "/effects/{effect_type}/presets/{preset_id}",  # the notice has the type
+        "/gradients/{gradient_id}/usage",  # it follows virtuals, scenes and presets
+        "/image-cache",  # LedFx changes it whenever it shows a picture
+        "/images/content",  # it follows the asset, or the web
+        "/images/frames",  # the same
+        "/images/gradients",  # the same
+        "/images/thumbnail",  # the same
+        "/integrations/{integration_id}/dmx",  # many times a second
+        "/integrations/{integration_id}/event-types",  # it follows the scenes
+        "/integrations/{integration_id}/mappings/{mapping_id}",  # the list has it
+        "/integrations/{integration_id}/widgets",  # LedFx asks QLC+ each time
+        "/jobs/{job_id}",  # who started a job asks until it has ended
+        "/serial-ports",  # LedFx looks when it is asked
+        "/system/updates",  # LedFx asks GitHub each time
+        "/virtuals/{virtual_id}/presets",  # it follows the virtual and the presets
+    }
+)
+
+
+def _drop_what_another_resource_says(resource: Resource, answer: Json) -> None:
+    """Take out what follows another resource, whose notice says it
+    (docs/api_v2.md)."""
+    if resource is Resource.DEVICE:
+        del answer["virtuals"], answer["active_virtuals"]
+    if resource is Resource.SCENE:
+        del answer["active"]
+        for entry in cast(list[Json], answer["virtuals"]):
+            entry.pop("matching_preset_id", None)
+            if entry.get("preset"):
+                del entry["effect"]
+
+
+@dataclass(frozen=True)
+class Call:
+    """A request that a route accepts, on the core of v2_ledfx()."""
+
+    path: str
+    body: Mapping[str, object] | None = None
+    form: Callable[[], FormData] | None = None  # in the place of a body
+
+
+BIRD = "/virtuals/dj%20bird"
+CORAL = color_id(0)
+DAWN = gradient_id(0)
+DAWN_VALUE = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
+WHITE = {"color": "white", "hold_ms": 100}
+DESK = "/integrations/desk"
+RAINBOW_LISTENER = event_id_of("effect_set", {"effect_name": "Rainbow"})
+MIXER = "/integrations/mixer"
+MATRIX_MAPPING = "dmx_0000000001"
+
+# One for each route that is not a GET.
+CALLS: Mapping[str, Call] = {
+    "PATCH /config": Call(
+        "/config", {"port": 8899, "audio": {"audio_device_id": input_id("ALSA: Line")}}
+    ),
+    "POST /assets": Call("/assets", form=lambda: upload("new.png", png())),
+    "DELETE /assets": Call("/assets?path=bird.png"),
+    "POST /colors": Call("/colors", {"name": "New", "value": "#010203"}),
+    "PATCH /colors/{color_id}": Call(f"/colors/{CORAL}", {"value": "#040506"}),
+    "DELETE /colors/{color_id}": Call(f"/colors/{CORAL}"),
+    "POST /gradients": Call("/gradients", {"name": "New", "value": DAWN_VALUE}),
+    "PATCH /gradients/{gradient_id}": Call(f"/gradients/{DAWN}", {"name": "Dusk"}),
+    "DELETE /gradients/{gradient_id}": Call(f"/gradients/{DAWN}"),
+    "POST /devices": Call(
+        "/devices", {"type": "dummy", "config": {"name": "New", "pixel_count": 5}}
+    ),
+    "PATCH /devices/{device_id}": Call("/devices/strip", {"config": {"name": "Shelf"}}),
+    "DELETE /devices/{device_id}": Call("/devices/strip"),
+    "PUT /devices/{device_id}/test-pattern": Call(
+        "/devices/strip/test-pattern",
+        {"parts": [{"start": 0, "end": 4, "color": "red"}]},
+    ),
+    "DELETE /devices/{device_id}/test-pattern": Call("/devices/strip/test-pattern"),
+    "PATCH /system/migration-report": Call(
+        "/system/migration-report", {"acknowledged": True}
+    ),
+    "POST /effects/{effect_type}/presets": Call(
+        "/effects/rainbow/presets", {"name": "New", "config": {"speed": 1.0}}
+    ),
+    "PATCH /effects/{effect_type}/presets/{preset_id}": Call(
+        "/effects/rainbow/presets/slow", {"name": "Calm"}
+    ),
+    "DELETE /effects/{effect_type}/presets/{preset_id}": Call(
+        "/effects/texter2d/presets/title"
+    ),
+    "POST /integrations": Call(
+        "/integrations", {"type": "spotify", "config": {"name": "Songs"}}
+    ),
+    "PATCH /integrations/{integration_id}": Call(
+        "/integrations/music", {"config": {"name": "Tunes"}}
+    ),
+    "DELETE /integrations/{integration_id}": Call("/integrations/music"),
+    "POST /integrations/{integration_id}/listeners": Call(
+        f"{DESK}/listeners",
+        {
+            "event_type": "scene_activated",
+            "filters": [{"name": "scene_id", "value": "party"}],
+            "values": [{"widget_id": "3", "value": 128}],
+        },
+    ),
+    "PATCH /integrations/{integration_id}/listeners/{listener_id}": Call(
+        f"{DESK}/listeners/{RAINBOW_LISTENER}", {"active": False}
+    ),
+    "DELETE /integrations/{integration_id}/listeners/{listener_id}": Call(
+        f"{DESK}/listeners/{RAINBOW_LISTENER}"
+    ),
+    "POST /integrations/{integration_id}/mappings": Call(
+        f"{MIXER}/mappings",
+        {"type": "color", "channels": [4, 5, 6], "virtual_id": "dj bird"},
+    ),
+    "PUT /integrations/{integration_id}/mappings/{mapping_id}": Call(
+        f"{MIXER}/mappings/{MATRIX_MAPPING}",
+        {"type": "trigger", "channels": [7], "venue_id": "stage", "pad_index": 0},
+    ),
+    "DELETE /integrations/{integration_id}/mappings/{mapping_id}": Call(
+        f"{MIXER}/mappings/{MATRIX_MAPPING}"
+    ),
+    "POST /integrations/{integration_id}/triggers": Call(
+        "/integrations/music/triggers",
+        {"scene_id": "calm", "song_id": "song2", "song_name": "Two", "position_ms": 0},
+    ),
+    "PATCH /integrations/{integration_id}/triggers/{trigger_id}": Call(
+        "/integrations/music/triggers/song1-0", {"scene_id": "calm"}
+    ),
+    "DELETE /integrations/{integration_id}/triggers/{trigger_id}": Call(
+        "/integrations/music/triggers/song1-0"
+    ),
+    "POST /logs": Call("/logs", {"text": "Hello"}),
+    "PATCH /now-playing": Call(
+        "/now-playing", {"config": {"gradient": {"enabled": True}}}
+    ),
+    "POST /scenes": Call("/scenes", {"name": "New"}),
+    "PATCH /scenes/{scene_id}": Call("/scenes/party", {"name": "Night"}),
+    "DELETE /scenes/{scene_id}": Call("/scenes/party"),
+    "POST /scenes/{scene_id}/activate": Call("/scenes/party/activate"),
+    "POST /scenes/{scene_id}/deactivate": Call("/scenes/party/deactivate"),
+    "POST /scenes/{scene_id}/snapshot": Call("/scenes/party/snapshot", {}),
+    "POST /sendspin-servers": Call(
+        "/sendspin-servers", {"name": "Bath", "server_url": "ws://bath.test:8927/"}
+    ),
+    "PATCH /sendspin-servers/{server_id}": Call(
+        "/sendspin-servers/kitchen", {"client_name": "Lights"}
+    ),
+    "DELETE /sendspin-servers/{server_id}": Call("/sendspin-servers/kitchen"),
+    "POST /snapcast-servers": Call(
+        "/snapcast-servers", {"name": "Bath", "host": "192.0.2.9"}
+    ),
+    "PATCH /snapcast-servers/{server_id}": Call(
+        "/snapcast-servers/kitchen", {"client_name": "Lights"}
+    ),
+    "DELETE /snapcast-servers/{server_id}": Call("/snapcast-servers/kitchen"),
+    "PATCH /system": Call("/system", {"paused": True}),
+    "POST /venues": Call(
+        "/venues", {"name": "New", "virtual_ids": ["dj bird"], "move": True}
+    ),
+    "PATCH /venues/{venue_id}": Call("/venues/stage", {"name": "Bar"}),
+    "DELETE /venues/{venue_id}": Call("/venues/stage"),
+    "PUT /venues/{venue_id}/override": Call("/venues/stage/override", {"pad_index": 1}),
+    "DELETE /venues/{venue_id}/override": Call("/venues/stage/override"),
+    "POST /virtuals": Call("/virtuals", {"config": {"name": "New"}}),
+    "PATCH /virtuals/{virtual_id}": Call(
+        BIRD,
+        {
+            "segments": [{"device_id": "strip", "start": 0, "end": 29}],
+        },
+    ),
+    "DELETE /virtuals/{virtual_id}": Call(BIRD),
+    "PUT /virtuals/{virtual_id}/effect": Call(
+        f"{BIRD}/effect", {"type": "singleColor"}
+    ),
+    "PATCH /virtuals/{virtual_id}/effect": Call(
+        f"{BIRD}/effect", {"config": {"speed": 2.5}}
+    ),
+    "DELETE /virtuals/{virtual_id}/effect": Call(f"{BIRD}/effect"),
+    "POST /virtuals/{virtual_id}/effect/randomize": Call(f"{BIRD}/effect/randomize"),
+    "POST /virtuals/{virtual_id}/effect/reset": Call(f"{BIRD}/effect/reset"),
+    "DELETE /virtuals/{virtual_id}/effects/{effect_type}": Call(
+        "/virtuals/empty/effects/singleColor"
+    ),
+    "POST /virtuals/{virtual_id}/fallback": Call(f"{BIRD}/fallback"),
+    "POST /virtuals/clear-effects": Call("/virtuals/clear-effects", {}),
+    "POST /virtuals/apply-config": Call("/virtuals/apply-config", {"brightness": 0.3}),
+    "POST /virtuals/set-effect": Call("/virtuals/set-effect", {"type": "singleColor"}),
+    "POST /virtuals/oneshot": Call("/virtuals/oneshot", WHITE),
+    "DELETE /virtuals/oneshot": Call("/virtuals/oneshot"),
+    "POST /virtuals/{virtual_id}/oneshot": Call(f"{BIRD}/oneshot", WHITE),
+    "DELETE /virtuals/{virtual_id}/oneshot": Call(f"{BIRD}/oneshot"),
+    "POST /virtuals/force-color": Call("/virtuals/force-color", {"color": "red"}),
+    "POST /virtuals/{virtual_id}/force-color": Call(
+        f"{BIRD}/force-color", {"color": "red"}
+    ),
+    "PUT /virtuals/{virtual_id}/calibration": Call(
+        f"{BIRD}/calibration", {"enabled": True}
+    ),
+    "PUT /virtuals/{virtual_id}/highlight": Call(
+        f"{BIRD}/highlight", {"device_id": "strip", "start": 0, "end": 5}
+    ),
+    "DELETE /virtuals/{virtual_id}/highlight": Call(f"{BIRD}/highlight"),
+    "POST /virtuals/{virtual_id}/copy-effect": Call(
+        f"{BIRD}/copy-effect", {"targets": ["matrix"]}
+    ),
+    "POST /virtuals/{virtual_id}/apply-preset": Call(
+        f"{BIRD}/apply-preset", {"type": "rainbow", "preset_id": "slow"}
+    ),
+    "POST /virtuals/{virtual_id}/save-preset": Call(
+        f"{BIRD}/save-preset", {"name": "Slow"}
+    ),
+}
+# The calls above that change nothing a GET shows.
+SHOW_NO_CHANGE = frozenset(
+    {
+        "POST /logs",
+        "PUT /devices/{device_id}/test-pattern",
+        "DELETE /devices/{device_id}/test-pattern",
+        "POST /virtuals/oneshot",
+        "DELETE /virtuals/oneshot",
+        "POST /virtuals/{virtual_id}/oneshot",
+        "DELETE /virtuals/{virtual_id}/oneshot",
+        "POST /virtuals/force-color",
+        "POST /virtuals/{virtual_id}/force-color",
+        "PUT /virtuals/{virtual_id}/calibration",
+        "PUT /virtuals/{virtual_id}/highlight",
+        "DELETE /virtuals/{virtual_id}/highlight",
+    }
+)
+
+
+# These are not called here: they need a network, end this LedFx, or change only
+# what has no notice.
+NOT_CALLED = frozenset(
+    {
+        "POST /config/import",  # LedFx restarts: every websocket ends
+        "POST /config/reset",  # the same
+        "POST /devices/{device_id}/activate",  # the device says when it is online
+        "POST /devices/{device_id}/ping",  # it only measures
+        "POST /discovery/wled",  # what it adds comes from DeviceManager.add()
+        "DELETE /image-cache",  # the cache has no notice
+        "POST /image-cache/refresh",  # the same
+        "POST /notifications",  # it shows on LedFx's computer
+        "POST /system/restart",  # every websocket ends
+        "POST /system/shutdown",  # the same
+    }
+)
+
+
+def _routes(*, reading: bool) -> set[str]:
+    builtins, _extensions = discover_routers()
+    return {
+        spec.path if reading else f"{spec.method} {spec.path}"
+        for router in builtins
+        for spec in router.routes
+        if (spec.method == "GET") is reading
+    }
+
+
+def test_every_route_has_its_place_here() -> None:
+    assert _routes(reading=True) == set(SHOWS) | NEVER_CHANGES | NO_NOTICE
+    assert _routes(reading=False) == set(CALLS) | NOT_CALLED
+
+
+CONFIG: dict[str, object] = {
+    "devices": [
+        {
+            "id": "strip",
+            "type": "dummy",
+            "config": {"name": "Strip", "pixel_count": 50},
+        },
+        {
+            "id": "matrix",
+            "type": "dummy",
+            "config": {"name": "Matrix", "pixel_count": 64},
+        },
+    ],
+    "virtuals": [
+        {
+            "id": "dj bird",
+            "config": {"name": "DJ Bird"},
+            "segments": [["strip", 0, 49, False]],
+        },
+        {
+            "id": "empty",
+            "config": {"name": "Empty"},
+            "segments": [],
+            "effects": {
+                "singleColor": {"type": "singleColor", "config": {"color": CORAL}}
+            },
+        },
+        {
+            "id": "matrix",
+            "is_device": "matrix",
+            "config": {"name": "Matrix"},
+            "segments": [["matrix", 0, 63, False]],
+        },
+    ],
+    "user_presets": {
+        "rainbow": {"slow": {"name": "Slow", "config": {"speed": 0.5}}},
+        "texter2d": {"title": {"name": "Title", "config": {}}},
+    },
+    "scenes": {
+        "party": {
+            "name": "Party",
+            "virtuals": {
+                "dj bird": {"action": "activate", "type": "singleColor", "config": {}}
+            },
+        },
+        "calm": {
+            "name": "Calm",
+            "virtuals": {
+                "dj bird": {"action": "activate", "type": "rainbow", "preset": "slow"}
+            },
+        },
+    },
+    "playlists": {
+        "night": {"id": "night", "name": "Night", "items": [{"scene_id": "party"}]}
+    },
+    "startup_scene_id": "party",
+    "user_colors": {CORAL: {"name": "Coral", "value": "#ff7f50"}},
+    "user_gradients": {DAWN: {"name": "Dawn", "value": DAWN_VALUE}},
+    "now_playing": {
+        "gradient": {"virtual_ids": ["dj bird"]},
+        "track_text": {"virtual_ids": ["matrix"], "preset": "title"},
+    },
+    "sendspin_servers": {"kitchen": {"server_url": "ws://kitchen.test:8927/"}},
+    "snapcast_servers": {"kitchen": {"host": "192.0.2.1"}},
+    "integrations": [
+        {
+            "id": "music",
+            "type": "spotify",
+            "config": {"name": "Music"},
+            "data": {"party": {"song1-0": ["song1", "Song One", 0]}},
+        },
+        {
+            "id": "desk",
+            "type": "qlc",
+            "config": {"name": "Desk", "ip_address": "192.0.2.7"},
+            "data": [["effect_set", {"effect_name": "Rainbow"}, True, {"1": 255}]],
+        },
+        {
+            "id": "mixer",
+            "type": "dmx_input",
+            "config": {"name": "Mixer"},
+            "data": {
+                "mappings": [
+                    {
+                        "id": MATRIX_MAPPING,
+                        "type": "color",
+                        "channels": [1, 2, 3],
+                        "virtual_id": "matrix",
+                    }
+                ]
+            },
+        },
+    ],
+}
+
+
+@pytest.fixture
+async def v2_ledfx(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> AsyncIterator[MagicMock]:
+    """dj bird runs a rainbow, for a while in the place of a colour, and is
+    being calibrated. It is in a venue where a pad is on. empty remembers a
+    colour. A migration left a report. The user has one picture."""
+    pictures, built_in = tmp_path / "assets", tmp_path / "built_in"
+    pictures.mkdir()
+    built_in.mkdir()
+    (pictures / "bird.png").write_bytes(png())
+    monkeypatch.setattr("ledfx.assets.BUILTIN_ASSETS_DIRECTORY", str(built_in))
+    monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
+    list_devices(monkeypatch, {0: "ALSA: Mic", 1: "ALSA: Line"})
+    async for core in devices_core(monkeypatch, CONFIG):
+        core.config_dir = str(tmp_path)
+        core.assets = Assets(core)
+        core.audio_service.source.measured_volume.return_value = None
+        core.now_playing = NowPlayingService(core)
+        core.scenes = SceneManager(core)
+        core.playlists = PlaylistManager(core)
+        core.silence_scene = SilenceSceneController(core)
+        core.venues = VenueManager(core)
+        core.integrations = IntegrationManager(core)
+        core.integrations.create_from_config(core.config.integrations)
+        bird = VirtualIdStr("dj bird")
+        core.venues.create("Stage", rows=1, cols=2)
+        core.venues.add_virtual("stage", bird)
+        core.venues.activate_override("stage", 0)
+        core.virtuals.set_effect(bird, "singleColor", None)
+        core.virtuals.set_effect(bird, "rainbow", cfg({"speed": 9.0}), fallback=600)
+        core.virtuals.set_calibration(bird, True)  # a highlight needs it
+        core.config.migration_report = write_report(
+            str(tmp_path), MigrationReport(), 0, None
+        )
+        yield core
+
+
+Shown = dict[tuple[Resource, str | None], list[object]]
+
+
+async def _shown(client: Client) -> Shown:
+    """What every GET answers, by the resource and id it shows."""
+    core = core_of(client)
+    ids = {
+        Resource.VIRTUAL: ("{virtual_id}", core.virtuals.ids()),
+        Resource.DEVICE: ("{device_id}", list(core.devices)),
+        Resource.PRESET: ("{effect_type}", ["rainbow", "singleColor", "texter2d"]),
+        Resource.SCENE: ("{scene_id}", core.scenes.ids()),
+        Resource.SENDSPIN_SERVER: ("{server_id}", list(core.sendspin_servers.all())),
+        Resource.SNAPCAST_SERVER: ("{server_id}", list(core.snapcast_servers.all())),
+        Resource.INTEGRATION: ("{integration_id}", list(core.integrations)),
+        Resource.VENUE: ("{venue_id}", list(core.venues.list_venues())),
+        Resource.COLOR: ("{color_id}", core.palette.colors.ids()),
+        Resource.GRADIENT: ("{gradient_id}", core.palette.gradients.ids()),
+    }
+    shown: Shown = {}
+    for path, resource in SHOWS.items():
+        if resource is Resource.ASSET:  # only the list shows them
+            for asset in cast(list[Json], await _answer(client, path)):
+                shown[resource, str(asset["path"])] = [asset]
+            continue
+        if resource not in ids:  # there is only one
+            shown[resource, None] = [await _answer(client, path)]
+            continue
+        parameter, all_ids = ids[resource]
+        if parameter in path:
+            for id in all_ids:
+                answer = await _answer(client, path.replace(parameter, quote(id)))
+                _drop_what_another_resource_says(resource, answer)
+                shown.setdefault((resource, id), []).append(answer)
+    return shown
+
+
+async def _answer(client: Client, path: str) -> Json:
+    response = await client.get(f"/api/v2{path}")
+    if response.status == 404:  # its problem names the request
+        return {"status": 404}
+    assert response.ok, await response.text()
+    answer: Json = await response.json()  # a list has no key that is read here
+    return answer
+
+
+@pytest.mark.parametrize("operation", CALLS)
+async def test_a_change_is_said(v2_client: Client, operation: str) -> None:
+    core = core_of(v2_client)
+    call = CALLS[operation]
+    before = await _shown(v2_client)
+    await asyncio.sleep(0)
+    said: list[ResourceNotice] = []
+
+    def listen(event: Event) -> None:
+        said.extend(n for n in notices_of(event) if n.resource in SHOWS.values())
+
+    for event_type in event_types_about(Resource):
+        core.events.add_listener(listen, event_type)
+
+    method = operation.partition(" ")[0]
+    url = f"/api/v2{call.path}"
+    if call.form is not None:
+        response = await v2_client.request(method, url, data=call.form())
+    else:
+        response = await v2_client.request(method, url, json=call.body)
+    assert response.ok, await response.text()
+    await asyncio.sleep(0.01)  # let the listeners run
+
+    after = await _shown(v2_client)
+    changed = {key for key in before | after if before.get(key) != after.get(key)}
+    named = {(notice.resource, notice.id) for notice in said}
+    silent = {
+        key for key in changed if key not in named and (key[0], None) not in named
+    }
+    assert not silent
+    assert bool(changed) is (operation not in SHOW_NO_CHANGE)
+    gone = {
+        (notice.resource, notice.id) for notice in said if notice.change == "removed"
+    }
+    assert gone == set(before) - set(after)

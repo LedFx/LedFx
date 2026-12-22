@@ -70,12 +70,15 @@ class EnergyAudioEffect(AudioReactiveEffect):
             int(self._multiplier * self.pixel_count * np.mean(i))
             for i in self.melbank_thirds(filtered=False)
         )
-        self.beat_now = data.volume_beat_now()
+        # Until the next frame, which may be several blocks of audio away.
+        self.beat_now = self.beat_now or data.volume_beat_now()
 
     def render(self):
         if self.config.color_cycler and self.beat_now:
             # Cycle between 0,1,2 for lows, mids and highs
             self.color_cycler = (self.color_cycler + 1) % 3
+
+            self.beat_now = False
 
             colors = self._ledfx.palette.colors_to_cycle_through()
             color = parse_color(np.random.choice(colors))
@@ -100,4 +103,4 @@ class EnergyAudioEffect(AudioReactiveEffect):
             self.p[: self.highs_idx] = self.high_color
 
         # Filter and update the pixel values
-        self.pixels = self._p_filter.update(self.p)
+        self.pixels = self._p_filter.update(self.p, self.steps_passed)

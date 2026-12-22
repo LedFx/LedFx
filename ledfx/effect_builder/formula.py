@@ -70,7 +70,8 @@ def _power(base: Numbers, exponent: Numbers) -> Numbers:
     exponent = np.clip(exponent, -limit, limit)
     if exponent.ndim == 0 and float(exponent).is_integer():
         return _whole_power(base, int(exponent))
-    return np.exp(exponent * np.log(base))
+    # Anything ** 0 is 1, which exp and log can't tell for a base of 0.
+    return np.where(exponent == 0, _ONE, np.exp(exponent * np.log(base)))
 
 
 def _whole_power(base: Numbers, exponent: int) -> Numbers:

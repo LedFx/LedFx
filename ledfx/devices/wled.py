@@ -302,8 +302,10 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
         self.sync_modes = SyncModes()
-        # The matrix it reported at its last probe, if any.
+        # The matrix it reported at its last probe, if any, and the address
+        # it answered at. Guarded by device_lock.
         self._matrix_shape: MatrixShape | None = None
+        self._matrix_read_at: IPv4Address | None = None
 
     @property
     def wled(self) -> WLED:
@@ -325,7 +327,11 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     @property
     @override
     def matrix_shape(self) -> MatrixShape | None:
+        """The matrix it reported, or None at another address than the one
+        it was read at: that may be another WLED."""
         with self.device_lock:
+            if self._matrix_read_at != self.destination:
+                return None
             return self._matrix_shape
 
     @override
@@ -406,8 +412,9 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             # Not the firmware name: the stored name is the user's choice.
             self._set_config_values(pixel_count=led_count, rgbw_led=rgbw)
             # Not given to its own virtual: its rows are the user's choice.
-            matrix_changed = matrix_shape != self._matrix_shape
+            matrix_changed = matrix_shape != self.matrix_shape
             self._matrix_shape = matrix_shape
+            self._matrix_read_at = destination
         if led_count_changed:
             # Outside device_lock: the virtuals take their own locks.
             self._context.events.fire_event(DeviceGeometryChangedEvent(self.id))

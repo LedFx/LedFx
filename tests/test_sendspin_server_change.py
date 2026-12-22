@@ -423,3 +423,36 @@ async def test_no_local_input_replaces_the_chosen_server_that_failed_to_open(
     status = core.audio_service.input_status()
     assert status.reason is None
     assert status.active_id == status.chosen_id
+
+
+async def test_a_server_added_and_then_chosen_does_not_open_the_input_before_it(
+    streams: MagicMock,
+) -> None:
+    """While the idle stop closes living-room's stream, kitchen is added and
+    chosen, and an effect listens again. At kitchen's addition the choice still
+    waits its turn: the source would open living-room."""
+    core = make_core(always_on=False)
+    core.sendspin_servers.remove("kitchen")
+    core.audio_service.subscribe(an_effect_callback)
+    core.audio_service.unsubscribe(an_effect_callback)
+    core.loop.run_ready()
+    slow = SlowClose()
+    streams.return_value.close.side_effect = slow
+    stopping = threading.Thread(
+        target=core.loop.advance, args=(STREAM_IDLE_SECONDS,), daemon=True
+    )
+    stopping.start()
+    assert slow.closing.wait(timeout=5)
+
+    kitchen_url = SERVERS["kitchen"]["server_url"]
+    core.sendspin_servers.add("kitchen", kitchen_url)
+    core.audio_service.apply_audio_config(
+        AudioConfig(audio_device=1, audio_device_name="SENDSPIN: kitchen")
+    )
+    core.audio_service.subscribe(an_effect_callback)
+    assert stopping.is_alive()  # the close still blocks: the rest wait
+    slow.let_go.set()
+    stopping.join(timeout=5)
+
+    assert opened_with(streams, "server_url") == [OLD_URL, kitchen_url]
+    assert AudioInputSource.active_device_name() == "SENDSPIN: kitchen"

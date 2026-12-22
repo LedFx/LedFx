@@ -66,8 +66,8 @@ async def test_a_scene_with_a_built_in_preset_shows_that_preset(
                 other[f"{effect_type}/{preset_id}"] = None
             elif found["preset"] != preset_id:
                 other[f"{effect_type}/{preset_id}"] = found["preset"]
-    # These two have the same settings as an earlier preset of their type.
-    assert other == {"filter/red-low": "reset", "singleColor/yellow": "orange"}
+    # This one has the same settings as an earlier preset of its type.
+    assert other == {"filter/red-low": "reset"}
 
 
 async def test_the_config_has_every_stored_built_in_preset_and_no_other(

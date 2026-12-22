@@ -279,7 +279,13 @@ async def test_deleting_the_paused_playlists_only_scene_keeps_the_recovery(
     ledfx.playlists = PlaylistManager(ledfx)
     ledfx.scenes = SceneManager(ledfx)
     await ledfx.playlists.create_or_replace(
-        {"id": "evening", "name": "Evening", "items": [{"scene_id": only_scene}]}
+        {
+            "id": "evening",
+            "name": "Evening",
+            "items": [{"scene_id": only_scene}],
+            # Long enough that the scene doesn't begin again before the silence.
+            "default_duration_ms": 60_000,
+        }
     )
     assert await ledfx.playlists.start("evening")
     await asyncio.sleep(0)  # it plays its scene
@@ -1428,7 +1434,7 @@ async def test_a_light_whose_stored_effect_uses_a_gradient_is_counted_during_the
     assert controller.state == "silence_active"
     assert matrix.active_effect.type == "rainbow"
 
-    assert ledfx.virtuals.using(gradient_id(0)) == [matrix.name]
+    assert ledfx.virtuals.using(gradient_id(0)) == {matrix.id: matrix.name}
     controller.stop_monitoring()
 
 

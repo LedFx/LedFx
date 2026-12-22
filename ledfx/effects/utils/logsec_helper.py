@@ -2,14 +2,22 @@ import logging
 import timeit
 
 from ledfx.effects.utils.get_info import WledInfo, get_info_async
-from ledfx.events import Event, VirtualDiagEvent
+from ledfx.events import Event, PhysicalLight, VirtualDiagEvent
 from ledfx.utils import Teleplot
 
 _LOGGER = logging.getLogger(__name__)
 
 
 class Phy:
-    def __init__(self, fps=None, ver=None, n=None, name=None, rssi=None, qual=None):
+    def __init__(
+        self,
+        fps: int | None = None,
+        ver: str | None = None,
+        n: int | None = None,
+        name: str | None = None,
+        rssi: int | None = None,
+        qual: int | None = None,
+    ) -> None:
         """
         fps: fps of physical device
         ver: Version of the physical device
@@ -27,6 +35,16 @@ class Phy:
 
     def __repr__(self):
         return repr(self.__dict__)
+
+    def snapshot(self) -> PhysicalLight:
+        return PhysicalLight(
+            fps=self.fps,
+            ver=self.ver,
+            n=self.n,
+            name=self.name,
+            rssi=self.rssi,
+            qual=self.qual,
+        )
 
 
 class LogSecHelper:
@@ -140,8 +158,8 @@ class LogSecHelper:
                             self.r_max,
                             cycle_sec,
                             sleep_sec,
-                            # A snapshot: handle_info_response rewrites phy while this waits.
-                            dict(self.phy.__dict__),
+                            # handle_info_response rewrites phy while this waits.
+                            self.phy.snapshot(),
                         )
                     )
                 self.r_min = 1.0

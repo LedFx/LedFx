@@ -90,9 +90,7 @@ class AssetsEndpoint(RestEndpoint):
             )
 
         # Save the asset
-        success, _, error = await self._ledfx.assets.save(
-            asset_path, file_data, allow_overwrite=True
-        )
+        success, _, error = await self._ledfx.assets.save(asset_path, file_data)
 
         if not success:
             return await self.invalid_request(

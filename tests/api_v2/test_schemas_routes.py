@@ -5,6 +5,7 @@ import hashlib
 import inspect
 import json
 import sys
+from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 from typing import get_args
@@ -19,6 +20,7 @@ from ledfx.api.schemas import SchemasEndpoint, build_schemas
 from ledfx.api.schemas_kind import SchemasKindEndpoint
 from ledfx.api.v2.core.registry import build_standalone_spec, load_plugin_registries
 from ledfx.api.v2.models.schemas import ConfigSchema, DeviceSchema, SchemaKind
+from ledfx.configuration.fields import X_REQUIRED_WHEN
 from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.models import RESTART_FIELDS, MelbankConfig
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
@@ -93,6 +95,21 @@ async def test_nobody_changes_the_shared_schemas(
     assert exported() == before
 
 
+# The settings that v2 describes in other words than v1.
+DESCRIBED_ANEW = {("effect", "noise2d"): "intensity"}
+
+
+def _with_v2_description(schema: object, setting: str, v2: object) -> object:
+    """A copy of a v1 schema, with v2's description of one setting, which must
+    be another one."""
+    copy = as_dict(json.loads(json.dumps(schema)))
+    v1_setting = as_dict(as_dict(copy["properties"])[setting])
+    v2_setting = as_dict(as_dict(as_dict(v2)["properties"])[setting])
+    assert v1_setting["description"] != v2_setting["description"]
+    v1_setting["description"] = v2_setting["description"]
+    return copy
+
+
 def _sorted_text(schema: object) -> str:
     """Text, not ==, which takes 1, 1.0 and true for the same."""
     return json.dumps(schema, sort_keys=True)
@@ -113,6 +130,8 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
     assert [(item["kind"], item["type"]) for item in listed] == list(expected)
     for item, (key, schema) in zip(listed, expected.items(), strict=True):
         sent = as_dict(item["schema"])
+        if key in DESCRIBED_ANEW:
+            schema = _with_v2_description(schema, DESCRIBED_ANEW[key], sent)
         assert _sorted_text(sent) == _sorted_text(schema), key
         # Forms show the settings in this order.
         settings = as_dict(as_dict(schema)["properties"])
@@ -164,6 +183,50 @@ def test_a_keyword_that_the_spec_lacks_is_refused_not_left_out() -> None:
             ConfigSchema.of("audio", model)
 
 
+class UnknownKeyword(Device.Config):
+    level: int = Field(0, multiple_of=5)
+
+
+class NoSchema(Device.Config):
+    """JSON Schema can't say what a function is."""
+
+    curve: Callable[[float], float] = abs
+
+
+@pytest.mark.parametrize(
+    ("config", "reason"),
+    [
+        (
+            UnknownKeyword,
+            "properties.level.multipleOf: Extra inputs are not permitted",
+        ),
+        (NoSchema, "Cannot generate a JsonSchema for core_schema.CallableSchema"),
+    ],
+)
+async def test_a_plugin_without_a_usable_schema_costs_only_its_own_form(
+    v2_client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    config: type[Device.Config],
+    reason: str,
+) -> None:
+    """LedFx's own types must all be there: test_every_schema_says_what_v1_says."""
+
+    @Device.no_registration
+    class Homemade(Device):
+        Config = config
+
+    before = await _get(v2_client, SCHEMAS)
+    monkeypatch.setitem(Device.registry(), "homemade", Homemade)
+    for _ in range(2):
+        assert await _get(v2_client, SCHEMAS) == before
+    await expect_problem(
+        await v2_client.get(f"{SCHEMAS}/device/homemade"), 404, "not-found"
+    )
+    [line] = [r.getMessage() for r in caplog.records if "homemade" in r.getMessage()]
+    assert line == f"No settings form for the device type homemade: {reason}"
+
+
 async def test_a_kind_and_a_type_are_parts_of_the_whole_list(
     v2_client: Client,
 ) -> None:
@@ -195,6 +258,16 @@ async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
     }
     assert effects["rainbow"]["hidden"] == ["advanced"]
     assert effects["rainbow"]["uses_rows"] is False
+
+
+async def test_a_setting_says_when_it_is_required(v2_client: Client) -> None:
+    [e131] = [
+        d for d in await _get(v2_client, f"{SCHEMAS}/device") if d["type"] == "e131"
+    ]
+    settings = as_dict(as_dict(e131["schema"])["properties"])
+    marked = {k: v for k, v in settings.items() if X_REQUIRED_WHEN in as_dict(v)}
+    assert list(marked) == ["ip_address"]
+    assert as_dict(marked["ip_address"])[X_REQUIRED_WHEN] == {"transmission": "unicast"}
 
 
 async def test_uses_melbank_range_is_what_v1_says(v2_client: Client) -> None:

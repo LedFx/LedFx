@@ -287,6 +287,15 @@ def smooth(x, sigma):
     return y
 
 
+# How often a second an effect draws at the default settings of a light. What an
+# effect does in each frame it does this often a second, at any frame rate.
+USUAL_FRAME_RATE = 62
+
+# The longest time that one frame moves an effect on: two frames of the slowest
+# light. After a pause an effect goes on, and does not catch up.
+LONGEST_STEP_SECONDS = 0.2
+
+
 # Numbers each Effect created (Effect.instance_number). next() on a count is
 # atomic, so effects created on any thread get distinct numbers.
 _instance_numbers = itertools.count(1)
@@ -407,6 +416,8 @@ class Effect(BaseRegistry):
         self.lock = threading.Lock()
         self.logsec = LogSecHelper(self)
         self.passed = 0.0
+        # Half a step ahead: a usual frame that is a little early still does one.
+        self._steps_due = 0.5
         self._last_frame_time = timeit.default_timer()
         self.now = self._last_frame_time
         self.background_mode = "additive"
@@ -425,6 +436,7 @@ class Effect(BaseRegistry):
         """Attaches an output channel to the effect"""
         with self.lock:
             self._virtual = virtual
+            self._last_frame_time = timeit.default_timer()
             self.pixels = np.zeros((virtual.effective_pixel_count, 3))
             # Iterate all the base classes and check to see if the base
             # class has an on_activate method. If so, call it
@@ -582,9 +594,30 @@ class Effect(BaseRegistry):
     def name(self):
         return self.NAME
 
+    @property
+    def steps_passed(self) -> float:
+        """How many of its usual frames the effect moves on by in this one: 1 at
+        the default frame rate, about 2 at half of it. Multiply what moves per
+        frame by it, and see still_there for what fades."""
+        return self.passed * USUAL_FRAME_RATE
+
+    def still_there(self, after_one_frame: float) -> float:
+        """How much is left in this frame of something that fades, when
+        after_one_frame (0 to 1) of it is left after each usual frame."""
+        return after_one_frame**self.steps_passed
+
+    def whole_steps(self) -> int:
+        """How many steps an effect does in this frame that can only do whole ones,
+        such as a simulation tuned per frame. What is over counts in the next
+        frame. Call it once a frame."""
+        self._steps_due += self.steps_passed
+        whole = int(self._steps_due)
+        self._steps_due -= whole
+        return whole
+
     def log_sec(self):
         self.now = timeit.default_timer()
-        self.passed = self.now - self._last_frame_time
+        self.passed = min(self.now - self._last_frame_time, LONGEST_STEP_SECONDS)
         self._last_frame_time = self.now
         self.logsec.log_sec(self.now)
 

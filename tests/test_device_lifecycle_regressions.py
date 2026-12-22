@@ -324,6 +324,24 @@ async def test_mdns_keeps_a_service_known_only_by_hostname(
     )
 
 
+async def test_mdns_adds_a_wled_with_a_space_in_its_host_name_by_its_address(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """WLED lets a user save one (wled/WLED#5999)."""
+    core = MagicMock()
+    core.devices.add_new_device = AsyncMock()
+    lamp = Advertised(
+        "lamp._wled._tcp.local.", "lamp .local.", IPv4Address("127.0.0.4")
+    )
+    FakeMdns(lamp).install(monkeypatch, mdns_manager)
+    async with mdns_manager.AsyncZeroconf() as zeroconf:
+        await ZeroConfRunner(core).add_wled_device(zeroconf, lamp.name)
+    core.devices.add_new_device.assert_awaited_once_with(
+        "wled", {"ip_address": "127.0.0.4"}
+    )
+    assert "its host name 'lamp .local.' is not" in caplog.text
+
+
 async def test_mdns_does_not_report_a_device_it_already_has(
     caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:

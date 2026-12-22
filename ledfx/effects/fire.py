@@ -3,6 +3,7 @@ from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat, CoercedInt
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
 
@@ -43,9 +44,9 @@ class Fire(AudioReactiveEffect, HSVEffect):
         self.accel = 0.02 + _lows_power * 0.1
         self.speed = self.config.speed + _lows_power * 0.01
 
-    def render_hsv(self):
-        delta_ms = self.passed * 1000
-        delta_scaled = delta_ms * self.speed
+    def _burn(self) -> None:
+        """One step of the fire, as long as a usual frame."""
+        delta_scaled = 1000 / USUAL_FRAME_RATE * self.speed
 
         pixels = self.spark_pixels
         np.multiply(pixels, self.cooling, out=pixels)
@@ -87,7 +88,12 @@ class Fire(AudioReactiveEffect, HSVEffect):
                 j_range = np.clip(np.arange(j_start, j_end), 0, pixel_limit - 1)
                 pixels[j_range] += np.clip(1 - sparks[i] * 0.4, 0, 1) * 0.5
 
+    def render_hsv(self):
+        for _ in range(self.whole_steps()):
+            self._burn()
+
         # Map to HSV
+        pixels = self.spark_pixels
         np.power(pixels, 2, out=self.h)
         np.clip(self.h, 0, 1, out=self.h)
         np.multiply(self.h, 0.1, out=self.h)
@@ -99,6 +105,7 @@ class Fire(AudioReactiveEffect, HSVEffect):
 
         np.multiply(pixels, 2, out=self.v)
 
+        # Heat has no upper limit; saturation and value end at 0 and 1.
         self.hsv_array[:, 0] = self.h
-        self.hsv_array[:, 1] = self.s
-        self.hsv_array[:, 2] = self.v
+        self.hsv_array[:, 1] = np.clip(self.s, 0, 1)
+        self.hsv_array[:, 2] = np.clip(self.v, 0, 1)

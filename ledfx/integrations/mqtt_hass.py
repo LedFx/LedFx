@@ -39,7 +39,7 @@ from ledfx.events import (
     VirtualRemovedEvent,
 )
 from ledfx.integrations import Integration
-from ledfx.integrations.mqtt import MqttClient
+from ledfx.integrations.mqtt import MqttClient, payload_text
 from ledfx.presets import ledfx_presets
 from ledfx.utilities.security_utils import host_for_people
 
@@ -320,11 +320,11 @@ class MQTT_HASS(Integration):
             "None" if selected is None else selected.name,
         )
 
-    def _chosen_scene_id(self, msg: mqtt.MQTTMessage, payload: object) -> str:
+    def _chosen_scene_id(self, choice: str, payload: object) -> str:
         """The id of the scene chosen in the selector: the one with that name,
         else the choice itself, which is an id when a script sends one. A
-        script may send either as a JSON string, in quotes."""
-        choice = msg.payload.decode("utf-8")
+        script may send either as a JSON string, in quotes: payload is then
+        what stands in them."""
         scene_id = self._ledfx.scenes.id_of_name(choice)
         if scene_id is None and isinstance(payload, str):
             choice = payload
@@ -714,7 +714,7 @@ class MQTT_HASS(Integration):
         except SafeMode:
             _LOGGER.debug("Not changing the %s: safe mode", what)
         except (Invalid, NotFound, Conflict) as err:
-            _LOGGER.warning("Could not change the %s: %s", what, err)
+            _LOGGER.warning("Could not change the %s: %.200s", what, err)
         except Exception:
             _LOGGER.exception("Failed to change the %s", what)
 
@@ -725,12 +725,13 @@ class MQTT_HASS(Integration):
         try:
             return PluginConfig.model_validate(values())
         except (ValueError, TypeError) as err:
-            _LOGGER.warning("Could not change the %s: %s", what, err)
+            _LOGGER.warning("Could not change the %s: %.200s", what, err)
             return None
 
     def _handle_message(self, client: mqtt.Client, msg: mqtt.MQTTMessage) -> None:
         """Loop only: a message from the current client, which replies go
-        through."""
+        through. Anybody can send one of any length, so a warning quotes no more
+        than 200 characters of it."""
         _LOGGER.debug(
             "MQTT message incoming: topic %s, payload %s",
             msg.topic,
@@ -743,10 +744,14 @@ class MQTT_HASS(Integration):
                 self._answer_after_a_wait(client)
             return
         segs = msg.topic.split("/")
+        text = payload_text(msg)
+        if text is None:
+            return
         try:
-            payload = json.loads(msg.payload)
-        except json.decoder.JSONDecodeError:
-            payload = msg.payload.decode("utf-8")
+            payload = json.loads(text)
+        except (ValueError, RecursionError):
+            # No JSON, or a number too long or lists too deep for Python.
+            payload = text
 
         # React to SET commands
         if segs[3] != "set":
@@ -757,7 +762,7 @@ class MQTT_HASS(Integration):
         if virtualid == "ledfxplay":
             if payload not in ("ON", "OFF"):
                 _LOGGER.warning(
-                    "The Play / Pause switch takes ON or OFF, not %s", payload
+                    "The Play / Pause switch takes ON or OFF, not %.200s", payload
                 )
                 return
             pause = payload == "OFF"
@@ -773,8 +778,8 @@ class MQTT_HASS(Integration):
             if key == "transition_time":
                 try:
                     val = float(payload)
-                except (TypeError, ValueError) as err:
-                    _LOGGER.warning("Could not change the transition: %s", err)
+                except (TypeError, ValueError, OverflowError) as err:
+                    _LOGGER.warning("Could not change the transition: %.200s", err)
                     return
             else:
                 val = payload
@@ -797,7 +802,7 @@ class MQTT_HASS(Integration):
         # React to Scene-Selector
         elif virtualid == "ledfxsceneselect":
             try:
-                self._ledfx.scenes.activate(self._chosen_scene_id(msg, payload))
+                self._ledfx.scenes.activate(self._chosen_scene_id(text, payload))
             except SafeMode:
                 _LOGGER.debug("Scene %s not activated: safe mode", payload)
 
@@ -845,7 +850,7 @@ class MQTT_HASS(Integration):
                 ):
                     # Skip only the selection: the state below still applies.
                     _LOGGER.warning(
-                        "Ignoring a malformed effect for virtual %s: %r",
+                        "Ignoring a malformed effect for virtual %s: %.200r",
                         virtualid,
                         selected_effect_or_preset,
                     )

@@ -14,6 +14,10 @@ from ledfx.effects.twod import Twod
 
 _LOGGER = logging.getLogger(__name__)
 
+# The smear is most of the work: a light that is slow because the machine is busy
+# must not ask for more and more of it.
+MOST_STEPS_PER_FRAME = 3
+
 
 class Soap2D(Twod, GradientEffect):
     NAME = "Soap"
@@ -311,7 +315,8 @@ class Soap2D(Twod, GradientEffect):
     def draw(self):
         self._ensure_buffers()
         H, W = self._h, self._w
-        if H == 0 or W == 0:
+        pixels = self._pixels_prev
+        if H == 0 or W == 0 or pixels is None:
             return
 
         # audio-modulated speed (free-run if intensity==0)
@@ -327,7 +332,9 @@ class Soap2D(Twod, GradientEffect):
 
         # noise + EMA smoothing
         new_field = self._gen_noise_field01(self._freq)
-        self._noise = self._noise * self.smooth + new_field * (1.0 - self.smooth)
+        steps = min(self.whole_steps(), MOST_STEPS_PER_FRAME)
+        smooth = self.smooth**steps
+        self._noise = self._noise * smooth + new_field * (1.0 - smooth)
 
         # palette wrap like WLED (~3x) to use more of the gradient
         pal_idx = np.mod((1.0 - self._noise) * 3.0, 1.0)
@@ -335,7 +342,7 @@ class Soap2D(Twod, GradientEffect):
 
         # seed persistent pixels once from palette so motion has history
         if self._need_seed:
-            self._pixels_prev[...] = palette_rgb
+            pixels[...] = palette_rgb
             self._need_seed = False
 
         # smear amplitude: base ~(len-8)/8 scaled by self.density 0..1 -> 1..8×
@@ -349,17 +356,14 @@ class Soap2D(Twod, GradientEffect):
 
         # smear rows then columns, using previous pixels as in-bounds taps,
         # and current palette as OOB taps (matches WLED soapPixels)
-        after_rows = self._smear_axis_signed_oob(
-            self._pixels_prev, palette_rgb, amt_rows, axis=1
-        )
-        out_frame = self._smear_axis_signed_oob(
-            after_rows, palette_rgb, amt_cols, axis=0
-        )
-
-        # store for next frame (persistence)
-        self._pixels_prev[...] = out_frame
+        for _ in range(steps):
+            after_rows = self._smear_axis_signed_oob(
+                pixels, palette_rgb, amt_rows, axis=1
+            )
+            # store for the next step (persistence)
+            pixels[...] = self._smear_axis_signed_oob(
+                after_rows, palette_rgb, amt_cols, axis=0
+            )
 
         # hand back an image
-        self.matrix = Image.fromarray(
-            np.clip(out_frame, 0, 255).astype(np.uint8), "RGB"
-        )
+        self.matrix = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8), "RGB")

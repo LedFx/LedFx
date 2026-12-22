@@ -67,18 +67,10 @@ class PitchSpectrumAudioEffect(AudioReactiveEffect, GradientEffect):
         else:
             note_color = RGB(0, 0, 0)
 
-        # Mix in the new color based on the filterbank information and fade out
+        # Mix in the new color based on the filterbank information, and fade out
         # the old colors
-        new_colors = np.multiply(
-            self.pixels, (1 - self.filtered_melbank[:, np.newaxis])
-        ) + np.multiply(note_color, self.filtered_melbank[:, np.newaxis])
-
-        # Apply fade_rate
-        fade_rate = self.config.fade_rate
-        black = np.zeros((self.pixel_count, 3))
-        new_colors = np.multiply(new_colors, (1 - fade_rate)) + np.multiply(
-            black, fade_rate
-        )
-        # Assign new_colors back to self.pixels
-        self.pixels = new_colors
+        amount = self.filtered_melbank[:, np.newaxis]
+        for _ in range(self.whole_steps()):
+            mixed = self.pixels * (1 - amount) + np.multiply(note_color, amount)
+            self.pixels = mixed * (1 - self.config.fade_rate)
         self.roll_gradient()

@@ -101,7 +101,7 @@ class RainAudioEffect(AudioReactiveEffect):
         ].T
         self.pixels += self.pulse_pixels
         # Decay the pulse pixels
-        self.pulse_pixels = (self.pulse_pixels * 9) // 10
+        self.pulse_pixels = self.pulse_pixels * self.still_there(0.9)
 
     def strip_pulse(self, color):
         """

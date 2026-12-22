@@ -31,8 +31,8 @@ class Marching(AudioReactiveEffect, HSVEffect):
     def render_hsv(self):
         # "Global expression"
 
-        t1 = self.time(self.config.speed * 20)
-        t2 = self.time(self.config.speed)
+        t1 = self.sawtooth("t1", self.config.speed * 20)
+        t2 = self.sawtooth("t2", self.config.speed)
         # t1 += self.config.reactivity * self._lows_power
         t2 += self.config.reactivity * self._lows_power * 20
 

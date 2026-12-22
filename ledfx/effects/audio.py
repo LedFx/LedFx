@@ -5,6 +5,7 @@ import os
 import queue
 import threading
 import time
+import timeit
 from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -43,6 +44,7 @@ import ledfx.api.websocket
 from ledfx.api.websocket import WEB_AUDIO_CLIENTS, WebAudioStream
 from ledfx.audio_inputs import (
     AudioInput,
+    find_again,
     find_input,
     find_same_card,
     list_inputs,
@@ -56,6 +58,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.models import AudioConfig, MelbanksConfig, replace_model
 from ledfx.effects import Effect
 from ledfx.effects.demand import Demand
+from ledfx.effects.lows_clock import LowsClock
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE, Melbanks
 from ledfx.events import (
@@ -463,9 +466,8 @@ class AudioInputSource:
         across core.py and audio.py.
 
         Returns whether the stream may open again: not when the device to
-        recover is unknown, or is a Sendspin server no longer listed. Run
-        it in turn with the other stream changes
-        (handle_device_list_change_in_turn).
+        recover is a network server no longer listed. Run it in turn with
+        the other stream changes (handle_device_list_change_in_turn).
         """
         chosen_before = self._find_chosen(self._config.audio_device_name)
         # Stop any active stream and refresh the device list
@@ -479,10 +481,11 @@ class AudioInputSource:
         preferred_name = self._config.audio_device_name or last_device_name
 
         if not preferred_name:
-            _LOGGER.warning(
-                "Cannot recover audio stream: previous device name not tracked"
-            )
-            return False
+            # None was chosen, and none has been open: LedFx had no input until
+            # now, say. An open takes the default one: an index without a name
+            # may belong to another input by now.
+            self._update_device_config(None)
+            return True
 
         _LOGGER.info(
             "Attempting to recover audio device '%s' (was at index %s)",
@@ -1352,23 +1355,30 @@ class AudioInputSource:
                 elif AudioInputSource._stream is stream:
                     AudioInputSource._stream = None
             if not wanted:
-                stream.stop()
                 stream.close()
                 return
             self._problem = None
 
-        def try_open_device(dev_idx, reinit=False):
-            """
-            Attempt to open an audio device, optionally reinitializing
-            PortAudio first (clears poisoned state from WDM-KS devices).
-            Returns True on success, False on failure.
-            """
+        def restart_and_list_again() -> bool:
+            """Restart PortAudio (clears poisoned state from WDM-KS devices)
+            and read the devices again: the indexes from before may belong to
+            other devices now. Returns whether PortAudio runs."""
+            nonlocal portaudio, input_devices, hostapis
             if self._ledfx.stopping:
                 return False
-            if reinit:
-                self.deactivate()
-                if not self.restart_portaudio(self._ledfx):
-                    return False
+            self.deactivate()
+            if not self.restart_portaudio(self._ledfx):
+                return False
+            portaudio = AudioInputSource._portaudio_devices
+            input_devices = self.query_devices(portaudio)
+            hostapis = self.query_hostapis(portaudio)
+            return True
+
+        def try_open_device(dev_idx: int | None) -> bool:
+            """Open an audio device, if there is one. Returns whether it
+            opened."""
+            if dev_idx is None or self._ledfx.stopping:
+                return False
             try:
                 open_audio_stream(dev_idx)
                 if not self._ledfx.stopping:
@@ -1393,21 +1403,29 @@ class AudioInputSource:
             return
 
         _LOGGER.info("Reinitializing PortAudio and retrying device [%s]...", device_idx)
-        if try_open_device(device_idx, reinit=True):
-            _LOGGER.info(
-                "Audio device [%s] opened successfully after PortAudio reinit.",
-                device_idx,
-            )
-            self._persist_active_device_config()
-            return
+        listed = list_inputs(self.input_devices(portaudio))
+        tried = next((i for i in listed if i.index == device_idx), None)
+        if tried is not None and restart_and_list_again():
+            found = find_again(list_inputs(self.input_devices(portaudio)), tried)
+            if found is not None and try_open_device(found.index):
+                same_card = find_same_card([found], tried)
+                if same_card and self._config.audio_device_id == tried.id:
+                    # Its id counts the equal cards, which may have changed.
+                    self._set_config(audio_device_id=same_card.id)
+                    self._persist_config()
+                _LOGGER.info(
+                    "Audio device [%s] opened successfully after PortAudio reinit.",
+                    found.index,
+                )
+                self._persist_active_device_config()
+                return
 
-        fallback_device = self.default_device_index()
-        _LOGGER.info("Falling back to default device [%s]...", fallback_device)
-        if fallback_device is not None and try_open_device(
-            fallback_device, reinit=True
-        ):
-            self._persist_active_device_config()
-            return
+        if restart_and_list_again():
+            fallback_device = self.default_device_index()
+            _LOGGER.info("Falling back to default device [%s]...", fallback_device)
+            if try_open_device(fallback_device):
+                self._persist_active_device_config()
+                return
 
         if self._ledfx.stopping:
             return
@@ -1421,9 +1439,11 @@ class AudioInputSource:
     def deactivate() -> None:
         """Close the stream, if one is open. A driver that fails to is logged:
         its device may be gone."""
-        # Stop the stream outside the lock to avoid deadlock with audio callback
-        # The audio callback thread may be waiting to complete, and if it needs
-        # any locks, holding the lock while calling stop() creates a circular wait
+        # Outside the lock, to avoid deadlock with the audio callback: its
+        # thread may be waiting to complete, and if it needs any locks, holding
+        # the lock while closing the stream creates a circular wait.
+        # Every kind of stream stops as it closes. No stop() first: PortAudio's
+        # waits for the blocks under way, for ever if PipeWire has restarted.
         stream_to_close = None
         with AudioInputSource._class_lock:
             if AudioInputSource._stream:
@@ -1431,13 +1451,8 @@ class AudioInputSource:
                 AudioInputSource._stream = None
             AudioInputSource._audio_stream_active = False
 
-        # Stop/close outside the lock
         if stream_to_close is None:
             return
-        try:
-            stream_to_close.stop()
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("The audio stream did not stop: %s", err)
         try:
             stream_to_close.close()
         except Exception as err:  # noqa: BLE001
@@ -1960,6 +1975,23 @@ class AudioInputSource:
 AUBIO_DEFAULT_TEMPO_PRIOR_BPM = 120.0
 TEMPO_RANGE_BPM: dict[str, float] = {"slow": 90.0, "house": 128.0, "fast": 170.0}
 
+# Song sections, as aubio.sections reports them (SongSection.section).
+SECTION_OTHER, SECTION_BUILDUP, SECTION_DROP, SECTION_BREAKDOWN = 0, 1, 2, 3
+# aubio.sections' model is trained on 1024-point windows: built with LedFx's
+# fft_size (4096) instead, it misses breakdowns and drops it finds at 1024.
+# Its window stays 1024 whatever fft_size is; hop and rate are the analysis's.
+SECTIONS_WIN = 1024
+
+
+@dataclass(frozen=True)
+class SongSection:
+    """One audio block's reading of aubio-ledfx's section tracker."""
+
+    section: int  # SECTION_OTHER, SECTION_BUILDUP, SECTION_DROP or SECTION_BREAKDOWN
+    intensity: float  # 0 (breakdown) to 1 (drop)
+    riser: float  # 0 to 1: rises over the beats before an expected drop
+    drop_start: bool  # a drop starts on this block
+
 
 class _NoteFinder(Protocol):
     """The part of aubio.notefinder (aubio-ledfx with a note finder) LedFx reads."""
@@ -2221,6 +2253,7 @@ class AudioAnalysisSource(AudioInputSource):
             self._volume_beat_tick,
             self.freq_power,
             self._held_notes_tick,
+            self._sections_tick,
             self._drums_frame,
         )
 
@@ -2294,6 +2327,10 @@ class AudioAnalysisSource(AudioInputSource):
         # (for this analysis's FFT size), and only fed while read.
         self._held_notes_demand = Demand()
         self._note_finder: _NoteFinder | None = None
+        # aubio's song-section tracker: built on the first read of sections()
+        # (with this analysis's window and hop), and only fed while read.
+        self._sections_demand = Demand()
+        self._sections: aubio.sections | None = None
 
         # freq power
         self.freq_power_raw = np.zeros(len(self.freq_max_mels))
@@ -2406,6 +2443,11 @@ class AudioAnalysisSource(AudioInputSource):
         self.volume_beat_now.cache_clear()
         self._volume_beat_compute.cache_clear()
         self.bar_oscillator.cache_clear()
+        self.block_time.cache_clear()
+        self.sections.cache_clear()
+        self._sections_compute.cache_clear()
+        self.lows_clock.cache_clear()
+        self.slow_lows_clock.cache_clear()
         self.held_notes.cache_clear()
         self._held_notes_compute.cache_clear()
 
@@ -2444,6 +2486,57 @@ class AudioAnalysisSource(AudioInputSource):
             self._note_finder = make(self._config.fft_size, MIC_RATE)
         self._held_notes_demand.read()
         return self._held_notes_compute()
+
+    def _sections_tick(self) -> None:
+        """Keep aubio's section tracker fed while something reads sections()."""
+        if self._sections_demand.next_block():
+            self._sections_compute()
+
+    @cache  # noqa: B019
+    def _sections_compute(self) -> "SongSection | None":
+        finder = self._sections
+        if finder is None:
+            return None
+        self.bpm_beat_now()  # the tracker has run on this block: sections reads its beats
+        try:
+            finder(self.audio_sample(raw=True), self._tempo)
+        except (ValueError, TypeError) as e:
+            _LOGGER.warning("%s", e)
+            return None
+        drop_start = getattr(
+            finder, "get_drop_start", None
+        )  # not in every aubio-ledfx build
+        return SongSection(
+            section=int(finder.get_section()),
+            intensity=float(finder.get_intensity()),
+            riser=float(finder.get_riser()),
+            drop_start=bool(drop_start()) if drop_start is not None else False,
+        )
+
+    @cache  # noqa: B019
+    def block_time(self) -> float:
+        """When this block of audio came, on the clock Effect.now reads
+        (timeit.default_timer), as the lows clock hears it: an effect that times
+        what it hears by this and draws by Effect.now has one timeline."""
+        return timeit.default_timer()
+
+    @cache  # noqa: B019
+    def sections(self) -> "SongSection | None":
+        """Where the song is, from aubio-ledfx's section tracker (aubio.sections):
+        the section, its intensity, the riser before an expected drop, and
+        whether a drop starts on this block. None when the installed
+        aubio-ledfx has no section tracker, or when a block is longer than the
+        tracker's window, which it does not take (an audio sample_rate under
+        30). The tracker reads the beat tracker's beats; it is built on the
+        first read and only fed while something reads it."""
+        if self._sections is None:
+            make = getattr(aubio, "sections", None)
+            hop = MIC_RATE // self._config.sample_rate
+            if make is None or hop > SECTIONS_WIN:
+                return None
+            self._sections = make(SECTIONS_WIN, hop, MIC_RATE)
+        self._sections_demand.read()
+        return self._sections_compute()
 
     def _pitch_tick(self):
         """Keep aubio's pitch detector fed while something reads pitch()."""
@@ -2721,6 +2814,33 @@ class AudioAnalysisSource(AudioInputSource):
         return (
             self.get_freq_power(0, filtered) + self.get_freq_power(1, filtered)
         ) * 0.5
+
+    @cached_property
+    def _lows_clock(self) -> LowsClock:
+        return LowsClock()
+
+    @cached_property
+    def _slow_lows_clock(self) -> LowsClock:
+        return LowsClock()
+
+    @cached_property
+    def _slow_lows_filter(self) -> ExpFilter:
+        return ExpFilter(0.0, alpha_decay=0.1, alpha_rise=0.1)
+
+    @cache  # noqa: B019
+    def lows_clock(self) -> LowsClock:
+        """A clock that runs as fast as lows_power() is high. All effects share it.
+        Get it in each block: it stands still while nobody does."""
+        self._lows_clock.hear(self.lows_power(), timeit.default_timer())
+        return self._lows_clock
+
+    @cache  # noqa: B019
+    def slow_lows_clock(self) -> LowsClock:
+        """lows_clock for bass that rises and falls over about 10 blocks, so that
+        a single beat gives no jerk."""
+        lows = self._slow_lows_filter.update(self.lows_power(filtered=False))
+        self._slow_lows_clock.hear(lows, timeit.default_timer())
+        return self._slow_lows_clock
 
     def mids_power(self, filtered=True):
         """
@@ -3021,6 +3141,9 @@ class AudioReactiveEffect(Effect):
 
         size, int      : interpolate the melbank to the target size. value of 0 is no interpolation
         filtered, bool : melbank with smoothed attack and decay
+
+        The array is the effect's own: it may write to it, and keep it to
+        compare with the next block.
         """
         audio = self.audio
         if audio is not None:
@@ -3038,8 +3161,9 @@ class AudioReactiveEffect(Effect):
 
         if size and (self._input_mel_length != size):
             return np.interp(*self._melbank_interp_linspaces(size), melbank)
-        else:
-            return melbank
+        # Not the slice: it is the buffer that every effect reads and the next
+        # block of audio overwrites.
+        return melbank.copy()
 
     def melbank_thirds(self, **kwargs):
         """

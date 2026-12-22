@@ -128,6 +128,65 @@ def test_the_play_switch_ignores_what_it_does_not_know(
     assert "Play / Pause" in warning.getMessage()
 
 
+@pytest.mark.parametrize(
+    "topic",
+    [
+        "ha/switch/ledfxplay/set",
+        "ha/select/ledfxsceneselect/set",
+        "ha/light/strip/set",
+    ],
+)
+def test_a_payload_that_is_no_text_changes_nothing(
+    topic: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    integration, client = _playing_integration()
+    integration._handle_message(client, mqtt_message(topic, b"\xff\xfe"))
+    ledfx = integration._ledfx
+    assert ledfx.virtuals.method_calls == []
+    ledfx.scenes.activate.assert_not_called()
+    client.publish.assert_not_called()
+    (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert topic in warning.getMessage()
+
+
+@pytest.mark.parametrize(
+    ("payload", "text"),
+    [
+        (b"\xef\xbb\xbfParty", "Party"),
+        (b'\xef\xbb\xbf{"state":"on"}', '{"state":"on"}'),
+        (b"\x00a\x00b\x00", "\x00a\x00b\x00"),
+    ],
+)
+def test_text_with_a_mark_or_zeros_in_it_is_text(
+    payload: bytes, text: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Some programs begin UTF-8 with a byte order mark. Bytes with zeros, given to
+    json.loads, look like UTF-16 to it."""
+    integration, _client = _playing_integration()
+    scenes = integration._ledfx.scenes
+    scenes.id_of_name.return_value = "scn-1"
+    integration._handle_message(
+        MagicMock(), mqtt_message("ha/select/ledfxsceneselect/set", payload)
+    )
+    scenes.id_of_name.assert_called_once_with(text)
+    scenes.activate.assert_called_once_with("scn-1")
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+@pytest.mark.parametrize(
+    "payload", [b"1" * 5000, b"[" * 200_000], ids=["digits", "nested lists"]
+)
+def test_json_that_python_refuses_is_text(payload: bytes) -> None:
+    """A number with too many digits, and lists nested too deep."""
+    integration, client = _playing_integration()
+    scenes = integration._ledfx.scenes
+    scenes.id_of_name.return_value = None
+    integration._handle_message(
+        client, mqtt_message("ha/select/ledfxsceneselect/set", payload)
+    )
+    scenes.activate.assert_called_once_with(payload.decode())
+
+
 def test_the_global_pause_listener_reports_the_pause() -> None:
     integration, client = _playing_integration()
     integration._ledfx.scenes.names.return_value = list[str]()  # published as JSON

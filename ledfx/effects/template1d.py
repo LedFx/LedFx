@@ -43,7 +43,8 @@ class Template1d(AudioReactiveEffect):
     # various examples are shown below to allow you to add new settings to your effect which will be on top of anything in the base class
     # try not to make it complicated. Hide advanced settings with the ADVANCED_KEYS
     # Try to make any setting and effect behavior independent of FPS or pixel count
-    # Measure time passed per frame from the self.now and self.passed vars
+    # self.passed is the time since the last frame, in seconds. For something that
+    # is easier to tune per frame, see steps_passed and still_there in Effect
     # THOU SHALT use snake case for field names
     class Config(AudioReactiveEffect.Config):
         float_range: CoercedFloat = Field(

@@ -180,3 +180,27 @@ def test_a_range_that_changes_while_the_bands_are_cleared_counts(
         play_a_block(source)
 
     assert len(clears) == 2
+
+
+@pytest.mark.parametrize("filtered", [False, True])
+@pytest.mark.parametrize("stretched_to", [0, 24], ids=["no size", "as many as bands"])
+def test_the_melbank_an_effect_gets_is_its_own(
+    core: MagicMock, filtered: bool, stretched_to: int
+) -> None:
+    """A size that needs no stretching gave the source's own buffer: what one
+    effect wrote to it, all effects read, and the next block wrote over what an
+    effect had kept to compare with."""
+    source = playing_source(core)
+    effect = listening_effect(core, source)
+    play_a_block(source)
+    assert effect._input_mel_length == 24
+    banks = source.melbanks.melbanks_filtered if filtered else source.melbanks.melbanks
+    shared = banks[effect._selected_melbank]
+    heard = shared.copy()
+
+    got = effect.melbank(filtered=filtered, size=stretched_to)
+    got[:] = -1.0
+    np.testing.assert_array_equal(shared, heard)
+
+    shared[:] = 7.0  # as the next block does
+    assert (got == -1.0).all()

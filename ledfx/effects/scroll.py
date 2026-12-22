@@ -65,13 +65,17 @@ class ScrollAudioEffect(AudioReactiveEffect):
             self.intensities[2] = 0
 
     def render(self):
+        pixels = self.pixels
+        if pixels is None:
+            return
         # Roll the effect and apply the decay
         speed = self.config.speed
-        self.pixels[speed:, :] = self.pixels[:-speed, :]
-        self.pixels *= self.config.decay
+        for _ in range(self.whole_steps()):
+            pixels[speed:, :] = pixels[:-speed, :]
+            pixels *= self.config.decay
 
-        self.pixels[:speed] = (
-            self.lows_color * self.intensities[0]
-            + self.mids_color * self.intensities[1]
-            + self.high_color * self.intensities[2]
-        )
+            pixels[:speed] = (
+                self.lows_color * self.intensities[0]
+                + self.mids_color * self.intensities[1]
+                + self.high_color * self.intensities[2]
+            )
