@@ -1,7 +1,8 @@
+import type { Page } from '@playwright/test';
 import { faults } from './fixtures/faults';
 import { DESK, expect, ROOM, test, read } from './fixtures/ledfx';
 import { wider } from './fixtures/pages';
-import { answerSearches } from './fixtures/searches';
+import { answerFound, answerSearches, foundEntry } from './fixtures/searches';
 
 test('add a device, see its light, rename it, remove it', async ({ page, request }) => {
 	await page.goto('/#/devices');
@@ -96,102 +97,201 @@ test('a refusal goes when its setting is no longer needed', async ({ page }) => 
 	await expect(reason).toBeHidden();
 });
 
-test.describe('the search for devices', () => {
-	const shelf = {
+test.describe('what LedFx finds by itself', () => {
+	const shelf = foundEntry({
+		key: 'wled-1',
 		type: 'wled',
 		name: 'Shelf WLED',
 		address: '192.0.2.10',
-		config: { name: 'Shelf WLED', ip_address: '192.0.2.10' },
-		device_id: null as string | null
-	};
-	const bulb = {
+		add: { name: 'Shelf WLED', ip_address: '192.0.2.10' }
+	});
+	const bulb = foundEntry({
+		key: 'lifx-1',
 		type: 'lifx',
 		name: 'Bulb',
 		address: '192.0.2.11',
-		config: { name: 'Bulb', ip_address: '192.0.2.11' },
-		device_id: null
-	};
-	const pad = {
+		add: { name: 'Bulb', ip_address: '192.0.2.11' }
+	});
+	const pad = foundEntry({
+		key: 'launchpad-1',
 		type: 'launchpad',
 		name: 'Launchpad X',
-		config: { name: 'Launchpad X', pixel_count: 81, rows: 9 },
-		device_id: null
-	};
-
-	test('shows every kind as it comes, and links what LedFx has', async ({ page, request }) => {
-		const [device] = await read(request, '/api/v2/devices');
-		let done = false;
-		const asked = await answerSearches(page, {
-			wled: { result: [{ ...shelf, device_id: device.id }] },
-			lifx: { result: [bulb], done: () => done },
-			launchpad: { result: [pad] }
-		});
-		const sent: unknown[] = [];
-		await page.route('**/api/v2/devices', async (route) => {
-			if (route.request().method() !== 'POST') return route.fallback();
-			sent.push(route.request().postDataJSON());
-			await route.fulfill({ status: 201, json: { ...device, own_virtual_id: null } });
-		});
-		await page.goto('/#/add-device');
-		expect(asked).toEqual({}); // nothing searches by itself
-		await page.getByRole('button', { name: 'Search' }).click();
-
-		const found = page.getByRole('list', { name: 'Found' }).getByRole('listitem');
-		// LIFX still searches, and what the others found is there.
-		await expect(page.getByRole('button', { name: 'Searching…' })).toBeDisabled();
-		await expect(found.filter({ hasText: 'Launchpad X' })).toBeVisible();
-		await expect(found.filter({ hasText: 'Shelf WLED' })).toContainText('WLED');
-		done = true;
-		await expect(page.getByRole('button', { name: 'Search again' })).toBeEnabled();
-		await expect(found).toHaveCount(3);
-		await expect(found.filter({ hasText: 'Bulb' })).toContainText('LIFX');
-		await expect(page.getByRole('link', { name: 'Added. Open Shelf WLED' })).toHaveAttribute(
-			'href',
-			`#/devices/${device.id}`
-		);
-		expect(Object.keys(asked).sort()).toEqual(['launchpad', 'lifx', 'wled']);
-
-		await found
-			.filter({ hasText: 'Launchpad X' })
-			.getByRole('switch', { name: 'Also make a light for each group of pads' })
-			.click();
-		await page.getByRole('button', { name: 'Add Launchpad X' }).click();
-		await expect(page.getByRole('link', { name: 'Added. Open Launchpad X' })).toBeVisible();
-		await page.getByRole('button', { name: 'Add Bulb' }).click();
-		await expect(page.getByRole('link', { name: 'Added. Open Bulb' })).toBeVisible();
-		expect(sent).toEqual([
-			{ type: 'launchpad', config: { ...pad.config, create_segments: true } },
-			{ type: 'lifx', config: bulb.config }
-		]);
+		add: { name: 'Launchpad X', pixel_count: 81, rows: 9 }
+	});
+	const bridge = foundEntry({
+		key: 'hue-1',
+		type: 'hue',
+		kind: 'hub',
+		name: 'Hue Bridge',
+		address: '192.0.2.12',
+		next_step: 'pair',
+		add: { address: '192.0.2.12', port: 443 }
+	});
+	const server = foundEntry({
+		key: 'openrgb-1',
+		type: 'openrgb',
+		kind: 'hub',
+		name: 'OpenRGB',
+		address: '127.0.0.1',
+		next_step: 'choose',
+		add: { address: '127.0.0.1', port: 6742 },
+		device_count: 3
 	});
 
-	test('a kind whose search fails is named, and hides nothing', async ({ page }) => {
-		await answerSearches(page, {
-			wled: { result: [shelf] },
+	/** Takes what is added. A name in refused is refused. */
+	async function takeDevices(page: Page, device: { id: string }, refused?: string) {
+		const sent: { type: string; config: { name: string } }[] = [];
+		await page.route('**/api/v2/devices', async (route) => {
+			if (route.request().method() !== 'POST') return route.fallback();
+			const body = route.request().postDataJSON();
+			if (body.config.name === refused) {
+				const problem = { status: 503, title: 'Unavailable', detail: 'It didn’t answer.' };
+				return route.fulfill({ status: 503, json: problem });
+			}
+			sent.push(body);
+			await route.fulfill({ status: 201, json: { ...device, own_virtual_id: DESK } });
+		});
+		return sent;
+	}
+	const list = (page: Page) => page.getByRole('list', { name: 'Found', exact: true });
+
+	test('is offered on the devices page, and leads to its light once added', async ({
+		page,
+		request
+	}) => {
+		const [device] = await read(request, '/api/v2/devices');
+		const change = await answerFound(page, {});
+		const sent = await takeDevices(page, device);
+		await page.goto('/#/devices');
+		await expect(page.getByRole('link', { name: 'Desk', exact: true }).first()).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Found on your network' })).toBeHidden();
+
+		change({ items: [bulb, pad] }); // while the page is open
+		await expect(list(page).getByRole('listitem')).toHaveText([/Bulb.*LIFX/, /Launchpad X/]);
+		await page.getByRole('switch', { name: 'Also make a light for each group of pads' }).click();
+		await page.getByRole('button', { name: 'Add Launchpad X' }).click();
+		change({ items: [bulb] }); // LedFx has it now
+		await expect(page.getByRole('link', { name: 'Added. Open Launchpad X' })).toHaveAttribute(
+			'href',
+			`#/lights/${DESK}`
+		);
+		expect(sent).toEqual([{ type: 'launchpad', config: { ...pad.add, create_segments: true } }]);
+	});
+
+	test('all can be added at once, and one that is refused says why', async ({ page, request }) => {
+		const [device] = await read(request, '/api/v2/devices');
+		await answerFound(page, { items: [bulb, pad, shelf, bridge] });
+		const sent = await takeDevices(page, device, 'Launchpad X');
+		await page.goto('/#/add-device');
+		await page.getByRole('button', { name: 'Add 3 devices' }).click();
+		await expect(page.getByRole('link', { name: /^Added/ })).toHaveCount(2);
+		const refused = list(page).getByRole('listitem').filter({ hasText: 'Launchpad X' });
+		await expect(refused.getByRole('alert')).toContainText('It didn’t answer.');
+		expect(sent.map(({ config }) => config.name)).toEqual(['Bulb', 'Shelf WLED']);
+		await expect(page.getByRole('button', { name: /^Add \d/ })).toBeHidden();
+	});
+
+	test('what is ignored is offered no more, until somebody wants it back', async ({ page }) => {
+		await answerFound(page, { items: [bulb, shelf] });
+		await page.goto('/#/add-device');
+		await page.getByRole('button', { name: 'Ignore Bulb' }).click();
+		await expect(list(page).getByRole('listitem')).toHaveCount(1);
+		await page.getByRole('button', { name: 'Undo' }).click();
+		await expect(list(page).getByRole('listitem')).toHaveCount(2);
+
+		await page.getByRole('button', { name: 'Ignore Shelf WLED' }).click();
+		await page.getByRole('button', { name: 'Show 1 ignored' }).click();
+		await page.getByRole('button', { name: 'Offer again Shelf WLED' }).click();
+		await expect(list(page).getByRole('listitem')).toHaveCount(2);
+		await expect(page.getByText('ignored', { exact: false })).toBeHidden();
+	});
+
+	test('a light at a new address is moved there', async ({ page, request }) => {
+		const [device] = await read(request, '/api/v2/devices');
+		const moved = { ...shelf, next_step: 'change_address' as const, add: null };
+		const change = await answerFound(page, { items: [{ ...moved, device_id: device.id }] });
+		const sent: unknown[] = [];
+		await page.route(`**/api/v2/devices/${device.id}`, async (route) => {
+			sent.push(route.request().postDataJSON());
+			change({ items: [] });
+			await route.fulfill({ json: device });
+		});
+		await page.goto('/#/devices');
+		const row = list(page).getByRole('listitem');
+		await expect(row).toContainText(device.name); // as LedFx calls it
+		await expect(row).toContainText('Has a new address: 192.0.2.10');
+		await row.getByRole('button', { name: 'Use this address' }).click();
+		await expect(row).toBeHidden();
+		expect(sent).toEqual([{ config: { ip_address: '192.0.2.10' } }]);
+		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+	});
+
+	test('a bridge and a server lead to what they need', async ({ page }) => {
+		await answerFound(page, { items: [bridge, server] });
+		await page.goto('/#/add-device');
+		await expect(list(page)).toContainText('127.0.0.1 · 3 devices');
+		await page.getByRole('link', { name: 'Choose OpenRGB' }).click();
+		await expect(page.getByRole('region', { name: 'Find what OpenRGB sees' })).toBeVisible();
+		await page.goBack();
+		await page.getByRole('link', { name: 'Set up Hue Bridge' }).click();
+		await expect(page.getByRole('textbox', { name: 'IP address' })).toHaveValue('192.0.2.12');
+	});
+
+	test('a search tells what failed, and what to look at', async ({ page }) => {
+		const reason = 'LedFx is on no network.';
+		await answerFound(page, { reason });
+		let done = false;
+		const asked = await answerSearches(page, {
+			wled: { done: () => done },
 			lifx: { problem: 'The port is in use.' }
 		});
 		await page.goto('/#/add-device');
-		await page.getByRole('button', { name: 'Search' }).click();
+		await expect(page.getByText(reason)).toBeVisible();
+		await expect(page.getByText('Nothing new was found.')).toBeVisible();
+		await expect(page.getByText('OpenRGB: Start the SDK server')).toBeVisible();
+		expect(asked).toEqual({}); // the page starts no search
+		await page.getByRole('button', { name: 'Search now' }).click();
+		await expect(page.getByRole('button', { name: 'Searching…' })).toBeDisabled();
 		await expect(page.getByRole('status').getByText('LIFX: The port is in use.')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Add Shelf WLED' })).toBeVisible();
+		done = true;
+		await expect(page.getByRole('button', { name: 'Search now' })).toBeEnabled();
+		expect(Object.keys(asked).sort()).toEqual(['launchpad', 'lifx', 'wled']);
 	});
 
-	test('a search that finds nothing says so', async ({ page }) => {
-		await answerSearches(page, {});
-		await page.goto('/#/add-device');
-		await page.getByRole('button', { name: 'Search' }).click();
-		await expect(page.getByText('Nothing was found.')).toBeVisible();
+	test('says when LedFx doesn’t look by itself', async ({ page }) => {
+		await page.goto('/#/add-device'); // the LedFx of the tests runs offline
+		await expect(page.getByText(/only looks for .* when you search/)).toBeVisible();
+		await answerFound(page, { state: 'off' });
+		await page.reload();
+		await expect(page.getByText('“Look for devices” is switched off')).toBeVisible();
+		await page.goto('/#/settings');
+		await expect(page.getByRole('switch', { name: 'Look for devices' })).toBeVisible();
 	});
 
-	test('a search that somebody else stopped says so', async ({ page }) => {
-		await answerSearches(page, { wled: { stopped: true }, lifx: { stopped: true } });
-		await page.goto('/#/add-device');
-		await page.getByRole('button', { name: 'Search' }).click();
-		await expect(page.getByRole('status').getByText('LIFX: The search was stopped.')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Search again' })).toBeEnabled();
-		await expect(page.getByText('Nothing was found.')).toBeHidden();
-	});
+	test.describe('on a phone', () => {
+		test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
+		for (const colorScheme of ['dark', 'light'] as const) {
+			test(`fits and can be read, ${colorScheme}`, async ({ page }) => {
+				await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+				const long = { ...shelf, name: 'A WLED with a very long name '.repeat(3) };
+				const gone = { ...bulb, ignored: true, address: null, add: null };
+				await answerFound(page, { items: [long, pad, bridge, server, gone] });
+				await page.goto('/#/add-device');
+				await page.getByRole('button', { name: 'Show 1 ignored' }).click();
+				await expect(page.getByRole('button', { name: 'Add Launchpad X' })).toBeVisible();
+				expect(await wider(page)).toBeLessThanOrEqual(0);
+				expect(await faults(page)).toEqual([]);
+				await page.goto('/#/add-device/openrgb');
+				await expect(page.getByRole('region', { name: 'Find what OpenRGB sees' })).toBeVisible();
+				expect(await wider(page)).toBeLessThanOrEqual(0);
+				expect(await faults(page)).toEqual([]);
+			});
+		}
+	});
+});
+
+test.describe('the search of one type', () => {
 	test('OpenRGB is asked at the address that is typed', async ({ page }) => {
 		const fan = {
 			type: 'openrgb',
@@ -264,30 +364,6 @@ test.describe('the search for devices', () => {
 			.poll(() => sent)
 			.toEqual([{ type: 'nanoleaf', config: { name: 'Wall', spread: true } }]);
 		expect(asked).toEqual({ nanoleaf: [{ hub: 'attic' }] });
-	});
-
-	test.describe('on a phone', () => {
-		test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-
-		for (const colorScheme of ['dark', 'light'] as const) {
-			test(`fits and can be read, ${colorScheme}`, async ({ page }) => {
-				await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-				await answerSearches(page, {
-					wled: { result: [{ ...shelf, name: 'A WLED with a very long name '.repeat(3) }] },
-					lifx: { problem: 'The port is in use.' },
-					launchpad: { result: [pad] }
-				});
-				await page.goto('/#/add-device');
-				await page.getByRole('button', { name: 'Search' }).click();
-				await expect(page.getByRole('button', { name: 'Add Launchpad X' })).toBeVisible();
-				expect(await wider(page)).toBeLessThanOrEqual(0);
-				expect(await faults(page)).toEqual([]);
-				await page.goto('/#/add-device/openrgb');
-				await expect(page.getByRole('region', { name: 'Find what OpenRGB sees' })).toBeVisible();
-				expect(await wider(page)).toBeLessThanOrEqual(0);
-				expect(await faults(page)).toEqual([]);
-			});
-		}
 	});
 });
 

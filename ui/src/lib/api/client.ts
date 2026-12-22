@@ -95,6 +95,7 @@ import {
 	showPattern,
 	updateDevice
 } from './v2/devices';
+import { getOnNetwork, ignoreOffer } from './v2/found';
 import { getDeviceRemoval, getLightRemoval, getSceneRemoval } from './v2/removal';
 import {
 	dismissUpdateReport,
@@ -173,6 +174,8 @@ export const api = {
 	showPattern,
 	endPattern,
 	findDevices,
+	onNetwork: getOnNetwork,
+	ignoreOffer,
 	presets: getPresets,
 	applyPreset,
 	savePreset,

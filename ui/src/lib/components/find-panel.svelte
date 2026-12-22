@@ -16,11 +16,21 @@
 		found: Found[] | undefined;
 		/** Parts of the search that failed, one line each. */
 		failures?: string[];
+		/** What else to look at when nothing answered, one line each. */
+		hints?: string[];
+		/** What may keep it from finding anything. */
+		note?: string | null;
+		/** One runs that nobody here started. */
+		isSearching?: boolean;
+		/** The search is a second way: what is found matters more than its button. */
+		isAside?: boolean;
 		keyOf: (found: Found) => string;
 		search: () => Promise<void>;
 		row: Snippet<[Found]>;
 		/** What to search with, such as an address. Enter in it searches. */
 		children?: Snippet;
+		/** Below what was found. */
+		footer?: Snippet;
 	}
 	let {
 		title,
@@ -28,12 +38,18 @@
 		nothing,
 		found,
 		failures = [],
+		hints = [],
+		note,
+		isSearching = false,
+		isAside = false,
 		keyOf,
 		search,
 		row,
-		children
+		children,
+		footer
 	}: Props = $props();
 	const request = new Submission();
+	const searches = $derived(request.busy || isSearching);
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
@@ -50,13 +66,15 @@
 				<p class="text-sm text-muted-foreground">{about}</p>
 			</div>
 			{#if children}<div class="basis-full">{@render children()}</div>{/if}
-			<Button type="submit" size="lg" disabled={request.busy}>
-				<RadarIcon class={[request.busy && 'motion-safe:animate-pulse']} />
-				{request.busy
+			<Button type="submit" size="lg" variant={isAside ? 'outline' : 'default'} disabled={searches}>
+				<RadarIcon class={[searches && 'motion-safe:animate-pulse']} />
+				{searches
 					? m.find_panel_searching()
-					: found
-						? m.find_panel_search_again()
-						: m.action_search()}
+					: isAside
+						? m.find_panel_search_now()
+						: found
+							? m.find_panel_search_again()
+							: m.action_search()}
 			</Button>
 		</div>
 	</form>
@@ -65,8 +83,12 @@
 		{#each failures as failure (failure)}
 			<p class="mt-3 text-sm text-destructive">{failure}</p>
 		{/each}
-		{#if found?.length === 0 && !request.busy && !request.problem && failures.length === 0}
+		{#if note}<p class="mt-3 text-sm">{note}</p>{/if}
+		{#if found?.length === 0 && !searches && !request.problem && failures.length === 0}
 			<p class="mt-3 text-sm">{nothing}</p>
+			{#each hints as hint (hint)}
+				<p class="mt-1 text-sm text-muted-foreground">{hint}</p>
+			{/each}
 		{/if}
 	</div>
 	{#if found && found.length > 0}
@@ -74,4 +96,5 @@
 			{#each found as each (keyOf(each))}{@render row(each)}{/each}
 		</ul>
 	{/if}
+	{@render footer?.()}
 </section>

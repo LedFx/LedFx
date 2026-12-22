@@ -3,6 +3,7 @@
 	import type { Device } from '$lib/api/types';
 	import DeviceStatus from '$lib/components/device-status.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import FoundList from '$lib/components/found-list.svelte';
 	import LightChip from '$lib/components/light-chip.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -24,6 +25,8 @@
 <PageHeader title={m.page_devices()} summary={m.devices_page_summary()}>
 	<Button size="lg" href={href({ name: 'add-device' })}><PlusIcon />{m.page_add_device()}</Button>
 </PageHeader>
+
+<FoundList onlyOffers class="mb-6 max-w-xl" />
 
 {#if devices.length > 0}
 	<ul class="divide-y overflow-hidden panel">

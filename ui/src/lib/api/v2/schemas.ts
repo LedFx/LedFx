@@ -21,6 +21,10 @@ export interface EffectType extends PluginType {
 export interface DeviceType extends PluginType {
 	/** LedFx can search for them. */
 	discoverable: boolean;
+	/** LedFx looks for them by itself. */
+	findsItself: boolean;
+	/** What has to run before LedFx can find it, in its words. */
+	hasToBeOn: string | null;
 	/** What a search takes, such as the address of a server. Without one it takes nothing. */
 	search?: SettingsSchema & { about?: string };
 	/** The settings that can be chosen beside a search's result. */
@@ -153,11 +157,21 @@ export async function getSchemas(): Promise<Schemas> {
 	return {
 		effectTypes: of('effect').map(effectTypeOf),
 		deviceTypes: of('device').map(
-			({ type, hidden, search_schema, ask_when_adding, ...rest }) => ({
+			({
+				type,
+				hidden,
+				search_schema,
+				ask_when_adding,
+				found_by_itself,
+				has_to_be_on,
+				...rest
+			}) => ({
 				id: type,
 				...rest,
 				hidden: [...hidden, ...ICONS],
 				askWhenAdding: ask_when_adding,
+				findsItself: found_by_itself,
+				hasToBeOn: has_to_be_on,
 				search: search_schema
 					? { schema: search_schema, about: (search_schema as { description?: string }).description }
 					: undefined

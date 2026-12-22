@@ -17,6 +17,7 @@ export type ConnectionStatus = 'connecting' | 'ready' | 'reconnecting';
  */
 const TOPIC_OF = {
 	lights: ['virtual', 'device', 'system', 'preset'],
+	onNetwork: ['found'],
 	scenes: ['scene', 'preset'],
 	playlists: ['playlist', 'playlist_player'],
 	venues: ['venue'],
