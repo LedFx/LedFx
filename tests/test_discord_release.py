@@ -464,9 +464,9 @@ def test_dry_run_needs_no_state_or_discord_credentials(
 def test_rate_limit_retries_are_bounded_and_confirm_same_post(tmp_path: Path) -> None:
     services = Services()
     services.discord_results = [http_error(429, {"retry_after": 0.5}) for _ in range(3)]
-    with patch.object(announce_release.time, "sleep") as sleep:
+    with patch.object(announce_release, "time") as time:
         assert run_main(tmp_path, services=services) == 1
-        assert sleep.call_count == 2
+        assert time.sleep.call_count == 2
     assert len(services.posts) == 3
     assert services.posts[0] == services.posts[1] == services.posts[2]
     assert services.state["pending"] is None
@@ -547,13 +547,13 @@ def test_rate_limit_delay_outside_bound_is_not_slept_or_retried(delay: object) -
             "urlopen",
             side_effect=http_error(429, {"retry_after": delay}),
         ) as network,
-        patch.object(announce_release.time, "sleep") as sleep,
+        patch.object(announce_release, "time") as time,
     ):
         with pytest.raises(RuntimeError) as caught:
             announce_release.post_json(WEBHOOK, {"content": "notes"}, {}, "Discord")
         assert getattr(caught.value, "rejected", None) is True
         assert network.call_count == 1
-        sleep.assert_not_called()
+        time.sleep.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -585,7 +585,7 @@ def test_incomplete_rate_limit_body_uses_bounded_fallback_delay() -> None:
         patch.object(
             announce_release, "urlopen", side_effect=[error, response({"id": "7"})]
         ) as network,
-        patch.object(announce_release.time, "sleep") as sleep,
+        patch.object(announce_release, "time") as time,
     ):
         assert (
             announce_release.post_json(WEBHOOK, {"content": "notes"}, {}, "Discord")[
@@ -594,7 +594,7 @@ def test_incomplete_rate_limit_body_uses_bounded_fallback_delay() -> None:
             == "7"
         )
         assert network.call_count == 2
-        sleep.assert_called_once_with(1.0)
+        time.sleep.assert_called_once_with(1.0)
 
 
 def test_fallback_does_not_promise_upgrade_notes(tmp_path: Path) -> None:
@@ -622,9 +622,9 @@ def test_overflowing_rate_limit_delay_uses_bounded_fallback_and_clears_rejection
     services.discord_results = [
         http_error(429, {"retry_after": 10**400}) for _ in range(3)
     ]
-    with patch.object(announce_release.time, "sleep") as sleep:
+    with patch.object(announce_release, "time") as time:
         assert run_main(tmp_path, services=services) == 1
-        assert sleep.call_args_list == [((1.0,),), ((1.0,),)]
+        assert time.sleep.call_args_list == [((1.0,),), ((1.0,),)]
     assert len(services.posts) == 3
     assert services.state["pending"] is None
     assert run_main(tmp_path, services=services) == 0
