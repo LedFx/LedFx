@@ -120,7 +120,8 @@
 		{#if ledfx.loaded}<UpdateNotice />{/if}
 		<div class="mx-auto max-w-[96rem] p-4 md:p-6 lg:p-8">
 			{#if ledfx.loaded}
-				{#if connected}<CrashReportQuestion />{/if}
+				<!-- Where LedFx opens. On the way to something else it would be in the way. -->
+				{#if connected && router.current.name === 'lights'}<CrashReportQuestion />{/if}
 				<!-- Without a connection a control would do nothing, so none can be used. -->
 				<div inert={!connected} class={[!connected && 'opacity-60']}>
 					{@render children()}

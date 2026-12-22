@@ -48,6 +48,9 @@
 	{#if ledfx.system?.silence_scene?.lights_let_go}
 		<!-- The previews go on: they show what runs, not what is lit. -->
 		<p role="status" class="mb-4 text-sm text-muted-foreground">{m.lights_let_go()}</p>
+	{:else if ledfx.system?.silence_scene?.state === 'silence_active'}
+		<!-- LedFx has taken the effects off the lights meanwhile. -->
+		<p role="status" class="mb-4 text-sm text-muted-foreground">{m.lights_silence()}</p>
 	{/if}
 	<AllLights />
 	<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">

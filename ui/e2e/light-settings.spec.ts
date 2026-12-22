@@ -1,5 +1,5 @@
 import type { Request } from '@playwright/test';
-import { expect, lightNamed, lights, ROOM, SHELF, test } from './fixtures/ledfx';
+import { expect, lightNamed, lights, read, ROOM, SHELF, test } from './fixtures/ledfx';
 import { addScene, removeScene } from './fixtures/scenes';
 
 test('make a light of two devices, trim it, show its parts, rename it, remove it', async ({
@@ -85,6 +85,29 @@ test('make a light of two devices, trim it, show its parts, rename it, remove it
 	await removeScene(request, scene);
 	expect(await lights(request)).toHaveLength(4);
 	await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { active: true } });
+});
+
+test('a number that was just typed is saved with one press', async ({ page, request }) => {
+	await page.goto(`/#/light-settings/${SHELF}`);
+	const pixels = page.getByRole('form', { name: 'Pixels' });
+	const save = pixels.getByRole('button', { name: 'Save' });
+	const end = async () =>
+		(await read(request, `/api/v2/virtuals/${SHELF}`)).segments.at(-1).end + 1;
+	const last = pixels.getByRole('spinbutton', { name: 'Part 1: last pixel' });
+	const before = await last.inputValue();
+	expect(await end()).toBe(Number(before));
+	await last.fill('60');
+	await save.click();
+	await expect.poll(end).toBe(60);
+	await expect(save).toBeDisabled();
+
+	// Typed again as it was: nothing to save.
+	await last.fill('60');
+	await last.press('Enter');
+	await expect(save).toBeDisabled();
+	await last.fill(before);
+	await last.press('Enter');
+	await expect.poll(end).toBe(Number(before));
 });
 
 test('a setting LedFx refuses says why, and nothing is saved', async ({ page, request }) => {

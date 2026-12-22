@@ -6,7 +6,13 @@
 	import NameDialog from './name-dialog.svelte';
 	import LookEditor from './schema-form/look-editor.svelte';
 
-	let { open = $bindable(), kind }: { open: boolean; kind: SwatchKind } = $props();
+	interface Props {
+		open: boolean;
+		kind: SwatchKind;
+		/** The look to begin with. */
+		start?: string;
+	}
+	let { open = $bindable(), kind, start }: Props = $props();
 	const ledfx = useLedFx();
 
 	const START = {
@@ -14,7 +20,7 @@
 		gradients: 'linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)'
 	};
 	let mixed = $state<string>();
-	const css = $derived(mixed ?? START[kind]);
+	const css = $derived(mixed ?? start ?? START[kind]);
 
 	async function save(name: string) {
 		await ledfx.api.addSwatch(kind, name, css);

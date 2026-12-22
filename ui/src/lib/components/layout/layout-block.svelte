@@ -67,7 +67,7 @@
 		},
 		{
 			key: 'first',
-			label: m.layout_block_first_led(),
+			label: m.shared_first_led(),
 			value: block.first + 1,
 			set: (first: number) => onchange({ ...block, first: Math.min(first, count ?? Infinity) - 1 })
 		}

@@ -57,6 +57,10 @@
 		if (mode === 'change') selected = i;
 		else void attempt(m.venue_pads_colour_failed(), () => ledfx.api.pressPad(venue.id, i));
 	}
+	/** A pad colours what runs on a light. */
+	const isDark = $derived(
+		venue.lights.length > 0 && !venue.lights.some((light) => ledfx.virtual(light)?.active)
+	);
 	const release = () =>
 		attempt(m.venue_pads_release_failed(), () => ledfx.api.releasePads(venue.id));
 </script>
@@ -68,6 +72,9 @@
 			{m.venue_pads_release()}
 		</Button>
 	</div>
+	{#if mode === 'use' && isDark}
+		<p role="status" class="text-sm text-muted-foreground">{m.venue_pads_dark()}</p>
+	{/if}
 	<PadGrid
 		grid={{ ...venue, pads }}
 		pressed={mode === 'change' ? place : venue.pressed}

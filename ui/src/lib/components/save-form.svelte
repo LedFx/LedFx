@@ -38,12 +38,17 @@
 		children
 	}: Props = $props();
 
-	onMount(() => watchUnsaved(() => isUnsaved));
+	/** Somebody types in a field that takes it when they leave it, so there may be something to save. */
+	let isTyping = $state(false);
+
+	onMount(() => watchUnsaved(() => isUnsaved || isTyping));
 
 	let content: HTMLElement;
 	/** Nothing can be changed meanwhile: it would be neither saved nor shown afterwards. */
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
+		isTyping = false;
+		if (!canSave) return; // what was typed is what was there
 		const focused = document.activeElement;
 		await onsave();
 		await tick();
@@ -52,14 +57,21 @@
 	}
 </script>
 
-<form onsubmit={submit} novalidate aria-label={label} class="panel">
+<form
+	onsubmit={submit}
+	oninput={() => (isTyping = true)}
+	onfocusout={() => (isTyping = false)}
+	novalidate
+	aria-label={label}
+	class="panel"
+>
 	<div bind:this={content} inert={submission.busy} class="p-4 md:p-5">{@render children()}</div>
 	<div class="flex flex-wrap items-center gap-2 border-t p-4 md:px-5">
 		<p role="status" class="w-full text-sm empty:hidden">
 			{#if isStale}{m.save_form_changed_elsewhere()}{/if}
 		</p>
 		<ErrorText message={problem} class="w-full" />
-		<Button type="submit" size="lg" disabled={submission.busy || !canSave}>
+		<Button type="submit" size="lg" disabled={submission.busy || !(canSave || isTyping)}>
 			{submission.busy ? m.action_saving() : action}
 		</Button>
 		{#if ondiscard && isUnsaved}

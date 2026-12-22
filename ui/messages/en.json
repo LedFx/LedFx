@@ -149,7 +149,7 @@
 	"colors_page_about": "Colours and gradients that you can use by name.",
 	"colors_page_keep_colour": "Keep a colour you like under a name, and use it on any light. Change it here, and every light with it follows.",
 	"colors_page_keep_gradient": "Keep a gradient you like under a name, and use it on any light. Change it here, and every light with it follows.",
-	"colors_page_ledfx_about": "These come with LedFx and stay as they are.",
+	"colors_page_ledfx_about": "These come with LedFx and stay as they are. Press one to make your own from it.",
 	"colors_page_ledfx_colours": "LedFx’s colours",
 	"colors_page_ledfx_gradients": "LedFx’s gradients",
 	"colors_page_no_colours": "No colours of your own yet",
@@ -530,7 +530,6 @@
 	],
 	"layout_block_find": "Find the wiring on the LEDs",
 	"layout_block_find_about": "Some LEDs light up, and you say where you see them. Or choose:",
-	"layout_block_first_led": "First LED",
 	"layout_block_left_over": [
 		{
 			"declarations": ["input count", "local many = count: plural"],
@@ -643,6 +642,7 @@
 	"light_part_first": "{name}: first pixel",
 	"light_part_gap": "Gap, no LEDs",
 	"light_part_last": "{name}: last pixel",
+	"light_part_last_led": "Last LED",
 	"light_part_missing": [
 		{
 			"declarations": ["input count", "local many = count: plural"],
@@ -687,6 +687,7 @@
 	"lights_none": "No lights yet",
 	"lights_none_about": "LedFx makes a light for each device.",
 	"lights_on": "{on} of {total} on",
+	"lights_silence": "The music has stopped. When it is back, your lights go on with what they did before.",
 	"limits_at_least": "Enter a number of at least {min}.",
 	"limits_at_most": "Enter a number of at most {max}.",
 	"limits_between": "Enter a number from {min} to {max}.",
@@ -1038,6 +1039,7 @@
 	"shared_device_settings": "Device settings",
 	"shared_effects": "Effects",
 	"shared_effects_own": "The effect’s own",
+	"shared_first_led": "First LED",
 	"shared_integration_settings": "Integration settings",
 	"shared_led_places": "Where the LEDs are",
 	"shared_ledfx": "LedFx",
@@ -1238,6 +1240,7 @@
 	"variant_control_unsent": "Nothing has changed yet. Fill in the rest first.",
 	"venue_pads_colour": "Colour",
 	"venue_pads_colour_failed": "The lights didn’t take the colour",
+	"venue_pads_dark": "None of these lights is on, so a pad changes nothing. Choose an effect for one of them first.",
 	"venue_pads_gradient": "Gradient",
 	"venue_pads_kind": "Kind",
 	"venue_pads_kind_gradient": "Gradient",

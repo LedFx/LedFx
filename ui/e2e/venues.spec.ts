@@ -84,6 +84,14 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await request.delete(override);
 	await expect(pad).toHaveAttribute('aria-pressed', 'false');
 
+	// A pad needs something to colour.
+	const dark = page.getByText('None of these lights is on');
+	await expect(dark).toBeHidden();
+	await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { active: false } });
+	await expect(dark).toBeVisible();
+	await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { active: true } });
+	await expect(dark).toBeHidden();
+
 	// A light that is in another venue moves.
 	const bar = await (await request.post('/api/v2/venues', { data: { name: 'Bar' } })).json();
 	await request.patch(`/api/v2/venues/${bar.id}`, { data: { virtual_ids: [DESK] } });
