@@ -32,7 +32,8 @@ class Usage(BaseModel):
     )
     scene_ids: list[str] = Field(
         description="The scenes with an effect that uses it. For a picture also "
-        "those that have it as their image"
+        "those that have it as their image. A scene that takes an effect's settings "
+        "from a preset isn't here: the preset is"
     )
     presets: list[PresetInUsage] = Field(description="The user's presets that use it")
     definition_ids: list[str] = Field(

@@ -35032,7 +35032,7 @@
             "type": "array"
           },
           "scene_ids": {
-            "description": "The scenes with an effect that uses it. For a picture also those that have it as their image",
+            "description": "The scenes with an effect that uses it. For a picture also those that have it as their image. A scene that takes an effect's settings from a preset isn't here: the preset is",
             "items": {
               "type": "string"
             },
@@ -41937,7 +41937,7 @@
     },
     "/api/v2/image-cache/refresh": {
       "post": {
-        "description": "LedFx keeps it, and makes its thumbnails when they are asked for. 503 when the\ndownload fails or takes longer than 10 seconds; a picture that LedFx had stays\nthen.",
+        "description": "LedFx keeps it, and makes its thumbnails when they are asked for. 503 when the\ndownload fails; a picture that LedFx had stays then. 503 also when it takes\nlonger than 10 seconds: it can still finish after that, and replace the picture.",
         "operationId": "refresh_cached_image",
         "requestBody": {
           "content": {

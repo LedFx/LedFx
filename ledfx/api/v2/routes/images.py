@@ -194,8 +194,8 @@ async def refresh_cached_image(body: RefreshPicture) -> CachedPicture:
     """Download a picture from the web, for the first time or because it changed.
 
     LedFx keeps it, and makes its thumbnails when they are asked for. 503 when the
-    download fails or takes longer than 10 seconds; a picture that LedFx had stays
-    then.
+    download fails; a picture that LedFx had stays then. 503 also when it takes
+    longer than 10 seconds: it can still finish after that, and replace the picture.
     """
     return CachedPicture.of(await images.download(body.url))
 
