@@ -67,24 +67,11 @@ def _next_block(source: AudioAnalysisSource) -> None:
     source._held_notes_tick()
 
 
-def test_without_a_note_finder_held_notes_is_none(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delattr(audio_module.aubio, "notefinder", raising=False)
-    source = _source(monkeypatch)
-
-    assert source.held_notes() is None
-    _next_block(source)
-    assert source._note_finder is None
-
-
 def test_the_note_finder_is_built_on_the_first_read_and_fed_the_spectrum_while_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _FakeNoteFinder.built = []
-    monkeypatch.setattr(
-        audio_module.aubio, "notefinder", _FakeNoteFinder, raising=False
-    )
+    monkeypatch.setattr(audio_module.aubio, "notefinder", _FakeNoteFinder)
     source = _source(monkeypatch)
 
     for _ in range(5):
@@ -112,9 +99,7 @@ def test_the_note_finder_is_built_on_the_first_read_and_fed_the_spectrum_while_r
 def test_held_notes_is_cleared_for_each_audio_block(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(
-        audio_module.aubio, "notefinder", _FakeNoteFinder, raising=False
-    )
+    monkeypatch.setattr(audio_module.aubio, "notefinder", _FakeNoteFinder)
     source = _source(monkeypatch)
     first = source.held_notes()
     assert source.held_notes() is first  # one reading per block
@@ -127,9 +112,7 @@ def test_held_notes_is_cleared_for_each_audio_block(
 def test_the_note_finder_is_fed_between_reads(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(
-        audio_module.aubio, "notefinder", _FakeNoteFinder, raising=False
-    )
+    monkeypatch.setattr(audio_module.aubio, "notefinder", _FakeNoteFinder)
     source = _source(monkeypatch)
     source.held_notes()
     for _ in range(3):  # blocks no effect reads, within the read window

@@ -228,11 +228,10 @@ class AudioAnalysisConfig(LedFxModel):
             "and reports a pitch for many frames with no note in them."
         ),
     )
-    # The settings page offers the methods the installed aubio-ledfx has (the
-    # "tempo_methods" source in ledfx/effects/audio.py). The type stays str: a
-    # saved config may name any other aubio method, or one this aubio-ledfx does
-    # not have. aubio raises RuntimeError for a method it does not know;
-    # AudioAnalysisSource logs it and falls back to aubio's default method.
+    # The settings page offers TEMPO_METHODS (ledfx/effects/audio.py). The type
+    # stays str: a saved config may name any other aubio method, or one that
+    # aubio-ledfx no longer has. aubio raises RuntimeError for a method it does
+    # not know; AudioAnalysisSource logs it and falls back to aubio's default.
     tempo_method: Annotated[
         str,
         Field(examples=["default", "beatnn"]),
@@ -248,8 +247,7 @@ class AudioAnalysisConfig(LedFxModel):
         description=(
             "How beats are found. default: aubio's beat tracker. beatnn: the "
             "same tracker led by a small neural network, better on most music "
-            "but worse on some songs. It needs an aubio-ledfx that has it; "
-            "LedFx uses default otherwise."
+            "but worse on some songs."
         ),
     )
     onset_method: Annotated[

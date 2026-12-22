@@ -45,14 +45,13 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 HOP = MIC_RATE // 60
 
 
-class _OldSections:
-    """Stands in for aubio.sections on a build with no drop start: counts its
-    calls, reports a breakdown."""
+class _FakeSections:
+    """Stands in for aubio.sections: counts its calls, reports a breakdown."""
 
     built: ClassVar[list[tuple[int, ...]]] = []
 
     def __init__(self, *params: int) -> None:
-        _OldSections.built.append(params)
+        _FakeSections.built.append(params)
         self.calls = 0
 
     def __call__(self, samples: np.ndarray, tempo: object) -> np.ndarray:
@@ -67,10 +66,6 @@ class _OldSections:
 
     def get_riser(self) -> float:
         return 0.6
-
-
-class _FakeSections(_OldSections):
-    """Stands in for aubio.sections, with a drop start."""
 
     def get_drop_start(self) -> bool:
         return False
@@ -119,7 +114,7 @@ def test_sections_is_read_once_a_block_and_anew_in_the_next(
 ) -> None:
     """Every reader of one block gets the tracker's one reading of it; the audio
     thread's cache clearing between blocks has the next read feed it again."""
-    monkeypatch.setattr(audio_module.aubio, "sections", _FakeSections, raising=False)
+    monkeypatch.setattr(audio_module.aubio, "sections", _FakeSections)
     source = AudioAnalysisSource.__new__(AudioAnalysisSource)
     source._ledfx = fake_ledfx({"melbanks": {}})
     source._config = AudioConfig.model_validate({})
@@ -137,30 +132,19 @@ def test_sections_is_read_once_a_block_and_anew_in_the_next(
     assert tracker.calls == 2
 
 
-def test_without_a_section_tracker_sections_is_none(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delattr(audio_module.aubio, "sections", raising=False)
-    source = _source(monkeypatch)
-
-    assert source.sections() is None
-    _next_block(source)  # and the audio thread's tick does nothing
-    assert source._sections is None
-
-
 def test_the_tracker_is_built_on_the_first_read_and_fed_only_while_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _OldSections.built = []
-    monkeypatch.setattr(audio_module.aubio, "sections", _FakeSections, raising=False)
+    _FakeSections.built = []
+    monkeypatch.setattr(audio_module.aubio, "sections", _FakeSections)
     source = _source(monkeypatch)
 
     for _ in range(5):  # nothing reads it: nothing is built or fed
         _next_block(source)
-    assert _OldSections.built == []
+    assert _FakeSections.built == []
 
     got = source.sections()
-    assert _OldSections.built == [(SECTIONS_WIN, HOP, MIC_RATE)]
+    assert _FakeSections.built == [(SECTIONS_WIN, HOP, MIC_RATE)]
     assert got == SongSection(
         section=SECTION_BREAKDOWN, intensity=0.2, riser=0.6, drop_start=False
     )
@@ -181,13 +165,13 @@ def test_the_tracker_is_built_on_the_first_read_and_fed_only_while_read(
 def test_the_tracker_gets_its_trained_window_not_the_analysis_fft_size(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _OldSections.built = []
-    monkeypatch.setattr(audio_module.aubio, "sections", _FakeSections, raising=False)
+    _FakeSections.built = []
+    monkeypatch.setattr(audio_module.aubio, "sections", _FakeSections)
     source = _source(monkeypatch)
     assert source._config.fft_size == FFT_SIZE == 4096
 
     source.sections()
-    assert _OldSections.built == [(1024, HOP, MIC_RATE)] and SECTIONS_WIN == 1024
+    assert _FakeSections.built == [(1024, HOP, MIC_RATE)] and SECTIONS_WIN == 1024
 
 
 def test_blocks_longer_than_the_trackers_window_give_no_sections(
@@ -195,25 +179,15 @@ def test_blocks_longer_than_the_trackers_window_give_no_sections(
 ) -> None:
     """At an audio sample_rate of 20 a block is 1500 samples, more than the 1024
     aubio's tracker takes: no tracker, and None, so Drop Pulse goes by the bass."""
-    _OldSections.built = []
-    monkeypatch.setattr(audio_module.aubio, "sections", _FakeSections, raising=False)
+    _FakeSections.built = []
+    monkeypatch.setattr(audio_module.aubio, "sections", _FakeSections)
     source = _source(monkeypatch)
     source._config = AudioConfig.model_validate({"sample_rate": 20})
 
     assert source.sections() is None
     _next_block(source)
     assert source.sections() is None
-    assert _OldSections.built == [] and source._sections is None
-
-
-def test_a_tracker_without_drop_start_reports_none(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(audio_module.aubio, "sections", _OldSections, raising=False)
-    source = _source(monkeypatch)
-
-    got = source.sections()
-    assert got is not None and got.drop_start is False
+    assert _FakeSections.built == [] and source._sections is None
 
 
 # ---- the effect --------------------------------------------------------------

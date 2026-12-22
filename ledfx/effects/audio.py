@@ -1998,16 +1998,6 @@ class SongSection:
     drop_start: bool  # a drop starts on this block
 
 
-class _NoteFinder(Protocol):
-    """The part of aubio.notefinder (aubio-ledfx with a note finder) LedFx reads."""
-
-    def __call__(self, spectrum: aubio.cvec, /) -> np.ndarray: ...
-    def get_positions(self) -> np.ndarray: ...
-    def get_amplitudes(self) -> np.ndarray: ...
-    def get_slow_amplitudes(self) -> np.ndarray: ...
-    def get_ids(self) -> np.ndarray: ...
-
-
 @dataclass(frozen=True)
 class HeldNotes:
     """The notes aubio-ledfx's note finder holds on one audio block, one slot
@@ -2019,17 +2009,9 @@ class HeldNotes:
     ids: np.ndarray  # kept while the note lasts; 0: no note
 
 
-@cache
-def tempo_methods() -> list[str]:
-    """The tempo methods the settings page offers: beatnn only where the
-    installed aubio-ledfx has it (0.6.0 does not). aubio takes the names of its
-    onset methods too; a config may still use one."""
-    methods = ["default"]
-    try:
-        aubio.tempo("beatnn", FFT_SIZE, MIC_RATE // 60, MIC_RATE)
-    except RuntimeError:  # "unknown tempo method"
-        return methods
-    return [*methods, "beatnn"]
+# The tempo methods the settings page offers. aubio takes the names of its onset
+# methods too; a config may still use one.
+TEMPO_METHODS = ["default", "beatnn"]
 
 
 @lru_cache(maxsize=64)
@@ -2039,7 +2021,7 @@ def known_tempo_method(name: str) -> str:
     try:
         aubio.tempo(name, FFT_SIZE, MIC_RATE // 60, MIC_RATE)
     except RuntimeError:
-        offered = ", ".join(tempo_methods())
+        offered = ", ".join(TEMPO_METHODS)
         raise ValueError(f"LedFx knows no such tempo method. Use {offered}") from None
     return name
 
@@ -2349,7 +2331,7 @@ class AudioAnalysisSource(AudioInputSource):
         # aubio-ledfx's note finder: built on the first read of held_notes()
         # (for this analysis's FFT size), and only fed while read.
         self._held_notes_demand = Demand()
-        self._note_finder: _NoteFinder | None = None
+        self._note_finder: aubio.notefinder | None = None
         # aubio's song-section tracker: built on the first read of sections()
         # (with this analysis's window and hop), and only fed while read.
         self._sections_demand = Demand()
@@ -2500,13 +2482,10 @@ class AudioAnalysisSource(AudioInputSource):
     def held_notes(self) -> "HeldNotes | None":
         """The notes aubio-ledfx's note finder holds on this block (several at
         once: chords), from the spectrum this analysis already computes. None
-        when the installed aubio-ledfx has no note finder. Built on the first
-        read and only fed while something reads it."""
+        when it can't read the block. Built on the first read and only fed
+        while something reads it."""
         if self._note_finder is None:
-            make = getattr(aubio, "notefinder", None)
-            if make is None:
-                return None
-            self._note_finder = make(self._config.fft_size, MIC_RATE)
+            self._note_finder = aubio.notefinder(self._config.fft_size, MIC_RATE)
         self._held_notes_demand.read()
         return self._held_notes_compute()
 
@@ -2526,14 +2505,11 @@ class AudioAnalysisSource(AudioInputSource):
         except (ValueError, TypeError) as e:
             _LOGGER.warning("%s", e)
             return None
-        drop_start = getattr(
-            finder, "get_drop_start", None
-        )  # not in every aubio-ledfx build
         return SongSection(
             section=int(finder.get_section()),
             intensity=float(finder.get_intensity()),
             riser=float(finder.get_riser()),
-            drop_start=bool(drop_start()) if drop_start is not None else False,
+            drop_start=bool(finder.get_drop_start()),
         )
 
     @cache  # noqa: B019
@@ -2547,17 +2523,15 @@ class AudioAnalysisSource(AudioInputSource):
     def sections(self) -> "SongSection | None":
         """Where the song is, from aubio-ledfx's section tracker (aubio.sections):
         the section, its intensity, the riser before an expected drop, and
-        whether a drop starts on this block. None when the installed
-        aubio-ledfx has no section tracker, or when a block is longer than the
-        tracker's window, which it does not take (an audio sample_rate under
+        whether a drop starts on this block. None when a block is longer than
+        the tracker's window, which it does not take (an audio sample_rate under
         30). The tracker reads the beat tracker's beats; it is built on the
         first read and only fed while something reads it."""
         if self._sections is None:
-            make = getattr(aubio, "sections", None)
             hop = MIC_RATE // self._config.sample_rate
-            if make is None or hop > SECTIONS_WIN:
+            if hop > SECTIONS_WIN:
                 return None
-            self._sections = make(SECTIONS_WIN, hop, MIC_RATE)
+            self._sections = aubio.sections(SECTIONS_WIN, hop, MIC_RATE)
         self._sections_demand.read()
         return self._sections_compute()
 
@@ -3217,4 +3191,4 @@ register_enum_source(
         validate=lambda v: AudioInputSource.device_index_validator(v),
     ),
 )
-register_enum_source("tempo_methods", EnumSource(options=lambda: tempo_methods()))
+register_enum_source("tempo_methods", EnumSource(options=lambda: TEMPO_METHODS))
