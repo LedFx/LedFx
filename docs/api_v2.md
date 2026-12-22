@@ -25,10 +25,14 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
 
 ## Using v2
 
-Every v2 path starts with `/api/v2`. Ids go in the path percent-encoded: the
-virtual `dj bird` is `/api/v2/virtuals/dj%20bird`. Request bodies are JSON and
-are checked strictly: unknown keys, wrong types (`"0.5"` for a number) and
-out-of-range values are refused with a 422 problem whose `errors` name each
+Every v2 path starts with `/api/v2`. LedFx makes the id of what it stores: a
+kind and ten random characters, such as `vrt_7k2m9x4qwe` for a virtual or
+`dev_0c3r8t5hzn` for a device. An id never changes and says nothing about the
+name. Only a Sendspin or Snapcast server has an id made from its name. An id of
+another form in a path is a 422.
+
+Request bodies are JSON and are checked strictly: unknown keys, wrong types
+(`"0.5"` for a number) and out-of-range values are refused with a 422 problem whose `errors` name each
 field, for example `["body", "config", "max_brightness"]`.
 
 Virtuals:
@@ -36,7 +40,7 @@ Virtuals:
 | Method and path | What it does |
 |---|---|
 | `GET /virtuals`, `GET /virtuals/{virtual_id}` | List virtuals, or read one: settings, segments, state, the running effect, and the preset it matches (`matching_preset_id`) |
-| `POST /virtuals` | Create a virtual (`{"config": {"name": "Küche"}}`); the id comes from the name (`k-che`) and is in the `Location` header |
+| `POST /virtuals` | Create a virtual (`{"config": {"name": "Küche"}}`); LedFx makes the id (`vrt_7k2m9x4qwe`), which is in the `Location` header |
 | `PATCH /virtuals/{virtual_id}` | Change only what you send: `config` settings, `segments`, `active`, `dmx_paused` |
 | `POST /virtuals/{virtual_id}/duplicate` | Make a copy, off, under a new name (`{"name": "Shelf 2"}`) |
 | `GET /virtuals/{virtual_id}/removal` | What deleting the virtual would delete and change |
@@ -126,7 +130,7 @@ Playlists:
 | Method and path | What it does |
 |---|---|
 | `GET /playlists`, `GET /playlists/{playlist_id}` | List playlists, or read one: its scenes with their times, or `"every_scene": true` |
-| `POST /playlists` | Create a playlist (`{"name": "Evening", "items": [{"scene_id": "warm", "duration_ms": 60000}]}`), or one of every scene (`{"name": "All", "every_scene": true}`) |
+| `POST /playlists` | Create a playlist (`{"name": "Evening", "items": [{"scene_id": "scn_5h2k9w7qxc", "duration_ms": 60000}]}`), or one of every scene (`{"name": "All", "every_scene": true}`) |
 | `PATCH /playlists/{playlist_id}` | Change only what you send; `items` is the whole list. A playlist that is playing goes on with the change at once |
 | `DELETE /playlists/{playlist_id}` | Delete a playlist, and stop it if it is playing; its scenes stay |
 | `POST /playlists/{playlist_id}/start` | Start a playlist. `{"mode": "shuffle"}` or a `timing` holds until it stops |
@@ -267,12 +271,12 @@ Integrations:
 | `POST /integrations` | Add an integration, switched off unless you send `active: true` (`{"type": "mqtt", "config": {"name": "Broker", "topic": "ledfx"}, "active": true}`). The answer does not wait for its connection |
 | `PATCH /integrations/{integration_id}` | Change only what you send: `config` settings, `active`, and `dmx_paused` of a DMX input |
 | `DELETE /integrations/{integration_id}` | Delete an integration |
-| `GET`, `POST /integrations/{integration_id}/triggers` | Spotify: list the song triggers, or let a moment of a song activate a scene (`{"scene_id": "party", "song_id": "…", "song_name": "…", "position_ms": 43764}`) |
+| `GET`, `POST /integrations/{integration_id}/triggers` | Spotify: list the song triggers, or let a moment of a song activate a scene (`{"scene_id": "scn_5h2k9w7qxc", "song_id": "…", "song_name": "…", "position_ms": 43764}`) |
 | `PATCH`, `DELETE …/triggers/{trigger_id}` | Spotify: change a trigger's `scene_id` or `song_name`, or delete it |
-| `GET`, `POST /integrations/{integration_id}/listeners` | QLC+: list the event listeners, or send values to QLC+ at each event (`{"event_type": "scene_activated", "filters": [{"name": "scene_id", "value": "party"}], "values": [{"widget_id": "3", "action": "press"}, {"widget_id": "4", "value": 128}]}`) |
+| `GET`, `POST /integrations/{integration_id}/listeners` | QLC+: list the event listeners, or send values to QLC+ at each event (`{"event_type": "scene_activated", "filters": [{"name": "scene_id", "value": "scn_5h2k9w7qxc"}], "values": [{"widget_id": "3", "action": "press"}, {"widget_id": "4", "value": 128}]}`) |
 | `PATCH`, `DELETE …/listeners/{listener_id}` | QLC+: change a listener's `values` or `active`, or delete it |
 | `GET …/event-types`, `GET …/widgets` | QLC+: what a listener can listen to, and the widgets it can send to |
-| `GET`, `POST /integrations/{integration_id}/mappings` | DMX input: list the mappings, or let DMX channels control lights (`{"type": "fixture", "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4}, "virtual_id": "right-wall"}`) |
+| `GET`, `POST /integrations/{integration_id}/mappings` | DMX input: list the mappings, or let DMX channels control lights (`{"type": "fixture", "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4}, "virtual_id": "vrt_1z6v9g5efs"}`) |
 | `GET`, `PUT`, `DELETE …/mappings/{mapping_id}` | DMX input: read a mapping, put another in its place under its id, or delete it |
 | `GET …/dmx` | DMX input: the DMX it heard last, in each universe, to find a light's channels |
 
@@ -410,7 +414,7 @@ Behaviour worth knowing:
   counts a pixel that two segments share once.
   A segment whose device is gone or did not load stays in the virtual: its
   pixels count, in `led_count` too, and light nothing, and a `PATCH` may send
-  it back unchanged.
+  it back unchanged, also when its `device_id` is an id from an older version.
   `frequency_min` must be below `frequency_max`, and `rotate` needs more than
   one row. Anything else is a 422 at the offending field and nothing changes.
 - No answer has the value of a secret setting (a Nanoleaf's `auth_token`, a Hue
@@ -502,15 +506,6 @@ Behaviour worth knowing:
   read must drop such a value or fix it, or the `PATCH` is a 422.
 - New plugins add new branches to response unions. This is additive, so a
   client must treat an unknown `type` as `UnknownPlugin` and not fail.
-- The ids `oneshot` and `force-color` are reserved for the paths
-  `/virtuals/oneshot` and `/virtuals/force-color`, which act on every virtual:
-  a name that gives one of them is a 422 at `body.config.name`. A virtual that
-  already has the id `oneshot` (from an older config, or a device's own virtual)
-  can be read and changed, but `DELETE /virtuals/oneshot` ends every flash
-  instead of deleting it.
-- A virtual's id is made from its name and is at most 128 characters: a longer
-  name is cut, and a numeric suffix for a repeat still fits. An older, longer
-  id cannot be addressed in v2.
 - `PUT …/calibration` turns calibration on for `duration_s` seconds (1 to 3600,
   60 unless you say so), so it ends when the client is gone. Send it again to keep
   it on: the highlight stays. In v1 it lasts until it is turned off.
@@ -671,7 +666,7 @@ LedFx   {"type": "ok", "id": 1, "fps": null}
 **Previews** are binary messages, `PreviewFrame`, for a subscription such as:
 
 ```text
-client  {"type": "subscribe_virtual_preview", "id": 7, "virtual_id": "matrix", "max_pixels": 1024, "fps": 30}
+client  {"type": "subscribe_virtual_preview", "id": 7, "virtual_id": "vrt_7k2m9x4qwe", "max_pixels": 1024, "fps": 30}
 LedFx   {"type": "ok", "id": 7, "fps": 30}
 LedFx   <binary: 12 bytes of header, then the pixels>
 ```

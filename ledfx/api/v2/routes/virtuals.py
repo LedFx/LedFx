@@ -53,7 +53,8 @@ async def list_virtuals(ledfx: LedFxDep) -> list[Virtual]:
 async def create_virtual(body: VirtualCreate, ledfx: LedFxDep) -> Virtual:
     """Create a virtual.
 
-    A name another virtual has, ignoring case and surrounding spaces, is a 409.
+    LedFx makes its id, which says nothing about the name and never changes. A
+    name another virtual has, ignoring case and surrounding spaces, is a 409.
 
     Without segments it has no pixels until a PATCH gives it some. Segments
     are checked as a PATCH checks them. All or nothing: a 4xx means that no

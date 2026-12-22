@@ -105,6 +105,11 @@ makes backups on its own; the reason says why:
 -   `IMPORT`: config.json was replaced by an imported config.
 -   `DELETE`: config.json was reset to defaults.
 
+To go back to an older LedFx after an update, stop LedFx and copy the
+`VERSION` backup over config.json. If you use Home Assistant, also delete
+LedFx's lights there: otherwise each is there twice, and the old entity ids
+belong to the ones that no longer answer.
+
 LedFx makes no second copy while config.json stays the same, so a file it
 cannot load is backed up once and not at every start.
 

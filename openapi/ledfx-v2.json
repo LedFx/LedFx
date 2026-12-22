@@ -45809,7 +45809,7 @@
         ]
       },
       "post": {
-        "description": "A name another virtual has, ignoring case and surrounding spaces, is a 409.\n\nWithout segments it has no pixels until a PATCH gives it some. Segments\nare checked as a PATCH checks them. All or nothing: a 4xx means that no\nvirtual was made. The new virtual is inactive until an effect starts.",
+        "description": "LedFx makes its id, which says nothing about the name and never changes. A\nname another virtual has, ignoring case and surrounding spaces, is a 409.\n\nWithout segments it has no pixels until a PATCH gives it some. Segments\nare checked as a PATCH checks them. All or nothing: a 4xx means that no\nvirtual was made. The new virtual is inactive until an effect starts.",
         "operationId": "create_virtual",
         "requestBody": {
           "content": {

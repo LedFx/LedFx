@@ -21,7 +21,7 @@ them with its own request.
 ### subscribe_event
 
 ``` json
-{"id": 9004, "type": "subscribe_event", "event_type": "effect_set", "event_filter": {"virtual_id": "desk"}}
+{"id": 9004, "type": "subscribe_event", "event_type": "effect_set", "event_filter": {"virtual_id": "vrt_7k2m9x4qwe"}}
 ```
 
 - `event_type`: required, a nonempty string naming the event.
@@ -235,7 +235,7 @@ Returns metadata for all active websocket clients
     "ip": "127.0.0.1",
     "name": "Living Room Display",
     "type": "visualiser",
-    "device_id": "device-123",
+    "device_id": "dev_0c3r8t5hzn",
     "connected_at": 1708272000.123
   },
   "34361601-1416-428d-9b89-37c82281222d": {
@@ -295,7 +295,7 @@ Set client metadata when first connecting. This is typically sent once after rec
   "data": {
     "name": "Living Room Display",
     "type": "visualiser",
-    "device_id": "device-123"
+    "device_id": "dev_0c3r8t5hzn"
   }
 }
 ```
@@ -404,7 +404,7 @@ Broadcast a message to other clients based on target specification.
       "value": "visualiser"
     },
     "payload": {
-      "scene_id": "party-mode",
+      "scene_id": "scn_5h2k9w7qxc",
       "action": "activate"
     }
   }
@@ -505,7 +505,7 @@ This event is sent to **ALL clients subscribed** to `client_broadcast`, regardle
     "34361601-1416-428d-9b89-37c82281222d"
   ],
   "payload": {
-    "scene_id": "party-mode",
+    "scene_id": "scn_5h2k9w7qxc",
     "action": "activate"
   }
 }

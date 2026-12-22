@@ -26,12 +26,12 @@ A **Playlist** is an ordered collection of **scene references** (by `scene_id`) 
 
 ```json
 {
-  "id": "evening-cycle",
+  "id": "pls_4h8n2vq6ya",
   "name": "Evening Cycle",
   "items": [
-    { "scene_id": "warm-fade",   "duration_ms": 30000 },
-    { "scene_id": "neon-ripple", "duration_ms": 45000 },
-    { "scene_id": "calm-amber" }
+    { "scene_id": "scn_0b5k7n1tqd",   "duration_ms": 30000 },
+    { "scene_id": "scn_9z3e6m2jwr", "duration_ms": 45000 },
+    { "scene_id": "scn_6v0x4c8hsa" }
   ],
   "default_duration_ms": 30000,
   "mode": "sequence",
@@ -48,7 +48,7 @@ A **Playlist** is an ordered collection of **scene references** (by `scene_id`) 
 ```
 
 **Field semantics**
-- `id` *(string)*: Stable identifier. If omitted on creation, generated from `name` (lowercase, hyphenated).
+- `id` *(string)*: Stable identifier that LedFx makes (`pls_` and ten random characters).
 - `name` *(string)*: Human-readable title.
 - `items[*]` *(array of objects)*:
   - `scene_id` *(string, required)*: Existing scene identifier.
@@ -64,11 +64,11 @@ A **Playlist** is an ordered collection of **scene references** (by `scene_id`) 
 
 ```json
 {
-  "active_playlist": "evening-cycle",
+  "active_playlist": "pls_4h8n2vq6ya",
   "index": 1,
   "order": [0, 2, 1],
-  "scenes": ["warm-fade", "calm-amber", "neon-ripple"],
-  "scene_id": "calm-amber",
+  "scenes": ["scn_0b5k7n1tqd", "scn_6v0x4c8hsa", "scn_9z3e6m2jwr"],
+  "scene_id": "scn_6v0x4c8hsa",
   "mode": "sequence",
   "paused": false,
   "remaining_ms": 12000,
@@ -107,7 +107,8 @@ A **Playlist** is an ordered collection of **scene references** (by `scene_id`) 
 
 ## POST `/api/playlists` - Create/Replace (Upsert)
 
-Creates a new playlist or replaces an existing one with the same `id`.
+Creates a new playlist, or replaces the one with this `id`. An `id` that no
+playlist has is refused.
 
 A change to the playlist that is playing counts at once:
 
@@ -124,12 +125,12 @@ A deleted scene leaves the playing playlist in the same way.
 
 ```json
 {
-  "id": "evening-cycle",                   // optional; generated from "name" if omitted
+  "id": "pls_4h8n2vq6ya",                  // only to replace a playlist; leave out for a new one
   "name": "Evening Cycle",
   "items": [
-    { "scene_id": "warm-fade",   "duration_ms": 30000 },
-    { "scene_id": "neon-ripple", "duration_ms": 45000 },
-    { "scene_id": "calm-amber" }
+    { "scene_id": "scn_0b5k7n1tqd",   "duration_ms": 30000 },
+    { "scene_id": "scn_9z3e6m2jwr", "duration_ms": 45000 },
+    { "scene_id": "scn_6v0x4c8hsa" }
   ],
   "default_duration_ms": 30000,
   "mode": "sequence",
@@ -188,7 +189,7 @@ Action-based controller for playlists. Actions are divided into two categories:
 These actions need to specify which playlist to operate on:
 
 ```json
-{ "id": "evening-cycle", "action": "start" }
+{ "id": "pls_4h8n2vq6ya", "action": "start" }
 ```
 
 - `start` — Starts the specified playlist; stops any currently active playlist first.
@@ -196,7 +197,7 @@ These actions need to specify which playlist to operate on:
 You may optionally include a `mode` field with the `start` action to temporarily override the playlist's configured playback mode for this run only. The allowed values are `"sequence"` or `"shuffle"`. This override does not persist to the stored playlist — it only affects order generation for the started session.
 
 ```json
-{ "id": "evening-cycle", "action": "start", "mode": "shuffle" }
+{ "id": "pls_4h8n2vq6ya", "action": "start", "mode": "shuffle" }
 ```
 
 - `start` — Starts the specified playlist; stops any currently active playlist first. Optionally accepts `mode: "sequence"|"shuffle"` to override the playlist's stored mode for the runtime session.
@@ -204,7 +205,7 @@ You may optionally include a `mode` field with the `start` action to temporarily
 You may also pass a `timing` object with the `start` action to temporarily override timing settings for the running session. The timing object follows the same shape as the playlist `timing` field (for example, enabling jitter and setting factor_min/factor_max). The runtime timing override is applied only for the active session and is not persisted to the stored playlist.
 
 ```json
-{ "id": "evening-cycle", "action": "start", "timing": { "jitter": { "enabled": true, "factor_min": 0.5, "factor_max": 1.5 } } }
+{ "id": "pls_4h8n2vq6ya", "action": "start", "timing": { "jitter": { "enabled": true, "factor_min": 0.5, "factor_max": 1.5 } } }
 ```
 
 You can also explicitly disable jitter at start (overrides stored playlist timing):
@@ -212,7 +213,7 @@ You can also explicitly disable jitter at start (overrides stored playlist timin
 Pass an empty timing object to clear/override timing (no jitter):
 
 ```json
-{ "id": "evening-cycle", "action": "start", "timing": {} }
+{ "id": "pls_4h8n2vq6ya", "action": "start", "timing": {} }
 ```
 
 - `start` — Starts the specified playlist; stops any currently active playlist first. Optionally accepts `mode: "sequence"|"shuffle"` and `timing: { ... }` to override the playlist's stored mode/timing for the runtime session.
@@ -240,7 +241,7 @@ Stops the playlist if active, then deletes it. Requires JSON body with playlist 
 
 ### Body
 ```json
-{ "id": "evening-cycle" }
+{ "id": "pls_4h8n2vq6ya" }
 ```
 
 ### Responses
@@ -259,7 +260,7 @@ Stops the playlist if active, then deletes it. The playlist ID is specified in t
 
 ### Example
 ```bash
-curl -X DELETE http://localhost:8888/api/playlists/evening-cycle
+curl -X DELETE http://localhost:8888/api/playlists/pls_4h8n2vq6ya
 ```
 
 ---
@@ -268,7 +269,7 @@ curl -X DELETE http://localhost:8888/api/playlists/evening-cycle
 
 **200 OK**
 ```json
-{ "playlists": { "evening-cycle": { "id": "evening-cycle", "name": "Evening Cycle", "items": [] } } }
+{ "playlists": { "pls_4h8n2vq6ya": { "id": "pls_4h8n2vq6ya", "name": "Evening Cycle", "items": [] } } }
 ```
 
 ---
@@ -277,7 +278,7 @@ curl -X DELETE http://localhost:8888/api/playlists/evening-cycle
 
 **200 OK**
 ```json
-{ "status": "success", "data": { "playlist": { "id": "evening-cycle", "name": "Evening Cycle", "items": [] } } }
+{ "status": "success", "data": { "playlist": { "id": "pls_4h8n2vq6ya", "name": "Evening Cycle", "items": [] } } }
 ```
 
 **200 OK (failed)** — playlist not found envelope.
@@ -323,12 +324,12 @@ sequenceDiagram
 curl -X POST http://localhost:8888/api/playlists \
   -H "Content-Type: application/json" \
   -d '{
-    "id":"evening-cycle",
+    "id":"pls_4h8n2vq6ya",
     "name":"Evening Cycle",
     "items":[
-      { "scene_id":"warm-fade",   "duration_ms":30000 },
-      { "scene_id":"neon-ripple", "duration_ms":45000 },
-      { "scene_id":"calm-amber" }
+      { "scene_id":"scn_0b5k7n1tqd",   "duration_ms":30000 },
+      { "scene_id":"scn_9z3e6m2jwr", "duration_ms":45000 },
+      { "scene_id":"scn_6v0x4c8hsa" }
     ],
     "default_duration_ms":30000,
     "mode":"sequence"
@@ -339,14 +340,14 @@ curl -X POST http://localhost:8888/api/playlists \
 ```bash
 curl -X PUT http://localhost:8888/api/playlists \
   -H "Content-Type: application/json" \
-  -d '{ "id":"evening-cycle", "action":"start" }'
+  -d '{ "id":"pls_4h8n2vq6ya", "action":"start" }'
 ```
 
 **Start playlist with runtime-only mode override (shuffle)**
 ```bash
 curl -X PUT http://localhost:8888/api/playlists \
   -H "Content-Type: application/json" \
-  -d '{ "id":"evening-cycle", "action":"start", "mode":"shuffle" }'
+  -d '{ "id":"pls_4h8n2vq6ya", "action":"start", "mode":"shuffle" }'
 ```
 
 **Bump to next (bypass timeout)**
@@ -449,7 +450,7 @@ Each event includes a small JSON payload. Here are the supported events, when th
   - When: emitted immediately after a playlist is started (via API or programmatic start).
   - Payload:
     ```json
-    { "playlist_id": "evening-cycle", "index": 0, "scene_id": "warm-fade", "effective_duration_ms": 30000 }
+    { "playlist_id": "pls_4h8n2vq6ya", "index": 0, "scene_id": "scn_0b5k7n1tqd", "effective_duration_ms": 30000 }
     ```
   - Notes: `index` is the concrete position within the current play order and `scene_id` is the scene activated at that index (if available).
 
@@ -457,14 +458,14 @@ Each event includes a small JSON payload. Here are the supported events, when th
   - When: emitted each time the playlist advances to a new item (auto-advance or after a `next`/`prev`).
   - Payload:
     ```json
-    { "playlist_id": "evening-cycle", "index": 1, "scene_id": "calm-amber", "effective_duration_ms": 45000 }
+    { "playlist_id": "pls_4h8n2vq6ya", "index": 1, "scene_id": "scn_6v0x4c8hsa", "effective_duration_ms": 45000 }
     ```
 
 - **playlist_paused**
   - When: emitted when playback is paused.
   - Payload:
     ```json
-    { "playlist_id": "evening-cycle", "index": 1, "scene_id": "calm-amber", "effective_duration_ms": 45000, "remaining_ms": 12000 }
+    { "playlist_id": "pls_4h8n2vq6ya", "index": 1, "scene_id": "scn_6v0x4c8hsa", "effective_duration_ms": 45000, "remaining_ms": 12000 }
     ```
   - Notes: the runtime will also store `remaining_ms` for the current item so callers can resume from the same point. The `playlist_paused` event includes the `remaining_ms` value.
 
@@ -472,14 +473,14 @@ Each event includes a small JSON payload. Here are the supported events, when th
   - When: emitted when playback is resumed after a pause.
   - Payload:
     ```json
-    { "playlist_id": "evening-cycle", "index": 1, "scene_id": "calm-amber", "effective_duration_ms": 45000, "remaining_ms": 12000 }
+    { "playlist_id": "pls_4h8n2vq6ya", "index": 1, "scene_id": "scn_6v0x4c8hsa", "effective_duration_ms": 45000, "remaining_ms": 12000 }
     ```
 
 - **playlist_stopped**
   - When: emitted when a playlist is stopped (either explicitly or because another playlist was started).
   - Payload:
     ```json
-    { "playlist_id": "evening-cycle", "effective_duration_ms": 45000, "remaining_ms": 12000 }
+    { "playlist_id": "pls_4h8n2vq6ya", "effective_duration_ms": 45000, "remaining_ms": 12000 }
     ```
 
 - **Timing jitter (if enabled):**

@@ -276,45 +276,13 @@ controlled by a single virtual in ledfx.
 To place LEDs anywhere on a grid instead, use the matrix editor: see
 [How To: Map LEDs onto a Matrix](mapping.md).
 
-## Reserved Device Naming: Gap Devices
-
-**IMPORTANT:** Avoid naming your devices with the `gap-` prefix.
-
-### What are Gap Devices?
+## Gaps in a matrix
 
 The empty cells of a matrix, where no physical LEDs exist, are gaps: segments
 of the virtual that go to no device. In the API, a gap is a segment with the
 device id `gap`, and it needs no device.
 
-Frontends up to 2.2.0 send `gap-` and the virtual's id instead, and the matrix
-editor makes a placeholder device with that name. These are gap devices. LedFx
-treats their segments as gaps too.
-
-### Identification
-
-Gap devices are identified by **both** of the following criteria:
-
--   Device name starts with `gap-` (e.g., `gap-0`, `gap-1`)
--   Device type is `dummy`
-
-### Why This Matters
-
-If you name your own devices with the `gap-` prefix and set them as dummy
-type, LedFx treats them as gap placeholders:
-
--   Nothing is sent to them, and they never turn on.
--   Their pixels still count in the virtual's `pixel_count`, and effects draw
-    them. That keeps the empty space in the layout: a shape crosses the gap
-    instead of jumping over it.
-
-### Best Practice
-
-**Do not name your devices starting with `gap-`**. This naming convention
-is reserved for internal use by the matrix editor. Choose descriptive
-names like:
-
--   `strip-1`, `matrix-main`, `bedroom-leds` ✓
--   `gap-device`, `gap-strip` ✗
-
-If you have existing devices with `gap-` names, rename them to avoid
-conflicts with the matrix editor's placeholder system.
+Older versions of the matrix editor sent `gap-` and the virtual's id instead,
+and made a dummy device with that name. The update to LedFx 3.0.0 turns those
+segments into gaps and removes the dummy devices. After it, a device may have
+any name, also one that starts with `gap-`.

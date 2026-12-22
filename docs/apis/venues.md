@@ -10,9 +10,9 @@ running, until the override is cleared. A virtual belongs to one venue at most.
 
 ```json
 {
-  "id": "main-stage",
+  "id": "ven_5ctkat48hw",
   "name": "Main Stage",
-  "virtual_ids": ["left-wall", "right-wall"],
+  "virtual_ids": ["vrt_7k2m9x4qwe", "vrt_0c3r8t5hzn"],
   "paused": false,
   "color_pads": {
     "rows": 1,
@@ -25,7 +25,8 @@ running, until the override is cleared. A virtual belongs to one venue at most.
 }
 ```
 
-- `id`: made from the name when the venue is created. Renaming the venue keeps it.
+- `id`: LedFx makes it when the venue is created. It says nothing about the name and
+  never changes.
 - `paused`: whether the [DMX Input](../howto/soundswitch_dmx.md) leaves the
   venue's virtuals alone. The two `GET` requests also say `dmx_mapped`: whether
   a DMX mapping controls the venue or one of its virtuals.
@@ -41,8 +42,8 @@ running, until the override is cleared. A virtual belongs to one venue at most.
 | `POST /api/venues` | `{"name": "Main Stage", "rows": 4, "cols": 4}` | Creates a venue without virtuals, its pads filled with a rainbow. `rows` and `cols` are optional and default to 4 |
 | `GET /api/venues/{venue_id}` | | Returns one venue: `{"venue": {...}}` |
 | `PUT /api/venues/{venue_id}` | `{"name": "...", "color_pads": {...}}` | Changes the name, the pads or both |
-| `PUT /api/venues/{venue_id}` | `{"action": "add_virtual", "virtual_id": "left-wall"}` | Adds a virtual, which gets the colour of the pad that is on. Fails if it is in another venue |
-| `PUT /api/venues/{venue_id}` | `{"action": "remove_virtual", "virtual_id": "left-wall"}` | Removes a virtual and clears its override |
+| `PUT /api/venues/{venue_id}` | `{"action": "add_virtual", "virtual_id": "vrt_7k2m9x4qwe"}` | Adds a virtual, which gets the colour of the pad that is on. Fails if it is in another venue |
+| `PUT /api/venues/{venue_id}` | `{"action": "remove_virtual", "virtual_id": "vrt_7k2m9x4qwe"}` | Removes a virtual and clears its override |
 | `DELETE /api/venues/{venue_id}` | | Deletes the venue and clears its virtuals' overrides |
 | `POST /api/venues/{venue_id}/override` | `{"pad_index": 0}` | Activates a pad. Pads are counted from 0, row by row |
 | `DELETE /api/venues/{venue_id}/override` | | Clears the override |
