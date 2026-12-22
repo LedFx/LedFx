@@ -11,11 +11,11 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    StringConstraints,
     model_validator,
 )
 
 from ledfx.api.v2.models.ids import ListedVirtualIdParam
+from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.palette import drawable_gradient
 from ledfx.api.v2.models.virtuals import MAX_TARGETS, ColorStr
 from ledfx.color import RGB, parse_gradient
@@ -39,9 +39,6 @@ def _validate_gradient(value: str) -> str:
     return value
 
 
-VenueName = Annotated[
-    str, StringConstraints(min_length=1, max_length=128, pattern=r"\S")
-]
 GridSide = Annotated[int, Field(ge=1, le=VENUE_GRID_MAX)]
 VenueVirtualIds = Annotated[list[ListedVirtualIdParam], Field(max_length=MAX_TARGETS)]
 Move = Annotated[
@@ -128,7 +125,7 @@ class VenueCreate(BaseModel):
 
     model_config = _CLOSED
 
-    name: VenueName
+    name: Name
     rows: GridSide = 4
     columns: GridSide = 4
     virtual_ids: VenueVirtualIds = []
@@ -140,7 +137,7 @@ class VenueUpdate(BaseModel):
 
     model_config = _CLOSED
 
-    name: VenueName
+    name: Name
     virtual_ids: VenueVirtualIds
     move: Move
     color_pads: VenueColorPadsPut

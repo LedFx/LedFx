@@ -4,6 +4,7 @@ from typing import Annotated
 
 from pydantic import Field
 
+from ledfx.api.v2.models.names import Name
 from ledfx.audio_inputs import input_id
 from ledfx.effects.audio import NetworkSourceKind, network_device_name
 
@@ -22,10 +23,8 @@ def input_id_of(kind: NetworkSourceKind, server_id: str) -> str:
 
 ServerIdParam = Annotated[str, Field(min_length=1, max_length=128)]
 ServerName = Annotated[
-    str,
+    Name,
     Field(
-        min_length=1,
-        max_length=128,
         title="Name",
         description="What you call the server. It can't be changed later.",
     ),

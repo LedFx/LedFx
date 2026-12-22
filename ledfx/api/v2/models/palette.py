@@ -5,14 +5,13 @@ from typing import Annotated, Self
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
+from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.virtuals import ColorStr
 from ledfx.color import Gradient as ParsedGradient
 from ledfx.color import parse_gradient
 from ledfx.palette import PaletteEntry
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
-
-EntryName = Annotated[str, Field(min_length=1, max_length=128)]
 
 
 def drawable_gradient(value: str) -> str:
@@ -60,7 +59,7 @@ class ColorCreate(BaseModel):
 
     model_config = _CLOSED
 
-    name: EntryName
+    name: Name
     value: ColorStr
 
 
@@ -73,7 +72,7 @@ class GradientCreate(BaseModel):
 
     model_config = _CLOSED
 
-    name: EntryName
+    name: Name
     value: GradientStr
 
 

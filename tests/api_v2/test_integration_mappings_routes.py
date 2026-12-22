@@ -430,6 +430,27 @@ async def test_a_fixture_has_only_its_four_channels(v2_client: Client) -> None:
     assert problem["errors"][0]["loc"] == ["body", "fixture", "channels", "w"]
 
 
+@pytest.mark.parametrize("stored", ["  Old ", "  ", "a\nb"])
+async def test_a_stored_name_stays_when_something_else_changes(
+    v2_client: Client, stored: str
+) -> None:
+    load(v2_client, {**STORED_BUTTON, "name": stored})
+    [button] = await listed(v2_client)
+    resp = await v2_client.patch(f"{URL}/{button['id']}", json={"active": False})
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["name"] == stored
+
+
+@pytest.mark.parametrize(
+    "mapping", [BUTTON, WASH, {"type": "color", "virtual_id": IDS.bird}]
+)
+async def test_a_blank_name_is_none(
+    v2_client: Client, mapping: dict[str, object]
+) -> None:
+    assert (await created(v2_client, {**mapping, "name": " Old "}))["name"] == "Old"
+    assert (await created(v2_client, {**mapping, "name": "  "}))["name"] is None
+
+
 async def test_a_light_must_be_there(v2_client: Client) -> None:
     resp = await v2_client.post(URL, json={**WASH, "virtual_id": "nosuch"})
     problem = await expect_problem(resp, 422, "validation")

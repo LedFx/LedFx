@@ -141,7 +141,7 @@ class PaletteEntries(ABC, Generic[Saved]):
         and Conflict for a name that is taken, ignoring case."""
         assert_loop_thread(self._ledfx.loop)
         self._ensure_free(name)
-        return self._add(name.strip(), self._checked_or_raise(value))
+        return self._add(name, self._checked_or_raise(value))
 
     def update(
         self, entry_id: str, *, name: str | None = None, value: str | None = None
@@ -153,10 +153,7 @@ class PaletteEntries(ABC, Generic[Saved]):
         if name is not None:
             self._ensure_free(name, renamed_id=entry_id)
         new_value = entry.value if value is None else self._checked_or_raise(value)
-        new_name = entry.name
-        if name is not None and name != entry.name:
-            new_name = name.strip()
-        self._store(entry_id, new_name, new_value)
+        self._store(entry_id, entry.name if name is None else name, new_value)
         return self.get_or_raise(entry_id)
 
     def delete(self, entry_id: str) -> None:

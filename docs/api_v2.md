@@ -41,6 +41,11 @@ Request bodies are JSON and are checked strictly: unknown keys, wrong types
 (`"0.5"` for a number) and out-of-range values are refused with a 422 problem whose `errors` name each
 field, for example `["body", "config", "max_brightness"]`.
 
+A name has at most 128 characters. LedFx stores it without the spaces around it,
+and refuses one with a control character, such as a line break, with a 422. So it
+does with one that shows nothing: empty, or only spaces and invisible characters.
+Only a DMX mapping needs no name, and there such a one becomes `null`.
+
 Virtuals:
 
 | Method and path | What it does |

@@ -14,6 +14,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.core.partial import Patch
+from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.plugins import MAX_TEXT
 from ledfx.configuration.fields import X_ENUM_SOURCE, JsonExtra, SceneIdStr
 from ledfx.configuration.models import Playlist as StoredPlaylist
@@ -30,7 +31,6 @@ MAX_ITEMS = 1000
 MAX_FACTOR = 100
 
 PlaylistMode = Literal["sequence", "shuffle"]
-PlaylistName = Annotated[str, Field(min_length=1, max_length=128)]
 Text = Annotated[str, Field(max_length=MAX_TEXT)]
 DurationMs = Annotated[int, Field(ge=MIN_DURATION_MS, le=MAX_DURATION_MS)]
 Factor = Annotated[float, Field(ge=0, le=MAX_FACTOR)]
@@ -135,7 +135,7 @@ class PlaylistCreate(BaseModel):
 
     model_config = _CLOSED
 
-    name: PlaylistName
+    name: Name
     image: Text | None = Field(
         "Wallpaper",
         description="An icon's name, or an image's path or URL. Left out: Wallpaper",
@@ -174,7 +174,7 @@ class PlaylistUpdate(BaseModel):
 
     model_config = _CLOSED
 
-    name: PlaylistName
+    name: Name
     image: Text | None
     every_scene: bool
     items: Annotated[list[PlaylistItemPut], Field(max_length=MAX_ITEMS)]

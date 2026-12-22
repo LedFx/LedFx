@@ -13,6 +13,7 @@ from weakref import WeakKeyDictionary
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.plugins import (
     MAX_TEXT,
     EffectConfigBody,
@@ -40,7 +41,6 @@ _CLOSED = ConfigDict(extra="forbid", frozen=True)
 # plugin registries have loaded (see ledfx.api.v2.models.plugins).
 _LAZY = ConfigDict(extra="forbid", frozen=True, defer_build=True)
 
-SceneName = Annotated[str, Field(min_length=1, max_length=128)]
 Text = Annotated[str, Field(max_length=MAX_TEXT)]
 # The effect type or preset id of an entry. Not TypeId or PresetIdParam: v1
 # stores longer ones, and an empty type. _new_entry refuses an unknown one.
@@ -318,7 +318,7 @@ class SceneCreate(BaseModel):
 
     model_config = _LAZY
 
-    name: SceneName
+    name: Name
     image: Text = "Wallpaper"
     tags: Text | None = None
     virtuals: SceneEntries | None = None
@@ -337,7 +337,7 @@ class SceneUpdate(BaseModel):
 
     model_config = _LAZY
 
-    name: SceneName
+    name: Name
     image: Text
     tags: Text | None
     virtuals: SceneEntries
@@ -369,7 +369,7 @@ class SceneSnapshot(BaseModel):
     model_config = _CLOSED
 
     virtual_ids: VirtualIds | None = None
-    name: SceneName | None = None
+    name: Name | None = None
 
 
 class SceneActivation(BaseModel):

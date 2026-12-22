@@ -45,7 +45,7 @@ class SnapcastServers(NetworkAudioServers[SnapcastServerConfig]):
 
     def add(self, name: str, settings: Mapping[str, object]) -> str:
         """Add a server and return its id, which it gets from name. Raises
-        Invalid for bad settings, and InUse when a server has that id."""
+        Invalid for a blank name or bad settings, and InUse when a server has that id."""
         assert_loop_thread(self._ledfx.loop)
         server = _checked_server(settings)
         server_id = self._free_id(name)

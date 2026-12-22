@@ -38,6 +38,7 @@ from ledfx.errors import Conflict, Invalid, LedFxError, NotFound, ensure_writabl
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
+from ledfx.names import NAME_IN_BODY, ensure_named
 from ledfx.saved_effects import SavedChange
 
 if TYPE_CHECKING:
@@ -196,9 +197,11 @@ class Drafts:
         from there.
 
         Raises NotFound for an unknown light or effect, Conflict when the light can't
-        show a draft or there are too many, and Invalid when the draft can't be drawn
-        there, or takes too long."""
+        show a draft or there are too many, and Invalid for a blank name and when the
+        draft can't be drawn there, or takes too long."""
         assert_loop_thread(self._ledfx.loop)
+        if name is not None:
+            ensure_named("effect", name, loc=NAME_IN_BODY)
         if effect_id is not None:
             self._ledfx.saved_effects.get_or_raise(effect_id)
         self._ensure_room()
@@ -239,6 +242,8 @@ class Drafts:
         Raises NotFound, and Invalid as create does."""
         assert_loop_thread(self._ledfx.loop)
         draft = self.get_or_raise(draft_id)
+        if name is not None:
+            ensure_named("effect", name, loc=NAME_IN_BODY)
         draft.changes_sent += 1
         number = draft.changes_sent
         has_changed = False

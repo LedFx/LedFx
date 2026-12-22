@@ -185,6 +185,13 @@ class TestListAndAdd:
         assert data["payload"]["type"] == "warning"
         assert "pcm codec" in data["payload"]["reason"]
 
+    async def test_a_blank_id_is_default(self, api: Api) -> None:
+        client, ledfx, *_ = api
+        body = {"id": " ", "host": "192.0.2.9"}
+        resp = await client.post("/api/snapcast/servers", json=body)
+        assert (await resp.json())["status"] == "success"
+        assert "default" in servers_of(ledfx)
+
     async def test_add_invalid_json(self, api: Api) -> None:
         client, *_ = api
         resp = await client.post("/api/snapcast/servers", data="{nope")

@@ -98,7 +98,7 @@ def _add_scene(core: MagicMock, name: str, **entry: object) -> str:
 
 def test_a_saved_effect_is_a_type_beside_the_built_in_ones(core: MagicMock) -> None:
     before = core.effects.types()
-    effect_id = _save(core, " Mine ")
+    effect_id = _save(core, "Mine")
     assert is_id(IdKind.SAVED_EFFECT, effect_id)
     assert core.effects.knows(effect_id)
     assert core.effects.get_class(effect_id).NAME == "Mine"
