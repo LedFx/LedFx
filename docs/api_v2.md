@@ -447,8 +447,9 @@ Behaviour worth knowing:
   `find_devices` turns that off, and so does `--offline`. What it finds is in
   `GET /found`; it never adds anything by itself. To search now, use
   `POST /discovery/{type}`: what that finds comes into the list too, also with
-  the setting off. Only an OpenRGB server on another computer doesn't: the job's
-  `result` has its devices.
+  the setting off. Some are only in the job's
+  `result`: MQTT brokers, Sendspin servers, and the devices of an OpenRGB server that
+  isn't asked at `127.0.0.1`.
 - An entry's `next_step` says what a client does with it. `add`: create a device
   with its `type`, and `add` as the `config`. `pair`: a hub whose button has to
   be pressed, a Hue bridge, at the address and port in `add`. `choose`: a hub

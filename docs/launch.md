@@ -12,7 +12,7 @@ When launching LedFx from the command line, or by editing properties of a deskto
 - `--host <address>`: Specify the address to host the LedFx web interface. Default localhost, 127.0.0.1
 - `--tray`: Force LedFx system tray icon.
 - `--no-tray`: Force no LedFx system tray icon.
-- `--offline`: Send no crash reports, don't check for updates and don't look for devices, whatever the settings say.
+- `--offline`: Send no crash reports, don't check for updates and don't look for devices, whatever the settings say. A search that you start yourself still works.
 - `--crash-reports yes|no`: Whether LedFx sends crash reports to its developers. LedFx stores the answer, so once is enough. An option that stays in a shortcut or a service file counts again at each start, also after you changed the setting in a client.
 - `--sentry-crash-test`: Crash LedFx, to test the crash reports of a LedFx that sends them.
 - `--ci-smoke-test`: Launch LedFx, check that it serves both of its web pages, and exit after 5 seconds. Fails if a part of LedFx is missing, or if LedFx can't watch for audio devices.

@@ -604,6 +604,39 @@ async def test_a_goodbye_counts_while_ledfx_looks_the_service_up(
     await until(core.found.items)
 
 
+async def test_one_that_comes_while_ledfx_reads_many_is_heard_the_next_time(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core.found.start()
+    await until(lambda: core.found.state().state == "listening")
+    await until(lambda: not core.found.state().searching)
+    with monkeypatch.context() as full:
+        full.setattr(found_module, "MOST_FOUND", 0)
+        network.mdns.appear(KITCHEN)
+        await asyncio.sleep(0.02)
+        assert core.found.items() == []
+    network.mdns.appear(KITCHEN)
+    await until(core.found.items)
+
+
+async def test_ledfx_keeps_only_so_many_names(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One device can announce itself by as many as it likes."""
+    monkeypatch.setattr(found_module, "MOST_ANNOUNCED", 3)
+    core.found.start()
+    await until(lambda: core.found.state().state == "listening")
+    for n in range(9):
+        service = replace(KITCHEN, name=f"x{n}._wled._tcp.local.")
+        network.mdns.appear(service)
+        await until(lambda service=service: service.name in core.found._announced)
+        assert len(core.found._announced) <= 3
+    for n in range(9):
+        network.mdns.leave(f"x{n}._wled._tcp.local.")
+    assert len(core.found._gone) <= 3
+    assert core.found.items() == []
+
+
 async def test_what_comes_back_is_heard_at_once(
     core: MagicMock, network: Network
 ) -> None:

@@ -51,6 +51,7 @@ MDNS_SEARCH_S = 3.0
 SEARCHES_UNTIL_GONE = 3
 # Anybody on the network can announce things, as many and as long as they like.
 MOST_FOUND = 200
+MOST_ANNOUNCED = 2 * MOST_FOUND
 MOST_ID_LENGTH = 128
 
 # What the list can say about itself. The reason stands beside it.
@@ -413,8 +414,13 @@ class FoundList:
     def _on_heard(self, type_id: str, announcement: Announcement, name: str) -> None:
         """A service announced itself, or answered."""
         self._gone.discard(name)
-        if name in self._announced or len(self._reading) >= MOST_FOUND:
+        if name in self._announced:
             return  # a search reads what it says now
+        if len(self._reading) >= MOST_FOUND:
+            hearer = self._hearers.get(type_id)
+            if hearer is not None:
+                hearer.forget(name)  # so its next announcement counts
+            return
         reading = asyncio.create_task(self._ask_and_read(type_id, announcement, name))
         self._reading.add(reading)
         reading.add_done_callback(self._reading.discard)
@@ -450,11 +456,15 @@ class FoundList:
         seen = await announcement.read(info)
         key = None if seen is None else self.note(type_id, seen)
         if key is not None:
+            if len(self._announced) >= MOST_ANNOUNCED:
+                # One light can have two names, not hundreds: the oldest goes.
+                del self._announced[next(iter(self._announced))]
             self._announced[info.name] = (said, key)
 
     def _on_gone(self, name: str) -> None:
         """A service said that it goes."""
-        self._gone.add(name)
+        if len(self._gone) < MOST_ANNOUNCED:
+            self._gone.add(name)
         _, key = self._announced.pop(name, (None, None))
         # One that got a new name says goodbye to the old one.
         if key in self._entries and not self._names_of(key):
