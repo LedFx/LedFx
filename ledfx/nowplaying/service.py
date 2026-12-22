@@ -303,6 +303,8 @@ class NowPlayingService:
                 abs(metadata.position - self._emitted_position) > _POSITION_DRIFT_PAUSED
             )
 
+        # By the clock on the wall, as clients count: when that is set, they
+        # need a new anchor too.
         predicted = self._emitted_position + (time.time() - self._emitted_timestamp)
         return abs(metadata.position - predicted) > _POSITION_DRIFT_PLAYING
 

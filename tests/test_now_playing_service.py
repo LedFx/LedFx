@@ -1863,6 +1863,34 @@ class TestSongDetectedTimestamp:
         assert event.timestamp == 1000.0
         assert service._emitted_timestamp == 1000.0
 
+    def test_a_set_clock_sends_a_new_anchor(
+        self,
+        service: NowPlayingService,
+        ledfx: MagicMock,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Clients count on from the timestamp by the clock on the wall, so
+        the one they have is an hour off once that is set back."""
+
+        def play_at(position: float, now: float) -> None:
+            monkeypatch.setattr("time.time", lambda: now)
+            service.set_metadata(
+                "smtc",
+                TrackMetadata(
+                    source_id="smtc", title="T", position=position, playing=True
+                ),
+            )
+
+        play_at(10.0, now=5000.0)
+        ledfx.events.fired.clear()
+
+        play_at(11.0, now=5001.0)
+        assert ledfx.events.fired == []
+
+        play_at(12.0, now=5002.0 - 3600)
+        (event,) = ledfx.events.fired
+        assert (event.position, event.timestamp) == (12.0, 5002.0 - 3600)
+
 
 class TestSongDetectedThumbnail:
     """The thumbnail is the cover of the track that the event names."""
