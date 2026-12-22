@@ -68,6 +68,16 @@ LONGEST_SLEEP_S = 0.02
 SWITCH_INTERVAL_S = 0.001
 # How long after a draw that raised it is due again.
 AFTER_AN_ERROR_S = 0.1
+# A lane is behind when, for this long, nothing on it was on time...
+BEHIND_FOR_S = 10.0
+# ...which means that it never had longer than this to wait (a light that
+# takes longer than its frame rate allows is due again 1 ms after a frame)...
+LONGEST_PAUSE_BEHIND_S = 0.0015
+# ...and that it spent at least this share of the time drawing: an effect may
+# ask for a step every ms.
+SHARE_DRAWING_BEHIND = 0.8
+# Seconds between two warnings about it.
+BEHIND_LOG_INTERVAL_S = 600.0
 # Seconds between two log lines about the same Drawn raising.
 ERROR_LOG_INTERVAL_S = 5.0
 # The same for one that hangs: each has a whole stack, and a light may hang with
@@ -153,6 +163,11 @@ class _Lane:
     thread: threading.Thread | None = None
     # How many threads this lane has had, to name the next one.
     threads_started: int = 0
+    # Since when it has been behind, and how long it has drawn since.
+    behind_since: float | None = None
+    drew_for: float = 0.0
+    # When it last warned about that.
+    behind_logged_at: float = float("-inf")
 
 
 class Drawing:
@@ -266,6 +281,7 @@ class Drawing:
     def _start_thread(self, lane: _Lane) -> None:
         """Give lane a new thread. The caller holds the lock."""
         lane.threads_started += 1
+        lane.behind_since = None
         name = lane.name.value
         if lane.threads_started > 1:
             name = f"{name} {lane.threads_started}"
@@ -309,11 +325,15 @@ class Drawing:
                 if wait <= 0:
                     heapq.heappop(lane.heap)
                     entry.drawing_since, entry.drawing_on = now, me
+                elif wait > LONGEST_PAUSE_BEHIND_S:
+                    lane.behind_since = None
             if wait > 0:
                 self._sleep(min(wait, LONGEST_SLEEP_S))
                 continue
             due_in = self._draw(entry, now)
             with self._changed:
+                if lane.thread is me:
+                    self._warn_if_behind(lane, now, self._clock())
                 self._drawn(entry, now, due_in)
 
     def _draw(self, entry: _Entry, began: float) -> float | None:
@@ -365,6 +385,36 @@ class Drawing:
             min(2 * entry.late_for, LATE_FOR_AT_MOST_S) if still_slow else LATE_FOR_S
         )
         entry.lane, entry.late_since = _LaneName.LATE, ended
+
+    def _warn_if_behind(self, lane: _Lane, began: float, ended: float) -> None:
+        """Warn once lane has been behind for BEHIND_FOR_S; a draw on it went
+        from began to ended. The caller holds the lock."""
+        if lane.behind_since is None:
+            lane.behind_since, lane.drew_for = began, 0.0
+        lane.drew_for += ended - began
+        behind_for = ended - lane.behind_since
+        if (
+            behind_for < BEHIND_FOR_S
+            or lane.drew_for < SHARE_DRAWING_BEHIND * behind_for
+            or ended - lane.behind_logged_at < BEHIND_LOG_INTERVAL_S
+        ):
+            return
+        lane.behind_logged_at = ended
+        if lane.name is _LaneName.LATE:
+            late = [e.drawn.name for e in self._entries.values() if e.lane is lane.name]
+            _LOGGER.warning(
+                "Too slow to draw for their frame rates, for %.0f s now: %s. A simpler "
+                "effect, fewer pixels or a lower frame rate help.",
+                behind_for,
+                ", ".join(sorted(late)),
+            )
+            return
+        _LOGGER.warning(
+            "This computer can't draw the lights as fast as their frame rates ask: "
+            "for %.0f s, all of them have been slower. Fewer lights at once, lower "
+            "frame rates or simpler effects on the largest lights help.",
+            behind_for,
+        )
 
     # On the watch's thread.
 
