@@ -13,15 +13,19 @@ import pytest
 from numpy.typing import NDArray
 from typing_extensions import override
 
+from ledfx.configuration.fields import VirtualIdStr
 from ledfx.drawing import Drawing
+from ledfx.effects import EffectRegistry
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.utils import fps_to_sleep_interval
 from ledfx.virtuals import FAILED_FRAMES_BEFORE_DARK, LOCK_RETRY_S, Virtual
+from tests.test_clone_lifecycle import capture
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     FakeDevice,
     FakeDeviceManager,
     add_virtual,
+    cfg,
     install_virtuals,
     stop_virtuals,
 )
@@ -54,6 +58,40 @@ def core() -> Iterator[MagicMock]:
     ledfx.drawing = MagicMock(spec=Drawing)
     yield ledfx
     stop_virtuals(ledfx)
+
+
+@pytest.mark.parametrize("effect_type", sorted(EffectRegistry(fake_ledfx()).classes()))
+def test_every_effect_draws_frames(
+    core: MagicMock,
+    effect_type: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Setting an effect succeeds even if drawing its first frame will fail."""
+    monkeypatch.setattr("ledfx.effects.clone.mss.mss", capture)
+    device = RecordingDevice(core, "matrix", 64)
+    core.devices = FakeDeviceManager(device)
+    virtual = add_virtual(core, "matrix", "matrix", [["matrix", 0, 63, False]])
+    virtual.replace_config(virtual.config.model_copy(update={"rows": 8}))
+    core.virtuals.set_effect(VirtualIdStr("matrix"), effect_type, cfg({}))
+    effect = virtual.active_effect
+    assert effect is not None
+    assert effect.type == effect_type
+    assert effect.name == core.effects.classes()[effect_type].NAME
+
+    # Both the virtual and temporal effects catch and log drawing errors.
+    with caplog.at_level(logging.ERROR, logger="ledfx"):
+        for _ in range(3):
+            if isinstance(effect, TemporalEffect):
+                effect.step()
+            virtual.draw_frame()
+
+    assert "frame render failed" not in caplog.text
+    assert "a step failed" not in caplog.text
+    assert len(device.sent) == 3
+    for frame in device.sent:
+        assert frame.shape == (64, 3)
+        assert np.isfinite(frame).all()
 
 
 def red_light(core: MagicMock) -> tuple[Virtual, RecordingDevice]:
