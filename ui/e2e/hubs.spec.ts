@@ -79,23 +79,44 @@ test('a bridge that LedFx found is paired by its button, and its areas are chose
 	await page.getByRole('button', { name: 'Add Living room' }).click();
 	await expect(page.getByRole('link', { name: 'Added. Open Living room' })).toBeVisible();
 	expect(sent).toEqual([living.add]);
+	// LedFx says that it has none for it: somebody has removed it.
+	await page.getByRole('button', { name: 'Look again' }).click();
+	await expect(page.getByRole('button', { name: 'Add Living room' })).toBeVisible();
 	expect(hubs.posted).toEqual(['/api/v2/pairing']);
 });
 
-test('a bridge at a typed address: nobody pressed, once more, and cancelled', async ({ page }) => {
+test('a bridge at a typed address: a slip, nobody pressed, once more, stopped and cancelled', async ({
+	page
+}) => {
 	const hubs = await answerHubs(page, []);
 	await page.goto('/#/add-device/hue');
-	await page.getByRole('textbox', { name: 'Address' }).fill('192.0.2.20');
-	await page.getByRole('button', { name: 'Connect' }).click();
+	const address = page.getByRole('textbox', { name: 'Address' });
+	const connect = page.getByRole('button', { name: 'Connect' });
 	const dialog = page.getByRole('dialog');
+	hubs.refuse('This is no address.');
+	await address.fill('192.0.2.');
+	await connect.click();
+	await expect(page.getByRole('alert')).toHaveText('This is no address.');
+	await expect(dialog).toBeHidden();
+	await expect(address).toHaveValue('192.0.2.');
+
+	hubs.refuse();
+	await address.fill('192.0.2.20');
+	await connect.click();
 	await expect(dialog.getByRole('status')).toHaveText(PRESS);
 	hubs.fail('Nobody pressed the button.');
 	await expect(dialog.getByRole('alert')).toHaveText('Nobody pressed the button.');
 	await dialog.getByRole('button', { name: 'Try again' }).click();
 	await expect(dialog.getByRole('status')).toHaveText(PRESS);
+	hubs.stop();
+	await expect(dialog.getByRole('alert')).toContainText('on another page');
+	await dialog.getByRole('button', { name: 'Try again' }).click();
+	await expect(dialog.getByRole('status')).toHaveText(PRESS);
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 	await expect(dialog).toBeHidden();
-	await expect.poll(() => hubs.posted).toEqual(['/api/v2/pairing', '/api/v2/pairing', 'cancel']);
+	await expect(address).toHaveValue('192.0.2.20');
+	const begun = Array.from({ length: 4 }, () => '/api/v2/pairing');
+	await expect.poll(() => hubs.posted).toEqual([...begun, 'cancel']);
 });
 
 test('a bridge that forgot LedFx is paired again, from its page', async ({ page }) => {

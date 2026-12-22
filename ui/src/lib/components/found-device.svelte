@@ -1,6 +1,6 @@
 <!-- A device that was found: with a choice about how it is added, if its type has one. -->
 <script lang="ts">
-	import type { DeviceId, HubId, Settings, VirtualId } from '$lib/api/types';
+	import type { DeviceId, HubId, Settings } from '$lib/api/types';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import FoundRow from './found-row.svelte';
@@ -25,12 +25,12 @@
 	const ledfx = useLedFx();
 	const type = $derived(ledfx.deviceType(device.type));
 
-	let added = $state<{ id: DeviceId; light: VirtualId | null }>();
+	let added = $state<DeviceId>();
 	/** To its light, which wants an effect next. Neither has to be there still. */
 	const to = $derived.by(() => {
-		const light = added?.light && ledfx.virtual(added.light);
+		const has = ledfx.device((id ?? added)!);
+		const light = has && ledfx.virtuals.find(({ device_id }) => device_id === has.id);
 		if (light) return href({ name: 'light', id: light.id });
-		const has = ledfx.device((added?.id ?? id)!);
 		return has && href({ name: 'device', id: has.id });
 	});
 
@@ -43,7 +43,7 @@
 		const config = { ...device.config, ...$state.snapshot(chosen) };
 		keep?.(true);
 		try {
-			added = await ledfx.api.addDevice(device.type, config, device.hub);
+			added = (await ledfx.api.addDevice(device.type, config, device.hub)).id;
 		} catch (error) {
 			keep?.(false);
 			throw error;

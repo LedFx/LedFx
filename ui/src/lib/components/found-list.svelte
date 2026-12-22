@@ -107,8 +107,7 @@
 		addingAll = false;
 	}
 
-	/** The address of the bridge that is being paired with. */
-	let pairing = $state<string>();
+	let pairing = $state<PairDialog>();
 	/** Its page lists what is behind it. */
 	async function choose({ type, config }: Offer) {
 		goTo({ name: 'hub', id: await ledfx.api.addHub(type as HubTypeId, config) });
@@ -172,7 +171,7 @@
 						facts={place(offer)}
 						action={offer.nextStep === 'pair' ? m.found_list_set_up() : m.found_list_choose()}
 						add={offer.nextStep === 'pair'
-							? async () => void (pairing = offer.address ?? undefined)
+							? async () => pairing!.pair({ address: offer.address! })
 							: () => choose(offer)}
 						ignore={() => ignore(offer)}
 					/>
@@ -215,4 +214,4 @@
 		</FindPanel>
 	</div>
 {/if}
-<PairDialog bind:target={pairing} />
+<PairDialog bind:this={pairing} />

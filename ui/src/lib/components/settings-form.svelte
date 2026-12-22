@@ -21,10 +21,12 @@
 		config?: Settings;
 		/** The secrets that LedFx has: they aren't in config. */
 		secrets?: string[];
+		/** What was entered stays after save, which only begins something with it. */
+		keeps?: boolean;
 		/** Resolves when LedFx has them. */
 		save: (changes: Settings) => Promise<void>;
 	}
-	let { label, action, fields, config, secrets, save }: Props = $props();
+	let { label, action, fields, config, secrets, keeps = false, save }: Props = $props();
 	const ledfx = useLedFx();
 
 	let changes = $state<Settings>({});
@@ -86,7 +88,7 @@
 		if (Object.keys(outside).length > 0) return;
 		const nothing = config && Object.keys(changes).length === 0;
 		if (nothing) return discard();
-		if (await submission.run(() => save($state.snapshot(changes)))) {
+		if ((await submission.run(() => save($state.snapshot(changes)))) && !keeps) {
 			discard();
 			if (config) toast.success(m.shared_saved()); // a new one goes to its own page
 		}
@@ -101,7 +103,7 @@
 		{submission}
 		{problem}
 		canSave={(isNew || isChanged) && Object.keys(outside).length === 0}
-		isUnsaved={isChanged}
+		isUnsaved={isChanged && !keeps}
 		onsave={submit}
 		ondiscard={isNew ? undefined : discard}
 	>

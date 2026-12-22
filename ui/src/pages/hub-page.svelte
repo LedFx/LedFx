@@ -1,6 +1,6 @@
 <!-- A bridge or a server: whether LedFx can use it, what is behind it, and its settings. -->
 <script lang="ts">
-	import type { Hub, HubId, Settings } from '$lib/api/types';
+	import type { HubId, Settings } from '$lib/api/types';
 	import BehindHub from '$lib/components/behind-hub.svelte';
 	import HubStatus from '$lib/components/hub-status.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
@@ -13,6 +13,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import { removalSentences } from '$lib/removal';
 	import { href } from '$lib/router.svelte';
+	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import NotFoundPage from './not-found-page.svelte';
 
@@ -21,7 +22,8 @@
 	const hub = $derived(ledfx.hub(id));
 	const type = $derived(hub && ledfx.hubType(hub.type));
 
-	let pairing = $state<Hub>();
+	let pairing = $state<PairDialog>();
+	const pairAgain = () => attempt(m.hub_pair_failed(), () => pairing!.pair(id));
 	const save = (changes: Settings) => ledfx.api.updateHub(id, changes);
 </script>
 
@@ -58,7 +60,7 @@
 					{/if}
 				</p>
 				{#if hub.needsPairing}
-					<Button size="lg" onclick={() => (pairing = hub)}>{m.hub_pair_again()}</Button>
+					<Button size="lg" onclick={pairAgain}>{m.hub_pair_again()}</Button>
 				{/if}
 			</div>
 		{/if}
@@ -70,7 +72,7 @@
 			{save}
 		/>
 	</div>
-	<PairDialog bind:target={pairing} />
+	<PairDialog bind:this={pairing} />
 {:else}
 	<NotFoundPage />
 {/if}

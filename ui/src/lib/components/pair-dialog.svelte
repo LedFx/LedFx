@@ -1,7 +1,7 @@
-<!-- Pairs with a bridge. It opens with the pairing under way, and says what to press. -->
+<!-- Pairs with a bridge: says what to press, and leads to its page. -->
 <script lang="ts">
-	import { untrack } from 'svelte';
-	import type { Hub } from '$lib/api/types';
+	import { onDestroy } from 'svelte';
+	import type { HubId } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { m } from '$lib/paraglide/messages.js';
@@ -10,40 +10,56 @@
 	import { Submission } from '$lib/state/submission.svelte';
 	import ErrorText from './error-text.svelte';
 
-	/** One that LedFx has, or the address of a new one. Closed without. */
-	let { target = $bindable() }: { target: Pick<Hub, 'id' | 'name'> | string | undefined } =
-		$props();
 	const ledfx = useLedFx();
+	let open = $state(false);
+	let bridge: HubId | { address: string } | undefined;
 	/** Of this pairing: one that was cancelled can still end after the next one has begun. */
 	let submission = $state.raw(new Submission());
 	let whatToDo = $state<string>();
 	let pairing = new AbortController();
 
-	async function pair() {
-		const current = target!;
+	/**
+	 * With one that LedFx has, or the address of a new one. Resolves when LedFx has begun, and this is
+	 * open. Throws when it can't, such as with half an address.
+	 */
+	export function pair(target: HubId | { address: string }): Promise<void> {
+		bridge = target;
 		const { signal } = (pairing = new AbortController());
 		whatToDo = undefined;
-		submission = new Submission();
-		await submission.run(async () => {
-			const id = await ledfx.api.pairHub(
-				typeof current === 'string' ? { type: 'hue', address: current } : current.id,
-				(words) => (whatToDo = words),
-				signal
-			);
-			if (!id) return;
-			target = undefined;
-			goTo({ name: 'hub', id });
+		const current = (submission = new Submission());
+		return new Promise((begun, refused) => {
+			void current.run(async () => {
+				try {
+					const id = await ledfx.api.pairHub(
+						target,
+						(words) => {
+							open = true;
+							whatToDo = words;
+							begun();
+						},
+						signal
+					);
+					if (id) {
+						open = false;
+						goTo({ name: 'hub', id });
+					}
+					begun();
+				} catch (error) {
+					refused(error); // nobody hears it any more once it had begun
+					throw error;
+				}
+			});
 		});
 	}
-	$effect(() => {
-		if (!target) return;
-		untrack(() => void pair());
-		// Also when the page is left: a later press of the button would let LedFx in.
-		return () => pairing.abort();
-	});
+	const cancel = () => {
+		open = false;
+		pairing.abort();
+	};
+	// A later press of the button would let LedFx in.
+	onDestroy(() => pairing.abort());
 </script>
 
-<Dialog.Root bind:open={() => target !== undefined, (isOpen) => isOpen || (target = undefined)}>
+<Dialog.Root bind:open={() => open, (isOpen) => isOpen || cancel()}>
 	<Dialog.Content>
 		<Dialog.Header>
 			<Dialog.Title>{m.pair_title()}</Dialog.Title>
@@ -60,11 +76,14 @@
 		</p>
 		<ErrorText message={submission.busy ? undefined : submission.problem} />
 		<Dialog.Footer>
-			<Button variant="outline" size="lg" onclick={() => (target = undefined)}>
+			<Button variant="outline" size="lg" onclick={cancel}>
 				{m.action_cancel()}
 			</Button>
 			{#if !submission.busy && submission.problem}
-				<Button size="lg" onclick={pair}>{m.action_try_again()}</Button>
+				<!-- Why it can't begin again shows here too. -->
+				<Button size="lg" onclick={() => pair(bridge!).catch(() => {})}>
+					{m.action_try_again()}
+				</Button>
 			{/if}
 		</Dialog.Footer>
 	</Dialog.Content>

@@ -159,7 +159,11 @@ test.describe('what LedFx finds by itself', () => {
 		page,
 		request
 	}) => {
-		const [device] = await read(request, '/api/v2/devices');
+		const devices: { id: string; name: string; own_virtual_id: string }[] = await read(
+			request,
+			'/api/v2/devices'
+		);
+		const device = devices.find(({ own_virtual_id }) => own_virtual_id === DESK)!;
 		const change = await answerFound(page, {});
 		const sent = await takeDevices(page, device);
 		await page.goto('/#/devices');

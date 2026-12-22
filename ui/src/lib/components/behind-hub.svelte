@@ -12,8 +12,16 @@
 	const type = $derived(ledfx.hubType(hub.type));
 
 	let behind = $state.raw<Behind[]>();
+	/** Each answer has rows of its own: LedFx knows better what was added than the rows before. */
+	let round = 0;
 	const look = async () => {
-		behind = await ledfx.api.behind(hub.id);
+		try {
+			behind = await ledfx.api.behind(hub.id);
+			round++;
+		} catch (error) {
+			behind = undefined; // it may all be gone
+			throw error;
+		}
 	};
 
 	const facts = ({ lights, leds, isTaken }: Behind) =>
@@ -25,10 +33,10 @@
 
 <FindPanel
 	title={m.behind_hub_title()}
-	about={m.behind_hub_about()}
+	about={type?.summary ?? ''}
 	nothing={type?.nothingBehind ?? ''}
 	found={behind}
-	keyOf={({ key }) => key}
+	keyOf={({ key }) => `${round} ${key}`}
 	search={look}
 	searchesAtOnce
 	isAside

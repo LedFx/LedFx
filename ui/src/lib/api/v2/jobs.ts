@@ -44,7 +44,9 @@ export async function followJob(
 			tell(job);
 			if (signal.aborted) return;
 			if (job.problem) throw new ApiError(job.problem.status, job.problem.detail);
-			if (job.status === 'cancelled') throw new Error(m.jobs_stopped());
+			if (job.status === 'cancelled') {
+				throw new Error(job.kind === 'pair' ? m.jobs_pairing_stopped() : m.jobs_stopped());
+			}
 			if (job.status !== 'running') return job;
 			const isTold = () => changed.has(job.id) || changed.has(null);
 			if (!isTold()) {

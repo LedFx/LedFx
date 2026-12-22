@@ -38,6 +38,8 @@ export type HubTypeId = components['schemas']['HubSchema']['type'];
 export interface HubType extends PluginType {
 	id: HubTypeId;
 	summary: string;
+	/** What to call one in a sentence. */
+	word: string;
 	/** What to do first. */
 	about?: string;
 	/** What to do when nothing is behind it. */

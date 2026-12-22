@@ -12,8 +12,7 @@
 	const ledfx = useLedFx();
 	const known = $derived(ledfx.hubs.filter((hub) => hub.type === type.id));
 	const fields = $derived(ledfx.fieldsOf(type));
-	/** The address that is being paired with. */
-	let pairing = $state<string>();
+	let pairing = $state<PairDialog>();
 
 	async function add(config: Settings) {
 		goTo({ name: 'hub', id: await ledfx.api.addHub(type.id, config) }, { replace: true });
@@ -43,13 +42,14 @@
 	{#if type.about}<p class="text-sm">{type.about}</p>{/if}
 	<SettingsForm label={m.shared_server_settings()} action={m.add_hub_add()} {fields} save={add} />
 {:else}
+	<p class="text-sm">{m.add_hub_pairs({ hub: type.word })}</p>
+	<!-- What was typed stays: nobody may press the button in time. -->
 	<SettingsForm
 		label={m.shared_connection()}
 		action={m.action_connect()}
 		fields={fields.filter(({ key }) => key === 'address')}
-		save={async ({ address }) => {
-			pairing = address as string;
-		}}
+		keeps
+		save={async ({ address }) => pairing!.pair({ address: address as string })}
 	/>
-	<PairDialog bind:target={pairing} />
+	<PairDialog bind:this={pairing} />
 {/if}

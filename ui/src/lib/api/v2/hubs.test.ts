@@ -27,7 +27,7 @@ test('pairs with a new bridge by its address, and with a known one by its id', a
 	const done = job({ status: 'succeeded', result: { hub_id: 'hub_1' } });
 	vi.mocked(v2.POST).mockResolvedValue(done as never);
 	const { signal } = new AbortController();
-	expect(await pairHub({ type: 'hue', address: '192.0.2.4' }, () => {}, signal)).toBe('hub_1');
+	expect(await pairHub({ address: '192.0.2.4' }, () => {}, signal)).toBe('hub_1');
 	expect(await pairHub('hub_1' as HubId, () => {}, signal)).toBe('hub_1');
 	expect(paths()).toEqual(['/api/v2/pairing', '/api/v2/hubs/{hub_id}/pairing']);
 });

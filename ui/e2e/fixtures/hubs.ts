@@ -51,6 +51,7 @@ export async function answerHubs(page: Page, start: Hub[], behind: Schemas['Behi
 	let hubs = start;
 	let ended: Partial<Schemas['Job']> = {};
 	const posted: string[] = [];
+	let refusal: Partial<Schemas['Problem']> | undefined;
 	const tell = await noticesOf(page);
 	const change = (next: Hub[]) => {
 		hubs = next;
@@ -72,6 +73,7 @@ export async function answerHubs(page: Page, start: Hub[], behind: Schemas['Behi
 	for (const path of ['pairing', 'hubs/*/pairing']) {
 		await page.route(`**/api/v2/${path}`, async (route) => {
 			posted.push(new URL(route.request().url()).pathname);
+			if (refusal) return route.fulfill({ status: 422, json: refusal });
 			ended = {};
 			await route.fulfill({ status: 202, json: job() });
 		});
@@ -93,6 +95,14 @@ export async function answerHubs(page: Page, start: Hub[], behind: Schemas['Behi
 		press: (hub: Hub) => {
 			hubs = [hub];
 			end({ status: 'succeeded', result: { hub_id: hub.id } });
+		},
+		/** Somebody closed it on another page, which ends it for everybody. */
+		stop: () => end({ status: 'cancelled' }),
+		/** The address is refused with this reason, until it is called without one. */
+		refuse: (msg?: string) => {
+			const errors = [{ loc: ['body', 'address'], msg: msg!, type: 'value_error' }];
+			const detail = 'One setting was refused.';
+			refusal = msg ? { status: 422, title: 'Validation failed', detail, errors } : undefined;
 		},
 		fail: (detail: string) =>
 			end({

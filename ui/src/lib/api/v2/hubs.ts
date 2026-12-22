@@ -97,12 +97,13 @@ export async function getBehind(id: HubId): Promise<Behind[]> {
 
 /**
  * Pairs with a bridge at an address, or again with one that LedFx has. Somebody has to press its
- * button meanwhile: tell gets LedFx's words for that. Gives the hub, or nothing when the signal
+ * button meanwhile: tell gets LedFx's words for that, once it has any. It is called from when LedFx
+ * has begun. Gives the hub, or nothing when the signal
  * aborts, which cancels the pairing: a later press would let LedFx in.
  */
 export async function pairHub(
-	target: { type: 'hue'; address: string } | HubId,
-	tell: (whatToDo: string) => void,
+	target: { address: string } | HubId,
+	tell: (whatToDo?: string) => void,
 	signal: AbortSignal
 ): Promise<HubId | undefined> {
 	let id: string | undefined;
@@ -110,14 +111,14 @@ export async function pairHub(
 		const job = await answer(
 			typeof target === 'string'
 				? v2.POST('/api/v2/hubs/{hub_id}/pairing', at(target))
-				: v2.POST('/api/v2/pairing', { body: target })
+				: v2.POST('/api/v2/pairing', { body: { type: 'hue', ...target } })
 		);
 		id = job.id;
 		return job;
 	};
 	const ended = await followJob(
 		start,
-		({ progress }) => progress && tell(progress.what_to_do),
+		({ progress }) => tell(progress?.what_to_do),
 		signal
 	);
 	if (!ended && id) {
