@@ -10,6 +10,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.scan_eye import move_eye
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -128,21 +129,14 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
         scan_width_pixels = int(
             max(1, int(self.pixel_count / 100.0 * self.config.scan_width))
         )
-        if self.returning:
-            self.scan_pos -= step_size
-        else:
-            self.scan_pos += step_size
-
-        if self.config.bounce:
-            if self.scan_pos > self.pixel_count - scan_width_pixels:
-                self.returning = True
-            if self.scan_pos < 0:
-                self.returning = False
-        else:
-            if self.scan_pos > self.pixel_count:
-                self.scan_pos = 0.0
-            if self.scan_pos < 0:
-                self.returning = False
+        self.scan_pos, self.returning = move_eye(
+            self.scan_pos,
+            self.returning,
+            step_size,
+            strip_length=self.pixel_count,
+            eye_width=scan_width_pixels,
+            bounce=self.config.bounce,
+        )
 
         # move and age any sparkles
         for sparkle in self.sparkles:
@@ -150,7 +144,7 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
 
         self.sparkles = list(filter(is_alive, self.sparkles))
 
-        pixel_pos = max(0, min(int(self.scan_pos), self.pixel_count))
+        pixel_pos = int(self.scan_pos)
 
         # add any new sparkles: one for each usual frame, while it is loud
         is_loud = self.power > self.config.sparkles_threshold * 2

@@ -9,6 +9,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.modulate import ModulateEffect
+from ledfx.effects.scan_eye import move_eye
 
 
 class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
@@ -118,26 +119,14 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
             self.color_scan = self.color_scan * min(1.0, self.power)
 
     def render(self):
-        # handle step offset for frame
-        step_size = self.passed * self.step_per_sec * self.bar
-        if self.returning:
-            self.scan_pos -= step_size
-        else:
-            self.scan_pos += step_size
-
-        # handle scroll modes and looping
-        if self.bounce:
-            if self.scan_pos > self.pixel_count - self.scan_width_pixels:
-                self.returning = True
-                self.scan_pos = self.pixel_count - self.scan_width_pixels
-            if self.scan_pos < 0:
-                self.returning = False
-                self.scan_pos = 0
-        else:
-            if self.scan_pos > self.pixel_count:
-                self.scan_pos %= self.pixel_count
-            if self.scan_pos < 0:
-                self.returning = False
+        self.scan_pos, self.returning = move_eye(
+            self.scan_pos,
+            self.returning,
+            self.passed * self.step_per_sec * self.bar,
+            strip_length=self.pixel_count,
+            eye_width=self.scan_width_pixels,
+            bounce=self.bounce,
+        )
 
         # Fill pixels to baseline
         if self.full_grad:

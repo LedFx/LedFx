@@ -9,6 +9,7 @@ from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.scan_eye import move_eye
 from ledfx.utils import Graph
 
 # this is kept as an example of how to use the graph util
@@ -174,23 +175,15 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
         for scan in self.scans:
             step_size = base_step_size * scan.bar
 
-            if scan.returning:
-                scan.scan_pos -= step_size
-            else:
-                scan.scan_pos += step_size
-
-            if self.config.bounce:
-                if scan.scan_pos > self.pixel_count - scan_width_pixels:
-                    scan.returning = True
-                if scan.scan_pos < 0:
-                    scan.returning = False
-            else:
-                if scan.scan_pos > self.pixel_count:
-                    scan.scan_pos = 0.0
-                if scan.scan_pos < 0:
-                    scan.returning = False
-
-            pixel_pos = max(0, min(int(scan.scan_pos), self.pixel_count))
+            scan.scan_pos, scan.returning = move_eye(
+                scan.scan_pos,
+                scan.returning,
+                step_size,
+                strip_length=self.pixel_count,
+                eye_width=scan_width_pixels,
+                bounce=self.config.bounce,
+            )
+            pixel_pos = int(scan.scan_pos)
 
             # actually render
             self.pixels[
