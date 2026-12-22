@@ -7,12 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket, UdpPortLease
-
-
-def free_udp_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        probe.bind(("", 0))
-        return probe.getsockname()[1]
+from tests.test_utilities.ports import port_of_its_own
 
 
 def is_open(lease: UdpPortLease) -> bool:
@@ -20,7 +15,7 @@ def is_open(lease: UdpPortLease) -> bool:
 
 
 def test_users_of_a_port_share_one_socket_until_the_last_releases_it() -> None:
-    port = free_udp_port()
+    port = port_of_its_own()
     first = SharedUdpSocket.acquire(port)
     second = SharedUdpSocket.acquire(port)
     assert second.shared is first.shared and first.shared.users == 2
@@ -35,7 +30,7 @@ def test_users_of_a_port_share_one_socket_until_the_last_releases_it() -> None:
 
 
 def test_a_release_after_the_last_one_does_nothing() -> None:
-    port = free_udp_port()
+    port = port_of_its_own()
     shared = SharedUdpSocket.acquire(port)
     shared.release()
     shared.release()
@@ -46,7 +41,7 @@ def test_a_release_after_the_last_one_does_nothing() -> None:
 
 
 def test_a_second_release_by_one_user_leaves_the_others_socket_open() -> None:
-    port = free_udp_port()
+    port = port_of_its_own()
     first = SharedUdpSocket.acquire(port)
     second = SharedUdpSocket.acquire(port)
     first.release()
@@ -56,9 +51,9 @@ def test_a_second_release_by_one_user_leaves_the_others_socket_open() -> None:
 
 
 def test_a_port_that_will_not_bind_raises_and_is_not_shared() -> None:
+    port = port_of_its_own()
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as taken:
-        taken.bind(("", 0))
-        port = taken.getsockname()[1]
+        taken.bind(("", port))
         with pytest.raises(OSError):
             SharedUdpSocket.acquire(port)
     shared = SharedUdpSocket.acquire(port)
@@ -87,7 +82,7 @@ class ReleaseRace:
 def test_an_acquire_racing_the_last_release_gets_an_open_counted_socket() -> None:
     """Acquiring the port while its last user releases it must not lose
     the count: the new user holds an open socket, counted once."""
-    port = free_udp_port()
+    port = port_of_its_own()
     with ThreadPoolExecutor(max_workers=2) as pool:
         for _ in range(200):
             race = ReleaseRace(port)
@@ -102,7 +97,7 @@ def test_an_acquire_racing_the_last_release_gets_an_open_counted_socket() -> Non
 
 def test_waiting_for_a_reply_never_makes_a_send_wait() -> None:
     """Frames go through the same socket meanwhile."""
-    lease = SharedUdpSocket.acquire(free_udp_port())
+    lease = SharedUdpSocket.acquire(port_of_its_own())
     try:
         with pytest.raises(TimeoutError):
             lease.recvfrom(timeout=0.01)
@@ -112,7 +107,7 @@ def test_waiting_for_a_reply_never_makes_a_send_wait() -> None:
 
 
 def test_a_reply_that_comes_in_time_is_received() -> None:
-    port = free_udp_port()
+    port = port_of_its_own()
     lease = SharedUdpSocket.acquire(port)
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as device:

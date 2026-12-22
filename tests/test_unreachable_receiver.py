@@ -27,6 +27,7 @@ from tests.test_utilities.device_output import (
 )
 from tests.test_utilities.fake_nanoleaf import TOKEN, running_nanoleaf
 from tests.test_utilities.fake_wled import fake_wled
+from tests.test_utilities.ports import port_of_its_own
 
 # "WLED" is a WLED device in UDP mode: in its other modes it streams
 # through the DDP or the E1.31 sender.
@@ -127,8 +128,8 @@ async def streaming_device(
 async def test_a_device_is_offline_from_its_receiver_closing_until_it_is_back(
     protocol: ProtocolName, clock: HandMovedClock
 ) -> None:
-    with udp_receiver() as receiver:
-        port = receiver.getsockname()[1]
+    port = port_of_its_own()
+    with udp_receiver(port) as receiver:
         async with streaming_device(protocol, port) as device:
             send_frame(device)
             assert receiver.recv(2048) and device.online
@@ -182,8 +183,8 @@ async def test_a_static_frame_keeps_a_device_offline_until_its_receiver_is_back(
     # UDP realtime repeats an unchanged frame only as a keepalive, about
     # every half timeout: only those sends can find the port closed.
     use_fast_retries(monkeypatch)
-    with udp_receiver() as receiver:
-        port = receiver.getsockname()[1]
+    port = port_of_its_own()
+    with udp_receiver(port) as receiver:
         async with streaming_device(protocol, port, udp_timeout) as device:
             assert all(await stream_static_frame(device, clock, 1))
             receiver.close()
