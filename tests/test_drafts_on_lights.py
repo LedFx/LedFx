@@ -465,6 +465,57 @@ def test_the_light_in_its_way_comes_back_after_it(core: MagicMock) -> None:
     assert _device(core).is_active()
 
 
+@pytest.mark.parametrize("gets_pixels", ["before", "after"])
+def test_a_shared_transition_reaches_a_light_without_pixels(
+    core: MagicMock, gets_pixels: str
+) -> None:
+    """While a draft shows, and a temporary effect runs. Neither fades."""
+    core.config.global_transitions = True
+    green = _green(core)
+    light = _Light(core, BIRD)
+    core.virtuals.set_effect(MATRIX, "single_color", cfg({}))
+    core.virtuals.set_effect(MATRIX, "rainbow", cfg({}), fallback=30)
+    temporary = core.virtuals.get_or_raise(MATRIX).active_effect
+    empty = core.virtuals.get_or_raise(EMPTY)
+
+    def get_pixels() -> None:
+        core.virtuals.set_segments(EMPTY, [Segment("matrix", 0, 9, False)])
+
+    if gets_pixels == "before":
+        get_pixels()
+    changed = replace_model(
+        light.virtual.config, transition_mode="Push", transition_time=1.5
+    )
+    core.virtuals.set_config(BIRD, changed)
+    if gets_pixels == "after":
+        get_pixels()
+
+    assert light.shows_draft
+    assert _next_color(light.virtual) == RED
+    matrix = core.virtuals.get_or_raise(MATRIX)
+    assert matrix.active_effect is temporary
+    for virtual in (light.virtual, matrix, empty):
+        config = virtual.config
+        assert (config.transition_mode, config.transition_time) == ("Push", 1.5)
+
+    # A temporary effect and a draft on the light that had no pixels.
+    own = _green(core, EMPTY)
+    assert empty.shown_effects() == [own]
+    assert not matrix.active
+    core.virtuals.set_effect(EMPTY, "rainbow", cfg({}), fallback=30)
+    second = _Light(core, EMPTY)
+    assert _next_color(empty) == RED
+    temporary_effects_of(core).end(empty)
+    assert second.shows_draft
+    core.virtuals.end_draft(EMPTY, second.draft)
+    assert [effect.type for effect in empty.shown_effects()] == [own.type]
+    assert _next_color(empty) == GREEN
+
+    core.virtuals.end_draft(BIRD, light.draft)
+    assert light.virtual.shown_effects() == [green]
+    assert _next_color(light.virtual) == GREEN
+
+
 @pytest.mark.parametrize("change", [_clear, _forget_what_runs])
 def test_the_light_in_its_way_comes_back_when_a_person_stops_the_effect(
     core: MagicMock, change: Change

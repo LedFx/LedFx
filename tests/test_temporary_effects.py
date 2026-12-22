@@ -16,6 +16,7 @@ from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Segment, replace_model
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.audio import AudioInputSource
+from ledfx.effects.single_color import SingleColorEffect
 from ledfx.effects.texter2d import Texter2d
 from ledfx.errors import Conflict
 from ledfx.events import EffectCycleCompleteEvent
@@ -105,6 +106,23 @@ def test_the_end_timer_brings_the_previous_effect_back(ledfx: MagicMock) -> None
     assert running_type(ledfx, BIRD) == "single_color"
     assert virtual.active_effect.config.color == "#00ff00"
     assert temporary_effects_of(ledfx).running_on(virtual) is None
+
+
+@pytest.mark.parametrize("step", ["__init__", "activate"])
+@pytest.mark.parametrize("error", [ValueError("boom"), IndexError("boom")])
+def test_one_goes_also_when_the_effect_before_it_can_not_come_back(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, step: str, error: Exception
+) -> None:
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
+    temporary = start_temporary(ledfx, BIRD, "rainbow")
+    monkeypatch.setattr(SingleColorEffect, step, MagicMock(side_effect=error))
+    run_end_timer(ledfx, temporary)
+    virtual = ledfx.virtuals.get_or_raise(BIRD)
+    assert virtual.active_effect is None
+    assert not virtual.active
+    # A restart tries it again.
+    assert virtual.entry is not None and virtual.entry.effect is not None
+    assert virtual.entry.effect.type == "single_color"
 
 
 def test_a_renewal_keeps_what_the_first_brings_back(ledfx: MagicMock) -> None:

@@ -751,6 +751,14 @@ class Virtual:
                     f"Virtual {self.id}: Cannot activate, no configured device segments"
                 )
 
+            if effect is not None:
+                # Before the one that runs goes: that stays if this one refuses.
+                try:
+                    effect.activate(self)
+                except Exception:
+                    self._discard_effect(effect)
+                    raise
+
             if (
                 transition
                 and self._config.transition_mode != "None"
@@ -780,7 +788,6 @@ class Virtual:
                     self.log_name,
                 )
                 return
-            self._active_effect.activate(self)
             # Re-apply any active colour override to the new effect
             if self._color_override is not None:
                 self._apply_color_override_to_effect()
@@ -873,7 +880,10 @@ class Virtual:
             return
         # Save effect_id before deactivating (in case deactivate clears it)
         effect_id = getattr(effect, "id", None)
-        effect._deactivate()
+        try:
+            effect._deactivate()
+        except Exception:  # whoever takes its place runs all the same
+            _LOGGER.exception("Virtual %s: an effect did not stop", self.log_name)
         # CRITICAL: Remove effect from registry to allow garbage collection
         # Only destroy if it has an ID (DummyEffect doesn't have one), and only
         # this effect's entry: ids are reused once destroyed.
@@ -4172,13 +4182,19 @@ class VirtualManager:
                     run=resume_active and pixels_are_free,
                     transition=False,
                 )
-            except EffectRejected as err:
-                _LOGGER.warning(
+            except Exception as err:
+                # The temporary effect still runs, and nothing else ends it.
+                virtual.clear_effect(transition=False)
+                self._pause_after_fade(virtual)
+                refused = isinstance(err, EffectRejected)
+                _LOGGER.log(
+                    logging.WARNING if refused else logging.ERROR,
                     "Virtual %s: could not bring back %s after its temporary "
                     "effect: %s",
                     virtual.log_name,
                     previous.type,
                     err,
+                    exc_info=not refused,
                 )
                 return
             if not previous.runs_unstored:
@@ -4353,7 +4369,7 @@ class VirtualManager:
         virtual = self.get_or_raise(virtual_id)
         return (
             not virtual.active
-            and isinstance(virtual.active_effect, Effect)
+            and virtual.running_effect is not None
             and not self._temporary_effects.is_displaced(virtual)
         )
 
