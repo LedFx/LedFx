@@ -12,7 +12,7 @@ from pydantic import Field, JsonValue, StrictInt, TypeAdapter, ValidationError
 from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import TypedDict, override
 
-from ledfx.configuration.fields import OutputSetting
+from ledfx.configuration.fields import InForms, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import MatrixShape, NetworkedDevice, Preparation, SubVirtual
 from ledfx.devices.addresses import address_text
@@ -281,6 +281,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     """
 
     NAME = "WLED"
+    SUMMARY = "LED strips and matrices on a controller with WLED."
     ONLY_COUNT_WHEN_ADDED = ("create_segments",)
 
     class Config(NetworkedDevice.Config):
@@ -294,9 +295,14 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             ge=0,
             le=255,
         )
-        create_segments: bool = Field(
-            False, description="Import WLED segments into LedFx"
-        )
+        create_segments: Annotated[
+            bool,
+            InForms(
+                title="Also make a light for each segment",
+                help="Only when you add the WLED, and if it is a strip with more than "
+                "one segment.",
+            ),
+        ] = Field(False, description="Import WLED segments into LedFx")
         icon_name: str = Field("wled", description="Icon for the device*")
         # Read from the device by its probe, not set by the user: left out
         # of the schema. None until a probe has found it.
@@ -476,7 +482,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     @override
     async def find_sub_virtuals(self) -> list[SubVirtual]:
         """A virtual for each WLED segment (create_segments), when the
-        device has more than one segment or is a matrix."""
+        device is a strip with more than one. Segments of a matrix get none."""
         _LOGGER.debug("Doing post creation things for WLED...")
         sub_virtuals: list[SubVirtual] = []
         if self.config.pixel_count is None:

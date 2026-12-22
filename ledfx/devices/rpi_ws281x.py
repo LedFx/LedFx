@@ -115,6 +115,7 @@ class RPI_WS281X(Device[Ws281xOutput]):
     """RPi WS281X/SK6812 device support"""
 
     NAME = "Raspberry Pi (WS281x)"
+    SUMMARY = "An LED strip on a Raspberry Pi's own pins, for models before the Pi 5."
     # show() waits until the strip has its frame.
     SENDS_CAN_WAIT = True
 

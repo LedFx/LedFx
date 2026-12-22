@@ -805,6 +805,48 @@ def test_the_search_schemas_are_of_what_the_searches_take() -> None:
     assert taken == SEARCH_BODIES
 
 
+async def test_the_search_of_openrgb_says_what_to_do_first(v2_client: Client) -> None:
+    openrgb = await _get_one(v2_client, "device/openrgb")
+    search = as_dict(openrgb["search_schema"])
+    assert search["description"] == "Turn on the SDK server in OpenRGB first."
+    address = as_dict(as_dict(search["properties"])["ip_address"])
+    assert address["title"] == "Address"
+    # A form starts with the address that the text names, and may not send "".
+    assert address["default"] == "127.0.0.1"
+    assert str(address["default"]) in str(address["description"])
+    assert address["minLength"] == 1
+
+
+async def test_an_integration_says_which_search_finds_what_it_connects_to(
+    v2_client: Client,
+) -> None:
+    integrations = await _get(v2_client, f"{SCHEMAS}/integration")
+    searches = {i["type"]: i["discoverable_with"] for i in integrations}
+    assert {t: search for t, search in searches.items() if search is not None} == {
+        "mqtt": "mqtt",
+        "mqtt_hass": "mqtt",
+    }
+    paths = as_dict(build_standalone_spec()["paths"])
+    for search in set(searches.values()) - {None}:
+        assert f"/api/v2/discovery/{search}" in paths
+
+
+async def test_making_lights_of_the_parts_is_asked_in_a_persons_words(
+    v2_client: Client,
+) -> None:
+    titles = {}
+    for type_id in ("launchpad", "openrgb", "wled"):
+        schema = as_dict((await _get_one(v2_client, f"device/{type_id}"))["schema"])
+        setting = as_dict(as_dict(schema["properties"])["create_segments"])
+        titles[type_id] = setting["title"]
+        assert str(setting["description"]).startswith("Only when you add")
+    assert titles == {
+        "launchpad": "Also make a light for each group of pads",
+        "openrgb": "Also make a light for each zone",
+        "wled": "Also make a light for each segment",
+    }
+
+
 async def test_a_device_type_says_what_to_ask_when_adding_one(
     v2_client: Client,
 ) -> None:
@@ -837,6 +879,7 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "kind": "device",
         "type": "e131",
         "name": "E1.31 (sACN)",
+        "summary": "Stage lights and LED controllers that take sACN.",
         "advanced": ["center_offset", "refresh_rate"],
         "hidden": [],
         "secret": [],
@@ -854,6 +897,7 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "message.",
         "can_add": True,
         "beta": True,
+        "discoverable_with": "mqtt",
         "advanced": ["name", "port"],
         "hidden": [],
         "secret": ["password"],
@@ -1090,12 +1134,26 @@ def test_every_device_type_has_a_name_of_its_own() -> None:
     assert len(set(names)) == len(names)
 
 
+def test_every_device_type_says_what_it_is_for() -> None:
+    summaries = {t: device.SUMMARY for t, device in registered(Device).items()}
+    assert len(set(summaries.values())) == len(summaries)
+    for type_id, summary in summaries.items():
+        assert summary is not None, type_id
+        assert summary.endswith("."), type_id
+        assert summary.count(".") == 1, type_id
+        assert len(summary) < 80, type_id
+        assert "virtual" not in summary.lower(), type_id
+
+
 def test_a_device_type_without_a_name_goes_by_its_type() -> None:
+    """Such as one of an extension, which doesn't say what it is for either."""
+
     @Device.no_registration
     class Nameless(Device):
         pass
 
-    assert DeviceSchema.of("nameless", Nameless).name == "nameless"
+    schema = DeviceSchema.of("nameless", Nameless)
+    assert (schema.name, schema.summary) == ("nameless", None)
 
 
 async def test_unknown_types_and_kinds(v2_client: Client) -> None:

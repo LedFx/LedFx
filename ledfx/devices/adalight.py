@@ -53,6 +53,7 @@ class AdalightDevice(SerialDevice[AdalightOutput]):
     """Adalight device support"""
 
     NAME = "Adalight"
+    SUMMARY = "An LED strip on an Arduino or a similar board, over USB."
 
     @property
     @override

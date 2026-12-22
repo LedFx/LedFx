@@ -261,6 +261,7 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
     (SessionWatch)."""
 
     NAME = "Twinkly Squares"
+    SUMMARY = "Twinkly Squares panels."
     # A UDP send never waits.
     SENDS_CAN_WAIT = False
 

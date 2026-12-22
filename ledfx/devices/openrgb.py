@@ -159,6 +159,7 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
     """OpenRGB protocol device support"""
 
     NAME = "OpenRGB"
+    SUMMARY = "Keyboards, fans, RAM and other parts of a computer, through OpenRGB."
     ONLY_COUNT_WHEN_ADDED = ("create_segments",)
     # A TCP send waits for the server.
     SENDS_CAN_WAIT = True
@@ -197,7 +198,8 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
         create_segments: Annotated[
             bool,
             InForms(
-                help="Adds a light for each zone of the device, when the device is added."
+                title="Also make a light for each zone",
+                help="Only when you add the device, and if it has more than one zone.",
             ),
         ] = Field(
             False,

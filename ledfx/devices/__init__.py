@@ -229,7 +229,10 @@ class Device(BaseRegistry, Generic[OutputT]):
     devices do not override them.
     """
 
-    NAME: ClassVar[str] = ""  # its type, for people; every registered device sets it
+    # Its type, for people, and what it is for, in one sentence. Every device type
+    # of LedFx sets both; one of an extension may not.
+    NAME: ClassVar[str] = ""
+    SUMMARY: ClassVar[str | None] = None
     # Settings that only find_sub_virtuals reads, so a later change does nothing.
     ONLY_COUNT_WHEN_ADDED: ClassVar[tuple[str, ...]] = ()
 

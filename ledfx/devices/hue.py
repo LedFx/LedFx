@@ -270,6 +270,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
     zone."""
 
     NAME = "Philips Hue"
+    SUMMARY = "The lights of an entertainment area on a Philips Hue bridge."
     # A DTLS send can wait for the bridge (up to 0.2 s).
     SENDS_CAN_WAIT = True
 

@@ -19,6 +19,7 @@ class DDPDevice(NativePacketDevice[DDPSender]):
     """DDP device support"""
 
     NAME = "DDP"
+    SUMMARY = "LED controllers that take DDP."
 
     class Config(NetworkedDevice.Config):
         pixel_count: Annotated[int, OutputSetting()] = Field(

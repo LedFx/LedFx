@@ -460,6 +460,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
     """
 
     NAME = "LIFX"
+    SUMMARY = "LIFX bulbs, strips, tiles and other lights."
     # A UDP send never waits.
     SENDS_CAN_WAIT = False
 

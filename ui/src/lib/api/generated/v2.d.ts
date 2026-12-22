@@ -4723,8 +4723,8 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Create Segments
-             * @description Adds a light for each group of pads, when the Launchpad is added.
+             * Also make a light for each group of pads
+             * @description Only when you add the Launchpad.
              * @default false
              */
             create_segments?: boolean;
@@ -5112,8 +5112,8 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Create Segments
-             * @description Adds a light for each zone of the device, when the device is added.
+             * Also make a light for each zone
+             * @description Only when you add the device, and if it has more than one zone.
              * @default false
              */
             create_segments?: boolean;
@@ -5710,8 +5710,8 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Create Segments
-             * @description Import WLED segments into LedFx
+             * Also make a light for each segment
+             * @description Only when you add the WLED, and if it is a strip with more than one segment.
              * @default false
              */
             create_segments?: boolean;
@@ -6565,8 +6565,8 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Create Segments
-             * @description Adds a light for each group of pads, when the Launchpad is added.
+             * Also make a light for each group of pads
+             * @description Only when you add the Launchpad.
              */
             create_segments?: boolean;
             /**
@@ -6937,8 +6937,8 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Create Segments
-             * @description Adds a light for each zone of the device, when the device is added.
+             * Also make a light for each zone
+             * @description Only when you add the device, and if it has more than one zone.
              */
             create_segments?: boolean;
             /**
@@ -7494,8 +7494,8 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Create Segments
-             * @description Import WLED segments into LedFx
+             * Also make a light for each segment
+             * @description Only when you add the WLED, and if it is a strip with more than one segment.
              */
             create_segments?: boolean;
             /**
@@ -7759,6 +7759,11 @@ export interface components {
              * @description Settings that hold a password or token. Answers leave them out, and name in secrets_set those that have a value. One that the schema doesn't have is one LedFx gets from the device.
              */
             secret: string[];
+            /**
+             * Summary
+             * @description What it is for, in one sentence. Null for a type of an extension that doesn't say.
+             */
+            summary: string | null;
             /** Type */
             type: string;
         };
@@ -17197,6 +17202,11 @@ export interface components {
              */
             can_add: boolean;
             /**
+             * Discoverable With
+             * @description The search that finds what it connects to, such as an MQTT broker: POST /discovery/{discoverable_with}. Null when there is none.
+             */
+            discoverable_with: "mqtt" | null;
+            /**
              * Hidden
              * @description Settings not to show.
              */
@@ -18373,12 +18383,12 @@ export interface components {
         };
         /**
          * OpenRGBServer
-         * @description Where an OpenRGB server listens: on this machine unless you say so.
+         * @description Turn on the SDK server in OpenRGB first.
          */
         OpenRGBServer: {
             /**
-             * Ip Address
-             * @description Its IPv4 address or host name
+             * Address
+             * @description The computer that OpenRGB runs on: its host name or IPv4 address. 127.0.0.1 is the one LedFx runs on.
              */
             ip_address?: string;
             /** Port */

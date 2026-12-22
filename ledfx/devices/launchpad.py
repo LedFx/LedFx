@@ -171,6 +171,7 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
     """Launchpad device support"""
 
     NAME = "Launchpad"
+    SUMMARY = "The pads of a Novation Launchpad on the computer that LedFx runs on."
     ONLY_COUNT_WHEN_ADDED = ("create_segments",)
     # A MIDI message waits for the USB port.
     SENDS_CAN_WAIT = True
@@ -194,7 +195,8 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
         create_segments: Annotated[
             bool,
             InForms(
-                help="Adds a light for each group of pads, when the Launchpad is added."
+                title="Also make a light for each group of pads",
+                help="Only when you add the Launchpad.",
             ),
         ] = Field(False, description="Auto-Generate a virtual for each segments")
         alpha_options: bool = Field(

@@ -24,6 +24,7 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
     """Art-Net output with immutable native layout and nonblocking flush ownership."""
 
     NAME = "Art-Net"
+    SUMMARY = "Stage lights and LED controllers that take Art-Net."
 
     class Config(NativePacketDevice.Config):
         pixel_count: Annotated[int, OutputSetting()] = Field(
