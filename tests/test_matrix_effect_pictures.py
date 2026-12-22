@@ -1,7 +1,9 @@
 """What matrix effects draw: dark where nothing sounds, the same on any
 processor, and in the shape the settings ask for."""
 
+import random
 from collections.abc import Iterator
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -9,7 +11,9 @@ import pytest
 from ledfx.effects.concentric import Concentric
 from ledfx.effects.equalizer2d import Equalizer2d
 from ledfx.effects.game_of_life import GameOfLifeVisualiser
+from ledfx.effects.noise2d import Noise2d
 from ledfx.effects.plasmawled import Plasmawled
+from ledfx.effects.smoke2d import Smoke2d
 from tests.test_utilities.matrix import MatrixEffects, drawn, matrix_effects
 
 
@@ -134,3 +138,59 @@ def test_game_of_life_shows_the_background_behind_dead_cells(
     _board_of(effect, alive=False)
 
     assert np.all(drawn(effect) == (0x10, 0x20, 0x30))
+
+
+# Noise and Smoke
+
+NoiseClass = type[Noise2d] | type[Smoke2d]
+GREY_RAMP = "linear-gradient(90deg, #000000 0%, #ffffff 100%)"
+
+
+def _steps_between_neighbours(
+    effects: MatrixEffects, noise: NoiseClass, rows: int, columns: int
+) -> tuple[float, float]:
+    """The mean change from a pixel to the next one, down and across, over
+    pictures from all over the noise."""
+    random.seed(1)
+    down: list[float] = []
+    across: list[float] = []
+    for _ in range(20):
+        effect = effects.start(noise, rows, columns, gradient=GREY_RAMP)
+        picture = drawn(effect)[:, :, 0]
+        down.append(np.abs(np.diff(picture, axis=0)).mean() if rows > 1 else 0.0)
+        across.append(np.abs(np.diff(picture, axis=1)).mean())
+    return float(np.mean(down)), float(np.mean(across))
+
+
+@pytest.mark.parametrize("noise", [Noise2d, Smoke2d])
+def test_noise_keeps_its_shape_on_a_wide_matrix(
+    effects: MatrixEffects, noise: NoiseClass
+) -> None:
+    down, across = _steps_between_neighbours(effects, noise, rows=16, columns=64)
+
+    assert 0.5 < across / down < 2
+
+
+@pytest.mark.parametrize("noise", [Noise2d, Smoke2d])
+def test_noise_on_a_strip_flows_from_pixel_to_pixel(
+    effects: MatrixEffects, noise: NoiseClass
+) -> None:
+    _, across = _steps_between_neighbours(effects, noise, rows=1, columns=100)
+
+    assert across < 10  # of 255
+
+
+def _some_lows(filtered: bool) -> float:
+    return 0.5
+
+
+@pytest.mark.parametrize("noise", [Noise2d, Smoke2d])
+def test_bass_zooms_the_noise_on_a_strip(
+    effects: MatrixEffects, noise: NoiseClass
+) -> None:
+    effect = effects.start(noise, 1, 100, gradient=GREY_RAMP, speed=0)
+    quiet = drawn(effect)
+
+    effect.audio_data_updated(SimpleNamespace(lows_power=_some_lows))
+
+    assert np.abs(drawn(effect) - quiet).max() > 10
