@@ -19055,13 +19055,6 @@
       "severity": "error"
     },
     {
-      "column": 25,
-      "path": "tests/test_scenes_id.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`is_active` is missing an annotation for parameter `scene_id`",
-      "severity": "error"
-    },
-    {
       "column": 16,
       "path": "tests/test_scenes_id.py",
       "name": "implicit-any-empty-container",

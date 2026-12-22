@@ -324,17 +324,17 @@ SCENARIOS: dict[str, list[Step]] = {
         ("DELETE", f"{S}/actions", None),
         ("GET", S, None),
     ],
-    # A scene is found by its id exactly as given: its name is not its id,
-    # even when the id was made from it.
+    # A scene is shown, started and renamed by its id or its name. Only its id
+    # replaces or deletes it.
     "by_name": [
         ("GET", f"{S}/Plain", None),
         put("Plain", "activate"),
         put("Plain", "deactivate"),
         ("PUT", S, {"id": "Plain", "action": "activate_in", "ms": 5}),
         ("PUT", S, {"id": "Plain", "action": "rename", "name": "Renamed"}),
-        ("POST", S, {"id": "Plain", "name": "Renamed"}),
-        ("DELETE", S, {"id": "Plain"}),
-        ("DELETE", f"{S}/Plain", None),
+        ("POST", S, {"id": "Renamed", "name": "Again"}),
+        ("DELETE", S, {"id": "Renamed"}),
+        ("DELETE", f"{S}/Renamed", None),
         ("GET", f"{S}/plain", None),
     ],
     "safe_mode": [
