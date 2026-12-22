@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from enum import StrEnum
-from typing import Literal
+from typing import Literal, TypedDict
 
 import numpy as np
 from typing_extensions import override
@@ -144,6 +144,17 @@ class GeneralDiagEvent(Event):
         self.scroll = scroll
 
 
+class PhysicalLight(TypedDict):
+    """What a WLED light says of itself: None for what it did not say."""
+
+    fps: int | None
+    ver: str | None
+    n: int | None
+    name: str | None
+    rssi: int | None
+    qual: int | None
+
+
 class VirtualDiagEvent(Event):
     """Event emitted when a virtual's diagnostics are updated"""
 
@@ -156,7 +167,7 @@ class VirtualDiagEvent(Event):
         r_max: float,
         cycle: float,
         sleep: float,
-        phy: dict,
+        phy: PhysicalLight,
     ):
         """
         Initializes a VirtualDiagEvent with diagnostic metrics for a virtual entity.

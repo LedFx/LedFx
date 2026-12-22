@@ -110,6 +110,34 @@ class ResourceNotice(ServerMessage):
     change: ResourceChange
 
 
+class LightDiagnostics(ServerMessage):
+    """What a light says of itself. Null for what it does not say."""
+
+    fps: int | None = Field(description="Frames a second that it shows")
+    firmware_version: str | None
+    pixel_count: int | None
+    name: str | None
+    rssi_dbm: int | None = Field(description="Strength of its Wi-Fi signal")
+    signal_percent: int | None = Field(description="Quality of its Wi-Fi signal")
+
+
+class VirtualDiagnostics(ServerMessage):
+    """How fast a virtual rendered in the last second."""
+
+    type: Literal["virtual_diagnostics"] = "virtual_diagnostics"
+    id: StreamId
+    fps: int
+    render_ms_average: float
+    render_ms_min: float
+    render_ms_max: float
+    cycle_ms: float = Field(description="The last frame, with the wait before it")
+    sleep_ms: float = Field(description="The wait before the last frame")
+    light: LightDiagnostics | None = Field(
+        description="Null when the light says nothing of itself. Only WLED does,"
+        " for a virtual that is a device's own."
+    )
+
+
 class Changes(ServerMessage):
     """What changed since the last one of these, each thing once."""
 

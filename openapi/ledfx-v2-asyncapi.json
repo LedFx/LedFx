@@ -28,8 +28,14 @@
         "SubscribeDevicePreview": {
           "$ref": "#/components/messages/SubscribeDevicePreview"
         },
+        "SubscribeVirtualDiagnostics": {
+          "$ref": "#/components/messages/SubscribeVirtualDiagnostics"
+        },
         "SubscribeVirtualPreview": {
           "$ref": "#/components/messages/SubscribeVirtualPreview"
+        },
+        "VirtualDiagnostics": {
+          "$ref": "#/components/messages/VirtualDiagnostics"
         }
       }
     }
@@ -99,6 +105,14 @@
         },
         "summary": "Watch what a device is sent."
       },
+      "SubscribeVirtualDiagnostics": {
+        "description": "Only while it runs an effect whose setting diag is on: without it nothing\nis measured, and nothing is sent.",
+        "name": "subscribe_virtual_diagnostics",
+        "payload": {
+          "$ref": "#/components/schemas/SubscribeVirtualDiagnostics"
+        },
+        "summary": "Hear once a second how fast a virtual renders."
+      },
       "SubscribeVirtualPreview": {
         "description": "The colours are those its lights get. Only the newest frame waits for a\nslow client, and a light that shows nothing new sends none. When the\nvirtual is deleted the frames stop; they go on if one with its id is made.",
         "name": "subscribe_virtual_preview",
@@ -106,6 +120,13 @@
           "$ref": "#/components/schemas/SubscribeVirtualPreview"
         },
         "summary": "Watch what a virtual shows."
+      },
+      "VirtualDiagnostics": {
+        "name": "virtual_diagnostics",
+        "payload": {
+          "$ref": "#/components/schemas/VirtualDiagnostics"
+        },
+        "summary": "How fast a virtual rendered in the last second."
       }
     },
     "schemas": {
@@ -208,6 +229,90 @@
           "id"
         ],
         "title": "InUseBy",
+        "type": "object"
+      },
+      "LightDiagnostics": {
+        "description": "What a light says of itself. Null for what it does not say.",
+        "properties": {
+          "firmware_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmware Version"
+          },
+          "fps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Frames a second that it shows",
+            "title": "Fps"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "pixel_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pixel Count"
+          },
+          "rssi_dbm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Strength of its Wi-Fi signal",
+            "title": "Rssi Dbm"
+          },
+          "signal_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Quality of its Wi-Fi signal",
+            "title": "Signal Percent"
+          }
+        },
+        "required": [
+          "fps",
+          "firmware_version",
+          "pixel_count",
+          "name",
+          "rssi_dbm",
+          "signal_percent"
+        ],
+        "title": "LightDiagnostics",
         "type": "object"
       },
       "Ok": {
@@ -542,6 +647,38 @@
         "title": "SubscribeDevicePreview",
         "type": "object"
       },
+      "SubscribeVirtualDiagnostics": {
+        "additionalProperties": false,
+        "description": "Hear once a second how fast a virtual renders.\n\nOnly while it runs an effect whose setting diag is on: without it nothing\nis measured, and nothing is sent.",
+        "properties": {
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "type": {
+            "const": "subscribe_virtual_diagnostics",
+            "title": "Type",
+            "type": "string"
+          },
+          "virtual_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Virtual Id",
+            "type": "string",
+            "x-ledfx-enum-source": "virtuals"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "virtual_id"
+        ],
+        "title": "SubscribeVirtualDiagnostics",
+        "type": "object"
+      },
       "SubscribeVirtualPreview": {
         "additionalProperties": false,
         "description": "Watch what a virtual shows.\n\nThe colours are those its lights get. Only the newest frame waits for a\nslow client, and a light that shows nothing new sends none. When the\nvirtual is deleted the frames stop; they go on if one with its id is made.",
@@ -595,6 +732,73 @@
           "virtual_id"
         ],
         "title": "SubscribeVirtualPreview",
+        "type": "object"
+      },
+      "VirtualDiagnostics": {
+        "description": "How fast a virtual rendered in the last second.",
+        "properties": {
+          "cycle_ms": {
+            "description": "The last frame, with the wait before it",
+            "title": "Cycle Ms",
+            "type": "number"
+          },
+          "fps": {
+            "title": "Fps",
+            "type": "integer"
+          },
+          "id": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "light": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LightDiagnostics"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the light says nothing of itself. Only WLED does, for a virtual that is a device's own."
+          },
+          "render_ms_average": {
+            "title": "Render Ms Average",
+            "type": "number"
+          },
+          "render_ms_max": {
+            "title": "Render Ms Max",
+            "type": "number"
+          },
+          "render_ms_min": {
+            "title": "Render Ms Min",
+            "type": "number"
+          },
+          "sleep_ms": {
+            "description": "The wait before the last frame",
+            "title": "Sleep Ms",
+            "type": "number"
+          },
+          "type": {
+            "const": "virtual_diagnostics",
+            "default": "virtual_diagnostics",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "fps",
+          "render_ms_average",
+          "render_ms_min",
+          "render_ms_max",
+          "cycle_ms",
+          "sleep_ms",
+          "light"
+        ],
+        "title": "VirtualDiagnostics",
         "type": "object"
       }
     }
@@ -739,6 +943,53 @@
       "tags": [
         {
           "name": "previews"
+        }
+      ]
+    },
+    "subscribe_virtual_diagnostics": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SubscribeVirtualDiagnostics"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Hear once a second how fast a virtual renders.",
+      "tags": [
+        {
+          "name": "diagnostics"
+        }
+      ]
+    },
+    "subscribe_virtual_diagnostics.sends": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/VirtualDiagnostics"
+        }
+      ],
+      "summary": "What subscribe_virtual_diagnostics opens.",
+      "tags": [
+        {
+          "name": "diagnostics"
         }
       ]
     },

@@ -8870,41 +8870,6 @@
       "severity": "error"
     },
     {
-      "column": 34,
-      "path": "ledfx/effects/utils/logsec_helper.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `ver`",
-      "severity": "error"
-    },
-    {
-      "column": 44,
-      "path": "ledfx/effects/utils/logsec_helper.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `n`",
-      "severity": "error"
-    },
-    {
-      "column": 52,
-      "path": "ledfx/effects/utils/logsec_helper.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `name`",
-      "severity": "error"
-    },
-    {
-      "column": 63,
-      "path": "ledfx/effects/utils/logsec_helper.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `rssi`",
-      "severity": "error"
-    },
-    {
-      "column": 74,
-      "path": "ledfx/effects/utils/logsec_helper.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__init__` is missing an annotation for parameter `qual`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/utils/logsec_helper.py",
       "name": "implicit-any-parameter",
@@ -9812,20 +9777,6 @@
       "path": "ledfx/effects/wavelength.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `WavelengthAudioEffect.render` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 14,
-      "path": "ledfx/events.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 14,
-      "path": "ledfx/events.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`",
       "severity": "error"
     },
     {
