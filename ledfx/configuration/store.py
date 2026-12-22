@@ -11,11 +11,11 @@ import shutil
 import stat
 import tempfile
 import threading
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from pathlib import Path
 
 from ledfx.configuration.half_emoji import json_dump
-from ledfx.configuration.hubs import remove_device, store_settings
+from ledfx.configuration.hubs import drop_if_unused, store_settings
 from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations import (
@@ -646,10 +646,22 @@ class ConfigStore:
             self.request_save()
 
     def remove_device(self, device_id: str) -> None:
-        """Remove a device's entry, and its hub with the last device behind it.
-        The caller asks for a save. Loop only."""
+        """Remove a device's entry. Its hub stays. The caller asks for a save.
+        Loop only."""
         assert_loop_thread(self._loop)
-        remove_device(self.data, device_id)
+        self.data.devices = [
+            entry for entry in self.data.devices if entry.id != device_id
+        ]
+
+    def drop_unused_hubs(self, hub_ids: Collection[str]) -> None:
+        """Remove those of these hubs that no device is behind. Asks for a save when
+        there are any. Loop only."""
+        assert_loop_thread(self._loop)
+        before = self.data.hubs
+        for hub_id in hub_ids:
+            drop_if_unused(self.data, hub_id)
+        if len(self.data.hubs) != len(before):
+            self.request_save()
 
     def add_virtual(self, entry: VirtualEntry) -> None:
         """Store a new virtual's entry, and ask for a save, as add_device.

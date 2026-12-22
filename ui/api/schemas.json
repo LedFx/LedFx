@@ -12190,7 +12190,8 @@
     "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -12383,7 +12384,8 @@
     "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -12512,7 +12514,8 @@
     "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -12618,7 +12621,8 @@
     "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -12798,7 +12802,8 @@
     "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -12924,7 +12929,8 @@
     "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -13059,7 +13065,8 @@
     "search_schema": null,
     "found_by_itself": true,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": "hue"
   },
   {
     "schema": {
@@ -13192,7 +13199,8 @@
     "has_to_be_on": null,
     "ask_when_adding": [
       "create_segments"
-    ]
+    ],
+    "hub_type": null
   },
   {
     "schema": {
@@ -13375,7 +13383,8 @@
     "search_schema": null,
     "found_by_itself": true,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -13519,7 +13528,8 @@
     "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -13640,7 +13650,8 @@
     "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -13799,7 +13810,8 @@
     "has_to_be_on": "Start the SDK server in OpenRGB, on the computer that runs LedFx",
     "ask_when_adding": [
       "create_segments"
-    ]
+    ],
+    "hub_type": "openrgb"
   },
   {
     "schema": {
@@ -13945,7 +13957,8 @@
     "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -14090,7 +14103,8 @@
     "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -14232,7 +14246,8 @@
     "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -14345,7 +14360,8 @@
     "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -14494,7 +14510,8 @@
     "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -14629,7 +14646,8 @@
     "has_to_be_on": null,
     "ask_when_adding": [
       "create_segments"
-    ]
+    ],
+    "hub_type": null
   },
   {
     "schema": {
@@ -14742,7 +14760,8 @@
     "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": []
+    "ask_when_adding": [],
+    "hub_type": null
   },
   {
     "schema": {
@@ -15072,6 +15091,102 @@
       "description"
     ],
     "secret": []
+  },
+  {
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "HueBridgeSettings",
+      "description": "What people enter for a Hue bridge.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "address": {
+          "title": "Address",
+          "description": "Its IPv4 address or host name, without a port",
+          "type": "string",
+          "examples": [
+            "192.0.2.20"
+          ],
+          "minLength": 1,
+          "maxLength": 253
+        }
+      },
+      "required": [
+        "name",
+        "address"
+      ],
+      "additionalProperties": false
+    },
+    "kind": "hub",
+    "type": "hue",
+    "name": "Philips Hue bridge",
+    "word": "bridge",
+    "summary": "Lights up the lamps of your Philips Hue entertainment areas.",
+    "nothing_behind": "This bridge has no entertainment area. Make one in the Hue app, under Settings, Entertainment areas.",
+    "can_add": false,
+    "advanced": [],
+    "changeable": [
+      "name",
+      "address"
+    ]
+  },
+  {
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "OpenRGBServerSettings",
+      "description": "What people enter for an OpenRGB server.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "description": "Left out, LedFx picks one",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "address": {
+          "title": "Address",
+          "description": "Its IPv4 address or host name, without a port",
+          "type": "string",
+          "examples": [
+            "192.0.2.20"
+          ],
+          "minLength": 1,
+          "maxLength": 253
+        },
+        "port": {
+          "title": "Port",
+          "type": "integer",
+          "default": 6742,
+          "minimum": 1,
+          "maximum": 65535
+        }
+      },
+      "required": [
+        "address"
+      ],
+      "additionalProperties": false
+    },
+    "kind": "hub",
+    "type": "openrgb",
+    "name": "OpenRGB server",
+    "word": "server",
+    "summary": "Lights up the RGB parts of a computer that runs OpenRGB.",
+    "nothing_behind": "OpenRGB has found no devices on this computer. Look for them in OpenRGB first.",
+    "can_add": true,
+    "advanced": [
+      "port"
+    ],
+    "changeable": [
+      "name",
+      "address",
+      "port"
+    ]
   },
   {
     "schema": {

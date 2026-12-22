@@ -80,22 +80,25 @@ def store_settings(
     config: LedFxConfig, entry: DeviceEntry, settings: Mapping[str, object]
 ) -> None:
     """Store all settings of a device: its own in entry, the others in a hub that
-    has the same, which is made when there is none. No other device changes with
-    it. The hub that entry had goes when nothing is behind it any more."""
+    has the same. When there is none, the hub that entry had gets them, or a new one
+    while other devices are behind that: none of those changes with it. The hub that
+    entry had goes when nothing is behind it any more."""
     left = entry.hub_id
     if entry.type == "hue" or entry.type == "openrgb":
-        hub = _hub_with(config, entry.type, settings, hub_of(entry, config))
+        before = hub_of(entry, config)
+        others = [other for other in config.devices if other is not entry]
+        is_alone = all(other.hub_id != left for other in others)
+        hub = _hub_with(config, entry.type, settings, before, is_alone=is_alone)
         entry.hub_id = hub.id
     entry.config = own_settings(entry, settings)
-    _drop_if_unused(config, left)
+    drop_if_unused(config, left)
 
 
-def remove_device(config: LedFxConfig, device_id: str) -> None:
-    """Remove a device's entry, and its hub with the last device behind it."""
-    hub_ids = [entry.hub_id for entry in config.devices if entry.id == device_id]
-    config.devices = [entry for entry in config.devices if entry.id != device_id]
-    for hub_id in hub_ids:
-        _drop_if_unused(config, hub_id)
+def drop_if_unused(config: LedFxConfig, hub_id: str | None) -> None:
+    """Remove a hub, unless a device is behind it."""
+    if hub_id is None or any(entry.hub_id == hub_id for entry in config.devices):
+        return
+    config.hubs = [hub for hub in config.hubs if hub.id != hub_id]
 
 
 def _hub_with(
@@ -103,9 +106,12 @@ def _hub_with(
     hub_type: HubType,
     settings: Mapping[str, object],
     before: HubEntry | None,
+    *,
+    is_alone: bool,
 ) -> HubEntry:
     """The hub with these settings, made when there is none. before is the one that
-    the device had."""
+    the device had. When it is alone there, that one changes, and keeps its id and
+    the name that people gave it."""
     from_hub = {
         name: value
         for name, value in settings.items()
@@ -123,24 +129,23 @@ def _hub_with(
     known: dict[str, object] = {}
     if before is not None and before.was_followed and before.address == address:
         known = before.model_dump(include=KNOWN_BRIDGE)
+    keeps_hub = before is not None and is_alone
+    names = {hub.id: hub.name for hub in config.hubs}
     hub = HubEntry.model_validate(
         {
             **known,
-            "id": new_id(IdKind.HUB, taken={hub.id for hub in config.hubs}),
+            "id": before.id if keeps_hub else new_id(IdKind.HUB, taken=names),
             "type": hub_type,
-            "name": first_free_name(
-                HUB_NAMES[hub_type], [hub.name for hub in config.hubs]
-            ),
+            "name": before.name
+            if keeps_hub
+            else first_free_name(HUB_NAMES[hub_type], names.values()),
             "address": address,
             "port": port,
             "login": login or None,
         }
     )
-    config.hubs = [*config.hubs, hub]
+    if hub.id in names:
+        config.hubs = [hub if own.id == hub.id else own for own in config.hubs]
+    else:
+        config.hubs = [*config.hubs, hub]
     return hub
-
-
-def _drop_if_unused(config: LedFxConfig, hub_id: str | None) -> None:
-    if hub_id is None or any(entry.hub_id == hub_id for entry in config.devices):
-        return
-    config.hubs = [hub for hub in config.hubs if hub.id != hub_id]

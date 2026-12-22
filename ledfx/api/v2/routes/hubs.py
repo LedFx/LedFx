@@ -1,0 +1,96 @@
+"""v2 hubs: list, add, read, change and remove."""
+
+from ledfx.api.v2.core.binding import LedFxDep
+from ledfx.api.v2.core.partial import Partial
+from ledfx.api.v2.core.router import Router
+from ledfx.api.v2.models.hubs import Hub, HubCreate, HubUpdate, HubUpdateView
+from ledfx.api.v2.models.ids import HubIdParam
+from ledfx.configuration.models import HubEntry
+from ledfx.core import LedFxCore
+from ledfx.devices.addresses import normalise_host
+from ledfx.errors import NeedsPairing, NotReady, ensure_writable
+from ledfx.events import Resource
+
+router = Router(tag="hubs")
+
+
+def _shown(ledfx: LedFxCore, hub: HubEntry) -> Hub:
+    return Hub.of(
+        hub,
+        online=ledfx.hubs.is_online(hub.id),
+        trouble=ledfx.hubs.trouble_of(hub.id),
+        device_ids=ledfx.hubs.device_ids_behind(hub.id),
+    )
+
+
+@router.get("/hubs")
+async def list_hubs(ledfx: LedFxDep) -> list[Hub]:
+    """List the bridges and servers that devices are behind.
+
+    No answer has the login of a bridge.
+    """
+    ledfx.derived_changes.look_at(Resource.HUB)
+    return [_shown(ledfx, hub) for hub in ledfx.hubs.all()]
+
+
+@router.post("/hubs", status=201)
+async def add_hub(body: HubCreate, ledfx: LedFxDep) -> Hub:
+    """Add an OpenRGB server.
+
+    One that does not answer is added too: it is offline, and trouble says why.
+    The answer can take some seconds then. A server at the same address and port,
+    or with the same name, is a 409 that names it.
+    """
+    ensure_writable(ledfx)
+    hub = await ledfx.hubs.add_server(body.address, body.port, body.name)
+    ledfx.derived_changes.look_at(Resource.HUB)
+    return _shown(ledfx, hub)
+
+
+@router.get("/hubs/{hub_id}")
+async def get_hub(hub_id: HubIdParam, ledfx: LedFxDep) -> Hub:
+    """Get a bridge or a server."""
+    ledfx.derived_changes.look_at(Resource.HUB)
+    return _shown(ledfx, ledfx.hubs.get_or_raise(hub_id))
+
+
+@router.patch("/hubs/{hub_id}", errors=(NotReady, NeedsPairing))
+async def update_hub(
+    hub_id: HubIdParam, body: Partial[HubUpdate], ledfx: LedFxDep
+) -> Hub:
+    """Change a hub's name, address or port, for all devices behind it.
+
+    Only the fields sent change, all of them or none. LedFx looks for a Hue
+    bridge at its new address first: another bridge there is a 409 of the type
+    needs-pairing, as LedFx has no login for it, and no answer is a 503. An
+    OpenRGB server need not answer. The port of a Hue bridge can't change.
+    """
+    ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
+    hub = ledfx.hubs.get_or_raise(hub_id)
+    update = body.apply(
+        HubUpdateView(name=hub.name, address=hub.address, port=hub.port),
+        view=HubUpdateView,
+    )
+    changed = {path[0] for path in body.changed}
+    hub = await ledfx.hubs.change(
+        hub_id,
+        name=update.name if "name" in changed else None,
+        # A hub whose stored name breaks the rules gets it as it was sent.
+        address=normalise_host(update.address) if "address" in changed else hub.address,
+        port=update.port,
+    )
+    ledfx.derived_changes.look_at(Resource.HUB)
+    return _shown(ledfx, hub)
+
+
+@router.delete("/hubs/{hub_id}", status=204)
+async def remove_hub(
+    hub_id: HubIdParam, ledfx: LedFxDep, with_devices: bool = False
+) -> None:
+    """Remove a bridge or a server, and its login.
+
+    While devices are behind it that is a 409 that names one, unless with_devices
+    is true: they go first then, as DELETE /devices/{device_id} removes them.
+    """
+    ensure_writable(ledfx)
+    ledfx.hubs.remove(hub_id, with_devices=with_devices)

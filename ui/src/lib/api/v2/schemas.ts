@@ -120,6 +120,7 @@ type Schema = Answer[
 	| 'EffectSchema'
 	| 'DeviceSchema'
 	| 'IntegrationSchema'
+	| 'HubSchema'
 	| 'AudioServerSchema'
 	| 'ConfigSchema'
 	| 'NowPlayingSchema'

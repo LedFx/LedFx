@@ -1967,6 +1967,7 @@ class DeviceManager(RegistryLoader[Device]):
                 self._ledfx.config_store.store_device_settings(
                     device.id, device.config.as_dict()
                 )
+                self._ledfx.hubs.check_changed()
 
     async def async_initialize_devices(self):
         """Set up the loaded devices, all at once. One that fails is kept,
@@ -2208,6 +2209,7 @@ class DeviceManager(RegistryLoader[Device]):
             raise ValueError("LedFx is stopping")
         if self._ledfx.config_store.replaced:
             raise ValueError("LedFx restarts with another config")
+        hubs_before = {hub.id for hub in self._ledfx.config.hubs}
         with self._ledfx.config_store.transaction(virtuals=()):
             self._objects[device.id] = device
             try:
@@ -2223,7 +2225,10 @@ class DeviceManager(RegistryLoader[Device]):
             except BaseException:
                 super().destroy(device.id)
                 self._ledfx.config_store.remove_device(device.id)
+                made = {hub.id for hub in self._ledfx.config.hubs} - hubs_before
+                self._ledfx.config_store.drop_unused_hubs(made)
                 raise
+        self._ledfx.hubs.check_changed()
 
     def _known_devices(self) -> list[Device]:
         """The devices, and those being added."""
@@ -2352,6 +2357,7 @@ class DeviceManager(RegistryLoader[Device]):
         self._ledfx.config_store.store_device_settings(
             device.id, device.config.as_dict()
         )
+        self._ledfx.hubs.check_changed()
 
     def follow_to(self, device: Device, address: str) -> None:
         """Use the device at another address, where the same light answers now.

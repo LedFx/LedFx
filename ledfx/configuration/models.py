@@ -747,14 +747,15 @@ class HubLogin(HoldsSecrets):
 class HubEntry(HoldsSecrets):
     """A bridge or a server with devices behind it (ledfx.configuration.hubs)."""
 
-    id: str
-    type: HubType
+    id: str = Field(frozen=True)
+    type: HubType = Field(frozen=True)
     name: str
-    # A host as the devices' ip_address has it, which their config checks.
-    address: str
-    port: int = Field(ge=1, le=65535)
+    # A host as the devices' ip_address has it, which their config checks. With
+    # another address, port or login it is another entry (HubManager).
+    address: str = Field(frozen=True)
+    port: int = Field(ge=1, le=65535, frozen=True)
     # Not in the entry's text, which goes to the log.
-    login: HubLogin | None = Field(None, repr=False)
+    login: HubLogin | None = Field(None, repr=False, frozen=True)
     # Of the Hue bridge that has accepted the login: its id, and the SHA-256 of
     # its certificate. At another address, only the bridge with both gets the login.
     bridge_id: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
@@ -762,8 +763,8 @@ class HubEntry(HoldsSecrets):
         None, pattern="^[0-9a-f]{64}$", json_schema_extra={X_OMIT_DEFAULT: True}
     )
     # An address that LedFx found itself, by an announcement that anybody can
-    # make. While it is the hub's, every request there is only for the one with
-    # the certificate.
+    # make, or where it looked for the bridge when a client moved the hub. While it
+    # is the hub's, every request there is only for the one with the certificate.
     found_at: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
 
     @property

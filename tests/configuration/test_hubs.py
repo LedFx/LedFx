@@ -87,12 +87,44 @@ async def test_what_runs_changes_nothing_in_an_imported_config(
     assert [hub.login for hub in store.data.hubs] == [None]
 
 
-def test_a_hub_goes_with_its_last_device(store: ConfigStore) -> None:
+@pytest.mark.parametrize(
+    "changes", [{"username": "n3w", "clientkey": "ff"}, {"ip_address": "10.0.0.9"}]
+)
+def test_a_hub_keeps_its_id_and_name_with_its_only_device(
+    store: ConfigStore, changes: dict[str, object]
+) -> None:
+    add(store, "a", "hue", **HUE)
+    add(store, "b", "openrgb", **OPENRGB)
+    hue_id, server_id = hub_ids(store)
+    store.data.hubs[0].name = "Upstairs"
+    store.store_device_settings("a", {**HUE, **changes})
+    assert hub_ids(store) == [hue_id, server_id]
+    assert [hub.name for hub in store.data.hubs] == ["Upstairs", "OpenRGB server"]
+    assert settings_of(store, "a") == {**HUE, **changes}
+
+
+def test_a_hub_with_its_only_device_at_another_address_forgets_its_bridge(
+    store: ConfigStore,
+) -> None:
+    """Another bridge can be there."""
+    add(store, "a", "hue", **HUE)
+    hub = store.data.hubs[0]
+    hub.bridge_id, hub.certificate, hub.found_at = "0" * 16, "a" * 64, hub.address
+    store.store_device_settings("a", {**HUE, "ip_address": "10.0.0.9"})
+    (hub,) = store.data.hubs
+    assert (hub.bridge_id, hub.certificate, hub.found_at) == (None, None, None)
+
+
+def test_a_hub_goes_only_without_a_device(store: ConfigStore) -> None:
     add(store, "a", "hue", **HUE)
     add(store, "b", "hue", **HUE)
+    (hub,) = store.data.hubs
     store.remove_device("a")
-    assert len(store.data.hubs) == 1
+    store.drop_unused_hubs([hub.id])
+    assert store.data.hubs == [hub]
     store.remove_device("b")
+    assert store.data.hubs == [hub]
+    store.drop_unused_hubs([hub.id])
     assert store.data.hubs == []
     assert "k3y" not in store.serialise()
 
@@ -117,7 +149,7 @@ def test_a_devices_own_entry_never_changes_what_its_hub_says(
     assert settings_of(store, "a") == HUE
 
     (hub,) = store.data.hubs
-    hub.login = None
+    store.data.hubs = [hub.model_copy(update={"login": None})]
     without_login = {"name": "Lounge", "ip_address": "10.0.0.4", "group_name": "Lounge"}
     assert settings_of(store, "a") == without_login
 

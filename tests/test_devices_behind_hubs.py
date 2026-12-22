@@ -13,7 +13,7 @@ from ledfx.api.config import ConfigEndpoint
 from ledfx.configuration.hubs import all_settings
 from ledfx.configuration.migrations.hubs import give_devices_hubs
 from ledfx.configuration.migrations.report import MigrationReport
-from ledfx.configuration.models import DeviceEntry, LedFxConfig
+from ledfx.configuration.models import DeviceEntry, HubEntry, LedFxConfig
 from ledfx.devices.hue import HueDevice
 from tests.test_hue_native_lifecycle import ZONE, FakeBridge, FakeSenders
 from tests.test_utilities.device_core import core_on_a_fake_network
@@ -188,6 +188,12 @@ async def test_an_address_set_by_hand_may_have_any_bridge(core: MagicMock) -> No
 async def test_an_add_that_fails_leaves_no_hub(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # Nothing is behind this one, and it stays.
+    core.config.hubs.append(
+        HubEntry(
+            id="hub_empty", type="openrgb", name="PC", address="192.0.2.9", port=6742
+        )
+    )
     hubs = list(core.config.hubs)
     failing = MagicMock(side_effect=RuntimeError("no virtual"))
     monkeypatch.setattr(core.virtuals, "add_for_device", failing)
@@ -198,6 +204,19 @@ async def test_an_add_that_fails_leaves_no_hub(
 
     assert core.config.hubs == hubs
     assert len(core.config.devices) == 2
+
+
+async def test_a_hub_with_a_new_login_or_device_is_asked_at_once(
+    core: MagicMock, bridge: FakeBridge
+) -> None:
+    with patch.object(core.hubs, "check_changed") as check_changed:
+        bridge.revoked_usernames = {"user"}
+        await core.devices.async_initialize_devices()
+        check_changed.assert_called_with()
+        check_changed.reset_mock()
+        new = {"name": "New", "ip_address": "127.0.0.8", "group_name": "Room"}
+        await core.devices.add_new_device("hue", new)
+        check_changed.assert_called_once_with()
 
 
 async def test_a_device_whose_hub_is_gone_is_not_loaded(

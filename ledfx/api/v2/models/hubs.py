@@ -1,0 +1,132 @@
+"""v2 hubs: the bridges and servers that devices are behind."""
+
+from collections.abc import Sequence
+from typing import Annotated, Literal, Self
+
+from annotated_types import MaxLen, MinLen
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic.json_schema import JsonSchemaValue, SkipJsonSchema
+
+from ledfx.api.v2.models.trouble import Trouble
+from ledfx.configuration.models import HubEntry, HubType
+from ledfx.devices.addresses import normalise_host
+from ledfx.trouble import Trouble as KnownTrouble
+from ledfx.trouble import TroubleCode
+
+_CLOSED = ConfigDict(extra="forbid", frozen=True)
+OPENRGB_PORT = 6742
+
+HubName = Annotated[str, MinLen(1), MaxLen(128), Field(title="Name")]
+HubAddress = Annotated[
+    str,
+    Field(
+        min_length=1,
+        max_length=253,
+        title="Address",
+        description="Its IPv4 address or host name, without a port",
+        examples=["192.0.2.20"],
+    ),
+    AfterValidator(normalise_host),
+]
+HubPort = Annotated[int, Field(ge=1, le=65535, title="Port")]
+
+
+def _without_default(schema: JsonSchemaValue) -> None:
+    schema.pop("default", None)
+
+
+class Hub(BaseModel):
+    """A bridge or a server with devices behind it: a Philips Hue bridge, an OpenRGB
+    server. It has the address, and for a bridge the login, of all its devices."""
+
+    model_config = _CLOSED
+
+    id: str
+    type: HubType
+    name: str
+    address: str
+    port: int
+    online: bool = Field(
+        description="Whether it was there, and let LedFx in, when LedFx last asked: "
+        "once a minute, and after each change. False with trouble null means that "
+        "LedFx is still connecting."
+    )
+    trouble: Trouble | None = Field(
+        description="Why LedFx can't use it, and since when. Null when online is true"
+    )
+    needs_pairing: bool = Field(
+        description="Whether a new pairing ends its trouble: the bridge does not "
+        "know LedFx, or no longer"
+    )
+    device_ids: list[str] = Field(
+        description="The devices behind it, with those that LedFx could not load"
+    )
+
+    @classmethod
+    def of(
+        cls,
+        hub: HubEntry,
+        *,
+        online: bool,
+        trouble: KnownTrouble | None,
+        device_ids: Sequence[str],
+    ) -> Self:
+        return cls(
+            id=hub.id,
+            type=hub.type,
+            name=hub.name,
+            address=hub.address,
+            port=hub.port,
+            online=online,
+            trouble=Trouble.of(trouble),
+            needs_pairing=hub.type == "hue"
+            and trouble is not None
+            and trouble.code is TroubleCode.WRONG_LOGIN,
+            device_ids=list(device_ids),
+        )
+
+
+class HueBridgeSettings(BaseModel):
+    """What people enter for a Hue bridge."""
+
+    model_config = _CLOSED
+
+    name: HubName
+    address: HubAddress
+
+
+class HubUpdate(HueBridgeSettings):
+    """PATCH /hubs/{hub_id}: any of these."""
+
+    port: HubPort
+
+
+class HubUpdateView(HubUpdate):
+    """HubUpdate without the request bounds: what a PATCH is checked against for the
+    settings it does not change."""
+
+    name: str
+    address: str
+    port: int
+
+
+class OpenRGBServerSettings(BaseModel):
+    """What people enter for an OpenRGB server."""
+
+    model_config = _CLOSED
+
+    # None only when it is left out: PATCH can't take a name away.
+    name: HubName | SkipJsonSchema[None] = Field(
+        None,
+        description="Left out, LedFx picks one",
+        title="Name",
+        json_schema_extra=_without_default,
+    )
+    address: HubAddress
+    port: HubPort = OPENRGB_PORT
+
+
+class HubCreate(OpenRGBServerSettings):
+    """POST /hubs. LedFx makes the id."""
+
+    type: Literal["openrgb"]

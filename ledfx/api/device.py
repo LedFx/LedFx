@@ -126,5 +126,6 @@ class DeviceEndpoint(RestEndpoint):
 
         # The manager refuses in safe mode; the handler answers its error with
         # the usual v1 failure.
-        self._ledfx.virtuals.remove_device(DeviceIdStr(device_id))
+        with self._ledfx.hubs.dropping_those_left_empty():
+            self._ledfx.virtuals.remove_device(DeviceIdStr(device_id))
         return await self.request_success()

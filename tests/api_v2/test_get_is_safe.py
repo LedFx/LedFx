@@ -33,6 +33,7 @@ from ledfx.color import LEDFX_COLOR_IDS, LEDFX_GRADIENT_IDS
 from ledfx.configuration.models import (
     DeviceEntry,
     EffectDefinition,
+    HubEntry,
     IntegrationEntry,
     Playlist,
     Scene,
@@ -61,6 +62,7 @@ load_plugin_registries()
 PATH_PARAM_FIXTURES: dict[str, str] = {
     "virtual_id": "vrt_djb1rd0000",
     "device_id": "dev_str1p00000",
+    "hub_id": "hub_server0000",
     "kind": "effect",
     "type": "rainbow",
     "job_id": "00000000-0000-4000-8000-000000000001",
@@ -210,6 +212,10 @@ async def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
             "gone": {"type": "gone", "config": {"x": 1}},
         },
     )
+    server = HubEntry(
+        id="hub_server0000", type="openrgb", name="PC", address="192.0.2.9", port=6742
+    )
+    core.config.hubs = [server]
     core.config.venues = {"ven_stage00000": Venue(name="Stage")}
     core.venues = VenueManager(core)
     rainbow = {"type": "rainbow", "preset": "reset"}
@@ -314,6 +320,8 @@ def test_layer_get_routes_are_discovered() -> None:
         "/snapcast-servers",
         "/snapcast-servers/{server_id}",
         "/now-playing",
+        "/hubs",
+        "/hubs/{hub_id}",
         "/venues",
         "/venues/{venue_id}",
         "/integrations",
