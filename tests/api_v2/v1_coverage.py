@@ -24,7 +24,7 @@ END = "<!-- v1 coverage: end -->"
 # decided by the project owner, are operations of contributors' pull requests
 # that their web interface uses: the 7 of the venues (#1838), the 3 of the
 # DMX input (#1839) and the 3 that pause it (#1840).
-MISSING = 33
+MISSING = 29
 
 
 @dataclass(frozen=True)
@@ -182,7 +182,12 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "PUT /api/venues/{venue_id}/pause": by("PATCH /venues/{venue_id}"),
     # Colours and gradients
     "GET /api/colors": by("GET /colors", "GET /gradients"),
-    "POST /api/colors": by("PUT /colors/{color_id}", "PUT /gradients/{gradient_id}"),
+    "POST /api/colors": by(
+        "POST /colors",
+        "PATCH /colors/{color_id}",
+        "POST /gradients",
+        "PATCH /gradients/{gradient_id}",
+    ),
     "DELETE /api/colors": by(
         "DELETE /colors/{color_id}", "DELETE /gradients/{gradient_id}"
     ),
