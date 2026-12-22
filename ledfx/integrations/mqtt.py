@@ -34,6 +34,7 @@ from ledfx.loop_thread import (
     call_on_loop,
     start_on_a_daemon_thread,
 )
+from ledfx.messages import Told
 from ledfx.trouble import TroubleCode
 from ledfx.utilities.security_utils import host_for_people
 
@@ -137,7 +138,7 @@ def _is_network_or_device_path(path: str) -> bool:
     return path.replace("\\", "/").startswith(("//", "/??/"))
 
 
-def tls_failure_reason(shown_host: str, error: TlsFailure, own_authority: bool) -> str:
+def tls_failure_reason(shown_host: str, error: TlsFailure, own_authority: bool) -> Told:
     """A sentence for people about a connection whose TLS handshake failed.
     own_authority: whether the certificate is checked against a certificate
     authority in the settings rather than against this computer's."""
@@ -201,7 +202,7 @@ class StartedClient:
         # Whether the broker accepted or refused its present connection.
         self.has_answer = False
         # Why the latest attempt that failed did, in a sentence for people.
-        self.latest_failure: str | None = None
+        self.latest_failure: Told | None = None
 
     def is_current(self) -> bool:
         """Whether nothing has been started or stopped since."""
@@ -228,7 +229,7 @@ class MqttClient:
         on_connected: Callable[[mqtt.Client], None],
         on_message: Callable[[mqtt.Client, mqtt.MQTTMessage], None],
         show_connected: Callable[[bool], None],
-        failed: Callable[[TroubleCode, str], None],
+        failed: Callable[[TroubleCode, Told], None],
     ) -> None:
         self._loop = loop
         self._on_connected = on_connected
@@ -511,7 +512,7 @@ class MqttClient:
         )
 
     def _tell_failed(
-        self, started: StartedClient, code: TroubleCode, reason: str
+        self, started: StartedClient, code: TroubleCode, reason: Told
     ) -> None:
         started.latest_failure = reason
         if started.hands_over_to_integration:

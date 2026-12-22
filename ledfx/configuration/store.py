@@ -35,6 +35,7 @@ from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION, SILENCE_RECOVERY_FILE_NAME
 from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON, fsync_directory, write_atomically
 from ledfx.loop_thread import assert_loop_thread, call_on_loop, on_loop_thread
+from ledfx.messages import Told
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -191,7 +192,7 @@ class ConfigStore:
     def __init__(self, config_dir: str, data: LedFxConfig) -> None:
         self.config_dir = config_dir
         self.data = data
-        self.error: str | None = None
+        self.error: Told | None = None
         # config.json exists but could not be read at load (OSERROR safe mode).
         self.unreadable = False
         # data is the default config, as config.json did not load.
@@ -297,7 +298,7 @@ class ConfigStore:
             store.save_now()  # persist the defaulted values, not the bad ones
         return store
 
-    def _enter_safe_mode(self, reason: str | None, message: str) -> None:
+    def _enter_safe_mode(self, reason: str | None, message: Told) -> None:
         if reason is not None:
             self.backup(reason)
         self.data = LedFxConfig()

@@ -35,6 +35,7 @@ from ledfx.ids import IdKind, new_id
 from ledfx.integrations import IntegrationManager, Status
 from ledfx.integrations.mqtt import MQTT, Message, MqttClient
 from ledfx.integrations.mqtt_hass import MQTT_HASS
+from ledfx.messages import Told
 from ledfx.utils import get_primary_ip
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.mqtt_message import mqtt_message
@@ -319,7 +320,7 @@ class Heard:
         self.connected: list[mqtt.Client] = []
         self.messages: list[mqtt.MQTTMessage] = []
         self.shown: list[bool] = []
-        self.failures: list[str] = []
+        self.failures: list[Told] = []
 
     def connection(self, client: mqtt.Client) -> None:
         self.connected.append(client)

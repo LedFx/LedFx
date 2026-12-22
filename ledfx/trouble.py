@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 
+from ledfx.messages import Message, Told, message_in
+
 
 class TroubleCode(StrEnum):
     """What kind of trouble it is, for programs. A later LedFx can add a code:
@@ -48,19 +50,29 @@ class Trouble:
     thread can read it."""
 
     # One sentence for people, written by LedFx. Never an exception's own
-    # text: a library's can hold a URL with a token.
-    reason: str
+    # text, nor as a value in it: a library's can hold a URL with a token.
+    told: Told
     # When it stopped working, in UTC.
     since: datetime
     # None for a device's own trouble, until devices say it.
     code: TroubleCode | None = None
 
+    @property
+    def reason(self) -> str:
+        """The sentence, in English."""
+        return str(self.told)
+
+    @property
+    def message(self) -> Message | None:
+        """The sentence with its key and values; None if it has no key yet."""
+        return message_in(self.told)
+
 
 def trouble_after_failure(
-    previous: Trouble | None, reason: str, code: TroubleCode | None = None
+    previous: Trouble | None, told: Told, code: TroubleCode | None = None
 ) -> Trouble:
     """The trouble after one more failure. previous is the trouble until
     now, or None if all was well: a failure in a row keeps its start, and
-    gives the latest reason and code."""
+    gives the latest sentence and code."""
     since = datetime.now(UTC) if previous is None else previous.since
-    return Trouble(reason, since, code)
+    return Trouble(told, since, code)

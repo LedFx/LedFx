@@ -7,18 +7,19 @@ from http import HTTPStatus
 
 from aiohttp import web
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from pydantic_core import from_json
+from pydantic_core import ErrorDetails, from_json
 
 from ledfx.api.v2.core.encode import as_json
+from ledfx.api.v2.core.message import MessageKey, message_key, params_of
 from ledfx.errors import (
     Conflict,
     InUse,
     Invalid,
     LedFxError,
     NotFound,
-    for_people,
-    reason_for_people,
+    told_by,
 )
+from ledfx.messages import MessageValue, Told, message_in
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,8 +55,16 @@ class ProblemDetailError(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     loc: list[str | int]
-    msg: str
-    type: str
+    msg: str = Field(
+        description="What is wrong, for people, in English. Its wording can change"
+    )
+    type: str = Field(
+        description="What is wrong, for programs. A later LedFx can add types"
+    )
+    params: dict[str, MessageValue] = Field(
+        default_factory=dict,
+        description="The values in msg by name, such as the limit",
+    )
 
 
 class InUseBy(BaseModel):
@@ -73,8 +82,14 @@ class Problem(BaseModel):
     type: str
     title: str
     status: int
-    detail: str
+    detail: str = Field(
+        description="What went wrong, for people, in English. Its wording can change"
+    )
     instance: str
+    message: MessageKey | None = Field(
+        None,
+        description="Which sentence detail is. Missing when it has no key yet",
+    )
     errors: list[ProblemDetailError] | None = None
     in_use_by: InUseBy | None = Field(
         None,
@@ -91,14 +106,15 @@ class ProblemError(Exception):
         self,
         status: int,
         suffix: str,
-        detail: str,
+        detail: Told,
         errors: list[ProblemDetailError] | None = None,
     ) -> None:
-        super().__init__(detail)
+        super().__init__(str(detail))
         self.status = status
         self.suffix = suffix
         self.title = _TITLES[suffix]
-        self.detail = detail
+        self.detail = str(detail)
+        self.told = detail
         self.errors = errors
 
 
@@ -113,11 +129,52 @@ def validation_errors(
     """pydantic's errors as Problem errors, each loc prefixed (e.g. "body").
     Inputs are left out: they can be large, and the client sent them."""
     return [
-        ProblemDetailError(
-            loc=[*prefix, *e["loc"]], msg=reason_for_people(e), type=e["type"]
-        )
+        _pydantic_error(e, prefix)
         for e in err.errors(include_url=False, include_input=False)
     ]
+
+
+def _pydantic_error(
+    error: ErrorDetails, prefix: tuple[str | int, ...]
+) -> ProblemDetailError:
+    loc = [*prefix, *error["loc"]]
+    told = told_by(error)
+    if message_in(told) is not None:
+        return _error_at(loc, told, error["type"])
+    return ProblemDetailError(
+        loc=loc, msg=str(told), type=error["type"], params=_params(error)
+    )
+
+
+def _error_at(
+    loc: list[str | int], told: Told, type_without_key: str
+) -> ProblemDetailError:
+    """What LedFx itself says about a field: its type is the sentence's key."""
+    message = message_in(told)
+    return ProblemDetailError(
+        loc=loc,
+        msg=str(told),
+        type=type_without_key if message is None else message.key,
+        params={} if message is None else params_of(message),
+    )
+
+
+def _params(error: ErrorDetails) -> dict[str, MessageValue]:
+    """The values that pydantic put into its sentence. Not what it calls error:
+    that is an exception, or the text of one."""
+    return {
+        name: _param(value)
+        for name, value in error.get("ctx", {}).items()
+        if name != "error"
+    }
+
+
+def _param(value: object) -> MessageValue:
+    if isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return ", ".join(map(str, value))
+    return str(value)
 
 
 MAX_PROBLEM_ERRORS = 100  # a big body must not make a bigger response
@@ -145,7 +202,7 @@ def _problem(
     status: int,
     suffix: str,
     title: str,
-    detail: str,
+    detail: Told,
     instance: str,
     errors: list[ProblemDetailError] | None = None,
     in_use_by: InUseBy | None = None,
@@ -154,8 +211,9 @@ def _problem(
         type=PROBLEM_PREFIX + suffix,
         title=title,
         status=status,
-        detail=detail,
+        detail=str(detail),
         instance=instance,
+        message=message_key(detail),
         errors=errors,
         in_use_by=in_use_by,
     )
@@ -165,29 +223,23 @@ def problem_for(exc: BaseException, instance: str) -> Problem:
     """Any exception as a Problem."""
     if isinstance(exc, ProblemError):
         return _problem(
-            exc.status, exc.suffix, exc.title, exc.detail, instance, exc.errors
+            exc.status, exc.suffix, exc.title, exc.told, instance, exc.errors
         )
     if isinstance(exc, LedFxError):
         errors = None
         if exc.loc and exc.status == 422:
-            errors = [
-                ProblemDetailError(loc=list(exc.loc), msg=exc.detail, type=exc.problem)
-            ]
+            errors = [_error_at(list(exc.loc), exc.told, exc.problem)]
         elif isinstance(exc, NotFound) and len(exc.ids) > 1:
             # The detail names only the first few; each id is listed here.
             errors = [
-                ProblemDetailError(
-                    loc=[],
-                    msg=f"{for_people(exc.kind)} '{i}' not found",
-                    type=exc.problem,
-                )
-                for i in exc.ids[:MAX_PROBLEM_ERRORS]
+                _error_at([], missing.told, missing.problem)
+                for missing in exc.one_by_one()[:MAX_PROBLEM_ERRORS]
             ]
         in_use_by = None
         if isinstance(exc, InUse):
             in_use_by = InUseBy(kind=exc.kind, id=exc.holder_id)
         return _problem(
-            exc.status, exc.problem, exc.title, exc.detail, instance, errors, in_use_by
+            exc.status, exc.problem, exc.title, exc.told, instance, errors, in_use_by
         )
     # A ValidationError is not mapped: the binder reports request errors itself,
     # so one reaching here is the server's own (stored config, a built model)

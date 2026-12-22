@@ -68,6 +68,7 @@ from ledfx.events import DmxHeardEvent, Event, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.integrations import Integration, StoredData
 from ledfx.loop_thread import assert_loop_thread, start_on_loop
+from ledfx.messages import Told
 from ledfx.trouble import TroubleCode
 from ledfx.udp_reading import read_packet
 from ledfx.udp_search import MOST_ANSWERS, OnAnswer, Question, ask_through
@@ -441,7 +442,9 @@ class _ArtNetPort:
         return self._replies <= MAX_REPLIES_PER_SECOND
 
 
-def _why_not_listening(error: OSError, bind: str, port: int) -> tuple[TroubleCode, str]:
+def _why_not_listening(
+    error: OSError, bind: str, port: int
+) -> tuple[TroubleCode, Told]:
     if error.errno == errno.EADDRINUSE:
         return TroubleCode.IN_USE, f"Port {port} is in use by another program"
     if error.errno == errno.EADDRNOTAVAIL or isinstance(error, socket.gaierror):

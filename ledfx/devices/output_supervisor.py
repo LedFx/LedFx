@@ -105,6 +105,7 @@ from numpy.typing import NDArray
 from typing_extensions import TypeVar
 
 from ledfx.loop_thread import Generation, GenerationTicket, call_on_loop
+from ledfx.messages import Told
 from ledfx.trouble import Trouble, trouble_after_failure
 
 _LOGGER = logging.getLogger(__name__)
@@ -127,7 +128,7 @@ class OutputError(Exception):
     error without one is told in general terms (OutputSupervisor.trouble).
     """
 
-    def __init__(self, message: str = "", *, told: str | None = None) -> None:
+    def __init__(self, message: str = "", *, told: Told | None = None) -> None:
         super().__init__(message)
         self.told = told
 
@@ -327,14 +328,14 @@ class OutputSupervisor(Generic[OutputT]):
         # The checks that found the published output's device unreachable,
         # and have not found it reachable since, each with the reason to
         # give. The latest is last.
-        self._unreachable_by: dict[PeerCheck, str] = {}
+        self._unreachable_by: dict[PeerCheck, Told] = {}
         # Whether the device is offline because an address lookup failed:
         # a lookup that succeeds then shows it online again.
         self._offline_by_lookup = False
         # Why an output was lost, if no frame has gone through an output
         # since: the next output is published offline, and the first send
         # through it that completes shows the device online.
-        self._lost_because: str | None = None
+        self._lost_because: Told | None = None
         # Frames being sent (sending()), and the event the closing step
         # waits on until they have finished, while it waits.
         self._sends_in_flight = 0
@@ -477,14 +478,16 @@ class OutputSupervisor(Generic[OutputT]):
         self._nudge()
 
     def report_lost(
-        self, output: OutputT, reason: str, *, told: str | None = None
+        self, output: OutputT, reason: str, *, told: Told | None = None
     ) -> None:
         """A send on output failed for good: take it out of service, and
         reopen with backoff. reason is for the log, told for people (see
         OutputError). A report about an output that is no longer the
         published one is ignored, as is one about an output that is about
         to close anyway: unwanted, or opened for an earlier config."""
-        lost_because = told or f"The connection to {self._shown_address()} was lost"
+        lost_because: Told = (
+            told or f"The connection to {self._shown_address()} was lost"
+        )
         with self._lock:
             if self._published_output() is not output:
                 return
@@ -518,7 +521,7 @@ class OutputSupervisor(Generic[OutputT]):
         self._set_reachable(PeerCheck.SENDS, unreachable_because=None)
 
     def _set_reachable(
-        self, check: PeerCheck, *, unreachable_because: str | None
+        self, check: PeerCheck, *, unreachable_because: Told | None
     ) -> None:
         """Record what check found: the reason to give people, or None if
         the device answers it. Show the device online only while no check
@@ -550,7 +553,7 @@ class OutputSupervisor(Generic[OutputT]):
         else:
             self._trouble = None
 
-    def _failed_because(self, reason: str) -> None:
+    def _failed_because(self, reason: Told) -> None:
         """Show the device offline for reason, a sentence for people. The
         caller holds the lock."""
         ticket = self._config_generation.current()
@@ -564,12 +567,12 @@ class OutputSupervisor(Generic[OutputT]):
         with the lock held: it asks the device."""
         return self._hooks.address() or "the device"
 
-    def _no_answer(self) -> str:
+    def _no_answer(self) -> Told:
         """The general reason a device is offline. Never call it with the
         lock held."""
         return f"No answer from {self._shown_address()}"
 
-    def _told(self, error: Exception) -> str:
+    def _told(self, error: Exception) -> Told:
         """What to tell people about an open or a prepare that failed with
         error: never its text (see OutputError). Never call it with the
         lock held."""
@@ -582,7 +585,7 @@ class OutputSupervisor(Generic[OutputT]):
         # A bug: nothing says that the device did not answer.
         return f"LedFx could not connect to {self._shown_address()}"
 
-    def report_lookup(self, found: bool, *, told: str | None = None) -> None:
+    def report_lookup(self, found: bool, *, told: Told | None = None) -> None:
         """Whether an address lookup made outside an open (a refresh)
         found the device. While an output is published, its sends say
         whether the device answers, and the lookup changes nothing.
@@ -883,7 +886,7 @@ class OutputSupervisor(Generic[OutputT]):
                         # answer: a frame can go through to a device that is
                         # off. Offline until the prepare or the probe at once
                         # finds that it answers.
-                        self._unreachable_by[PeerCheck.PROBE] = before.reason
+                        self._unreachable_by[PeerCheck.PROBE] = before.told
                     self._show_published_state()
                     published_online = self._trouble is None
                     trouble_changed = self._trouble != before

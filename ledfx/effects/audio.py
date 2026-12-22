@@ -76,6 +76,7 @@ from ledfx.loop_thread import (
     call_on_loop,
     off_the_loop,
 )
+from ledfx.messages import Told
 from ledfx.portaudio_retry import PortAudioRetry
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
@@ -336,9 +337,9 @@ class AudioInputSource:
     # Track device by name, not index (indices can change)
     _last_device_name = None
     # Why the source hears nothing, for people, or None.
-    _problem: str | None = None
+    _problem: Told | None = None
     # Why LedFx can't read what the open stream gets, for people, or None.
-    _stream_problem: str | None = None
+    _stream_problem: Told | None = None
     # Read from any thread, also while PortAudio restarts.
     _portaudio_devices: ClassVar[PortAudioDevices] = _list_portaudio_devices()
     _class_lock = threading.Lock()  # Class-level lock for shared state
@@ -803,13 +804,13 @@ class AudioInputSource:
                 return audio_input
         return None
 
-    def _note_problem(self, message: str) -> None:
+    def _note_problem(self, message: Told) -> None:
         """Keep why no input could be opened. A core that is stopping has no
         problem with that."""
         if not self._ledfx.stopping:
             self._problem = message
 
-    def _note_stream_problem(self, message: str | None) -> None:
+    def _note_stream_problem(self, message: Told | None) -> None:
         """Keep why the open stream can't be read, or with None that it can,
         and tell the clients if that is news. Called from the stream's thread,
         which has ended before another stream opens."""
@@ -818,12 +819,12 @@ class AudioInputSource:
         self._stream_problem = message
         self._ledfx.events.fire_event(ResourceChangedEvent(Resource.AUDIO_DEVICE, None))
 
-    def _report_problem(self, error_type: str, message: str, device_name: str) -> None:
+    def _report_problem(self, error_type: str, message: Told, device_name: str) -> None:
         """Keep why the chosen input can't be opened, and tell the clients."""
         self._note_problem(message)
         self._ledfx.events.fire_event(
             AudioSourceErrorEvent(
-                error_type=error_type, message=message, device_name=device_name
+                error_type=error_type, message=str(message), device_name=device_name
             )
         )
 
@@ -863,7 +864,7 @@ class AudioInputSource:
             device_name,
         )
 
-    def input_problem(self) -> str | None:
+    def input_problem(self) -> Told | None:
         """Why LedFx can't read the open input, or why none could be opened when
         one was last needed, in a sentence for people, or None. Safe from any
         thread."""
@@ -1621,7 +1622,7 @@ class AudioInputSource:
                     ResourceChangedEvent(Resource.AUDIO_DEVICE, None)
                 )
 
-    def _input_state(self) -> tuple[bool, str | None, str | None]:
+    def _input_state(self) -> tuple[bool, str | None, Told | None]:
         """What clients see of the stream: whether it is open, on which input,
         and what is wrong."""
         return self.stream_active(), self.active_device_name(), self.input_problem()

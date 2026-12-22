@@ -70,6 +70,7 @@ export async function answerFound(page: Page, start: Partial<FoundAnswer>) {
 	let now: FoundAnswer = {
 		state: 'listening',
 		reason: null,
+		message: null,
 		searching: false,
 		items: [],
 		...start

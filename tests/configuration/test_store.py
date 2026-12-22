@@ -106,7 +106,7 @@ def test_failed_migration_enters_safe_mode(
 
     monkeypatch.setattr("ledfx.configuration.store.run_migrations", boom)
     store = ConfigStore.load(str(tmp_path))
-    assert store.error is not None and "RuntimeError in" in store.error
+    assert "RuntimeError in" in str(store.error)
     assert _backups(tmp_path, "VERSION")
     assert json.loads((tmp_path / "config.json").read_text())["devices"] == "broken"
 
@@ -512,7 +512,7 @@ def test_failed_safety_backup_blocks_saves(
 
     monkeypatch.setattr("ledfx.configuration.store.backup_config_file", no_backup)
     store = ConfigStore.load(str(tmp_path))
-    assert store.error is not None and "backed up" in store.error
+    assert "backed up" in str(store.error)
     assert store.data.port == 1234
     assert path.read_bytes() == before
     assert store.save_now() is False

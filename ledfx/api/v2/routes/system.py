@@ -135,7 +135,7 @@ async def write_log(body: LogLine, ledfx: LedFxDep, address: ClientAddress) -> N
     try:
         ledfx.client_log.write(body.text, address)
     except Invalid as error:
-        raise Invalid(error.detail, loc=("body", "text")) from error
+        raise Invalid(error.told, loc=("body", "text")) from error
 
 
 @router.get("/clients")

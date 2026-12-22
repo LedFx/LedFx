@@ -329,6 +329,7 @@ async def test_a_device_that_did_not_load_shows_no_settings(v2_client: Client) -
         "available": False,
         "hub_id": None,
         "reason": "This LedFx doesn't have its type",
+        "message": None,
     }
 
 

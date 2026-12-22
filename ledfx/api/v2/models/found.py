@@ -4,6 +4,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.found import Found, FoundList, ListState
 
 
@@ -22,6 +23,7 @@ class FoundAnswer(BaseModel):
         description="Why it is so, or what keeps LedFx from finding anything or "
         "some kinds of devices, for people to read. Null when all is well"
     )
+    message: MessageKey | None = Field(description=WHICH_SENTENCE.format("reason"))
     searching: bool = Field(description="Whether one of LedFx's own searches runs now")
     items: list[Found] = Field(description="By name")
 
@@ -30,7 +32,8 @@ class FoundAnswer(BaseModel):
         state = found.state()
         return cls(
             state=state.state,
-            reason=state.reason,
+            reason=None if state.reason is None else str(state.reason),
+            message=message_key(state.reason),
             searching=state.searching,
             items=found.items(),
         )

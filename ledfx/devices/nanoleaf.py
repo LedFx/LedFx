@@ -31,6 +31,7 @@ from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
 from ledfx.errors import RefusedConfig
 from ledfx.loop_thread import call_on_loop
+from ledfx.messages import Told
 from ledfx.nanoleaf_discovery import NANOLEAF_FINDER
 
 _LOGGER = logging.getLogger(__name__)
@@ -123,7 +124,7 @@ def errors_without_the_url() -> Iterator[None]:
         ) from None
 
 
-def refused_because(status: int) -> str:
+def refused_because(status: int) -> Told:
     """What to tell people about a frame or a switch to streaming that the
     panel answered with this HTTP status."""
     if status in (401, 403):

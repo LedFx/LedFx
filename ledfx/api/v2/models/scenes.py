@@ -238,7 +238,7 @@ def _check_preset(
     try:
         preset = ledfx.presets.get_or_raise(ref.type, ref.preset_id)
     except NotFound as err:
-        raise Invalid(err.detail, loc=(*at, "preset")) from None
+        raise Invalid(err.told, loc=(*at, "preset")) from None
     if effect is None:
         return
     if effect.type != ref.type or not ledfx.presets.is_shown_by(

@@ -13,6 +13,7 @@ from icmplib import Host as PingResult
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ledfx.api.v2.models.ids import HubIdParam
+from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.api.v2.models.plugins import (
     DeviceConfigBody,
     Lazy,
@@ -34,6 +35,7 @@ from ledfx.api.v2.models.virtuals import (
 )
 from ledfx.configuration.models import DeviceEntry
 from ledfx.trouble import Trouble as KnownTrouble
+from ledfx.messages import Told
 
 if TYPE_CHECKING:
     from ledfx.devices import Device as DeviceObject
@@ -132,16 +134,18 @@ class DeviceNotLoaded(PluginNotLoaded):
         description="The bridge or server that it is behind, which can be gone, or null"
     )
     reason: str = Field(description="Why LedFx could not load it, for people")
+    message: MessageKey | None = Field(description=WHICH_SENTENCE.format("reason"))
 
     @classmethod
-    def because(cls, entry: DeviceEntry, reason: str) -> Self:
+    def because(cls, entry: DeviceEntry, reason: Told) -> Self:
         return cls(
             id=entry.id,
             name=shown_name(entry),
             type=entry.type,
             available=False,
             hub_id=entry.hub_id,
-            reason=reason,
+            reason=str(reason),
+            message=message_key(reason),
         )
 
 

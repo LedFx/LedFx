@@ -53,6 +53,7 @@ from ledfx.events import (
     ResourceChangedEvent,
 )
 from ledfx.loop_thread import assert_loop_thread, call_on_loop, off_the_loop
+from ledfx.messages import Told
 from ledfx.pipewire_watch import PipeWireWatch, pipewire_socket
 from ledfx.sound_watch import SoundWatch
 
@@ -551,7 +552,7 @@ class AudioService:
 
     def _input_reason(
         self, chosen: KnownInput | None, active: AudioInput | None, is_missing: bool
-    ) -> str | None:
+    ) -> Told | None:
         """What is wrong with the chosen input, for people, or None."""
         problem = self.input_problem()
         if problem is not None or not self.stream_active:
@@ -592,7 +593,7 @@ class AudioService:
             return None
         return source.measured_volume()
 
-    def input_problem(self) -> str | None:
+    def input_problem(self) -> Told | None:
         """Why LedFx can't read the open input, or why none could be opened when
         one was last needed, in a sentence for people, or None. Safe from any
         thread."""

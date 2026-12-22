@@ -41,6 +41,7 @@ from ledfx.devices.output_supervisor import (
 from ledfx.events import DeviceGeometryChangedEvent
 from ledfx.hue_bridge import ANOTHER_BRIDGE, BridgeAccess, connected_only_to
 from ledfx.hue_discovery import HUE_FINDER
+from ledfx.messages import Told
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -177,7 +178,7 @@ class HueRejected(Exception):
     request cannot succeed until the config changes. told is for people
     (OutputError)."""
 
-    def __init__(self, message: str, *, told: str) -> None:
+    def __init__(self, message: str, *, told: Told) -> None:
         super().__init__(message)
         self.told = told
 
@@ -190,7 +191,7 @@ class HueAppNeeded(ValueError):
     """Something on the bridge that the user has to put right in the Hue
     app. told is for people (OutputError)."""
 
-    def __init__(self, message: str, *, told: str) -> None:
+    def __init__(self, message: str, *, told: Told) -> None:
         super().__init__(message)
         self.told = told
 

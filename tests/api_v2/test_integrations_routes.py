@@ -209,6 +209,7 @@ async def test_a_stored_secret_goes_only_to_the_address_it_was_entered_for(
             "loc": ["body", "config", "password"],
             "msg": f"Enter the password again: {why}",
             "type": "secret_needed",
+            "params": {},
         }
     ]
     assert stored(v2_client, broker).config == before

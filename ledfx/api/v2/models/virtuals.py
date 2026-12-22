@@ -20,6 +20,7 @@ from pydantic import (
 )
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
+from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.api.v2.models.ids import (
     DeviceIdParam,
     SegmentDeviceIdParam,
@@ -43,6 +44,7 @@ from ledfx.configuration.models import VirtualConfig as StoredVirtualConfig
 from ledfx.configuration.schema import V1_ONLY_SETTINGS
 from ledfx.errors import Conflict
 from ledfx.ids import IdKind
+from ledfx.messages import Told
 
 if TYPE_CHECKING:
     from ledfx.drafts import Draft
@@ -630,12 +632,17 @@ class VirtualNotSet(BaseModel):
 
     virtual_id: str
     reason: str
+    message: MessageKey | None = Field(description=WHICH_SENTENCE.format("reason"))
 
     @classmethod
-    def each(cls, reasons: Mapping[str, str]) -> list[Self]:
+    def each(cls, reasons: Mapping[str, Told]) -> list[Self]:
         """One for each virtual in reasons, which has the reason by id."""
         return [
-            cls(virtual_id=virtual_id, reason=reason)
+            cls(
+                virtual_id=virtual_id,
+                reason=str(reason),
+                message=message_key(reason),
+            )
             for virtual_id, reason in reasons.items()
         ]
 

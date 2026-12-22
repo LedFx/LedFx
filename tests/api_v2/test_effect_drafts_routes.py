@@ -189,6 +189,7 @@ async def test_what_fails_while_it_is_drawn_is_named_as_an_error_is(
         "node": None,
         "loc": ["body", "definition"],
         "msg": "ValueError: broken",
+        "message": None,
     }
 
 

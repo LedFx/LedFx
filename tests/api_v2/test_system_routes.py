@@ -71,6 +71,7 @@ async def test_get_answers_what_a_client_needs_at_its_start(v2_client: Client) -
         "url": "http://10.0.0.2:8888",
         "hosts": ["10.0.0.2", "10.0.0.3"],
         "config_error": None,
+        "config_error_message": None,
         "restart_required": False,
         "lights_off": False,
         "sending_paused": False,

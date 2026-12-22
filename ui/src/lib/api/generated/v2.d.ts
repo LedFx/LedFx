@@ -3215,6 +3215,8 @@ export interface components {
             chosen_id: string | null;
             /** Inputs */
             inputs: components["schemas"]["AudioDevice"][];
+            /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            message: components["schemas"]["MessageKey"] | null;
             /** Reason */
             reason: string | null;
             /**
@@ -8083,6 +8085,8 @@ export interface components {
             hub_id: string | null;
             /** Id */
             id: string;
+            /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            message: components["schemas"]["MessageKey"] | null;
             /** Name */
             name: string;
             /**
@@ -8547,6 +8551,8 @@ export interface components {
              * @description Where that is, as an error of a refused definition has it
              */
             loc: (string | number)[];
+            /** @description Which sentence msg is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            message: components["schemas"]["MessageKey"] | null;
             /** Msg */
             msg: string;
             /**
@@ -17246,6 +17252,8 @@ export interface components {
              * @description By name
              */
             items: components["schemas"]["Found"][];
+            /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            message: components["schemas"]["MessageKey"] | null;
             /**
              * Reason
              * @description Why it is so, or what keeps LedFx from finding anything or some kinds of devices, for people to read. Null when all is well
@@ -18915,6 +18923,26 @@ export interface components {
             samples?: number;
         };
         /**
+         * MessageKey
+         * @description Which sentence for people it is, and the values in it. A client that
+         *     speaks another language than English looks the key up in its own texts. For a
+         *     key that it doesn't know, it shows the English.
+         */
+        MessageKey: {
+            /**
+             * Key
+             * @description Always the same for the same sentence, whatever its wording. A later LedFx can add keys
+             */
+            key: string;
+            /**
+             * Params
+             * @description The values in the sentence by name, such as a light's name or a limit
+             */
+            params: {
+                [key: string]: string | number | boolean;
+            };
+        };
+        /**
          * MigrationReport
          * @description What the last update of LedFx changed in the config.
          */
@@ -19765,7 +19793,10 @@ export interface components {
         };
         /** Problem */
         Problem: {
-            /** Detail */
+            /**
+             * Detail
+             * @description What went wrong, for people, in English. Its wording can change
+             */
             detail: string;
             /**
              * Errors
@@ -19779,6 +19810,11 @@ export interface components {
             in_use_by?: components["schemas"]["InUseBy"] | null;
             /** Instance */
             instance: string;
+            /**
+             * @description Which sentence detail is. Missing when it has no key yet
+             * @default null
+             */
+            message?: components["schemas"]["MessageKey"] | null;
             /** Status */
             status: number;
             /** Title */
@@ -19790,9 +19826,22 @@ export interface components {
         ProblemDetailError: {
             /** Loc */
             loc: (string | number)[];
-            /** Msg */
+            /**
+             * Msg
+             * @description What is wrong, for people, in English. Its wording can change
+             */
             msg: string;
-            /** Type */
+            /**
+             * Params
+             * @description The values in msg by name, such as the limit
+             */
+            params?: {
+                [key: string]: string | number | boolean;
+            };
+            /**
+             * Type
+             * @description What is wrong, for programs. A later LedFx can add types
+             */
             type: string;
         };
         /**
@@ -20682,6 +20731,8 @@ export interface components {
              * @description Why LedFx is in safe mode, or null when it is not
              */
             config_error: string | null;
+            /** @description Which sentence config_error is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            config_error_message: components["schemas"]["MessageKey"] | null;
             /**
              * Container
              * @description Whether LedFx runs in Docker, Podman or Kubernetes
@@ -20941,6 +20992,8 @@ export interface components {
         Trouble: {
             /** @description What kind of trouble it is. An integration always has one. For a device it is hub or null */
             code: components["schemas"]["TroubleCode"] | null;
+            /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            message: components["schemas"]["MessageKey"] | null;
             /**
              * Reason
              * @description A sentence for people, in English. Show it as it is: the wording can change.
@@ -21582,6 +21635,8 @@ export interface components {
          * @description A virtual that an action could not set, and why.
          */
         VirtualNotSet: {
+            /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            message: components["schemas"]["MessageKey"] | null;
             /** Reason */
             reason: string;
             /** Virtual Id */

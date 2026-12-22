@@ -91,6 +91,7 @@ from ledfx.loop_thread import (
     assert_loop_thread,
     start_on_loop,
 )
+from ledfx.messages import Told
 from ledfx.names import (
     ensure_unique_name,
     first_free_name,
@@ -2151,7 +2152,7 @@ class DeviceManager(RegistryLoader[Device]):
             entry for entry in self._ledfx.config.devices if self.get(entry.id) is None
         ]
 
-    def why_not_loaded(self, entry: DeviceEntry) -> str:
+    def why_not_loaded(self, entry: DeviceEntry) -> Told:
         """What is wrong with a device of not_loaded, for people."""
         if not self.knows(entry.type):
             return "This LedFx doesn't have its type"
