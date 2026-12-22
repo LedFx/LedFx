@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from ledfx.configuration.fields import SceneIdStr
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.models import (
@@ -428,6 +429,22 @@ def test_save_and_backup_make_their_renames_durable(
     assert backup is not None
     assert os.stat(backup).st_ino in synced_files
     assert synced_dirs == [str(tmp_path)] * 2
+
+
+def test_things_keep_their_order(tmp_path: Path) -> None:
+    """The order that lists show: ids say nothing, so sorted by id is no order."""
+    path = _write(tmp_path, {"schema_version": CURRENT_SCHEMA_VERSION})
+    store = ConfigStore.load(str(tmp_path))
+    for scene_id, name in (("scn_z", "Bright"), ("scn_a", "Calm"), ("scn_m", "Dark")):
+        store.data.scenes[SceneIdStr(scene_id)] = Scene(name=name)
+    assert store.save_now()
+    assert list(json.loads(path.read_text())["scenes"]) == ["scn_z", "scn_a", "scn_m"]
+    again = ConfigStore.load(str(tmp_path))
+    assert [scene.name for scene in again.data.scenes.values()] == [
+        "Bright",
+        "Calm",
+        "Dark",
+    ]
 
 
 def test_failed_write_leaves_previous_file_intact(
