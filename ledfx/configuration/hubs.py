@@ -28,6 +28,9 @@ from ledfx.names import first_free_name
 # Hue bridges take requests at the port of HTTPS alone.
 HUE_BRIDGE_PORT = 443
 
+# What a hub has of the bridge at its address, whatever the login is.
+KNOWN_BRIDGE = {"bridge_id", "certificate", "found_at"}
+
 HUB_NAMES: Mapping[HubType, str] = {
     "hue": "Philips Hue bridge",
     "openrgb": "OpenRGB server",
@@ -81,7 +84,8 @@ def store_settings(
     it. The hub that entry had goes when nothing is behind it any more."""
     left = entry.hub_id
     if entry.type == "hue" or entry.type == "openrgb":
-        entry.hub_id = _hub_with(config, entry.type, settings).id
+        hub = _hub_with(config, entry.type, settings, hub_of(entry, config))
+        entry.hub_id = hub.id
     entry.config = own_settings(entry, settings)
     _drop_if_unused(config, left)
 
@@ -95,8 +99,13 @@ def remove_device(config: LedFxConfig, device_id: str) -> None:
 
 
 def _hub_with(
-    config: LedFxConfig, hub_type: HubType, settings: Mapping[str, object]
+    config: LedFxConfig,
+    hub_type: HubType,
+    settings: Mapping[str, object],
+    before: HubEntry | None,
 ) -> HubEntry:
+    """The hub with these settings, made when there is none. before is the one that
+    the device had."""
     from_hub = {
         name: value
         for name, value in settings.items()
@@ -108,15 +117,22 @@ def _hub_with(
     login = {
         name: value for name, value in from_hub.items() if name in HubLogin.model_fields
     }
+    address, port = from_hub["ip_address"], from_hub.get("port", HUE_BRIDGE_PORT)
+    # At an address that LedFx found itself, only the known bridge can have given a
+    # new login. Anywhere else it can be another bridge by now.
+    known: dict[str, object] = {}
+    if before is not None and before.was_followed and before.address == address:
+        known = before.model_dump(include=KNOWN_BRIDGE)
     hub = HubEntry.model_validate(
         {
+            **known,
             "id": new_id(IdKind.HUB, taken={hub.id for hub in config.hubs}),
             "type": hub_type,
             "name": first_free_name(
                 HUB_NAMES[hub_type], [hub.name for hub in config.hubs]
             ),
-            "address": from_hub["ip_address"],
-            "port": from_hub.get("port", HUE_BRIDGE_PORT),
+            "address": address,
+            "port": port,
             "login": login or None,
         }
     )

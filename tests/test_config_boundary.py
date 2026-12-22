@@ -76,6 +76,7 @@ OWNERS = {
     "ledfx/settings.py": "the settings of LedFx itself, and the config as a whole",
     "ledfx/virtuals.py": "virtuals section and per-virtual effect presets",
     "ledfx/devices/__init__.py": "devices section (and the virtuals of a device)",
+    "ledfx/hubs.py": "hubs section: where a bridge is now, and how it is known",
     "ledfx/scenes.py": "scenes section",
     "ledfx/venues.py": "venues section",
     "ledfx/network_audio_servers.py": "sendspin_servers and snapcast_servers sections",

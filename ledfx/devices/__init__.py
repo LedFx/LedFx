@@ -42,8 +42,8 @@ from ledfx.configuration.fields import (
     output_setting_fields,
     register_enum_source,
 )
-from ledfx.configuration.hubs import all_settings
-from ledfx.configuration.models import DeviceEntry, PatternPart
+from ledfx.configuration.hubs import all_settings, hub_of
+from ledfx.configuration.models import DeviceEntry, HubEntry, PatternPart
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.device_patterns import DevicePatterns
 from ledfx.devices.addresses import Host, address_text, normalise_host
@@ -447,6 +447,9 @@ class Device(BaseRegistry, Generic[OutputT]):
         writes a new value to. An override wraps this one."""
         with self.device_lock:
             yield
+
+    def loaded_behind(self, hub: HubEntry) -> None:
+        """The device was just made from config.json, where it is behind hub."""
 
     def config_updated(self, config):
         """The device's config changed to config (already self.config).
@@ -1797,6 +1800,9 @@ class DeviceManager(RegistryLoader[Device]):
             if isinstance(created, Device):
                 created.hardware_id = device.hardware_id
                 store_host_as_loaded(device, created)
+                hub = hub_of(device, self._ledfx.config)
+                if hub is not None:
+                    created.loaded_behind(hub)
         self._log_shared_multicast_universes()
 
     @property

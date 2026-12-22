@@ -735,6 +735,20 @@ class HubEntry(HoldsSecrets):
     port: int = Field(ge=1, le=65535)
     # Not in the entry's text, which goes to the log.
     login: HubLogin | None = Field(None, repr=False)
+    # Of the Hue bridge that has accepted the login: its id, and the SHA-256 of
+    # its certificate. At another address, only the bridge with both gets the login.
+    bridge_id: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
+    certificate: str | None = Field(
+        None, pattern="^[0-9a-f]{64}$", json_schema_extra={X_OMIT_DEFAULT: True}
+    )
+    # An address that LedFx found itself, by an announcement that anybody can
+    # make. While it is the hub's, every request there is only for the one with
+    # the certificate.
+    found_at: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
+
+    @property
+    def was_followed(self) -> bool:
+        return self.found_at == self.address
 
 
 class DeviceEntry(HoldsSecrets):

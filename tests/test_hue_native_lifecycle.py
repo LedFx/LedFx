@@ -7,7 +7,9 @@ import logging
 import threading
 import time
 from collections.abc import AsyncIterator, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import partial
 from ipaddress import IPv4Address
 from json import dumps
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -137,6 +139,8 @@ class FakeBridge:
         # A whole position for a channel, in place of the y one above.
         self.channel_positions: dict[int, dict[str, object]] = {}
         self.requests: list[BridgeRequest] = []
+        # The address of each request, and the certificate that LedFx insisted on.
+        self.insisted: list[tuple[str, str | None]] = []
         # How many zone stops fail (time out) before one succeeds.
         self.failing_stops = 0
         # The bridge has left the network: each request takes its whole
@@ -195,8 +199,10 @@ class FakeBridge:
         timeout: tuple[float, float],
         verify: bool,
         allow_redirects: bool,
+        certificate: str | None = None,
     ) -> requests.Response:
         self.request_threads.append(threading.get_ident())
+        self.insisted.append((url.split("/")[2], certificate))
         self.requests.append(BridgeRequest(method, url, timeout, verify))
         if self.gone:
             time.sleep(timeout[0])
@@ -216,6 +222,13 @@ class FakeBridge:
         if path in self.unanswered_paths:
             raise requests.ConnectTimeout("bounded read")
         return self._read(path, key)
+
+    @contextmanager
+    def connected_only_to(self, certificate: str) -> Iterator[MagicMock]:
+        """In place of the function of this name in ledfx.hue_bridge."""
+        session = MagicMock(spec=requests.Session)
+        session.request.side_effect = partial(self.request, certificate=certificate)
+        yield session
 
     def _zone_action(
         self, host: str, key: str | None, path: str, action: str
@@ -394,7 +407,10 @@ async def wait_for_stream(
 @pytest.fixture
 def bridge() -> Iterator[FakeBridge]:
     fake = FakeBridge()
-    with patch("ledfx.devices.hue.requests.request", side_effect=fake.request):
+    with (
+        patch("ledfx.devices.hue.requests.request", side_effect=fake.request),
+        patch("ledfx.devices.hue.connected_only_to", fake.connected_only_to),
+    ):
         yield fake
 
 
@@ -1110,6 +1126,61 @@ async def test_a_zone_that_did_not_stop_never_sends_its_login_to_another_bridge(
     # Tried again until it stopped, and always where it was started.
     assert len(stops_of_the_first) == 3
     assert set(stops_of_the_first) == {("127.0.0.1", "user")}
+
+
+async def test_a_zone_is_stopped_where_its_bridge_has_moved_to(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    device.activate()
+    await settle(device)
+    # Nobody is at the old address any more. It moves twice before it is asked.
+    bridge.failing_stops = 1
+    bridge.insisted.clear()
+    device.bridge_moved("127.0.0.2", "first")
+    device.bridge_moved("127.0.0.3", "second")
+    await settle(device)
+
+    assert [(action.action, action.bridge) for action in bridge.zone_actions] == [
+        ("start", "127.0.0.1"),
+        ("stop", "127.0.0.1"),
+        ("stop", "127.0.0.3"),
+        ("start", "127.0.0.3"),
+    ]
+    # An announcement led there, so only the bridge may get a request.
+    assert set(bridge.insisted) == {("127.0.0.1", None), ("127.0.0.3", "second")}
+
+
+async def test_an_address_set_by_hand_is_used_whoever_is_there(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    """Also one that LedFx had found itself before."""
+    device.bridge_moved("127.0.0.2", "first")
+    device.update_config({"ip_address": "127.0.0.3"})
+    device.update_config({"ip_address": "127.0.0.2"})
+    device.activate()
+    await settle(device)
+    assert set(bridge.insisted) == {("127.0.0.2", None)}
+
+
+@pytest.mark.parametrize("elsewhere", ["127.0.0.1", "127.0.0.3"])
+async def test_a_bridge_set_by_hand_gets_no_login_of_one_that_had_moved(
+    device: HueDevice, bridge: FakeBridge, elsewhere: str
+) -> None:
+    device.bridge_moved("127.0.0.2", "first")
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 2
+    device.update_config({"ip_address": elsewhere, "username": "new-user"})
+    await settle(device)
+    await device.async_shutdown()
+
+    asked_as_user = {
+        action.bridge
+        for action in bridge.zone_actions
+        if action.application_key == "user"
+    }
+    assert asked_as_user == {"127.0.0.2"}
+    assert set(bridge.insisted) == {("127.0.0.2", "first"), (elsewhere, None)}
 
 
 async def test_a_zone_is_stopped_where_it_was_while_its_bridge_is_not_found(

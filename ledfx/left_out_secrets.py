@@ -29,9 +29,10 @@ from typing import Literal, NamedTuple
 from pydantic import TypeAdapter, ValidationError
 
 from ledfx.configuration.fields import secret_fields
+from ledfx.configuration.hubs import KNOWN_BRIDGE
 from ledfx.configuration.models import (
     DeviceEntry,
-    HubLogin,
+    HubEntry,
     IntegrationEntry,
     LedFxConfig,
 )
@@ -157,6 +158,16 @@ def put_back_secrets(
     return to_enter
 
 
+def keep_followed_bridges(config: dict[str, object], stored: LedFxConfig) -> None:
+    """At an address that LedFx found itself, a hub of an imported config, in place,
+    is the same bridge as before: v1's export doesn't say which one that is."""
+    for own in stored.hubs:
+        if own.was_followed:
+            for hub in _hubs(config):
+                if (hub["type"], hub.get("address")) == (own.type, own.address):
+                    hub.update(own.model_dump(include=KNOWN_BRIDGE))
+
+
 _SECTIONS: tuple[PluginSection, ...] = ("devices", "integrations")
 
 
@@ -176,8 +187,14 @@ def _put_back_logins(
             if device.get("hub_id") == hub["id"]
         ]
         if not _login_settings(hub):
-            stored_login = _stored_login(stored, hub, behind)
-            hub["login"] = None if stored_login is None else stored_login.model_dump()
+            own = _stored_hub(stored, hub, behind)
+            hub["login"] = None
+            if own is not None and own.login is not None:
+                hub["login"] = own.login.model_dump()
+                # The bridge that the login may follow to another address.
+                hub["bridge_id"] = own.bridge_id
+                hub["certificate"] = own.certificate
+                hub["found_at"] = own.found_at
         has = _login_settings(hub)
         missing = tuple(name for name in left_out if name not in has)
         if missing:
@@ -192,10 +209,10 @@ def _put_back_logins(
     return to_enter
 
 
-def _stored_login(
+def _stored_hub(
     stored: LedFxConfig, hub: RawEntry, behind: list[str]
-) -> HubLogin | None:
-    """The login that LedFx has for hub, at the place where the file has it. None
+) -> HubEntry | None:
+    """The hub that LedFx has for hub, at the place where the file has it. None
     when its devices have several there: one can't have the login of another."""
     there = {
         own.id: own
@@ -205,10 +222,10 @@ def _stored_login(
     }
     same = there.get(str(hub["id"]))
     if same is not None:
-        return same.login
+        return same
     behind_hubs = {device.hub_id for device in stored.devices if device.id in behind}
     owners = [own for hub_id, own in there.items() if hub_id in behind_hubs]
-    return owners[0].login if len(owners) == 1 else None
+    return owners[0] if len(owners) == 1 else None
 
 
 def _hubs(config: Mapping[str, object]) -> list[RawEntry]:

@@ -5,7 +5,7 @@ import logging
 import math
 import threading
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from ipaddress import IPv4Address
@@ -27,6 +27,7 @@ from ledfx.configuration.fields import (
     OutputSetting,
     Secret,
 )
+from ledfx.configuration.models import HubEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.devices import NetworkedDevice, NotPaired, Preparation
 from ledfx.devices.addresses import Host, address_text
@@ -38,6 +39,7 @@ from ledfx.devices.output_supervisor import (
     OutputUnsupported,
 )
 from ledfx.events import DeviceGeometryChangedEvent
+from ledfx.hue_bridge import connected_only_to
 from ledfx.hue_discovery import HUE_FINDER
 
 _LOGGER = logging.getLogger(__name__)
@@ -64,8 +66,22 @@ DISCOVERY_SETTINGS = IDENTITY_SETTINGS | {"group_name"}
 
 
 @dataclass(frozen=True)
+class FollowedBridge:
+    """A bridge that LedFx found at its address by itself. Anybody could be there
+    by now: only the one with the certificate gets a request."""
+
+    # The SHA-256 of its certificate.
+    certificate: str
+    # Where the same bridge was before.
+    earlier_addresses: frozenset[Host] = frozenset()
+
+
+@dataclass(frozen=True)
 class HueSettings:
     destination: IPv4Address
+    # Who alone gets the requests. None for whoever is at destination, an address
+    # that a person entered.
+    certificate: str | None
     # The host name or address that destination was looked up from.
     bridge: Host
     username: str = field(repr=False)
@@ -85,6 +101,8 @@ class HueControlSettings:
     # the name: requests would look it up again, in a thread that LedFx's exit
     # waits for.
     destination: IPv4Address
+    # As in HueSettings.
+    certificate: str | None
     group_name: str
     username: str | None = field(repr=False)
     clientkey: str | None = field(repr=False)
@@ -205,6 +223,17 @@ class HueOutput:
         """Close the stream only. HueDevice._disconnect also stops the
         keepalive task first, and the zone after."""
         self.sender.close()
+
+
+@contextmanager
+def _requests_to(certificate: str | None) -> Iterator[Callable[..., requests.Response]]:
+    """What sends requests: to the one with this certificate alone, or without one
+    to whoever is there."""
+    if certificate is None:
+        yield requests.request
+    else:
+        with connected_only_to(certificate) as session:
+            yield session.request
 
 
 def _object(value: object) -> dict[str, object]:
@@ -357,6 +386,11 @@ class HueDevice(NetworkedDevice[HueOutput]):
         # Zones whose stop failed: stopped before the next one starts, and
         # at shutdown. Loop only.
         self._failed_leases: list[HueZoneLease] = []
+        # None at an address that a person entered. Guarded by device_lock, as the
+        # address is.
+        self._followed: FollowedBridge | None = None
+        # What _followed becomes with the next address: set for one update only.
+        self._following: FollowedBridge | None = None
         # Set once _drain begins, the last to stop the zones above. Loop
         # only.
         self._draining = False
@@ -392,6 +426,8 @@ class HueDevice(NetworkedDevice[HueOutput]):
         stored DTLS identity, which belongs to the old one."""
         with super()._config_update_context(changed):
             yield
+            if "ip_address" in changed:
+                self._followed = self._following
             if changed & IDENTITY_SETTINGS and "hue_application_id" not in changed:
                 self._set_config_values(hue_application_id=None)
             if changed & DISCOVERY_SETTINGS:
@@ -423,6 +459,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         holds device_lock."""
         return HueSettings(
             destination=destination,
+            certificate=self._certificate(),
             bridge=self.config.ip_address,
             username=_text(self.config.username),
             psk_identity=_text(self.config.hue_application_id).encode("utf-8"),
@@ -431,6 +468,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
             channel_ids=self._channel_ids(),
             port=self.config.udp_port,
         )
+
+    def _certificate(self) -> str | None:
+        """The caller holds device_lock."""
+        return None if self._followed is None else self._followed.certificate
 
     def _sender_for_settings(self, settings: HueSettings) -> HueSender:
         return HueSender(
@@ -450,6 +491,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         caller holds device_lock: a worker never reads the live config."""
         return HueControlSettings(
             destination=destination,
+            certificate=self._certificate(),
             group_name=self.config.group_name,
             username=self.config.username or None,
             clientkey=self.config.clientkey or None,
@@ -482,24 +524,26 @@ class HueDevice(NetworkedDevice[HueOutput]):
 
     def _https_request(
         self,
-        bridge: IPv4Address,
-        username: str | None,
+        settings: HueSettings | HueControlSettings,
         method: str,
         endpoint: str,
         data: dict[str, object] | None = None,
     ) -> tuple[object, Mapping[str, str]]:
         # Preserve Hue's existing certificate policy, with bounded HTTPS only.
         timeout = self._request_timeout()
+        username = settings.username
         try:
-            response = requests.request(
-                method,
-                f"https://{address_text(bridge)}/{endpoint.lstrip('/')}",
-                json=data,
-                headers={"hue-application-key": username} if username else {},
-                timeout=timeout,
-                verify=False,
-                allow_redirects=False,
-            )
+            with _requests_to(settings.certificate) as send:
+                response = send(
+                    method,
+                    f"https://{address_text(settings.destination)}"
+                    f"/{endpoint.lstrip('/')}",
+                    json=data,
+                    headers={"hue-application-key": username} if username else {},
+                    timeout=timeout,
+                    verify=False,
+                    allow_redirects=False,
+                )
             if response.status_code in (401, 403):
                 raise HueRejected(
                     "Hue bridge refused the credentials",
@@ -541,8 +585,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
             f"/clip/v2/resource/entertainment_configuration/{settings.entertainment_id}"
         )
         response, _ = self._https_request(
-            settings.destination,
-            settings.username,
+            settings,
             "PUT",
             endpoint,
             {"action": action},
@@ -573,8 +616,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         counts: a bridge streams only so many at once. Runs in the
         executor."""
         response, _ = self._https_request(
-            settings.destination,
-            settings.username,
+            settings,
             "GET",
             "/clip/v2/resource/entertainment_configuration",
         )
@@ -601,16 +643,40 @@ class HueDevice(NetworkedDevice[HueOutput]):
                 return False
         return True
 
+    @override
+    def loaded_behind(self, hub: HubEntry) -> None:
+        if hub.was_followed and hub.certificate is not None:
+            with self.device_lock:
+                self._followed = FollowedBridge(hub.certificate)
+
+    def bridge_moved(self, address: Host, certificate: str) -> None:
+        """The same bridge, with this certificate, is at address now: go on there.
+        A plain change of the address can mean another bridge, which must not get
+        this one's login. Loop only."""
+        earlier = {self.config.ip_address}
+        if self._followed is not None:
+            earlier |= self._followed.earlier_addresses
+        self._following = FollowedBridge(certificate, frozenset(earlier))
+        try:
+            self.update_config({"ip_address": address}, runtime=True)
+        finally:
+            self._following = None
+
     def _next_failed_lease(self) -> HueZoneLease:
         """Take the first zone whose stop failed off the list. Its bridge may
-        have a new address since, under the same host name. Loop only."""
+        have a new address since: under the same host name, or because it moved.
+        Loop only."""
         lease = self._failed_leases.pop(0)
         with self.device_lock:
-            if (
-                self._destination is not None
-                and lease.settings.bridge == self.config.ip_address
-            ):
-                lease.settings = replace(lease.settings, destination=self._destination)
+            same_bridge = {self.config.ip_address}
+            if self._followed is not None:
+                same_bridge |= self._followed.earlier_addresses
+            if self._destination is not None and lease.settings.bridge in same_bridge:
+                lease.settings = replace(
+                    lease.settings,
+                    destination=self._destination,
+                    certificate=self._certificate(),
+                )
         return lease
 
     def _stop_zone_sync(self, lease: HueZoneLease, attempt: OpenAttempt | None) -> None:
@@ -849,23 +915,12 @@ class HueDevice(NetworkedDevice[HueOutput]):
             await self._run_blocking(self._stop_zone_sync, lease, None)
         await super()._drain()
 
-    def _control_request(
-        self,
-        settings: HueControlSettings,
-        method: str,
-        endpoint: str,
-        data: dict[str, object] | None = None,
-    ) -> tuple[object, Mapping[str, str]]:
-        return self._https_request(
-            settings.destination, settings.username, method, endpoint, data
-        )
-
     def _hue_register(self, settings: HueControlSettings) -> HueCredentials | None:
         """Pair with the bridge if the device has no credentials, or the
         bridge revoked them: the new credentials, or None if the stored
         ones stand. Runs in the executor."""
         if not settings.username or not settings.clientkey:
-            response, _ = self._control_request(
+            response, _ = self._https_request(
                 settings,
                 "POST",
                 "api",
@@ -885,7 +940,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
                 username=_text(credentials.get("username")),
                 clientkey=_text(credentials.get("clientkey")),
             )
-        response, _ = self._control_request(settings, "GET", f"api/{settings.username}")
+        response, _ = self._https_request(settings, "GET", f"api/{settings.username}")
         if isinstance(response, list) and any(
             "error" in _object(item) for item in _items(response)
         ):
@@ -894,7 +949,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         return None
 
     def _check_hue_bridge(self, settings: HueControlSettings) -> None:
-        response, _ = self._control_request(settings, "GET", "api/config")
+        response, _ = self._https_request(settings, "GET", "api/config")
         if int(_text(_object(response).get("swversion"))) < 1948086000:
             raise HueAppNeeded(
                 "Update the Hue Bridge firmware using the Hue App",
@@ -902,7 +957,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
             )
 
     def _discover(self, settings: HueControlSettings) -> HueZone:
-        response, _ = self._control_request(
+        response, _ = self._https_request(
             settings, "GET", "/clip/v2/resource/entertainment_configuration"
         )
         groups = [_object(group) for group in _items(_object(response).get("data"))]
@@ -924,7 +979,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
                 "Set it up in the Hue app",
             )
         identifier = _text(group.get("id"))
-        response, _ = self._control_request(
+        response, _ = self._https_request(
             settings,
             "GET",
             f"/clip/v2/resource/entertainment_configuration/{identifier}",
@@ -953,7 +1008,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
             raise ValueError("Invalid Hue channel mapping")
         identity = settings.application_id
         if not identity:
-            _, headers = self._control_request(settings, "GET", "/auth/v1")
+            _, headers = self._https_request(settings, "GET", "/auth/v1")
             identity = _text(headers.get("hue-application-id"))
         return HueZone(
             entertainment_id=identifier,

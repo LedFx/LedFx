@@ -54,7 +54,9 @@ CONFIG: dict[str, object] = {
 
 @pytest.fixture
 async def core(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
-    vpn = SimpleNamespace(family=socket.AF_INET, address=str(OWN_ADDRESS))
+    vpn = SimpleNamespace(
+        family=socket.AF_INET, address=str(OWN_ADDRESS), netmask=None, ptp="10.0.0.1"
+    )
     monkeypatch.setattr(psutil, "net_if_addrs", lambda: {"tun0": [vpn]})
     async with core_on_a_fake_network(monkeypatch, CONFIG) as core:
         core.hosts = ["192.0.2.30"]  # never the addresses of a VPN

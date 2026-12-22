@@ -15,6 +15,7 @@ from ledfx.drawing import Drawing
 from ledfx.effects import Effect
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.found import FoundList
+from ledfx.hubs import HubManager
 from ledfx.hue_discovery import HUE_SERVICE
 from ledfx.lifx_discovery import LIFX_SERVICE
 from ledfx.mdns import Mdns
@@ -106,6 +107,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     # (give_audio_source) or something subscribes.
     ledfx.audio_service = AudioService(ledfx)
     ledfx.settings = Settings(ledfx)
+    ledfx.hubs = HubManager(ledfx)
     ledfx.palette = Palette(ledfx)
     # No saved effects. install_virtuals (virtuals_core) puts the real registry
     # and the real SavedEffects in place.
