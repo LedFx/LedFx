@@ -239,7 +239,9 @@ class FakeToolchain:
 
 def write_build(directory: Path, main: str = "main.abc123.js") -> None:
     (directory / "static" / "js").mkdir(parents=True)
-    (directory / "static" / "js" / main).write_text("ui", encoding="utf-8")
+    (directory / "static" / "js" / main).write_text(
+        'e.exports={rE:"2.2.0"}', encoding="utf-8"
+    )
     (directory / "fonts.css").write_text("@font-face {}", encoding="utf-8")
     (directory / "index.html").write_text(
         '<link rel="stylesheet" href="/fonts.css">'
@@ -612,6 +614,21 @@ def test_check_names_a_changed_visualiser_and_a_missing_asset(
     assert tool.module.check(ledfx) == [
         "missing static/js/main.abc123.js",
         "modules/yz-audio-visualiser.js does not match BUILD_INFO.json's sha256",
+    ]
+
+
+def test_check_names_a_label_that_the_ui_does_not_show(
+    tool: Tool, real_git: None, ledfx: Path, tmp_path: Path
+) -> None:
+    tool.module.vendor(build_dir(tool, tmp_path), ledfx)
+    main = ledfx / "ledfx_frontend" / "static" / "js" / "main.abc123.js"
+    main.write_text('e.exports={rE:"2.2.1"}', encoding="utf-8")
+    assert tool.module.check(ledfx) == [
+        "the UI shows 2.2.1, BUILD_INFO.json says 2.2.0"
+    ]
+    main.write_text('e.exports={xY:"2.2.0"}', encoding="utf-8")
+    assert tool.module.check(ledfx) == [
+        "the UI shows no version that the tools find, BUILD_INFO.json says 2.2.0"
     ]
 
 

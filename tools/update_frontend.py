@@ -14,14 +14,15 @@ files and BUILD_INFO.json, which records where they came from. It needs git,
 node and yarn (classic) on PATH, and about 2 GB under --work for node_modules.
 
 --label sets the version the UI shows (and compares with LedFx's latest
-release) to X.Y.Z. Until the UI asks the backend for its version, a bundle
+release) to X.Y.Z. To change it without a new build, for a patch release, use
+tools/bump_frontend_version.py. Until the UI asks the backend for its version, a bundle
 must not show a version below the LedFx release that ships it, or it offers
 that release as an update forever.
 
 vendor replaces ledfx_frontend/ with DIR (LedFx's own __init__.py stays),
 points the frontend submodule at the built commit and repository, and stages
-the change. check exits non-zero unless the bundle, BUILD_INFO.json and the
-submodule agree.
+the change. check exits non-zero unless the bundle (with the version it shows),
+BUILD_INFO.json and the submodule agree.
 
 .github/workflows/frontend-update.yml runs build and vendor and opens the PR.
 """
@@ -75,6 +76,9 @@ FULL_SHA = re.compile(r"[0-9a-f]{40}")
 # BUILD_INFO.json values become workflow outputs and PR text: one line each.
 CONTROL_CHARACTER = re.compile(r"[\x00-\x1f\x7f]")
 RELEASE_VERSION = re.compile(r"\d+\.\d+\.\d+")
+# How the built UI exports the version it shows (package.json's). Every bundle so
+# far has the short name rE for it.
+SHOWN_VERSION = re.compile(r'rE:"([^"]*)"')
 BETA_SUFFIX = re.compile(r"(\d+\.\d+\.\d+)-b.*")
 MAX_BYTES = 20 * 1024 * 1024
 
@@ -304,6 +308,17 @@ def missing_assets(bundle: Path) -> list[str]:
     return sorted(path for path in named if not (bundle / path).is_file())
 
 
+def main_script(bundle: Path) -> Path:
+    manifest = json.loads((bundle / "asset-manifest.json").read_text(encoding="utf-8"))
+    return bundle / manifest["files"]["main.js"].lstrip("/")
+
+
+def shown_versions(bundle: Path) -> list[str]:
+    """The version the UI shows. More or less than one means that the bundle is
+    not built as the tools expect."""
+    return SHOWN_VERSION.findall(main_script(bundle).read_text(encoding="utf-8"))
+
+
 def visualiser_matches(bundle: Path, info: BuildInfo) -> bool:
     visualiser = bundle / "modules" / VISUALISER
     if not visualiser.is_file():
@@ -399,6 +414,12 @@ def check(repo_root: Path) -> list[str]:
         )
 
     problems.extend(f"missing {path}" for path in missing_assets(vendored))
+    if main_script(vendored).is_file() and shown_versions(vendored) != [info["label"]]:
+        shown = " and ".join(shown_versions(vendored))
+        problems.append(
+            f"the UI shows {shown or 'no version that the tools find'}, "
+            f"{BUILD_INFO} says {info['label']}"
+        )
     if not visualiser_matches(vendored, info):
         problems.append(f"modules/{VISUALISER} does not match {BUILD_INFO}'s sha256")
     return problems
