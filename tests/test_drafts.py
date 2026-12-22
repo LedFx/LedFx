@@ -15,7 +15,7 @@ from PIL import Image
 from ledfx import drafts
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import replace_model
-from ledfx.drafts import MAX_DRAFTS, Draft, LightLost
+from ledfx.drafts import MAX_DRAFTS, Draft, DraftSound, LightLost
 from ledfx.effect_builder.description import Description, read_description
 from ledfx.effect_builder.drawing import PictureDrawer
 from ledfx.effect_builder.effect import BuiltEffect
@@ -351,6 +351,72 @@ async def test_a_draft_takes_its_pictures_to_another_light(
     assert _next_color(_light(core)) == RED
 
 
+_BY_BASS = _node(
+    "solid",
+    color="#ff0000",
+    brightness={"follow": "bass", "from": 0, "to": 1, "rise_ms": 0, "fall_ms": 0},
+)
+
+
+@pytest.fixture
+def loud_test_sound(monkeypatch: pytest.MonkeyPatch) -> None:
+    loud = Signals({"bass": 1.0}, {}, np.zeros(0, np.float32))
+    monkeypatch.setattr(drafts, "made_up_sound", MagicMock(return_value=loud))
+
+
+@pytest.mark.usefixtures("loud_test_sound")
+async def test_a_draft_can_hear_a_made_up_sound(core: MagicMock) -> None:
+    draft = await core.drafts.create(
+        _BY_BASS, duration_s=60, virtual_id=BIRD, sound=DraftSound.TEST
+    )
+    assert _next_color(_light(core)) == RED
+    await core.drafts.change(draft.id, sound=DraftSound.LIVE)
+    assert _next_color(_light(core)) == BLACK  # no music plays
+
+
+async def test_another_sound_is_no_new_revision(core: MagicMock) -> None:
+    draft = await _start(core)
+    assert draft.effect.sound is DraftSound.LIVE
+    draft.effect._memory.seconds = 12.0
+    _notices(core, draft)
+    await core.drafts.change(draft.id, sound=DraftSound.TEST)
+    assert draft.effect.sound is DraftSound.TEST
+    assert draft.revision == 1
+    assert draft.effect._memory.seconds == 12.0
+    assert _notices(core, draft) == ["changed"]
+    await core.drafts.change(draft.id, sound=DraftSound.TEST)
+    await core.drafts.change(draft.id)
+    assert _notices(core, draft) == []
+
+
+async def test_a_new_definition_keeps_the_sound(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    draft = await _start(core)
+    await core.drafts.change(draft.id, sound=DraftSound.TEST)
+    await core.drafts.change(draft.id, description=_solid("#0000ff"))
+    assert draft.effect.sound is DraftSound.TEST
+    _refuse(monkeypatch, TooHeavy("a"))
+    with pytest.raises(Invalid):
+        await core.drafts.change(
+            draft.id, description=_solid("#00ff00"), sound=DraftSound.LIVE
+        )
+    assert draft.effect.sound is DraftSound.TEST
+
+
+@pytest.mark.usefixtures("loud_test_sound")
+async def test_only_the_draft_hears_the_made_up_sound(core: MagicMock) -> None:
+    saved = core.saved_effects.create("By bass", _BY_BASS)
+    core.virtuals.set_effect(MATRIX, saved.id, cfg({}))
+    draft = await core.drafts.create(
+        _BY_BASS, duration_s=60, virtual_id=BIRD, sound=DraftSound.TEST
+    )
+    assert _next_color(_light(core)) == RED
+    assert _next_color(_light(core, MATRIX)) == BLACK
+    core.drafts.save(draft.id, name="Mine")
+    assert _effect_of(_light(core))._present_signals().levels == {}
+
+
 async def test_the_time_goes_on_through_a_change(core: MagicMock) -> None:
     draft = await core.drafts.create(_node("waves"), duration_s=60, virtual_id=BIRD)
     draft.effect._memory.seconds = 12.0
@@ -390,12 +456,14 @@ async def test_a_change_that_is_refused_changes_nothing(
             description=_solid("#0000ff"),
             duration_s=5,
             name="Blue",
+            sound=DraftSound.TEST,
         )
     with pytest.raises(Conflict):
         await core.drafts.move(draft.id, MATRIX)
     assert (draft.duration_s, draft.name) == (60, None)
     assert draft.virtual_id == BIRD
     assert end is not None and draft.end_timer is end and not end.cancelled()
+    assert draft.effect.sound is DraftSound.LIVE
 
 
 async def test_what_a_later_change_set_stays(
@@ -412,14 +480,18 @@ async def test_what_a_later_change_set_stays(
             description=blue,
             duration_s=5,
             name="Earlier",
+            sound=DraftSound.TEST,
         )
     )
     await asyncio.sleep(0)
-    await core.drafts.change(draft.id, duration_s=70, name="Later")
+    await core.drafts.change(
+        draft.id, duration_s=70, name="Later", sound=DraftSound.LIVE
+    )
     checking_takes_long.set()
     await earlier
     assert draft.description is blue
     assert (draft.duration_s, draft.name) == (70, "Later")
+    assert draft.effect.sound is DraftSound.LIVE
 
 
 async def test_a_new_name_is_told_of_the_draft_and_of_its_light(

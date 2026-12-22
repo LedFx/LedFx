@@ -62,6 +62,7 @@ async def create_effect_draft(body: EffectDraftCreate, ledfx: LedFxDep) -> Effec
         name=body.name,
         effect_id=body.effect_id,
         virtual_id=body.virtual_id,
+        sound=body.sound,
     )
     return await _shown(draft, ledfx)
 
@@ -89,6 +90,7 @@ async def change_effect_draft(
         description=description,
         duration_s=body.duration_s,
         name=body.name,
+        sound=body.sound,
     )
     return await _shown(draft, ledfx)
 

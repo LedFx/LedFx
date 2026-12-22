@@ -8385,6 +8385,12 @@ export interface components {
              */
             node: string | null;
         };
+        /**
+         * DraftSound
+         * @description What a draft hears.
+         * @enum {string}
+         */
+        DraftSound: "live" | "test";
         /** EffectConfig_bands */
         EffectConfig_bands: {
             /** Advanced */
@@ -14803,6 +14809,8 @@ export interface components {
              * @description How it is drawn to stay within the time that its light has for a frame: at half the width and height, and then only every second frame too
              */
             slowed: ("half_size" | "half_rate") | null;
+            /** @description live: the sound that every effect hears. test: a made-up beat of 120 a minute, which only this draft hears */
+            sound: components["schemas"]["DraftSound"];
             /**
              * Virtual Id
              * @description The light that shows it
@@ -14820,6 +14828,7 @@ export interface components {
             duration_s?: number | null;
             /** Name */
             name?: string | null;
+            sound?: components["schemas"]["DraftSound"] | null;
         };
         /**
          * EffectDraftCreate
@@ -14837,6 +14846,8 @@ export interface components {
             effect_id?: string | null;
             /** Name */
             name?: string | null;
+            /** @description test: a made-up beat, for when no music plays */
+            sound?: components["schemas"]["DraftSound"];
             /**
              * Virtual Id
              * @description The light to show it on

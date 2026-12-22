@@ -45,6 +45,7 @@ class DraftJson(TypedDict):
     virtual_id: str | None
     light_lost: str | None
     duration_s: float
+    sound: str
 
 
 @pytest.fixture
@@ -97,16 +98,21 @@ async def test_a_draft_from_its_first_definition_to_its_end(
         "virtual_id": IDS.bird,
         "light_lost": None,
         "duration_s": 180,
+        "sound": "live",
     }
     assert draft == expected
     assert await _get(v2_client, draft) == expected
     assert await (await v2_client.get(PATH)).json() == [expected]
 
-    changes: list[Json] = [{}, {"definition": _solid("#0000ff"), "name": "Mine"}]
+    changes: list[Json] = [
+        {},
+        {"sound": "live"},
+        {"definition": _solid("#0000ff"), "name": "Mine"},
+    ]
     for change in changes:
         resp = await v2_client.put(where, json=change)
         assert resp.status == 200, await resp.text()
-        revision = 2 if change else 1
+        revision = 2 if "definition" in change else 1
         assert await resp.json() == {
             **expected,
             **change,
@@ -273,3 +279,17 @@ async def test_safe_mode_shows_drafts_and_saves_none(v2_client: Client) -> None:
         await v2_client.post(save, json={"name": "Mine"}), 409, "safe-mode"
     )
     await expect_problem(await v2_client.get(f"{PATH}/{GONE}"), 404, "not-found")
+
+
+async def test_a_draft_that_hears_a_made_up_sound(v2_client: Client) -> None:
+    draft = await _start(v2_client, sound="test")
+    assert draft["sound"] == "test"
+    where = f"{PATH}/{draft['id']}"
+    for sound in ("live", "test"):
+        resp = await v2_client.put(where, json={"sound": sound})
+        assert (await resp.json())["sound"] == sound
+    kept: DraftJson = await (await v2_client.put(where, json={})).json()
+    assert kept["sound"] == "test"
+    resp = await v2_client.put(where, json={"sound": "techno"})
+    [error] = (await expect_problem(resp, 422, "validation"))["errors"]
+    assert error["loc"] == ["body", "sound"]

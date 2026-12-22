@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ledfx.api.v2.models.effect_definitions import DescriptionDocument, MissingPictures
 from ledfx.api.v2.models.ids import SavedEffectIdParam, VirtualIdParam
 from ledfx.api.v2.models.names import Name
-from ledfx.drafts import Draft, LightLost, loc_of_node
+from ledfx.drafts import Draft, DraftSound, LightLost, loc_of_node
 from ledfx.effect_builder.pace import Pace
 from ledfx.effect_builder.program import picture_srcs
 
@@ -63,6 +63,10 @@ class EffectDraft(BaseModel):
     duration_s: float = Field(
         description="It ends this many seconds after the last PUT that was accepted"
     )
+    sound: DraftSound = Field(
+        description="live: the sound that every effect hears. test: a made-up beat of "
+        "120 a minute, which only this draft hears"
+    )
 
     @classmethod
     def of(cls, draft: Draft, missing: AbstractSet[str]) -> Self:
@@ -89,6 +93,7 @@ class EffectDraft(BaseModel):
             virtual_id=draft.virtual_id,
             light_lost=draft.light_lost,
             duration_s=draft.duration_s,
+            sound=draft.effect.sound,
         )
 
 
@@ -108,6 +113,10 @@ class EffectDraftCreate(BaseModel):
         "the draft goes on from where that is",
     )
     duration_s: Lease = 60
+    sound: DraftSound = Field(
+        default=DraftSound.LIVE,
+        description="test: a made-up beat, for when no music plays",
+    )
 
 
 class EffectDraftChange(BaseModel):
@@ -118,6 +127,7 @@ class EffectDraftChange(BaseModel):
     definition: DescriptionDocument | None = None
     name: Name | None = None
     duration_s: Lease | None = None
+    sound: DraftSound | None = None
 
 
 class EffectDraftOutput(BaseModel):
