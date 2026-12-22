@@ -535,7 +535,9 @@ async def test_a_patch_is_checked_with_the_stored_settings(v2_client: Client) ->
     effect = bird.active_effect
     # No config can store a number here, so only this check can meet it.
     effect._stored_config = effect.config.model_copy(update={"background_color": 5})
-    resp = await v2_client.patch(f"{BIRD}/effect", json={"config": {"brightness": 0.5}})
+    patch = {"config": {"brightness": 0.5}}
+    with pytest.warns(UserWarning, match="field_name='background_color'"):
+        resp = await v2_client.patch(f"{BIRD}/effect", json=patch)
     body = await expect_problem(resp, 409, "conflict")
     assert "background_color" in body["detail"]
 
