@@ -186,6 +186,15 @@ class VirtualDiagnostics(ServerMessage):
         description="The longest time from the start of a frame to the start of"
         " the next"
     )
+    late_ms_average: float = Field(
+        description="How long after it was due a frame was begun: high when LedFx"
+        " is busy with other lights"
+    )
+    late_ms_max: float
+    slow_lane: bool = Field(
+        description="True while it takes so long to draw (25 ms or more) that LedFx"
+        " draws it on a second thread, so that the other lights don't wait for it"
+    )
     devices: list[DeviceDiagnostics] = Field(
         description="Each WLED that it has a segment on. Other devices say nothing"
         " of themselves and are not in the list."

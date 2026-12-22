@@ -7,6 +7,7 @@ import pytest
 
 from ledfx.devices.wled import WLEDDevice
 from ledfx.devices.wled_reports import WledReports
+from ledfx.drawing import Standing
 from ledfx.events import LedFxShutdownEvent
 from ledfx.frame_times import FrameTimer
 from ledfx.utils import WLED, WLEDNoAnswer
@@ -42,14 +43,19 @@ async def live(v2_client: Client, v2_ledfx: MagicMock) -> AsyncIterator[LiveClie
 
 
 def draw_a_second(core: MagicMock, virtual_id: str, *, sends_frames: bool) -> None:
-    """Eight frames that took 4 ms each, and the first of the next second."""
+    """Eight frames that took 4 ms each, and the first of the next second. Each
+    began 2 ms late, on the lane for late work."""
     # Not the clock itself: the drawing thread reads that too.
     with patch("ledfx.frame_times.time") as time:
         for frame in range(9):
             began = 100 + frame / 8
             time.perf_counter.return_value = began + 0.004
             core.frame_timer.drew(
-                virtual_id, began, target_fps=60, sends_frames=sends_frames
+                virtual_id,
+                began,
+                target_fps=60,
+                sends_frames=sends_frames,
+                standing=Standing(is_late_work=True, late_by_s=0.002),
             )
 
 
@@ -73,6 +79,9 @@ async def test_any_effect_is_measured_while_someone_listens(
         "render_ms_min": pytest.approx(4),
         "render_ms_max": pytest.approx(4),
         "longest_gap_ms": 125,
+        "late_ms_average": pytest.approx(2),
+        "late_ms_max": pytest.approx(2),
+        "slow_lane": True,
         "devices": [],
     }
     await live.expect_nothing_more()
