@@ -164,7 +164,7 @@ def test_method_not_allowed_keeps_the_allow_header() -> None:
 
 def test_problem_error_passes_through() -> None:
     errors = [ProblemDetailError(loc=["query", "n"], msg="bad", type="int_parsing")]
-    exc = ProblemError(422, "validation", "Validation failed", "1 bad", errors)
+    exc = ProblemError(422, "validation", "1 bad", errors)
     problem = problem_for(exc, "req-1")
     assert (problem.status, problem.detail, problem.errors) == (422, "1 bad", errors)
 

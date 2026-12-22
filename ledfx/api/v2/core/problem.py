@@ -10,24 +10,27 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic_core import from_json
 
 from ledfx.api.v2.core.encode import as_json
-from ledfx.errors import InUse, LedFxError, NotFound, for_people
+from ledfx.errors import Conflict, InUse, Invalid, LedFxError, NotFound, for_people
 
 _LOGGER = logging.getLogger(__name__)
 
 PROBLEM_PREFIX = "urn:ledfx:problem:"
 PROBLEM_MEDIA_TYPE = "application/problem+json"
 
-# Titles for the problems aiohttp and the framework raise; domain errors carry
-# their own. Keys are the problem type suffixes (urn:ledfx:problem:<suffix>).
+# Titles for the problems aiohttp and the framework raise. Keys are the problem
+# type suffixes (urn:ledfx:problem:<suffix>).
 _TITLES = {
     "malformed": "Malformed request",
-    "not-found": "Not found",
+    "forbidden": "Forbidden",
     "method-not-allowed": "Method not allowed",
-    "too-large": "Request too large",
+    "too-large": "Too large",
     "unsupported-media-type": "Unsupported media type",
-    "validation": "Validation failed",
     "rate-limited": "Rate limited",
-    "internal": "Internal error",
+    # The domain errors carry their own.
+    **{
+        error.problem: error.title
+        for error in (LedFxError, NotFound, Conflict, Invalid)
+    },
 }
 _HTTP_SUFFIXES = {
     400: "malformed",
@@ -73,20 +76,20 @@ class Problem(BaseModel):
 
 
 class ProblemError(Exception):
-    """Raised by the framework for a problem it has already classified."""
+    """Raised by the framework for a problem it has already classified. The
+    title goes with the suffix."""
 
     def __init__(
         self,
         status: int,
         suffix: str,
-        title: str,
         detail: str,
         errors: list[ProblemDetailError] | None = None,
     ) -> None:
         super().__init__(detail)
         self.status = status
         self.suffix = suffix
-        self.title = title
+        self.title = _TITLES[suffix]
         self.detail = detail
         self.errors = errors
 
@@ -117,7 +120,7 @@ def validation_problem(errors: list[ProblemDetailError]) -> ProblemError:
     if len(errors) > MAX_PROBLEM_ERRORS:
         detail += f" (first {MAX_PROBLEM_ERRORS} of {len(errors)} errors)"
         errors = errors[:MAX_PROBLEM_ERRORS]
-    return ProblemError(422, "validation", _TITLES["validation"], detail, errors)
+    return ProblemError(422, "validation", detail, errors)
 
 
 def json_body(raw: bytes, what: str = "The request body") -> object:
@@ -127,12 +130,7 @@ def json_body(raw: bytes, what: str = "The request body") -> object:
     try:
         return from_json(raw, allow_inf_nan=False)
     except ValueError:
-        raise ProblemError(
-            400,
-            "malformed",
-            _TITLES["malformed"],
-            f"{what} is not valid JSON",
-        ) from None
+        raise ProblemError(400, "malformed", f"{what} is not valid JSON") from None
 
 
 def _problem(

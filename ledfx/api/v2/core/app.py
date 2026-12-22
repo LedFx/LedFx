@@ -137,7 +137,7 @@ def _origin_refusal(request: web.Request, reason: str) -> web.Response | None:
     under /api/v2 are turned into Problems here."""
     if not _is_v2(request.path):
         return None
-    exc = ProblemError(403, "forbidden", "Forbidden", reason)
+    exc = ProblemError(403, "forbidden", reason)
     return problem_response(problem_for(exc, new_instance()))
 
 

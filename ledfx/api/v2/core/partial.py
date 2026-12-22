@@ -49,13 +49,12 @@ class PatchValidationError(ProblemError):
             super().__init__(
                 capped.status,
                 capped.suffix,
-                capped.title,
                 capped.detail,
                 capped.errors,
             )
         else:
             super().__init__(
-                409, "conflict", "Conflict", f"Stored field {stored_field!r} is invalid"
+                409, "conflict", f"Stored field {stored_field!r} is invalid"
             )
 
 

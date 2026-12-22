@@ -192,7 +192,6 @@ class Connection:
                     ProblemError(
                         422,
                         "validation",
-                        "Validation failed",
                         "No open id takes binary messages",
                     ),
                 )
