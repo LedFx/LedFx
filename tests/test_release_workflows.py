@@ -1,5 +1,6 @@
 """Release credentials, ordering, and retry boundaries in the workflow graph."""
 
+import json
 import os
 import re
 import shutil
@@ -297,6 +298,44 @@ def test_a_release_build_needs_the_version_that_its_tag_names(
 
     assert (result.returncode == 0) is passes, result.stdout + result.stderr
     assert ("release=true" in output.read_text().splitlines()) is passes
+
+
+@on_linux
+@pytest.mark.parametrize(
+    ("macos_job", "passes"),
+    [("success", True), ("skipped", True), ("cancelled", False), ("failure", False)],
+)
+def test_a_release_does_not_pass_without_a_job_that_got_no_runner(
+    tmp_path: Path, macos_job: str, passes: bool
+) -> None:
+    steps = steps_for(path(workflow("ci.yml"), "jobs", "ci-passed"))
+    step = next(step for step in steps if step.get("id") == "every-job")
+    jobs = [
+        {"name": "Test (Ubuntu, py3.14)", "conclusion": "success"},
+        {"name": "Smoke test (macOS arm64, py3.14)", "conclusion": macos_job},
+        {"name": "CI passed", "conclusion": None},
+    ]
+    (tmp_path / "jobs.json").write_text(json.dumps({"jobs": jobs}))
+    # Answers as `gh api --paginate <path> --jq <filter>` does.
+    gh = tmp_path / "gh"
+    gh.write_text(f'#!/bin/sh\nexec jq -r "$5" {tmp_path / "jobs.json"}\n')
+    gh.chmod(0o755)
+
+    result = subprocess.run(
+        ["bash", "-e", "-c", text(step["run"])],
+        env=os.environ
+        | {
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "REPO": "LedFx/LedFx",
+            "RUN_ID": "1",
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert (result.returncode == 0) is passes, result.stdout + result.stderr
+    assert (f"macOS arm64, py3.14): {macos_job}" in result.stdout) is not passes
 
 
 @on_linux

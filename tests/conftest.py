@@ -83,7 +83,9 @@ def _run_lifx_emulator():
     """Run LIFX emulator in a background thread with its own event loop."""
     global lifx_emulator_loop, lifx_emulator_server
 
-    lifx_emulator_loop = asyncio.new_event_loop()
+    # On Windows, the default loop stops hearing a UDP socket for good once a
+    # reply goes to a client that has closed its own. This one goes on.
+    lifx_emulator_loop = asyncio.SelectorEventLoop()
     asyncio.set_event_loop(lifx_emulator_loop)
 
     # Create emulated LIFX Ceiling (8x8 = 64 pixel matrix)
