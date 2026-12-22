@@ -1,11 +1,12 @@
 import asyncio
+import contextlib
 import logging
 import os
+import socket
 import ssl
-import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated, NamedTuple
 
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import MQTTErrorCode
@@ -31,15 +32,21 @@ from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
     call_on_loop,
-    start_on_loop,
+    start_on_a_daemon_thread,
 )
 from ledfx.trouble import TroubleCode
 from ledfx.utilities.security_utils import host_for_people
+
+if TYPE_CHECKING:
+    from paho.mqtt.client import SocketLike  # paho declares it for checkers only
 
 _LOGGER = logging.getLogger(__name__)
 
 # Seconds that connect_to_publish takes at most, until the broker accepts it.
 PUBLISH_CONNECT_TIMEOUT = 5
+
+# Seconds that publish_confirmed waits for the broker to confirm its messages.
+CONFIRM_TIMEOUT = 5
 
 # paho's names for a broker's answer to a wrong user name or password.
 WRONG_LOGIN = ("Bad user name or password", "Not authorized")
@@ -51,6 +58,18 @@ _CERTIFICATE_NOT_YET_VALID = 9
 _CERTIFICATE_SIGNED_BY_ITSELF = 18
 _CERTIFICATE_NOT_TRUSTED = (2, 19, 20, 21, 24, 27)
 _CERTIFICATE_FOR_ANOTHER_ADDRESS = (62, 64)
+
+
+# Seconds that a TLS handshake waits for each answer: what paho gives a connection
+# to open. It gives a handshake its keep-alive, a minute, for which a stop waits.
+HANDSHAKE_TIMEOUT = 5.0
+
+
+class _BrokerSocket(ssl.SSLSocket):
+    @override
+    def do_handshake(self, block: bool = False) -> None:
+        self.settimeout(HANDSHAKE_TIMEOUT)
+        super().do_handshake(block)  # paho makes it non-blocking afterwards
 
 
 # How a handshake fails. A broker without TLS may just reset the connection.
@@ -136,6 +155,13 @@ def tls_failure_reason(shown_host: str, error: TlsFailure, own_authority: bool) 
         )
         return f"{broker} presented a certificate that is not trusted by {trusted_by}"
     return f"LedFx did not accept the certificate presented by the MQTT broker at {shown_host}"
+
+
+class Message(NamedTuple):
+    topic: str
+    payload: str
+    # Whether the broker keeps it, for those who subscribe later.
+    retain: bool = False
 
 
 class StartedClient:
@@ -262,11 +288,45 @@ class MqttClient:
             if started.latest_failure is not None:
                 _LOGGER.warning("%s", started.latest_failure)
             if started.is_current():
-                self._stop_in_background()
+                self.stop_in_background()
             return None
+        except asyncio.CancelledError:
+            if started is not None and started.is_current():
+                self.stop_in_background()
+            raise
         if not started.is_current():
             return None
         return started.client
+
+    async def publish_confirmed(
+        self, client: mqtt.Client, messages: Iterable[Message]
+    ) -> list[Message]:
+        """Loop only: publish messages, and wait until the broker has confirmed
+        them all, for CONFIRM_TIMEOUT seconds at most. Returns those that it has
+        not. paho sends them again when it loses its connection meanwhile and
+        gets another."""
+        confirmed: set[int] = set()
+
+        def on_publish(
+            client: mqtt.Client,
+            userdata: object,
+            message_id: int,
+            reason_code: ReasonCode,
+            properties: Properties,
+        ) -> None:
+            confirmed.add(message_id)  # on paho's thread
+
+        client.on_publish = on_publish
+        sent = {
+            client.publish(
+                message.topic, message.payload, 1, message.retain
+            ).mid: message
+            for message in messages
+        }
+        give_up_at = self._loop.time() + CONFIRM_TIMEOUT
+        while not confirmed.issuperset(sent) and self._loop.time() < give_up_at:
+            await asyncio.sleep(0.02)
+        return [message for mid, message in sent.items() if mid not in confirmed]
 
     async def _start(
         self,
@@ -305,6 +365,7 @@ class MqttClient:
         if username:
             client.username_pw_set(username, password=password)
         if context is not None:
+            context.sslsocket_class = _BrokerSocket
             client.tls_set_context(context)
         started = StartedClient(
             client,
@@ -331,15 +392,15 @@ class MqttClient:
         stopping = self._let_go_of_the_client()
         this_stop = self._clients.current()
         if stopping is not None:
-            await _stop_on_a_thread_of_its_own(stopping)
+            await _start_stopping(self._loop, stopping)
         return this_stop.is_current()
 
-    def _stop_in_background(self) -> None:
-        """Loop only: stop as stop() does, without waiting; a task keeps
-        the stop until it ends."""
+    def stop_in_background(self) -> None:
+        """Loop only: stop as stop() does, without waiting. It goes on also when
+        the loop ends right after this."""
         stopping = self._let_go_of_the_client()
         if stopping is not None:
-            start_on_loop(self._loop, _stop_on_a_thread_of_its_own(stopping))
+            _start_stopping(self._loop, stopping)
 
     def _let_go_of_the_client(self) -> mqtt.Client | None:
         """Loop only: start a new generation with no client, and return the
@@ -485,51 +546,40 @@ def _keep_tls_failure(client: mqtt.Client, started: StartedClient) -> None:
     client.reconnect = reconnect_keeping_tls_failure  # type: ignore[method-assign]
 
 
-async def _stop_on_a_thread_of_its_own(client: mqtt.Client) -> None:
-    """Loop only: run _disconnect_and_stop on a daemon thread, and wait for
-    it to finish.
+def _start_stopping(
+    loop: asyncio.AbstractEventLoop, client: mqtt.Client
+) -> asyncio.Future[None]:
+    """Loop only: start _disconnect_and_stop on a thread of its own. What it
+    returns is done when that has ended.
 
     Not in the executor: LedFx's exit waits for the executor's work, and a
     client still inside a connection attempt (a DNS lookup, an unreachable
-    broker) would hold the exit up for as long as that attempt takes. A
-    daemon thread ends with the process. The thread hands its end back
-    through call_on_loop."""
-    loop = asyncio.get_running_loop()
-    stopped: asyncio.Future[None] = loop.create_future()
-    threading.Thread(
-        target=_stop_then_report,
-        args=(client, loop, stopped),
-        name="mqtt-stop",
-        daemon=True,
-    ).start()
-    await stopped
+    broker) would hold the exit up for as long as that attempt takes."""
+
+    def stop() -> None:
+        try:
+            _disconnect_and_stop(client)
+        except Exception:  # it counts as stopped all the same
+            _LOGGER.exception("The MQTT client did not stop cleanly")
+
+    return start_on_a_daemon_thread(loop, stop, "mqtt-stop")
 
 
-def _stop_then_report(
-    client: mqtt.Client,
-    loop: asyncio.AbstractEventLoop,
-    stopped: asyncio.Future[None],
-) -> None:
-    """The mqtt-stop thread: disconnect and stop client, then mark stopped
-    done on the loop, whether or not the stop raised."""
-    try:
-        _disconnect_and_stop(client)
-    finally:
-        call_on_loop(loop, _mark_done, stopped)
-
-
-def _mark_done(stopped: asyncio.Future[None]) -> None:
-    """Loop only. The waiter may have been cancelled since."""
-    if not stopped.done():
-        stopped.set_result(None)
+def _hang_up(client: mqtt.Client, userdata: object, sock: "SocketLike") -> None:
+    """paho network thread: end a connection that was just opened."""
+    if isinstance(sock, socket.socket):
+        with contextlib.suppress(OSError):  # the broker has ended it already
+            sock.shutdown(socket.SHUT_RDWR)
 
 
 def _disconnect_and_stop(client: mqtt.Client) -> None:
     """Blocks until paho's network thread ends.
 
     A connection paho was still opening when disconnect() ran can finish
-    before the thread ends, and paho then sends CONNECT on a socket
-    nothing will close: it is closed once the thread has ended."""
+    before the thread ends. Paho would then use it, and send again what the
+    broker has not confirmed, until it has: so paho finds it hung up. Nothing
+    but this closes it, once the thread has ended."""
+    client.on_socket_open = _hang_up
     client.disconnect()
     client.loop_stop()
     socket_opened_meanwhile = client.socket()

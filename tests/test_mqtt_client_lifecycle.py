@@ -2,15 +2,18 @@
 one set of event listeners however often paho reconnects (#2183)."""
 
 import asyncio
+import logging
+import socket
 import threading
 from collections.abc import Callable, Iterator
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import paho.mqtt.client as mqtt
 import pytest
 from paho.mqtt.client import (
     MQTT_CLEAN_START_FIRST_ONLY,
     CallbackAPIVersion,
+    CallbackOnPublish_v2,
     CleanStartOption,
     ConnectFlags,
     DisconnectFlags,
@@ -30,8 +33,9 @@ from ledfx.errors import NotFound
 from ledfx.events import Event
 from ledfx.ids import IdKind, new_id
 from ledfx.integrations import IntegrationManager, Status
-from ledfx.integrations.mqtt import MQTT, MqttClient
+from ledfx.integrations.mqtt import MQTT, Message, MqttClient
 from ledfx.integrations.mqtt_hass import MQTT_HASS
+from ledfx.utils import get_primary_ip
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.mqtt_message import mqtt_message
 from tests.test_utilities.virtuals_core import add_virtual, install_virtuals
@@ -139,7 +143,13 @@ class RecordingClient(mqtt.Client):
             kept_by_the_broker[topic] = payload
         elif retain:
             kept_by_the_broker.pop(topic, None)
-        return super().publish(topic, payload, qos, retain, properties)
+        message = super().publish(topic, payload, qos, retain, properties)
+        if qos and self.on_publish is not None:  # the broker confirms it
+            puback = PacketTypes.PUBACK
+            cast(CallbackOnPublish_v2, self.on_publish)(
+                self, None, message.mid, ReasonCode(puback), Properties(puback)
+            )
+        return message
 
     @override
     def loop_stop(self) -> MQTTErrorCode:
@@ -176,7 +186,7 @@ class ListenerCount:
 @pytest.fixture(autouse=True)
 def recording_clients(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(mqtt, "Client", RecordingClient)
-    monkeypatch.setattr(hass_module, "extract_ip", lambda: "127.0.0.1")
+    monkeypatch.setattr(hass_module, "get_primary_ip", lambda: "127.0.0.1")
     # Answer Home Assistant's "online" without a wait.
     monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.0)
     made_clients.clear()
@@ -872,6 +882,35 @@ async def test_deleting_does_not_wait_for_a_stuck_client_to_stop(
     await _wait_until_stopped(cleanup_client)
 
 
+def test_a_stop_in_the_background_outlives_the_loop() -> None:
+    """Else the client goes on for ever, and looks up its broker again and
+    again."""
+
+    async def connect_and_stop() -> None:
+        owner, _ = _owner()
+        await owner.connect("192.0.2.1", 1883, "", "")
+        owner.stop_in_background()
+
+    asyncio.run(connect_and_stop())
+
+    assert _the_only_client().stopped.wait(5)
+
+
+async def test_a_stop_that_fails_counts_as_stopped(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(client: mqtt.Client) -> None:
+        raise OSError("no thread to stop")
+
+    owner, _ = _owner()
+    await owner.connect("192.0.2.1", 1883, "", "")
+    with monkeypatch.context() as patched:
+        patched.setattr(mqtt_module, "_disconnect_and_stop", broken)
+        assert await owner.stop()
+    assert "did not stop cleanly" in caplog.text
+    _the_only_client().loop_stop()
+
+
 async def test_stopping_closes_a_socket_paho_opened_after_the_disconnect() -> None:
     owner, _ = _owner()
     await owner.connect("192.0.2.1", 1883, "", "")
@@ -938,3 +977,181 @@ async def test_an_integration_added_during_a_deletion_keeps_its_entry() -> None:
     assert managed.manager.get(replacement.id) is replacement
     stored = [entry.id for entry in managed.core.config.integrations]
     assert stored == [replacement.id]
+
+
+async def _replaced_during_its_deletion(
+    managed: Managed, topic: str = "homeassistant"
+) -> tuple[asyncio.Task[None], RecordingClient, MQTT_HASS]:
+    """Delete the integration, and switch a new one on while the old one's
+    clean-up waits for the broker. Returns the deletion, the client of the
+    clean-up and the new integration."""
+    client = await managed.activate()
+    await _paho_reports_a_connection(managed.integration, client)
+    removing = asyncio.create_task(managed.remove())
+    cleanup_client = await _wait_for_client_number(2)
+    replacement = managed.manager.add(
+        "mqtt_hass", {"name": "mqtt_hass", "topic": topic}
+    )
+    assert isinstance(replacement, MQTT_HASS)
+    await managed.manager.set_active(replacement.id, True)
+    return removing, cleanup_client, replacement
+
+
+async def test_a_new_integration_connects_after_the_old_ones_clean_up() -> None:
+    """Else the clean-up takes away what the new one has announced (#2231)."""
+    managed = Managed("mqtt_hass", ListenerCount())
+    removing, cleanup_client, replacement = await _replaced_during_its_deletion(managed)
+    await asyncio.sleep(0.05)
+    assert len(made_clients) == 2
+    assert replacement.status == Status.CONNECTING
+
+    _report_connection(managed.integration, cleanup_client)
+    await removing
+    client = await _wait_for_client_number(3)
+
+    assert "homeassistant/switch/ledfxplay/config" in cleanup_client.published
+    assert client.on_connect == replacement._mqtt.on_connect
+    assert not managed.manager.being_removed
+
+
+async def test_a_new_integration_switched_off_while_it_waits_never_connects() -> None:
+    managed = Managed("mqtt_hass", ListenerCount())
+    removing, cleanup_client, replacement = await _replaced_during_its_deletion(managed)
+    await asyncio.sleep(0.05)  # it waits
+    await managed.manager.set_active(replacement.id, False)
+
+    _report_connection(managed.integration, cleanup_client)
+    await removing
+    await asyncio.sleep(0.05)
+
+    assert len(made_clients) == 2
+    assert replacement.status == Status.DISCONNECTED
+
+
+async def test_switched_off_and_on_while_it_waits_it_connects_once() -> None:
+    managed = Managed("mqtt_hass", ListenerCount())
+    removing, cleanup_client, replacement = await _replaced_during_its_deletion(managed)
+    await asyncio.sleep(0.05)  # it waits
+    await managed.manager.set_active(replacement.id, False)
+    await managed.manager.set_active(replacement.id, True)
+
+    _report_connection(managed.integration, cleanup_client)
+    await removing
+    await asyncio.sleep(0.05)
+
+    assert len(made_clients) == 3
+
+
+async def test_a_cancelled_clean_up_does_not_wait_for_a_stuck_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LedFx's exit waits for each task it cancels."""
+    managed = Managed("mqtt_hass", ListenerCount())
+    client = await managed.activate()
+    await _paho_reports_a_connection(managed.integration, client)
+    confirming = asyncio.Event()
+
+    async def never_confirmed(*_: object) -> None:
+        confirming.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(managed.integration._mqtt, "publish_confirmed", never_confirmed)
+    removing = asyncio.create_task(managed.remove())
+    cleanup_client = await _wait_for_client_number(2)
+    cleanup_client.stop_may_finish.clear()
+    _report_connection(managed.integration, cleanup_client)
+    await confirming.wait()
+
+    removing.cancel()
+    await asyncio.wait({removing}, timeout=1)
+    ended_at_once = removing.cancelled()
+    cleanup_client.stop_may_finish.set()
+
+    assert ended_at_once
+    await _wait_until_stopped(cleanup_client)
+
+
+async def test_a_deletion_does_not_wait_for_a_stuck_client(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Else LedFx's exit waits too: for the request that deletes it."""
+    managed = Managed("mqtt_hass", ListenerCount())
+    client = await managed.activate()
+    await _paho_reports_a_connection(managed.integration, client)
+
+    async def nothing_confirmed(_: mqtt.Client, messages: list[Message]) -> object:
+        return messages
+
+    monkeypatch.setattr(
+        managed.integration._mqtt, "publish_confirmed", nothing_confirmed
+    )
+    removing = asyncio.create_task(managed.remove())
+    cleanup_client = await _wait_for_client_number(2)
+    cleanup_client.stop_may_finish.clear()
+    _report_connection(managed.integration, cleanup_client)
+
+    await asyncio.wait({removing}, timeout=1)
+    ended_at_once = removing.done()
+    cleanup_client.stop_may_finish.set()
+
+    assert ended_at_once
+    assert "did not confirm that these were removed" in caplog.text
+    await _wait_until_stopped(cleanup_client)
+
+
+async def test_a_new_integration_that_waits_as_ledfx_stops_never_connects() -> None:
+    managed = Managed("mqtt_hass", ListenerCount())
+    removing, cleanup_client, replacement = await _replaced_during_its_deletion(managed)
+    await asyncio.sleep(0.05)  # it waits
+    replacement.retire()
+
+    _report_connection(managed.integration, cleanup_client)
+    await removing
+    await asyncio.sleep(0.05)
+
+    assert len(made_clients) == 2
+
+
+async def test_a_new_integration_does_not_wait_for_ever(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(hass_module, "CLEAN_UP_WAIT", 0.05)
+    managed = Managed("mqtt_hass", ListenerCount())
+    removing, cleanup_client, replacement = await _replaced_during_its_deletion(managed)
+
+    client = await _wait_for_client_number(3)  # the clean-up still waits
+
+    assert client.on_connect == replacement._mqtt.on_connect
+    assert "connects before the clean-up of a deleted integration" in caplog.text
+    _report_connection(managed.integration, cleanup_client)
+    await removing
+
+
+async def test_another_discovery_prefix_is_not_waited_for() -> None:
+    managed = Managed("mqtt_hass", ListenerCount())
+    removing, cleanup_client, _ = await _replaced_during_its_deletion(managed, "other")
+
+    await _wait_for_client_number(3)  # the clean-up still waits
+
+    _report_connection(managed.integration, cleanup_client)
+    await removing
+
+
+async def test_without_a_route_the_link_to_ledfx_is_this_computer(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """As on a network for lights alone, which has no gateway. That is no fault,
+    so nothing warns of it."""
+
+    class NoRoute(socket.socket):
+        @override
+        def connect(self, address: object) -> None:
+            raise OSError("Network is unreachable")
+
+    monkeypatch.setattr(socket, "socket", NoRoute)
+    monkeypatch.setattr(hass_module, "get_primary_ip", get_primary_ip)
+
+    link = _hass(ListenerCount())._hass_device()["configuration_url"]
+
+    assert str(link).startswith("http://127.0.0.1:")
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]

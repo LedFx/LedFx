@@ -98,8 +98,10 @@ class Integration(BaseRegistry):
     async def _connect_if_still_active(self, activation: GenerationTicket) -> None:
         """What activate() starts. By the time it runs, the integration may
         have been switched off or deleted, or LedFx may be stopping, and it must
-        not connect after that."""
-        if not self._active or self._retired:
+        not connect after that. Switched off and on again, only the newest
+        activation connects."""
+        await self.before_connecting()
+        if not self._active or self._retired or not activation.is_current():
             return
         try:
             await self.connect()
@@ -130,6 +132,10 @@ class Integration(BaseRegistry):
         before it deletes the integration."""
         self._begin_deactivating()
         await self.disconnect()
+
+    async def before_connecting(self) -> None:
+        """Wait for what must end before this one connects. It can be switched
+        off meanwhile, and then doesn't connect. Nothing by default."""
 
     def _begin_deactivating(self) -> None:
         _LOGGER.info("Deactivating %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
@@ -324,6 +330,9 @@ class IntegrationManager(RegistryLoader[Integration]):
         super().__init__(ledfx, Integration, self.PACKAGE_NAME)
 
         self._retired = False  # LedFx is stopping: see Integration.retire
+        # The deleted integrations that still stop or clean up, each with the
+        # event that says it is done.
+        self.being_removed: dict[Integration, asyncio.Event] = {}
 
         def on_shutdown(e):
             self._retired = True
@@ -493,10 +502,15 @@ class IntegrationManager(RegistryLoader[Integration]):
         self._save_change(integration_id, "removed")
         if integration is None:
             return
-        integration.on_removed()
-        if integration.active:
-            await integration.deactivate_and_wait()
-        await integration.on_delete()
+        done = self.being_removed[integration] = asyncio.Event()
+        try:
+            integration.on_removed()
+            if integration.active:
+                await integration.deactivate_and_wait()
+            await integration.on_delete()
+        finally:
+            del self.being_removed[integration]
+            done.set()
 
     def entries_for_scene(self, scene_id: str) -> dict[str, list[str]]:
         """The ids of what each integration drops when the scene is deleted, by

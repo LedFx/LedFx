@@ -31,7 +31,7 @@ NOTHING = read_description({"version": 1, "nodes": [], "output": None})
 
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    monkeypatch.setattr(hass_module, "extract_ip", lambda: "127.0.0.1")
+    monkeypatch.setattr(hass_module, "get_primary_ip", lambda: "127.0.0.1")
     yield from running_core(monkeypatch)
 
 

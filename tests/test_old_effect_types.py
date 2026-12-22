@@ -41,7 +41,7 @@ PRESETS = "/api/effects/singleColor/presets"
 
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    monkeypatch.setattr(hass_module, "extract_ip", lambda: "127.0.0.1")
+    monkeypatch.setattr(hass_module, "get_primary_ip", lambda: "127.0.0.1")
     for core in running_core(monkeypatch):
         core.config.user_presets["single_color"] = {
             "mine": Preset(name="Mine", config={"color": "#00ff00"})

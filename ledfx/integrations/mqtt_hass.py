@@ -2,7 +2,6 @@ import asyncio
 import json
 import logging
 import random
-import socket
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import (
@@ -46,16 +45,19 @@ from ledfx.events import (
 )
 from ledfx.integrations import Integration
 from ledfx.integrations.mqtt import (
+    PUBLISH_CONNECT_TIMEOUT,
+    Message,
     MqttClient,
     TlsSettings,
     TlsSettingsError,
     payload_text,
 )
-from ledfx.names import first_free_name
+from ledfx.names import first_free_name, name_and_id
 from ledfx.old_effect_types import current_effect_type
 from ledfx.presets import ledfx_presets
 from ledfx.trouble import TroubleCode
 from ledfx.utilities.security_utils import host_for_people
+from ledfx.utils import get_primary_ip
 
 if TYPE_CHECKING:
     from ledfx.virtuals import Virtual
@@ -65,6 +67,10 @@ _LOGGER = logging.getLogger(__name__)
 # Home Assistant's MQTT guide asks a device to answer its "online" after a
 # random wait, so that the broker isn't flooded by every device at once.
 ANSWER_DELAY_MAX_SECONDS = 10
+
+# Seconds a new integration waits for the clean-up of a deleted one: as long as
+# that tries to reach the broker.
+CLEAN_UP_WAIT = PUBLISH_CONNECT_TIMEOUT
 
 # The first choice while a light offers the presets of an effect.
 _BACK = "back"
@@ -111,18 +117,6 @@ class _AnnouncedLight(NamedTuple):
 class _LightState(TypedDict):
     state: Literal["ON", "OFF"]
     color: NotRequired[list[int]]
-
-
-def extract_ip():
-    st = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        st.connect(("10.255.255.255", 1))
-        IP = st.getsockname()[0]
-    except Exception:  # noqa: BLE001
-        IP = "127.0.0.1"
-    finally:
-        st.close()
-    return IP
 
 
 class MQTT_HASS(Integration):
@@ -258,9 +252,18 @@ class MQTT_HASS(Integration):
         self._subscribed.add(topic)
         client.subscribe(topic)
 
-    def _forget_state(self, client: mqtt.Client, topic: str) -> None:
-        """Take away the state that the broker keeps."""
-        client.publish(f"{self.config.topic}/{topic}", "", retain=True)
+    def _forget_state(self, topic: str) -> Message:
+        """Takes away the state that the broker keeps."""
+        return Message(f"{self.config.topic}/{topic}", "", retain=True)
+
+    def _removal_of_light(self, virtual_id: str) -> list[Message]:
+        """What takes a virtual's light out of Home Assistant."""
+        light = f"light/{virtual_id}"
+        return [
+            Message(f"{self.config.topic}/{light}/config", ""),
+            self._forget_state(f"{light}/state"),
+            self._forget_state(f"{light}/meta"),
+        ]
 
     def _publish_virtual_state(
         self, client: mqtt.Client, virtual_id: str, topic: str, state: str
@@ -271,9 +274,8 @@ class MQTT_HASS(Integration):
 
     def _remove_light(self, client: mqtt.Client, virtual_id: str) -> None:
         """Take a virtual's light out of Home Assistant."""
-        client.publish(f"{self.config.topic}/light/{virtual_id}/config", "")
-        self._forget_state(client, f"light/{virtual_id}/state")
-        self._forget_state(client, f"light/{virtual_id}/meta")
+        for message in self._removal_of_light(virtual_id):
+            client.publish(message.topic, message.payload, retain=message.retain)
         if client.is_connected():
             # Else paho dropped it all, and the next connection does it again.
             self._virtuals_with_states.discard(virtual_id)
@@ -571,9 +573,10 @@ class MQTT_HASS(Integration):
 
     def _hass_device(self) -> _HassDevice:
         """The Home Assistant device that every entity of LedFx belongs to."""
+        address = get_primary_ip() or "127.0.0.1"
         return {
             "identifiers": ["yzlights"],
-            "configuration_url": f"http://{extract_ip()}:{self._ledfx.port}/#/settings",
+            "configuration_url": f"http://{address}:{self._ledfx.port}/#/settings",
             "name": "LedFx",
             "model": "BladeMOD",
             "manufacturer": "Yeon",
@@ -1097,7 +1100,8 @@ class MQTT_HASS(Integration):
                 self._shown_address(),
             )
             return
-        for config_topic in (
+        removals: list[Message] = []
+        for entity in (
             "light/ledfxscene",
             "light/ledfxtransition",
             "select/ledfxaudio",
@@ -1107,13 +1111,29 @@ class MQTT_HASS(Integration):
             "sensor/ledfxpixelsensor",
             "switch/ledfxplay",
         ):
-            client.publish(f"{self.config.topic}/{config_topic}/config", json.dumps({}))
-            self._forget_state(client, f"{config_topic}/state")
+            removals.append(Message(f"{self.config.topic}/{entity}/config", "{}"))
+            removals.append(self._forget_state(f"{entity}/state"))
         virtual_ids = {virtual.id for virtual in self._ledfx.virtuals.values()}
         for virtual_id in sorted(virtual_ids | self._virtuals_with_states):
-            self._remove_light(client, virtual_id)
-        # paho sends the queued messages before its disconnect.
-        await self._mqtt.stop()
+            removals += self._removal_of_light(virtual_id)
+        try:
+            unconfirmed = await self._mqtt.publish_confirmed(client, removals)
+        finally:
+            # Not waited for: paho's thread may be stuck, and LedFx's exit would
+            # wait too. Once told to stop, it sends no message again.
+            self._mqtt.stop_in_background()
+        if unconfirmed:
+            prefix = f"{self.config.topic}/"
+            entities = {
+                message.topic.removeprefix(prefix).rpartition("/")[0]
+                for message in unconfirmed
+            }
+            _LOGGER.warning(
+                "The MQTT broker at %s did not confirm that these were removed "
+                "from Home Assistant, which may still show them: %s",
+                self._shown_address(),
+                ", ".join(sorted(entities)),
+            )
 
     def _answer_after_a_wait(self, client: mqtt.Client) -> None:
         """Loop only: announce everything to Home Assistant after a random
@@ -1142,6 +1162,29 @@ class MQTT_HASS(Integration):
         for remove_listener in self._listeners:
             remove_listener()
         self._listeners = []
+
+    @override
+    async def before_connecting(self) -> None:
+        """Let a deleted integration with the same discovery prefix finish its
+        clean-up: it would take away what this one announces. One that takes
+        longer than CLEAN_UP_WAIT is not waited for."""
+        clean_ups = [
+            done
+            for removed, done in self._ledfx.integrations.being_removed.items()
+            if isinstance(removed, MQTT_HASS)
+            and removed.config.topic == self.config.topic
+        ]
+        try:
+            async with asyncio.timeout(CLEAN_UP_WAIT):
+                for done in clean_ups:
+                    await done.wait()
+        except TimeoutError:
+            _LOGGER.warning(
+                "%s connects before the clean-up of a deleted integration has "
+                "ended: Home Assistant may miss some of LedFx's entities until "
+                "it connects again",
+                name_and_id(self.name, self.id),
+            )
 
     async def disconnect(self, msg: str | None = None) -> None:
         self._cancel_answer()

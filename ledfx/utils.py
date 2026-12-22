@@ -1871,7 +1871,8 @@ def get_primary_ip() -> str | None:
     try:
         ip = _outbound_ip()
     except OSError as e:
-        _LOGGER.warning("Primary IP detection via socket failed: %s", e)
+        # Not a fault: a network for lights alone may have no gateway.
+        _LOGGER.debug("Primary IP detection via socket failed: %s", e)
         return None  # no fallback
     _LOGGER.debug("Primary outbound IP detected: %s", ip)
     return ip

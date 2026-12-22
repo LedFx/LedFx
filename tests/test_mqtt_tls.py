@@ -41,7 +41,7 @@ def paho_connects_again_soon(monkeypatch: pytest.MonkeyPatch) -> None:
 def no_lookup_of_this_machines_address(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(hass_module, "extract_ip", lambda: "127.0.0.1")
+    monkeypatch.setattr(hass_module, "get_primary_ip", lambda: "127.0.0.1")
 
 
 def _integration(
@@ -234,6 +234,27 @@ async def test_a_broker_without_tls_ends_the_connection(
     assert trouble.reason == "The MQTT broker at 127.0.0.1 did not accept TLS"
     assert trouble.code == TroubleCode.SETTINGS
     await integration.deactivate_and_wait()
+    server.close()
+
+
+@both_kinds
+async def test_a_server_that_never_answers_holds_nothing_up(
+    kind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def say_nothing(
+        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        await reader.read()  # until the client gives up
+        writer.close()
+
+    monkeypatch.setattr(mqtt_module, "HANDSHAKE_TIMEOUT", 0.3)
+    server = await asyncio.start_server(say_nothing, "127.0.0.1", 0)
+    integration = _integration(kind, server.sockets[0].getsockname()[1])
+    await integration.activate()
+    await _until(lambda: integration.trouble is not None)
+    assert integration.trouble is not None
+    assert integration.trouble.reason == "No answer from 127.0.0.1"
+    await asyncio.wait_for(integration.deactivate_and_wait(), 2)
     server.close()
 
 

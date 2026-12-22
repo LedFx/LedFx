@@ -325,7 +325,7 @@ def why_secrets_stay(
     if any(
         settings.get(name) != stored.get(name) for name in destination_settings(model)
     ):
-        return "the address has changed"
+        return "the address or port has changed"
     return None
 
 
