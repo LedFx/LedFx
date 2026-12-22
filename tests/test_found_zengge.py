@@ -1,0 +1,174 @@
+"""Finding Zengge / MagicHome lights. Nobody has tried it with a real one yet.
+
+The lights' answers are packets that flux_led's tests hold
+(https://github.com/lightinglibs/flux_led, tests/test_aio.py). The others' are what
+pysolarmanv5's stand-in for a solar logger
+(https://github.com/jmccrohan/pysolarmanv5, utils/solarman_discovery_reply.py) and
+the honeypot glutton (https://github.com/mushorg/glutton, docs/protocols/hiflying.md)
+send. The addresses are changed to loopback."""
+
+from collections.abc import AsyncIterator
+from unittest.mock import MagicMock
+
+import pytest
+
+from ledfx import zengge_discovery
+from ledfx.configuration.models import DeviceEntry
+from ledfx.errors import Unavailable
+from ledfx.found import Found, FoundList
+from ledfx.zengge_discovery import read_answer
+from tests.test_utilities.device_core import core_with_devices, find_stand_ins_here
+from tests.test_utilities.fake_udp_network import FakeUdpNetwork
+
+# The address is its own word: who sent it counts.
+BULB = b"127.0.0.99,DC4F22E6462E,AK001-ZJ200"
+MAC = "dc4f22e6462e"
+
+
+@pytest.fixture
+def network(monkeypatch: pytest.MonkeyPatch) -> FakeUdpNetwork:
+    network = FakeUdpNetwork()
+    network.answers.append((BULB, "127.0.0.5"))
+    network.install(monkeypatch, zengge_discovery)
+    return network
+
+
+@pytest.fixture
+async def core(
+    monkeypatch: pytest.MonkeyPatch, network: FakeUdpNetwork
+) -> AsyncIterator[MagicMock]:
+    find_stand_ins_here(monkeypatch)
+    async with core_with_devices(monkeypatch) as core:
+        core.found = FoundList(core)
+        yield core
+
+
+async def searched(core: MagicMock) -> list[Found]:
+    found: FoundList = core.found
+    await found._search_for("zengee", found._finders()["zengee"])
+    return found.items()
+
+
+def store_device(core: MagicMock, type: str, ip_address: str) -> DeviceEntry:
+    """One that LedFx has, without knowing its MAC address."""
+    entry = DeviceEntry(
+        id=f"my-{type}", type=type, config={"name": type, "ip_address": ip_address}
+    )
+    core.config.devices.append(entry)
+    core.devices.create_from_config([entry])
+    return entry
+
+
+async def test_a_light_that_answers_is_listed(
+    core: MagicMock, network: FakeUdpNetwork
+) -> None:
+    assert await searched(core) == [
+        Found(
+            key=f"zengee_{MAC}",
+            kind="device",
+            type="zengee",
+            name="MagicHome E6462E",
+            address="127.0.0.5",
+            next_step="add",
+            add={"name": "MagicHome E6462E", "ip_address": "127.0.0.5"},
+            device_id=None,
+            device_count=None,
+            ignored=False,
+        )
+    ]
+    [(question, from_port)] = network.asked
+    assert (question.packet, question.port) == (b"HF-A11ASSISTHREAD", 48899)
+    assert question.to is None  # the broadcast address of each network
+    assert from_port == 48899
+
+
+@pytest.mark.parametrize(
+    "module", [b"AK001-ZJ2145", b"HF-LPB100-ZJ200", b"HF-A11-ZJ002", b"AK001-ZJ100"]
+)
+def test_the_modules_that_are_made_for_lights(module: bytes) -> None:
+    assert read_answer(b"127.0.0.5,DC4F22E6462E," + module, "127.0.0.5") is not None
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param(b"HF-A11ASSISTHREAD", id="LedFx's own question"),
+        pytest.param(b"127.0.0.5,34EAE7B0C1D2,1234567890", id="a solar logger"),
+        pytest.param(b"127.0.0.5,ACCF23123456,HF-LPB100", id="any such module"),
+        pytest.param(b"127.0.0.5,DC4F22E6462E", id="no module"),
+        pytest.param(b"127.0.0.5,DC4F22,AK001-ZJ200", id="a short MAC address"),
+        pytest.param(BULB + b"\xff\x00", id="noise behind it"),
+        pytest.param(b"", id="nothing"),
+    ],
+)
+async def test_what_else_answers_is_left_out(
+    core: MagicMock, network: FakeUdpNetwork, answer: bytes
+) -> None:
+    network.answers[:] = [(answer, "127.0.0.5")]
+    assert await searched(core) == []
+
+
+async def test_it_asks_from_another_port_when_that_one_is_taken(
+    core: MagicMock, network: FakeUdpNetwork
+) -> None:
+    network.taken_ports.add(48899)
+    assert len(await searched(core)) == 1
+    assert [from_port for _, from_port in network.asked] == [48899, None]
+
+
+async def test_it_says_that_it_can_not_ask(
+    core: MagicMock, network: FakeUdpNetwork
+) -> None:
+    network.has_failed = True
+    with pytest.raises(Unavailable, match="Network is unreachable"):
+        await searched(core)
+
+
+async def test_a_light_that_ledfx_has_is_known_also_at_another_address(
+    core: MagicMock, network: FakeUdpNetwork, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx's connection to it doesn't tell its MAC address: a search does."""
+    entry = store_device(core, "zengee", "127.0.0.5")
+    assert await searched(core) == []
+    assert entry.hardware_id == MAC
+    core.config_store.request_save.assert_called()
+    network.answers[:] = [(BULB, "127.0.0.6")]
+    assert await searched(core) == []
+    # Once LedFx can't reach it any more, it offers the new address.
+    [device] = core.devices.values()
+    monkeypatch.setattr(type(device), "online", False)
+    [moved] = await searched(core)
+    assert (moved.next_step, moved.device_id) == ("change_address", "my-zengee")
+    assert (moved.address, moved.add) == ("127.0.0.6", None)
+
+
+async def test_another_one_at_its_address_does_not_become_it(
+    core: MagicMock, network: FakeUdpNetwork
+) -> None:
+    entry = store_device(core, "zengee", "127.0.0.5")
+    await searched(core)
+    network.answers[:] = [(BULB.replace(b"E6462E", b"000001"), "127.0.0.5")]
+    await searched(core)
+    assert entry.hardware_id == MAC
+
+
+async def test_a_light_that_ledfx_has_does_not_become_a_second_device(
+    core: MagicMock, network: FakeUdpNetwork
+) -> None:
+    """It can get the address of one that is off, and that LedFx doesn't know yet."""
+    mine = store_device(core, "zengee", "127.0.0.5")
+    await searched(core)
+    other = DeviceEntry(
+        id="off", type="zengee", config={"name": "Off", "ip_address": "127.0.0.6"}
+    )
+    core.config.devices.append(other)
+    core.devices.create_from_config([other])
+    network.answers[:] = [(BULB, "127.0.0.6")]
+    await searched(core)
+    assert (mine.hardware_id, other.hardware_id) == (MAC, None)
+
+
+async def test_a_device_of_another_type_gets_no_mac_address(core: MagicMock) -> None:
+    entry = store_device(core, "ddp", "127.0.0.5")
+    assert await searched(core) == []
+    assert entry.hardware_id is None

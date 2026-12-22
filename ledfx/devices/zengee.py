@@ -13,6 +13,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OpenAttempt, OutputLost, OutputNotReady
+from ledfx.zengge_discovery import ZENGGE_FINDER
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -84,6 +85,7 @@ class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
 
     NAME = "Zengge / MagicHome"
     SUMMARY = "Wi-Fi bulbs and LED controllers of the MagicHome app."
+    FINDER = ZENGGE_FINDER
     # A TCP send waits for the bulb.
     SENDS_CAN_WAIT = True
 

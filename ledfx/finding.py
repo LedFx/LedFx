@@ -169,6 +169,17 @@ def moved_device(ledfx: "LedFxCore", type_id: str, seen: Seen) -> "Device | None
     return device
 
 
+def learn_hardware_id(ledfx: "LedFxCore", type_id: str, seen: Seen) -> None:
+    """For a type that doesn't say who it is when LedFx connects to it, only when
+    it is searched for: the device LedFx has at its address is this one. Not when
+    LedFx has it already, and it only got the address of another one."""
+    if seen.address is None or devices_for(ledfx, type_id, seen.id):
+        return
+    device = ledfx.devices.registered_device_at(seen.address, IPv4Address(seen.address))
+    if device is not None and device.type == type_id and device.hardware_id is None:
+        device.store_hardware_id(seen.id)
+
+
 def has_device_at(ledfx: "LedFxCore", seen: Seen) -> bool:
     """Whether LedFx has a device at one of its addresses, or under its host name."""
     if seen.address is None:

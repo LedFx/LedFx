@@ -17,7 +17,13 @@ from zeroconf.asyncio import AsyncServiceInfo
 
 import ledfx.mdns
 from ledfx import found as found_module
-from ledfx import launchpad_discovery, lifx_discovery, openrgb_discovery, utils
+from ledfx import (
+    launchpad_discovery,
+    lifx_discovery,
+    openrgb_discovery,
+    utils,
+    zengge_discovery,
+)
 from ledfx.api.config import ConfigEndpoint
 from ledfx.configuration.models import DeviceEntry, HubEntry
 from ledfx.core import LedFxCore
@@ -42,6 +48,7 @@ from tests.test_utilities.fake_lifx_network import FakeLifxNetwork, Light, annou
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
 from tests.test_utilities.fake_midi import midi_ports
 from tests.test_utilities.fake_openrgb import FakeOpenRGB, ServerDevice
+from tests.test_utilities.fake_udp_network import FakeUdpNetwork
 from tests.v1_golden.harness import build_app
 
 # Every address is loopback: no test here may reach a device.
@@ -73,6 +80,7 @@ class Network:
     mdns: FakeMdns
     lifx: FakeLifxNetwork
     openrgb: FakeOpenRGB
+    udp: FakeUdpNetwork
 
 
 @pytest.fixture
@@ -82,6 +90,8 @@ def network(monkeypatch: pytest.MonkeyPatch) -> Network:
     lifx.install(monkeypatch, lifx_discovery)
     openrgb = FakeOpenRGB("127.0.0.1", 6742)
     openrgb.install(monkeypatch, openrgb_discovery)
+    udp = FakeUdpNetwork()
+    udp.install(monkeypatch, zengge_discovery)
     midi_ports(monkeypatch, [])
     resolve_only(monkeypatch, {"wled-kitchen.local": "127.0.0.2"})
     monkeypatch.setattr(WLED, "get_config", AsyncMock(side_effect=AssertionError))
@@ -89,7 +99,7 @@ def network(monkeypatch: pytest.MonkeyPatch) -> Network:
     monkeypatch.setattr(launchpad_discovery, "_has_midi", lambda: True)
     # The others stand in for addresses in the network.
     monkeypatch.setattr(utils, "LOOPBACK", IPv4Network("127.0.0.1/32"))
-    return Network(lifx.mdns, lifx, openrgb)
+    return Network(lifx.mdns, lifx, openrgb, udp)
 
 
 @pytest.fixture
@@ -725,6 +735,32 @@ async def test_a_twin_of_a_light_that_ledfx_followed_is_not_offered(
     twin = Seen("aabbccddeeff", "Twin", "127.0.0.7", {"ip_address": "127.0.0.7"})
     core.found.note("wled", twin)
     assert core.found.items() == []
+
+
+@pytest.mark.parametrize(
+    ("type", "id", "answer"),
+    [("zengee", "dc4f22e6462e", b"127.0.0.7,DC4F22E6462E,AK001-ZJ200")],
+)
+async def test_it_only_offers_the_new_address_of_a_light_that_it_asks_for(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    monkeypatch: pytest.MonkeyPatch,
+    type: str,
+    id: str,
+    answer: bytes,
+) -> None:
+    device = lost(type)
+    device.store_hardware_id(id)
+    monkeypatch.setattr(device.__class__, "online", True)  # LedFx only sends to it
+    network.udp.answers.append((answer, "127.0.0.7"))
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    assert (address_of(device), device.hardware_id) == ("127.0.0.99", id)
+    [item] = core.found.items()
+    assert (item.next_step, item.device_id) == ("change_address", device.id)
+    assert item.address == "127.0.0.7"
 
 
 @pytest.mark.parametrize("type", ["wled", "lifx"])

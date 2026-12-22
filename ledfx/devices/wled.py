@@ -463,8 +463,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             self._matrix_shape = matrix_shape
             self._matrix_read_at = destination
             if mac is not None and mac != self.hardware_id:
-                self.hardware_id = mac
-                self._context.save_hardware_id(self.id, mac)
+                self.store_hardware_id(mac)
         if has_new_board:
             _LOGGER.info(
                 "%s has another MAC address than before, and LedFx doesn't find the one "
