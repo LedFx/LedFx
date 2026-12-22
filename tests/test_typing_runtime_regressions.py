@@ -30,7 +30,7 @@ from ledfx.devices import Device, DeviceManager
 from ledfx.effects import EffectRegistry
 from ledfx.integrations.qlc import QLC
 from ledfx.palette import Palette
-from ledfx.utils import WLED, get_local_ip
+from ledfx.utils import WLED, get_local_ip, get_primary_ip
 
 
 async def test_missing_route_argument_returns_bad_request() -> None:
@@ -174,6 +174,17 @@ def test_ip_detection_survives_socket_creation_failure() -> None:
         patch("ledfx.utils.socket.gethostbyname", side_effect=socket.gaierror()),
     ):
         assert get_local_ip() == "127.0.0.1"
+
+
+def test_a_failed_look_for_the_primary_address_leaves_no_socket_open() -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        no_route = OSError("Network is unreachable")
+        with (
+            patch.object(socket.socket, "connect", side_effect=no_route),
+            patch("ledfx.utils.socket.socket", return_value=sock),
+        ):
+            assert get_primary_ip() is None
+        assert sock.fileno() == -1  # closed
 
 
 async def test_wled_without_address_fails_before_discovery() -> None:

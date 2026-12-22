@@ -122,6 +122,18 @@ def fps_to_sleep_interval(fps):
     return max(0.001, sleep_res * (sleep_ticks - 1))
 
 
+def _outbound_ip() -> str:
+    """This computer's IPv4 address on the network that leads to the internet.
+
+    Raises:
+        OSError: If no network does.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        # No packets are sent; connect selects the outbound interface.
+        sock.connect(("8.8.8.8", 80))
+        return sock.getsockname()[0]
+
+
 def get_local_ip():
     """Uses a socket to find the first non-loopback ip address
 
@@ -129,10 +141,7 @@ def get_local_ip():
         string: Either the first non-loopback ip address or hostname, or localhost
     """
     try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-            # No packets are sent; connect selects the outbound interface.
-            sock.connect(("8.8.8.8", 80))
-            return sock.getsockname()[0]
+        return _outbound_ip()
     except OSError:
         try:
             return socket.gethostbyname(socket.gethostname())
@@ -2032,22 +2041,19 @@ def get_sorted_physical_ips() -> list[str]:
     return sorted_ips
 
 
-def get_primary_ip() -> str:
+def get_primary_ip() -> str | None:
     """
-    Returns the primary local IPv4 address used for outbound traffic.
+    Returns the primary local IPv4 address used for outbound traffic, or None
+    when there is none.
     This works across Windows, macOS, Linux, and Android (Termux, etc.).
     """
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.settimeout(1.0)
-        s.connect(("8.8.8.8", 80))  # Doesn't send packets; just gets routing info
-        ip = s.getsockname()[0]
-        s.close()
-        _LOGGER.debug("Primary outbound IP detected: %s", ip)
-        return ip
-    except Exception as e:  # noqa: BLE001
+        ip = _outbound_ip()
+    except OSError as e:
         _LOGGER.warning("Primary IP detection via socket failed: %s", e)
         return None  # no fallback
+    _LOGGER.debug("Primary outbound IP detected: %s", ip)
+    return ip
 
 
 def nonlinear_log(x, power=3):
