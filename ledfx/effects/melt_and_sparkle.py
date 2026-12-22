@@ -186,6 +186,8 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
         self.hsv_array[:, 1] = self.s
         self.hsv_array[:, 2] = self.v
 
-        # Blur and decay the strobe
-        self.strobe_overlay *= self.strobe_decay_rate
-        self.strobe_overlay = smooth(self.strobe_overlay, self.strobe_blur)
+        # Blur and decay the strobe. The squares of blurs add up.
+        self.strobe_overlay *= self.still_there(self.strobe_decay_rate)
+        self.strobe_overlay = smooth(
+            self.strobe_overlay, self.strobe_blur * np.sqrt(self.steps_passed)
+        )
