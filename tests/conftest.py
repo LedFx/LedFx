@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock
 
-import psutil
 import pytest
 import requests
 from lifx_emulator import EmulatedLifxServer
@@ -366,25 +365,6 @@ def pytest_testnodedown(node: "WorkerController") -> None:
         _failed_late.append(node.gateway.id)
 
 
-_free_memory: list[int] = []
-
-
-def _measure_memory() -> None:
-    while True:
-        _free_memory.append(psutil.virtual_memory().available)
-        time.sleep(1)
-
-
-def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
-    if _free_memory:
-        total = psutil.virtual_memory().total
-        terminalreporter.write_line(
-            f"memory: {total / 2**30:.1f} GB, free at the start "
-            f"{_free_memory[0] / 2**30:.1f}, at the least "
-            f"{min(_free_memory) / 2**30:.1f}, in {len(_free_memory)} s"
-        )
-
-
 def _note_dying_threads() -> list[threading.ExceptHookArgs]:
     """The threads that die of an exception from now on. pytest fails the run
     for one after the last test too, but in a worker only once xdist has left."""
@@ -410,7 +390,6 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     kills LedFx itself before it gives up.
     """
     if _only_hands_out_tests(session.config):
-        threading.Thread(target=_measure_memory, daemon=True).start()
         return
     signal.signal(signal.SIGTERM, _on_sigterm)
     # Session hooks run outside pytest-timeout: dump every stack if one hangs.

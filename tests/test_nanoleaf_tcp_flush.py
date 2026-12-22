@@ -160,9 +160,12 @@ async def test_a_failed_tcp_frame_takes_the_device_offline(
     context: TestDeviceContext,
     device: NanoleafDevice,
     panel: FakeNanoleaf,
+    monkeypatch: pytest.MonkeyPatch,
     failure: str,
 ) -> None:
     if failure == "timeout":
+        # Not for the others: a busy machine needs longer for an answer.
+        monkeypatch.setattr("ledfx.devices.nanoleaf.SHORT_REQUEST_TIMEOUT_S", 0.1)
         panel.release_frames.clear()
     elif failure == "bad request":
         panel.frame_status = 400
@@ -172,9 +175,8 @@ async def test_a_failed_tcp_frame_takes_the_device_offline(
         panel.frame_status = 401
     else:
         panel.drop_frame = anim_data(9)
-    with patch("ledfx.devices.nanoleaf.SHORT_REQUEST_TIMEOUT_S", 0.1):
-        flush_on_a_render_thread(device, 9).join(2)
-        await wait_until_offline(device)
+    flush_on_a_render_thread(device, 9).join(2)
+    await wait_until_offline(device)
     assert (
         reason_offline(device)
         == {
