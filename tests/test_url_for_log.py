@@ -284,7 +284,7 @@ def test_artwork_that_cannot_be_downloaded_is_logged_without_its_secrets(
 ) -> None:
     caplog.set_level(logging.DEBUG)
     assert NowPlayingService(MagicMock())._download_image(url) == (None, None)
-    assert "http://192.0.2.1/a.png: InvalidURL" in caplog.text
+    assert "http://192.0.2.1/a.png : InvalidURL" in caplog.text
     assert SECRET not in caplog.text
 
 

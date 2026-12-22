@@ -40,6 +40,7 @@ from ledfx.nowplaying.models import (
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.utilities import security_utils
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_web import png_bytes
 from tests.test_utilities.slow_server import HEADERS, slow_server
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 
@@ -378,6 +379,27 @@ class TestNowPlayingServiceSetArtworkBytes:
         assert image == (None, None)
         assert time.monotonic() - started < 3
         assert "Not done within 0.3 s" in caplog.text
+
+    def test_a_cover_that_is_cut_short_is_not_taken(
+        self, service: NowPlayingService, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Its first half opens as a picture, and would be stored."""
+        blocked = [ipaddress.ip_network("192.0.2.0/24")]
+        monkeypatch.setattr(security_utils, "ALWAYS_BLOCKED_IP_NETWORKS", blocked)
+        cover = png_bytes(200, 200)
+        headers = (
+            "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n"
+            f"Content-Length: {len(cover)}\r\n\r\n"
+        ).encode()
+        half = headers + cover[: len(cover) // 2]
+
+        with slow_server(headers + cover, hangs_up=True) as port:
+            whole = service._download_image(f"http://127.0.0.1:{port}/a.png")
+        with slow_server(half, hangs_up=True) as port:
+            cut_short = service._download_image(f"http://127.0.0.1:{port}/a.png")
+
+        assert whole == (cover, "image/png")
+        assert cut_short == (None, None)
 
     @pytest.mark.parametrize(
         ("active", "early", "published"),

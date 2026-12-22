@@ -1,4 +1,4 @@
-"""A web server that takes its time: it never finishes an answer."""
+"""A web server that never finishes an answer: it takes its time, or hangs up."""
 
 import socket
 import ssl
@@ -11,10 +11,14 @@ HEADERS = b"HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n\r\n"
 
 @contextmanager
 def slow_server(
-    first: bytes, drip: bytes = b"", tls: ssl.SSLContext | None = None
+    first: bytes,
+    drip: bytes = b"",
+    tls: ssl.SSLContext | None = None,
+    hangs_up: bool = False,
 ) -> Iterator[int]:
     """Yields the port of a server that sends first, then drip every 50 ms,
-    until the client hangs up. With tls it does so after a real handshake."""
+    until the client hangs up. With tls it does so after a real handshake. With
+    hangs_up it reads the request, sends first and closes the connection."""
     stopped = threading.Event()
 
     def answer(client: socket.socket) -> None:
@@ -22,8 +26,10 @@ def slow_server(
             if tls is not None:
                 client = tls.wrap_socket(client, server_side=True)
             with client:
+                if hangs_up:
+                    client.recv(65536)  # closing with it unread would be a reset
                 client.sendall(first)
-                while not stopped.wait(0.05):
+                while not hangs_up and not stopped.wait(0.05):
                     client.sendall(drip)
         except OSError:
             pass  # the client hung up
