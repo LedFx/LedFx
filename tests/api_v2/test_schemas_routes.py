@@ -734,7 +734,7 @@ async def test_discoverable_is_true_of_the_devices_that_have_a_search(
         for spec in router.routes
         if spec.path.startswith("/discovery/")
     }
-    assert discoverable == searches - {"sendspin"}  # these are no devices
+    assert discoverable == searches - {"sendspin", "mqtt"}  # these are no devices
     assert "wled" in discoverable
     assert "e131" not in discoverable
 

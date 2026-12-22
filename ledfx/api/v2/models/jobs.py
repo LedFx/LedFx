@@ -11,6 +11,7 @@ from ledfx.configuration.fields import JobId
 from ledfx.launchpad_discovery import FoundLaunchpad
 from ledfx.lifx_discovery import FoundLIFX
 from ledfx.mdns_manager import FoundWLED
+from ledfx.mqtt_discovery import FoundBroker, FoundHomeAssistant
 from ledfx.openrgb_discovery import FoundOpenRGB
 from ledfx.sendspin.discovery import FoundSendspinServer
 
@@ -20,6 +21,7 @@ JobKind = Literal[
     "discover-launchpad",
     "discover-openrgb",
     "discover-sendspin",
+    "discover-mqtt",
 ]
 JobStatus = Literal["running", "succeeded", "failed", "cancelled"]
 
@@ -27,8 +29,10 @@ FoundDevice = Annotated[
     FoundWLED | FoundLIFX | FoundLaunchpad | FoundOpenRGB,
     Field(discriminator="type"),
 ]
-# What the search of a job has found: devices, or Sendspin servers.
-Found = Sequence[FoundDevice] | Sequence[FoundSendspinServer]
+FoundForMQTT = Annotated[FoundBroker | FoundHomeAssistant, Field(discriminator="found")]
+# What the search of a job has found: devices, Sendspin servers, or MQTT brokers
+# and Home Assistants.
+Found = Sequence[FoundDevice] | Sequence[FoundSendspinServer] | Sequence[FoundForMQTT]
 
 
 def discoverable_types() -> frozenset[str]:

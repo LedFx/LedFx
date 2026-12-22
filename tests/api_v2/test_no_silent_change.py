@@ -389,6 +389,7 @@ NOT_CALLED = frozenset(
         "POST /devices/{device_id}/ping",  # it only measures
         "POST /discovery/launchpad",  # it only searches
         "POST /discovery/lifx",  # it only searches
+        "POST /discovery/mqtt",  # it only searches
         "POST /discovery/openrgb",  # it only searches
         "POST /discovery/sendspin",  # it only searches
         "POST /effect-definitions/validate",  # it only checks

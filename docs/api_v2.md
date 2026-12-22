@@ -233,6 +233,7 @@ Discovery and jobs:
 | `POST /discovery/launchpad` | The same for a Launchpad attached to LedFx's machine |
 | `POST /discovery/openrgb` | The same for the devices of an OpenRGB server, whose `ip_address` and `port` you can give |
 | `POST /discovery/sendspin` | Start a search for Sendspin servers |
+| `POST /discovery/mqtt` | Start a search for MQTT brokers and Home Assistant |
 | `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far. The websocket tells of each change |
 
 LedFx itself:
@@ -423,6 +424,10 @@ Behaviour worth knowing:
   setting says (30 seconds by default). It searches by broadcast and by mDNS,
   and fails only if neither can search the network. `device_id` goes by the
   serial number, so it is also there for a device whose address has changed.
+- A search for MQTT finds only the brokers that announce themselves, and many
+  don't. Home Assistant does announce itself, but not which broker it uses: that
+  is often one on the same address, at port 1883. Offer both, and let the user
+  type an address too.
 - Listing the devices of an OpenRGB server asks one server: send `{}` for the one
   on LedFx's own machine, at port 6742, or `{"ip_address": "…", "port": 6742}`
   with one or both for another. Several servers can be asked at once; a `POST`

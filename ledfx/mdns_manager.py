@@ -1,9 +1,12 @@
-"""Searching the network by mDNS, for WLEDs (here) and for Sendspin servers
-(ledfx.sendspin.discovery). find_wleds only reports the WLEDs;
-discover_wled_devices, which v1 and scan_on_startup use, adds each one."""
+"""Searching the network by mDNS, for WLEDs (here), for Sendspin servers
+(ledfx.sendspin.discovery) and for MQTT brokers (ledfx.mqtt_discovery).
+find_wleds only reports the WLEDs; discover_wled_devices, which v1 and
+scan_on_startup use, adds each one."""
 
 import asyncio
+import ipaddress
 import logging
+import unicodedata
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from ipaddress import IPv4Address
@@ -37,6 +40,8 @@ WLED_SERVICE = "_wled._tcp.local."
 WLED_SEARCH_S = 5.0
 # How long a service that was seen has to say which host it is on.
 HOST_REPLY_TIMEOUT_MS = 3000
+# As much of a service's name as is shown, and as v2 accepts for a name.
+MAX_NAME_LENGTH = 128
 
 
 class WLEDConfigToAdd(TypedDict):
@@ -147,6 +152,30 @@ async def search_network(
         ),
     ):
         await asyncio.sleep(seconds)
+
+
+def address_of_service(info: AsyncServiceInfo) -> str:
+    """The first address that is good outside the service's own network link, or
+    its first one, or its host name when it gave none."""
+    addresses = info.parsed_addresses()
+    for address in addresses:
+        ip = ipaddress.ip_address(address)
+        if not ip.is_link_local and not ip.is_unspecified:
+            return address
+    return addresses[0] if addresses else str(info.server).rstrip(".")
+
+
+def name_of_service(
+    info: AsyncServiceInfo, service_type: str, name_property: str
+) -> str:
+    """The name a service gives itself in this property of its TXT record, or
+    its mDNS instance name when it sends none that can be shown. zeroconf puts
+    "\ufffd" where the bytes sent aren't UTF-8."""
+    name = (info.decoded_properties.get(name_property) or "").strip()
+    unusable = "\ufffd" in name or any(unicodedata.category(c) == "Cc" for c in name)
+    if not name or unusable:
+        return info.name.removesuffix(f".{service_type}").strip(".")
+    return name[:MAX_NAME_LENGTH].strip()
 
 
 def read_wled_host(info: AsyncServiceInfo) -> WLEDHost | None:
