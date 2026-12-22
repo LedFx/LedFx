@@ -204,8 +204,7 @@ async def test_rename_refuses_the_name_of_another(v2_client: Client) -> None:
 
 
 async def test_patch_changes_the_settings_sent(v2_client: Client) -> None:
-    """The id, the name and the place in the list stay; the settings that are
-    not sent keep their values."""
+    """The id and the name stay, and so do the settings that are not sent."""
     resp = await v2_client.patch(f"{P}/{SLOW}", json={"config": {"brightness": 0.5}})
 
     assert resp.status == 200, await resp.text()
@@ -216,10 +215,27 @@ async def test_patch_changes_the_settings_sent(v2_client: Client) -> None:
     assert _stored(v2_client)[SLOW] == Preset(
         name="Slow", config={"speed": 0.5, "brightness": 0.5}
     )
-    assert [p["id"] for p in await _list(v2_client) if not p["builtin"]] == [
-        SLOW,
-        FAST,
-    ]
+
+
+async def test_a_stored_setting_of_the_wrong_type_has_to_be_replaced(
+    v2_client: Client,
+) -> None:
+    """LedFx does not check the settings of the presets in config.json. A change
+    of another setting would leave a preset that no virtual can start."""
+    broken = Preset(name="Slow", config={"speed": "quick"})
+    _stored(v2_client)[SLOW] = broken
+
+    resp = await v2_client.patch(f"{P}/{SLOW}", json={"config": {"brightness": 0.5}})
+    problem = await expect_problem(resp, 409, "conflict")
+    assert "speed" in problem["detail"]
+    assert _stored(v2_client)[SLOW] == broken
+
+    await _apply(v2_client, "rainbow", FAST)
+    every_setting = (await (await v2_client.get(f"{BIRD}/effect")).json())["config"]
+    resp = await v2_client.patch(f"{P}/{SLOW}", json={"config": every_setting})
+    assert resp.status == 200, await resp.text()
+    applied = await _apply(v2_client, "rainbow", SLOW)
+    assert applied["config"] == every_setting
 
 
 async def test_the_settings_change_beside_a_name_too_long_for_v2(

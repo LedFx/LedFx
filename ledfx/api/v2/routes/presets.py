@@ -74,14 +74,16 @@ async def update_preset(
 ) -> Preset:
     """Rename a preset, change its settings, or both.
 
-    Its id and its place in the list stay the same. Only what is sent changes,
-    all or nothing. A config object merges into the preset's settings: one that
-    is left out keeps its value. To replace them all, send every setting, for
-    example the whole config of the effect a virtual runs. The settings are
-    checked against the type's; one the change leaves alone is kept even if it
-    lies outside the bounds v2 accepts in a request.
-    409 for a built-in preset, and for a name that another of the user's
-    presets for this type has.
+    Its id stays the same. Only what is sent changes, all or nothing. A config
+    object merges into the preset's settings: one that is left out keeps its
+    value. To replace them all, send every setting, for example the whole config
+    of the effect a virtual runs. The settings are checked against the type's;
+    one the change leaves alone is kept even if it lies outside the bounds v2
+    accepts in a request.
+
+    409 for a built-in preset, for a name that another of the user's presets for
+    this type has, and for a change of the settings while a stored one that is
+    not sent has the wrong type.
     """
     ensure_writable(ledfx)  # safe mode answers before a 409 or a 404
     ledfx.presets.ensure_not_builtin(effect_type, preset_id)
