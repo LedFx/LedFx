@@ -949,6 +949,44 @@ class TestRegressionGuards:
         assert AudioInputSource.device_index_validator(17) == 17
         assert AudioInputSource.device_index_validator(999) == 0
 
+    @staticmethod
+    def warnings_at_the_start(
+        audio: dict[str, object], caplog: pytest.LogCaptureFixture
+    ) -> list[str]:
+        """What a LedFx with this audio config logs as its source starts."""
+        core = make_mock_ledfx(audio)
+        with (
+            patch.object(
+                AudioInputSource, "input_devices", return_value=DEVICES_BEFORE
+            ),
+            patch.object(AudioInputSource, "default_device_index", return_value=5),
+        ):
+            core.audio_service.start_source()
+        assert core.config.audio.audio_device == 5
+        return [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+
+    def test_nobody_has_chosen_an_input_is_no_warning(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        assert self.warnings_at_the_start({}, caplog) == []
+
+    @pytest.mark.parametrize(
+        ("chosen", "told"),
+        [
+            ({"audio_device": 999}, "999"),
+            ({"audio_device": 999, "audio_device_name": "ALSA: gone"}, "ALSA: gone"),
+            # As it is stored when no input was left at all.
+            ({"audio_device": None, "audio_device_name": "ALSA: gone"}, "ALSA: gone"),
+        ],
+    )
+    def test_a_chosen_input_that_is_gone_is_told(
+        self,
+        chosen: dict[str, object],
+        told: str,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        assert told in "\n".join(self.warnings_at_the_start(chosen, caplog))
+
     @patch.object(AudioInputSource, "input_devices", return_value=DEVICES_BEFORE)
     def test_resolve_still_works_without_name(self, mock_devices):
         """#34: Full resolution path works with audio_device_name=''."""
