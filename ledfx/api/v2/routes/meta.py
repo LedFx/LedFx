@@ -37,7 +37,7 @@ def _bundled(name: str) -> Path:
     responses={200: Binary("application/json"), 304: Binary("application/json")},
 )
 async def get_openapi(request: web.Request) -> web.Response:
-    """The OpenAPI 3.1 document for this API.
+    """The OpenAPI 3.2 document for this API.
 
     The ETag is the sha256 of the body. Send it back in If-None-Match to get
     a 304 while the API is unchanged.

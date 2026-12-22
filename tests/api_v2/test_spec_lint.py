@@ -183,6 +183,32 @@ def _made_of_itself(name: str, components: dict[str, object]) -> bool:
     return False
 
 
+def _always_there(schema: dict[str, object], spec: dict[str, object]) -> set[object]:
+    """The properties that schema requires: itself, through $ref or in allOf."""
+    required = set(as_list(schema.get("required")))
+    if isinstance(ref := schema.get("$ref"), str):
+        name = ref.removeprefix("#/components/schemas/")
+        required |= _always_there(as_dict(_components(spec).get(name)), spec)
+    for part in as_list(schema.get("allOf")):
+        required |= _always_there(as_dict(part), spec)
+    return required
+
+
+def _tag_that_may_be_left_out(
+    node: dict[str, object], spec: dict[str, object]
+) -> object | None:
+    """The discriminator's property when a branch can be without it and nothing
+    says which branch that is."""
+    discriminator = as_dict(node.get("discriminator"))
+    tag = discriminator.get("propertyName")
+    if tag is None or "defaultMapping" in discriminator:
+        return None
+    branches = [*as_list(node.get("oneOf")), *as_list(node.get("anyOf"))]
+    if all(tag in _always_there(as_dict(branch), spec) for branch in branches):
+        return None
+    return tag
+
+
 def lint(spec: dict[str, object], allow: frozenset[str]) -> list[str]:
     """Every rule violation in spec, as 'pointer: reason' lines."""
     found: set[str] = set()
@@ -192,6 +218,11 @@ def lint(spec: dict[str, object], allow: frozenset[str]) -> list[str]:
                 continue
             if all(key in _ANNOTATIONS or key.startswith("x-") for key in node):
                 found.add(f"{pointer}: empty schema")
+            if tag := _tag_that_may_be_left_out(node, spec):
+                found.add(
+                    f"{pointer}: {tag} may be left out, so the discriminator needs a "
+                    "defaultMapping (OpenAPI 3.2)"
+                )
     for pointer, node, closed_by_ref in _inputs(spec):
         if pointer in allow:
             continue
@@ -336,6 +367,38 @@ def test_a_parameter_of_a_route_may_have_a_default() -> None:
         }
     }
     assert lint(spec, frozenset()) == []
+
+
+@pytest.mark.parametrize(
+    ("cat", "default", "complaints"),
+    [
+        ({"required": ["kind"]}, {}, 0),
+        ({"allOf": [{"required": ["kind"]}]}, {}, 0),
+        ({}, {}, 1),
+        ({}, {"defaultMapping": "#/components/schemas/Cat"}, 0),
+    ],
+)
+def test_a_tag_that_may_be_left_out_needs_a_default_mapping(
+    cat: dict[str, object], default: dict[str, str], complaints: int
+) -> None:
+    kind = {"type": "string", "enum": ["cat", "dog"]}
+    pet = {"type": "object", "properties": {"kind": kind}}
+    closed: dict[str, object] = {**pet, "additionalProperties": False}
+    spec = _toy(
+        {
+            "oneOf": [
+                {"$ref": "#/components/schemas/Cat"},
+                {"$ref": "#/components/schemas/Dog"},
+            ],
+            "discriminator": {"propertyName": "kind", **default},
+        }
+    )
+    spec["components"] = {
+        "schemas": {"Cat": {**closed, **cat}, "Dog": {**closed, "required": ["kind"]}}
+    }
+    found = lint(spec, frozenset())
+    assert len(found) == complaints
+    assert all("kind may be left out" in line for line in found)
 
 
 def test_bounds_are_checked_through_refs() -> None:

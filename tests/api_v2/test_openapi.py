@@ -137,7 +137,7 @@ def _json_schema(entry: object) -> object:
 
 
 def test_document_header() -> None:
-    assert SPEC["openapi"] == "3.1.0"
+    assert SPEC["openapi"] == "3.2.1"
     info = as_dict(SPEC["info"])
     assert (info["title"], info["version"]) == ("LedFx API", "9.9.9")
     assert "ignore unknown fields in responses" in str(info["description"])

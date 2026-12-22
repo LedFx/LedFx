@@ -1,7 +1,7 @@
 """v2: actions over many virtuals, and a virtual's tools.
 
 /virtuals/oneshot and /virtuals/force-color act on every virtual. They share
-a depth with /virtuals/{virtual_id}, and aiohttp (like OpenAPI 3.1) matches
+a depth with /virtuals/{virtual_id}, and aiohttp (like OpenAPI 3.2) matches
 the fixed path first: DELETE /virtuals/oneshot ends every flash. VirtualManager.add
 refuses both ids (RESERVED_IDS), but a virtual that already has the id
 "oneshot" (an older config, or a device's own virtual) cannot be deleted
