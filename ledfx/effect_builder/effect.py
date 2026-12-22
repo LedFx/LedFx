@@ -90,7 +90,7 @@ class BuiltEffect(AudioReactiveEffect):
         # Since when it draws. None: it hasn't drawn its last frame.
         self._works_since: float | None = None
         # What to go back to if it fails, with its pace.
-        self._before: tuple[Version, PaceKeeper] | None = None
+        self._before: tuple[Version, Pace] | None = None
         self._memory = Memory()
         self._pace = PaceKeeper()
         self._failure: Failure | None = None
@@ -113,6 +113,7 @@ class BuiltEffect(AudioReactiveEffect):
         with self.lock:
             # Its pixels are new, and black: the next frame is one that it draws.
             self._skipped_last = True
+            self._pace.too_slow = False  # that was on another light, or size
         super().activate(channel)
 
     @property
@@ -161,7 +162,7 @@ class BuiltEffect(AudioReactiveEffect):
     def go_over_to(self, version: Version, pace: Pace | None = None) -> None:
         """show, for a caller that holds self.lock."""
         if self._works_since is not None:
-            self._before = self._running, self._pace
+            self._before = self._running, self._pace.pace
         self._running = version
         self._works_since = None
         if pace is not None:
@@ -259,7 +260,8 @@ class BuiltEffect(AudioReactiveEffect):
                 if self._has_worked_for_a_while():
                     self._works_since = None
                     yield self._running, Memory()
-                (before, self._pace), self._before = self._before, None
+                (before, pace), self._before = self._before, None
+                self._pace = PaceKeeper(pace)
                 yield before, self._memory
                 self._running = before
         if self.now - self._started_afresh_at >= _START_AFRESH_AFTER_S:

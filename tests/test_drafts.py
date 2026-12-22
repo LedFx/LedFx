@@ -706,6 +706,34 @@ async def test_one_that_failed_draws_at_once_on_another_light(core: MagicMock) -
     assert draft.effect._memory.seconds >= 12.0
 
 
+async def test_one_that_took_too_long_is_judged_anew_on_another_light(
+    core: MagicMock,
+) -> None:
+    draft = await _start(core)
+    draft.effect._pace.too_slow = True
+    _next_color(_light(core))
+    await _looked_at()
+    assert draft.light_lost is LightLost.TOO_SLOW
+    await core.drafts.move(draft.id, MATRIX)
+    _next_color(_light(core, MATRIX))
+    await _looked_at()
+    assert not draft.effect.status.too_slow
+    assert draft.virtual_id == MATRIX
+
+
+async def test_so_is_the_version_before_that_it_goes_back_to(core: MagicMock) -> None:
+    draft = await _start(core)
+    _next_color(_light(core))
+    draft.effect._pace.too_slow = True
+    await core.drafts.change(draft.id, description=_solid("#0000ff"))
+    _break(draft.effect.running)
+    await core.drafts.move(draft.id, MATRIX)
+    assert _next_color(_light(core, MATRIX)) == RED
+    await _looked_at()
+    assert not draft.effect.status.too_slow
+    assert draft.virtual_id == MATRIX
+
+
 async def test_nobody_sees_half_of_what_a_frame_changes(core: MagicMock) -> None:
     draft = await _start(core)
     working = draft.effect.running
