@@ -407,13 +407,6 @@
       "severity": "error"
     },
     {
-      "column": 12,
-      "path": "ledfx/api/origin_policy.py",
-      "name": "bad-return",
-      "concise_description": "Returned type `frozenset[str | None]` is not assignable to declared return type `frozenset[str]`",
-      "severity": "error"
-    },
-    {
       "column": 23,
       "path": "ledfx/api/origin_policy.py",
       "name": "implicit-any-parameter",

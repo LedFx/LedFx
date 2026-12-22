@@ -133,8 +133,8 @@ A web page served from a name that the page's owner controls can make that name 
 
 - any IP address (IPv4 or IPv6),
 - `localhost`, a name without dots (`raspberrypi`), or a name ending in `.local`, `.localhost`, `.home.arpa`, `.internal`, `.lan`, `.home`, `.localdomain` or `.fritz.box`,
-- this machine's host name (as reported by the operating system, short and fully qualified),
-- the `host` LedFx is configured to listen on,
+- this machine's host name (as reported by the operating system, short and fully qualified). The fully qualified name is looked up while LedFx starts, and refused until the answer is there,
+- the host LedFx listens on: `host` in its config, or the one given with `--host`,
 - a name listed in `allowed_hosts`.
 
 Other names get `403` with `Host not allowed: <name>. Add it to allowed_hosts in the LedFx config.` This applies to scripts, `curl`, Home Assistant integrations and Node-RED as well: if one reaches LedFx through a DNS name that is not local, add that name.

@@ -1,9 +1,15 @@
 """Tests for the request Origin policy and the CORS headers built from it."""
 
+import asyncio
 import re
 import socket
+import subprocess
+import sys
+import threading
+from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import aiohttp
 import pytest
@@ -18,9 +24,12 @@ from ledfx.api.origin_policy import (
     origin_middleware,
 )
 from ledfx.configuration.models import LedFxConfig
+from ledfx.http_manager import HttpServer
 from tests.test_utilities.consts import BASE_PORT
 
 HOST = "ledfx.example.com:8888"
+
+Client = TestClient[web.Request, web.Application]
 
 
 @pytest.mark.parametrize(
@@ -412,6 +421,130 @@ async def test_own_hostname_and_bind_host_are_allowed(client):
     client.ledfx.config.host = "ledfx-box.example.net"
     headers = {"Host": "ledfx-box.example.net", "Sec-Fetch-Site": "same-origin"}
     assert (await client.get("/api/thing", headers=headers)).status == 200
+
+
+async def test_the_host_given_on_the_command_line_is_allowed() -> None:
+    """The browser that --open-ui opens goes to that name."""
+    core = MagicMock(loop=None, config=LedFxConfig())
+    server = HttpServer(core, "box.example.org", 0, 0)
+    async with TestClient(TestServer(server.app)) as client:
+        for host, status in (
+            ("box.example.org", 200),
+            ("box.example.org.evil.example", 403),
+            ("other.example.org", 403),
+            ("example.org", 403),
+        ):
+            headers = {"Host": f"{host}:8888"}
+            resp = await client.get("/manifest.json", headers=headers)
+            assert (host, resp.status) == (host, status)
+
+
+# --- the machine's full name, which can take a minute to look up ----------------
+
+FULL_NAME = "studio.example.net"
+
+
+class SlowLookup:
+    """Stands in for socket.getfqdn: answers when the test says so."""
+
+    def __init__(self) -> None:
+        self.outcome: str | Exception = FULL_NAME
+        self.thread: threading.Thread | None = None
+        self._asked = threading.Event()
+        self._answers = threading.Event()
+
+    def getfqdn(self) -> str:
+        self.thread = threading.current_thread()
+        self._asked.set()
+        self._answers.wait(30)
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return self.outcome
+
+    async def answer(self) -> None:
+        """Let it answer, and wait until the answer has been taken."""
+        assert await asyncio.to_thread(self._asked.wait, 10), "nobody looked it up"
+        self._answers.set()
+        assert self.thread is not None
+        await asyncio.to_thread(self.thread.join, 10)
+        assert not self.thread.is_alive()
+
+    def end(self) -> None:
+        self._answers.set()
+        if self.thread is not None:
+            self.thread.join(10)
+
+
+@pytest.fixture
+def lookup(monkeypatch: pytest.MonkeyPatch) -> Iterator[SlowLookup]:
+    slow = SlowLookup()
+    monkeypatch.setattr(socket, "gethostname", lambda: "studio.example.org")
+    monkeypatch.setattr(socket, "getfqdn", slow.getfqdn)
+    yield slow
+    slow.end()
+
+
+async def status_for(client: Client, host: str) -> int:
+    headers = {"Host": f"{host}:8888"}
+    return (await client.post("/api/thing", headers=headers)).status
+
+
+async def test_only_the_full_name_waits_for_its_lookup(
+    lookup: SlowLookup, client: Client
+) -> None:
+    # The client is up, so the start didn't wait.
+    for known in ("localhost", "127.0.0.1", "192.0.2.20", "studio.example.org"):
+        assert await status_for(client, known) == 200
+    assert await status_for(client, FULL_NAME) == 403
+    assert await status_for(client, "evil.example") == 403
+
+    await lookup.answer()
+
+    assert await status_for(client, FULL_NAME) == 200
+    assert await status_for(client, "studio.example.org") == 200
+    assert await status_for(client, "evil.example") == 403
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        OSError("no DNS server"),
+        UnicodeError("label too long"),
+        "",
+        "http://",
+        "studio.example.net/evil.example",
+        "evil.example@studio.example.net",
+    ],
+)
+async def test_a_lookup_without_a_usable_name_adds_none(
+    lookup: SlowLookup, client: Client, outcome: str | Exception
+) -> None:
+    lookup.outcome = outcome
+    await lookup.answer()
+
+    assert await status_for(client, "studio.example.org") == 200
+    for unknown in (FULL_NAME, "evil.example"):
+        assert await status_for(client, unknown) == 403
+
+
+def test_the_exit_does_not_wait_for_the_full_name() -> None:
+    """In a process of its own: Python waits for its threads as it ends."""
+    script = (
+        "import socket, time\n"
+        "from types import SimpleNamespace\n"
+        "from ledfx.api.origin_policy import origin_middleware\n"
+        "socket.getfqdn = lambda: time.sleep(60)\n"
+        "origin_middleware(SimpleNamespace())\n"
+        "print('built')\n"
+    )
+    ended = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert (ended.returncode, ended.stdout.strip()) == (0, "built"), ended.stderr
 
 
 @pytest.mark.parametrize("path", ["/api/find_devices", "/api/virtuals/strip/fallback"])

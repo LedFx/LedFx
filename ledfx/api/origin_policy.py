@@ -3,12 +3,12 @@ Host and Origin checks for browser requests to the HTTP server, and the CORS
 headers that go with them.
 
 Every request must address LedFx by a name it knows: an IP address, a local
-name, the machine's own host name, the configured bind host, or an entry in
-the ``allowed_hosts`` core config key. Any other name gets a 403. This covers
-clients without browser headers too: over plain HTTP to a LAN address,
-browsers send no Sec-Fetch-* headers and no Origin on same-origin GETs, so a
-page served from a name that resolves to LedFx cannot be told apart from a
-script.
+name, the machine's own host name, the bind host (from the config or --host),
+or an entry in the ``allowed_hosts`` core config key. Any other name gets a
+403. This covers clients without browser headers too: over plain HTTP to a LAN
+address, browsers send no Sec-Fetch-* headers and no Origin on same-origin
+GETs, so a page served from a name that resolves to LedFx cannot be told apart
+from a script.
 
 Requests that carry an Origin are accepted when the origin is the server
 itself, a host on the local network, one of the hosted LedFx frontends, or
@@ -21,6 +21,7 @@ served, but without CORS headers, so the calling page cannot read them.
 import ipaddress
 import logging
 import socket
+import threading
 from collections.abc import Callable
 from urllib.parse import urlsplit
 
@@ -174,15 +175,33 @@ def is_host_allowed(host: str, allowed_hosts=(), own_names=frozenset()) -> bool:
     )
 
 
-def _machine_names() -> frozenset[str]:
-    names = set()
-    for lookup in (socket.gethostname, socket.getfqdn):
-        try:
-            names.add(_host_name(lookup()))
-        except OSError:
-            pass
-    names.discard(None)
-    return frozenset(names)
+class _MachineNames:
+    """The names of this machine: its host name at once, its full name (with the
+    domain) once the system has looked it up.
+
+    That can take a minute where no DNS server answers for the name, and nothing
+    can interrupt it. So it has a daemon thread, which neither LedFx's start nor
+    its exit waits for. Until it answers, the full name is refused like any other
+    unknown name."""
+
+    def __init__(self) -> None:
+        self.known = _name_from(socket.gethostname)
+        threading.Thread(
+            target=self._add_full_name, name="own name lookup", daemon=True
+        ).start()
+
+    def _add_full_name(self) -> None:
+        # A new set, assigned in one step: requests read it on the loop's thread.
+        self.known = self.known | _name_from(socket.getfqdn)
+
+
+def _name_from(lookup: Callable[[], str]) -> frozenset[str]:
+    """The name that lookup answers with, or no name."""
+    try:
+        name = _host_name(lookup())
+    except (OSError, UnicodeError):  # UnicodeError: not a name DNS can hold
+        return frozenset()
+    return frozenset({name}) if name else frozenset()
 
 
 # Set by mount_v2: answers a refusal on a /api/v2 path with a Problem, or
@@ -213,9 +232,12 @@ def _report(key: str, message: str, origin: str) -> None:
         _LOGGER.warning(message, origin)
 
 
-def origin_middleware(ledfx):
-    """Build the middleware; it reads the LedFx config on every request."""
-    machine_names = _machine_names()
+def origin_middleware(ledfx, listens_on: str = ""):
+    """Build the middleware; it reads the LedFx config on every request.
+
+    ``listens_on`` is the host that the server binds. It is LedFx's own name even
+    if it was given with --host, so isn't in the config."""
+    machine_names = _MachineNames()
 
     @web.middleware
     async def middleware(request: web.Request, handler):
@@ -226,7 +248,10 @@ def origin_middleware(ledfx):
 
         # Checked for every request: over plain HTTP a browser sends neither
         # Origin nor Sec-Fetch-Site on a same-origin GET.
-        own_names = machine_names | {_host_name(config.host or "")}
+        own_names = machine_names.known | {
+            _host_name(listens_on),
+            _host_name(config.host or ""),
+        }
         if not is_host_allowed(request.host, config.allowed_hosts, own_names):
             name = _host_name(request.host) or request.host
             _report(
