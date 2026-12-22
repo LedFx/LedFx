@@ -707,10 +707,13 @@ being drawn, as while LedFx is paused, sends no more.
 **Diagnostics** (`subscribe_virtual_diagnostics`) come about once a second while
 the virtual is drawn, for every effect. LedFx measures only while someone
 listens, whatever the effect's setting `diag` says; that is for v1. A light is
-slow when `fps` stays below `target_fps`. `sends_frames` is false while the
-virtual is drawn for its preview only. `devices` has each WLED that the virtual
-has a segment on, with what it says of itself. That is null while the WLED has not
-answered or no longer does. `sent_fps` is what LedFx really sent to it: over UDP,
+slow when `fps` stays below `target_fps`. If `render_ms_average` is high, its
+own effect is slow; from 25 ms, LedFx draws it on a second thread and
+`slow_lane` is true. If `late_ms_average` is high, its frames wait while LedFx
+draws other lights. `sends_frames` is false while the virtual is drawn for its
+preview only. `devices` has each WLED that the virtual has a segment on, with what
+it says of itself. That is null while the WLED has not answered or no longer does.
+`sent_fps` is what LedFx really sent to it: over UDP,
 a frame that repeats the one before is left out, so a picture that is still, or
 moves in steps, has a low `sent_fps` and is no slow light.
 
@@ -754,7 +757,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `log` | `lines`, `missed` | New lines of LedFx's log, oldest first. |
 | `ok` | `fps` | The message with this id was accepted. |
 | `spectrum_bands` | `frequencies_hz` | The bands of the spectrum, before its first frame and whenever they change. |
-| `virtual_diagnostics` | `fps`, `target_fps`, `sends_frames`, `render_ms_average`, `render_ms_min`, `render_ms_max`, `longest_gap_ms`, `devices` | How fast a virtual was drawn in the last second. |
+| `virtual_diagnostics` | `fps`, `target_fps`, `sends_frames`, `render_ms_average`, `render_ms_min`, `render_ms_max`, `longest_gap_ms`, `late_ms_average`, `late_ms_max`, `slow_lane`, `devices` | How fast a virtual was drawn in the last second. |
 
 <!-- websocket messages: end -->
 

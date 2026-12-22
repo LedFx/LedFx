@@ -123,6 +123,19 @@ class Drawn:
     on_dropped: Callable[[], None] | None = None
 
 
+@dataclass(frozen=True)
+class Standing:
+    """How the drawing keeps up with a Drawn."""
+
+    # Whether it is on the lane for late work, as its draws are slow.
+    is_late_work: bool
+    # How long after it was due the draw that runs now began; 0 while none runs.
+    late_by_s: float
+
+
+ON_TIME = Standing(is_late_work=False, late_by_s=0.0)
+
+
 class _LaneName(enum.Enum):
     MAIN = "Drawing"
     LATE = "Drawing late work"
@@ -242,6 +255,19 @@ class Drawing:
         """Whether drawn is on the list (or its last draw still runs)."""
         with self._changed:
             return drawn in self._entries
+
+    def standing(self, drawn: Drawn) -> Standing:
+        """How the drawing keeps up with drawn; ON_TIME if it isn't on the list.
+        For its own draw, which alone knows how late it began."""
+        with self._changed:
+            entry = self._entries.get(drawn)
+            if entry is None:
+                return ON_TIME
+            since = entry.drawing_since
+            return Standing(
+                is_late_work=entry.lane is _LaneName.LATE,
+                late_by_s=0.0 if since is None else since - entry.due,
+            )
 
     def stop(self, timeout: float) -> bool:
         """Draw nothing from now on: take everything off, and wait, at most

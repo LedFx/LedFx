@@ -47,7 +47,7 @@ from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.configuration.store import QUARANTINE_FILE_NAME
 from ledfx.devices import Device, SegmentPixels, SubVirtual
-from ledfx.drawing import Drawn
+from ledfx.drawing import ON_TIME, Drawn
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
 from ledfx.effects.melbank import (
@@ -1289,11 +1289,14 @@ class Virtual:
         began = time.perf_counter()
         effect._render()
         pixels = effect.get_pixels()
+        frames = self._frames
+        standing = ON_TIME if frames is None else self._ledfx.drawing.standing(frames)
         self._ledfx.frame_timer.drew(
             self.id,
             began,
             target_fps=self.refresh_rate,
             sends_frames=not self._paused and not self._config.preview_only,
+            standing=standing,
         )
         return pixels
 

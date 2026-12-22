@@ -10,6 +10,7 @@ import pytest
 from ledfx import frame_times
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import VirtualConfig
+from ledfx.drawing import ON_TIME, Standing
 from ledfx.frame_times import FrameTimer, FrameTimes
 from ledfx.virtuals import Virtual
 from tests.test_utilities.fake_loop import FakeLoop
@@ -28,11 +29,15 @@ class Drawing:
         self.loop = FakeLoop()
         self.timer = FrameTimer(cast(asyncio.AbstractEventLoop, self.loop))
 
-    def frames(self, count: int, *, every: float, taking: float) -> None:
+    def frames(
+        self, count: int, *, every: float, taking: float, standing: Standing = ON_TIME
+    ) -> None:
         for _ in range(count):
             began = self.now
             self.now += taking
-            self.timer.drew("strip", began, target_fps=60, sends_frames=True)
+            self.timer.drew(
+                "strip", began, target_fps=60, sends_frames=True, standing=standing
+            )
             self.now = began + every
         self.loop.run_ready()
 
@@ -58,8 +63,39 @@ def test_a_second_of_frames(drawing: Drawing) -> None:
             draw_s_min=QUICK,
             draw_s_max=SLOW,
             longest_gap_s=0.125,
+            late_s_average=0,
+            late_s_max=0,
+            is_late_work=False,
         )
     ]
+
+
+def test_how_late_the_frames_of_a_second_began(drawing: Drawing) -> None:
+    told: list[FrameTimes] = []
+    drawing.timer.watch("strip", told.append)
+    late = Standing(is_late_work=False, late_by_s=SLOW)
+    later = Standing(is_late_work=True, late_by_s=2 * SLOW)
+
+    drawing.frames(6, every=0.125, taking=QUICK, standing=late)
+    drawing.frames(2, every=0.125, taking=QUICK, standing=later)
+    drawing.frames(9, every=0.125, taking=QUICK)
+
+    assert [(times.late_s_average, times.late_s_max) for times in told] == [
+        (1.25 * SLOW, 2 * SLOW),
+        (0, 0),
+    ]
+
+
+def test_a_light_is_late_work_if_its_last_frame_was(drawing: Drawing) -> None:
+    told: list[FrameTimes] = []
+    drawing.timer.watch("strip", told.append)
+    slow = Standing(is_late_work=True, late_by_s=0)
+
+    drawing.frames(4, every=0.125, taking=QUICK)
+    drawing.frames(8, every=0.125, taking=QUICK, standing=slow)
+    drawing.frames(5, every=0.125, taking=QUICK)
+
+    assert [times.is_late_work for times in told] == [True, False]
 
 
 def test_each_second_is_measured_afresh(drawing: Drawing) -> None:
@@ -140,10 +176,20 @@ def drawn(ledfx: MagicMock, virtual: Virtual) -> dict[str, object]:
 def test_a_virtual_says_when_its_frames_go_nowhere(ledfx: MagicMock) -> None:
     bird = ledfx.virtuals.get_or_raise(VirtualIdStr("dj bird"))
     ledfx.virtuals.set_effect(bird.id, "singleColor", cfg({}))
-    target = bird.refresh_rate
-    assert drawn(ledfx, bird) == {"target_fps": target, "sends_frames": True}
+    assert drawn(ledfx, bird)["target_fps"] == bird.refresh_rate
+    assert drawn(ledfx, bird)["sends_frames"] is True
     bird._paused = True
-    assert drawn(ledfx, bird) == {"target_fps": target, "sends_frames": False}
+    assert drawn(ledfx, bird)["sends_frames"] is False
     bird._paused = False
     ledfx.virtuals.set_config(bird.id, VirtualConfig(name="Bird", preview_only=True))
-    assert drawn(ledfx, bird) == {"target_fps": target, "sends_frames": False}
+    assert drawn(ledfx, bird)["sends_frames"] is False
+
+
+def test_a_virtual_says_how_the_drawing_keeps_up_with_it(ledfx: MagicMock) -> None:
+    bird = ledfx.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    ledfx.virtuals.set_effect(bird.id, "singleColor", cfg({}))
+    late = Standing(is_late_work=True, late_by_s=SLOW)
+    # Only this: the real drawing has to end the effect's steps.
+    ledfx.drawing.standing = MagicMock(return_value=late)
+    assert drawn(ledfx, bird)["standing"] == late
+    ledfx.drawing.standing.assert_called_once_with(bird._frames)

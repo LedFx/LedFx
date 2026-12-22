@@ -6,6 +6,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from ledfx.drawing import Standing
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
 
 _LOGGER = logging.getLogger(__name__)
@@ -28,6 +29,9 @@ class FrameTimes:
     draw_s_min: float
     draw_s_max: float
     longest_gap_s: float  # from the start of a frame to the start of the next
+    late_s_average: float  # from when a frame was due to its start
+    late_s_max: float
+    is_late_work: bool  # the last one was drawn on the lane for late work
 
 
 @dataclass
@@ -39,6 +43,7 @@ class _Period:
     last_frame_began: float
     last_frame_ended: float
     draw_s: list[float] = field(default_factory=list)
+    late_s: list[float] = field(default_factory=list)
     longest_gap_s: float = 0.0
 
 
@@ -88,17 +93,26 @@ class FrameTimer:
         return virtual_id in self._watched
 
     def drew(
-        self, virtual_id: str, began: float, *, target_fps: int, sends_frames: bool
+        self,
+        virtual_id: str,
+        began: float,
+        *,
+        target_fps: int,
+        sends_frames: bool,
+        standing: Standing,
     ) -> None:
         """A frame of the virtual was drawn just now. began is the
-        time.perf_counter() before it. Safe from the thread that draws it."""
+        time.perf_counter() before it, and standing how the drawing keeps up
+        with the virtual. Safe from the thread that draws it."""
         watched = self._watched.get(virtual_id)
         if watched is None:
             return
         ended = time.perf_counter()
         period = watched.period
         if period is None or began - period.last_frame_ended > PAUSE_S:
-            watched.period = _Period(began, began, ended, [ended - began])
+            watched.period = _Period(
+                began, began, ended, [ended - began], [standing.late_by_s]
+            )
             return
         period.longest_gap_s = max(
             period.longest_gap_s, began - period.last_frame_began
@@ -113,11 +127,15 @@ class FrameTimer:
                 draw_s_min=min(period.draw_s),
                 draw_s_max=max(period.draw_s),
                 longest_gap_s=period.longest_gap_s,
+                late_s_average=sum(period.late_s) / len(period.late_s),
+                late_s_max=max(period.late_s),
+                is_late_work=standing.is_late_work,
             )
             call_on_loop(self._loop, self._tell, virtual_id, times)
             period = watched.period = _Period(began, began, ended)
         period.last_frame_began, period.last_frame_ended = began, ended
         period.draw_s.append(ended - began)
+        period.late_s.append(standing.late_by_s)
 
     def _tell(self, virtual_id: str, times: FrameTimes) -> None:
         watched = self._watched.get(virtual_id)

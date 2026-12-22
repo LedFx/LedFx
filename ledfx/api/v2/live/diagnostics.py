@@ -50,6 +50,9 @@ def subscribe_virtual_diagnostics(
             render_ms_min=times.draw_s_min * 1000,
             render_ms_max=times.draw_s_max * 1000,
             longest_gap_ms=times.longest_gap_s * 1000,
+            late_ms_average=times.late_s_average * 1000,
+            late_ms_max=times.late_s_max * 1000,
+            slow_lane=times.is_late_work,
             devices=_devices(ledfx, message.virtual_id),
         )
         connection.send_newest(message.id, diagnostics.as_json())

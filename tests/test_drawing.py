@@ -25,6 +25,7 @@ from ledfx.drawing import (
     ERROR_LOG_INTERVAL_S,
     HANG_AFTER_S,
     LOOK_AGAIN_AFTER_S,
+    ON_TIME,
     QUICK_DRAW_S,
     SWITCH_INTERVAL_S,
     Drawing,
@@ -277,6 +278,53 @@ def test_the_average_makes_a_light_late_work(
     log.wait_for(lambda: clock() > 30)
 
     assert any(is_late(thread) for thread in log.threads) is moves
+
+
+def test_how_late_a_draw_began(clock: FakeClock, faked: Drawing) -> None:
+    """Two are due at the same time, and the first takes 10 ms."""
+    log = Log(clock)
+    both_added = threading.Event()
+    late_by: list[float] = []
+
+    def draw_first() -> None:
+        assert both_added.wait(WAIT_S)
+        clock.move(0.01)
+        late_by.append(faked.standing(first).late_by_s)
+
+    def draw_second() -> None:
+        late_by.append(faked.standing(second).late_by_s)
+        log.note("second")
+
+    first, second = Drawn("first", draw_first), Drawn("second", draw_second)
+    faked.add(first)
+    faked.add(second)
+    both_added.set()
+    log.wait_for(lambda: bool(log.drawn))
+
+    assert late_by == pytest.approx([0, 0.01])
+
+
+def test_whether_a_light_is_late_work(clock: FakeClock, faked: Drawing) -> None:
+    log = Log(clock)
+    said: list[tuple[bool, bool]] = []
+
+    def draw() -> float:
+        on_late_lane = is_late(threading.current_thread().name)
+        said.append((faked.standing(light).is_late_work, on_late_lane))
+        log.note("light")
+        clock.move(QUICK_DRAW_S * 3)
+        return 0.1
+
+    light = Drawn("light", draw)
+    faked.add(light)
+    clock.start()
+    log.wait_for(lambda: clock() > 4)
+
+    assert set(said) == {(False, False), (True, True)}
+
+
+def test_one_that_is_not_drawn_is_neither_late_nor_late_work(faked: Drawing) -> None:
+    assert faked.standing(Drawn("light", lambda: None)) == ON_TIME
 
 
 def test_one_that_is_slow_only_as_late_work_comes_back(

@@ -1050,6 +1050,15 @@
             "title": "Id",
             "type": "integer"
           },
+          "late_ms_average": {
+            "description": "How long after it was due a frame was begun: high when LedFx is busy with other lights",
+            "title": "Late Ms Average",
+            "type": "number"
+          },
+          "late_ms_max": {
+            "title": "Late Ms Max",
+            "type": "number"
+          },
           "longest_gap_ms": {
             "description": "The longest time from the start of a frame to the start of the next",
             "title": "Longest Gap Ms",
@@ -1071,6 +1080,11 @@
           "sends_frames": {
             "description": "False while it is drawn for its preview only: LedFx is paused, or preview_only is on",
             "title": "Sends Frames",
+            "type": "boolean"
+          },
+          "slow_lane": {
+            "description": "True while it takes so long to draw (25 ms or more) that LedFx draws it on a second thread, so that the other lights don't wait for it",
+            "title": "Slow Lane",
             "type": "boolean"
           },
           "target_fps": {
@@ -1095,6 +1109,9 @@
           "render_ms_min",
           "render_ms_max",
           "longest_gap_ms",
+          "late_ms_average",
+          "late_ms_max",
+          "slow_lane",
           "devices"
         ],
         "title": "VirtualDiagnostics",
