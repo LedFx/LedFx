@@ -50,7 +50,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
         SIGN,
         "Sign",
         [["left", 0, 9, False]],
-        effect={"type": "singleColor", "config": {}},
+        effect={"type": "single_color", "config": {}},
     )
     yield core
     stop_virtuals(core)

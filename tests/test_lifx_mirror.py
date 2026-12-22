@@ -169,7 +169,7 @@ def test_mirror_end_to_end(emulated_mirror: EmulatedLifxDevice) -> None:
     for name, color in ((FRONT_NAME, "#ff0000"), (BACK_NAME, "#0000ff")):
         resp = requests.post(
             f"{API}/virtuals/{by_name[name]['id']}/effects",
-            json={"type": "singleColor", "config": {"color": color}},
+            json={"type": "single_color", "config": {"color": color}},
             timeout=10,
         )
         assert resp.status_code == 200, resp.text

@@ -7,6 +7,7 @@ from aiohttp import web
 
 from ledfx.api import RestEndpoint
 from ledfx.configuration.presets import RESET_PRESET_ID, PresetCategory
+from ledfx.old_effect_types import current_effect_type
 from ledfx.preset_manager import ListedPreset
 from ledfx.presets import ledfx_presets
 
@@ -91,6 +92,7 @@ class PresetsEndpoint(RestEndpoint):
         Returns:
             web.Response: The HTTP response containing the presets for the effect.
         """
+        effect_id = current_effect_type(effect_id)
 
         try:
             self._ledfx.effects.get_class(effect_id)
@@ -116,6 +118,7 @@ class PresetsEndpoint(RestEndpoint):
         Returns:
             web.Response: The HTTP response object.
         """
+        effect_id = current_effect_type(effect_id)
         try:
             data = await request.json()
         except JSONDecodeError:
@@ -172,6 +175,7 @@ class PresetsEndpoint(RestEndpoint):
         Returns:
             web.Response: The HTTP response object.
         """
+        effect_id = current_effect_type(effect_id)
         try:
             data = await request.json()
         except JSONDecodeError:

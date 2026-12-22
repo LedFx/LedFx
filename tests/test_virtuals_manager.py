@@ -413,7 +413,7 @@ def _paused_with(ledfx: MagicMock, type_id: str) -> Virtual:
 
 
 def test_a_colour_patch_keeps_a_paused_virtual_paused(ledfx: MagicMock) -> None:
-    virtual = _paused_with(ledfx, "singleColor")
+    virtual = _paused_with(ledfx, "single_color")
     ledfx.virtuals.patch_effect(BIRD, cfg({"color": "#00ff00"}))
     assert virtual.active is False
     assert virtual.entry is not None and virtual.entry.active is False
@@ -429,7 +429,7 @@ def test_a_speed_patch_keeps_a_paused_virtual_paused(ledfx: MagicMock) -> None:
 
 
 def test_a_colour_patch_keeps_an_active_virtual_active(ledfx: MagicMock) -> None:
-    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     ledfx.virtuals.patch_effect(BIRD, cfg({"color": "#00ff00"}))
     virtual = ledfx.virtuals.get_or_raise(BIRD)
     assert virtual.active is True
@@ -447,7 +447,7 @@ def test_a_fallback_effect_leaves_the_stored_active_flag(ledfx: MagicMock) -> No
 
 def test_set_effect_without_config_restores_the_stored_one(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({"speed": 2.0}))
-    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     ledfx.virtuals.set_effect(BIRD, "rainbow", None)
     assert _setting(ledfx, "speed") == 2.0
 
@@ -480,7 +480,7 @@ def test_set_effect_with_fallback_on_a_streamed_virtual_conflicts(
     matrix = VirtualIdStr("matrix")
     assert ledfx.virtuals.get_or_raise(matrix).streaming
     with pytest.raises(Conflict, match="Virtual matrix is being streamed to"):
-        ledfx.virtuals.set_effect(matrix, "singleColor", cfg({}), fallback=5.0)
+        ledfx.virtuals.set_effect(matrix, "single_color", cfg({}), fallback=5.0)
 
 
 def test_set_effect_checks_the_stream_before_it_creates_anything(
@@ -494,7 +494,7 @@ def test_set_effect_checks_the_stream_before_it_creates_anything(
     monkeypatch.setattr(ledfx.effects, "create", create)
     with pytest.raises(Conflict, match="being streamed to"):
         ledfx.virtuals.set_effect(
-            VirtualIdStr("matrix"), "singleColor", None, fallback=5.0
+            VirtualIdStr("matrix"), "single_color", None, fallback=5.0
         )
     create.assert_not_called()
 
@@ -516,7 +516,7 @@ def test_a_stale_stored_config_is_a_conflict_naming_the_field(
 def test_restarts_effect_is_a_colour_change_on_a_blending_effect(
     ledfx: MagicMock,
 ) -> None:
-    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     effect = _effect(ledfx)
     assert restarts_effect(effect, cfg({"color": "#00ff00"}))
     assert not restarts_effect(effect, cfg({"speed": 3.0}))
@@ -535,7 +535,7 @@ def test_patch_effect_updates_the_running_effect(ledfx: MagicMock) -> None:
 
 
 def test_a_colour_change_restarts_the_effect(ledfx: MagicMock) -> None:
-    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     started = _effect(ledfx)
     ledfx.virtuals.patch_effect(BIRD, cfg({"color": "#00ff00"}))
     assert _effect(ledfx) is not started
@@ -565,8 +565,8 @@ def test_patch_effect_refuses_a_patch_checked_against_another_type(
     """A fallback can swap the effect between the caller's check and the
     patch; the patch must then not reach the new effect."""
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({"speed": 2.0}))
-    with pytest.raises(Conflict, match="runs rainbow, not singleColor"):
-        ledfx.virtuals.patch_effect(BIRD, cfg({"speed": 3.0}), type_id="singleColor")
+    with pytest.raises(Conflict, match="runs rainbow, not single_color"):
+        ledfx.virtuals.patch_effect(BIRD, cfg({"speed": 3.0}), type_id="single_color")
     assert _setting(ledfx, "speed") == 2.0
     ledfx.virtuals.patch_effect(BIRD, cfg({"speed": 3.0}), type_id="rainbow")
     assert _setting(ledfx, "speed") == 3.0
@@ -596,11 +596,11 @@ def test_clear_effect_keeps_history(ledfx: MagicMock) -> None:
 
 
 def test_delete_effect_history_stops_a_running_type(ledfx: MagicMock) -> None:
-    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     ledfx.virtuals.delete_effect_history(BIRD, "rainbow")
     assert _running(ledfx) == ""
-    assert [t for t, _ in ledfx.virtuals.effect_history(BIRD)] == ["singleColor"]
+    assert [t for t, _ in ledfx.virtuals.effect_history(BIRD)] == ["single_color"]
 
 
 def test_delete_effect_history_of_an_unknown_type_is_not_found(
@@ -643,11 +643,11 @@ def test_effect_history_keeps_unregistered_types(ledfx: MagicMock) -> None:
 
 
 def test_fire_fallback_is_runtime_only(ledfx: MagicMock) -> None:
-    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     virtual = ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}), fallback=30.0)
     enter_safe_mode(ledfx)
     ledfx.virtuals.fire_fallback(BIRD)
-    assert virtual.active_effect.type == "singleColor"
+    assert virtual.active_effect.type == "single_color"
     assert temporary_effects_of(ledfx).running_on(virtual) is None
 
 
@@ -657,7 +657,7 @@ EFFECT_CHANGES: dict[str, Callable[[VirtualManager], object]] = {
     "randomize": lambda v: v.randomize_effect(BIRD),
     "reset": lambda v: v.reset_effect(BIRD),
     "clear": lambda v: v.clear_effect(BIRD),
-    "delete-history": lambda v: v.delete_effect_history(BIRD, "singleColor"),
+    "delete-history": lambda v: v.delete_effect_history(BIRD, "single_color"),
 }
 
 
@@ -667,14 +667,14 @@ EFFECT_CHANGES: dict[str, Callable[[VirtualManager], object]] = {
 def test_effect_changes_are_refused_in_safe_mode(
     ledfx: MagicMock, call: Callable[[VirtualManager], object]
 ) -> None:
-    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     ledfx.config_store.request_save.reset_mock()
     enter_safe_mode(ledfx)
     before = ledfx.config.model_dump()
     with pytest.raises(SafeMode):
         call(ledfx.virtuals)
     assert ledfx.config.model_dump() == before
-    assert _running(ledfx) == "singleColor"
+    assert _running(ledfx) == "single_color"
     ledfx.config_store.request_save.assert_not_called()
 
 
@@ -682,7 +682,7 @@ def test_refused_effects_are_not_left_in_the_registry(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_segments(
         BIRD, [Segment("strip", 0, 49, False), Segment("matrix", 0, 63, False)]
     )
-    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     before = set(ledfx.effects)
     with pytest.raises(Conflict):  # streamed to
         ledfx.virtuals.set_effect(
@@ -849,7 +849,7 @@ def test_set_effect_all_blocks_streamed_virtuals_with_a_fallback(
     )
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     result = ledfx.virtuals.set_effect_all(
-        "singleColor", cfg({}), ["matrix"], fallback=5.0
+        "single_color", cfg({}), ["matrix"], fallback=5.0
     )
     assert result.blocked == 1
 
@@ -1019,7 +1019,7 @@ def test_copy_effect(ledfx: MagicMock) -> None:
 def test_copy_effect_reaches_each_target(ledfx: MagicMock) -> None:
     """The result is a new effect object with the source's settings."""
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({"speed": 3.0}))
-    ledfx.virtuals.set_effect(MIRROR, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(MIRROR, "single_color", cfg({}))
     stale = _effect(ledfx, "mirror")
     empty = VirtualIdStr("empty")
     not_set = ledfx.virtuals.copy_effect(BIRD, [MIRROR, empty, empty])
@@ -1157,7 +1157,7 @@ BULK_CHANGES: dict[str, Callable[[VirtualManager], object]] = {
 def test_bulk_changes_are_refused_in_safe_mode(
     ledfx: MagicMock, call: Callable[[VirtualManager], object]
 ) -> None:
-    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     ledfx.config_store.request_save.reset_mock()
     enter_safe_mode(ledfx)
     before = ledfx.config.model_dump()
@@ -1257,7 +1257,7 @@ def test_a_failed_activation_restores_the_stored_entry_when_its_runtime_undo_fai
     stored_before = entry.model_dump()
 
     def store_then_fail(effect: Effect) -> None:
-        entry.last_effect = "singleColor"
+        entry.last_effect = "single_color"
         entry.effects.pop("rainbow")
         raise TypeError("bug while storing")
 

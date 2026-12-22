@@ -30,7 +30,7 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
                     "name": "Gone",
                     "virtuals": {
                         "matrix": {"type": "nosuchtype", "config": {"speed": 1}},
-                        "dj bird": {"type": "singleColor", "config": RED},
+                        "dj bird": {"type": "single_color", "config": RED},
                     },
                 }
             ),
@@ -83,7 +83,7 @@ def test_starting_the_scene_starts_its_other_effects(
 ) -> None:
     assert core.scenes.activate("gone")
 
-    assert running_type(core, "dj bird") == "singleColor"
+    assert running_type(core, "dj bird") == "single_color"
     assert running_type(core, "matrix") is None
     assert "Unknown effect type: nosuchtype" in caplog.text
 
@@ -104,7 +104,7 @@ async def test_a_playlist_plays_the_scene_and_goes_on(core: MagicMock) -> None:
 
     assert await playlists.start("evening")
     await asyncio.sleep(0)
-    assert running_type(core, "dj bird") == "singleColor"
+    assert running_type(core, "dj bird") == "single_color"
 
     assert await playlists.next()
     await asyncio.sleep(0)

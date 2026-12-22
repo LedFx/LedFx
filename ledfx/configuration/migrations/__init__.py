@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ledfx.configuration.migrations.dmx_mapping_ids import give_dmx_mappings_ids
+from ledfx.configuration.migrations.effect_type_names import rename_effect_types
 from ledfx.configuration.migrations.govee_segments import fit_govee_segments
 from ledfx.configuration.migrations.legacy import legacy_to_v1
 from ledfx.configuration.migrations.new_ids import give_new_ids
@@ -61,6 +62,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     Step(9, give_dmx_mappings_ids),
     Step(10, name_effects_by_type),
     ReportingStep(11, give_new_ids),
+    ReportingStep(12, rename_effect_types),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 

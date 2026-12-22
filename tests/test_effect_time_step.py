@@ -14,7 +14,7 @@ from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.magnitude import MagnitudeAudioEffect
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.scan import ScanAudioEffect
-from ledfx.effects.singleColor import SingleColorEffect
+from ledfx.effects.single_color import SingleColorEffect
 from ledfx.utils import AVAILABLE_FPS
 from tests.test_utilities.fake_ledfx import fake_ledfx
 

@@ -16,7 +16,7 @@ from ledfx.effects.audio import (
     create_pitch,
 )
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
-from ledfx.effects.pitchSpectrum import PitchSpectrumAudioEffect
+from ledfx.effects.pitch_spectrum import PitchSpectrumAudioEffect
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 HOP = MIC_RATE // 60

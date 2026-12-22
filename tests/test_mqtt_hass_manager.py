@@ -55,7 +55,7 @@ def test_a_colour_sets_the_effect_and_the_state(
     send(integration, "dj bird", {"state": "on", "color": [255, 0, 0]})
 
     bird = ledfx.virtuals.get_or_raise(BIRD)
-    assert running(ledfx, "dj bird") == "singleColor"
+    assert running(ledfx, "dj bird") == "single_color"
     assert bird.active_effect.config.color == "#ff0000"
     assert bird.active is True
     assert bird.entry is not None
@@ -151,7 +151,7 @@ def test_a_colour_without_a_state_keeps_the_virtual_on(
     send(integration, "dj bird", {"color": [0, 255, 0]})
 
     bird = ledfx.virtuals.get_or_raise(BIRD)
-    assert running(ledfx, "dj bird") == "singleColor"
+    assert running(ledfx, "dj bird") == "single_color"
     assert bird.active is True
     assert bird.entry is not None and bird.entry.active is True
 
@@ -239,7 +239,7 @@ def test_a_refused_colour_does_not_skip_the_state(
     if restore:
         ledfx.virtuals.clear_effect(BIRD, store=False)
     # The real manager refuses this colour without replacing the old effect.
-    monkeypatch.delitem(ledfx.effects.classes(), "singleColor")
+    monkeypatch.delitem(ledfx.effects.classes(), "single_color")
     ledfx.config_store.request_save.reset_mock()
     payload: dict[str, object] = {"color": [255, 0, 0]}
     if state is not None:
@@ -248,7 +248,7 @@ def test_a_refused_colour_does_not_skip_the_state(
     with caplog.at_level(logging.WARNING):
         send(integration, "dj bird", payload)
 
-    assert "Unknown effect type: singleColor" in caplog.text
+    assert "Unknown effect type: single_color" in caplog.text
     assert [r.levelno for r in caplog.records] == [logging.WARNING]
     assert bird.active is expected
     assert bird.entry.active is expected
@@ -270,7 +270,7 @@ def test_an_effect_activation_refusal_does_not_skip_off(
 ) -> None:
     send(integration, "dj bird", {"state": "on", "effect": "rainbow"})
     monkeypatch.setattr(
-        ledfx.effects.get_class("singleColor"),
+        ledfx.effects.get_class("single_color"),
         "activate",
         MagicMock(side_effect=RuntimeError("effect activation refused")),
     )
@@ -308,7 +308,7 @@ def test_an_error_after_starting_a_colour_does_not_skip_the_state(
         send(integration, "dj bird", {"state": state, "color": [255, 0, 0]})
 
     expected = state == "on"
-    assert running(ledfx, "dj bird") == "singleColor"
+    assert running(ledfx, "dj bird") == "single_color"
     assert bird.active is expected
     assert bird.entry.active is expected
     # The failed effect update is not rolled back or persisted by the state change.
@@ -370,7 +370,7 @@ def test_home_assistant_offers_user_presets_by_name(
     assert announced["effect_list"][-1] == "Mine"
 
 
-@pytest.mark.parametrize("name", ["fade", "cascade", "reset", "back"])
+@pytest.mark.parametrize("name", ["fade", "singleColor", "cascade", "reset", "back"])
 def test_a_user_preset_named_like_another_choice_can_be_chosen(
     ledfx: MagicMock, integration: MQTT_HASS, name: str
 ) -> None:
@@ -487,7 +487,7 @@ def test_safe_mode_changes_nothing_and_logs_at_debug(
                 MagicMock(), mqtt_message(f"ha/number/{target}/set", value.encode())
             )
 
-    assert running(ledfx, "dj bird") == "singleColor"
+    assert running(ledfx, "dj bird") == "single_color"
     assert bird.active_effect.config.color == "#ff0000"
     assert bird.active is True
     assert bird.entry == stored
@@ -667,7 +667,7 @@ def test_a_bad_effect_config_is_one_warning_and_changes_nothing(
             {"state": "on", "effect": "rainbow", "effect_config": 5},
         )
 
-    assert running(ledfx, "dj bird") == "singleColor"
+    assert running(ledfx, "dj bird") == "single_color"
     assert len(ledfx.effects.values()) == before
     assert [r.levelno for r in caplog.records] == [logging.WARNING]
 

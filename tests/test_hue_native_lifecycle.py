@@ -1229,7 +1229,7 @@ def hue_with_owner_virtual(
         "owner",
         "Owner",
         [["hue", 0, 1, False]],
-        effect={"type": "singleColor", "config": {}},
+        effect={"type": "single_color", "config": {}},
     )
     return device, core
 

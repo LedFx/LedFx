@@ -5,7 +5,7 @@
       "/api/virtuals/dj%20bird/presets",
       {
         "category": "ledfx_presets",
-        "effect_id": "singleColor",
+        "effect_id": "single_color",
         "preset_id": "reset"
       }
     ],

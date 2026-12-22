@@ -57,7 +57,7 @@
       "POST",
       "/api/virtuals/dj%20bird/effects",
       {
-        "type": "singleColor",
+        "type": "single_color",
         "config": 5
       }
     ],
@@ -69,7 +69,7 @@
       "POST",
       "/api/virtuals/dj%20bird/effects",
       {
-        "type": "singleColor",
+        "type": "single_color",
         "config": {
           "speed": "x"
         }
@@ -107,11 +107,11 @@
       "POST",
       "/api/virtuals/dj%20bird/effects",
       {
-        "type": "singleColor"
+        "type": "single_color"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}, \"name\": \"Single Color\", \"type\": \"singleColor\"}}"
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}, \"name\": \"Single Color\", \"type\": \"single_color\"}}"
   },
   {
     "request": [
@@ -120,7 +120,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}, \"name\": \"Single Color\", \"type\": \"singleColor\"}}"
+    "body": "{\"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}, \"name\": \"Single Color\", \"type\": \"single_color\"}}"
   },
   {
     "request": [
@@ -133,7 +133,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 3.0, \"color\": \"#ff0000\"}, \"name\": \"Single Color\", \"type\": \"singleColor\"}}"
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 3.0, \"color\": \"#ff0000\"}, \"name\": \"Single Color\", \"type\": \"single_color\"}}"
   },
   {
     "request": [
@@ -146,7 +146,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 3.0, \"color\": \"#00ff00\"}, \"name\": \"Single Color\", \"type\": \"singleColor\"}}"
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 3.0, \"color\": \"#00ff00\"}, \"name\": \"Single Color\", \"type\": \"single_color\"}}"
   },
   {
     "request": [
@@ -194,7 +194,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 8.444218515250482, \"flip\": false, \"mirror\": true, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 0.25891675029296335, \"diag\": false, \"advanced\": false, \"modulate\": false, \"modulation_effect\": \"breath\", \"modulation_speed\": 0.3644688809480384, \"speed\": 8.927440532224756, \"color\": \"#00ff00\"}, \"name\": \"Single Color\", \"type\": \"singleColor\"}}"
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 8.444218515250482, \"flip\": false, \"mirror\": true, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 0.25891675029296335, \"diag\": false, \"advanced\": false, \"modulate\": false, \"modulation_effect\": \"breath\", \"modulation_speed\": 0.3644688809480384, \"speed\": 8.927440532224756, \"color\": \"#00ff00\"}, \"name\": \"Single Color\", \"type\": \"single_color\"}}"
   },
   {
     "request": [
@@ -227,11 +227,11 @@
       "POST",
       "/api/virtuals/dj%20bird/effects",
       {
-        "type": "singleColor"
+        "type": "single_color"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 8.444218515250482, \"flip\": false, \"mirror\": true, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 0.25891675029296335, \"diag\": false, \"advanced\": false, \"modulate\": false, \"modulation_effect\": \"breath\", \"modulation_speed\": 0.3644688809480384, \"speed\": 8.927440532224756, \"color\": \"#00ff00\"}, \"name\": \"Single Color\", \"type\": \"singleColor\"}}"
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 8.444218515250482, \"flip\": false, \"mirror\": true, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 0.25891675029296335, \"diag\": false, \"advanced\": false, \"modulate\": false, \"modulation_effect\": \"breath\", \"modulation_speed\": 0.3644688809480384, \"speed\": 8.927440532224756, \"color\": \"#00ff00\"}, \"name\": \"Single Color\", \"type\": \"single_color\"}}"
   },
   {
     "request": [
@@ -240,14 +240,14 @@
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"dj bird\": {\"config\": {\"name\": \"dj bird\", \"mapping\": \"span\", \"complex_segments\": false, \"grouping\": 1, \"icon_name\": \"mdi:led-strip-variant\", \"max_brightness\": 1.0, \"center_offset\": 0, \"preview_only\": false, \"transition_time\": 0.4, \"transition_mode\": \"Add\", \"frequency_min\": 20, \"frequency_max\": 15000, \"rows\": 1, \"rotate\": 0}, \"id\": \"dj bird\", \"is_device\": false, \"part_of\": null, \"auto_generated\": false, \"segments\": [[\"strip\", 0, 49, false], [\"matrix\", 0, 63, false]], \"pixel_count\": 114, \"active\": true, \"streaming\": false, \"last_effect\": \"singleColor\", \"dmx_mapped\": false, \"dmx_paused\": false, \"effect\": {\"config\": {\"blur\": 8.444218515250482, \"flip\": false, \"mirror\": true, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 0.25891675029296335, \"diag\": false, \"advanced\": false, \"modulate\": false, \"modulation_effect\": \"breath\", \"modulation_speed\": 0.3644688809480384, \"speed\": 8.927440532224756, \"color\": \"#00ff00\"}, \"name\": \"Single Color\", \"type\": \"singleColor\"}}}"
+    "body": "{\"status\": \"success\", \"dj bird\": {\"config\": {\"name\": \"dj bird\", \"mapping\": \"span\", \"complex_segments\": false, \"grouping\": 1, \"icon_name\": \"mdi:led-strip-variant\", \"max_brightness\": 1.0, \"center_offset\": 0, \"preview_only\": false, \"transition_time\": 0.4, \"transition_mode\": \"Add\", \"frequency_min\": 20, \"frequency_max\": 15000, \"rows\": 1, \"rotate\": 0}, \"id\": \"dj bird\", \"is_device\": false, \"part_of\": null, \"auto_generated\": false, \"segments\": [[\"strip\", 0, 49, false], [\"matrix\", 0, 63, false]], \"pixel_count\": 114, \"active\": true, \"streaming\": false, \"last_effect\": \"single_color\", \"dmx_mapped\": false, \"dmx_paused\": false, \"effect\": {\"config\": {\"blur\": 8.444218515250482, \"flip\": false, \"mirror\": true, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 0.25891675029296335, \"diag\": false, \"advanced\": false, \"modulate\": false, \"modulation_effect\": \"breath\", \"modulation_speed\": 0.3644688809480384, \"speed\": 8.927440532224756, \"color\": \"#00ff00\"}, \"name\": \"Single Color\", \"type\": \"single_color\"}}}"
   },
   {
     "request": [
       "POST",
       "/api/virtuals/matrix/effects",
       {
-        "type": "singleColor",
+        "type": "single_color",
         "fallback": true
       }
     ],
@@ -259,23 +259,23 @@
       "POST",
       "/api/virtuals/mirror/effects",
       {
-        "type": "singleColor",
+        "type": "single_color",
         "fallback": true
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}, \"name\": \"Single Color\", \"type\": \"singleColor\"}}"
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}, \"name\": \"Single Color\", \"type\": \"single_color\"}}"
   },
   {
     "request": [
       "POST",
       "/api/virtuals/empty/effects",
       {
-        "type": "singleColor"
+        "type": "single_color"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Unable to set effect <ledfx.effects.singleColor.SingleColorEffect object at 0x0> on empty: Virtual empty: Cannot activate, no configured device segments\"}}"
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Unable to set effect <ledfx.effects.single_color.SingleColorEffect object at 0x0> on empty: Virtual empty: Cannot activate, no configured device segments\"}}"
   },
   {
     "request": [
@@ -293,7 +293,7 @@
       "POST",
       "/api/virtuals/nope/effects",
       {
-        "type": "singleColor"
+        "type": "single_color"
       }
     ],
     "status": 200,

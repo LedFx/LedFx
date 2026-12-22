@@ -30,6 +30,7 @@ from ledfx.events import (
     VisualisationUpdateEvent,
 )
 from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON
+from ledfx.old_effect_types import filter_with_current_type
 
 _LOGGER = logging.getLogger(__name__)
 MAX_PENDING_MESSAGES = 256
@@ -1034,7 +1035,9 @@ class WebsocketConnection:
             disposer = self._ledfx.events.add_listener(
                 notify_websocket,
                 event_type,
-                dict(event_filter) if event_filter is not None else None,
+                filter_with_current_type(event_filter)
+                if event_filter is not None
+                else None,
             )
         except (TypeError, ValueError) as error:
             self.send_error(subscription_id, str(error))

@@ -114,7 +114,7 @@ def test_an_effect_the_silence_scene_put_aside_keeps_the_volume_beat(
         "virtuals": {
             "old": put_aside("real_strobe", strobe_width=48),
             "chosen": put_aside("real_strobe", bass_strobe_trigger="kick"),
-            "other": put_aside("singleColor"),
+            "other": put_aside("single_color"),
         },
     }
     recovery.write_text(json.dumps(snapshot))
@@ -126,7 +126,7 @@ def test_an_effect_the_silence_scene_put_aside_keeps_the_volume_beat(
             "real_strobe", strobe_width=48, bass_strobe_trigger="volume beat"
         ),
         "chosen": put_aside("real_strobe", bass_strobe_trigger="kick"),
-        "other": put_aside("singleColor"),
+        "other": put_aside("single_color"),
     }
 
 

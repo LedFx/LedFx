@@ -19,7 +19,7 @@ def strip(monkeypatch: pytest.MonkeyPatch) -> Iterator[Virtual]:
     core = running_core(monkeypatch)
     ledfx: MagicMock = next(core)
     strip_id = VirtualIdStr("dj bird")
-    ledfx.virtuals.set_effect(strip_id, "singleColor", cfg({}), fallback=None)
+    ledfx.virtuals.set_effect(strip_id, "single_color", cfg({}), fallback=None)
     yield ledfx.virtuals.get_or_raise(strip_id)
     next(core, None)
 

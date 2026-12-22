@@ -151,7 +151,7 @@
   {
     "request": [
       "PUT",
-      "/api/effects/singleColor/presets",
+      "/api/effects/single_color/presets",
       {
         "category": "user_presets",
         "preset_id": "slow",
@@ -159,7 +159,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Preset slow does not exist for effect singleColor in category user_presets\"}}"
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Preset slow does not exist for effect single_color in category user_presets\"}}"
   },
   {
     "request": [

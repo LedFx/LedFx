@@ -3,6 +3,7 @@ import logging
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
+from ledfx.old_effect_types import current_effect_type
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -22,6 +23,7 @@ class PresetDeleteEndpoint(RestEndpoint):
         Returns:
             web.Response: The HTTP response object.
         """
+        effect_id = current_effect_type(effect_id)
         # Validate effect exists
         try:
             self._ledfx.effects.get_class(effect_id)

@@ -141,7 +141,7 @@ async def test_v1_apply_global_reports_a_refusing_effect_as_skipped(
 async def test_v1_put_colour_with_a_fallback_arms_the_fallback(
     ledfx: MagicMock,
 ) -> None:
-    ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     virtual = ledfx.virtuals.get_or_raise(BIRD)
     app = build_app(ledfx, (VirtualEffectsEndpoint,))
     async with TestClient(TestServer(app)) as client:
@@ -158,7 +158,7 @@ async def test_v1_put_colour_with_a_fallback_arms_the_fallback(
     temporary = temporary_effects_of(ledfx).running_on(virtual)
     assert temporary is not None
     assert temporary.previous is not None
-    assert temporary.previous.type == "singleColor"
+    assert temporary.previous.type == "single_color"
 
 
 async def test_v1_refused_activations_leave_the_registry_alone(

@@ -66,15 +66,15 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
         "span",
         "Span",
         [["strip", 0, 9, False], ["matrix", 0, 63, False]],
-        effect={"type": "singleColor", "config": {}},
+        effect={"type": "single_color", "config": {}},
     )
     core.config.scenes["show"] = Scene.model_validate(
         {
             "name": "Show",
             "virtuals": {
-                "dj bird": {"type": "singleColor", "config": {}},
-                "span": {"type": "singleColor", "config": {}},
-                "matrix": {"type": "singleColor", "config": {}},
+                "dj bird": {"type": "single_color", "config": {}},
+                "span": {"type": "single_color", "config": {}},
+                "matrix": {"type": "single_color", "config": {}},
             },
         }
     )
@@ -549,7 +549,7 @@ def test_an_own_virtual_on_a_device_that_goes_before_it(ledfx: MagicMock) -> Non
         [Segment("strip", 0, 9, False), Segment("matrix", 0, 9, False)],
     )
     ledfx.virtuals.set_segments(VirtualIdStr("matrix"), [Segment("strip", 0, 9, False)])
-    ledfx.virtuals.set_effect(VirtualIdStr("strip"), "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(VirtualIdStr("strip"), "single_color", cfg({}))
     ledfx.virtuals.remove(VirtualIdStr("strip"))
     assert device_ids(ledfx) == []
     assert entry_ids(ledfx) == ["empty"]

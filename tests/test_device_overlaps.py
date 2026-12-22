@@ -278,7 +278,7 @@ def test_the_end_of_a_temporary_effect_takes_no_pixels_back(
     if not ran_before:
         ledfx.virtuals.set_active(VirtualIdStr("left"), False)
     ledfx.virtuals.set_effect(
-        VirtualIdStr("left"), "singleColor", cfg({}), fallback=30.0
+        VirtualIdStr("left"), "single_color", cfg({}), fallback=30.0
     )
     start(ledfx, "kitchen-1")
     pauses = pauses_from_now(ledfx)
@@ -297,7 +297,7 @@ def test_the_end_of_a_temporary_effect_runs_a_virtual_whose_pixels_are_free(
 ) -> None:
     start(ledfx, "left")
     ledfx.virtuals.set_effect(
-        VirtualIdStr("left"), "singleColor", cfg({}), fallback=30.0
+        VirtualIdStr("left"), "single_color", cfg({}), fallback=30.0
     )
     start(ledfx, "kitchen-1")
     ledfx.virtuals.set_active(VirtualIdStr("kitchen-1"), False)
@@ -314,7 +314,7 @@ def test_a_device_turns_off_when_a_paused_virtual_refuses_its_effect_back(
     start(ledfx, "left")
     ledfx.virtuals.set_active(VirtualIdStr("left"), False)
     ledfx.virtuals.set_effect(
-        VirtualIdStr("left"), "singleColor", cfg({}), fallback=30.0
+        VirtualIdStr("left"), "single_color", cfg({}), fallback=30.0
     )
     assert kitchen(ledfx).is_active()
 
@@ -334,7 +334,7 @@ def test_a_device_turns_off_when_the_silence_scene_gives_a_refused_effect_back(
     """left was paused and ran in the silence scene only."""
     start(ledfx, "left")
     before = ledfx.virtuals.lasting_effect(VirtualIdStr("left"))
-    ledfx.virtuals.set_effect(VirtualIdStr("left"), "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(VirtualIdStr("left"), "single_color", cfg({}))
     assert kitchen(ledfx).is_active()
 
     def refuse(effect: RainbowEffect, virtual: Virtual) -> None:
@@ -357,7 +357,7 @@ def test_a_device_stays_on_while_a_temporary_effect_gives_it_back(
         start(ledfx, "left")
     start(ledfx, "kitchen-1")
     ledfx.virtuals.set_effect(
-        VirtualIdStr("left"), "singleColor", cfg({}), fallback=30.0
+        VirtualIdStr("left"), "single_color", cfg({}), fallback=30.0
     )
     turned_off = MagicMock()
     monkeypatch.setattr(kitchen(ledfx)._supervisor, "unwant", turned_off)
@@ -374,7 +374,7 @@ def test_the_end_of_a_temporary_effect_stores_no_pause(ledfx: MagicMock) -> None
     start(ledfx, "left")
     start(ledfx, "kitchen-1")
     ledfx.virtuals.set_effect(
-        VirtualIdStr("left"), "singleColor", cfg({}), fallback=30.0
+        VirtualIdStr("left"), "single_color", cfg({}), fallback=30.0
     )
 
     ledfx.virtuals.fire_fallback(VirtualIdStr("left"))
@@ -387,7 +387,7 @@ def test_the_end_of_a_temporary_effect_stores_no_pause(ledfx: MagicMock) -> None
 def test_a_new_colour_for_a_paused_virtual_takes_no_pixels(ledfx: MagicMock) -> None:
     """Bug fix: a colour restarts the effect, which ran left for a moment and
     paused "kitchen-1" for good."""
-    ledfx.virtuals.set_effect(VirtualIdStr("left"), "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(VirtualIdStr("left"), "single_color", cfg({}))
     start(ledfx, "kitchen-1")
     pauses = pauses_from_now(ledfx)
 

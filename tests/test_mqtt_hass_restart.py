@@ -157,7 +157,7 @@ def light_states(client: MagicMock) -> list[dict[str, object]]:
 async def test_a_light_comes_back_with_its_colour() -> None:
     core, integration, client = connected("homeassistant")
     first = VirtualIdStr("first")
-    core.virtuals.set_effect(first, "singleColor", cfg({"color": "#0000ff"}))
+    core.virtuals.set_effect(first, "single_color", cfg({"color": "#0000ff"}))
     core.virtuals.set_active(first, False)
     await asyncio.sleep(0)  # the states these send, before the answer's
     client.reset_mock()
@@ -170,7 +170,7 @@ async def test_a_light_has_a_colour_only_while_single_color_runs() -> None:
     core, _integration, client = connected("homeassistant")
     first = VirtualIdStr("first")
     client.reset_mock()
-    core.virtuals.set_effect(first, "singleColor", cfg({"color": "#0000ff"}))
+    core.virtuals.set_effect(first, "single_color", cfg({"color": "#0000ff"}))
     await asyncio.sleep(0)
     in_blue = light_states(client)[-1]
     core.virtuals.set_effect(first, "rainbow", cfg({}))
@@ -184,7 +184,7 @@ async def test_a_light_has_a_colour_only_while_single_color_runs() -> None:
 async def test_a_cleared_effect_takes_the_colour_along() -> None:
     core, _integration, client = connected("homeassistant")
     first = VirtualIdStr("first")
-    core.virtuals.set_effect(first, "singleColor", cfg({"color": "#0000ff"}))
+    core.virtuals.set_effect(first, "single_color", cfg({"color": "#0000ff"}))
     await asyncio.sleep(0)
     client.reset_mock()
     core.virtuals.clear_effect(first)

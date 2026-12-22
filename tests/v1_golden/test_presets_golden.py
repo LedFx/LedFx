@@ -36,7 +36,7 @@ ENDPOINTS: tuple[type[RestEndpoint], ...] = (
 
 BIRD_PRESETS = "/api/virtuals/dj%20bird/presets"
 RAINBOW = "/api/effects/rainbow/presets"
-SINGLE_COLOR = "/api/effects/singleColor/presets"
+SINGLE_COLOR = "/api/effects/single_color/presets"
 
 
 def start_rainbow() -> Step:
@@ -157,7 +157,7 @@ async def test_v1_presets_are_unchanged(name: str, ledfx: MagicMock) -> None:
         "slow": Preset(name="Slow", config={"speed": 0.5}),
         "fast": Preset(name="Fast", config={"speed": 4.0}),
     }
-    ledfx.config.user_presets["singleColor"] = {
+    ledfx.config.user_presets["single_color"] = {
         "red": Preset(name="Red", config={"color": "#ff0000"}),
     }
     if name == "safe_mode":

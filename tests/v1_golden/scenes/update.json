@@ -9,7 +9,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain Two\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}}}}"
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain Two\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"single_color\", \"config\": {\"color\": \"#ff0000\"}}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}}}}"
   },
   {
     "request": [
@@ -18,7 +18,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain Two\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}, \"active\": false}}}"
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"plain\", \"config\": {\"name\": \"Plain Two\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"single_color\", \"config\": {\"color\": \"#ff0000\"}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}, \"matrix\": {\"type\": \"rainbow\", \"config\": {}}}, \"active\": false}}}"
   },
   {
     "request": [

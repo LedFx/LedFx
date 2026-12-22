@@ -228,7 +228,7 @@ def test_is_active_with_action_stop_not_matching():
 
 
 def test_is_active_with_action_forceblack_matching():
-    """Test that action=forceblack matches when virtual has singleColor #000000."""
+    """Test that action=forceblack matches when virtual has single_color #000000."""
     scene_id = "black-scene"
     scenes = {
         scene_id: {
@@ -239,7 +239,7 @@ def test_is_active_with_action_forceblack_matching():
         }
     }
     virtuals = {
-        "v1": _DummyVirtual("v1", _DummyEffect("singleColor", {"color": "#000000"})),
+        "v1": _DummyVirtual("v1", _DummyEffect("single_color", {"color": "#000000"})),
     }
 
     manager = _build_scenes_manager(scenes, virtuals)
@@ -259,7 +259,7 @@ def test_is_active_with_action_forceblack_wrong_color():
         }
     }
     virtuals = {
-        "v1": _DummyVirtual("v1", _DummyEffect("singleColor", {"color": "#ff0000"})),
+        "v1": _DummyVirtual("v1", _DummyEffect("single_color", {"color": "#ff0000"})),
     }
 
     manager = _build_scenes_manager(scenes, virtuals)
@@ -452,7 +452,7 @@ def test_is_active_with_mixed_actions():
         "v3": _DummyVirtual(
             "v3", _DummyEffect("scroll", {"speed": 99})
         ),  # Ignored, can be anything
-        "v4": _DummyVirtual("v4", _DummyEffect("singleColor", {"color": "#000000"})),
+        "v4": _DummyVirtual("v4", _DummyEffect("single_color", {"color": "#000000"})),
     }
 
     manager = _build_scenes_manager(scenes, virtuals)

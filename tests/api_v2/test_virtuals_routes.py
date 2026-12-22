@@ -792,7 +792,7 @@ async def test_a_duplicate_has_what_the_original_has_and_is_off(
 ) -> None:
     core = core_of(v2_client)
     await v2_client.patch(BIRD, json={"config": {"rows": 5, "max_brightness": 0.5}})
-    for effect in ("singleColor", "rainbow"):
+    for effect in ("single_color", "rainbow"):
         await v2_client.put(f"{BIRD}/effect", json={"type": effect})
     await v2_client.patch(f"{BIRD}/effect", json={"config": {"speed": 3.0}})
     before = await _all_shown(v2_client)
@@ -816,7 +816,7 @@ async def test_a_duplicate_has_what_the_original_has_and_is_off(
         await (await v2_client.get(f"{path}/effects")).json() for path in (BIRD, bird_2)
     ]
     assert remembered[0] == remembered[1]
-    assert {effect["type"] for effect in remembered[1]} == {"singleColor", "rainbow"}
+    assert {effect["type"] for effect in remembered[1]} == {"single_color", "rainbow"}
     # Nothing else changed, and no LED: the devices draw the same virtuals.
     assert await _all_shown(v2_client) == {**before, copy["id"]: copy}
     assert {d.id: list(d.segments) for d in core.devices.values()} == lit
@@ -884,7 +884,7 @@ async def test_a_duplicate_has_the_effect_that_a_temporary_one_replaced(
     v2_client: Client,
 ) -> None:
     await v2_client.put(f"{BIRD}/effect", json={"type": "rainbow"})
-    flash = {"type": "singleColor", "fallback_s": 60}
+    flash = {"type": "single_color", "fallback_s": 60}
     await v2_client.put(f"{BIRD}/effect", json=flash)
     effect = (await _duplicate(v2_client, BIRD, "Bird 2"))["effect"]
     assert isinstance(effect, dict) and effect["type"] == "rainbow"

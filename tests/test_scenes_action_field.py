@@ -214,7 +214,7 @@ def test_action_forceblack_sets_black_single_color():
     assert result is True
     assert len(ledfx.effects._created_effects) == 1
     effect = ledfx.effects._created_effects[0]
-    assert effect.type == "singleColor"
+    assert effect.type == "single_color"
     assert effect.config == {"color": "#000000"}
     assert virtuals["v1"].active_effect == effect
 
@@ -412,7 +412,7 @@ def test_mixed_actions_in_scene():
     # v2 should be cleared
     assert virtuals["v2"]._cleared is True
     # v3 should have black single color
-    assert virtuals["v3"].active_effect.type == "singleColor"
+    assert virtuals["v3"].active_effect.type == "single_color"
     assert virtuals["v3"].active_effect.config["color"] == "#000000"
     # v4 should have bars effect
     assert virtuals["v4"].active_effect.type == "bars"
@@ -521,7 +521,7 @@ def test_scene_activation_skips_missing_virtuals():
     # v1 should have bars effect
     assert virtuals["v1"].active_effect.type == "bars"
     # v2 should have black single color
-    assert virtuals["v2"].active_effect.type == "singleColor"
+    assert virtuals["v2"].active_effect.type == "single_color"
     # No errors should occur from missing virtual
 
 

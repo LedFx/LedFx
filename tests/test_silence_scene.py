@@ -248,7 +248,7 @@ def core_with_real_virtuals(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> Iterator[MagicMock]:
     """running_core()'s virtuals, with a silence scene "quiet" that puts
-    singleColor on "matrix"."""
+    single_color on "matrix"."""
     for ledfx in running_core(monkeypatch):
         ledfx.config_dir = str(tmp_path)
         ledfx.audio_service = _AudioService()
@@ -258,7 +258,7 @@ def core_with_real_virtuals(
         ledfx.config.scenes["quiet"] = Scene.model_validate(
             {
                 "name": "Quiet",
-                "virtuals": {"matrix": {"type": "singleColor", "config": {}}},
+                "virtuals": {"matrix": {"type": "single_color", "config": {}}},
             }
         )
         ledfx.config.scenes["party"] = Scene(name="Party")
@@ -296,7 +296,7 @@ async def test_deleting_the_paused_playlists_only_scene_keeps_the_recovery(
     await asyncio.sleep(0)
     await _elapse_timeout(controller)
     assert controller.state == "silence_active"
-    assert matrix.active_effect.type == "singleColor"
+    assert matrix.active_effect.type == "single_color"
 
     await ledfx.scenes.destroy(only_scene)
     await asyncio.sleep(0)  # the controller hears of it
@@ -393,7 +393,7 @@ async def test_a_light_the_new_item_leaves_alone_comes_back_after_a_skip(
     dance["virtuals"] |= dance_entry
     ledfx.config.scenes["dance"] = Scene.model_validate(dance)
     quiet = ledfx.config.scenes["quiet"].model_dump()
-    quiet["virtuals"]["dj bird"] = {"type": "singleColor", "config": {}}
+    quiet["virtuals"]["dj bird"] = {"type": "single_color", "config": {}}
     ledfx.config.scenes["quiet"] = Scene.model_validate(quiet)
     matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
     strip = ledfx.virtuals.get_or_raise(VirtualIdStr("dj bird"))
@@ -404,7 +404,7 @@ async def test_a_light_the_new_item_leaves_alone_comes_back_after_a_skip(
     controller.report_volume(ledfx.config.audio.min_volume)
     await _settle()
     await _elapse_timeout(controller)
-    assert strip.active_effect.type == "singleColor"
+    assert strip.active_effect.type == "single_color"
 
     await ledfx.playlists.next()
     await _settle()
@@ -427,7 +427,7 @@ async def test_a_skip_to_a_scene_that_is_gone_brings_back_the_lights(
     controller.report_volume(ledfx.config.audio.min_volume)
     await _settle()
     await _elapse_timeout(controller)
-    assert matrix.active_effect.type == "singleColor"
+    assert matrix.active_effect.type == "single_color"
     del ledfx.config.scenes["dance"]
 
     await ledfx.playlists.next()
@@ -451,7 +451,7 @@ async def test_the_new_item_keeps_the_pixels_it_shares_after_a_skip(
     ledfx = core_with_real_virtuals
     await _plays_party_then_dance(ledfx)
     for scene_id, virtual_id, effect_type in (
-        ("quiet", before, "singleColor"),
+        ("quiet", before, "single_color"),
         ("dance", in_dance, "gradient"),
     ):
         ledfx.config.scenes[scene_id] = Scene.model_validate(
@@ -633,7 +633,7 @@ async def test_sound_during_the_write_calls_the_silence_scene_off(
     controller.report_volume(ledfx.config.audio.min_volume)
     await _settle()
     await _elapse_timeout(controller)
-    assert matrix.active_effect.type == "singleColor"
+    assert matrix.active_effect.type == "single_color"
     controller.stop_monitoring()
     await ledfx.playlists.stop()
 
@@ -700,7 +700,7 @@ async def test_a_skip_during_the_write_is_what_comes_back(
 
     busy_disk.go_on()
     await _finish_operation(controller)
-    assert matrix.active_effect.type == "singleColor"
+    assert matrix.active_effect.type == "single_color"
     controller.report_volume(ledfx.config.audio.min_volume + 0.01)
     await _settle()
     await _finish_operation(controller)
@@ -933,7 +933,7 @@ async def test_what_the_user_does_during_the_delete_stays(
     busy_disk.write_goes_on.set()
     controller = await _silence_is_due(ledfx)
     await _finish_operation(controller)
-    assert matrix.active_effect.type == "singleColor"
+    assert matrix.active_effect.type == "single_color"
 
     controller.report_volume(ledfx.config.audio.min_volume + 0.01)
     await _settle()
@@ -1380,7 +1380,7 @@ async def test_a_paused_virtual_takes_no_pixels_when_the_sound_is_back(
     back by running, which paused dj bird."""
     ledfx = core_with_real_virtuals
     ledfx.virtuals.set_effect(VirtualIdStr("mirror"), "rainbow", cfg({}))
-    ledfx.virtuals.set_effect(VirtualIdStr("dj bird"), "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(VirtualIdStr("dj bird"), "single_color", cfg({}))
     assert _running(ledfx) == {"dj bird"}
 
     await _silence_and_sound(ledfx)
@@ -1397,7 +1397,7 @@ async def test_a_temporary_effect_is_over_when_the_sound_is_back(
     """Bug fix: it came back as an effect that stays, and the virtual it had
     paused stayed off."""
     ledfx = core_with_real_virtuals
-    ledfx.virtuals.set_effect(VirtualIdStr("dj bird"), "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(VirtualIdStr("dj bird"), "single_color", cfg({}))
     ledfx.virtuals.set_effect(VirtualIdStr("mirror"), "rainbow", cfg({}), fallback=60.0)
     assert _running(ledfx) == {"mirror"}
 

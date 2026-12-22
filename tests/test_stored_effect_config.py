@@ -67,7 +67,7 @@ def test_a_change_of_another_setting_keeps_it(
 
 
 def test_a_change_that_restarts_the_effect_keeps_it(ledfx: MagicMock) -> None:
-    virtual = ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({}))
+    virtual = ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     before = _effect_on(virtual)
     before._stored_config = before.config.with_values(background_color=STORED)
     ledfx.virtuals.patch_effect(BIRD, cfg({"color": "#ff0000"}))

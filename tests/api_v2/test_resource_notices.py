@@ -145,14 +145,14 @@ async def test_only_a_light_that_keeps_the_value_of_a_deleted_color_is_said(
     """GET /virtuals/{virtual_id}/effects shows it."""
     room = load_room(ledfx)
     hall = add_virtual(ledfx, "hall", "Hall", [["desk", 0, 4, False]])
-    ledfx.virtuals.set_effect(hall.id, "singleColor", cfg({"color": "#ff7f50"}))
+    ledfx.virtuals.set_effect(hall.id, "single_color", cfg({"color": "#ff7f50"}))
     coral = ledfx.palette.colors.create("Coral", "#ff7f50").id
-    ledfx.virtuals.set_effect(room.id, "singleColor", cfg({"color": coral}))
+    ledfx.virtuals.set_effect(room.id, "single_color", cfg({"color": coral}))
     ledfx.virtuals.set_effect(room.id, "rainbow", cfg({}))
     await asyncio.sleep(0.01)  # the listeners
     notices = listen(ledfx, Resource.VIRTUAL)
     ledfx.palette.colors.delete(coral)
     await asyncio.sleep(0.01)
     history = dict(ledfx.virtuals.effect_history(room.id))
-    assert history["singleColor"].as_dict()["color"] == "#ff7f50"
+    assert history["single_color"].as_dict()["color"] == "#ff7f50"
     assert notices == [(room.id, "changed")]

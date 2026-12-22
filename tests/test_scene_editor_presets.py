@@ -45,7 +45,7 @@ async def _library(client: Client) -> dict[str, dict[str, dict[str, object]]]:
 async def test_a_scene_with_a_built_in_preset_shows_that_preset(
     client: Client, ledfx: MagicMock
 ) -> None:
-    ledfx.virtuals.set_effect(BIRD, "singleColor", None)
+    ledfx.virtuals.set_effect(BIRD, "single_color", None)
     created = await client.post("/api/scenes", json={"name": "Edited"})
     scene_id = (await created.json())["scene"]["id"]
     library = await _library(client)

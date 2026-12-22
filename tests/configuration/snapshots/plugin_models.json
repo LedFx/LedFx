@@ -5703,7 +5703,7 @@
   },
   "type": "object"
  },
- "ledfx.effects.multiBar:multiBar": {
+ "ledfx.effects.multi_bar:multi_bar": {
   "additionalProperties": true,
   "properties": {
    "blur": {
@@ -6395,7 +6395,7 @@
   },
   "type": "object"
  },
- "ledfx.effects.pitchSpectrum:pitchSpectrum": {
+ "ledfx.effects.pitch_spectrum:pitch_spectrum": {
   "additionalProperties": true,
   "properties": {
    "flip": {
@@ -8864,7 +8864,7 @@
   },
   "type": "object"
  },
- "ledfx.effects.singleColor:singleColor": {
+ "ledfx.effects.single_color:single_color": {
   "additionalProperties": true,
   "properties": {
    "blur": {

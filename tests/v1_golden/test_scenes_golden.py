@@ -51,7 +51,7 @@ SCENE_CONFIGS: dict[str, dict[str, object]] = {
     "plain": {
         "name": "Plain",
         "virtuals": {
-            "dj bird": {"type": "singleColor", "config": RED},
+            "dj bird": {"type": "single_color", "config": RED},
             "matrix": {"type": "rainbow", "config": {}},
         },
     },
@@ -60,22 +60,22 @@ SCENE_CONFIGS: dict[str, dict[str, object]] = {
     "refused": {
         "name": "Refused",
         "virtuals": {
-            "empty": {"type": "singleColor", "config": RED},
-            "dj bird": {"type": "singleColor", "config": RED},
+            "empty": {"type": "single_color", "config": RED},
+            "dj bird": {"type": "single_color", "config": RED},
             "matrix": {"type": "rainbow", "config": {}},
         },
     },
     "ghost": {
         "name": "Ghost",
         "virtuals": {
-            "ghost": {"type": "singleColor", "config": RED},
-            "dj bird": {"type": "singleColor", "config": RED},
+            "ghost": {"type": "single_color", "config": RED},
+            "dj bird": {"type": "single_color", "config": RED},
         },
     },
     "presets": {
         "name": "Presets",
         "virtuals": {
-            "dj bird": {"type": "singleColor", "preset": "black"},
+            "dj bird": {"type": "single_color", "preset": "black"},
             "matrix": {"type": "rainbow", "preset": "no-such-preset"},
         },
     },
@@ -99,7 +99,7 @@ BAD_ENTRIES: dict[str, object] = {
     "virtuals": {
         "mirror": {"type": "nosuchtype", "config": {}},
         "matrix": {"type": "rainbow", "config": {"speed": "x"}},
-        "dj bird": {"type": "singleColor", "config": RED},
+        "dj bird": {"type": "single_color", "config": RED},
     },
 }
 
@@ -121,7 +121,7 @@ MATCHED_SCENES: dict[str, dict[str, object]] = {
             "dj bird": {"type": "rainbow", "config": {"speed": 0.25}},
             "matrix": {"type": "rainbow", "config": {"speed": 0.5, "blur": 3.0}},
             "mirror": {"type": "rainbow", "config": {"speed": 0.5}},
-            "empty": {"type": "singleColor", "config": {"color": "#000000"}},
+            "empty": {"type": "single_color", "config": {"color": "#000000"}},
         },
     },
     "filled": {
@@ -229,7 +229,7 @@ SCENARIOS: dict[str, list[Step]] = {
             {
                 "name": "Fresh",
                 "virtuals": {
-                    "dj bird": {"type": "singleColor", "config": RED},
+                    "dj bird": {"type": "single_color", "config": RED},
                     "matrix": {"action": "stop"},
                     # A preset without a type is dropped; a non-object entry
                     # is skipped.

@@ -125,7 +125,7 @@ CONFIG: dict[str, object] = {
             "is_device": DESK,
             "config": {"name": "Desk"},
             "segments": [[DESK, 0, 4, False], [DESK, 5, 9, False]],
-            "effect": {"type": "singleColor", "config": {}},
+            "effect": {"type": "single_color", "config": {}},
         },
         {
             "id": STRIP_LIGHT,

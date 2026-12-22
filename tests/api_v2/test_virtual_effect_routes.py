@@ -79,7 +79,7 @@ async def test_put_starts_an_effect(v2_client: Client) -> None:
 
 async def test_put_without_config_restores_the_stored_one(v2_client: Client) -> None:
     await _put(v2_client, {"type": "rainbow", "config": {"speed": 2.0}})
-    await _put(v2_client, {"type": "singleColor"})
+    await _put(v2_client, {"type": "single_color"})
     body = await _put(v2_client, {"type": "rainbow"})
     assert body["config"]["speed"] == 2.0
 
@@ -107,7 +107,7 @@ async def test_put_refusals_are_conflicts(v2_client: Client) -> None:
     )
     await _put(v2_client, {"type": "rainbow"})
     resp = await v2_client.put(
-        f"{V}/{IDS.matrix}/effect", json={"type": "singleColor", "fallback_s": 5}
+        f"{V}/{IDS.matrix}/effect", json={"type": "single_color", "fallback_s": 5}
     )
     body = await expect_problem(resp, 409, "conflict")
     assert body["detail"] == '"matrix" is being streamed to'
@@ -140,7 +140,7 @@ async def test_a_streamed_to_refusal_creates_no_effect(
     create = MagicMock(wraps=core.effects.create)
     monkeypatch.setattr(core.effects, "create", create)
     resp = await v2_client.put(
-        f"{V}/{IDS.matrix}/effect", json={"type": "singleColor", "fallback_s": 5}
+        f"{V}/{IDS.matrix}/effect", json={"type": "single_color", "fallback_s": 5}
     )
     await expect_problem(resp, 409, "conflict")
     create.assert_not_called()
@@ -159,7 +159,7 @@ async def test_patch_changes_the_running_effect(v2_client: Client) -> None:
     ("config", "field"),
     [
         ({"speed": None}, "speed"),
-        ({"color": "#ff0000"}, "color"),  # a singleColor setting, not rainbow's
+        ({"color": "#ff0000"}, "color"),  # a single_color setting, not rainbow's
     ],
 )
 async def test_patch_checks_against_the_running_type(
@@ -224,7 +224,7 @@ async def test_patch_on_an_effect_swapped_after_the_check_is_a_conflict(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A fallback timer can swap the effect between the check and the change:
-    the patch, checked against rainbow, must not reach singleColor."""
+    the patch, checked against rainbow, must not reach single_color."""
     await _put(v2_client, {"type": "rainbow"})
     core = core_of(v2_client)
     check = virtual_effect.checked_change
@@ -234,13 +234,13 @@ async def test_patch_on_an_effect_swapped_after_the_check_is_a_conflict(
         stored: PluginConfig,
         sent: Mapping[str, object],
     ) -> dict[str, object]:
-        core.virtuals.set_effect(VirtualIdStr(IDS.bird), "singleColor", None)
+        core.virtuals.set_effect(VirtualIdStr(IDS.bird), "single_color", None)
         return check(variant, stored, sent)
 
     monkeypatch.setattr(virtual_effect, "checked_change", swap_then_check)
     resp = await v2_client.patch(EFFECT, json={"config": {"speed": 3.0}})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == '"dj bird" runs singleColor, not rainbow'
+    assert body["detail"] == '"dj bird" runs single_color, not rainbow'
 
 
 def test_a_stored_setting_of_the_wrong_type_is_a_409() -> None:
@@ -267,10 +267,10 @@ async def test_patch_for_another_type_changes_nothing(v2_client: Client) -> None
     saved = core.config.model_dump()
     core.config_store.request_save.reset_mock()
     resp = await v2_client.patch(
-        EFFECT, json={"type": "singleColor", "config": {"color": "#ff0000"}}
+        EFFECT, json={"type": "single_color", "config": {"color": "#ff0000"}}
     )
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == '"dj bird" runs rainbow, not singleColor'
+    assert body["detail"] == '"dj bird" runs rainbow, not single_color'
     assert core.config.model_dump() == saved
     core.config_store.request_save.assert_not_called()
 
@@ -291,13 +291,13 @@ async def test_patch_for_a_type_means_the_temporary_effect_while_it_runs(
     """The temporary effect is the one a PATCH changes, not the one its end
     brings back."""
     await _put(v2_client, {"type": "rainbow"})
-    await _put(v2_client, {"type": "singleColor", "fallback_s": 60})
+    await _put(v2_client, {"type": "single_color", "fallback_s": 60})
     lasting = await v2_client.patch(
         EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
     )
     await expect_problem(lasting, 409, "conflict")
     temporary = await v2_client.patch(
-        EFFECT, json={"type": "singleColor", "config": {"color": "blue"}}
+        EFFECT, json={"type": "single_color", "config": {"color": "blue"}}
     )
     assert temporary.status == 200, await temporary.text()
     assert (await temporary.json())["config"]["color"] == "#0000ff"
@@ -318,7 +318,7 @@ async def test_patch_for_a_type_means_the_effect_under_a_pad(
     )
     assert resp.status == 200, await resp.text()
     other = await v2_client.patch(
-        EFFECT, json={"type": "singleColor", "config": {"color": "blue"}}
+        EFFECT, json={"type": "single_color", "config": {"color": "blue"}}
     )
     await expect_problem(other, 409, "conflict")
 
@@ -359,8 +359,8 @@ async def test_patch_without_an_effect_is_a_conflict(v2_client: Client) -> None:
 
 async def test_put_changes_the_type(v2_client: Client) -> None:
     await _put(v2_client, {"type": "rainbow"})
-    body = await _put(v2_client, {"type": "singleColor", "config": {"color": "blue"}})
-    assert body["type"] == "singleColor"
+    body = await _put(v2_client, {"type": "single_color", "config": {"color": "blue"}})
+    assert body["type"] == "single_color"
     assert body["config"]["color"] == "#0000ff"
 
 
@@ -402,7 +402,7 @@ async def test_randomize_and_reset(v2_client: Client) -> None:
 async def test_a_restart_keeps_a_paused_virtual_paused(
     v2_client: Client, method: str, path: str, body: dict[str, object] | None
 ) -> None:
-    await _put(v2_client, {"type": "singleColor"})
+    await _put(v2_client, {"type": "single_color"})
     assert (await v2_client.patch(BIRD, json={"active": False})).status == 200
     resp = await v2_client.request(method, path, json=body)
     assert resp.status == 200, await resp.text()
@@ -420,12 +420,12 @@ async def test_clear_keeps_the_history(v2_client: Client) -> None:
 
 
 async def test_delete_from_the_history(v2_client: Client) -> None:
-    await _put(v2_client, {"type": "singleColor"})
+    await _put(v2_client, {"type": "single_color"})
     await _put(v2_client, {"type": "rainbow"})
     assert (await v2_client.delete(f"{BIRD}/effects/rainbow")).status == 204
     assert await (await v2_client.get(EFFECT)).json() is None
     history = await (await v2_client.get(f"{BIRD}/effects")).json()
-    assert [h["type"] for h in history] == ["singleColor"]
+    assert [h["type"] for h in history] == ["single_color"]
     resp = await v2_client.delete(f"{BIRD}/effects/rainbow")
     body = await expect_problem(resp, 404, "not-found")
     assert body["detail"] == "Effect 'rainbow' not found"
@@ -443,7 +443,7 @@ async def test_fallback_runs_the_virtual_again_that_the_effect_paused(
 ) -> None:
     await _put(v2_client, {"type": "rainbow"})
     resp = await v2_client.put(
-        f"{V}/{IDS.mirror}/effect", json={"type": "singleColor", "fallback_s": 60}
+        f"{V}/{IDS.mirror}/effect", json={"type": "single_color", "fallback_s": 60}
     )
     assert resp.status == 200, await resp.text()
     assert (await (await v2_client.get(BIRD)).json())["active"] is False
@@ -460,7 +460,7 @@ async def test_safe_mode_refuses_changes_but_serves_reads(v2_client: Client) -> 
     enter_safe_mode(core)
     before = core.config.model_dump()
     for method, path, body in (
-        ("PUT", EFFECT, {"type": "singleColor"}),
+        ("PUT", EFFECT, {"type": "single_color"}),
         ("PATCH", EFFECT, {"config": {"speed": 3.0}}),
         ("DELETE", EFFECT, None),
         ("POST", f"{EFFECT}/randomize", None),

@@ -52,7 +52,7 @@ CONFIG: dict[str, object] = {
             "is_device": DESK,
             "config": {"name": "Desk"},
             "segments": [[DESK, 0, 4, False]],
-            "effect": {"type": "singleColor", "config": {}},
+            "effect": {"type": "single_color", "config": {}},
         },
     ],
 }
@@ -210,7 +210,7 @@ async def test_a_light_that_starts_under_it_shows_after_it(
 ) -> None:
     core_of(v2_client).virtuals.set_runtime_active(DESK_LIGHT, False)
     await put(v2_client, DESK, RED_PART)
-    core_of(v2_client).virtuals.set_effect(DESK_LIGHT, "singleColor", cfg({}))
+    core_of(v2_client).virtuals.set_effect(DESK_LIGHT, "single_color", cfg({}))
     draw(v2_client, WHITE)
     assert colours(sent[-1]) == [BLACK, RED, RED, BLACK, BLACK]
 

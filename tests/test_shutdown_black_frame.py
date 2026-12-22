@@ -84,7 +84,7 @@ async def test_shutdown_sends_black_before_deactivating_devices(
         "strip",
         [["strip", 0, 9, False]],
         is_device="strip",
-        effect={"type": "singleColor", "config": {"color": "#ff0000"}},
+        effect={"type": "single_color", "config": {"color": "#ff0000"}},
     )
     assert virtual.active and device.is_active()
     virtual.flush(np.full((virtual.pixel_count, 3), 255.0))
@@ -122,7 +122,7 @@ def red_strip(core: MagicMock) -> Virtual:
         "strip",
         [["strip", 0, 9, False]],
         is_device="strip",
-        effect={"type": "singleColor", "config": {"color": "#ff0000"}},
+        effect={"type": "single_color", "config": {"color": "#ff0000"}},
     )
 
 
@@ -222,7 +222,7 @@ async def test_a_light_that_hangs_and_cannot_send_leaves_the_others_black(
         "other",
         [["other", 0, 9, False]],
         is_device="other",
-        effect={"type": "singleColor", "config": {"color": "#ff0000"}},
+        effect={"type": "single_color", "config": {"color": "#ff0000"}},
     )
     monkeypatch.setattr(device, "flush", MagicMock(side_effect=OSError("gone")))
 
@@ -257,7 +257,7 @@ async def test_lights_that_hang_are_waited_for_at_the_same_time(
             f"part-{n}",
             f"part-{n}",
             [["strip", n, n, False]],
-            effect={"type": "singleColor", "config": {"color": "#ff0000"}},
+            effect={"type": "single_color", "config": {"color": "#ff0000"}},
         )
         for n in range(8)
     ]
@@ -355,7 +355,7 @@ async def test_shutdown_ends_a_temporary_effect_then_sends_black(
 
     assert temporary_effects_of(core).running_on(virtual) is None
     assert virtual.entry is not None and virtual.entry.effect is not None
-    assert virtual.entry.effect.type == "singleColor"
+    assert virtual.entry.effect.type == "single_color"
     assert frames and not frames[-1].any(), "the last frame sent was not black"
     assert not virtual.active
 

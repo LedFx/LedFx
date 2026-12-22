@@ -181,7 +181,7 @@ def test_an_entry_that_is_used_stays(ledfx: MagicMock) -> None:
     colors = with_colors(ledfx, {"mine": "#010203"})
     settings: dict[str, object] = {"color": MINE}
     ledfx.scenes.using.return_value = {"evening": "Evening"}
-    ledfx.config.user_presets["singleColor"] = {
+    ledfx.config.user_presets["single_color"] = {
         "p": Preset(name="Calm", config=settings)
     }
     with pytest.raises(Conflict) as refused:

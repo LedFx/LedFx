@@ -813,8 +813,8 @@ def test_a_failed_transaction_puts_the_entry_back_in_place(tmp_path: Path) -> No
     fields_set_before = set(entry_a.model_fields_set)
     assert "active" not in fields_set_before
     with pytest.raises(_Refused), store.transaction(virtuals=["a"]):
-        entry_a.last_effect = "singleColor"
-        entry_a.effects["singleColor"] = EffectEntry(type="singleColor")
+        entry_a.last_effect = "single_color"
+        entry_a.effects["single_color"] = EffectEntry(type="single_color")
         entry_a.effects["rainbow"].config["speed"] = 9
         entry_a.effect = None
         entry_a.active = False
@@ -852,7 +852,7 @@ def test_changes_from_other_writers_survive_a_failed_transaction(
         lamp.config = {"name": "Lamp", "pixel_count": 82}
 
     with pytest.raises(_Refused), store.transaction(virtuals=["a"]):
-        entry_a.last_effect = "singleColor"
+        entry_a.last_effect = "single_color"
         thread = threading.Thread(target=other_writer)
         thread.start()
         thread.join()

@@ -10,6 +10,7 @@ from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, Invalid, ensure_writable
+from ledfx.old_effect_types import current_effect_type
 from ledfx.virtuals import EffectRejected, Virtual, restarts_effect
 
 _LOGGER = logging.getLogger(__name__)
@@ -115,7 +116,7 @@ class EffectsEndpoint(RestEndpoint):
 
         effect_config = data.get("config")
         # Without a type, the config updates the active effect.
-        effect_type = data.get("type", virtual.active_effect.type)
+        effect_type = current_effect_type(data.get("type", virtual.active_effect.type))
         if not self._known_effect(effect_type):
             return await self.invalid_request(f"Unknown effect type: {effect_type}")
         if effect_config is None:
@@ -217,7 +218,7 @@ class EffectsEndpoint(RestEndpoint):
             data = await request.json()
         except JSONDecodeError:
             return await self.json_decode_error()
-        effect_type = data.get("type")
+        effect_type = current_effect_type(data.get("type"))
         if effect_type is None:
             return await self.invalid_request(
                 "Required attribute 'type' was not provided"

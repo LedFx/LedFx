@@ -23,6 +23,7 @@ from ledfx.errors import Conflict, NotFound, NotReady, ensure_writable
 # from ledfx.events import Event
 from ledfx.integrations import Integration, StoredData, check_host_name
 from ledfx.loop_thread import start_on_loop
+from ledfx.old_effect_types import filter_with_current_type
 from ledfx.trouble import TroubleCode
 from ledfx.utilities.security_utils import host_for_people
 
@@ -99,7 +100,7 @@ def with_effect_type(event_filter: dict[str, object]) -> dict[str, object]:
     clients send the name. A filter without the name of an effect comes back as
     it is."""
     if "effect_type" in event_filter:
-        return event_filter
+        return filter_with_current_type(event_filter)
     for effect_type, effect in Effect.registry().items():
         if effect.NAME == event_filter.get("effect_name"):
             return _with_setting_replaced(

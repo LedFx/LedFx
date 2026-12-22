@@ -25,7 +25,7 @@ from tests.test_utilities.virtuals_core import (
     stop_virtuals,
 )
 
-SOLID: Mapping[str, object] = {"type": "singleColor", "config": {}}
+SOLID: Mapping[str, object] = {"type": "single_color", "config": {}}
 
 
 @pytest.fixture
