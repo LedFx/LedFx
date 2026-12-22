@@ -1,4 +1,4 @@
-import time
+import timeit
 
 import numpy as np
 from numpy.typing import NDArray
@@ -29,6 +29,10 @@ plt.plot(_triangle)
 """
 
 
+# How long a phase takes to go around once at a pace of 1, in seconds.
+LOOP_SECONDS = 65.536
+
+
 @Effect.no_registration
 class HSVEffect(GradientEffect):
     class Config(GradientEffect.Config):
@@ -38,14 +42,13 @@ class HSVEffect(GradientEffect):
 
     config = TypedConfig(Config)
 
-    _start_time = time.time_ns()
-    # 65.536 s expressed in ns
-    _conversion_factor = 65.536 * 1e9
-    _hsv_roll_counter = 0
-
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
-        self._dt = 0
+        # Where each phase of the effect is (see sawtooth), 0 to 1, by its name.
+        self._phases: dict[str, float] = {}
+        # When the last frame was drawn (self.now), and how long ago that is.
+        self._drawn_at = self.now
+        self.since_last_frame: float = 0.0
         self.hsv_array = None
         # Pre-allocated working buffers for performance
         self._h_indices: NDArray[np.intp] = np.empty(0, dtype=int)
@@ -54,6 +57,8 @@ class HSVEffect(GradientEffect):
         self._inverse_saturation: NDArray[np.float64] = np.empty(0)
 
     def on_activate(self, pixel_count):
+        self._phases = {}
+        self._drawn_at = timeit.default_timer()
         self.hsv_array = np.zeros((pixel_count, 3))
         # Pre-allocate working buffers to avoid repeated allocations
         self._h_indices = np.zeros(pixel_count, dtype=int)
@@ -67,8 +72,8 @@ class HSVEffect(GradientEffect):
         self._gradient_curve = None
 
     def render(self):
-        # update the timestep, converting ns to s
-        self._dt = time.time_ns() - self._start_time
+        self.since_last_frame = self.now - self._drawn_at
+        self._drawn_at = self.now
         self.render_hsv()
 
         # No copy needed - hsv_array is fully overwritten each frame by child classes
@@ -121,16 +126,28 @@ class HSVEffect(GradientEffect):
         Be sure to update self.hsv_array
         """
 
-    def time(self, modifier=1.0, timestep=None):
+    def sawtooth(self, name: str, pace: float, seconds: float | None = None) -> float:
         """
-        sawtooth 0->1, looping every 65.536/modifier seconds
-        lower modifier, slower looping
-        you can consider modifier = 1 / sawtooth period
+        sawtooth 0->1, looping every 65.536/pace seconds. Call it once a frame
+        for each name.
+
+        When the pace changes, with a setting or with the music, the phase goes
+        on at the new pace from where it is.
+
+        seconds is how far to move the phase in this frame, for an effect that
+        keeps a time of its own; the phase then starts at 0. Without it the
+        phase moves with the clock, and starts where a phase of this pace is on
+        the clock that all effects share: lights with the same settings move
+        together, whenever each was started.
         """
-        period = self._conversion_factor / modifier
-        if timestep is None:
-            timestep = self._dt
-        return (timestep % period) / period
+        if name in self._phases:
+            moved = self.since_last_frame if seconds is None else seconds
+            position = self._phases[name] + moved * pace / LOOP_SECONDS
+        else:
+            started = self.now if seconds is None else seconds
+            position = started * pace / LOOP_SECONDS
+        self._phases[name] = position % 1.0
+        return self._phases[name]
 
     def triangle(self, x=1.0):
         """

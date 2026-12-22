@@ -71,10 +71,6 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
         self.s = np.ones(pixel_count)
         self.v = np.empty(pixel_count)
 
-        self.timestep = 0
-        self.last_time = time.time_ns()
-        self.dt = 0
-
         self.strobe_overlay = np.zeros(self.pixel_count)
         self.onsets_queue = queue.Queue()
 
@@ -121,18 +117,14 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
             self.last_strobe_time = currentTime
 
     def render_hsv(self):
-        now_ns = time.time_ns()
-        self.dt = now_ns - self.last_time
-        self.last_time = now_ns
-
-        self.timestep += self.dt * self._direction
-        self.timestep += (
-            self._lows_power * self.config.reactivity * self.config.speed * 500000000.0
-        ) * self._direction
+        # The bass pushes the effect's own time ahead.
+        seconds = self.since_last_frame + (
+            self._lows_power * self.config.reactivity * self.config.speed * 0.5
+        )
 
         # t1 is used to animate the lava in time. If the direction is reversed
-        # we'll go backwards (because the timestep counting down instead of up).
-        t1 = self.time(self.config.speed * 20, timestep=self.timestep)
+        # we'll go backwards.
+        t1 = self.sawtooth("t1", self.config.speed * 20, seconds * self._direction)
         bass_factor = self._lows_power * self.config.reactivity * 0.5
 
         # Initialization: Hue is a ramp of the gradient from beginning to end,

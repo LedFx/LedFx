@@ -1,5 +1,3 @@
-import time
-
 import numpy as np
 from pydantic import Field
 
@@ -33,10 +31,6 @@ class Crawler(AudioReactiveEffect, HSVEffect):
         self.i = np.arange(pixel_count, dtype=np.float64)
         self.i1 = np.linspace(0, 1, pixel_count)
 
-        self.timestep: float = 0
-        self.last_time = time.time_ns()
-        self.dt = 0
-
     def config_updated(self, config):
         self._lows_power = 0
         self._lows_filter = self.create_filter(alpha_decay=0.1, alpha_rise=0.1)
@@ -45,24 +39,17 @@ class Crawler(AudioReactiveEffect, HSVEffect):
         self._lows_power = self._lows_filter.update(data.lows_power(filtered=False))
 
     def render_hsv(self):
-        self.dt = time.time_ns() - self.last_time
-        self.timestep += self.dt
-        self.timestep += (
-            self._lows_power * self.config.reactivity * self.config.speed * 1000000000.0
+        # The bass pushes the effect's own time ahead.
+        seconds = self.since_last_frame + (
+            self._lows_power * self.config.reactivity * self.config.speed
         )
-        self.last_time = time.time_ns()
 
-        t1 = self.time(
-            self.config.speed * self.config.sway,
-            timestep=self.timestep,
-        )
-        t2 = self.time(
-            self.config.speed * self.config.chop,
-            timestep=self.timestep,
-        )
-        t3 = self.time(
+        t1 = self.sawtooth("t1", self.config.speed * self.config.sway, seconds)
+        t2 = self.sawtooth("t2", self.config.speed * self.config.chop, seconds)
+        t3 = self.sawtooth(
+            "t3",
             self.config.speed * self.config.chop
-            + self._lows_power * self.config.reactivity
+            + self._lows_power * self.config.reactivity,
         )
 
         h = np.copy(self.i)

@@ -5762,20 +5762,6 @@
       "severity": "error"
     },
     {
-      "column": 20,
-      "path": "ledfx/effects/hsv_effect.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`time` is missing an annotation for parameter `modifier`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/effects/hsv_effect.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`time` is missing an annotation for parameter `timestep`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/hsv_effect.py",
       "name": "implicit-any-parameter",
@@ -6641,13 +6627,6 @@
       "path": "ledfx/effects/melt_and_sparkle.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `MeltSparkle.render_hsv` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 9,
-      "path": "ledfx/effects/melt_and_sparkle.py",
-      "name": "bad-assignment",
-      "concise_description": "`float` is not assignable to attribute `timestep` with type `int`",
       "severity": "error"
     },
     {

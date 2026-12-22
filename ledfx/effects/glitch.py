@@ -1,5 +1,3 @@
-import time
-
 import numpy as np
 from pydantic import Field
 
@@ -33,10 +31,6 @@ class Glitch(AudioReactiveEffect, HSVEffect):
         np.subtract(self.i, pixel_count / 2, out=self.i)
         np.divide(self.i, pixel_count, out=self.i)
 
-        self.timestep: float = 0
-        self.last_time = time.time_ns()
-        self.dt = 0
-
     def config_updated(self, config):
         self._lows_power = 0
 
@@ -44,19 +38,17 @@ class Glitch(AudioReactiveEffect, HSVEffect):
         self._lows_power = data.lows_power()
 
     def render_hsv(self):
-        self.dt = time.time_ns() - self.last_time
-        self.timestep += self.dt
-        self.timestep += (
-            self._lows_power * self.config.reactivity / self.config.speed * 1e9
+        # The bass pushes the effect's own time ahead.
+        seconds = self.since_last_frame + (
+            self._lows_power * self.config.reactivity / self.config.speed
         )
-        self.last_time = time.time_ns()
 
-        t1 = self.time(self.config.speed * 0.5, timestep=self.timestep) * np.pi * 2
-        t2 = self.time(self.config.speed * 0.5, timestep=self.timestep)
-        t3 = self.time(self.config.speed * 2.5, timestep=self.timestep)
-        t4 = self.time(self.config.speed * 1.0, timestep=self.timestep) * np.pi * 2
-        t5 = self.time(self.config.speed * 0.25, timestep=self.timestep)
-        t6 = self.time(self.config.speed * 10, timestep=self.timestep)
+        t2 = self.sawtooth("t2", self.config.speed * 0.5, seconds)
+        t1 = t2 * np.pi * 2
+        t3 = self.sawtooth("t3", self.config.speed * 2.5, seconds)
+        t4 = self.sawtooth("t4", self.config.speed * 1.0, seconds) * np.pi * 2
+        t5 = self.sawtooth("t5", self.config.speed * 0.25, seconds)
+        t6 = self.sawtooth("t6", self.config.speed * 10, seconds)
 
         h = np.copy(self.i)
         s1 = np.copy(self.i2)

@@ -35,9 +35,11 @@ class Lavalamp(AudioReactiveEffect, HSVEffect):
 
     def render_hsv(self):
         # "Global expression"
-        t1 = self.time(self.config.speed * np.maximum(1, 1 + self._lows_power * 0.004))
-        t2 = self.time(
-            self.config.speed * 2 * np.maximum(1, 1 + self._lows_power * 0.007)
+        t1 = self.sawtooth(
+            "t1", self.config.speed * np.maximum(1, 1 + self._lows_power * 0.004)
+        )
+        t2 = self.sawtooth(
+            "t2", self.config.speed * 2 * np.maximum(1, 1 + self._lows_power * 0.007)
         )
 
         # Vectorised pixel expression

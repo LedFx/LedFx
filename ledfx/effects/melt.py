@@ -1,5 +1,3 @@
-import time
-
 import numpy as np
 from pydantic import Field
 
@@ -27,10 +25,6 @@ class Melt(AudioReactiveEffect, HSVEffect):
         self.hl = pixel_count
         self.c1 = np.linspace(0, 1, pixel_count)
 
-        self.timestep: float = 0
-        self.last_time = time.time_ns()
-        self.dt = 0
-
     def config_updated(self, config):
         self._lows_power = 0
         self._lows_filter = self.create_filter(alpha_decay=0.1, alpha_rise=0.1)
@@ -39,15 +33,13 @@ class Melt(AudioReactiveEffect, HSVEffect):
         self._lows_power = self._lows_filter.update(data.lows_power(filtered=False))
 
     def render_hsv(self):
-        self.dt = time.time_ns() - self.last_time
-        self.timestep += self.dt
-        self.timestep += (
-            self._lows_power * self.config.reactivity / self.config.speed * 1000000000.0
+        # The bass pushes the effect's own time ahead.
+        seconds = self.since_last_frame + (
+            self._lows_power * self.config.reactivity / self.config.speed
         )
-        self.last_time = time.time_ns()
 
-        t1 = self.time(self.config.speed * 5, timestep=self.timestep)
-        t2 = self.time(self.config.speed * 6.5, timestep=self.timestep)
+        t1 = self.sawtooth("t1", self.config.speed * 5, seconds)
+        t2 = self.sawtooth("t2", self.config.speed * 6.5, seconds)
 
         self.c1[:] = np.linspace(0, 1, self.pixel_count)
         # np.subtract(self.c1, self.hl, out=self.c1)
