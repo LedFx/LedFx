@@ -280,6 +280,33 @@ def test_safe_urlopen_within_adds_up_what_is_read(answer: bytes) -> None:
         resp.read()
 
 
+@pytest.mark.usefixtures("public_port")
+def test_safe_urlopen_within_tries_the_next_address_in_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A name can have an address that no longer answers, often an IPv6 one."""
+    silent = ("127.0.0.1", 1)
+    connect = socket.socket.connect
+
+    def connect_or_wait(sock: socket.socket, address: tuple[str, int]) -> None:
+        if address != silent:
+            return connect(sock, address)
+        time.sleep(sock.gettimeout() or 0)
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(security_utils._DeadlineSocket, "connect", connect_or_wait)
+    with slow_server(_answer(b"HTTP/1.1 200 OK\r\n", 2)) as port:
+        addresses = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", address)
+            for address in (silent, ("127.0.0.1", port))
+        ]
+        with (
+            patch.object(security_utils.socket, "getaddrinfo", return_value=addresses),
+            safe_urlopen_within(1, f"http://panel.test:{port}/a.png") as resp,
+        ):
+            assert resp.read() == bytes(2)
+
+
 @pytest.mark.parametrize(
     "first",
     [
