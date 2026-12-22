@@ -11,6 +11,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from ledfx.audio_inputs import input_id
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import (
@@ -343,6 +344,26 @@ def test_an_equal_card_plugged_in_during_the_restart_does_not_become_the_choice(
     later = core.config.audio.model_copy(update={"delay_ms": 5})
     core.audio_service.apply_audio_config(later)
     assert open_devices(portaudio) == [card]
+
+
+def test_a_stand_in_that_opens_after_the_restart_does_not_become_the_choice(
+    portaudio: FakePortAudio,
+) -> None:
+    card = "USB Audio: - (hw:1,0)"
+    portaudio.plugged_in = [card]
+    chosen = AudioConfig(
+        audio_device=0,
+        audio_device_name="ALSA: mic",
+        audio_device_id=input_id("ALSA: mic"),
+    )
+    core = a_core(always_on=False, audio=chosen)
+    assert AudioInputSource.restart_portaudio(core)
+    portaudio.busy[card] = 1
+
+    listen(core)
+
+    assert open_devices(portaudio) == [card]
+    assert core.config.audio.audio_device_id == chosen.audio_device_id
 
 
 def test_an_input_that_went_is_replaced_by_the_default_after_the_restart(
