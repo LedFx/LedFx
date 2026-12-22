@@ -13,7 +13,6 @@ from ledfx.devices.native_packet import NativePacketDevice, PacedOutput
 
 _LOGGER = logging.getLogger(__name__)
 
-RGB_HYPERHDR_PACKET = "RGB (HyperHDR)"
 # The packet encodings the UDP realtime sender supports.
 UDPPacketType = Literal[
     "DRGB",

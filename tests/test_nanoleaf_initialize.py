@@ -43,7 +43,7 @@ async def test_setup_reads_the_token_info_and_led_count(
             patch.object(NetworkedDevice, "async_initialize", AsyncMock()),
             # Applying the fetched config opens the output; not under test.
             patch.object(NanoleafDevice, "update_config") as update_config,
-            patch.object(NanoleafDevice, "setup_subdevice"),
+            patch.object(NanoleafDevice, "activate"),
         ):
             await device.async_initialize()
             await device.async_shutdown()

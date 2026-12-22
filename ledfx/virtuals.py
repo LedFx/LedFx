@@ -53,7 +53,7 @@ from ledfx.configuration.models import (
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.configuration.store import QUARANTINE_FILE_NAME
-from ledfx.devices import Device, SegmentPixels, SubVirtual
+from ledfx.devices import Device, MatrixShape, SegmentPixels, SubVirtual
 from ledfx.drawing import ON_TIME, Drawn
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
@@ -331,7 +331,6 @@ class Virtual:
     black_is_due = False
     _active = False
     _retired = False  # set by retire
-    _output_thread = None
     _active_effect = None
     _transition_effect = None
 
@@ -1465,27 +1464,6 @@ class Virtual:
             FRAME_STOP_SECONDS,
         )
 
-    # @lru_cache(maxsize=32)
-    # def _normalized_linspace(self, size):
-    #     return np.linspace(0, 1, size)
-
-    # def interp_channel(self, channel, x_new, x_old):
-    #     return np.interp(x_new, x_old, channel)
-
-    # # TODO cache this!
-    # # need to be able to access pixels but not through args
-    # # @lru_cache(maxsize=8)
-    # def interpolate(self, pixels, new_length):
-    #     """Resizes the array by linearly interpolating the values"""
-    #     if len(pixels) == new_length:
-    #         return pixels
-
-    #     x_old = self._normalized_linspace(len(pixels))
-    #     x_new = self._normalized_linspace(new_length)
-
-    #     z = np.apply_along_axis(self.interp_channel, 0, pixels, x_new, x_old)
-    #     return z
-
     def flush(self, pixels=None):
         """
         Flushes the provided data to the devices.
@@ -2059,9 +2037,16 @@ class _ShrinkingVirtual:
         the segments. Raises ValueError, unchanged, if they are refused."""
         self.virtual.update_segments(self.kept_segments)
 
-    def put_segments_back(self) -> None:
-        """Undo shrink(): the segments it had before, the same way."""
-        self.virtual.update_segments(self.segments_before)
+    def put_segments_back(self, gone_device_ids: Collection[str]) -> None:
+        """Undo shrink(): the segments it had before, the same way, but none on
+        a device that is gone by now."""
+        self.virtual.update_segments(
+            [
+                segment
+                for segment in self.segments_before
+                if segment[0] not in gone_device_ids
+            ]
+        )
 
 
 @dataclass(frozen=True)
@@ -2663,18 +2648,19 @@ class VirtualManager:
         self,
         device: Device,
         sub_virtuals: Sequence[SubVirtual],
-        wled_matrix_rows: int | None = None,
+        wled_matrix: MatrixShape | None = None,
     ) -> None:
         """Create and store a new device's own virtual, which spans the
         whole device, and a virtual for each of its parts
         (add_sub_virtuals): all of them or, when one fails, none. Like the
-        rest of device creation it runs in safe mode."""
+        rest of device creation it runs in safe mode. wled_matrix is what a
+        WLED said when the add began: it may not have answered again since."""
         assert_loop_thread(self._ledfx.loop)
         config = self._ledfx.config
         entries_before = list(config.virtuals)
         ids_before = set(self._virtuals)
         try:
-            self._add_own_virtual(device, wled_matrix_rows)
+            self._add_own_virtual(device, wled_matrix)
             self.add_sub_virtuals(device.id, sub_virtuals)
         except BaseException:
             config.virtuals = entries_before
@@ -2682,16 +2668,12 @@ class VirtualManager:
                 self.destroy(new_id)
             raise
 
-    def _add_own_virtual(self, device: Device, wled_matrix_rows: int | None) -> None:
+    def _add_own_virtual(self, device: Device, wled_matrix: MatrixShape | None) -> None:
         _LOGGER.info("Creating a virtual for device %s", device.log_name)
-        # A device that detected a matrix while it was set up (LIFX).
-        matrix_height = getattr(device, "matrix_height", 0)
-        if matrix_height > 1:
-            rows = matrix_height
-        elif wled_matrix_rows is not None:
-            rows = wled_matrix_rows
-        else:
-            rows = getattr(device.config, "rows", 1)
+        matrix = device.matrix_shape
+        if matrix is None:
+            matrix = wled_matrix
+        rows = getattr(device.config, "rows", 1) if matrix is None else matrix.rows
         virtual = self.create(
             id=self._new_id(),
             config={
@@ -2983,21 +2965,21 @@ class VirtualManager:
                 virtuals=removal.shrinking_virtual_ids()
             ):
                 self._shrink_virtuals(device_id, removal.virtuals_to_shrink)
-                try:
-                    for virtual in removal.other_virtuals():
+                for virtual in removal.other_virtuals():
+                    self._delete_virtual(virtual)
+                    deleted_virtuals.append(virtual)
+                # device_id is the first of them.
+                for removed_device_id in reversed(removal.device_ids):
+                    for virtual in removal.own_virtuals(removed_device_id):
                         self._delete_virtual(virtual)
                         deleted_virtuals.append(virtual)
-                    # device_id is the first of them.
-                    for removed_device_id in reversed(removal.device_ids):
-                        for virtual in removal.own_virtuals(removed_device_id):
-                            self._delete_virtual(virtual)
-                            deleted_virtuals.append(virtual)
-                        self._delete_device(removed_device_id)
-                except BaseException:
-                    # As their stored entries: a repeated removal then shrinks
-                    # them again, and stores that.
-                    self._put_segments_back(removal.virtuals_to_shrink)
-                    raise
+                    self._delete_device(removed_device_id)
+        except BaseException:
+            # A repeated removal shrinks them again, and stores that. After the
+            # transaction, which puts back entries that name a deleted device.
+            self._put_segments_back(removal.virtuals_to_shrink, removal.device_ids)
+            self.check_and_deactivate_devices()
+            raise
         finally:
             # Also after an error: a virtual deleted before it is gone from
             # the registry, and the listeners must still hear of it.
@@ -3293,12 +3275,17 @@ class VirtualManager:
         finally:
             self.check_and_deactivate_devices()
 
-    def _put_segments_back(self, shrunk: list[_ShrinkingVirtual]) -> None:
-        """Undo shrinking; a virtual that cannot be restored is logged, so
+    def _put_segments_back(
+        self, shrunk: list[_ShrinkingVirtual], going_device_ids: Iterable[str] = ()
+    ) -> None:
+        """Undo shrinking, but for the segments on those of the going devices that
+        are deleted already. A virtual that cannot be restored is logged, so
         the error that stopped the removal is the one raised."""
+        store = self._ledfx.config_store
+        gone = [id for id in going_device_ids if store.device_entry(id) is None]
         for shrunk_virtual in reversed(shrunk):
             try:
-                shrunk_virtual.put_segments_back()
+                shrunk_virtual.put_segments_back(gone)
             except Exception:
                 _LOGGER.exception(
                     "Could not give virtual %s its segments back",

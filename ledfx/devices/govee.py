@@ -15,7 +15,6 @@ from typing_extensions import TypedDict, override
 from ledfx.configuration.fields import ADVANCED, X_REQUIRED, Fps, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
-from ledfx.devices.addresses import Host
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OpenAttempt, OutputLost, OutputNotReady
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
@@ -253,10 +252,6 @@ class Govee(NetworkedDevice[GoveeOutput]):
     SENDS_CAN_WAIT = False
 
     class Config(NetworkedDevice.Config):
-        ip_address: Annotated[Host, OutputSetting()] = Field(
-            description="Hostname or IP address of the device",
-            json_schema_extra={X_REQUIRED: True},
-        )
         pixel_count: int = Field(
             1,
             description="Number of segments (seen in app)",
@@ -382,14 +377,3 @@ class Govee(NetworkedDevice[GoveeOutput]):
             await self._watch.stop()
             self._watch = None
         await super()._disconnect(output)
-
-    async def async_initialize(self):
-        await super().async_initialize()
-
-        config = {
-            "name": self.config.name,
-            "pixel_count": self.config.pixel_count,
-            "refresh_rate": self.config.refresh_rate,
-        }
-
-        self.update_config(config)

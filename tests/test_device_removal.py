@@ -565,6 +565,47 @@ def test_a_delete_that_takes_two_devices_can_be_repeated(
     assert entry_ids(ledfx) == ["empty", "moved"]
 
 
+def test_a_failed_removal_brings_no_deleted_device_back(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The matrix goes with strip, and is gone when strip's own virtual fails. A
+    virtual that stays gets its piece of strip back, and none of the matrix."""
+    ledfx.devices._objects["lamp"] = FakeDevice(ledfx, "lamp", 5)
+    lamp: list[object] = ["lamp", 0, 4, False]
+    strip: list[object] = ["strip", 0, 9, False]
+    on_matrix: list[object] = ["matrix", 0, 9, False]
+    all_three = add_virtual(ledfx, "all-three", "All", [lamp, on_matrix, strip])
+    two = add_virtual(ledfx, "two", "Two", [lamp, on_matrix])
+    ledfx.virtuals.set_segments(VirtualIdStr("matrix"), [Segment("strip", 0, 9, False)])
+    fail_once_for(monkeypatch, ledfx, "strip")
+    with pytest.raises(RuntimeError, match="no luck"):
+        ledfx.virtuals.remove(VirtualIdStr("strip"))
+    assert ledfx.devices.get("matrix") is None
+    for virtual, segments in ((all_three, [lamp, strip]), (two, [lamp])):
+        assert virtual.entry is not None
+        assert (virtual.segments, virtual.entry.segments) == (segments, segments)
+
+    ledfx.virtuals.remove(VirtualIdStr("strip"))
+
+    for virtual in (all_three, two):
+        assert virtual.entry is not None
+        assert (virtual.segments, virtual.entry.segments) == ([lamp], [lamp])
+
+
+def test_a_failed_removal_leaves_the_device_to_the_virtual_that_spans_it(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The span lights strip again, so strip's own virtual shows as streaming."""
+    ledfx.virtuals.set_effect(VirtualIdStr("span"), "single_color", cfg({}))
+    own = ledfx.virtuals.get_or_raise(VirtualIdStr("strip"))
+    ledfx.virtuals.check_and_deactivate_devices()
+    assert own.streaming
+    fail_once_for(monkeypatch, ledfx, "strip-top")
+    with pytest.raises(RuntimeError, match="no luck"):
+        ledfx.virtuals.remove_device(DeviceIdStr("strip"))
+    assert own.streaming
+
+
 def test_an_own_virtual_on_a_device_that_goes_before_it(ledfx: MagicMock) -> None:
     """Strip's own virtual is on the matrix too, which is gone by the time
     this one is deleted."""

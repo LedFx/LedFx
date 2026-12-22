@@ -1261,10 +1261,6 @@ class Device(BaseRegistry, Generic[OutputT]):
             return None
         return frame
 
-    def clear_segments(self):
-        self._segments = []
-        self.invalidate_cached_props()
-
     def invalidate_cached_props(self):
         # invalidate cached properties
         for prop in ["priority_virtual", "_virtuals_objs", "virtuals"]:
@@ -2013,12 +2009,15 @@ class DeviceManager(RegistryLoader[Device]):
             self.check_shared_address(device_type, checked, resolved_dest)
 
         # If WLED device, get all the necessary config from the device itself
-        wled_matrix_rows: int | None = None
+        wled_matrix: MatrixShape | None = None
         if device_type == "wled":
             if resolved_dest is None:
                 raise RefusedConfig(
                     "WLED devices require an ip_address", setting="ip_address"
                 )
+            # Here: that module needs this one.
+            from ledfx.devices.wled import reported_matrix
+
             wled = WLED(address_text(resolved_dest))
             wled_config = await wled.get_config()
             # Another add of this address may have registered its device
@@ -2026,8 +2025,6 @@ class DeviceManager(RegistryLoader[Device]):
             self.check_shared_address(device_type, device_config, resolved_dest)
 
             led_info = wled_config["leds"]
-            if "matrix" in led_info and "h" in led_info["matrix"]:
-                wled_matrix_rows = led_info["matrix"]["h"]
             # If we've found the device via WLED scan, it won't have a custom name from the frontend
             # However if it's "WLED" (i.e, Default) then we will name the device exactly how WLED does, by using the second half of it's MAC address
             # A name the user typed is kept, and refused below when in use. A blank
@@ -2060,6 +2057,7 @@ class DeviceManager(RegistryLoader[Device]):
                     f"{wled_count!r} LEDs; try again once it has started"
                 )
             wled_rgbmode = led_info["rgbw"]
+            wled_matrix = reported_matrix(led_info)
             wled_build = wled_config["vid"]
 
             if wled_support_DDP(wled_build):
@@ -2107,7 +2105,7 @@ class DeviceManager(RegistryLoader[Device]):
             if hasattr(device, "async_initialize"):
                 await device.async_initialize()
             sub_virtuals = await device.find_sub_virtuals()
-            self._store_new_device(device, wled_matrix_rows, sub_virtuals)
+            self._store_new_device(device, wled_matrix, sub_virtuals)
         except BaseException:
             start_on_loop(self._ledfx.loop, shut_down(device))
             raise
@@ -2121,7 +2119,7 @@ class DeviceManager(RegistryLoader[Device]):
     def _store_new_device(
         self,
         device: Device,
-        wled_matrix_rows: int | None,
+        wled_matrix: MatrixShape | None,
         sub_virtuals: Sequence[SubVirtual],
     ) -> None:
         """Register and store a device that is set up, with its virtuals, in
@@ -2144,9 +2142,7 @@ class DeviceManager(RegistryLoader[Device]):
                         id=device.id, type=device.type, config=device.config.as_dict()
                     )
                 )
-                self._ledfx.virtuals.add_for_device(
-                    device, sub_virtuals, wled_matrix_rows
-                )
+                self._ledfx.virtuals.add_for_device(device, sub_virtuals, wled_matrix)
             except BaseException:
                 super().destroy(device.id)
                 config.devices = entries_before

@@ -1324,13 +1324,6 @@
       "severity": "error"
     },
     {
-      "column": 15,
-      "path": "ledfx/devices/govee.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `Govee.async_initialize` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
       "column": 20,
       "path": "ledfx/devices/launchpad_lib.py",
       "name": "missing-module-attribute",
