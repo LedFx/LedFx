@@ -43,6 +43,7 @@
 
 	onMount(() => watchUnsaved(() => isUnsaved || isTyping));
 
+	let form: HTMLFormElement;
 	let content: HTMLElement;
 	/** Nothing can be changed meanwhile: it would be neither saved nor shown afterwards. */
 	async function submit(event: SubmitEvent) {
@@ -58,12 +59,14 @@
 </script>
 
 <form
+	bind:this={form}
 	onsubmit={submit}
 	oninput={() => (isTyping = true)}
 	onfocusout={() => (isTyping = false)}
 	novalidate
+	tabindex="-1"
 	aria-label={label}
-	class="panel"
+	class="panel outline-none"
 >
 	<div bind:this={content} inert={submission.busy} class="p-4 md:p-5">{@render children()}</div>
 	<div class="flex flex-wrap items-center gap-2 border-t p-4 md:px-5">
@@ -75,7 +78,15 @@
 			{submission.busy ? m.action_saving() : action}
 		</Button>
 		{#if ondiscard && isUnsaved}
-			<Button variant="ghost" size="lg" disabled={submission.busy} onclick={ondiscard}>
+			<Button
+				variant="ghost"
+				size="lg"
+				disabled={submission.busy}
+				onclick={() => {
+					ondiscard();
+					form.focus(); // this button goes
+				}}
+			>
 				{m.save_form_discard()}
 			</Button>
 		{/if}

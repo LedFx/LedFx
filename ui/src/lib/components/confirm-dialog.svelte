@@ -1,8 +1,9 @@
 <!-- Asks before it does something. Stays open, with the reason, when LedFx refuses. -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { onDestroy, type Snippet } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
+	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
 	import { Submission } from '$lib/state/submission.svelte';
 	import ErrorText from './error-text.svelte';
@@ -32,19 +33,29 @@
 		variant = 'destructive',
 		canConfirm = true,
 		confirm,
-		onclosed,
+		// What was removed often had the button that opened this.
+		onclosed = keepFocus,
 		children
 	}: Props = $props();
 
 	const submission = new Submission();
+	/** Until it has faded. What is removed can take this with it before that. */
+	let isUp = false;
+	$effect(() => {
+		if (open) isUp = true;
+	});
+	onDestroy(() => {
+		if (isUp) onclosed();
+	});
 </script>
 
 <Dialog.Root
 	bind:open
 	onOpenChangeComplete={(isOpen) => {
 		if (isOpen) return;
+		isUp = false;
 		submission.clear();
-		onclosed?.();
+		onclosed();
 	}}
 >
 	<Dialog.Content>

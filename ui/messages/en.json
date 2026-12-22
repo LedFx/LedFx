@@ -637,6 +637,7 @@
 	],
 	"light_page_settings": "Settings",
 	"light_page_show": "Show",
+	"light_page_skip": "Go to its settings",
 	"light_part_backwards": "From last to first",
 	"light_part_device": "{name}: device",
 	"light_part_first": "{name}: first pixel",

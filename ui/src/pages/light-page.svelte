@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import SlidersIcon from '@lucide/svelte/icons/sliders-horizontal';
 	import { type VirtualId } from '$lib/api/types';
 	import EffectPicker from '$lib/components/effect-picker.svelte';
@@ -40,6 +41,13 @@
 	] as const;
 	let panel = $state<(typeof PANELS)[number]['key']>('effects');
 
+	let settings = $state<HTMLElement>();
+	async function goToSettings() {
+		panel = 'settings';
+		await tick();
+		settings?.focus();
+	}
+
 	async function start(type: string) {
 		starting = type;
 		const started = await attempt(m.light_page_failed(), () => ledfx.api.startEffect(id, type));
@@ -47,6 +55,15 @@
 		if (started) panel = 'settings';
 	}
 </script>
+
+<!-- With a keyboard there are more effects before the settings than anybody wants to pass. -->
+{#snippet skip()}
+	{#if light?.effect}
+		<Button size="sm" class="absolute top-1 left-1 z-10 not-focus:sr-only" onclick={goToSettings}>
+			{m.light_page_skip()}
+		</Button>
+	{/if}
+{/snippet}
 
 {#if light}
 	<PageHeader
@@ -89,18 +106,25 @@
 					class="mt-3 lg:hidden"
 				/>
 			</div>
-			<section aria-label={m.shared_effects()} class={[panel !== 'effects' && 'max-lg:hidden']}>
+			<section
+				aria-label={m.shared_effects()}
+				class={['relative', panel !== 'effects' && 'max-lg:hidden']}
+			>
 				<h2 class="sr-only">{m.shared_effects()}</h2>
+				{@render skip()}
 				<EffectPicker
 					effects={ledfx.effectTypes}
 					current={light.effect?.type}
 					{starting}
 					onchoose={start}
+					next={skip}
 				/>
 			</section>
 		</div>
 
 		<section
+			bind:this={settings}
+			tabindex="-1"
 			aria-label={m.light_page_settings()}
 			class={[
 				'h-fit panel p-4 lg:sticky lg:top-8 lg:max-h-[calc(100dvh-4rem)] lg:overflow-y-auto lg:p-5',

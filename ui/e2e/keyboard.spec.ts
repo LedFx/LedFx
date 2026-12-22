@@ -1,0 +1,94 @@
+// Ways through the page with a keyboard alone.
+import { expect, lightNamed, PANEL, read, SHELF, test } from './fixtures/ledfx';
+import { addScene } from './fixtures/scenes';
+
+test('the text about a setting opens, and Tab goes on', async ({ page }) => {
+	await page.goto(`/#/lights/${PANEL}`);
+	const about = page.getByRole('button', { name: /^About/ }).first();
+	await about.focus();
+	await expect(about).toHaveAccessibleDescription(/./);
+	await page.keyboard.press('Enter');
+	const text = page.locator('[data-slot=popover-content]');
+	await expect(text).toBeVisible();
+	await expect(about).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(text).toBeHidden();
+	await expect(about).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(text).toBeVisible();
+	await page.keyboard.press('Tab');
+	await expect(text).toBeHidden();
+	await expect(about).not.toBeFocused();
+	await expect(page.locator(':focus')).toBeVisible();
+});
+
+test('a button that goes grey for a while keeps the focus', async ({ page, request }) => {
+	await page.goto('/#/');
+	const pause = page.getByRole('button', { name: 'Pause all' });
+	await pause.focus();
+	let answer = () => {};
+	let asked = 0;
+	await page.route('**/api/v2/system', async (route) => {
+		if (route.request().method() !== 'PATCH') return route.continue();
+		asked++;
+		await new Promise<void>((done) => (answer = done));
+		await route.continue();
+	});
+	await page.keyboard.press('Enter');
+	await expect(pause).toBeDisabled();
+	await page.keyboard.press('Enter'); // does nothing meanwhile
+	answer();
+	const goOn = page.getByRole('button', { name: 'Go on' });
+	await expect(goOn).toBeEnabled();
+	await expect(goOn).toBeFocused();
+	expect(asked).toBe(1);
+	await page.keyboard.press('Enter');
+	await expect.poll(() => asked).toBe(2);
+	answer();
+	await expect(pause).toBeFocused();
+	expect((await read(request, '/api/v2/system')).paused).toBe(false);
+});
+
+test('one press leads from an effect to its settings', async ({ page }) => {
+	await page.goto(`/#/lights/${PANEL}`);
+	const effects = page.getByRole('region', { name: 'Effects' });
+	const current = effects.locator('[aria-pressed=true][aria-busy]');
+	await current.focus();
+	await page.keyboard.press('Tab');
+	await expect(page.getByRole('button', { name: 'Go to its settings' }).last()).toBeFocused();
+	await page.keyboard.press('Enter');
+	const settings = page.getByRole('region', { name: 'Settings' });
+	await expect(settings).toBeFocused();
+	await page.keyboard.press('Tab');
+	await expect(settings.locator(':focus')).toBeVisible();
+});
+
+test('saving, discarding and removing leave the focus near', async ({ page, request }) => {
+	await page.goto(`/#/light-settings/${SHELF}`);
+	const form = page.getByRole('form', { name: 'Light settings' });
+	const name = form.getByRole('textbox', { name: 'Name' });
+	await name.fill('Upper shelf');
+	await form.getByRole('button', { name: 'Save' }).focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+	await expect(form.getByRole('button', { name: 'Save' })).toBeFocused();
+	await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
+	await name.fill('Shelf');
+	await form.getByRole('button', { name: 'Discard' }).focus();
+	await page.keyboard.press('Enter');
+	await expect(form).toBeFocused();
+	await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { config: { name: 'Shelf strip' } } });
+
+	const { id } = await lightNamed(request, 'Shelf strip');
+	await addScene(request, 'Evening', id, 'rainbow');
+	await page.goto('/#/scenes');
+	await page.getByRole('button', { name: 'More for Evening' }).focus();
+	await page.keyboard.press('Enter');
+	await page.getByRole('menuitem', { name: 'Remove…' }).focus();
+	await page.keyboard.press('Enter');
+	const question = page.getByRole('dialog');
+	await question.getByRole('button', { name: 'Remove' }).focus();
+	await page.keyboard.press('Enter');
+	await expect(question).toBeHidden();
+	await expect(page.getByRole('heading', { name: 'Scenes', level: 1 })).toBeFocused();
+});
