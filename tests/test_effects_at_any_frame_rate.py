@@ -6,15 +6,20 @@ from typing import TypeVar
 from unittest.mock import MagicMock
 
 import numpy as np
+import pytest
 from numpy.typing import NDArray
 
 from ledfx.effects import USUAL_FRAME_RATE, Effect
 from ledfx.effects.blade_power_plus import BladePowerPlus
 from ledfx.effects.energy import EnergyAudioEffect
+from ledfx.effects.fire import Fire
 from ledfx.effects.hsv_effect import HSVEffect
 from ledfx.effects.melt_and_sparkle import MeltSparkle
+from ledfx.effects.pitchSpectrum import PitchSpectrumAudioEffect
 from ledfx.effects.rain import RainAudioEffect
 from ledfx.effects.real_strobe import Strobe
+from ledfx.effects.scroll import ScrollAudioEffect
+from ledfx.effects.water import Water
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 EffectT = TypeVar("EffectT", bound=Effect)
@@ -108,6 +113,23 @@ def test_energy_keeps_a_beat_until_it_draws() -> None:
     assert effect.color_cycler == 1
 
 
+def test_fire_burns_as_fast() -> None:
+    """The level of the fire, over a time long enough for its chances to even
+    out: it was twice as bright at 31 fps as at 62."""
+
+    def level(frame_rate: int) -> float:
+        effect = running(Fire)
+        total = 0.0
+        for _ in range(10 * frame_rate):
+            draw(effect, 1, frame_rate)
+            total += float(effect.spark_pixels.mean())
+        return total / (10 * frame_rate)
+
+    usual = level(62)
+    assert level(31) == pytest.approx(usual, rel=0.02)
+    assert level(124) == pytest.approx(usual, rel=0.02)
+
+
 def test_melt_and_sparkle_fades_and_spreads_a_strobe_as_fast() -> None:
     def start() -> MeltSparkle:
         effect = running(MeltSparkle, strobe_decay_rate=0.1, strobe_blur=2.0)
@@ -123,6 +145,18 @@ def test_melt_and_sparkle_fades_and_spreads_a_strobe_as_fast() -> None:
         return effect.strobe_overlay
 
     assert_alike([draw_strobe(31), draw_strobe(62), draw_strobe(124)], within=0.03)
+
+
+def test_pitch_spectrum_fades_as_fast() -> None:
+    def start() -> PitchSpectrumAudioEffect:
+        effect = running(PitchSpectrumAudioEffect, fade_rate=0.1)
+        effect.avg_midi = 0.0
+        effect.filtered_melbank = np.zeros(PIXELS)
+        effect.pixels = np.full((PIXELS, 3), 255.0)
+        return effect
+
+    pixels = [pixels_of(effect) for effect in after_slow_frames(start)]
+    assert_alike(pixels, within=0.001)
 
 
 def test_a_rain_pulse_fades_as_fast() -> None:
@@ -145,3 +179,56 @@ def test_the_flashes_of_strobe_fade_as_fast() -> None:
     effects = after_slow_frames(start)
     assert_alike([effect.strobe_overlay for effect in effects], within=0.001)
     assert_alike([effect.bass_strobe_overlay for effect in effects], within=0.001)
+
+
+def test_scroll_moves_as_far() -> None:
+    def start() -> ScrollAudioEffect:
+        effect = running(ScrollAudioEffect, speed=2, decay=1.0)
+        effect.intensities = np.ones(3)
+        return effect
+
+    lit = [
+        np.count_nonzero(pixels_of(effect)[:, 0]) for effect in after_slow_frames(start)
+    ]
+    assert lit == pytest.approx([64, 64, 64], abs=2)
+
+
+def test_the_waves_of_water_run_as_far() -> None:
+    def start() -> Water:
+        effect = running(Water, speed=1, viscosity=6)
+        effect._create_drop(50, 8.0)
+        return effect
+
+    def width(effect: Water) -> int:
+        wet = np.flatnonzero(np.abs(effect._buffer[effect._cur_buffer]) > 1e-9)
+        return int(wet.max() - wet.min())
+
+    slow, usual, fast = (width(effect) for effect in after_slow_frames(start))
+    assert usual > 30
+    assert slow == pytest.approx(usual, abs=3)
+    assert fast == pytest.approx(usual, abs=3)
+
+
+def test_water_takes_the_drops_of_one_block_a_step(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Drops of two blocks made at once fell into each other."""
+    effect = running(Water)
+    effect.drops_queue.put([(20, 1.0)])
+    effect.drops_queue.put([(60, 1.0)])
+    created: list[tuple[int, float, int]] = []
+    ripples = 0
+    ripple = effect._do_ripple
+
+    def count_ripple(*args: object) -> None:
+        nonlocal ripples
+        ripples += 1
+        ripple(*args)
+
+    def note_drop(position: int, height: float) -> None:
+        created.append((position, height, ripples))
+
+    monkeypatch.setattr(effect, "_do_ripple", count_ripple)
+    monkeypatch.setattr(effect, "_create_drop", note_drop)
+    draw(effect, 1, 31)
+    assert created == [(20, 1.0, 1), (60, 1.0, 2)]

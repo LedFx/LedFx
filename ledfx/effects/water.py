@@ -49,11 +49,12 @@ class Water(AudioReactiveEffect, HSVEffect):
 
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
-        # Queue will contain tuples of (pixel location, water height value)
+        # Queue will contain, for each block of audio, a list of
+        # (pixel location, water height value)
         self.drops_queue = queue.Queue()
         # Cache computed config values
         self._damp_factor = None
-        self._speed_int = None
+        self._speed_int = 1
 
     def on_activate(self, pixel_count):
         # Double buffered rendering
@@ -89,19 +90,18 @@ class Water(AudioReactiveEffect, HSVEffect):
         np.clip(intensities, 0, 1, out=intensities)
 
         # Bass emitters stay at start, end, and middle.
-        self.drops_queue.put((1, intensities[0] * self.config.bass_size))
-        self.drops_queue.put(
-            (self.pixel_count // 2, intensities[0] * self.config.bass_size)
-        )
-        self.drops_queue.put(
-            (self.pixel_count - 2, intensities[0] * self.config.bass_size)
-        )
+        bass_height = intensities[0] * self.config.bass_size
+        drops = [
+            (1, bass_height),
+            (self.pixel_count // 2, bass_height),
+            (self.pixel_count - 2, bass_height),
+        ]
 
         # Emit drops and move the emitter
         for i in range(len(self._mids_emitters)):
             mid_pos, mid_speed = self._mids_emitters[i]
             pos = 1 + int(mid_pos * (self.pixel_count - 2))
-            self.drops_queue.put((pos, intensities[1] * self.config.mids_size))
+            drops.append((pos, intensities[1] * self.config.mids_size))
             mid_pos += 0.0002 * mid_speed * self.config.speed
             if mid_pos < 0.0:
                 mid_pos += 1.0
@@ -112,7 +112,7 @@ class Water(AudioReactiveEffect, HSVEffect):
         for i in range(len(self._high_emitters)):
             high_pos, high_speed = self._high_emitters[i]
             pos = 1 + int(high_pos * (self.pixel_count - 2))
-            self.drops_queue.put((pos, intensities[2] * self.config.high_size))
+            drops.append((pos, intensities[2] * self.config.high_size))
             high_pos += 0.0002 * high_speed * self.config.speed
             if high_pos < 0.0:
                 high_pos += 1.0
@@ -120,17 +120,21 @@ class Water(AudioReactiveEffect, HSVEffect):
                 high_pos -= 1.0
             self._high_emitters[i] = (high_pos, high_speed)
 
-    def render_hsv(self):
-        # Run water calculations
-        for _ in range(self._speed_int):
-            # Flip buffers for each rendering pass.
-            self._cur_buffer = 1 - self._cur_buffer
-            self._do_ripple(self._buffer, self._cur_buffer, self._damp_factor)
+        self.drops_queue.put(drops)
 
-        # Create new drops if any
+    def render_hsv(self):
+        for _ in range(self.whole_steps()):
+            # Run water calculations
+            for _ in range(self._speed_int):
+                # Flip buffers for each rendering pass.
+                self._cur_buffer = 1 - self._cur_buffer
+                self._do_ripple(self._buffer, self._cur_buffer, self._damp_factor)
+            # The drops of one block of audio, which comes about once a step.
+            self._create_next_drops()
+
+        # Those of blocks that came faster, as after a pause.
         while not self.drops_queue.empty():
-            drop_pos, drop_height = self.drops_queue.get()
-            self._create_drop(drop_pos, drop_height)
+            self._create_next_drops()
 
         # Render - cache the current buffer reference
         current_buf = self._buffer[self._cur_buffer]
@@ -155,6 +159,11 @@ class Water(AudioReactiveEffect, HSVEffect):
 
         # Now clip the value channel (after saturation calc uses unclipped version)
         np.clip(self.hsv_array[:, 2], 0.0, 1.0, out=self.hsv_array[:, 2])
+
+    def _create_next_drops(self) -> None:
+        if not self.drops_queue.empty():
+            for position, height in self.drops_queue.get():
+                self._create_drop(position, height)
 
     def _create_drop(self, position, height):
         self._buffer[0][position] = self._buffer[0][position - 1] = self._buffer[0][
