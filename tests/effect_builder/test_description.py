@@ -536,6 +536,7 @@ def test_every_choice_has_a_label_and_help() -> None:
         "shape.shape",
         "sparks.on",
         "spectrum.color_by",
+        "text.font",
     }
     for schema in choices.values():
         labels, explained = schema[X_LABELS], schema[X_CHOICE_HELP]

@@ -19155,6 +19155,7 @@
                   "solid": "#/components/schemas/EffectNode_solid-Input",
                   "sparks": "#/components/schemas/EffectNode_sparks-Input",
                   "spectrum": "#/components/schemas/EffectNode_spectrum-Input",
+                  "text": "#/components/schemas/EffectNode_text-Input",
                   "waves": "#/components/schemas/EffectNode_waves-Input"
                 },
                 "propertyName": "type"
@@ -19183,6 +19184,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_shape-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_text-Input"
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_layer-Input"
@@ -19245,6 +19249,7 @@
                   "solid": "#/components/schemas/EffectNode_solid-Output",
                   "sparks": "#/components/schemas/EffectNode_sparks-Output",
                   "spectrum": "#/components/schemas/EffectNode_spectrum-Output",
+                  "text": "#/components/schemas/EffectNode_text-Output",
                   "waves": "#/components/schemas/EffectNode_waves-Output"
                 },
                 "propertyName": "type"
@@ -19273,6 +19278,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_shape-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_text-Output"
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_layer-Output"
@@ -20923,6 +20931,327 @@
         "title": "EffectNodeParams_spectrum",
         "type": "object"
       },
+      "EffectNodeParams_text-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "font": {
+            "description": "How the letters look",
+            "enum": [
+              "Press Start 2P",
+              "8bitOperatorPlus8",
+              "Blade-5x8",
+              "Roboto Regular",
+              "Roboto Bold",
+              "Roboto Black",
+              "Stop",
+              "Technique"
+            ],
+            "title": "Font",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "8bitOperatorPlus8": "Pixel letters, narrower",
+              "Blade-5x8": "Pixel letters for very few rows",
+              "Press Start 2P": "Wide pixel letters, clear when small",
+              "Roboto Black": "Plain letters, very thick",
+              "Roboto Bold": "Plain letters, thicker",
+              "Roboto Regular": "Plain letters, for many rows",
+              "Stop": "Heavy letters with gaps in them",
+              "Technique": "Round, technical letters"
+            },
+            "x-ledfx-labels": {
+              "8bitOperatorPlus8": "8bit Operator",
+              "Blade-5x8": "Blade 5x8",
+              "Press Start 2P": "Press Start 2P",
+              "Roboto Black": "Roboto Black",
+              "Roboto Bold": "Roboto Bold",
+              "Roboto Regular": "Roboto",
+              "Stop": "Stop",
+              "Technique": "Technique"
+            }
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "maximum": 4,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How much of the light is free before the text comes again",
+            "title": "Gap",
+            "x-ledfx-varies": "time"
+          },
+          "gradient": {
+            "description": "From one end of the text to the other",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "size": {
+            "description": "How tall a line is. 1: as tall as the light",
+            "maximum": 4,
+            "minimum": 0.1,
+            "title": "Size",
+            "type": "number",
+            "x-ledfx-varies": "never"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": -5,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How many widths of the light it moves in a second. 0: it stands still. Below 0, the other way",
+            "title": "Speed",
+            "x-ledfx-varies": "time"
+          },
+          "text": {
+            "description": "One line of it",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]*$",
+            "title": "Text",
+            "type": "string"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Where the middle of a text that stands is: 0 left, 1 right",
+            "title": "Across",
+            "x-ledfx-varies": "time"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Where its middle is: 0 top, 1 bottom",
+            "title": "Down",
+            "x-ledfx-varies": "time"
+          }
+        },
+        "title": "EffectNodeParams_text",
+        "type": "object"
+      },
+      "EffectNodeParams_text-Output": {
+        "properties": {
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "font": {
+            "description": "How the letters look",
+            "enum": [
+              "Press Start 2P",
+              "8bitOperatorPlus8",
+              "Blade-5x8",
+              "Roboto Regular",
+              "Roboto Bold",
+              "Roboto Black",
+              "Stop",
+              "Technique"
+            ],
+            "title": "Font",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "8bitOperatorPlus8": "Pixel letters, narrower",
+              "Blade-5x8": "Pixel letters for very few rows",
+              "Press Start 2P": "Wide pixel letters, clear when small",
+              "Roboto Black": "Plain letters, very thick",
+              "Roboto Bold": "Plain letters, thicker",
+              "Roboto Regular": "Plain letters, for many rows",
+              "Stop": "Heavy letters with gaps in them",
+              "Technique": "Round, technical letters"
+            },
+            "x-ledfx-labels": {
+              "8bitOperatorPlus8": "8bit Operator",
+              "Blade-5x8": "Blade 5x8",
+              "Press Start 2P": "Press Start 2P",
+              "Roboto Black": "Roboto Black",
+              "Roboto Bold": "Roboto Bold",
+              "Roboto Regular": "Roboto",
+              "Stop": "Stop",
+              "Technique": "Technique"
+            }
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "maximum": 4,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How much of the light is free before the text comes again",
+            "title": "Gap",
+            "x-ledfx-varies": "time"
+          },
+          "gradient": {
+            "description": "From one end of the text to the other",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          },
+          "size": {
+            "description": "How tall a line is. 1: as tall as the light",
+            "maximum": 4,
+            "minimum": 0.1,
+            "title": "Size",
+            "type": "number",
+            "x-ledfx-varies": "never"
+          },
+          "speed": {
+            "anyOf": [
+              {
+                "maximum": 5,
+                "minimum": -5,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How many widths of the light it moves in a second. 0: it stands still. Below 0, the other way",
+            "title": "Speed",
+            "x-ledfx-varies": "time"
+          },
+          "text": {
+            "description": "One line of it",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\\u2028\\u2029]*$",
+            "title": "Text",
+            "type": "string"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Where the middle of a text that stands is: 0 left, 1 right",
+            "title": "Across",
+            "x-ledfx-varies": "time"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Where its middle is: 0 top, 1 bottom",
+            "title": "Down",
+            "x-ledfx-varies": "time"
+          }
+        },
+        "title": "EffectNodeParams_text",
+        "type": "object"
+      },
       "EffectNodeParams_waves-Input": {
         "additionalProperties": false,
         "properties": {
@@ -21867,6 +22196,88 @@
           "type"
         ],
         "title": "EffectNode_spectrum",
+        "type": "object"
+      },
+      "EffectNode_text-Input": {
+        "additionalProperties": false,
+        "description": "A line of text that stands or runs. Good as a mask",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs",
+            "unevaluatedProperties": false
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_text-Input"
+          },
+          "type": {
+            "const": "text",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_text",
+        "type": "object"
+      },
+      "EffectNode_text-Output": {
+        "description": "A line of text that stands or runs. Good as a mask",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_text-Output"
+          },
+          "type": {
+            "const": "text",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_text",
         "type": "object"
       },
       "EffectNode_waves-Input": {
