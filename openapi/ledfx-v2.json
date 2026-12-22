@@ -24558,7 +24558,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why it is so, or what may keep LedFx from finding anything, for people to read. Null when all is well",
+            "description": "Why it is so, or what keeps LedFx from finding anything or some kinds of devices, for people to read. Null when all is well",
             "title": "Reason"
           },
           "searching": {
@@ -41488,7 +41488,7 @@
     },
     "/api/v2/found": {
       "get": {
-        "description": "LedFx listens for devices and hubs (a Hue bridge, an OpenRGB server) while it\nruns, and searches every ten minutes. A search with POST /discovery/{type}\nadds what it finds here too. Nothing is added to LedFx by itself. next_step\nsays what comes next: add, create a device with this type and add as its\nconfig; pair, its button has to be pressed; choose, pick from the devices\nbehind the hub. What LedFx has already isn't listed, also when it has a new\naddress. What doesn't answer three searches in a row leaves the list. An\nignored entry that LedFx doesn't hear now has no address and no add.\n\nNames come from the network: show them as text only. subscribe_changes tells\nwhen the list changes, as resource found.",
+        "description": "LedFx listens for devices and hubs (a Hue bridge, an OpenRGB server) while it\nruns, and searches every ten minutes. A search with POST /discovery/{type}\nadds what it finds here too. Nothing is added to LedFx by itself. next_step\nsays what comes next: add, create a device with this type and add as its\nconfig; pair, its button has to be pressed; choose, pick from the devices\nbehind the hub. What LedFx has already isn't listed, a WLED and a LIFX device\nalso not when they have a new address. What doesn't answer three searches in a row leaves the list. An\nignored entry that LedFx doesn't hear now has no address and no add.\n\nNames come from the network: show them as text only. subscribe_changes tells\nwhen the list changes, as resource found.",
         "operationId": "get_found",
         "responses": {
           "200": {

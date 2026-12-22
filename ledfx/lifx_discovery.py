@@ -75,17 +75,20 @@ class Scan(Generic[FoundT]):
 class LifxSearch(Generic[FoundT]):
     """Calls on_seen once with each LIFX device that answers. With ipv4_only, a
     device that a method finds by an IPv6 address waits for the other method to
-    find it by an IPv4 one. Use it for one search."""
+    find it by an IPv4 one. Without logs_unavailable, only the scan says that the
+    network can't be searched, not the log. Use it for one search."""
 
     def __init__(
         self,
         mdns: Mdns,
         on_seen: Callable[[SeenLifx], Awaitable[FoundT]],
         ipv4_only: bool = False,
+        logs_unavailable: bool = True,
     ) -> None:
         self._mdns = mdns
         self._on_seen = on_seen
         self._ipv4_only = ipv4_only
+        self._logs_unavailable = logs_unavailable
         self._seen_serials: set[str] = set()
         # They answered the broadcast, and then not the question who they are.
         # mDNS still asks them.
@@ -121,7 +124,8 @@ class LifxSearch(Generic[FoundT]):
                 continue
             error = task.exception()
             if isinstance(error, (LifxError, OSError, Unavailable)):
-                _LOGGER.warning("LIFX %s discovery error: %s", scan.method, error)
+                if self._logs_unavailable or not isinstance(error, Unavailable):
+                    _LOGGER.warning("LIFX %s discovery error: %s", scan.method, error)
                 scan.error = error
             elif isinstance(error, Exception):
                 _LOGGER.error("LIFX %s discovery failed", scan.method, exc_info=error)
@@ -318,7 +322,9 @@ async def _search_by_broadcast(ledfx: "LedFxCore") -> None:
     async def note(lifx: SeenLifx) -> None:
         _note(ledfx, lifx)
 
-    [scan] = await LifxSearch(ledfx.mdns, note, ipv4_only=True).run(
+    # The found list logs it once, and this search repeats.
+    search = LifxSearch(ledfx.mdns, note, ipv4_only=True, logs_unavailable=False)
+    [scan] = await search.run(
         ("udp",), BROADCAST_SEARCH_S, ledfx.config.lifx_broadcast_address
     )
     if isinstance(scan.error, Unavailable):

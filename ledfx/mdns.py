@@ -5,8 +5,8 @@ import asyncio
 import ipaddress
 import logging
 import unicodedata
-from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Sequence
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 
 import ifaddr
@@ -42,8 +42,8 @@ MAX_NAME_LENGTH = 128
 
 
 @dataclass(eq=False)
-class _Hearer:
-    """Somebody who is told of the services of one type."""
+class Hearer:
+    """Somebody who is told of the services of one type, each once."""
 
     service_type: str
     on_heard: Callable[[str], object]
@@ -51,11 +51,15 @@ class _Hearer:
     # The services it was told of, which have not gone since.
     told_of: set[str] = field(default_factory=set)
 
+    def forget(self, name: str) -> None:
+        """Tell it of the service again, when that answers or announces itself."""
+        self.told_of.discard(name)
+
 
 class _Announcements(RecordUpdateListener):
     """Tells the hearers which services answer."""
 
-    def __init__(self, hearers: Sequence[_Hearer]) -> None:
+    def __init__(self, hearers: Sequence[Hearer]) -> None:
         self._hearers = hearers
 
     @override
@@ -96,7 +100,7 @@ class _Connection:
     def __init__(
         self, service_types: Sequence[str], announcements: _Announcements
     ) -> None:
-        self._cards = _card_of_each_address()
+        self._cards = card_of_each_address()
         self.zeroconf = AsyncZeroconf()
         self.users = 0
         self._is_closed = False
@@ -132,7 +136,7 @@ class _Connection:
 
     async def _join(self) -> None:
         try:
-            cards = _card_of_each_address()
+            cards = card_of_each_address()
             kept = [ip for ip, card in self._cards.items() if cards.get(ip) == card]
             if any(ip in cards and ip not in kept for ip in self._cards):
                 # zeroconf goes by the address alone, and would keep the dead
@@ -154,7 +158,23 @@ class _Connection:
             await self.zeroconf.async_close()
 
 
-def _card_of_each_address() -> dict[str, int | None]:
+@contextmanager
+def _without_zeroconfs_errors() -> Iterator[None]:
+    """zeroconf logs an error of its own when it can't open its sockets, and raises
+    it too. Who listens tells of it: once, however often it tries again."""
+    logger = logging.getLogger("zeroconf")
+
+    def is_no_error(record: logging.LogRecord) -> bool:
+        return record.levelno < logging.ERROR
+
+    logger.addFilter(is_no_error)
+    try:
+        yield
+    finally:
+        logger.removeFilter(is_no_error)
+
+
+def card_of_each_address() -> dict[str, int | None]:
     """This computer's IPv4 addresses, and the index of the network card that
     each is on. A card that is put back gets a new index."""
     return {
@@ -176,7 +196,7 @@ class Mdns:
 
     def __init__(self, service_types: Sequence[str]) -> None:
         self._service_types = tuple(service_types)
-        self._hearers: list[_Hearer] = []
+        self._hearers: list[Hearer] = []
         self._connection: _Connection | None = None
         self._closing: set[asyncio.Task[None]] = set()
 
@@ -187,9 +207,10 @@ class Mdns:
         connection = self._connection
         if connection is None:
             try:
-                connection = _Connection(
-                    self._service_types, _Announcements(self._hearers)
-                )
+                with _without_zeroconfs_errors():
+                    connection = _Connection(
+                        self._service_types, _Announcements(self._hearers)
+                    )
             except OSError as error:
                 raise Unavailable("Searching the network", str(error)) from error
             self._connection = connection
@@ -221,17 +242,17 @@ class Mdns:
         service_type: str,
         on_heard: Callable[[str], object],
         on_gone: Callable[[str], object] | None = None,
-    ) -> AsyncIterator[None]:
+    ) -> AsyncIterator[Hearer]:
         """While the block runs, call on_heard with the name of each service of
         this type that answers, once until it goes: it says so, or its
         announcement ran out. Then on_gone gets its name. ask() makes those
         answer that are there already. Raises Unavailable as listening."""
         assert service_type in self._service_types
-        hearer = _Hearer(service_type, on_heard, on_gone)
+        hearer = Hearer(service_type, on_heard, on_gone)
         async with self.listening():
             self._hearers.append(hearer)
             try:
-                yield
+                yield hearer
             finally:
                 self._hearers.remove(hearer)
 

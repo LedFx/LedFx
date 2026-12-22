@@ -2,6 +2,8 @@
 
 import asyncio
 import logging
+import os
+import sys
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -23,6 +25,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # How long the machine has to list its MIDI ports: it takes well under a second.
 MIDI_TIMEOUT_S = 10.0
+ALSA_MIDI = "/dev/snd/seq"
 
 
 class LaunchpadConfigToAdd(TypedDict):
@@ -96,9 +99,18 @@ async def find_launchpad(ledfx: "LedFxCore", found: list[FoundLaunchpad]) -> Non
     )
 
 
+def _has_midi() -> bool:
+    """Whether this computer can have a MIDI device. On Linux, ALSA has them behind
+    one file, which is there as soon as its MIDI part is, also without a device."""
+    return sys.platform != "linux" or os.path.exists(ALSA_MIDI)
+
+
 async def look_for_launchpad(ledfx: "LedFxCore") -> None:
-    """Note the attached Launchpad in the found list, unless LedFx uses it."""
-    if not any(isinstance(one, LaunchpadDevice) for one in ledfx.devices.values()):
+    """Note the attached Launchpad in the found list, unless LedFx uses it. It is
+    asked again and again, so not where the MIDI library could only complain."""
+    if _has_midi() and not any(
+        isinstance(one, LaunchpadDevice) for one in ledfx.devices.values()
+    ):
         await find_launchpad(ledfx, [])
 
 

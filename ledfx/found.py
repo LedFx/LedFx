@@ -24,6 +24,7 @@ from ledfx.finding import (
     can_be_a_device,
 )
 from ledfx.loop_thread import assert_loop_thread, log_failure_of
+from ledfx.mdns import Hearer, card_of_each_address
 from ledfx.names import reported_name
 from ledfx.utils import runs_in_container
 
@@ -39,6 +40,9 @@ FIRST_SEARCH_AFTER_S = 10.0
 SEARCH_EVERY_S = 600.0
 # When the network can't be searched, the next try. It may come up later.
 TRY_AGAIN_AFTER_S = 60.0
+# How often it looks whether this computer came onto another network. That asks the
+# operating system only.
+LOOK_AT_NETWORKS_EVERY_S = 60.0
 # How long each question by mDNS listens for answers.
 MDNS_SEARCH_S = 3.0
 # After so many searches in a row that it didn't answer, it leaves the list.
@@ -50,6 +54,7 @@ MOST_ID_LENGTH = 128
 # What the list can say about itself. The reason stands beside it.
 ListState = Literal["starting", "listening", "off", "offline", "failed"]
 
+NO_NETWORK = "This computer is on no network now. LedFx searches once it is"
 IN_A_CONTAINER = (
     "LedFx runs in a container, and has heard nothing yet. Unless the container "
     "uses its host's network, LedFx can't hear the devices on yours"
@@ -112,6 +117,12 @@ class FoundList:
         self._searching = False
         # What the last notice was about: another is sent only when it changed.
         self._told_of: object = None
+        # Those it hears by, by type.
+        self._hearers: dict[str, Hearer] = {}
+        # This computer's addresses and their network cards, at the last look.
+        self._networks: frozenset[tuple[str, int | None]] = frozenset()
+        # Why the last search for a type failed, by its name.
+        self._failed: dict[str, str] = {}
         # The reasons that the log has: a search repeats, and so do they.
         self._logged: set[str] = set()
         for event_type in (
@@ -131,10 +142,22 @@ class FoundList:
             return FoundState("offline", "LedFx was started with --offline", False)
         if not self._ledfx.config.find_devices:
             return FoundState("off", None, False)
-        reason = self._reason
-        if self._state == "listening" and not self._has_heard and runs_in_container():
-            reason = IN_A_CONTAINER
-        return FoundState(self._state, reason, self._searching)
+        return FoundState(self._state, self._why_it_may_miss(), self._searching)
+
+    def _why_it_may_miss(self) -> str | None:
+        """What keeps it from finding anything, or some of it, for people."""
+        if self._state != "listening":
+            return self._reason
+        if not self._networks:
+            return NO_NETWORK
+        if not self._has_heard and runs_in_container():
+            return IN_A_CONTAINER
+        if self._failed:
+            return "; ".join(
+                f"LedFx can't look for {name} devices: {reason}"
+                for name, reason in self._failed.items()
+            )
+        return None
 
     def items(self) -> list[Found]:
         """What LedFx doesn't have, by name, and all that is ignored."""
@@ -233,12 +256,17 @@ class FoundList:
         return can_be_a_device(address)
 
     def _forget(self, key: str) -> None:
-        self._entries.pop(key, None)
-        self._announced = {
-            name: (said, its_key)
-            for name, (said, its_key) in self._announced.items()
-            if its_key != key
-        }
+        """It leaves the list, and comes back as soon as it announces itself."""
+        entry = self._entries.pop(key)
+        hearer = self._hearers.get(entry.type)
+        for name in self._names_of(key):
+            del self._announced[name]
+            if hearer is not None:
+                hearer.forget(name)
+
+    def _names_of(self, key: str) -> list[str]:
+        """The services it announced: more than one after it got a new name."""
+        return [name for name, (_, its) in self._announced.items() if its == key]
 
     # ---- listening and searching -------------------------------------------
 
@@ -275,11 +303,12 @@ class FoundList:
         """Until cancelled. Raises Unavailable when it can't listen."""
         mdns = self._ledfx.mdns
         async with mdns.listening():
+            self._came_onto_a_network()  # before the state says that there is none
             self._state, self._reason = "listening", None
             self._logged.clear()
             async with AsyncExitStack() as hearers:
                 for type_id, announcement in self._announcements().items():
-                    await hearers.enter_async_context(
+                    self._hearers[type_id] = await hearers.enter_async_context(
                         mdns.hearing(
                             announcement.service_type,
                             on_heard=partial(self._on_heard, type_id, announcement),
@@ -288,7 +317,34 @@ class FoundList:
                     )
                 while True:
                     await self._search()
-                    await asyncio.sleep(SEARCH_EVERY_S)
+                    await self._wait_for_the_next_search()
+
+    async def _wait_for_the_next_search(self) -> None:
+        """Shorter when this computer comes onto another network: LedFx may have
+        started before the Wi-Fi was there."""
+        loop = asyncio.get_running_loop()
+        next_search = loop.time() + SEARCH_EVERY_S
+        while (left := next_search - loop.time()) > 0:
+            await asyncio.sleep(min(left, LOOK_AT_NETWORKS_EVERY_S))
+            if self._came_onto_a_network():
+                return
+
+    def _came_onto_a_network(self) -> bool:
+        """Whether this computer has an address that it didn't have at the last
+        look, or has it on another network card."""
+        before = self._networks
+        try:
+            cards = card_of_each_address()
+        except OSError as error:
+            self._log_once(f"Can't list this computer's networks: {error}")
+            return False
+        self._networks = frozenset(
+            (address, card)
+            for address, card in cards.items()
+            if not address.startswith("127.")
+        )
+        self._tell()
+        return bool(self._networks - before)
 
     async def _search(self) -> None:
         """Ask for each type in turn: that keeps each burst of packets small, as
@@ -298,11 +354,14 @@ class FoundList:
         self._tell()
         try:
             for type_id, finder in self._finders().items():
+                name = self._ledfx.devices.classes()[type_id].NAME
                 self._answered.clear()
                 try:
                     await self._search_for(type_id, finder)
+                    self._failed.pop(name, None)
                 except Unavailable as error:
-                    self._log_once(f"Can't look for {type_id} devices: {error.reason}")
+                    self._failed[name] = error.reason or str(error)
+                    self._log_once(f"Can't look for {name} devices: {error.reason}")
                 except Exception:
                     # A fault with one type is none with the others.
                     _LOGGER.exception("The search for %s devices failed", type_id)
@@ -373,7 +432,8 @@ class FoundList:
     def _on_gone(self, name: str) -> None:
         """A service said that it goes."""
         _, key = self._announced.pop(name, (None, None))
-        if key is not None:
+        # One that got a new name says goodbye to the old one.
+        if key in self._entries and not self._names_of(key):
             self._forget(key)
             self._tell()
 
@@ -399,6 +459,7 @@ class FoundList:
             self.stop()
             self._entries.clear()
             self._announced.clear()
+            self._failed.clear()
         self._tell()
 
     def _on_shutdown(self, event: Event) -> None:

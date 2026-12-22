@@ -442,7 +442,8 @@ Settings schemas, for making forms:
 Behaviour worth knowing:
 
 - LedFx listens for devices while it runs, whether a page is open or not. It
-  searches some seconds after it starts, and then every ten minutes. The setting
+  searches some seconds after it starts, and then every ten minutes, and within a
+  minute after its computer came onto another network. The setting
   `find_devices` turns that off, and so does `--offline`. What it finds is in
   `GET /found`; it never adds anything by itself. To search now, use
   `POST /discovery/{type}`: what that finds comes into the list too, also with
@@ -460,8 +461,12 @@ Behaviour worth knowing:
   of an announcement alone, and a `name` there is text from a stranger: show it
   as text only. A WLED gets the name its owner gave it once a search asks for it.
 - When `state` is `failed`, LedFx can't look; `reason` says why, and it tries
-  again every minute. In a container, `reason` says that LedFx may not hear the
-  network, until it has heard something.
+  again every minute. While it is `listening`, `reason` can say that the computer is
+  on no network, or that LedFx can't look for one kind of device. In a container it
+  says that LedFx may not hear the network, until it has heard something.
+- An announcement can give any address. LedFx lists nothing at one that no device in
+  the network can have: on the internet, `0.0.0.0`, a broadcast address, or one of
+  LedFx's own computer (but for OpenRGB).
 - Discovery adds no device: it lists what it finds in the job's `result`, each
   with the `type` and `config` to create the device with. `device_id` is the
   device LedFx already had there when the search found it, or null; it does not

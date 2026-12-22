@@ -168,6 +168,24 @@ async def test_a_search_that_is_stopped_while_it_joins_a_network_closes_that_too
     assert (fake.open_browsers, fake.open_zeroconfs) == (0, 0)
 
 
+async def test_zeroconfs_own_error_is_not_logged_too(
+    mdns: Mdns, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Another program can hold the port of mDNS, and LedFx tries again."""
+    logger = logging.getLogger("zeroconf")
+
+    def no_port() -> None:
+        logger.error("Error when binding to port 5353")
+        raise OSError(98, "Address already in use")
+
+    monkeypatch.setattr(ledfx.mdns, "AsyncZeroconf", no_port)
+    with pytest.raises(Unavailable, match="Address already in use"):
+        await search(mdns)
+    assert caplog.records == []
+    logger.error("something else")
+    assert len(caplog.records) == 1
+
+
 async def test_who_hears_is_told_once_until_the_service_has_gone(
     fake: FakeMdns, mdns: Mdns
 ) -> None:

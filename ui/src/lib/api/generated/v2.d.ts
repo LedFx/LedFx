@@ -867,8 +867,8 @@ export interface paths {
          *     adds what it finds here too. Nothing is added to LedFx by itself. next_step
          *     says what comes next: add, create a device with this type and add as its
          *     config; pair, its button has to be pressed; choose, pick from the devices
-         *     behind the hub. What LedFx has already isn't listed, also when it has a new
-         *     address. What doesn't answer three searches in a row leaves the list. An
+         *     behind the hub. What LedFx has already isn't listed, a WLED and a LIFX device
+         *     also not when they have a new address. What doesn't answer three searches in a row leaves the list. An
          *     ignored entry that LedFx doesn't hear now has no address and no add.
          *
          *     Names come from the network: show them as text only. subscribe_changes tells
@@ -16615,7 +16615,7 @@ export interface components {
             items: components["schemas"]["Found"][];
             /**
              * Reason
-             * @description Why it is so, or what may keep LedFx from finding anything, for people to read. Null when all is well
+             * @description Why it is so, or what keeps LedFx from finding anything or some kinds of devices, for people to read. Null when all is well
              */
             reason: string | null;
             /**

@@ -1,8 +1,9 @@
 # Finding devices
 
 While LedFx runs, it listens for devices and hubs on your network. It searches some
-seconds after it starts, and then every ten minutes. It adds nothing by itself: it
-only lists what it found.
+seconds after it starts, and then every ten minutes. When its computer comes onto a
+network later, as with a Wi-Fi that is slow to start, LedFx searches within a
+minute. It adds nothing by itself: it only lists what it found.
 
 ## What LedFx can find
 
@@ -35,7 +36,18 @@ if yours isn't found.
   its host (`network_mode: host`).
 - Windows may ask once whether LedFx may use the network. Allow it in private
   networks, or its firewall keeps the answers from LedFx.
-- A device that LedFx has already isn't listed, also when its address has changed.
+- A device that LedFx has already isn't listed. It knows a WLED and a LIFX device also
+  at a new address. A Hue bridge is listed again when its address has changed.
+- Apart from OpenRGB and a Launchpad, LedFx doesn't list what runs on its own
+  computer. Add that by hand.
+
+## When a WLED gets another address
+
+LedFx stores a new WLED by its IP address. When your router gives it another, LedFx
+loses it. Give it a fixed address in the router, or type its name, such as
+`wled-kitchen.local`, as its address in LedFx, if your computer knows such names.
+LedFx doesn't try that by itself: a computer that doesn't know them asks its name
+server, which may be your internet provider's.
 
 ## Turning it off
 

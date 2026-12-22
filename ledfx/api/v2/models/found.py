@@ -19,8 +19,8 @@ class FoundAnswer(BaseModel):
         "with --offline. failed: it can't look; reason says why, and it tries again"
     )
     reason: str | None = Field(
-        description="Why it is so, or what may keep LedFx from finding anything, "
-        "for people to read. Null when all is well"
+        description="Why it is so, or what keeps LedFx from finding anything or "
+        "some kinds of devices, for people to read. Null when all is well"
     )
     searching: bool = Field(description="Whether one of LedFx's own searches runs now")
     items: list[Found] = Field(description="By name")

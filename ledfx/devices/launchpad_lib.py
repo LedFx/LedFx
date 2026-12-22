@@ -23,6 +23,7 @@ from rtmidi import SystemError as RtmidiSystemError
 from rtmidi.midiutil import open_midiinput, open_midioutput
 
 _LOGGER = logging.getLogger(__name__)
+JACK = "Jack Client"
 _warned_of: set[str] = set()
 
 
@@ -43,7 +44,7 @@ class RtmidiWrap:
     apis: ClassVar[dict[int, str]] = {
         rtmidi.API_MACOSX_CORE: "macOS (OS X) CoreMIDI",
         rtmidi.API_LINUX_ALSA: "Linux ALSA",
-        rtmidi.API_UNIX_JACK: "Jack Client",
+        rtmidi.API_UNIX_JACK: JACK,
         rtmidi.API_WINDOWS_MM: "Windows MultiMedia",
         rtmidi.API_RTMIDI_DUMMY: "RtMidi Dummy",
     }
@@ -62,6 +63,11 @@ class RtmidiWrap:
         available_apis = rtmidi.get_compiled_api()
 
         for api, api_name in sorted(self.apis.items()):
+            if api_name == JACK and len(available_apis) > 1:
+                # A Launchpad has its ports in ALSA also when JACK runs. Without a
+                # JACK server, asking JACK writes three lines to the console each
+                # time, from C, where LedFx can't catch them.
+                continue
             if api in available_apis:
                 if output:
                     try:

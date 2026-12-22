@@ -37,6 +37,24 @@ def midi_ports(names: list[str]) -> Iterator[None]:
         yield
 
 
+def test_jack_is_not_asked_where_alsa_has_the_ports() -> None:
+    """Without a JACK server, each question writes to the console."""
+    api = {name: number for number, name in launchpad.RtmidiWrap.apis.items()}
+    asked: list[int] = []
+
+    def midi_out(number: int) -> Ports:
+        asked.append(number)
+        return Ports(["Launchpad S:Launchpad S MIDI 1 20:0"])
+
+    both = [api["Linux ALSA"], api["Jack Client"]]
+    with (
+        patch.object(launchpad.rtmidi, "get_compiled_api", return_value=both),
+        patch.object(launchpad.rtmidi, "MidiOut", midi_out),
+    ):
+        assert launchpad.RtmidiWrap().SearchDevices("Launchpad S", input=False) == [0]
+    assert asked == [api["Linux ALSA"]]
+
+
 def attached(names: list[str]) -> LaunchpadModel | None:
     with midi_ports(names):
         return attached_launchpad()
