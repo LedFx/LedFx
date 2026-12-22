@@ -2402,11 +2402,6 @@ class VirtualManager:
         assert_loop_thread(self._ledfx.loop)
         self._temporary_effects.end_all()
 
-    def pause_all(self) -> None:
-        """Toggle the global pause (the --pause-all flag)."""
-        assert_loop_thread(self._ledfx.loop)
-        self.set_paused(not self._paused)
-
     def own_virtual(self, device_id: str) -> Virtual | None:
         """The device's own virtual: the one whose is_device names the
         device. Its id may differ from the device's ("kitchen-1" when a

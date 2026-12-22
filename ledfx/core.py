@@ -810,7 +810,7 @@ class LedFxCore:
 
         if pause_all:
             # pause at the virtuals level
-            self.virtuals.pause_all()
+            self.virtuals.set_paused(True)
 
     def _activate_startup_scene(self) -> None:
         """Activate the configured startup scene, if any (skipped in safe mode)."""
