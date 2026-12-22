@@ -2983,15 +2983,21 @@ class VirtualManager:
                 virtuals=removal.shrinking_virtual_ids()
             ):
                 self._shrink_virtuals(device_id, removal.virtuals_to_shrink)
-                for virtual in removal.other_virtuals():
-                    self._delete_virtual(virtual)
-                    deleted_virtuals.append(virtual)
-                # device_id is the first of them.
-                for removed_device_id in reversed(removal.device_ids):
-                    for virtual in removal.own_virtuals(removed_device_id):
+                try:
+                    for virtual in removal.other_virtuals():
                         self._delete_virtual(virtual)
                         deleted_virtuals.append(virtual)
-                    self._delete_device(removed_device_id)
+                    # device_id is the first of them.
+                    for removed_device_id in reversed(removal.device_ids):
+                        for virtual in removal.own_virtuals(removed_device_id):
+                            self._delete_virtual(virtual)
+                            deleted_virtuals.append(virtual)
+                        self._delete_device(removed_device_id)
+                except BaseException:
+                    # As their stored entries: a repeated removal then shrinks
+                    # them again, and stores that.
+                    self._put_segments_back(removal.virtuals_to_shrink)
+                    raise
         finally:
             # Also after an error: a virtual deleted before it is gone from
             # the registry, and the listeners must still hear of it.

@@ -478,6 +478,30 @@ def test_a_device_removal_that_failed_can_be_repeated(ledfx: MagicMock) -> None:
     assert record == ["save", *[f"removed {gone}" for gone in GONE_WITH_STRIP]]
 
 
+@pytest.mark.parametrize(
+    "step", ["scenes.forget_virtual", "preview_sampler.forget", "devices.destroy"]
+)
+def test_a_virtual_that_stays_forgets_the_device_at_a_repeated_removal(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    """The failed removal has shrunk it, and its stored entry came back: were it
+    to stay shrunk in memory, the second would have nothing to store."""
+    owner_name, method = step.split(".")
+    owner = getattr(ledfx, owner_name)
+    monkeypatch.setattr(owner, method, FailsOnce(getattr(owner, method)))
+    span = ledfx.virtuals.get_or_raise(VirtualIdStr("span"))
+    assert span.entry is not None
+    both_devices = [["strip", 0, 9, False], ["matrix", 0, 63, False]]
+    with pytest.raises(RuntimeError, match="no luck"):
+        ledfx.virtuals.remove_device(DeviceIdStr("strip"))
+    assert (span.segments, span.entry.segments) == (both_devices, both_devices)
+
+    ledfx.virtuals.remove_device(DeviceIdStr("strip"))
+
+    only_matrix = [["matrix", 0, 63, False]]
+    assert (span.segments, span.entry.segments) == (only_matrix, only_matrix)
+
+
 def fail_once_for(
     monkeypatch: pytest.MonkeyPatch, ledfx: MagicMock, failing_id: str
 ) -> None:
