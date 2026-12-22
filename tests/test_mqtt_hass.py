@@ -81,17 +81,51 @@ def _playing_integration() -> tuple[MQTT_HASS, MagicMock]:
     return integration, client
 
 
-def test_the_play_switch_reports_the_global_pause() -> None:
+def _switch_play(paused: bool, payload: bytes) -> tuple[bool, MagicMock, MagicMock]:
+    """Send payload to the Play / Pause switch while the lights are paused or not.
+    Whether they are paused then, the client, and the manager's set_paused."""
     integration, client = _playing_integration()
+    virtuals = integration._ledfx.virtuals
+    virtuals.paused = paused
 
+    def set_paused(value: bool) -> bool:
+        virtuals.paused = value
+        return value
+
+    virtuals.set_paused.side_effect = set_paused
+    virtuals.pause_all.side_effect = lambda: set_paused(not virtuals.paused)
     integration._handle_message(
-        client, mqtt_message("ha/switch/ledfxplay/set", b'"OFF"')
+        client, mqtt_message("ha/switch/ledfxplay/set", payload)
+    )
+    return virtuals.paused, client, virtuals.set_paused
+
+
+@pytest.mark.parametrize("paused", [True, False])
+@pytest.mark.parametrize("payload", [b"ON", b"OFF", b'"ON"', b'"OFF"'])
+def test_the_play_switch_does_what_it_is_told(paused: bool, payload: bytes) -> None:
+    """ON plays and OFF pauses, however often it is sent. Home Assistant sends the
+    bare word."""
+    off = b"OFF" in payload
+    paused_now, client, set_paused = _switch_play(paused, payload)
+
+    assert paused_now is off
+    assert set_paused.call_count == (paused != off)
+    # Also when nothing changed, so that Home Assistant shows what is so.
+    client.publish.assert_called_once_with(
+        "ha/switch/ledfxplay/state", "OFF" if off else "ON", retain=True
     )
 
-    integration._ledfx.virtuals.pause_all.assert_called_once_with()
-    client.publish.assert_called_once_with(
-        "ha/switch/ledfxplay/state", "ON", retain=True
-    )
+
+@pytest.mark.parametrize("payload", [b"", b"toggle", b"null", b"[1]"])
+def test_the_play_switch_ignores_what_it_does_not_know(
+    payload: bytes, caplog: pytest.LogCaptureFixture
+) -> None:
+    paused_now, _client, set_paused = _switch_play(False, payload)
+
+    assert paused_now is False
+    set_paused.assert_not_called()
+    (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert "Play / Pause" in warning.getMessage()
 
 
 def test_the_global_pause_listener_reports_the_pause() -> None:
