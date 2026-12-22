@@ -44,8 +44,8 @@ has.
 - `default`: aubio's beat tracker.
 - `beatnn`: the same tracker, led by a small neural network that hears beats.
   It follows most music better, but some songs worse, so try it on yours. The
-  settings page offers it only where the installed aubio-ledfx has it; 0.6.0
-  does not.
+  settings page offers it only where the installed aubio-ledfx has it: 1.0.0
+  and later, which LedFx requires.
 
 A change starts a new beat tracker, which takes a few seconds to find the beat
 again. A config that names a method the installed aubio-ledfx does not have
