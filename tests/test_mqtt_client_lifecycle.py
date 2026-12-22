@@ -960,3 +960,76 @@ async def test_an_integration_added_during_a_deletion_keeps_its_entry() -> None:
     assert managed.manager.get(replacement.id) is replacement
     stored = [entry.id for entry in managed.core.config.integrations]
     assert stored == [replacement.id]
+
+
+async def _replaced_during_its_deletion(
+    managed: Managed, topic: str = "homeassistant"
+) -> tuple[asyncio.Task[None], RecordingClient, MQTT_HASS]:
+    """Delete the integration, and switch a new one on while the old one's
+    clean-up waits for the broker. Returns the deletion, the client of the
+    clean-up and the new integration."""
+    client = await managed.activate()
+    await _paho_reports_a_connection(managed.integration, client)
+    removing = asyncio.create_task(managed.remove())
+    cleanup_client = await _wait_for_client_number(2)
+    replacement = managed.manager.add(
+        "mqtt_hass", {"name": "mqtt_hass", "topic": topic}
+    )
+    assert isinstance(replacement, MQTT_HASS)
+    await managed.manager.set_active(replacement.id, True)
+    return removing, cleanup_client, replacement
+
+
+async def test_a_new_integration_connects_after_the_old_ones_clean_up() -> None:
+    """Else the clean-up takes away what the new one has announced (#2231)."""
+    managed = Managed("mqtt_hass", ListenerCount())
+    removing, cleanup_client, replacement = await _replaced_during_its_deletion(managed)
+    await asyncio.sleep(0.05)
+    assert len(made_clients) == 2
+    assert replacement.status == Status.CONNECTING
+
+    _report_connection(managed.integration, cleanup_client)
+    await removing
+    client = await _wait_for_client_number(3)
+
+    assert "homeassistant/switch/ledfxplay/config" in cleanup_client.published
+    assert client.on_connect == replacement._mqtt.on_connect
+    assert not managed.manager.being_removed
+
+
+async def test_a_new_integration_switched_off_while_it_waits_never_connects() -> None:
+    managed = Managed("mqtt_hass", ListenerCount())
+    removing, cleanup_client, replacement = await _replaced_during_its_deletion(managed)
+    await managed.manager.set_active(replacement.id, False)
+
+    _report_connection(managed.integration, cleanup_client)
+    await removing
+    await asyncio.sleep(0.05)
+
+    assert len(made_clients) == 2
+    assert replacement.status == Status.DISCONNECTED
+
+
+async def test_a_new_integration_does_not_wait_for_ever(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(hass_module, "CLEAN_UP_WAIT", 0.05)
+    managed = Managed("mqtt_hass", ListenerCount())
+    removing, cleanup_client, replacement = await _replaced_during_its_deletion(managed)
+
+    client = await _wait_for_client_number(3)  # the clean-up still waits
+
+    assert client.on_connect == replacement._mqtt.on_connect
+    assert "connects before the clean-up of a deleted integration" in caplog.text
+    _report_connection(managed.integration, cleanup_client)
+    await removing
+
+
+async def test_another_discovery_prefix_is_not_waited_for() -> None:
+    managed = Managed("mqtt_hass", ListenerCount())
+    removing, cleanup_client, _ = await _replaced_during_its_deletion(managed, "other")
+
+    await _wait_for_client_number(3)  # the clean-up still waits
+
+    _report_connection(managed.integration, cleanup_client)
+    await removing

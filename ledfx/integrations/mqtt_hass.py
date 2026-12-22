@@ -45,13 +45,14 @@ from ledfx.events import (
 )
 from ledfx.integrations import Integration
 from ledfx.integrations.mqtt import (
+    PUBLISH_CONNECT_TIMEOUT,
     Message,
     MqttClient,
     TlsSettings,
     TlsSettingsError,
     payload_text,
 )
-from ledfx.names import first_free_name
+from ledfx.names import first_free_name, name_and_id
 from ledfx.old_effect_types import current_effect_type
 from ledfx.presets import ledfx_presets
 from ledfx.trouble import TroubleCode
@@ -66,6 +67,10 @@ _LOGGER = logging.getLogger(__name__)
 # Home Assistant's MQTT guide asks a device to answer its "online" after a
 # random wait, so that the broker isn't flooded by every device at once.
 ANSWER_DELAY_MAX_SECONDS = 10
+
+# Seconds a new integration waits for the clean-up of a deleted one: as long as
+# that tries to reach the broker.
+CLEAN_UP_WAIT = PUBLISH_CONNECT_TIMEOUT
 
 # The first choice while a light offers the presets of an effect.
 _BACK = "back"
@@ -1153,6 +1158,29 @@ class MQTT_HASS(Integration):
         for remove_listener in self._listeners:
             remove_listener()
         self._listeners = []
+
+    @override
+    async def before_connecting(self) -> None:
+        """Let a deleted integration with the same discovery prefix finish its
+        clean-up: it would take away what this one announces. One that takes
+        longer than CLEAN_UP_WAIT is not waited for."""
+        clean_ups = [
+            done
+            for removed, done in self._ledfx.integrations.being_removed.items()
+            if isinstance(removed, MQTT_HASS)
+            and removed.config.topic == self.config.topic
+        ]
+        try:
+            async with asyncio.timeout(CLEAN_UP_WAIT):
+                for done in clean_ups:
+                    await done.wait()
+        except TimeoutError:
+            _LOGGER.warning(
+                "%s connects before the clean-up of a deleted integration has "
+                "ended: Home Assistant may miss some of LedFx's entities until "
+                "it connects again",
+                name_and_id(self.name, self.id),
+            )
 
     async def disconnect(self, msg: str | None = None) -> None:
         self._cancel_answer()
