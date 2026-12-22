@@ -117,8 +117,22 @@ class AssetUpload(BaseModel):
         description="The picture, up to 10 MB."
     )
     overwrite: bool = Field(
-        default=False, description="Replace the picture that has this path."
+        default=False,
+        description="Replace the picture that has this path, instead of storing"
+        " this one beside it.",
     )
+
+
+class AcceptedPictures(BaseModel):
+    """What POST /assets takes."""
+
+    model_config = _CLOSED
+
+    extensions: list[str] = Field(
+        description="How the name of a file may end, in small or capital letters.",
+        examples=[[".gif", ".png"]],
+    )
+    max_size_bytes: int
 
 
 class PictureFrames(BaseModel):

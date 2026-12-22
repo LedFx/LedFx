@@ -17,6 +17,8 @@ from PIL import Image
 from pydantic import ValidationError
 
 from ledfx.assets import (
+    NOW_PLAYING_COVER,
+    NOW_PLAYING_FOLDER,
     STAGED_PREFIX,
     STAGED_SUFFIX,
     StagedAsset,
@@ -94,10 +96,6 @@ _EXTENSION_MAP = {
     "image/tiff": ".tiff",
 }
 
-# Subdirectory within assets for now-playing artwork
-_NOW_PLAYING_ASSET_DIR = "now_playing"
-# Fixed base filename for the single artwork file
-_ARTWORK_FILENAME = "now_playing"
 # A cover is worth this long: the next one waits for it.
 ARTWORK_DOWNLOAD_SECONDS = 10.0
 
@@ -105,7 +103,7 @@ ARTWORK_DOWNLOAD_SECONDS = 10.0
 def _remove_leftover_covers(config_dir: str | None) -> None:
     """A LedFx killed while it prepared a cover left its private file behind."""
     if config_dir:
-        covers = Path(get_assets_directory(config_dir), _NOW_PLAYING_ASSET_DIR)
+        covers = Path(get_assets_directory(config_dir), NOW_PLAYING_FOLDER)
         for leftover in covers.glob(f"{STAGED_PREFIX}*{STAGED_SUFFIX}"):
             with contextlib.suppress(OSError):
                 leftover.unlink()
@@ -590,9 +588,9 @@ class NowPlayingService:
         shown = self._state.artwork
         shown_name = Path(shown.cache_key).name if shown and shown.cache_key else None
         paths = [
-            f"{_NOW_PLAYING_ASSET_DIR}/{_ARTWORK_FILENAME}{extension}"
+            f"{NOW_PLAYING_FOLDER}/{NOW_PLAYING_COVER}{extension}"
             for extension in _EXTENSION_MAP.values()
-            if f"{_ARTWORK_FILENAME}{extension}" != shown_name
+            if f"{NOW_PLAYING_COVER}{extension}" != shown_name
         ]
         # Out of reach now, so that turning the switch on again can't have its
         # new cover deleted. The rest is left to a thread: a disk can be slow.
@@ -1056,7 +1054,7 @@ class NowPlayingService:
     def _get_artwork_relative_path(self, content_type: str) -> str:
         """Return the relative asset path for the now-playing artwork file."""
         extension = _EXTENSION_MAP.get(content_type, ".jpg")
-        return f"{_NOW_PLAYING_ASSET_DIR}/{_ARTWORK_FILENAME}{extension}"
+        return f"{NOW_PLAYING_FOLDER}/{NOW_PLAYING_COVER}{extension}"
 
     def _download_image(self, url: str) -> tuple[bytes, str] | tuple[None, None]:
         """Download an image from *url* with security validation.

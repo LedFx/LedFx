@@ -141,7 +141,8 @@ Pictures:
 | Method and path | What it does |
 |---|---|
 | `GET /assets` | List the user's pictures and the built-in ones, or with `?source=user` or `?source=builtin` only those |
-| `POST /assets` | Store a picture: a form (`multipart/form-data`) with the parts `path` (`icons/led.png`) and `file`, up to 10 MB. 409 when the path is taken; the part `overwrite=true` replaces that picture |
+| `GET /assets/accepted` | The file types and the size that an upload may have |
+| `POST /assets` | Store a picture: a form (`multipart/form-data`) with the parts `path` (`icons/led.png`) and `file`, up to 10 MB. When the path is taken it gets a free one, such as `icons/led (2).png`: use the `src` of the answer. The part `overwrite=true` replaces the picture instead |
 | `DELETE /assets?path=` | Delete a picture of the user's. Effects that use it lose it |
 | `GET /images/content?src=` | The picture as it is stored |
 | `GET /images/thumbnail?src=` | A small copy, `size_px` (128) at its longer side; `dimension` and `animated` change that |
@@ -153,9 +154,10 @@ Pictures:
 
 A `src` is a path in the user's assets (`icons/led.png`), a built-in picture
 (`builtin://skull.gif`) or an http(s) URL. Listed pictures have one, and the
-effect settings for pictures take the same. LedFx downloads a URL once and keeps
-the picture. It answers 503 when that, or making what was asked for, takes longer
-than 10 seconds.
+effect settings for pictures take the same. The cover of the track that plays is
+not in the list: `GET /now-playing` has its `src`. LedFx downloads a URL once and
+keeps the picture. It answers 503 when that, or making what was asked for, takes
+longer than 10 seconds.
 
 Discovery and jobs:
 
