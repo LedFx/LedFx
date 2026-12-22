@@ -111,6 +111,8 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
     each universe's sACN group."""
 
     NAME = "E1.31 (sACN)"
+    # A UDP send never waits.
+    SENDS_CAN_WAIT = False
 
     class Config(Device.Config):
         transmission: Annotated[Literal["unicast", "multicast"], OutputSetting()] = (

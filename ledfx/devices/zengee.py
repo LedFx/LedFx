@@ -82,6 +82,8 @@ class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
     """Zengge/MagicHome/FluxLED device support"""
 
     NAME = "Zengge / MagicHome"
+    # A TCP send waits for the bulb.
+    SENDS_CAN_WAIT = True
 
     class Config(NetworkedDevice.Config):
         ip_address: Annotated[Host, OutputSetting()] = Field(

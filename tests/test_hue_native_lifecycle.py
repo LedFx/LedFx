@@ -27,7 +27,12 @@ from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.log_queue import LogQueue
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core, device_context
-from tests.test_utilities.device_output import reason_offline, settle, use_fast_retries
+from tests.test_utilities.device_output import (
+    flush_and_wait,
+    reason_offline,
+    settle,
+    use_fast_retries,
+)
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
@@ -368,7 +373,7 @@ def streaming_to(device: HueDevice, senders: FakeSenders) -> FakeSender | None:
     """The sender frames go to, or None while no stream is open. Sends one
     frame to find out."""
     counts = [len(sender.frames) for sender in senders.built]
-    device.flush(np.zeros((2, 3)))
+    flush_and_wait(device, np.zeros((2, 3)))
     for sender, count in zip(senders.built, counts, strict=True):
         if len(sender.frames) > count:
             return sender
@@ -1267,7 +1272,7 @@ async def test_the_last_virtual_going_cancels_the_reopen_of_a_lost_stream(
     device, core = hue_with_owner_virtual(monkeypatch)
     await settle(device)
     sender.failure = ConnectionError("lost transport")
-    device.flush(np.zeros((2, 3)))
+    flush_and_wait(device, np.zeros((2, 3)))
     await settle(device)
     assert not device.online
     core.virtuals.set_runtime_active(VirtualIdStr("owner"), False)

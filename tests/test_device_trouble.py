@@ -18,7 +18,7 @@ from ledfx.devices.govee import Govee
 from ledfx.devices.openrgb import OpenRGB
 from ledfx.devices.output_supervisor import OutputNotReady, OutputT
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import flush_and_wait, settle
 
 # What a library's error can hold, and a person must never be shown.
 SECRET_ERROR = "GET http://192.0.2.9/api/secret-token/state failed"
@@ -90,7 +90,7 @@ async def test_a_lost_port_is_named_and_the_error_is_not_quoted() -> None:
         with patch.object(
             port, "write", side_effect=serial.SerialException(SECRET_ERROR)
         ):
-            device.flush(np.zeros((1, 3)))
+            flush_and_wait(device, np.zeros((1, 3)))
     assert device.trouble is not None
     assert device.trouble.reason == "The connection to loop:// was lost"
     await device.async_shutdown()

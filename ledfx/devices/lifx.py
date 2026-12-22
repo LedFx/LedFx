@@ -454,6 +454,8 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
     """
 
     NAME = "LIFX"
+    # A UDP send never waits.
+    SENDS_CAN_WAIT = False
 
     class Config(NetworkedDevice.Config):
         pixel_count: int = Field(

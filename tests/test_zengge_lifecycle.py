@@ -18,7 +18,7 @@ import pytest
 
 from ledfx.devices.zengee import ZenggeDevice
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle, use_fast_retries
+from tests.test_utilities.device_output import flush_and_wait, settle, use_fast_retries
 
 
 class FakeBulb:
@@ -103,7 +103,7 @@ async def test_zengge_connects_when_activated_off_the_loop() -> None:
         assert bulbs.bulbs == []
         device.activate()
         await settle(device)
-        device.flush(np.array([[10.0, 20.0, 30.0]]))
+        flush_and_wait(device, np.array([[10.0, 20.0, 30.0]]))
     assert [bulb.address for bulb in bulbs.bulbs] == ["127.0.0.1"]
     assert bulbs.connected_on != [threading.current_thread()]
     assert bulbs.bulbs[0].calls == ["on"]
@@ -120,7 +120,7 @@ async def test_zengge_sends_a_frame_without_connecting() -> None:
         device = zengge_device()
         device.activate()
         await settle(device)
-        device.flush(np.array([[10.0, 20.0, 30.0]]))
+        flush_and_wait(device, np.array([[10.0, 20.0, 30.0]]))
         assert bulbs.bulbs[0].colours == [(10, 20, 30)]
         assert threading.current_thread() not in bulbs.connected_on
         await device.async_shutdown()
@@ -184,7 +184,7 @@ async def test_a_bulb_that_loses_its_power_holds_a_frame_up_only_briefly() -> No
             longest = 0.0
             while device._supervisor.output is output:
                 began = time.monotonic()
-                device.flush(np.array([[10.0, 20.0, 30.0]]))
+                flush_and_wait(device, np.array([[10.0, 20.0, 30.0]]))
                 longest = max(longest, time.monotonic() - began)
             return longest
 
@@ -203,7 +203,7 @@ async def test_zengge_turns_the_bulb_off_when_it_stops() -> None:
         await settle(device)
         device.deactivate()
         await settle(device)
-        device.flush(np.array([[10.0, 20.0, 30.0]]))
+        flush_and_wait(device, np.array([[10.0, 20.0, 30.0]]))
     assert bulbs.bulbs[0].calls == ["on", "off", "close"]
     assert bulbs.bulbs[0].colours == []
 
@@ -232,7 +232,7 @@ async def test_a_zengge_bulb_that_stops_answering_is_reconnected(
         device.activate()
         await settle(device)
         bulbs.bulbs[0].send_error = OSError("connection reset")
-        device.flush(np.array([[10.0, 20.0, 30.0]]))
+        flush_and_wait(device, np.array([[10.0, 20.0, 30.0]]))
         async with asyncio.timeout(2):
             while len(bulbs.bulbs) < 2:
                 await asyncio.sleep(0.01)
