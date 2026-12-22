@@ -163,7 +163,10 @@ class MQTT_HASS(Integration):
             description="MQTT ip address",
             json_schema_extra={X_REQUIRED: True},
         )
-        port: Annotated[CoercedInt, ADVANCED] = Field(
+        port: Annotated[
+            CoercedInt,
+            InForms(help="Usually 1883, or 8883 over TLS.", advanced=True),
+        ] = Field(
             1883,
             description="MQTT port",
             ge=1,
@@ -181,15 +184,14 @@ class MQTT_HASS(Integration):
             bool,
             InForms(
                 title="Connect over TLS",
-                help="The connection is encrypted, and the broker's certificate is checked.",
-                leads=True,
+                help="The connection is encrypted, and the broker's certificate is checked. The port is then usually 8883.",
             ),
         ] = Field(False, description="Connect to the MQTT broker over TLS")
         ca_certificate: Annotated[
             str,
             InForms(
                 title="Certificate authority",
-                help="A PEM file with the authority that signed the broker's certificate. Leave it empty to trust the authorities this computer trusts.",
+                help="Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.",
             ),
         ] = Field(
             "",

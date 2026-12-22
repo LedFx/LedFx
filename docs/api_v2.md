@@ -499,11 +499,15 @@ Behaviour worth knowing:
 
   | Type | `connected` | `failed` |
   | --- | --- | --- |
-  | MQTT, Home Assistant | the broker accepted the login | the address can't be the name of a host. Else LedFx goes on trying, also after a wrong login |
+  | MQTT, Home Assistant | the broker accepted the login | the address can't be the name of a host, or `tls` is on and the `ca_certificate` can't be used. Else LedFx goes on trying, also after a wrong login |
   | QLC+ | QLC+ answered | the address was not found when it was switched on. Else LedFx goes on trying |
   | DMX input | LedFx listens. It doesn't say whether a desk sends: `GET …/dmx` does | LedFx can't listen, for example because another program has the port |
   | Spotify | it is on: LedFx itself connects to nothing | never |
 
+- With `tls: true`, an MQTT or Home Assistant integration connects over TLS, and
+  checks the broker's certificate and that it is for the `ip_address`. For a
+  broker with an authority of its own, `ca_certificate` is the path of its PEM file
+  on the computer LedFx runs on.
 - `active: true` on an integration that is on already keeps its connection. To try
   again after it `failed`, switch it off and on, or change its settings.
 - LedFx only keeps Spotify's song triggers. The client that follows Spotify's

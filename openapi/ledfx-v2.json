@@ -26585,7 +26585,7 @@
         "properties": {
           "ca_certificate": {
             "default": "",
-            "description": "A PEM file with the authority that signed the broker's certificate. Leave it empty to trust the authorities this computer trusts.",
+            "description": "Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.",
             "title": "Certificate authority",
             "type": "string"
           },
@@ -26603,7 +26603,7 @@
           },
           "port": {
             "default": 1883,
-            "description": "MQTT port",
+            "description": "Usually 1883, or 8883 over TLS.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -26611,10 +26611,9 @@
           },
           "tls": {
             "default": false,
-            "description": "The connection is encrypted, and the broker's certificate is checked.",
+            "description": "The connection is encrypted, and the broker's certificate is checked. The port is then usually 8883.",
             "title": "Connect over TLS",
-            "type": "boolean",
-            "x-ledfx-leads": true
+            "type": "boolean"
           },
           "topic": {
             "default": "",
@@ -26639,7 +26638,7 @@
         "properties": {
           "ca_certificate": {
             "default": "",
-            "description": "A PEM file with the authority that signed the broker's certificate. Leave it empty to trust the authorities this computer trusts.",
+            "description": "Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.",
             "title": "Certificate authority",
             "type": "string"
           },
@@ -26663,7 +26662,7 @@
           },
           "port": {
             "default": 1883,
-            "description": "MQTT port",
+            "description": "Usually 1883, or 8883 over TLS.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -26671,10 +26670,9 @@
           },
           "tls": {
             "default": false,
-            "description": "The connection is encrypted, and the broker's certificate is checked.",
+            "description": "The connection is encrypted, and the broker's certificate is checked. The port is then usually 8883.",
             "title": "Connect over TLS",
-            "type": "boolean",
-            "x-ledfx-leads": true
+            "type": "boolean"
           },
           "topic": {
             "default": "homeassistant",
@@ -26798,7 +26796,7 @@
         "additionalProperties": false,
         "properties": {
           "ca_certificate": {
-            "description": "A PEM file with the authority that signed the broker's certificate. Leave it empty to trust the authorities this computer trusts.",
+            "description": "Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.",
             "maxLength": 8192,
             "title": "Certificate authority",
             "type": "string"
@@ -26831,17 +26829,16 @@
             "writeOnly": true
           },
           "port": {
-            "description": "MQTT port",
+            "description": "Usually 1883, or 8883 over TLS.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
             "type": "integer"
           },
           "tls": {
-            "description": "The connection is encrypted, and the broker's certificate is checked.",
+            "description": "The connection is encrypted, and the broker's certificate is checked. The port is then usually 8883.",
             "title": "Connect over TLS",
-            "type": "boolean",
-            "x-ledfx-leads": true
+            "type": "boolean"
           },
           "topic": {
             "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Each LedFx on a broker needs one of its own.",
@@ -26870,7 +26867,7 @@
         "additionalProperties": false,
         "properties": {
           "ca_certificate": {
-            "description": "A PEM file with the authority that signed the broker's certificate. Leave it empty to trust the authorities this computer trusts.",
+            "description": "Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.",
             "maxLength": 8192,
             "title": "Certificate authority",
             "type": "string"
@@ -26903,17 +26900,16 @@
             "writeOnly": true
           },
           "port": {
-            "description": "MQTT port",
+            "description": "Usually 1883, or 8883 over TLS.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
             "type": "integer"
           },
           "tls": {
-            "description": "The connection is encrypted, and the broker's certificate is checked.",
+            "description": "The connection is encrypted, and the broker's certificate is checked. The port is then usually 8883.",
             "title": "Connect over TLS",
-            "type": "boolean",
-            "x-ledfx-leads": true
+            "type": "boolean"
           },
           "topic": {
             "description": "First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Each LedFx on a broker needs one of its own.",
@@ -26939,7 +26935,7 @@
         "additionalProperties": false,
         "properties": {
           "ca_certificate": {
-            "description": "A PEM file with the authority that signed the broker's certificate. Leave it empty to trust the authorities this computer trusts.",
+            "description": "Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.",
             "maxLength": 8192,
             "title": "Certificate authority",
             "type": "string"
@@ -26978,17 +26974,16 @@
             "writeOnly": true
           },
           "port": {
-            "description": "MQTT port",
+            "description": "Usually 1883, or 8883 over TLS.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
             "type": "integer"
           },
           "tls": {
-            "description": "The connection is encrypted, and the broker's certificate is checked.",
+            "description": "The connection is encrypted, and the broker's certificate is checked. The port is then usually 8883.",
             "title": "Connect over TLS",
-            "type": "boolean",
-            "x-ledfx-leads": true
+            "type": "boolean"
           },
           "topic": {
             "description": "Change it only if you changed it in Home Assistant.",
