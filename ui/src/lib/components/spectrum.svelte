@@ -2,7 +2,6 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-
 	import SoundLevel from './sound-level.svelte';
 
 	const ledfx = useLedFx();

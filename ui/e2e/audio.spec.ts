@@ -31,6 +31,7 @@ test('choose an input, see that LedFx hears it, set what counts as silence', asy
 	await minimum.press('Enter');
 	await expect(mark).toHaveAttribute('style', /left: 100%/);
 	await expect(status).toContainText('takes this for silence');
+	await expect(loud).toHaveClass(/bg-input/);
 	await minimum.fill('0.2');
 	await minimum.press('Enter');
 	await expect(status).toContainText('hears sound');

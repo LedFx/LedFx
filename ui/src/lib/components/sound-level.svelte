@@ -15,13 +15,14 @@
 </script>
 
 {#if level !== null}
-	<!-- The sentence below the spectrum says whether LedFx takes it for silence. -->
+	<!-- That sentence says it to those who don't see the bar. -->
 	<div class="mt-3" aria-hidden="true">
 		<div class="relative h-2 rounded-full bg-muted" data-testid="sound-level">
 			<div
 				class={[
 					'h-full rounded-full transition-[width] duration-100',
-					level > silence ? 'bg-primary' : 'bg-input'
+					// As the sentence below the spectrum. LedFx waits a moment before it calls it silence.
+					ledfx.audio.state === 'running' ? 'bg-primary' : 'bg-input'
 				]}
 				style:width={percent(level)}
 			></div>
