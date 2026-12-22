@@ -23,6 +23,7 @@ from pydantic import (
     ValidationError,
     ValidationInfo,
 )
+from pydantic.fields import FieldInfo
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import InitErrorDetails, PydanticCustomError, core_schema
 
@@ -200,6 +201,11 @@ class Number:
             "maximum": self.highest,
             X_VARIES: str(self.varies),
         }
+
+
+def number_of(field: FieldInfo) -> Number | None:
+    """What the number of a model's field can be. None: it is no number."""
+    return next((data for data in field.metadata if isinstance(data, Number)), None)
 
 
 Color = Annotated[
