@@ -20,7 +20,9 @@ from ledfx.power import RESTART_EXIT_CODE
 from ledfx.settings import ConfigNotWritten, MigrationFailed
 
 RUNTIME_KEYS = ("hosts", "ledfx_presets", "configuration_version", "schema_version")
-CONFIG_KEYS = frozenset(LedFxConfig.model_fields) | frozenset(RUNTIME_KEYS)
+CONFIG_KEYS = frozenset((*LedFxConfig.model_fields, *RUNTIME_KEYS)) - {
+    *V2_ONLY_SETTINGS
+}
 
 
 class ConfigEndpoint(RestEndpoint):
@@ -105,6 +107,9 @@ class ConfigEndpoint(RestEndpoint):
         except Exception as e:  # noqa: BLE001 - body read failures are a 500, as before
             return await self.internal_error(str(e))
         try:
+            for key in V2_ONLY_SETTINGS:
+                if key in patch:
+                    raise Invalid(f"Unknown/forbidden core config key: '{key}'")
             changed = self._ledfx.settings.update(patch)
         except Invalid as e:
             # The quotes: this text was a KeyError's, which shows its repr.

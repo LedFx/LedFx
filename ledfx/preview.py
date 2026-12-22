@@ -1,4 +1,4 @@
-"""Sample the newest frame per preview source and encode it on one loop tick."""
+"""Sample the newest frame per preview source, on the ticks of the loop."""
 
 from __future__ import annotations
 
@@ -6,13 +6,16 @@ import asyncio
 import logging
 import math
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import cached_property
 from typing import TYPE_CHECKING, NamedTuple, Protocol
 
 import numpy as np
 import pybase64
 from numpy.typing import NDArray
+from PIL import Image
 
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import Transmission
@@ -29,6 +32,10 @@ _Source = tuple[bool, str]  # is it a device, and its id
 _Frame = tuple[NDArray[np.generic], int]  # pixels and rows, as submitted
 
 
+MAX_FPS = 120  # the most frames a second of a preview
+MAX_SIDE = 65535  # the most rows or columns a preview frame has
+
+
 @dataclass(frozen=True)
 class PreviewStream:
     """The frames of a virtual, or those a device sent, at one size and rate."""
@@ -36,7 +43,7 @@ class PreviewStream:
     is_device: bool
     source_id: str
     max_pixels: int | None  # None for as many as the light has
-    fps: int
+    fps: int  # at most: see PreviewSampler.fps_of()
 
 
 @dataclass(frozen=True)
@@ -80,9 +87,15 @@ class PreviewSampler:
 
     Producers ask ``wants_virtual`` or ``wants_device`` before copying a
     frame and hand the copy to ``submit`` from any thread. Only the newest
-    frame per stream is kept. The loop encodes due frames on one tick, each
+    frame per stream is kept. One tick of the loop takes the due frames, each
     stream at its own rate, reading the preview config live. Timer handles are
     created only on the loop.
+
+    A ``visualisation_update`` event is encoded in the tick. The frames of a
+    PreviewStream can be large, so a thread makes them, one of each source at a
+    time in all the sizes that are due: meanwhile newer frames replace the one
+    that waits. It is one thread because more of them slow the effects down:
+    they all wait for Python's lock.
     """
 
     def __init__(self, ledfx: _PreviewHost) -> None:
@@ -97,6 +110,8 @@ class PreviewSampler:
         # When the next tick runs: 0 when it is asked for, None without one.
         self._next_tick: float | None = None
         self._timer: asyncio.TimerHandle | None = None  # loop only
+        self._maker = ThreadPoolExecutor(1, thread_name_prefix="preview")
+        self._in_the_making: set[_Source] = set()  # loop only
         self._closed = False
         # Loop-only: (last report time, failures since) per exception class.
         self._errors: dict[str, tuple[float, int]] = {}
@@ -130,6 +145,10 @@ class PreviewSampler:
                     del self._watched[source]
 
         return stop
+
+    def fps_of(self, stream: PreviewStream) -> int:
+        """The most frames a second that a watcher of stream gets."""
+        return min(stream.fps, self._ledfx.config.preview_max_fps)
 
     def wants_virtual(self, virtual_id: str) -> bool:
         """Whether a preview could want this virtual's frames."""
@@ -197,6 +216,7 @@ class PreviewSampler:
             self._closed = True
             self._pending.clear()
             self._due.clear()
+        self._maker.shutdown(wait=False, cancel_futures=True)
 
     def _tick(self) -> None:
         if self._timer is not None:
@@ -205,7 +225,8 @@ class PreviewSampler:
         now = self._ledfx.loop.time()
         ready: list[tuple[_Stream, _Frame]] = []
         with self._lock:
-            for stream in list(self._pending):
+            waiting = [s for s in self._pending if not self._is_in_the_making(s)]
+            for stream in waiting:
                 due = self._due.get(stream, now)
                 if due <= now:
                     ready.append((stream, self._pending.pop(stream)))
@@ -216,43 +237,90 @@ class PreviewSampler:
             for stream, due in list(self._due.items()):
                 if due <= now and stream not in self._pending:
                     del self._due[stream]
+            # One in the making has a tick when it is made.
             self._next_tick = min(
-                (self._due[stream] for stream in self._pending), default=None
+                (self._due[stream] for stream in waiting if stream in self._pending),
+                default=None,
             )
             next_tick = self._next_tick
         # Arm before encoding so a failing frame cannot stall later previews.
         if next_tick is not None:
             self._timer = self._ledfx.loop.call_at(next_tick, self._tick)
-        self._send(ready, now)
+        due_streams: dict[_Source, tuple[_Frame, list[PreviewStream]]] = {}
+        for stream, frame in ready:
+            if isinstance(stream, _EventStream):
+                self._send_event(stream, frame, now)
+            else:
+                # They all wait for the newest frame of the source.
+                source = (stream.is_device, stream.source_id)
+                due_streams.setdefault(source, (frame, []))[1].append(stream)
+        for source, (frame, streams) in due_streams.items():
+            self._in_the_making.add(source)
+            self._ledfx.loop.run_in_executor(
+                self._maker, self._make, source, frame, streams
+            )
+
+    def _is_in_the_making(self, stream: _Stream) -> bool:
+        source = (stream.is_device, stream.source_id)
+        return isinstance(stream, PreviewStream) and source in self._in_the_making
 
     def _interval(self, stream: _Stream) -> float:
         if isinstance(stream, PreviewStream):
-            return 1 / stream.fps
+            return 1 / self.fps_of(stream)
         return 1 / self._ledfx.config.visualisation_fps
 
-    def _send(self, ready: list[tuple[_Stream, _Frame]], now: float) -> None:
-        """Encode the due frames and hand them on. Streams that differ only in
-        rate share the bytes of a frame."""
-        encoded: dict[tuple[_Source, int | None], tuple[_Frame, PreviewFrame]] = {}
-        for stream, frame in ready:
-            source = (stream.is_device, stream.source_id)
-            try:
-                if isinstance(stream, _EventStream):
-                    if self._closed or not self._wants_events(source):
-                        continue
-                    self._ledfx.events.fire_event(self._encode(*source, *frame))
-                    continue
-                with self._lock:
-                    watchers = [*self._watched.get(source, {}).get(stream, ())]
-                if self._closed or not watchers:
-                    continue
-                key = (source, stream.max_pixels)
-                if key not in encoded or encoded[key][0] is not frame:
-                    encoded[key] = (frame, _frame_to_fit(*frame, stream.max_pixels))
-                for deliver in watchers:
-                    self._deliver(deliver, encoded[key][1], stream.source_id, now)
-            except Exception as error:  # noqa: BLE001 - one bad source must not starve the rest
-                self._report_error(stream.source_id, error, now)
+    def _send_event(self, stream: _EventStream, frame: _Frame, now: float) -> None:
+        source = (stream.is_device, stream.source_id)
+        if self._closed or not self._wants_events(source):
+            return
+        try:
+            self._ledfx.events.fire_event(self._encode(*source, *frame))
+        except Exception as error:  # noqa: BLE001 - one bad source must not starve the rest
+            self._report_error(stream.source_id, error, now)
+
+    def _make(
+        self, source: _Source, frame: _Frame, streams: list[PreviewStream]
+    ) -> None:
+        """In the maker's thread: make the frame in each size that streams want,
+        and hand them to the loop."""
+        made: dict[int | None, PreviewFrame] = {}
+        error: Exception | None = None
+        try:
+            whole = _WholeFrame(*frame)
+            for stream in streams:
+                if stream.max_pixels not in made:
+                    made[stream.max_pixels] = whole.to_fit(stream.max_pixels)
+        except Exception as err:  # noqa: BLE001 - the loop reports it
+            error = err
+        if not self._closed:
+            call_on_loop(self._ledfx.loop, self._send, source, made, streams, error)
+
+    def _send(
+        self,
+        source: _Source,
+        made: Mapping[int | None, PreviewFrame],
+        streams: list[PreviewStream],
+        error: Exception | None,
+    ) -> None:
+        """Hand the frames to who watches the streams now, and start on the next."""
+        if self._closed:
+            return
+        self._in_the_making.discard(source)
+        now = self._ledfx.loop.time()
+        _, source_id = source
+        if error is not None:
+            self._report_error(source_id, error, now)
+        with self._lock:
+            watched = self._watched.get(source, {})
+            deliveries = [
+                (deliver, made[stream.max_pixels])
+                for stream in streams
+                if stream.max_pixels in made
+                for deliver in watched.get(stream, ())
+            ]
+        for deliver, frame in deliveries:
+            self._deliver(deliver, frame, source_id, now)
+        self._tick()
 
     def _deliver(
         self,
@@ -311,29 +379,51 @@ class PreviewSampler:
         return VisualisationUpdateEvent(is_device, source_id, encoded, shape, rgb)
 
 
-def _frame_to_fit(
-    pixels: NDArray[np.generic], rows: int, max_pixels: int | None
-) -> PreviewFrame:
-    """The frame with at most max_pixels pixels, in its own proportions. Never
-    enlarged. Pixels after the last full row are left out."""
-    rows = max(1, min(rows, len(pixels)))
-    columns = len(pixels) // rows
-    pixels = pixels[: rows * columns]
-    if max_pixels is not None and rows * columns > max_pixels:
-        shape = _shape_to_fit(rows, columns, max_pixels)
-        pixels = resize_pixels(pixels, (rows, columns), shape)
-        rows, columns = shape
-    return PreviewFrame(rows, columns, pixels.astype(np.uint8, copy=False).tobytes())
+class _WholeFrame:
+    """A frame as its light gets it, to make previews of."""
+
+    def __init__(self, pixels: NDArray[np.generic], rows: int) -> None:
+        """Pixels after the last full row are left out."""
+        self._rows = max(1, min(rows, len(pixels)))
+        self._columns = len(pixels) // self._rows
+        self._colours = (
+            pixels[: self._rows * self._columns]
+            .astype(np.uint8, copy=False)
+            .reshape(self._rows, self._columns, 3)
+        )
+
+    @cached_property
+    def _image(self) -> Image.Image:
+        """One for every size: it takes a while for a big light."""
+        return Image.fromarray(self._colours)
+
+    def to_fit(self, max_pixels: int | None) -> PreviewFrame:
+        """The frame with at most max_pixels pixels, in its own proportions.
+        Never enlarged."""
+        rows, columns = _shape_to_fit(self._rows, self._columns, max_pixels)
+        if (rows, columns) == (self._rows, self._columns):
+            return PreviewFrame(rows, columns, self._colours.tobytes())
+        # A gap of 1.0 averages whole blocks first: up to three times as fast.
+        smaller = self._image.resize(
+            (columns, rows), Image.Resampling.BILINEAR, reducing_gap=1.0
+        )
+        return PreviewFrame(rows, columns, smaller.tobytes())
 
 
-def _shape_to_fit(rows: int, columns: int, max_pixels: int) -> tuple[int, int]:
-    """rows and columns scaled down alike, each at least 1."""
-    scale = math.sqrt(max_pixels / (rows * columns))
+def _shape_to_fit(rows: int, columns: int, max_pixels: int | None) -> tuple[int, int]:
+    """rows and columns scaled down alike, each at least 1 and at most
+    MAX_SIDE, with at most max_pixels together."""
+    count = rows * columns
+    if max_pixels is None:
+        max_pixels = count
+    if count <= max_pixels and max(rows, columns) <= MAX_SIDE:
+        return rows, columns
+    scale = min(math.sqrt(max_pixels / count), MAX_SIDE / max(rows, columns))
     new_rows, new_columns = int(rows * scale), int(columns * scale)
     if new_rows < 1:  # a strip, or nearly one
-        return 1, max(1, min(new_columns, max_pixels))
+        return 1, min(columns, max_pixels, MAX_SIDE)
     if new_columns < 1:
-        return min(new_rows, max_pixels), 1
+        return min(rows, max_pixels, MAX_SIDE), 1
     return new_rows, new_columns
 
 

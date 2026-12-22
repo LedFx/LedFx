@@ -34,6 +34,8 @@ def tables() -> str:
         return f"`{as_dict(messages[message])['name']}`"
 
     def fields(message: str) -> str:
+        if message not in schemas:
+            return "binary"
         names = [
             f"`{name}`"
             for name in as_dict(as_dict(schemas[message])["properties"])

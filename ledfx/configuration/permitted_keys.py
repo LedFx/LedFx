@@ -43,6 +43,7 @@ PERMITTED_KEYS = {
         "openrgb_create_segments",
         "visualisation_fps",
         "visualisation_maxlen",
+        "preview_max_fps",
         "transmission_mode",
         "global_transitions",
         "global_brightness",

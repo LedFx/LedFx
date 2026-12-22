@@ -16,11 +16,20 @@
         "Ok": {
           "$ref": "#/components/messages/Ok"
         },
+        "PreviewFrame": {
+          "$ref": "#/components/messages/PreviewFrame"
+        },
         "Refused": {
           "$ref": "#/components/messages/Refused"
         },
         "SubscribeChanges": {
           "$ref": "#/components/messages/SubscribeChanges"
+        },
+        "SubscribeDevicePreview": {
+          "$ref": "#/components/messages/SubscribeDevicePreview"
+        },
+        "SubscribeVirtualPreview": {
+          "$ref": "#/components/messages/SubscribeVirtualPreview"
         }
       }
     }
@@ -56,6 +65,17 @@
         },
         "summary": "The message with this id was accepted."
       },
+      "PreviewFrame": {
+        "contentType": "application/octet-stream",
+        "description": "Little-endian. Byte 0: 1, the kind. 1: 0. 2-3: rows. 4-5: columns. 6-7: 0. 8-11: the id of the message that opened it. From 12: the pixels, row by row, a byte each for red, green and blue.",
+        "name": "PreviewFrame",
+        "payload": {
+          "format": "binary",
+          "type": "string"
+        },
+        "summary": "What a light shows now.",
+        "x-ledfx-binary-kind": 1
+      },
       "Refused": {
         "name": "error",
         "payload": {
@@ -70,6 +90,22 @@
           "$ref": "#/components/schemas/SubscribeChanges"
         },
         "summary": "Hear which resources change."
+      },
+      "SubscribeDevicePreview": {
+        "description": "As for a virtual, with the frames of whichever virtuals stream to it, in\nthe rows of the device's own virtual.",
+        "name": "subscribe_device_preview",
+        "payload": {
+          "$ref": "#/components/schemas/SubscribeDevicePreview"
+        },
+        "summary": "Watch what a device is sent."
+      },
+      "SubscribeVirtualPreview": {
+        "description": "The colours are those its lights get. Only the newest frame waits for a\nslow client, and a light that shows nothing new sends none. When the\nvirtual is deleted the frames stop; they go on if one with its id is made.",
+        "name": "subscribe_virtual_preview",
+        "payload": {
+          "$ref": "#/components/schemas/SubscribeVirtualPreview"
+        },
+        "summary": "Watch what a virtual shows."
       }
     },
     "schemas": {
@@ -177,6 +213,19 @@
       "Ok": {
         "description": "The message with this id was accepted.",
         "properties": {
+          "fps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "For a preview, the most frames a second it gets: the lowest of what it asked for, the setting preview_max_fps and the light's refresh rate. Else null",
+            "title": "Fps"
+          },
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
@@ -192,7 +241,8 @@
         },
         "required": [
           "type",
-          "id"
+          "id",
+          "fps"
         ],
         "title": "Ok",
         "type": "object"
@@ -436,6 +486,116 @@
         ],
         "title": "SubscribeChanges",
         "type": "object"
+      },
+      "SubscribeDevicePreview": {
+        "additionalProperties": false,
+        "description": "Watch what a device is sent.\n\nAs for a virtual, with the frames of whichever virtuals stream to it, in\nthe rows of the device's own virtual.",
+        "properties": {
+          "device_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Device Id",
+            "type": "string",
+            "x-ledfx-enum-source": "devices"
+          },
+          "fps": {
+            "default": 30,
+            "description": "The most frames a second. LedFx's setting preview_max_fps can lower it, and so does a light that is drawn at a lower rate: the ok says what it gets.",
+            "maximum": 120,
+            "minimum": 1,
+            "title": "Fps",
+            "type": "integer"
+          },
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "max_pixels": {
+            "anyOf": [
+              {
+                "maximum": 16777216,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The most pixels in a frame. A larger light is scaled down in its own proportions; a smaller one is never enlarged. Null for as many as the light has.",
+            "title": "Max Pixels"
+          },
+          "type": {
+            "const": "subscribe_device_preview",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "device_id"
+        ],
+        "title": "SubscribeDevicePreview",
+        "type": "object"
+      },
+      "SubscribeVirtualPreview": {
+        "additionalProperties": false,
+        "description": "Watch what a virtual shows.\n\nThe colours are those its lights get. Only the newest frame waits for a\nslow client, and a light that shows nothing new sends none. When the\nvirtual is deleted the frames stop; they go on if one with its id is made.",
+        "properties": {
+          "fps": {
+            "default": 30,
+            "description": "The most frames a second. LedFx's setting preview_max_fps can lower it, and so does a light that is drawn at a lower rate: the ok says what it gets.",
+            "maximum": 120,
+            "minimum": 1,
+            "title": "Fps",
+            "type": "integer"
+          },
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "max_pixels": {
+            "anyOf": [
+              {
+                "maximum": 16777216,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The most pixels in a frame. A larger light is scaled down in its own proportions; a smaller one is never enlarged. Null for as many as the light has.",
+            "title": "Max Pixels"
+          },
+          "type": {
+            "const": "subscribe_virtual_preview",
+            "title": "Type",
+            "type": "string"
+          },
+          "virtual_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Virtual Id",
+            "type": "string",
+            "x-ledfx-enum-source": "virtuals"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "virtual_id"
+        ],
+        "title": "SubscribeVirtualPreview",
+        "type": "object"
       }
     }
   },
@@ -532,6 +692,100 @@
       "tags": [
         {
           "name": "changes"
+        }
+      ]
+    },
+    "subscribe_device_preview": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SubscribeDevicePreview"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Watch what a device is sent.",
+      "tags": [
+        {
+          "name": "previews"
+        }
+      ]
+    },
+    "subscribe_device_preview.sends": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/PreviewFrame"
+        }
+      ],
+      "summary": "What subscribe_device_preview opens.",
+      "tags": [
+        {
+          "name": "previews"
+        }
+      ]
+    },
+    "subscribe_virtual_preview": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SubscribeVirtualPreview"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Watch what a virtual shows.",
+      "tags": [
+        {
+          "name": "previews"
+        }
+      ]
+    },
+    "subscribe_virtual_preview.sends": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/PreviewFrame"
+        }
+      ],
+      "summary": "What subscribe_virtual_preview opens.",
+      "tags": [
+        {
+          "name": "previews"
         }
       ]
     }

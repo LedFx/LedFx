@@ -1487,6 +1487,13 @@
             "title": "HTTPS Port",
             "type": "integer"
           },
+          "preview_max_fps": {
+            "description": "The most frames a second that a preview of a light gets in API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate",
+            "maximum": 120,
+            "minimum": 1,
+            "title": "Preview Max Fps",
+            "type": "integer"
+          },
           "scan_on_startup": {
             "title": "Scan On Startup",
             "type": "boolean"
@@ -1751,6 +1758,14 @@
             "title": "HTTPS Port",
             "type": "integer"
           },
+          "preview_max_fps": {
+            "default": 120,
+            "description": "The most frames a second that a preview of a light gets in API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate",
+            "maximum": 120,
+            "minimum": 1,
+            "title": "Preview Max Fps",
+            "type": "integer"
+          },
           "scan_on_startup": {
             "default": false,
             "title": "Scan On Startup",
@@ -1942,6 +1957,14 @@
             "maximum": 65535,
             "minimum": 1,
             "title": "HTTPS Port",
+            "type": "integer"
+          },
+          "preview_max_fps": {
+            "default": 120,
+            "description": "The most frames a second that a preview of a light gets in API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate",
+            "maximum": 120,
+            "minimum": 1,
+            "title": "Preview Max Fps",
             "type": "integer"
           },
           "scan_on_startup": {
@@ -31067,6 +31090,7 @@
                       "transmission_mode",
                       "visualisation_fps",
                       "visualisation_maxlen",
+                      "preview_max_fps",
                       "global_transitions",
                       "scan_on_startup",
                       "create_segments",
@@ -31090,7 +31114,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 28,
+                  "maxItems": 29,
                   "type": "array"
                 },
                 {
