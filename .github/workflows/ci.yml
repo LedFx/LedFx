@@ -54,7 +54,7 @@ jobs:
   # runner-retry.yml opens an issue.
   #
   # A PR runs the macOS jobs only when it changes something macOS-specific
-  # (see the case below) or a dependency with a macOS wheel or build
+  # (see the case below) or a dependency with a macOS wheel, code or build
   # (.github/scripts/macos_deps.py). GitHub's macOS arm64 runners are scarce:
   # in December 2026 PRs waited one to two hours for one and were cancelled
   # before any ran, and no macOS job failed on code.

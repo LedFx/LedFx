@@ -7,6 +7,8 @@ uv.lock and nothing else macOS-specific. It compares the base branch's copies
 
 - a locked package with a platform wheel, or with no wheel at all (built from
   source on the macOS runner), was added, removed or changed;
+- so was a locked package that asks for something on macOS only, as audio-hotplug
+  asks for PyObjC: it has code that runs nowhere else;
 - a dependency on a darwin marker was added, removed or changed;
 - the lock's Python range, resolution markers or options moved, or a locked
   package comes from somewhere other than a registry or this project;
@@ -14,7 +16,7 @@ uv.lock and nothing else macOS-specific. It compares the base branch's copies
   not, so CI would resolve afresh;
 - either base file is unreadable.
 
-A pure-Python (py3-none-any) bump prints "false": the Linux and Windows jobs
+Any other pure-Python (py3-none-any) bump prints "false": the Linux and Windows jobs
 test it. The project's own version (the release PR) is ignored.
 """
 
@@ -82,6 +84,18 @@ def native(pkg):
     return any(not w["url"].endswith("-none-any.whl") for w in wheels)
 
 
+def has_macos_part(pkg):
+    """True when this package depends on something that only macOS gets."""
+    if own(pkg):
+        return False
+    on_macos, elsewhere = set(), set()
+    for edge in edges(pkg):
+        dep = json.loads(edge)
+        macos_only = "sys_platform == 'darwin'" in dep.get("marker", "")
+        (on_macos if macos_only else elsewhere).add(dep["name"])
+    return bool(on_macos - elsewhere)
+
+
 def unversioned(pkgs):
     return [
         {k: v for k, v in p.items() if k != "version"} if own(p) else p for p in pkgs
@@ -125,6 +139,9 @@ def reasons(base_pyproject, base_lock):
             continue
         if name in is_native:
             yield f"{name}: platform-specific package changed"
+            continue
+        if any(map(has_macos_part, (*before, *after))):
+            yield f"{name}: package with a macOS part changed"
             continue
         moved = set().union(*map(edges, before)) ^ set().union(*map(edges, after))
         for edge in sorted(moved):

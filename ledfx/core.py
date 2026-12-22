@@ -304,7 +304,9 @@ class LedFxCore:
         return self.config.dev_mode
 
     def _start_audio_device_monitor(self):
-        """Start the audio device monitor for the current platform."""
+        """Start the audio device monitor for the current platform. LedFx runs
+        without it, so only the smoke test fails when it can't start. It needs no
+        audio device."""
         try:
             self.audio_device_monitor = create_monitor(loop=self.loop, debounce_ms=200)
             if self.audio_device_monitor:
@@ -313,7 +315,11 @@ class LedFxCore:
                 _LOGGER.info("Audio device monitor enabled")
             else:
                 _LOGGER.debug("Audio device monitoring not available on this platform")
-        except Exception as e:  # noqa: BLE001
+                if self.ci_testing:
+                    raise RuntimeError("There is no audio device monitor")
+        except Exception as e:
+            if self.ci_testing:
+                raise
             _LOGGER.warning(
                 "Failed to start audio device monitor: %s. "
                 "Device list will not update automatically when devices are added/removed.",
