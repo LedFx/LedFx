@@ -29,7 +29,7 @@ LedFx sends none until somebody agrees, and no answer is a no. You can answer in
 
 No messages are in a report, neither an error's nor the log's, as they can hold the names of your devices, addresses, paths of files and settings. The name of your computer is left out too. If you added code of your own to LedFx, such as an effect, a report can show the names of its files and functions. To see what a report looks like, open `/api/v2/system/crash-report-example` on your LedFx, for example `http://localhost:8888/api/v2/system/crash-report-example`. LedFx makes it for you and doesn't send it.
 
-Sentry stores the reports in the United States. It deletes them after a time that [depends on the plan](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/) LedFx has there.
+Sentry stores the reports in the United States. It keeps them for [at most 30 days](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/), and its [backups](https://sentry.io/security/) of them for at most 14 days more.
 
 An imported config never turns crash reports on.
 
