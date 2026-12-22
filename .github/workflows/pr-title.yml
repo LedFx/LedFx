@@ -29,9 +29,12 @@ concurrency:
 jobs:
   check:
     name: Conventional PR title
-    # No job-level condition: this is a required check, and a skipped run
-    # counts as passing, so a description edit after a failed title would
-    # otherwise turn it green. Re-checking an unchanged title is cheap.
+    # Only a closed PR is skipped: an edit of its text would take a runner for
+    # nothing, and reopening it checks the title again. No other condition: this
+    # is a required check, and a skipped run counts as passing, so a description
+    # edit after a failed title would otherwise turn it green. Re-checking an
+    # unchanged title is cheap.
+    if: github.event.pull_request.state == 'open'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
