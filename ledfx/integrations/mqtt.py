@@ -69,7 +69,13 @@ class _BrokerSocket(ssl.SSLSocket):
     @override
     def do_handshake(self, block: bool = False) -> None:
         self.settimeout(HANDSHAKE_TIMEOUT)
-        super().do_handshake(block)  # paho makes it non-blocking afterwards
+        try:
+            super().do_handshake(block)  # paho makes it non-blocking afterwards
+        except BaseException:
+            # paho doesn't close it, and the error that LedFx keeps
+            # (_keep_tls_failure) would hold it open.
+            self.close()
+            raise
 
 
 # How a handshake fails. A broker without TLS may just reset the connection.
