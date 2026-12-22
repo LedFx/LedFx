@@ -14,6 +14,7 @@ from ledfx.effects.demand import READ_WITHIN_BLOCKS, Demand
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
 from ledfx.events import Event, Events, GraphUpdateEvent
+from ledfx.spectrum import Spectrum
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
 
@@ -31,6 +32,7 @@ class Player:
         self.loop = FakeLoop()
         self.events = Events(SimpleNamespace(loop=self.loop))
         self.source._ledfx.events = self.events
+        self.source._ledfx.spectrum = Spectrum(self.source._ledfx)
         self.source._config = AudioConfig(min_volume=0.2)
         self.source.initialise_analysis()
         self.level = 1.0

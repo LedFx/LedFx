@@ -6,11 +6,12 @@ import struct
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.core.problem import Problem
 from ledfx.events import Resource, ResourceChange
 
+LogLevel = Literal["info", "warning", "error", "critical"]
 MAX_ID = 2**32 - 1  # it has 4 bytes in a binary message
 StreamId = Annotated[int, Field(ge=0, le=MAX_ID)]
 
@@ -116,7 +117,8 @@ class Ok(ServerMessage):
         default=None,
         description="For a preview, the most frames a second it gets: the lowest of"
         " what it asked for, the setting preview_max_fps and the light's refresh"
-        " rate. Else null",
+        " rate. For the spectrum, the lower of what it asked for and how often"
+        " LedFx reads the sound. Else null",
     )
 
 
@@ -187,6 +189,41 @@ class VirtualDiagnostics(ServerMessage):
     devices: list[DeviceDiagnostics] = Field(
         description="Each WLED that it has a segment on. Other devices say nothing"
         " of themselves and are not in the list."
+    )
+
+
+class SpectrumBands(ServerMessage):
+    """The bands of the spectrum, before its first frame and whenever they change."""
+
+    type: Literal["spectrum_bands"] = "spectrum_bands"
+    id: StreamId
+    frequencies_hz: list[int] = Field(
+        description="The middle of each band, from low to high: one for each column"
+        " of the SpectrumFrames that follow"
+    )
+
+
+class LogLine(ServerMessage):
+    """A line of LedFx's log."""
+
+    time: AwareDatetime
+    level: LogLevel
+    source: str = Field(description="What logged it, such as ledfx.virtuals")
+    text: str = Field(
+        description="Without the login and query of any URL. An error can have a"
+        " traceback, on more lines."
+    )
+
+
+class Log(ServerMessage):
+    """New lines of LedFx's log, oldest first."""
+
+    type: Literal["log"] = "log"
+    id: StreamId
+    lines: list[LogLine]
+    missed: int = Field(
+        description="How many lines before these were left out, as the client was"
+        " too slow for them"
     )
 
 

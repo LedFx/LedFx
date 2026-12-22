@@ -668,6 +668,21 @@ class Melbanks:
                 self.send_melbank_event(i)
         else:
             self.send_melbank_event(len(self.melbank_processors) - 1)
+        self.send_spectrum()
+
+    def send_spectrum(self) -> None:
+        """Give who watches the spectrum the melbank that reaches highest."""
+        if not self._audio._audio_stream_active:
+            return
+        watchers = self._ledfx.spectrum.take_due()
+        if watchers:
+            highest = len(self.melbank_processors) - 1
+            self.want(highest)
+            self._ledfx.spectrum.send(
+                watchers,
+                self.melbanks_filtered[highest],
+                self.melbank_processors[highest].melbank_frequencies,
+            )
 
     def send_melbank_event(self, i):
         graph_id = f"melbank_{i}"

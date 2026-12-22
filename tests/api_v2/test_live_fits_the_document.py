@@ -2,6 +2,7 @@
 document: a client's types are made from that."""
 
 import json
+import logging
 import struct
 from collections.abc import AsyncIterator, Callable, Iterable
 from copy import deepcopy
@@ -28,7 +29,9 @@ from ledfx.devices.wled import WLEDDevice
 from ledfx.devices.wled_reports import WledReports
 from ledfx.events import LedFxShutdownEvent, Resource, ResourceChangedEvent
 from ledfx.frame_times import FrameTimer
+from ledfx.log_queue import LogQueue
 from ledfx.preview import PreviewKind, PreviewSampler
+from ledfx.spectrum import Spectrum
 from ledfx.utils import WLED
 from tests.api_v2.live_client import Json, LiveClient
 from tests.api_v2.test_live_diagnostics import ROOM, WALL, draw_a_second
@@ -77,6 +80,17 @@ def a_second_is_drawn(core: MagicMock) -> None:
     draw_a_second(core, ROOM, sends_frames=True)
 
 
+def the_sound_is_read(core: MagicMock) -> None:
+    levels, frequencies = np.array([0.0, 0.5, 1.5]), np.array([20, 400, 15000])
+    core.spectrum.send(core.spectrum.take_due(), levels, frequencies)
+
+
+def something_is_logged(core: MagicMock) -> None:
+    core.log_queue.handle(
+        logging.LogRecord("ledfx", logging.INFO, __file__, 1, "Hi", None, None)
+    )
+
+
 # One for each message type of a client. A new one needs a case here, which
 # makes LedFx send everything that its handler names in ``sends``.
 CASES = {
@@ -85,6 +99,8 @@ CASES = {
     "subscribe_device_preview": Case(
         {"device_id": IDS.matrix_device}, a_device_is_sent_to
     ),
+    "subscribe_log": Case({}, something_is_logged),
+    "subscribe_spectrum": Case({"fps": 60}, the_sound_is_read),
     "subscribe_virtual_diagnostics": Case({"virtual_id": ROOM}, a_second_is_drawn),
     "subscribe_virtual_preview": Case(
         {"virtual_id": IDS.bird, "max_pixels": 20, "fps": 60}, a_virtual_is_drawn
@@ -108,6 +124,8 @@ async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
         core.preview_sampler = PreviewSampler(core)
         core.frame_timer = FrameTimer(core.loop)
         core.wled_reports = WledReports(core.loop)
+        core.spectrum = Spectrum(core)
+        core.log_queue = LogQueue(core.loop)
         wall = WLEDDevice(
             device_context(),
             WLEDDevice.Config.model_validate(

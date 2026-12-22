@@ -4,7 +4,7 @@ import asyncio
 import copy
 import logging
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 from typing_extensions import override
@@ -34,6 +34,7 @@ class LogQueue(logging.Handler):
         self._maxsize = maxsize
         self._latest: deque[logging.LogRecord] = deque(maxlen=maxsize)
         self._readers: set[asyncio.Queue[logging.LogRecord]] = set()
+        self._followers: list[Callable[[logging.LogRecord], None]] = []
         self._loop = loop
 
     @contextmanager
@@ -50,6 +51,17 @@ class LogQueue(logging.Handler):
             yield records
         finally:
             self._readers.remove(records)
+
+    def follow(
+        self, on_record: Callable[[logging.LogRecord], None]
+    ) -> Callable[[], None]:
+        """Call on_record with the latest records, and with each new one until
+        the returned function is called. It must not log. Loop only."""
+        assert_loop_thread(self._loop)
+        for record in self._latest:
+            on_record(record)
+        self._followers.append(on_record)
+        return lambda: self._followers.remove(on_record)
 
     def install(self) -> None:
         """Start receiving every record logged in this process."""
@@ -93,3 +105,5 @@ class LogQueue(logging.Handler):
             if records.full():
                 records.get_nowait()
             records.put_nowait(record)
+        for on_record in tuple(self._followers):
+            on_record(record)

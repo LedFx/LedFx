@@ -73,7 +73,7 @@ async def serve_live(
         connections.append(connection)
         return await connection.run()
 
-    async with serve(handler) as served:
+    async with serve(handler, core) as served:
         try:
             yield LiveServer(served, connections)
         finally:

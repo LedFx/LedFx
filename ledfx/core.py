@@ -62,6 +62,7 @@ from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.snapcast.stream import FLAC_AVAILABLE
 from ledfx.snapcast_servers import SnapcastServers
+from ledfx.spectrum import Spectrum
 from ledfx.updates import check_for_update
 from ledfx.utils import (
     currently_frozen,
@@ -438,11 +439,12 @@ class LedFxCore:
         self.stop(3)
 
     def setup_visualisation_events(self) -> None:
-        """Create the sampler that turns frames into visualisation updates, and
-        what measures the frames."""
+        """Create the sampler that turns frames into visualisation updates,
+        what measures the frames, and what hands out the spectrum."""
         self.preview_sampler = PreviewSampler(self)
         self.frame_timer = FrameTimer(self.loop)
         self.wled_reports = WledReports(self.loop)
+        self.spectrum = Spectrum(self)
 
     def check_for_updates_from_tray(self) -> None:
         """Check for updates because the user chose it in the tray menu.
