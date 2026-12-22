@@ -715,6 +715,7 @@ async def test_one_that_took_too_long_is_judged_anew_on_another_light(
     await _looked_at()
     assert draft.light_lost is LightLost.TOO_SLOW
     await core.drafts.move(draft.id, MATRIX)
+    assert not draft.effect.status.too_slow, "before its first frame there"
     _next_color(_light(core, MATRIX))
     await _looked_at()
     assert not draft.effect.status.too_slow

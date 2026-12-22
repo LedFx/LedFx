@@ -43,6 +43,7 @@ from ledfx.saved_effects import SavedChange
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
     from ledfx.events import ResourceChange
+    from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -109,6 +110,12 @@ class DraftEffect(BuiltEffect):
         with self.lock:
             self._revisions[version] = revision
             self.go_over_to(version, pace)
+            self._status = self._present_status()
+
+    @override
+    def activate(self, channel: "Virtual") -> None:
+        super().activate(channel)
+        with self.lock:
             self._status = self._present_status()
 
     @override
