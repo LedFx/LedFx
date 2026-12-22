@@ -1,0 +1,10 @@
+{
+	"DebugDevices": {
+		"devices": [
+			{
+				"type": "keyboard",
+				"name": "Keyboard"
+			}
+		]
+	}
+}

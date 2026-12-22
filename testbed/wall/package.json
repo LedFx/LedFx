@@ -1,0 +1,13 @@
+{
+	"name": "ledfx-testbed-wall",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"license": "GPL-3.0-only",
+	"dependencies": {
+		"multicast-dns": "7.2.5"
+	},
+	"devDependencies": {
+		"@types/multicast-dns": "^7.2.4"
+	}
+}

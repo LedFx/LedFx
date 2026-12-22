@@ -1,0 +1,5 @@
+node_modules/
+test-results/
+
+# LedFx's own .gitignore leaves lock files out. This one is needed.
+!package-lock.json

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width" />
+	<title>Pixel wall</title>
+	<style>
+		:root {
+			color-scheme: dark;
+			font:
+				15px/1.5 system-ui,
+				sans-serif;
+		}
+		body {
+			margin: 2rem auto;
+			max-width: 70rem;
+			padding: 0 1rem;
+			background: #111;
+			color: #ddd;
+		}
+		h1 {
+			font-size: 1.4rem;
+		}
+		h2 {
+			font-size: 1rem;
+			margin: 1.5rem 0 0.25rem;
+		}
+		h2 span {
+			color: #999;
+			font-weight: normal;
+		}
+		.pixels {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 2px;
+		}
+		i {
+			width: 10px;
+			height: 10px;
+			border-radius: 2px;
+		}
+	</style>
+	<h1>Pixel wall</h1>
+	<p id="none">Nothing has come yet. Add a device in LedFx with the address <code>wall</code>.</p>
+	<main></main>
+	<script>
+		const main = document.querySelector('main');
+		async function draw() {
+			const lights = await (await fetch('/lights')).json();
+			document.querySelector('#none').hidden = lights.length > 0;
+			const shown = await Promise.all(
+				lights.map(async ({ name }) => (await fetch('/lights/' + encodeURIComponent(name))).json())
+			);
+			main.replaceChildren(
+				...shown.flatMap(({ name, pixels, frames, malformed, ageMs, rgb = [] }) => {
+					const title = document.createElement('h2');
+					const facts = document.createElement('span');
+					facts.textContent =
+						` ${pixels} pixels, ${frames} frames` +
+						(malformed ? `, ${malformed} malformed` : '') +
+						(ageMs > 2000 ? `, silent for ${Math.round(ageMs / 1000)} s` : '');
+					title.append(name, facts);
+					const row = document.createElement('div');
+					row.className = 'pixels';
+					for (const colour of rgb) {
+						const pixel = document.createElement('i');
+						pixel.style.background = colour;
+						row.append(pixel);
+					}
+					return [title, row];
+				})
+			);
+		}
+		async function again() {
+			await draw().catch(() => {});
+			setTimeout(again, 100);
+		}
+		again();
+	</script>
+</html>
