@@ -270,9 +270,7 @@ async def _find(ledfx: "LedFxCore", src: str) -> str:
 
 def _check_is_picture(path: str) -> None:
     """Raise Invalid for another file that is in the user's folder."""
-    is_valid, error = assets.validate_asset_extension(path)
-    if not is_valid:
-        raise Invalid(error or "This is not a picture")
+    assets.check_picture_name(path)
 
 
 def _stored_picture(path: str) -> PictureFile:

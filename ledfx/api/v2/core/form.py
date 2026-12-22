@@ -22,32 +22,31 @@ class UploadFile:
     place of JSON, with a part for each field."""
 
     max_bytes: int
+    kind: str = "file"  # what people call it
 
 
-def largest_part(body: object) -> int | None:
-    """How large a part of the form can be; None when the body is JSON."""
+def largest_file(body: object) -> UploadFile | None:
+    """The largest file that the form takes; None when the body is JSON."""
     if not (isinstance(body, type) and issubclass(body, BaseModel)):
         return None
-    return max(
-        (
-            marker.max_bytes
-            for field in body.model_fields.values()
-            for marker in field.metadata
-            if isinstance(marker, UploadFile)
-        ),
-        default=None,
-    )
+    files = [
+        marker
+        for field in body.model_fields.values()
+        for marker in field.metadata
+        if isinstance(marker, UploadFile)
+    ]
+    return max(files, key=lambda file: file.max_bytes) if files else None
 
 
 async def read_form(
-    request: web.Request, fields: frozenset[str], max_part_bytes: int
+    request: web.Request, fields: frozenset[str], largest: UploadFile
 ) -> dict[str, bytes]:
     """The parts of the form by their names. It reads no more than one part of
-    max_part_bytes for each field: a part that is too large, has another name or
-    comes twice ends it."""
+    the largest file's size for each field: a part that is too large, has another
+    name or comes twice ends it."""
     parts: dict[str, bytes] = {}
     try:
-        reader = await request.clone(client_max_size=max_part_bytes).multipart()
+        reader = await request.clone(client_max_size=largest.max_bytes).multipart()
         while (part := await reader.next()) is not None:
             if not isinstance(part, BodyPartReader):
                 raise ValueError("a form in a form")  # noqa: TRY004 - the client's
@@ -63,7 +62,7 @@ async def read_form(
             413,
             "too-large",
             "Request too large",
-            f"A part of the form is larger than {max_part_bytes // 1024**2} MB",
+            f"This {largest.kind} is larger than {largest.max_bytes // 1024**2} MB.",
         ) from None
     except (ValueError, RuntimeError, AssertionError, HttpProcessingError):
         # What aiohttp's reader raises for a form that is broken off or has no

@@ -8,8 +8,14 @@ if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 
-# People call a virtual a light. v2 says so to them; v1 and the log don't.
-_FOR_PEOPLE = {"virtual": "light", "Virtual": "Light"}
+# People call a virtual a light, and an asset a picture. v2 says so to them; v1 and
+# the log don't.
+_FOR_PEOPLE = {
+    "virtual": "light",
+    "Virtual": "Light",
+    "Asset": "Picture",
+    "Built-in asset": "Built-in picture",
+}
 
 
 def for_people(kind: str) -> str:

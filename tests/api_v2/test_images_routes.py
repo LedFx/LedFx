@@ -5,8 +5,10 @@ import base64
 import builtins
 import io
 import os
+import struct
 import threading
 import time
+import zlib
 from collections.abc import Awaitable, Callable, Iterator
 from datetime import UTC, datetime, tzinfo
 from pathlib import Path
@@ -34,6 +36,10 @@ from tests.test_utilities.resource_changes import resource_changes
 V = "/api/v2"
 WEB = "https://images.example.com/flag.png"
 GONE = "https://images.example.com/gone.png?token=5ec2e7"
+TOO_MANY_PIXELS = (
+    "This picture has too many pixels. LedFx takes as many as 4096 × 4096: make it"
+    " smaller."
+)
 
 
 _ASSETS = TypeAdapter(list[Asset])
@@ -46,6 +52,19 @@ def png(color: str = "red", width: int = 32, height: int = 32) -> bytes:
     a compressor makes of them differs from one system to the next."""
     data = io.BytesIO()
     Image.new("RGB", (width, height), color).save(data, "PNG", compress_level=0)
+    return data.getvalue()
+
+
+def png_that_says_its_size(width: int, height: int) -> bytes:
+    """A small file, as only its header tells of so many pixels."""
+    header = b"IHDR" + struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    start = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", len(header) - 4) + header
+    return start + struct.pack(">I", zlib.crc32(header)) + png()[33:]
+
+
+def jpeg() -> bytes:
+    data = io.BytesIO()
+    Image.new("RGB", (32, 32), "red").save(data, "JPEG")
     return data.getvalue()
 
 
@@ -429,6 +448,82 @@ async def test_a_refused_upload_names_the_part(
     assert await listed(v2_client) == before
 
 
+@pytest.mark.parametrize(
+    ("path", "file", "detail"),
+    [
+        (
+            "led.png",
+            jpeg(),
+            "This is a JPEG with the ending .png: rename it to .jpg.",
+        ),
+        ("led.jpg", png(), "This is a PNG with the ending .jpg: rename it to .png."),
+        (
+            "led.png",
+            b"no picture",
+            (
+                "LedFx can't read this file as a picture. It is damaged, or another"
+                " kind of file."
+            ),
+        ),
+        (
+            "led.png",
+            png_that_says_its_size(20_000, 20_000),
+            TOO_MANY_PIXELS,
+        ),
+        (
+            "led.png",
+            png_that_says_its_size(5_000, 5_000),
+            TOO_MANY_PIXELS,
+        ),
+        (
+            "photo.heic",
+            png(),
+            "LedFx doesn't take .heic files. Save the picture as a PNG or JPEG.",
+        ),
+        ("led", png(), "The name of a picture needs an ending, such as .png."),
+        (
+            "ä" * 256 + ".png",
+            png(),
+            "LedFx can't store a picture with this name: give it another one.",
+        ),
+    ],
+)
+async def test_a_refused_upload_says_what_helps(
+    v2_client: Client, path: str, file: bytes, detail: str
+) -> None:
+    response = await v2_client.post(f"{V}/assets", data=upload(path, file))
+    assert response.status == 422
+    problem = await response.json()
+    assert problem["detail"] == detail
+    assert [error["msg"] for error in problem["errors"]] == [detail]
+
+
+async def test_an_animation_that_is_too_long_is_refused_with_what_helps(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.utilities.security_utils.MAX_IMAGE_FRAMES", 1)
+    response = await v2_client.post(
+        f"{V}/assets", data=upload("moves.gif", gif("red", "blue"))
+    )
+    assert (await response.json())["detail"] == (
+        "This animation has too many frames, or too large ones: make it shorter or"
+        " smaller."
+    )
+
+
+async def test_a_picture_that_is_gone_is_called_a_picture(v2_client: Client) -> None:
+    for src, detail in (
+        ("moves.gif", "Picture 'moves.gif' not found"),
+        ("builtin://moves.gif", "Built-in picture 'moves.gif' not found"),
+    ):
+        assert (
+            await expect_problem(
+                v2_client, "/images/thumbnail", 404, "not-found", src=src
+            )
+            == detail
+        )
+
+
 async def test_a_picture_cannot_take_the_place_of_a_folder(
     v2_client: Client, pictures: Path
 ) -> None:
@@ -444,6 +539,7 @@ async def test_an_upload_over_10_mb_is_413(v2_client: Client) -> None:
         f"{V}/assets", data=upload("large.png", bytes(10 * 1024**2 + 1))
     )
     assert response.status == 413
+    assert (await response.json())["detail"] == "This picture is larger than 10 MB."
 
 
 async def test_the_other_pages_hear_of_a_change(

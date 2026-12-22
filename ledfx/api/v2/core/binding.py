@@ -36,7 +36,12 @@ from ledfx.api.v2.core.encode import (
     json_with_etag,
     validate_responses_enabled,
 )
-from ledfx.api.v2.core.form import FORM_MEDIA_TYPE, largest_part, read_form
+from ledfx.api.v2.core.form import (
+    FORM_MEDIA_TYPE,
+    UploadFile,
+    largest_file,
+    read_form,
+)
 from ledfx.api.v2.core.partial import Patch, aliased_field, partial_model
 from ledfx.api.v2.core.problem import (
     ProblemDetailError,
@@ -94,12 +99,12 @@ class BoundRoute:
     body_default: object = None  # what a request without a body stands for
     return_type: object = None  # the return annotation
     patch_model: type[BaseModel] | None = None  # M for a Partial[M] body
-    largest_part: int | None = None  # in bytes, when the body is a form with a file
+    largest_file: UploadFile | None = None  # when the body is a form with a file
     location: bool = False  # set by link_locations: 201s answer with Location
 
     @property
     def body_media_type(self) -> str:
-        return "application/json" if self.largest_part is None else FORM_MEDIA_TYPE
+        return "application/json" if self.largest_file is None else FORM_MEDIA_TYPE
 
     async def __call__(self, request: web.Request) -> web.StreamResponse:
         self._check_media_type(request)
@@ -121,7 +126,7 @@ class BoundRoute:
         # takes a file. Bodiless command POSTs pass.
         if request.method not in _UNSAFE_METHODS:
             return
-        if self.largest_part is None and not request.body_exists:
+        if self.largest_file is None and not request.body_exists:
             return
         if request.content_type != self.body_media_type:
             raise ProblemError(
@@ -158,8 +163,8 @@ class BoundRoute:
     async def _bind_body(
         self, request: web.Request, name: str, kwargs: dict[str, object]
     ) -> list[ProblemDetailError]:
-        if self.largest_part is not None:
-            return await self._bind_form(request, name, kwargs, self.largest_part)
+        if self.largest_file is not None:
+            return await self._bind_form(request, name, kwargs, self.largest_file)
         raw = await request.read()
         if not raw and self.body_default is not None:
             kwargs[name] = self.body_default
@@ -188,12 +193,12 @@ class BoundRoute:
         request: web.Request,
         name: str,
         kwargs: dict[str, object],
-        max_part_bytes: int,
+        largest: UploadFile,
     ) -> list[ProblemDetailError]:
         if self.body_adapter is None or not _is_model(self.body_type):
             raise AssertionError("a form is always one model")
         fields = frozenset(self.body_type.model_fields)
-        form = await read_form(request, fields, max_part_bytes)
+        form = await read_form(request, fields, largest)
         try:
             # Not strict: a form has only text and files, so "true" is a boolean
             kwargs[name] = self.body_adapter.validate_python(
@@ -400,7 +405,7 @@ def bind(spec: RouteSpec) -> BoundRoute:
                 body_type = annotation
                 body_adapter = _adapter(annotation, where)
                 if param.default is not inspect.Parameter.empty:
-                    if largest_part(annotation) is not None:
+                    if largest_file(annotation) is not None:
                         raise BuildError(f"{where}: a form can't have a default")
                     body_default = param.default
         elif _is_scalar(annotation) or _list_item(annotation) is not None:
@@ -457,7 +462,7 @@ def bind(spec: RouteSpec) -> BoundRoute:
         body_default=body_default,
         return_type=returns,
         patch_model=patch_model,
-        largest_part=largest_part(body_type),
+        largest_file=largest_file(body_type),
     )
 
 

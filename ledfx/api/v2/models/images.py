@@ -113,9 +113,9 @@ class AssetUpload(BaseModel):
     model_config = _CLOSED
 
     path: AssetPath
-    file: Annotated[bytes, UploadFile(max_bytes=DEFAULT_MAX_ASSET_SIZE_BYTES)] = Field(
-        description="The picture, up to 10 MB."
-    )
+    file: Annotated[
+        bytes, UploadFile(max_bytes=DEFAULT_MAX_ASSET_SIZE_BYTES, kind="picture")
+    ] = Field(description="The picture, up to 10 MB.")
     overwrite: bool = Field(
         default=False,
         description="Replace the picture that has this path, instead of storing"
