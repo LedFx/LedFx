@@ -4,6 +4,7 @@ import ast
 import hashlib
 import inspect
 import json
+import re
 import sys
 from collections.abc import Callable
 from functools import cache
@@ -124,10 +125,15 @@ def _sorted_text(schema: object) -> str:
 
 
 async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
-    """But for MQTT's topic (test_mqtt_needs_a_topic). A keyword that SchemaNode
-    doesn't have is a 500 here: add it."""
+    """But for MQTT's topic (test_mqtt_needs_a_topic), and the audio servers, which
+    v1 has no schemas for. A keyword that SchemaNode doesn't have is a 500 here: add
+    it."""
     v1 = build_schemas()
-    listed = await _get(v2_client, SCHEMAS)
+    listed = [
+        item
+        for item in await _get(v2_client, SCHEMAS)
+        if item["kind"] != "audio_server"
+    ]
     expected = {
         (kind, type_id): as_dict(entry)["schema"]
         for kind, v1_kind in V1_KIND.items()
@@ -434,6 +440,113 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
     }
 
 
+async def test_an_audio_server_has_the_form_that_adds_it(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
+    listed = await _get(v2_client, f"{SCHEMAS}/audio_server")
+    schemas = [as_dict(item.pop("schema")) for item in listed]
+    assert listed == [
+        {
+            "kind": "audio_server",
+            "type": "sendspin",
+            "name": "Sendspin",
+            "summary": "Plays what Music Assistant or another Sendspin server plays.",
+            "advanced": ["client_name"],
+            "changeable": ["server_url", "client_name"],
+            "secret_parts": ["server_url"],
+        },
+        {
+            "kind": "audio_server",
+            "type": "snapcast",
+            "name": "Snapcast",
+            "summary": "Plays what a Snapserver plays in several rooms at once.",
+            "advanced": ["port", "client_name"],
+            "changeable": ["host", "port", "client_name"],
+            "secret_parts": [],
+        },
+    ]
+    settings = [as_dict(schema["properties"]) for schema in schemas]
+    assert [list(each) for each in settings] == [
+        ["name", "server_url", "client_name"],
+        ["name", "host", "port", "client_name"],
+    ]
+    assert [schema["required"] for schema in schemas] == [
+        ["name", "server_url"],
+        ["name", "host"],
+    ]
+    sendspin, snapcast = settings
+    assert as_dict(sendspin["server_url"])["title"] == "Address"
+    assert as_dict(snapcast["port"])["default"] == 1704
+
+
+@pytest.mark.parametrize(
+    ("server", "routes"),
+    [
+        (
+            {"name": "Kitchen", "server_url": "ws://192.0.2.7:8927/sendspin"},
+            "sendspin-servers",
+        ),
+        ({"name": "Kitchen", "host": "192.0.2.7"}, "snapcast-servers"),
+    ],
+)
+async def test_an_audio_servers_form_has_what_its_routes_take(
+    v2_client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+    server: dict[str, str],
+    routes: str,
+) -> None:
+    monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
+    [form] = [
+        item
+        for item in await _get(v2_client, f"{SCHEMAS}/audio_server")
+        if f"{item['type']}-servers" == routes
+    ]
+    assert as_dict(form["schema"])["required"] == list(server)
+    added = await v2_client.post(f"/api/v2/{routes}", json=server)
+    assert added.status == 201, await added.text()
+    shown = await added.json()
+    kitchen = f"/api/v2/{routes}/{shown['id']}"
+    for setting in as_dict(as_dict(form["schema"])["properties"]):
+        change = {setting: shown.get(setting, "Bath")}
+        status = (await v2_client.patch(kitchen, json=change)).status
+        assert status == (200 if setting in as_list(form["changeable"]) else 422)
+
+
+@pytest.mark.parametrize(
+    ("url", "fits"),
+    [
+        ("ws://music.local", True),
+        ("WSS://me:hunter2@music.local:8927/sendspin?token=x", True),
+        ("music.local:8927", False),
+        ("http://music.local", False),
+        ("ws://music.local/a b", False),
+        ("ws://", False),
+    ],
+)
+async def test_the_sendspin_form_knows_a_good_address(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch, url: str, fits: bool
+) -> None:
+    monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
+    form = (await _get(v2_client, f"{SCHEMAS}/audio_server"))[0]
+    address = as_dict(as_dict(as_dict(form["schema"])["properties"])["server_url"])
+    assert bool(re.search(str(address["pattern"]), url)) == fits
+    server = {"name": "Kitchen", "server_url": url}
+    added = await v2_client.post("/api/v2/sendspin-servers", json=server)
+    assert added.status == (201 if fits else 422), await added.text()
+
+
+async def test_there_is_no_sendspin_form_where_ledfx_cant_use_it(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", False)
+    listed = await _get(v2_client, f"{SCHEMAS}/audio_server")
+    assert [item["type"] for item in listed] == ["snapcast"]
+    await expect_problem(
+        await v2_client.get(f"{SCHEMAS}/audio_server/sendspin"), 404, "not-found"
+    )
+
+
 async def test_secret_names_the_passwords_and_tokens(v2_client: Client) -> None:
     named = {
         item["type"]: item["secret"]
@@ -479,7 +592,7 @@ async def test_changeable_names_what_patch_config_takes(v2_client: Client) -> No
 @pytest.mark.parametrize("kind", get_args(SchemaKind))
 def test_the_spec_says_that_kind_is_always_sent(kind: str) -> None:
     components = as_dict(as_dict(build_standalone_spec()["components"])["schemas"])
-    schema = as_dict(components[f"{kind.title()}Schema"])
+    schema = as_dict(components[f"{kind.title().replace('_', '')}Schema"])
     assert "kind" in as_list(schema["required"])
 
 

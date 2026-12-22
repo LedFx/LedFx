@@ -170,7 +170,9 @@ is what makes a new response field additive.
 
 Request bodies show no `default`: openapi-typescript would make its client send
 every setting that has one. The spec builder leaves them out, and the spec lint
-refuses one. `GET /api/v2/schemas` has the default values.
+refuses one. `GET /api/v2/schemas` has the defaults of plugins' settings and of
+LedFx's own config. The defaults of a command, such as a one-shot's `ramp_ms`,
+are in its request model in `ledfx/api/v2/models/`.
 
 New branches in a response union (for example a new effect or device type) are
 additive: `.oasdiff.yaml` and `openapi/oasdiff-levels.txt` lower those four

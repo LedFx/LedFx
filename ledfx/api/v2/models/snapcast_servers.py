@@ -20,6 +20,7 @@ Host = Annotated[
     Field(
         min_length=1,
         max_length=255,
+        title="Address",
         description="The host name or IP address of the snapserver, without a port",
         examples=["music.local"],
     ),
@@ -53,7 +54,7 @@ class SnapcastServer(BaseModel):
 
 
 class SnapcastServerCreate(BaseModel):
-    """POST /snapcast-servers. The id comes from the name."""
+    """A Snapcast server to add. Its id comes from its name."""
 
     model_config = _CLOSED
 

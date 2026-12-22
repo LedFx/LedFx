@@ -511,6 +511,73 @@
         "title": "AudioDevices",
         "type": "object"
       },
+      "AudioServerSchema": {
+        "description": "What it takes to add a server that LedFx can take its audio from.",
+        "properties": {
+          "advanced": {
+            "description": "Settings to show only on request.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Advanced",
+            "type": "array"
+          },
+          "changeable": {
+            "description": "Settings that PATCH takes. The others stay as they were when the server was added.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Changeable",
+            "type": "array"
+          },
+          "kind": {
+            "const": "audio_server",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/ObjectSchema",
+            "description": "The settings, as JSON Schema (draft 2020-12)."
+          },
+          "secret_parts": {
+            "description": "Settings with an address that may have a secret in it. v2 answers leave out a login, a query and a fragment, and name in secrets_set the settings that have one. Sent back as shown, they keep it.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Secret Parts",
+            "type": "array"
+          },
+          "summary": {
+            "description": "What people get from it, in one sentence",
+            "title": "Summary",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "sendspin",
+              "snapcast"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema",
+          "kind",
+          "type",
+          "name",
+          "summary",
+          "advanced",
+          "changeable",
+          "secret_parts"
+        ],
+        "title": "AudioServerSchema",
+        "type": "object"
+      },
       "AudioSettings": {
         "properties": {
           "audio_device_id": {
@@ -30235,6 +30302,10 @@
           "items": {
             "$ref": "#/components/schemas/SchemaNode"
           },
+          "maxLength": {
+            "title": "Maxlength",
+            "type": "integer"
+          },
           "maximum": {
             "anyOf": [
               {
@@ -30250,6 +30321,10 @@
             "title": "Minitems",
             "type": "integer"
           },
+          "minLength": {
+            "title": "Minlength",
+            "type": "integer"
+          },
           "minimum": {
             "anyOf": [
               {
@@ -30260,6 +30335,10 @@
               }
             ],
             "title": "Minimum"
+          },
+          "pattern": {
+            "title": "Pattern",
+            "type": "string"
           },
           "properties": {
             "additionalProperties": {
@@ -30348,7 +30427,7 @@
             "type": "string"
           },
           "secrets_set": {
-            "description": "server_url when the stored one has a login or a token",
+            "description": "server_url when the stored one has a login, a query or a fragment",
             "items": {
               "const": "server_url",
               "type": "string"
@@ -30373,30 +30452,31 @@
       },
       "SendspinServerCreate": {
         "additionalProperties": false,
-        "description": "POST /sendspin-servers. The id comes from the name.",
+        "description": "A Sendspin server to add. Its id comes from its name.",
         "properties": {
           "client_name": {
             "description": "What the server calls this LedFx",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Client Name",
+            "title": "LedFx's name there",
             "type": "string"
           },
           "name": {
+            "description": "What you call the server. Its id is made from it and stays the same.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
             "type": "string"
           },
           "server_url": {
-            "description": "Where the server listens, as ws:// or wss://",
+            "description": "Where the server listens, as ws:// or wss://. v2 answers leave out a login, a query and a fragment.",
             "examples": [
               "ws://music.local:8927/sendspin"
             ],
             "maxLength": 2048,
             "minLength": 1,
-            "pattern": "^\\S+$",
-            "title": "Server Url",
+            "pattern": "^[Ww][Ss][Ss]?://\\S+$",
+            "title": "Address",
             "type": "string"
           }
         },
@@ -30415,7 +30495,7 @@
             "description": "What the server calls this LedFx",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Client Name",
+            "title": "LedFx's name there",
             "type": "string"
           },
           "server_url": {
@@ -30425,7 +30505,7 @@
             ],
             "maxLength": 2048,
             "pattern": "^\\S*$",
-            "title": "Server Url",
+            "title": "Address",
             "type": "string"
           }
         },
@@ -30444,7 +30524,7 @@
             "description": "What the server calls this LedFx",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Client Name",
+            "title": "LedFx's name there",
             "type": "string"
           },
           "server_url": {
@@ -30454,7 +30534,7 @@
             ],
             "maxLength": 2048,
             "pattern": "^\\S*$",
-            "title": "Server Url",
+            "title": "Address",
             "type": "string"
           }
         },
@@ -31076,13 +31156,13 @@
       },
       "SnapcastServerCreate": {
         "additionalProperties": false,
-        "description": "POST /snapcast-servers. The id comes from the name.",
+        "description": "A Snapcast server to add. Its id comes from its name.",
         "properties": {
           "client_name": {
             "description": "What the server calls this LedFx",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Client Name",
+            "title": "LedFx's name there",
             "type": "string"
           },
           "host": {
@@ -31092,10 +31172,11 @@
             ],
             "maxLength": 255,
             "minLength": 1,
-            "title": "Host",
+            "title": "Address",
             "type": "string"
           },
           "name": {
+            "description": "What you call the server. Its id is made from it and stays the same.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
@@ -31124,7 +31205,7 @@
             "description": "What the server calls this LedFx",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Client Name",
+            "title": "LedFx's name there",
             "type": "string"
           },
           "host": {
@@ -31134,7 +31215,7 @@
             ],
             "maxLength": 255,
             "minLength": 1,
-            "title": "Host",
+            "title": "Address",
             "type": "string"
           },
           "port": {
@@ -31161,7 +31242,7 @@
             "description": "What the server calls this LedFx",
             "maxLength": 128,
             "minLength": 1,
-            "title": "Client Name",
+            "title": "LedFx's name there",
             "type": "string"
           },
           "host": {
@@ -31171,7 +31252,7 @@
             ],
             "maxLength": 255,
             "minLength": 1,
-            "title": "Host",
+            "title": "Address",
             "type": "string"
           },
           "port": {
@@ -42920,6 +43001,7 @@
                   "items": {
                     "discriminator": {
                       "mapping": {
+                        "audio_server": "#/components/schemas/AudioServerSchema",
                         "config": "#/components/schemas/ConfigSchema",
                         "device": "#/components/schemas/DeviceSchema",
                         "effect": "#/components/schemas/EffectSchema",
@@ -42936,6 +43018,9 @@
                       },
                       {
                         "$ref": "#/components/schemas/IntegrationSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/AudioServerSchema"
                       },
                       {
                         "$ref": "#/components/schemas/ConfigSchema"
@@ -42991,6 +43076,7 @@
                 "effect",
                 "device",
                 "integration",
+                "audio_server",
                 "config"
               ],
               "type": "string"
@@ -43005,6 +43091,7 @@
                   "items": {
                     "discriminator": {
                       "mapping": {
+                        "audio_server": "#/components/schemas/AudioServerSchema",
                         "config": "#/components/schemas/ConfigSchema",
                         "device": "#/components/schemas/DeviceSchema",
                         "effect": "#/components/schemas/EffectSchema",
@@ -43021,6 +43108,9 @@
                       },
                       {
                         "$ref": "#/components/schemas/IntegrationSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/AudioServerSchema"
                       },
                       {
                         "$ref": "#/components/schemas/ConfigSchema"
@@ -43096,6 +43186,7 @@
                 "effect",
                 "device",
                 "integration",
+                "audio_server",
                 "config"
               ],
               "type": "string"
@@ -43119,6 +43210,7 @@
                 "schema": {
                   "discriminator": {
                     "mapping": {
+                      "audio_server": "#/components/schemas/AudioServerSchema",
                       "config": "#/components/schemas/ConfigSchema",
                       "device": "#/components/schemas/DeviceSchema",
                       "effect": "#/components/schemas/EffectSchema",
@@ -43135,6 +43227,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/IntegrationSchema"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AudioServerSchema"
                     },
                     {
                       "$ref": "#/components/schemas/ConfigSchema"

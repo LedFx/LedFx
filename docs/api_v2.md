@@ -15,8 +15,8 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
   you do not know.
 - In a client made with openapi-typescript, take the type of an answer from the
   answer: `Virtual["config"]` has every setting, while
-  `components["schemas"]["VirtualConfig"]` is what a request may send, so its
-  settings are optional.
+  `components["schemas"]["VirtualConfig"]` is what a request may send, so every
+  setting that has a default is optional there. `name` has none.
 - Errors are RFC 9457 problems (`application/problem+json`) with a stable
   `type` such as `urn:ledfx:problem:not-found`. A 409 for something that is in
   use, such as a name or an address, says what uses it in `in_use_by`:
@@ -296,8 +296,8 @@ Settings schemas, for making forms:
 
 | Method and path | What it does |
 |---|---|
-| `GET /schemas` | List every settings schema: effects, devices, integrations and LedFx's own config |
-| `GET /schemas/{kind}` | List one kind: `effect`, `device`, `integration` or `config` |
+| `GET /schemas` | List every settings schema: effects, devices, integrations, audio servers and LedFx's own config |
+| `GET /schemas/{kind}` | List one kind: `effect`, `device`, `integration`, `audio_server` or `config` |
 | `GET /schemas/{kind}/{type}` | Read one, for example `/schemas/effect/rainbow` or `/schemas/config/audio` |
 
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
@@ -332,6 +332,12 @@ Settings schemas, for making forms:
   reason.
 - A device type's `discoverable` is true when LedFx can search for such devices,
   with `POST /discovery/{type}`.
+- An `audio_server` is a type of server that LedFx can take its audio from:
+  `sendspin` or `snapcast`. Its `schema` is what `POST /sendspin-servers` or
+  `POST /snapcast-servers` takes, and `changeable` names what `PATCH` takes.
+  `secret_parts` names a setting with an address that may have a secret in it: v2
+  answers leave out a login, a query and a fragment. Sendspin is missing where
+  LedFx can't use it.
 - An effect's `uses_rows` is true when it draws on the virtual's rows, so is made
   for a matrix. The `category` doesn't say that.
 - Plugin schemas say `additionalProperties: true`, because a stored config may

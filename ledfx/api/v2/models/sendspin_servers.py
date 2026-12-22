@@ -21,8 +21,12 @@ ServerUrl = Annotated[
         min_length=1,
         max_length=2048,
         pattern=r"^\S+$",
-        description="Where the server listens, as ws:// or wss://",
+        title="Address",
+        description="Where the server listens, as ws:// or wss://. v2 answers leave "
+        "out a login, a query and a fragment.",
         examples=["ws://music.local:8927/sendspin"],
+        # For forms. LedFx's own check refuses the rest too, and says why.
+        json_schema_extra={"pattern": r"^[Ww][Ss][Ss]?://\S+$"},
     ),
 ]
 
@@ -34,6 +38,7 @@ ShownServerUrl = Annotated[
     Field(
         max_length=2048,
         pattern=r"^\S*$",
+        title="Address",
         description="Where the server listens, as ws:// or wss://",
         examples=["ws://music.local:8927/sendspin"],
     ),
@@ -53,7 +58,7 @@ class SendspinServer(BaseModel):
     )
     client_name: str
     secrets_set: list[Literal["server_url"]] = Field(
-        description="server_url when the stored one has a login or a token"
+        description="server_url when the stored one has a login, a query or a fragment"
     )
 
     @classmethod
@@ -91,7 +96,7 @@ def _with_root(url: str) -> str:
 
 
 class SendspinServerCreate(BaseModel):
-    """POST /sendspin-servers. The id comes from the name."""
+    """A Sendspin server to add. Its id comes from its name."""
 
     model_config = _CLOSED
 

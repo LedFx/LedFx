@@ -8,6 +8,7 @@ Runs over the spec built with every plugin registry loaded, so later layers'
 routes and plugin variants are linted as they land.
 """
 
+import re
 from collections.abc import Iterator
 from functools import cache
 from pathlib import Path
@@ -80,6 +81,9 @@ def _operations(spec: dict[str, object]) -> Iterator[Found]:
         for method, operation in as_dict(item).items():
             if method in _METHODS:
                 yield f"/paths/{_esc(path)}/{method}", as_dict(operation)
+
+
+_PARAMETER = re.compile(r"/paths/[^/]+/[^/]+/parameters/")  # of a route, not a body
 
 
 def _input_roots(spec: dict[str, object]) -> Iterator[Found]:
@@ -191,7 +195,7 @@ def lint(spec: dict[str, object], allow: frozenset[str]) -> list[str]:
     for pointer, node, closed_by_ref in _inputs(spec):
         if pointer in allow:
             continue
-        if "default" in node and "/parameters/" not in pointer:
+        if "default" in node and not _PARAMETER.match(pointer):
             found.add(
                 f"{pointer}: default in a request body (openapi-typescript's "
                 "client would have to send it)"
@@ -303,6 +307,35 @@ BODY = "/paths/~1t/post/requestBody/content/application~1json/schema"
 def test_each_rule_fires(schema: dict[str, object], expected: str) -> None:
     assert lint(_toy(schema), frozenset()) == [expected]
     assert lint(_toy(schema), frozenset({BODY})) == []
+
+
+def test_a_body_property_named_parameters_may_have_no_default() -> None:
+    inner: dict[str, object] = {
+        "type": "object",
+        "properties": {"flag": {"type": "boolean", "default": True}},
+        "additionalProperties": False,
+    }
+    body: dict[str, object] = {
+        "type": "object",
+        "properties": {"parameters": inner},
+        "additionalProperties": False,
+    }
+    [found] = lint(_toy(body), frozenset())
+    assert "/parameters/" in found
+    assert "default in a request body" in found
+
+
+def test_a_parameter_of_a_route_may_have_a_default() -> None:
+    spec: dict[str, object] = {
+        "paths": {
+            "/t": {
+                "get": {
+                    "parameters": [{"schema": {"type": "boolean", "default": True}}]
+                }
+            }
+        }
+    }
+    assert lint(spec, frozenset()) == []
 
 
 def test_bounds_are_checked_through_refs() -> None:
