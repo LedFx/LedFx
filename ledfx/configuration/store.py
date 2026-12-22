@@ -195,6 +195,9 @@ class ConfigStore:
         self.unreadable = False
         # data is the default config, as config.json did not load.
         self.on_defaults = False
+        # data is a config that LedFx runs on only after a restart (see
+        # replace), so nothing of what runs now belongs in it.
+        self.replaced = False
         self.quarantined = 0  # records written; load() saves the repaired data
         self.quarantine_failed = False  # a dropped value has no record on disk
         self._blocked_logged = False
@@ -550,12 +553,14 @@ class ConfigStore:
         async with self._lock:
             previous = (self.data, self.error, self._blocked_logged)
             self.data = data
+            self.replaced = True
             self.error = None
             self._blocked_logged = False
             if await self.flush():
                 self.on_defaults = False
                 return True
             self.data, self.error, self._blocked_logged = previous
+            self.replaced = False
             return False
 
     @contextlib.asynccontextmanager

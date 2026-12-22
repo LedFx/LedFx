@@ -5,7 +5,7 @@ import os
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from ipaddress import IPv4Address
-from typing import Annotated, Literal, assert_never
+from typing import Annotated, Literal, NotRequired, assert_never
 
 from ledfx_senders import DDPSender, UDPRealtimeSender
 from pydantic import Field, JsonValue, StrictInt, TypeAdapter, ValidationError
@@ -68,6 +68,19 @@ def reported_matrix(leds: dict[str, JsonValue]) -> MatrixShape | None:
         return None
     return MatrixShape(rows=matrix["h"], columns=matrix["w"])
 
+
+class WLEDSegment(TypedDict):
+    """A segment in WLED's json/state "seg": the pixels from start up to stop,
+    or on a matrix the columns, with the rows up to stopY."""
+
+    id: StrictInt
+    start: StrictInt
+    stop: StrictInt
+    stopY: NotRequired[StrictInt]
+    n: NotRequired[str]  # its name
+
+
+WLED_SEGMENTS = TypeAdapter(list[WLEDSegment])
 
 # Seconds between probes of a WLED device while it streams: one that was
 # given a new LED count is refitted, and one whose HTTP API stops
@@ -474,7 +487,16 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             return sub_virtuals
         if self.config.create_segments or self._context.settings.create_segments:
             try:
-                segments = await self.wled.get_segments()
+                segments = WLED_SEGMENTS.validate_python(await self.wled.get_segments())
+            except ValidationError as error:
+                # Without the error's text, which quotes what the device sent.
+                _LOGGER.warning(
+                    "Device %s: its segments were not imported: LedFx could not "
+                    "read them (%s faults)",
+                    self.name,
+                    error.error_count(),
+                )
+                return sub_virtuals
             except (ValueError, KeyError, TypeError) as error:
                 # The device is added without them, as before.
                 _LOGGER.warning(
@@ -488,8 +510,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
                 for seg in segments:
                     if seg["stop"] - seg["start"] > 0:
                         name = seg.get("n", f"Seg-{seg['id']}")
-                        rows = seg.get("stopY", 1)
-                        if not rows > 1:
+                        if seg.get("stopY", 1) <= 1:
                             sub_virtuals.append(
                                 SubVirtual(
                                     # WLED's segment id, a slot that keeps its
@@ -497,10 +518,8 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
                                     part=f"segment-{seg['id']}",
                                     name=name,
                                     icon_name=None,
-                                    pixel_ranges=[
-                                        (seg["start"], rows * (seg["stop"] - 1))
-                                    ],
-                                    rows=rows,
+                                    pixel_ranges=[(seg["start"], seg["stop"] - 1)],
+                                    rows=1,
                                 )
                             )
         return sub_virtuals
