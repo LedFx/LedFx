@@ -216,6 +216,46 @@ test('make a gradient on the page, change it and remove it', async ({ page, requ
 	expect(await harbour()).toBeUndefined();
 });
 
+test('a saved effect that draws with a gradient keeps it, and is named', async ({
+	page,
+	request
+}) => {
+	const saved = {
+		name: 'Fjord',
+		value: 'linear-gradient(90deg, rgb(0, 0, 255) 0%, rgb(0, 255, 0) 100%)'
+	};
+	const gradient = await (await request.post('/api/v2/gradients', { data: saved })).json();
+	const recipes: { definition: { nodes: { params: Record<string, unknown> }[] } }[] = await read(
+		request,
+		'/api/v2/effect-recipes'
+	);
+	const { definition } = recipes.find(({ definition }) =>
+		definition.nodes.some(({ params }) => 'gradient' in params)
+	)!;
+	definition.nodes.find(({ params }) => 'gradient' in params)!.params.gradient = gradient.id;
+	const made = await request.post('/api/v2/effect-definitions', {
+		data: { name: 'Northern sky', definition }
+	});
+	expect(made.ok()).toBe(true);
+	const effect = await made.json();
+
+	await page.goto('/#/colors');
+	await page.getByRole('button', { name: 'Fjord', exact: true }).click();
+	const dialog = page.getByRole('dialog');
+	const uses = dialog.getByRole('list', { name: 'What uses it' }).getByRole('listitem');
+	await expect(uses).toHaveText([/^Northern sky\s+a saved effect$/]);
+	await dialog.getByRole('button', { name: 'Done' }).click();
+
+	await page.getByRole('button', { name: 'More for Fjord' }).click();
+	await page.getByRole('menuitem', { name: 'Remove…' }).click();
+	await expect(uses).toHaveText([/^Northern sky/]);
+	await expect(dialog.getByRole('button', { name: 'Remove' })).toBeDisabled();
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+	expect((await request.delete(`/api/v2/effect-definitions/${effect.id}`)).ok()).toBe(true);
+	expect((await request.delete(`/api/v2/gradients/${gradient.id}`)).ok()).toBe(true);
+});
+
 test('the page says what to do when you have none yet', async ({ page }) => {
 	// The shared LedFx has some of its own, which other tests need.
 	await page.route(/\/api\/v2\/(colors|gradients)$/, async (route) => {

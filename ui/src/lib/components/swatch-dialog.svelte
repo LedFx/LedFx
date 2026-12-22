@@ -53,8 +53,8 @@
 			<p class="text-muted-foreground">{m.swatch_dialog_no_light()}</p>
 		{/if}
 		<!-- Not needed to go on: without an answer the sentence above still says it. -->
-		{#await ledfx.api.swatchUse(kind, swatch.id) then { scenes, presets }}
-			<SwatchUseList use={{ scenes, presets }} />
+		{#await ledfx.api.swatchUse(kind, swatch.id) then { scenes, presets, effects }}
+			<SwatchUseList use={{ scenes, presets, effects }} />
 		{:catch}{/await}
 		<Dialog.Footer>
 			<Button variant="outline" size="lg" onclick={() => (open = false)}>

@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { v2 } from '../http';
-import { updateSwatch } from './palette';
+import { getSwatchUse, updateSwatch } from './palette';
 
 vi.mock('../http');
 
@@ -20,4 +20,14 @@ test('sends only the name, or only the look, of what changes', async () => {
 		['/api/v2/colors/{color_id}', { name: 'Dawn' }],
 		['/api/v2/gradients/{gradient_id}', { value: 'linear-gradient(90deg, red, blue)' }]
 	]);
+});
+
+test('the saved effects that draw with it are among what uses it', async () => {
+	vi.mocked(v2.GET).mockResolvedValue({
+		virtual_ids: [],
+		scene_ids: [],
+		presets: [],
+		definition_ids: ['eff_1']
+	} as never);
+	expect((await getSwatchUse('gradients', 'grd_1')).effects).toEqual(['eff_1']);
 });

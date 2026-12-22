@@ -149,3 +149,9 @@ test('a schema that could not be read is read again', async () => {
 	expect(ledfx.effectType('eff_1')).toBeDefined();
 	expect(ledfx.error).toBeUndefined();
 });
+
+test('a saved effect that no light can run is still called by its name', async () => {
+	await connect();
+	ledfx.savedEffects = [{ id: 'eff_2', name: 'From a newer LedFx', available: false } as never];
+	expect(ledfx.effectName('eff_2')).toBe('From a newer LedFx');
+});
