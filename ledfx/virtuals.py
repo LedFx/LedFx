@@ -2,7 +2,7 @@ import asyncio
 import logging
 import threading
 import time
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from functools import cached_property
@@ -113,6 +113,8 @@ MAX_GAP_PIXELS = 512 * 512
 # How long Virtual.deactivate waits for a frame that is drawn at that moment.
 # Only a frame that hangs takes this long.
 FRAME_STOP_SECONDS = 1.0
+# How often a pause looks whether the frames that were being drawn have ended.
+LOOK_AT_FRAMES_S = 0.02
 
 # How long the drawing thread waits before it tries a frame again whose
 # virtual's lock the loop holds: it never waits for the lock.
@@ -887,11 +889,17 @@ class Virtual:
             self.deactivate()
 
     def show_black_while_paused(self) -> None:
-        """Wait for a frame that was being drawn as the pause came, and show
-        black in the previews. The devices get theirs from the manager."""
+        """Show black in the previews. The devices get theirs from the manager."""
         assert_loop_thread(self._ledfx.loop)
-        with self.lock:
-            self._fire_update_event(np.zeros((self.effective_pixel_count, 3)))
+        self._fire_update_event(np.zeros((self.effective_pixel_count, 3)))
+
+    def is_drawing_a_frame(self) -> bool:
+        """Whether a frame is being drawn at this moment. Never waits."""
+        assert_loop_thread(self._ledfx.loop)
+        if not self.lock.acquire(blocking=False):
+            return True
+        self.lock.release()
+        return False
 
     def force_frame(self, color):
         """
@@ -2402,13 +2410,38 @@ class VirtualManager:
         return paused
 
     def _turn_lights_black(self) -> None:
-        """Send black to every device in use, after everything was paused."""
-        for virtual in self.values():
-            if virtual.active:
+        """Send black to every device in use, after everything was paused.
+
+        Waits for no frame, as one may hang. One that is being drawn may still
+        put its picture back: its devices get black again once it ends."""
+        virtuals = [virtual for virtual in self.values() if virtual.active]
+        # Before the black, as a frame may end while that is sent.
+        drawing = [virtual for virtual in virtuals if virtual.is_drawing_a_frame()]
+        for virtual in virtuals:
+            virtual.show_black_while_paused()
+        self._send_black(self._ledfx.devices.values())
+        if drawing:
+            self._black_after(drawing)
+
+    def _black_after(self, drawing: Sequence[Virtual]) -> None:
+        """Turn what each of drawing lights black once its frame has ended,
+        unless LedFx goes on before."""
+        if not self._paused or self._retired:
+            return
+        still_drawing: list[Virtual] = []
+        for virtual in drawing:
+            if virtual.is_drawing_a_frame():
+                still_drawing.append(virtual)
+            elif virtual.active:
                 virtual.show_black_while_paused()
-        # Only now: no virtual draws any more, so none puts its picture back
-        # on a device that several share.
-        for device in self._ledfx.devices.values():
+                self._send_black(virtual._devices)
+        if still_drawing:
+            self._ledfx.loop.call_later(
+                LOOK_AT_FRAMES_S, self._black_after, still_drawing
+            )
+
+    def _send_black(self, devices: Iterable[Device]) -> None:
+        for device in devices:
             sent_frame = device.send_black()
             if sent_frame is not None:
                 self._device_frames.publish(device.id, sent_frame)
