@@ -8,7 +8,11 @@
 	import NameDialog from './name-dialog.svelte';
 
 	/** scene: the one to put the lights in. Without it, a new one. */
-	let { open = $bindable(), scene }: { open: boolean; scene?: Scene } = $props();
+	let {
+		open = $bindable(),
+		scene,
+		onclosed
+	}: { open: boolean; scene?: Scene; onclosed?: () => void } = $props();
 	const ledfx = useLedFx();
 
 	/** Only what was changed by hand: until then a new scene has every light. */
@@ -33,7 +37,10 @@
 	taken={ledfx.scenes.filter(({ id }) => id !== scene?.id).map(({ name }) => name)}
 	canSave={lights.length > 0}
 	{save}
-	onclosed={() => (picked = {})}
+	onclosed={() => {
+		picked = {};
+		onclosed?.();
+	}}
 >
 	<Checklist
 		legend={m.shared_lights()}

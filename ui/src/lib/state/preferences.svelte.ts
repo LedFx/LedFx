@@ -1,6 +1,7 @@
 // What this browser remembers. No ids: LedFx's migration to opaque ids can't rewrite them here.
 const PAUSED = 'ledfx-ui:previews-paused';
 const CRASH_REPORTS_CLOSED = 'ledfx-ui:crash-reports-closed';
+const FIRST_STEPS_CLOSED = 'ledfx-ui:first-steps-closed';
 
 class Preferences {
 	/** Effects can flash. Whoever asked their system for less motion starts with still pictures. */
@@ -19,6 +20,13 @@ class Preferences {
 	closeCrashReports(): void {
 		this.crashReportsClosed = true;
 		write(CRASH_REPORTS_CLOSED, true);
+	}
+
+	firstStepsClosed = $state(read(FIRST_STEPS_CLOSED) ?? false);
+
+	closeFirstSteps(): void {
+		this.firstStepsClosed = true;
+		write(FIRST_STEPS_CLOSED, true);
 	}
 }
 

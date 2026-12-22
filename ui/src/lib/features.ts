@@ -16,6 +16,7 @@ import SparklesIcon from '@lucide/svelte/icons/sparkles';
 import EffectIcon from '@lucide/svelte/icons/wand-sparkles';
 import type { Component } from 'svelte';
 import { GAP, type Virtual } from '$lib/api/types';
+import { hasEffect, hasInput } from '$lib/first-steps';
 import { GUIDES } from '$lib/integration-guides';
 import { m } from '$lib/paraglide/messages.js';
 import type { Address } from '$lib/router.svelte';
@@ -62,7 +63,7 @@ const GROUPS: { name: () => string; features: Entry[] }[] = [
 				name: m.features_effects,
 				about: m.features_effects_about,
 				to: onLight('light'),
-				isUsed: ({ virtuals }) => virtuals.some(({ effect }) => effect),
+				isUsed: hasEffect,
 				needsLight: true
 			},
 			{
@@ -144,7 +145,7 @@ const GROUPS: { name: () => string; features: Entry[] }[] = [
 				name: m.features_input,
 				about: m.features_input_about,
 				to: () => ({ name: 'audio' }),
-				isUsed: ({ audio }) => audio.chosen !== undefined && audio.state !== 'failed'
+				isUsed: hasInput
 			},
 			{
 				icon: RadioIcon,

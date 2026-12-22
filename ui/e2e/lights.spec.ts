@@ -8,7 +8,7 @@ const effectOf = async (request: APIRequestContext, id: string) =>
 
 test('the start page shows every light, live', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+	await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText([
 		'Shelf strip',
 		'Desk',
 		'Panel',

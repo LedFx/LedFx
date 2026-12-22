@@ -95,7 +95,7 @@ test('export everything, start over, and get it back from the file', async ({ pa
 	await confirm('Start over');
 	await expect.poll(lights, { timeout: 20_000 }).toBe(0);
 	await page.getByRole('link', { name: 'Lights' }).click();
-	await expect(page.getByText('No lights yet')).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByRole('region', { name: 'First steps' })).toBeVisible({ timeout: 20_000 });
 
 	await page.getByRole('link', { name: 'Settings' }).click();
 	const picker = page.getByLabel('Config file');
