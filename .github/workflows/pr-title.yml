@@ -13,6 +13,12 @@
 # allows it, and a blocked run never reports, so this required check could
 # never pass. The title reaches the script only through an environment
 # variable.
+#
+# Opening a PR and editing it, or two edits, often come seconds apart. The runs
+# then wait for each other and all finish. When a newer run cancelled an older
+# one, GitHub could hold the PR back for the cancelled run although the other
+# was green. Each run reads the title as it is when it starts, not as it was at
+# its event, so runs that start in another order still agree.
 
 name: PR title
 
@@ -25,7 +31,8 @@ permissions: {}
 
 concurrency:
   group: pr-title-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
+  queue: max
 
 jobs:
   check:
@@ -62,12 +69,23 @@ jobs:
             TITLE="$subject" python3 .github/scripts/pr_title.py "$RUNNER_TEMP/comment.md"
           done <<< "$subjects"
 
+      - name: Read the title as it is now
+        if: github.event_name == 'pull_request'
+        id: now
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          title=$(gh api "repos/$REPO/pulls/$PR" --jq .title)
+          printf 'title=%s\n' "$title" >> "$GITHUB_OUTPUT"
+
       - name: Check the title
         if: github.event_name == 'pull_request'
         id: check
         continue-on-error: true
         env:
-          TITLE: ${{ github.event.pull_request.title }}
+          TITLE: ${{ steps.now.outputs.title }}
         run: python3 .github/scripts/pr_title.py "$RUNNER_TEMP/comment.md"
 
       - name: Mint the ledfx-automation token

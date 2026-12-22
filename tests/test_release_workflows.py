@@ -165,6 +165,17 @@ def test_notifications_run_separately_on_publication_or_default_branch_retry() -
     )
 
 
+def test_title_checks_of_one_pr_all_finish_and_read_the_newest_title() -> None:
+    """GitHub can hold a PR back for a cancelled run although another is green."""
+    config = workflow("pr-title.yml")
+    assert path(config, "concurrency", "cancel-in-progress") == "false"
+    assert path(config, "concurrency", "queue") == "max"
+    steps = steps_for(path(config, "jobs", "check"))
+    check = next(step for step in steps if step.get("id") == "check")
+    assert path(check, "env", "TITLE") == "${{ steps.now.outputs.title }}"
+    assert "github.event.pull_request.title" not in json.dumps(steps)
+
+
 def test_shared_policy_and_same_run_inputs_are_explicit() -> None:
     job = path(workflow("ci.yml"), "jobs", "publish-release")
     condition = text(path(job, "if"))
