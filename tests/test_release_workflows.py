@@ -283,19 +283,24 @@ def planned(
     ref: str = "refs/heads/main",
     head_ref: str = "",
     complete_runs: tuple[str, ...] = (),
+    queue: str = "",
 ) -> dict[str, str]:
     """What Plan answers. complete_runs: the events of the runs that passed on
-    the same commit."""
+    the same commit. queue: how "CI passed" ended in the merge queue there."""
     plan = steps_for(path(workflow("ci.yml"), "jobs", "plan"))
     script = text(next(step for step in plan if step.get("id") == "plan")["run"])
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "3.0.0"\n')
     output = tmp_path / "output"
     output.unlink(missing_ok=True)
-    runs = [{"event": complete} for complete in complete_runs]
+    runs = [{"id": 1, "event": complete} for complete in complete_runs]
+    jobs = [{"id": 2, "name": "Lint (prek)", "conclusion": "success"}]
+    if queue:
+        runs.append({"id": 1, "event": "merge_group"})
+        jobs.append({"id": 3, "name": "CI passed", "conclusion": queue})
     subprocess.run(
         ["bash", "-e", "-c", script],
         cwd=tmp_path,
-        env=github_answers(tmp_path, {"workflow_runs": runs})
+        env=github_answers(tmp_path, {"workflow_runs": runs, "jobs": jobs})
         | {
             "REF": ref,
             "EVENT": event,
@@ -353,6 +358,37 @@ def test_the_nightly_run_has_what_a_merge_to_main_leaves_out(tmp_path: Path) -> 
     for tests in ("pythons", "windows_pythons"):
         both = json.loads(merge[tests]) + json.loads(nightly[tests])
         assert sorted(both) == json.loads(everything[tests])
+
+
+@on_linux
+def test_main_does_not_test_again_what_the_merge_queue_tested(tmp_path: Path) -> None:
+    queue = planned(tmp_path, "merge_group", "refs/heads/gh-readonly-queue/main/pr-1")
+    past_the_queue = planned(tmp_path, "push")
+    failed_there = planned(tmp_path, "push", queue="failure")
+    after_the_queue = planned(tmp_path, "push", queue="success")
+
+    assert (queue["tests"], queue["platform"], queue["docker"]) == ("true",) * 3
+    assert (queue["build"], queue["macos"]) == ("false",) * 2
+    assert past_the_queue == failed_there == queue
+    kinds = {kind for kind in KINDS if after_the_queue[kind] == "true"}
+    assert kinds == {"docker"}
+
+
+@on_linux
+def test_the_merge_queue_gets_no_secret_and_no_write_right() -> None:
+    """Its branches hold contributors' code."""
+    jobs = mapping(workflow("ci.yml")["jobs"])
+    pushes_only = ("docker-publish", "docker-edge", "publish-release", "sentry")
+    for name in pushes_only:
+        condition = text(path(jobs, name, "if"))
+        assert "github.event_name == 'push'" in condition or (
+            "needs.plan.outputs.release == 'true'" in condition
+        )
+    for name, job in jobs.items():
+        if name not in pushes_only:
+            assert "secrets." not in json.dumps(job), name
+            rights = mapping(mapping(job).get("permissions", {}))
+            assert set(rights.values()) <= {"read"}, name
 
 
 @on_linux

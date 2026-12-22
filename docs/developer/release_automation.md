@@ -18,19 +18,23 @@ To release:
 1. Run the full CI on main, as described below.
 2. Mark the PR ready for review. That starts the full CI on its newest commit,
    with the macOS jobs. A merge to main pushes to the PR again, and CI then
-   starts again too.
-3. Merge the PR once `CI passed` is green on its newest commit.
+   starts again too, so hold other merges back until the release PR is merged.
+3. Once `CI passed` is green on its newest commit, and nothing else waits in the
+   merge queue, choose **Merge when ready**. The queue tests the PR on top of
+   main and merges it. release-please then makes the tag, and the tag run tests
+   and builds everything again.
 
 To put the release off, convert the PR back to a draft. Other pull requests run
 CI as drafts too, and marking one ready starts nothing.
 
 Pull requests run the macOS jobs only when they change macOS packaging,
 macOS-only code, `ci.yml` or a dependency with a macOS wheel, because GitHub's
-macOS runners are scarce. A merge to main leaves jobs out as well:
+macOS runners are scarce. The merge queue and main leave jobs out as well:
 
 | Run | Jobs |
 | --- | --- |
-| Merge to main | Lint, OpenAPI spec, tests on Ubuntu (Python 3.11 and 3.14) and Windows (3.14), and Docker, which publishes `edge` |
+| [Merge queue](developer.md#the-merge-queue) | Lint, OpenAPI spec, tests on Ubuntu (Python 3.11 and 3.14) and Windows (3.14), and a Docker build that publishes nothing |
+| Merge to main | Docker, which publishes `edge`. The queue's other jobs run too if the queue hasn't tested that very commit |
 | Once a night, if main has changed | Lint, all macOS jobs, tests on Ubuntu (3.12 and 3.13) and Windows (3.11), the Windows build and the Python package |
 | Tag, manual run, release PR marked ready | Everything |
 

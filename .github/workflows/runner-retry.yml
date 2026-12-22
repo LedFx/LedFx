@@ -12,6 +12,8 @@
 # cancel a newer one waiting there (2026-12-16: a re-run of an old weekly run
 # cancelled main's pending run).
 #
+# A run of the merge queue isn't retried: its PR has left the queue by then.
+#
 # When the nightly run fails and isn't run again, it opens an issue, or updates
 # the one that is open. The next nightly run that passes closes it.
 #
@@ -45,6 +47,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'failure' &&
+       github.event.workflow_run.event != 'merge_group' &&
        github.event.workflow_run.run_attempt < 3)
     outputs:
       again: ${{ steps.rerun.outputs.again }}

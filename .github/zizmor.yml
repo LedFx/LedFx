@@ -22,10 +22,9 @@ rules:
       - lint-notify.yml
   secrets-outside-env:
     # Deliberate, not an oversight:
-    # - ci.yml (docker / docker-edge): these jobs run on every PR, and any
-    #   environment with protection rules (production has required reviewers
-    #   plus a branch policy) would block or reject those builds. The Hub
-    #   login step is gated on PUBLISH, so fork PRs never touch the creds.
+    # - ci.yml (docker-publish / docker-edge): they publish edge after every
+    #   merge to main, and production's required reviewers would hold up each
+    #   one. PRs and the merge queue run neither.
     # - lint-notify.yml: AUTOMATION_APP_* is a comment-only app token minted
     #   per run; there is no environment worth gating a notification behind.
     #   pr-title.yml mints the same comment-only token.

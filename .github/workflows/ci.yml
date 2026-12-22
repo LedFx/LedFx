@@ -4,6 +4,7 @@ on:
   pull_request:
     # The default ones, and ready_for_review for the release PR (see plan).
     types: [opened, synchronize, reopened, ready_for_review]
+  merge_group: # an entry of main's merge queue (see plan)
   push:
     branches:
       - main
@@ -14,7 +15,8 @@ on:
     - cron: "37 16 * * *" # the nightly run (see plan)
 
 concurrency:
-  # A new run takes the place of one that waits in its group. The nightly run
+  # A new run takes the place of one that waits in its group. Each entry of the
+  # merge queue has a branch, and so a group, of its own. The nightly run
   # and a manual run have groups of their own, so merges to main leave them
   # alone. So does a PR other than the release PR that is marked ready for
   # review: it runs nothing (see plan), and must not cancel its CI run.
@@ -40,11 +42,15 @@ jobs:
   # workflow skipped by paths-ignore never reports, so the required "CI passed"
   # check would wait forever. Skipped jobs count as passed.
   #
-  # Tags, manual runs and the release PR run everything. A merge to main runs
-  # lint, the OpenAPI spec, the Linux tests on the oldest and newest Python, the
-  # Windows tests on the newest, and Docker, which publishes edge. The rest runs
-  # once a night (schedule), if main has changed since a run that had it all.
-  # When the nightly run fails, runner-retry.yml opens an issue.
+  # Tags, manual runs and the release PR run everything. The merge queue
+  # (merge_group) runs lint, the OpenAPI spec, the Linux tests on the oldest and
+  # newest Python, the Windows tests on the newest, and builds the Docker images.
+  # Its branches hold contributors' code: no job gets a secret or may write there.
+  # The push to main that follows has the commit that the queue tested, so it
+  # only publishes Docker's edge. A push that didn't come through the queue runs
+  # the queue's jobs first. The rest runs once a night (schedule), if main has
+  # changed since a run that had it all. When the nightly run fails,
+  # runner-retry.yml opens an issue.
   #
   # A PR runs the macOS jobs only when it changes something macOS-specific
   # (see the case below) or a dependency with a macOS wheel or build
@@ -72,7 +78,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      actions: read # earlier runs on the same commit, for the nightly run
+      actions: read # earlier runs on the same commit, for main and the nightly run
       contents: read
       pull-requests: read  # reads PR metadata (changed paths) to decide which jobs run
     outputs:
@@ -131,9 +137,20 @@ jobs:
           pythons='["3.11", "3.12", "3.13", "3.14"]'
           windows_pythons='["3.11", "3.14"]' # oldest and newest supported
           # previous_filename: moving code out of ledfx/ into docs/ is still a code change
-          if [[ "$EVENT" == push && "$REF" == refs/heads/main ]]; then
+          if [[ "$EVENT" == merge_group || "$EVENT" == push && "$REF" == refs/heads/main ]]; then
             build=false macos=false
             pythons='["3.11", "3.14"]' windows_pythons='["3.14"]'
+            # The queue's run on this very commit. Its "CI passed", not the
+            # run's conclusion: the queue merges as soon as that check is green.
+            if [ "$EVENT" = push ]; then
+              queue_run=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" -f head_sha="$GITHUB_SHA" -f event=merge_group \
+                --jq '.workflow_runs[0].id // empty') || queue_run=
+              if [ -n "$queue_run" ] && passed=$(gh api --paginate "repos/$REPO/actions/runs/$queue_run/jobs" \
+                    --jq '.jobs[] | select(.name == "CI passed" and .conclusion == "success") | .id') && [ -n "$passed" ]; then
+                echo "::notice::The merge queue tested this commit in run $queue_run"
+                code=false
+              fi
+            fi
           elif [ "$EVENT" = schedule ]; then
             # What a merge to main leaves out.
             docker=false
@@ -204,6 +221,7 @@ jobs:
             # macOS: see the comment above this job. A maintenance branch's
             # PRs are release candidates and run it.
             docker=$build macos=false
+            [ "$code" = true ] || docker=false
             if [[ "$BASE_REF" == release/* || -z "$all_files" ]]; then
               macos=true
             fi
@@ -232,7 +250,7 @@ jobs:
           fi
           [ "$code" = true ] || tests=false
           [ "$tests" = true ] || platform=false
-          [ "$code" = true ] || build=false docker=false
+          [ "$code" = true ] || build=false
           {
             echo "code=$code"
             echo "tests=$tests"
@@ -750,21 +768,17 @@ jobs:
           uv pip install ledfx-*."$KIND"
           .venv/bin/ledfx -vv --ci-smoke-test --offline
 
+  # Without a secret, and with a read-only token: this runs contributors' code,
+  # on PRs and in the merge queue. docker-publish has what publishes.
   docker:
     name: Docker (${{ matrix.arch }})
     needs: [plan, lint]
-    if: needs.plan.outputs.docker == 'true'
+    if: needs.plan.outputs.docker == 'true' && github.event_name != 'push'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
-    # NOTE: deliberately no environment here. This job runs on PRs;
-    # an environment with protection rules (production has required
-    # reviewers + a branch policy) would block or reject PR builds. The
-    # Docker Hub login step is gated on PUBLISH, so fork PRs never touch
-    # the credentials.
     permissions:
       contents: read
-      packages: write  # pushes the built image to GHCR
-    strategy:
+    strategy: &docker-strategy
       fail-fast: false
       matrix:
         include:
@@ -772,29 +786,15 @@ jobs:
             runner: ubuntu-latest
           - arch: arm64
             runner: ubuntu-24.04-arm
-    env:
-      ARCH: ${{ matrix.arch }}
-      # push events are only main and v* tags; forks never publish
-      PUBLISH: ${{ github.event_name == 'push' && github.repository == 'LedFx/LedFx' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - &docker-checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Log in to GHCR
-        if: env.PUBLISH == 'true'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Log in to Docker Hub
-        if: env.PUBLISH == 'true'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Build
+      - &docker-buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - &docker-build
+        name: Build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -810,10 +810,45 @@ jobs:
           build-args: |
             GITHUB_SHA=${{ github.sha }}
             IS_RELEASE=${{ needs.plan.outputs.release }}
-      - name: Smoke test
+      - &docker-smoke
+        name: Smoke test
         run: docker run --rm ledfx:ci --ci-smoke-test -vv --offline
+
+  # Builds the image once more, on a push: only main and v* tags have those.
+  # Lint is skipped where the merge queue has tested the commit already.
+  docker-publish:
+    name: Publish Docker (${{ matrix.arch }})
+    needs: [plan, lint]
+    if: >-
+      !cancelled() && needs.plan.outputs.docker == 'true' && needs.lint.result != 'failure' &&
+      github.event_name == 'push' && github.repository == 'LedFx/LedFx'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    # NOTE: deliberately no environment here: production's required reviewers
+    # would hold up every merge to main.
+    permissions:
+      contents: read
+      packages: write  # pushes the built image to GHCR
+    strategy: *docker-strategy
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - *docker-checkout
+      - *docker-buildx
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - *docker-build
+      - *docker-smoke
       - name: Push the tested image
-        if: env.PUBLISH == 'true'
         run: |
           for image in "$GHCR_IMAGE" "$DOCKERHUB_IMAGE"; do
             # Only main moves edge: a tag on an older commit would roll it back
@@ -829,7 +864,6 @@ jobs:
       # Releases promote these digests, not the edge tags: a main run of the
       # same commit may retag those with a cached image while approval waits.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.PUBLISH == 'true'
         with:
           name: docker-${{ matrix.arch }}
           path: docker-${{ matrix.arch }}.txt
@@ -887,6 +921,7 @@ jobs:
       - package
       - smoke-package
       - docker
+      - docker-publish
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

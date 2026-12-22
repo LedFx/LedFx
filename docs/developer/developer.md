@@ -143,6 +143,25 @@ $ uv run pytest -vv
 
 The tests stay on your machine and off its audio devices: LedFx hears fake inputs, and a test that tries to reach another machine or a real audio device fails.
 
+### The merge queue
+
+A pull request with green checks isn't merged at once. **Merge when ready** (or
+`gh pr merge`) puts it into the merge queue. GitHub then puts it on top of main
+and of the pull requests ahead of it, and runs `CI passed` and `Conventional PR
+title` on the result. If both are green, that very commit becomes main. If one
+fails, the pull request leaves the queue and says why on its page. Mend it, or put
+it back if the failure had nothing to do with it.
+
+- You don't have to update your branch when main moves on. The queue tests it with
+  the newest main.
+- GitHub refuses a push to a branch in the queue. Choose **Remove from queue** on
+  the pull request first.
+- A stack goes in as a whole with `gh stack merge`, and lands as a whole. The queue
+  runs once for each of its layers.
+- [The queue's page](https://github.com/LedFx/LedFx/queue/main) shows what waits.
+
+What runs where is in [the release docs](release_automation.md#before-merging-the-release-pr).
+
 ### The v2 OpenAPI spec
 
 `openapi/ledfx-v2.json` is the committed contract of `/api/v2`, built from the
