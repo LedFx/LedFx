@@ -23,7 +23,7 @@ from ledfx.effects.imagespin import Imagespin
 from ledfx.effects.keybeat2d import Keybeat2d
 from ledfx.effects.utils import image_asset
 from ledfx.effects.utils.image_asset import FrameRecipe, LoadedImage, load_image
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
 from tests.test_utilities.loop_in_thread import (
     LoopInThread,
     loop_running_in_another_thread,
@@ -126,7 +126,7 @@ class Rendering:
         running.loop.set_default_executor(self.executor)
         self.ledfx.config_dir = str(config_dir)
         # A stand-in source: audio effects must not open a real stream.
-        self.ledfx.audio = MagicMock(spec=AudioAnalysisSource)
+        give_audio_source(self.ledfx, MagicMock(spec=AudioAnalysisSource))
         self.started: list[ImageEffect] = []
 
     def start(self, make: Callable[[MagicMock], ImageEffect]) -> ImageEffect:

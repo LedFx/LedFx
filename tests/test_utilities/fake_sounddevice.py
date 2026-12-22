@@ -86,6 +86,8 @@ def _terminate() -> None:
 class InputStream:
     """Calls back with a block of silence as often as a sound card would."""
 
+    playing: ClassVar[set["InputStream"]] = set()
+
     def __init__(
         self,
         samplerate: int,
@@ -105,6 +107,7 @@ class InputStream:
         )
 
     def start(self) -> None:
+        self.playing.add(self)
         self._thread.start()
 
     def stop(self) -> None:
@@ -112,6 +115,7 @@ class InputStream:
         self._stopped.set()
         if self._thread.is_alive():
             self._thread.join()
+        self.playing.discard(self)
 
     def close(self) -> None:
         self.stop()

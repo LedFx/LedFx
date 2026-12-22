@@ -23,7 +23,11 @@ from lifx_emulator.repositories import DeviceRepository
 from ledfx.loop_thread import raise_off_the_loop
 from tests.test_definitions.all_effects import get_ledfx_effects
 from tests.test_definitions.audio_configs import get_ledfx_audio_configs
-from tests.test_utilities import audio_input_guard, loopback_guard
+from tests.test_utilities import (
+    audio_input_guard,
+    fake_sounddevice,
+    loopback_guard,
+)
 from tests.test_utilities.consts import BASE_PORT, SERVER_PATH
 from tests.test_utilities.finished_apps import forget_finished_apps
 from tests.test_utilities.refusals import RECORD_VARIABLE, Refusals
@@ -285,6 +289,19 @@ def stays_on_this_machine() -> Iterator[None]:
     yield
     if refused := _refusals.take():
         pytest.fail(_describe(refused), pytrace=False)
+
+
+@pytest.fixture(autouse=True)
+def leaves_no_audio_input_open() -> Iterator[None]:
+    """Fails a test that LedFx opened an audio input for and that didn't close
+    it. All sources share one volume filter, so its silence would mix with the
+    sound of every later test."""
+    yield
+    left_open = list(fake_sounddevice.InputStream.playing)
+    for stream in left_open:
+        stream.close()
+    if left_open:
+        pytest.fail("The test left an audio input open", pytrace=False)
 
 
 @pytest.fixture(autouse=True)
