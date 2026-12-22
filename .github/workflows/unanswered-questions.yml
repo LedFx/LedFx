@@ -1,0 +1,72 @@
+# Asks again, and in the end closes, an issue whose reporter was asked something
+# (label "info-required") and didn't answer: a reminder after 23 days, closed a
+# week later. Every other issue and every pull request stays open.
+#
+# It takes the place of the Stale app, which its makers have given up
+# (https://github.com/probot/stale) and which closed issues of every kind. The
+# app does nothing without a .github/stale.yml.
+
+name: Unanswered questions
+
+on:
+  schedule:
+    - cron: "23 7 * * *"
+  workflow_dispatch:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+concurrency:
+  group: unanswered-questions-${{ github.event.issue.number || 'all' }}
+  cancel-in-progress: false
+
+jobs:
+  # Without this, an answer that nobody has read yet would be closed too.
+  answered:
+    name: Take the label off when the reporter answers
+    if: >-
+      github.event_name == 'issue_comment' &&
+      !github.event.issue.pull_request &&
+      github.event.comment.user.id == github.event.issue.user.id &&
+      contains(github.event.issue.labels.*.name, 'info-required')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write # removes the labels
+    steps:
+      - name: Remove the labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: gh issue edit "$ISSUE" --repo "$REPO" --remove-label "info-required,stale"
+
+  unanswered:
+    name: Remind, then close
+    if: github.event_name != 'issue_comment'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write # comments, labels and closes
+    steps:
+      - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
+        with:
+          only-issue-labels: info-required
+          stale-issue-label: stale
+          days-before-issue-stale: 23
+          days-before-issue-close: 7
+          days-before-pr-stale: -1
+          days-before-pr-close: -1
+          # Enough for every open issue in one run: going on where the last
+          # run stopped would need the permission to delete caches.
+          operations-per-run: 200
+          stale-issue-message: >
+            Hello! We asked a question here, and without the answer we can't
+            find out what is wrong. Do you still see this? Then a short answer
+            is enough. If we hear nothing, this issue closes in a week, and you
+            can still write here after that.
+          close-issue-message: >
+            We are closing this because our question had no answer. If you still
+            see it, write here and we will open it again. Thank you for telling
+            us about it!
