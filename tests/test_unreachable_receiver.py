@@ -3,6 +3,7 @@ senders: one on loopback whose port closes, and opens again."""
 
 import asyncio
 import itertools
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -162,8 +163,9 @@ async def stream_static_frame(
         clock.now += 0.1
         device.flush(np.full((1, 3), 7))
         # Time for the OS's answer, and for the supervisor to reopen an
-        # output that was given up on.
-        await asyncio.sleep(0.002)
+        # output that was given up on. In a thread, as asyncio.sleep takes
+        # 16 ms at the least on Windows, and there are a thousand of these.
+        await asyncio.to_thread(time.sleep, 0.002)
         online_after_each.append(device.online)
     return online_after_each
 
