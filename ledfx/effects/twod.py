@@ -49,6 +49,7 @@ class Twod(AudioReactiveEffect):
         self.init = True
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.test = self.config.test
         self.background_mode = self.config.background_mode
 

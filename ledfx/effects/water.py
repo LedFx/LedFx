@@ -76,6 +76,7 @@ class Water(AudioReactiveEffect, HSVEffect):
 
     def config_updated(self, config):
         """Cache computed config values to avoid repeated calculations"""
+        super().config_updated(config)
         self._damp_factor = 2**self.config.viscosity
         self._speed_int = int(self.config.speed)
 

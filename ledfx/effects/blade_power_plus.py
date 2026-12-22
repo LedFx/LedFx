@@ -44,6 +44,7 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
         self._bar_shown = True
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.power_func = self.POWER_FUNCS_MAPPING[self.config.frequency_range]
 
     def audio_data_updated(self, data):

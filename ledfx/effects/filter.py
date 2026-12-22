@@ -55,6 +55,7 @@ class Filter(AudioReactiveEffect, GradientEffect):
         self.filtered_power = 0
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.power_func = self.POWER_FUNCS_MAPPING[self.config.frequency_range]
         self.color = np.array(parse_color(self.config.color))
         self.use_gradient = self.config.use_gradient

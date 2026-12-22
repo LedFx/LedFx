@@ -37,6 +37,7 @@ class ScrollAudioEffect(AudioReactiveEffect):
         self.intensities = np.zeros(3)
 
     def config_updated(self, config):
+        super().config_updated(config)
         # TODO: Determine how buffers based on the pixels should be
         # allocated. Technically there is no guarantee that the effect
         # is bound to a device while the config gets updated. Might need

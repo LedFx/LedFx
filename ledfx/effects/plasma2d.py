@@ -60,13 +60,13 @@ class Plasma2d(Twod, GradientEffect):
         super().__init__(ledfx, config)
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.density = self.config.density
         self.lower = self.config.lower
         self.power_func = self.POWER_FUNCS_MAPPING[self.config.frequency_range]
         self.density_vertical = self.config.density_vertical
         self.twist = self.config.twist
         self.radius = self.config.radius
-        super().config_updated(config)
 
     def do_once(self):
         super().do_once()

@@ -50,6 +50,7 @@ class RainAudioEffect(AudioReactiveEffect):
         self.pulse_pixels = np.zeros((self.pixel_count, 3))
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.drop_animation = load_droplet(self.config.raindrop_animation)
 
         self.n_frames, self.frame_width = np.shape(self.drop_animation)

@@ -117,6 +117,7 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
         self.last_time = self.now
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.scans[Power.LOWS].set_color_scan_cache(self.config.color_low)
         self.scans[Power.MIDS].set_color_scan_cache(self.config.color_mid)
         self.scans[Power.HIGH].set_color_scan_cache(self.config.color_high)

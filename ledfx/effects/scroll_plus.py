@@ -43,6 +43,7 @@ class ScrollAudioEffect(AudioReactiveEffect):
         self.pixels_incremental: float = 0
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.lows_color = np.array(parse_color(self.config.color_lows), dtype=float)
         self.mids_color = np.array(parse_color(self.config.color_mids), dtype=float)
         self.high_color = np.array(parse_color(self.config.color_high), dtype=float)

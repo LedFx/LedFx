@@ -18,6 +18,7 @@ class SingleColorEffect(TemporalEffect, ModulateEffect):
     config = TypedConfig(Config)
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.color = np.array(parse_color(self.config.color), dtype=float)
 
     def on_activate(self, pixel_count):

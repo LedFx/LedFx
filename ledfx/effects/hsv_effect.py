@@ -87,10 +87,6 @@ class HSVEffect(GradientEffect):
         self._inverse_saturation = np.empty(pixel_count)
         # self.output = np.zeros((pixel_count, 3))
 
-    def config_updated(self, config):
-        # forcibly invalidate the gradient
-        self._gradient_curve = None
-
     def render(self):
         lows_now = self.lows_clock.read(self.now) if self.lows_clock else 0.0
         self._time_passed = self.now - self._drawn_at

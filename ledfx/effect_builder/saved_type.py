@@ -138,6 +138,7 @@ class SavedEffect(BuiltEffect):
 
     @override
     def config_updated(self, config: PluginConfig) -> None:
+        super().config_updated(config)
         description = with_dials(self.DESCRIPTION, dict(config))
         self.go_over_to(version_of(description, self._ledfx.palette))
 

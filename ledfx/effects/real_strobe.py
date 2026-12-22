@@ -101,6 +101,7 @@ class Strobe(AudioReactiveEffect, GradientEffect):
         self.hits = WaitingHits()
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.color_shift_step = self.config.color_step
 
         self.strobe_color = np.array(parse_color(self.config.strobe_color), dtype=float)

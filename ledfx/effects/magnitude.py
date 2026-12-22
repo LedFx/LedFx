@@ -25,6 +25,7 @@ class MagnitudeAudioEffect(AudioReactiveEffect, GradientEffect):
         self.magnitude = 0
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.power_func = self.POWER_FUNCS_MAPPING[self.config.frequency_range]
 
     def audio_data_updated(self, data):

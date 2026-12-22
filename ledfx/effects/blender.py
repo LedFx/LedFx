@@ -171,6 +171,7 @@ class Blender(AudioReactiveEffect):
         self.pixels_shape = np.shape(self.pixels)
 
     def config_updated(self, config):
+        super().config_updated(config)
         # TODO: Ensure virtual names are mangled the same as during virtual creation,
         # for now rely on exactness from user or front end
         self.mask = self.config.mask

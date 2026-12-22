@@ -2731,20 +2731,6 @@
       "severity": "error"
     },
     {
-      "column": 27,
-      "path": "ledfx/effects/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`inherited` is missing an annotation for parameter `cls`",
-      "severity": "error"
-    },
-    {
-      "column": 32,
-      "path": "ledfx/effects/__init__.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`inherited` is missing an annotation for parameter `method`",
-      "severity": "error"
-    },
-    {
       "column": 30,
       "path": "ledfx/effects/__init__.py",
       "name": "implicit-any-parameter",

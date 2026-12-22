@@ -468,19 +468,8 @@ class Effect(BaseRegistry):
             self.brightness = self.config.brightness
             self.logsec.diag = self.config.diag
 
-            def inherited(cls, method):
-                if hasattr(cls, method) and hasattr(super(cls, cls), method):
-                    return cls.foo == super(cls).foo
-                return False
-
-            # Iterate all the base classes and check to see if there is a custom
-            # implementation of config updates. If to notify the base class.
-            valid_classes = list(type(self).__bases__)
-            valid_classes.append(type(self))
             try:
-                for base in valid_classes:
-                    if "config_updated" in vars(base):  # base's own override
-                        base.config_updated(self, self._config)
+                self.config_updated(self._config)
             except Exception:
                 vars(self).update(old_state)
                 self.logsec.diag = old_diag
@@ -499,7 +488,10 @@ class Effect(BaseRegistry):
         Optional event for when an effect's config is updated. This
         should be used by the subclass only if they need to build up
         complex properties off the configuration, otherwise the config
-        should just be referenced in the effect's loop directly
+        should just be referenced in the effect's loop directly.
+
+        An override passes config on with super().config_updated(config), first
+        of all: its base classes prepare what they need too.
         """
 
     def _render(self):

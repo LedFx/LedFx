@@ -43,6 +43,7 @@ class SpectrumAudioEffect(AudioReactiveEffect):
         self.rgb_mix = self.rgb_mixes[self.config.rgb_mix]
 
     def config_updated(self, config):
+        super().config_updated(config)
         # Create all the filters used for the effect
         self._b_filter = self.create_filter(alpha_decay=0.1, alpha_rise=0.5)
         self.rgb_mix = self.rgb_mixes[self.config.rgb_mix]

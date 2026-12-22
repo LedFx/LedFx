@@ -35,6 +35,7 @@ class PowerAudioEffect(AudioReactiveEffect, GradientEffect):
         self.onset = False
 
     def config_updated(self, config):
+        super().config_updated(config)
         # Create the filters used for the effect
         self._bass_filter = self.create_filter(alpha_decay=0.1, alpha_rise=0.8)
         self.sparks_color = parse_color(self.config.sparks_color)

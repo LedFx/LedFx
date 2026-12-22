@@ -75,6 +75,7 @@ class MetroEffect(AudioReactiveEffect):
         pass
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.flash_color = np.array(parse_color(self.config.flash_color), dtype=float)
 
         self.cycle_threshold = self.config.pulse_period * (self.config.pulse_ratio)

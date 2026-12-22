@@ -76,6 +76,7 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
         self.hits = WaitingHits()
 
     def config_updated(self, config):
+        super().config_updated(config)
         # lows power seems to be on a 0-1 scale
         self._lows_power = 0
         self._last_lows_power = 0

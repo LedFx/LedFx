@@ -69,6 +69,7 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
         self.power = 0
 
     def config_updated(self, config):
+        super().config_updated(config)
         self.background_color = np.array(
             parse_color(self.config.background_color), dtype=float
         )

@@ -61,6 +61,7 @@ class ColorChord(AudioReactiveEffect):
 
     @override
     def config_updated(self, config: object) -> None:
+        super().config_updated(config)
         self.order = []
         self.level = 0.0
         self.total_level = 0.0

@@ -272,6 +272,7 @@ class GradientEffect(Effect):
 
     def config_updated(self, config):
         """Invalidate the gradient"""
+        super().config_updated(config)
         self._gradient_curve = None
 
     def apply_gradient(self, y):
