@@ -1,0 +1,435 @@
+"""What LedFx found on the network, and doesn't use yet. It listens and searches by
+itself while it runs, and adds nothing: people do."""
+
+import asyncio
+import ipaddress
+import logging
+from collections.abc import Mapping
+from contextlib import AsyncExitStack
+from dataclasses import dataclass, replace
+from functools import partial
+from typing import TYPE_CHECKING, Literal
+
+from zeroconf import BadTypeInNameException
+from zeroconf.asyncio import AsyncServiceInfo
+
+from ledfx.configuration.models import IgnoredFind
+from ledfx.errors import NotFound, Unavailable, ensure_writable
+from ledfx.events import Event, Resource, ResourceChangedEvent
+from ledfx.finding import Announcement, Finder, FoundKind, NextStep, Seen
+from ledfx.loop_thread import assert_loop_thread, log_failure_of
+from ledfx.names import reported_name
+from ledfx.utils import own_networks, runs_in_container
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
+    from ledfx.devices import Device
+
+_LOGGER = logging.getLogger(__name__)
+
+# The first search waits until LedFx has connected to its devices: a search for
+# some of them uses the port that those answer to.
+FIRST_SEARCH_AFTER_S = 10.0
+SEARCH_EVERY_S = 600.0
+# When the network can't be searched, the next try. It may come up later.
+TRY_AGAIN_AFTER_S = 60.0
+# How long each question by mDNS listens for answers.
+MDNS_SEARCH_S = 3.0
+# After so many searches in a row that it didn't answer, it leaves the list.
+SEARCHES_UNTIL_GONE = 3
+# Anybody on the network can announce things, as many and as long as they like.
+MOST_FOUND = 200
+MOST_ID_LENGTH = 128
+
+# What the list can say about itself. The reason stands beside it.
+ListState = Literal["starting", "listening", "off", "offline", "failed"]
+
+IN_A_CONTAINER = (
+    "LedFx runs in a container, and has heard nothing yet. Unless the container "
+    "uses its host's network, LedFx can't hear the devices on yours"
+)
+
+
+@dataclass(frozen=True)
+class Found:
+    """One entry of the list."""
+
+    # Its type and what identifies it: also the same at another address.
+    key: str
+    kind: FoundKind
+    type: str
+    name: str
+    # Its IP address. Null for a Launchpad, and for one that is ignored and that
+    # LedFx doesn't hear now.
+    address: str | None
+    next_step: NextStep
+    # For a device the config to create it with, for a hub its address and port.
+    # Null when LedFx doesn't hear it now.
+    add: Mapping[str, str | int] | None
+    # How many devices a hub has. Null when it doesn't say, and for a device.
+    device_count: int | None
+    ignored: bool
+
+
+@dataclass(frozen=True)
+class FoundState:
+    state: ListState
+    # Why it is so, in plain words. Null when all is well.
+    reason: str | None
+    # Whether LedFx searches at this moment, besides listening.
+    searching: bool
+
+
+@dataclass
+class _Entry:
+    type: str
+    seen: Seen
+    # Searches in a row that it didn't answer.
+    missed: int = 0
+
+
+class FoundList:
+    """Loop only."""
+
+    def __init__(self, ledfx: "LedFxCore") -> None:
+        self._ledfx = ledfx
+        self._entries: dict[str, _Entry] = {}
+        # What each announced service said last, and its entry.
+        self._announced: dict[str, tuple[object, str]] = {}
+        self._reading: set[asyncio.Task[None]] = set()
+        # The keys that answered the search that runs.
+        self._answered: set[str] = set()
+        self._has_heard = False
+        self._listening: asyncio.Task[None] | None = None
+        self._state: ListState = "starting"
+        self._reason: str | None = None
+        self._searching = False
+        # What the last notice was about: another is sent only when it changed.
+        self._told_of: object = None
+        # The reasons that the log has: a search repeats, and so do they.
+        self._logged: set[str] = set()
+        for event_type in (
+            Event.DEVICE_CREATED,
+            Event.DEVICES_UPDATED,
+            Event.DEVICE_GEOMETRY_CHANGED,
+            Event.VIRTUAL_REMOVED,  # a device goes with its own virtual
+        ):
+            ledfx.events.add_listener(self._on_devices_changed, event_type)
+        ledfx.events.add_listener(self._on_settings_changed, Event.BASE_CONFIG_UPDATE)
+        ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
+
+    # ---- the list ----------------------------------------------------------
+
+    def state(self) -> FoundState:
+        if self._ledfx.offline_mode:
+            return FoundState("offline", "LedFx was started with --offline", False)
+        if not self._ledfx.config.find_devices:
+            return FoundState("off", None, False)
+        reason = self._reason
+        if self._state == "listening" and not self._has_heard and runs_in_container():
+            reason = IN_A_CONTAINER
+        return FoundState(self._state, reason, self._searching)
+
+    def items(self) -> list[Found]:
+        """What LedFx doesn't have, by name, and all that is ignored."""
+        ignored = self._ledfx.config.ignored_found
+        finders = self._finders()
+        items: list[Found] = []
+        names: list[str] = []
+        for key, entry in self._entries.items():
+            finder = finders[entry.type]
+            if finder.is_in_use(self._ledfx, entry.seen):
+                continue
+            to_add = dict(entry.seen.to_add)
+            if "name" in to_add:
+                name = self._ledfx.devices.first_free_name(
+                    entry.seen.name, also_taken=names
+                )
+                names.append(name)
+                to_add["name"] = name
+            items.append(
+                Found(
+                    key=key,
+                    kind=finder.kind,
+                    type=entry.type,
+                    name=entry.seen.name,
+                    address=entry.seen.address,
+                    next_step=finder.next_step,
+                    add=to_add,
+                    device_count=entry.seen.device_count,
+                    ignored=key in ignored,
+                )
+            )
+        items += [
+            Found(
+                key=key,
+                kind=finders[one.type].kind,
+                type=one.type,
+                name=one.name,
+                address=None,
+                next_step=finders[one.type].next_step,
+                add=None,
+                device_count=None,
+                ignored=True,
+            )
+            for key, one in ignored.items()
+            if key not in self._entries and one.type in finders
+        ]
+        return sorted(items, key=lambda item: (item.name.casefold(), item.key))
+
+    def get_or_raise(self, key: str) -> Found:
+        for item in self.items():
+            if item.key == key:
+                return item
+        raise NotFound("Found device", key)
+
+    def ignore(self, key: str, ignored: bool) -> Found:
+        """Leave it out of what people are offered, also after a restart, or
+        bring it back. Raises NotFound, and SafeMode in safe mode."""
+        assert_loop_thread(self._ledfx.loop)
+        ensure_writable(self._ledfx)
+        item = self.get_or_raise(key)
+        stored = self._ledfx.config.ignored_found
+        if ignored:
+            stored[key] = IgnoredFind(type=item.type, name=item.name)
+        else:
+            stored.pop(key, None)
+        self._ledfx.config_store.request_save()
+        self._tell()
+        return replace(item, ignored=ignored)
+
+    # ---- what the searches find --------------------------------------------
+
+    def note(self, type_id: str, seen: Seen) -> str | None:
+        """Something of this type answered, or announced itself. Returns its
+        key, or None for one that isn't kept."""
+        assert_loop_thread(self._ledfx.loop)
+        if seen.address is not None and not _is_on_our_network(seen.address):
+            _LOGGER.debug("Leaving out %s %r: not on this network", type_id, seen.id)
+            return None
+        key = f"{type_id}_{seen.id}"[:MOST_ID_LENGTH] if seen.id else type_id
+        known = self._entries.get(key)
+        if known is None and len(self._entries) >= MOST_FOUND:
+            return None
+        name = reported_name(seen.name, otherwise=seen.id or type_id)
+        if known is not None and known.seen.said_its_name and not seen.said_its_name:
+            seen = replace(seen, name=known.seen.name, said_its_name=True)
+        else:
+            seen = replace(seen, name=name)
+        self._answered.add(key)
+        self._entries[key] = _Entry(type_id, seen)
+        self._tell()
+        return key
+
+    def _forget(self, key: str) -> None:
+        self._entries.pop(key, None)
+        self._announced = {
+            name: (said, its_key)
+            for name, (said, its_key) in self._announced.items()
+            if its_key != key
+        }
+
+    # ---- listening and searching -------------------------------------------
+
+    def start(self) -> None:
+        """Listen and search until stop, if the settings say so."""
+        assert_loop_thread(self._ledfx.loop)
+        if self._ledfx.offline_mode or not self._ledfx.config.find_devices:
+            return
+        if self._listening is None:
+            self._state, self._reason = "starting", None
+            self._listening = asyncio.create_task(self._run())
+            log_failure_of(self._listening)
+
+    def stop(self) -> None:
+        if self._listening is not None:
+            self._listening.cancel()
+            self._listening = None
+        for task in self._reading:
+            task.cancel()
+        self._searching = False
+
+    async def _run(self) -> None:
+        await asyncio.sleep(FIRST_SEARCH_AFTER_S)
+        while True:
+            try:
+                await self._listen_and_search()
+            except Unavailable as error:
+                self._log_once(f"Can't look for devices: {error.reason}")
+                self._state, self._reason = "failed", error.reason
+                self._tell()
+            await asyncio.sleep(TRY_AGAIN_AFTER_S)
+
+    async def _listen_and_search(self) -> None:
+        """Until cancelled. Raises Unavailable when it can't listen."""
+        mdns = self._ledfx.mdns
+        async with mdns.listening():
+            self._state, self._reason = "listening", None
+            self._logged.clear()
+            async with AsyncExitStack() as hearers:
+                for type_id, announcement in self._announcements().items():
+                    await hearers.enter_async_context(
+                        mdns.hearing(
+                            announcement.service_type,
+                            on_heard=partial(self._on_heard, type_id, announcement),
+                            on_gone=self._on_gone,
+                        )
+                    )
+                while True:
+                    await self._search()
+                    await asyncio.sleep(SEARCH_EVERY_S)
+
+    async def _search(self) -> None:
+        """Ask for each type in turn: that keeps each burst of packets small, as
+        the lights may be on the same Wi-Fi. What didn't answer for a while
+        leaves the list."""
+        self._searching = True
+        self._tell()
+        try:
+            for type_id, finder in self._finders().items():
+                self._answered.clear()
+                try:
+                    await self._search_for(type_id, finder)
+                except Unavailable as error:
+                    self._log_once(f"Can't look for {type_id} devices: {error.reason}")
+                except Exception:
+                    # A fault with one type is none with the others.
+                    _LOGGER.exception("The search for %s devices failed", type_id)
+                else:
+                    self._count_missed(type_id)
+        finally:
+            self._searching = False
+            self._tell()
+
+    async def _search_for(self, type_id: str, finder: Finder) -> None:
+        announcement = finder.announcement
+        if announcement is not None:
+            await self._ledfx.mdns.search(
+                announcement.service_type,
+                MDNS_SEARCH_S,
+                partial(self._read, type_id, announcement),
+            )
+        if finder.search is not None:
+            await finder.search(self._ledfx)
+
+    def _count_missed(self, type_id: str) -> None:
+        for key, entry in tuple(self._entries.items()):
+            if entry.type != type_id:
+                continue
+            entry.missed = 0 if key in self._answered else entry.missed + 1
+            if entry.missed >= SEARCHES_UNTIL_GONE:
+                self._forget(key)
+
+    def _on_heard(self, type_id: str, announcement: Announcement, name: str) -> None:
+        """A service announced itself, or answered."""
+        if name in self._announced or len(self._reading) >= MOST_FOUND:
+            return  # a search reads what it says now
+        reading = asyncio.create_task(self._ask_and_read(type_id, announcement, name))
+        self._reading.add(reading)
+        reading.add_done_callback(self._reading.discard)
+        log_failure_of(reading)
+
+    async def _ask_and_read(
+        self, type_id: str, announcement: Announcement, name: str
+    ) -> None:
+        try:
+            info = await self._ledfx.mdns.host_of(announcement.service_type, name)
+        except (Unavailable, BadTypeInNameException) as error:
+            _LOGGER.debug("Leaving out %r: %s", name, error)
+            return
+        if info is not None:
+            await self._read(type_id, announcement, info)
+
+    async def _read(
+        self, type_id: str, announcement: Announcement, info: AsyncServiceInfo
+    ) -> None:
+        self._has_heard = True
+        said = (
+            info.server,
+            info.parsed_addresses(),
+            info.port,
+            info.decoded_properties,
+        )
+        said_before, key = self._announced.get(info.name, (None, None))
+        if key is not None and said == said_before and key in self._entries:
+            self._answered.add(key)
+            return
+        seen = await announcement.read(info)
+        key = None if seen is None else self.note(type_id, seen)
+        if key is not None:
+            self._announced[info.name] = (said, key)
+
+    def _on_gone(self, name: str) -> None:
+        """A service said that it goes."""
+        _, key = self._announced.pop(name, (None, None))
+        if key is not None:
+            self._forget(key)
+            self._tell()
+
+    # ---- who else has a say ------------------------------------------------
+
+    def _finders(self) -> dict[str, Finder]:
+        return finders_of(self._ledfx.devices.classes())
+
+    def _announcements(self) -> dict[str, Announcement]:
+        return {
+            type_id: finder.announcement
+            for type_id, finder in self._finders().items()
+            if finder.announcement is not None
+        }
+
+    def _on_devices_changed(self, event: Event) -> None:
+        self._tell()
+
+    def _on_settings_changed(self, event: Event) -> None:
+        if self._ledfx.config.find_devices:
+            self.start()
+        elif self._listening is not None:
+            self.stop()
+            self._entries.clear()
+            self._announced.clear()
+        self._tell()
+
+    def _on_shutdown(self, event: Event) -> None:
+        self.stop()
+
+    def _tell(self) -> None:
+        """Tell who follows the list, if it changed."""
+        shown = (self.state(), self.items())
+        if shown != self._told_of:
+            self._told_of = shown
+            self._ledfx.events.fire_event(ResourceChangedEvent(Resource.FOUND, None))
+
+    def _log_once(self, message: str) -> None:
+        if message not in self._logged:
+            self._logged.add(message)
+            _LOGGER.warning(message)
+
+
+def finders_of(classes: Mapping[str, type["Device"]]) -> dict[str, Finder]:
+    """How LedFx finds devices, by type. Not for a type that it can't find."""
+    return {
+        type_id: device_class.FINDER
+        for type_id, device_class in classes.items()
+        if device_class.FINDER is not None
+    }
+
+
+def announced_by_devices(classes: Mapping[str, type["Device"]]) -> list[str]:
+    """The mDNS service types that devices announce."""
+    return [
+        finder.announcement.service_type
+        for finder in finders_of(classes).values()
+        if finder.announcement is not None
+    ]
+
+
+def _is_on_our_network(address: str) -> bool:
+    """Not one elsewhere on the internet, whatever an announcement says."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:  # a host name, of one whose address was lost
+        return address.endswith(".local")
+    if not ip.is_global:
+        return True
+    return any(ip in network.network for network in own_networks())

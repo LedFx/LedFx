@@ -47,6 +47,7 @@ class _Hearer:
 
     service_type: str
     on_heard: Callable[[str], object]
+    on_gone: Callable[[str], object] | None = None
     # The services it was told of, which have not gone since.
     told_of: set[str] = field(default_factory=set)
 
@@ -74,7 +75,10 @@ class _Announcements(RecordUpdateListener):
             if hearer.service_type != service_type:
                 continue
             if has_gone:
-                hearer.told_of.discard(name)
+                if name in hearer.told_of:
+                    hearer.told_of.remove(name)
+                    if hearer.on_gone is not None:
+                        hearer.on_gone(name)
             elif name not in hearer.told_of:
                 hearer.told_of.add(name)
                 hearer.on_heard(name)
@@ -213,13 +217,17 @@ class Mdns:
 
     @asynccontextmanager
     async def hearing(
-        self, service_type: str, on_heard: Callable[[str], object]
+        self,
+        service_type: str,
+        on_heard: Callable[[str], object],
+        on_gone: Callable[[str], object] | None = None,
     ) -> AsyncIterator[None]:
         """While the block runs, call on_heard with the name of each service of
-        this type that answers, once until it says that it goes. ask() makes
-        those answer that are there already. Raises Unavailable as listening."""
+        this type that answers, once until it goes: it says so, or its
+        announcement ran out. Then on_gone gets its name. ask() makes those
+        answer that are there already. Raises Unavailable as listening."""
         assert service_type in self._service_types
-        hearer = _Hearer(service_type, on_heard)
+        hearer = _Hearer(service_type, on_heard, on_gone)
         async with self.listening():
             self._hearers.append(hearer)
             try:

@@ -251,7 +251,11 @@ async def test_v1_devices_family_is_unchanged(name: str, ledfx: MagicMock) -> No
     records = await replay(build_app(ledfx, ENDPOINTS), SCENARIOS[name])
     records.append(
         {
-            "stored": [entry.model_dump(mode="json") for entry in ledfx.config.devices],
+            "stored": [
+                # hardware_id came with v2.
+                entry.model_dump(mode="json", exclude={"hardware_id"})
+                for entry in ledfx.config.devices
+            ],
             "save_requested": ledfx.config_store.request_save.called,
         }
     )

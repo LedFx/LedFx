@@ -13,11 +13,11 @@ LedFx runs on your computer and talks to the lights and devices in your network.
 
 As with every request on the internet, the other side sees your IP address.
 
-Looking for devices, and sending to them, stays in your own network, unless you enter the address of a device somewhere else.
+Looking for devices, and sending to them, stays in your own network, unless you enter the address of a device somewhere else. LedFx looks for devices while it runs; the setting `find_devices` turns that off.
 
 ## Nothing at all: `--offline`
 
-With the [command line option](launch.md) `--offline`, LedFx sends no crash reports and doesn't look for new versions, whatever the settings say. Pictures, covers and services that you turned on or entered yourself go on working.
+With the [command line option](launch.md) `--offline`, LedFx sends no crash reports, doesn't look for new versions and doesn't look for devices by itself, whatever the settings say. Pictures, covers and services that you turned on or entered yourself go on working.
 
 ## Crash reports
 

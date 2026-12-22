@@ -1759,6 +1759,11 @@
             "title": "Developer mode",
             "type": "boolean"
           },
+          "find_devices": {
+            "description": "LedFx listens for devices on your network, and searches now and then. It adds none by itself.",
+            "title": "Look for devices",
+            "type": "boolean"
+          },
           "flush_on_deactivate": {
             "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.",
             "title": "Dark when a light stops",
@@ -2033,6 +2038,12 @@
             "title": "Developer mode",
             "type": "boolean"
           },
+          "find_devices": {
+            "default": true,
+            "description": "LedFx listens for devices on your network, and searches now and then. It adds none by itself.",
+            "title": "Look for devices",
+            "type": "boolean"
+          },
           "flush_on_deactivate": {
             "default": false,
             "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.",
@@ -2224,6 +2235,11 @@
           "dev_mode": {
             "description": "For work on LedFx itself: mistakes in its code that LedFx otherwise only logs are errors then.",
             "title": "Developer mode",
+            "type": "boolean"
+          },
+          "find_devices": {
+            "description": "LedFx listens for devices on your network, and searches now and then. It adds none by itself.",
+            "title": "Look for devices",
             "type": "boolean"
           },
           "flush_on_deactivate": {
@@ -37882,6 +37898,7 @@
                       "preview_max_fps",
                       "global_transitions",
                       "scan_on_startup",
+                      "find_devices",
                       "create_segments",
                       "openrgb_create_segments",
                       "flush_on_deactivate",
@@ -37903,7 +37920,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 26,
+                  "maxItems": 27,
                   "type": "array"
                 },
                 {

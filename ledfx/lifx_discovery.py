@@ -4,6 +4,7 @@ v1's find_lifx adds each device that it is told of, v2 only lists them."""
 import asyncio
 import logging
 import random
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from ipaddress import IPv4Address, ip_address
@@ -15,11 +16,13 @@ from lifx.devices.base import DeviceState
 from lifx.network import create_message, parse_message
 from lifx.protocol import packets
 from typing_extensions import TypedDict
+from zeroconf import IPVersion
 from zeroconf.asyncio import AsyncServiceInfo
 
 from ledfx.configuration.fields import DeviceIdStr
 from ledfx.devices.addresses import Host
 from ledfx.errors import Unavailable
+from ledfx.finding import Announcement, Finder, Seen
 from ledfx.mdns import Mdns, address_of_service
 from ledfx.names import is_blank, reported_name
 from ledfx.udp_search import Question, ask_the_network
@@ -39,6 +42,8 @@ LIFX_SERVICE = "_lifx._udp.local."
 # How long a search listens for mDNS at most: devices answer within a second or
 # so, and those that are slower still answer the broadcast.
 LIFX_MDNS_SEARCH_S = 5.0
+# How long LedFx's own searches listen for answers to a broadcast.
+BROADCAST_SEARCH_S = 5.0
 # Extra seconds a scan may run past its timeout (questions to the devices, and
 # what on_seen does, after the last reply) before it is cancelled.
 SCAN_GRACE = 5
@@ -245,10 +250,10 @@ def lifx_with_serial(devices: "DeviceManager", serial: str) -> "Device | None":
     return None
 
 
-def _device_at_its_address(devices: "DeviceManager", seen: SeenLifx) -> "Device | None":
+def _device_at_its_address(devices: "DeviceManager", ip: str) -> "Device | None":
     """The device LedFx has at the address of a LIFX device. Not another LIFX
     device, which had that address before."""
-    device = devices.registered_device_at(seen.ip, IPv4Address(seen.ip))
+    device = devices.registered_device_at(ip, IPv4Address(ip))
     if device is None or getattr(device.config, "serial", None) is not None:
         return None
     return device
@@ -275,6 +280,61 @@ class FoundLIFX:
     device_id: DeviceIdStr | None
 
 
+def _has_lifx(ledfx: "LedFxCore", seen: Seen) -> bool:
+    return lifx_with_serial(ledfx.devices, seen.id) is not None or (
+        seen.address is not None
+        and _device_at_its_address(ledfx.devices, seen.address) is not None
+    )
+
+
+async def _read_announcement(info: AsyncServiceInfo) -> Seen | None:
+    """What a LIFX device says of itself by mDNS, without asking it for more."""
+    serial = (info.decoded_properties.get("id") or "").lower()
+    addresses = info.parsed_addresses(IPVersion.V4Only)
+    if not re.fullmatch("[0-9a-f]{12}", serial) or not addresses:
+        return None
+    name = f"LIFX {serial[-6:]}"
+    return Seen(
+        id=serial,
+        name=name,
+        address=addresses[0],
+        to_add={"name": name, "ip_address": addresses[0]},
+    )
+
+
+def _note(ledfx: "LedFxCore", lifx: SeenLifx) -> None:
+    ledfx.found.note(
+        "lifx",
+        Seen(
+            id=lifx.serial,
+            name=lifx.label,
+            address=lifx.ip,
+            to_add={"name": lifx.label, "ip_address": lifx.ip},
+            said_its_name=True,
+        ),
+    )
+
+
+async def _search_by_broadcast(ledfx: "LedFxCore") -> None:
+    async def note(lifx: SeenLifx) -> None:
+        _note(ledfx, lifx)
+
+    [scan] = await LifxSearch(ledfx.mdns, note, ipv4_only=True).run(
+        ("udp",), BROADCAST_SEARCH_S, ledfx.config.lifx_broadcast_address
+    )
+    if isinstance(scan.error, Unavailable):
+        raise scan.error
+
+
+LIFX_FINDER = Finder(
+    kind="device",
+    next_step="add",
+    is_in_use=_has_lifx,
+    announcement=Announcement(LIFX_SERVICE, _read_announcement),
+    search=_search_by_broadcast,
+)
+
+
 async def find_lifx_devices(ledfx: "LedFxCore", found: list[FoundLIFX]) -> None:
     """Search by broadcast and mDNS for as long as the settings say, and append
     each device to found as soon as it has answered. Adds no device. Raises
@@ -283,7 +343,8 @@ async def find_lifx_devices(ledfx: "LedFxCore", found: list[FoundLIFX]) -> None:
     async def report(seen: SeenLifx) -> None:
         existing = lifx_with_serial(ledfx.devices, seen.serial)
         if existing is None:
-            existing = _device_at_its_address(ledfx.devices, seen)
+            existing = _device_at_its_address(ledfx.devices, seen.ip)
+        _note(ledfx, seen)
         name = name_to_add = reported_name(seen.label, otherwise=seen.serial)
         if existing is None:
             name_to_add = ledfx.devices.first_free_name(

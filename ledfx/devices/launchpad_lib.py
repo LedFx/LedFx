@@ -23,6 +23,17 @@ from rtmidi import SystemError as RtmidiSystemError
 from rtmidi.midiutil import open_midiinput, open_midioutput
 
 _LOGGER = logging.getLogger(__name__)
+_warned_of: set[str] = set()
+
+
+def _warn_once(message: str) -> None:
+    """LedFx looks for a Launchpad again and again, and a computer without a
+    MIDI system would say the same each time."""
+    _LOGGER.log(
+        logging.DEBUG if message in _warned_of else logging.WARNING, "%s", message
+    )
+    _warned_of.add(message)
+
 
 # This code is not hardened for device not present or device removal
 # in all cases it will be necassary to restart ledfx to recover
@@ -57,7 +68,7 @@ class RtmidiWrap:
                         midi = rtmidi.MidiOut(api)
                         ports = midi.get_ports()
                     except Exception as exc:  # noqa: BLE001
-                        _LOGGER.warning("Could not probe MIDI ouput ports: %s", exc)
+                        _warn_once(f"Could not probe MIDI output ports: {exc}")
                         continue
                     for port, pname in enumerate(ports):
                         _LOGGER.debug("SearchDevices: %s %s", port, pname)
@@ -69,7 +80,7 @@ class RtmidiWrap:
                         midi = rtmidi.MidiIn(api)
                         ports = midi.get_ports()
                     except Exception as exc:  # noqa: BLE001
-                        _LOGGER.warning("Could not probe MIDI input ports: %s", exc)
+                        _warn_once(f"Could not probe MIDI input ports: {exc}")
                         continue
                     for port, pname in enumerate(ports):
                         if str(pname.lower()).find(name.lower()) >= 0:

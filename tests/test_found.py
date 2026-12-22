@@ -1,0 +1,551 @@
+"""The found list: what LedFx hears and finds by itself, and what leaves the list."""
+
+import asyncio
+import logging
+import threading
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass, replace
+from ipaddress import IPv4Address
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from openrgb.utils import DeviceType
+
+import ledfx.mdns
+from ledfx import found as found_module
+from ledfx import launchpad_discovery, lifx_discovery, openrgb_discovery
+from ledfx.configuration.models import DeviceEntry
+from ledfx.errors import NotFound, Unavailable
+from ledfx.events import (
+    BaseConfigUpdateEvent,
+    Event,
+    Resource,
+    ResourceChangedEvent,
+)
+from ledfx.finding import Seen
+from ledfx.found import Found, FoundList, FoundState
+from ledfx.utils import WLED
+from ledfx.wled_discovery import WLEDDiscovery
+from tests.test_utilities.device_context import context_of_core
+from tests.test_utilities.device_core import core_with_devices
+from tests.test_utilities.fake_lifx_network import FakeLifxNetwork, Light, announced
+from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
+from tests.test_utilities.fake_midi import midi_ports
+from tests.test_utilities.fake_openrgb import FakeOpenRGB, ServerDevice
+
+# Every address is loopback: no test here may reach a device.
+KITCHEN = Advertised(
+    "wled-kitchen._wled._tcp.local.",
+    "wled-kitchen.local.",
+    IPv4Address("127.0.0.2"),
+    port=80,
+    properties={"mac": "AABBCCDDEEFF"},
+)
+THE_KITCHEN = "wled_aabbccddeeff"
+# As a bridge announces itself (https://developers.meethue.com, and what
+# diyHue's BridgeEmulator/services/mdns.py sends).
+BRIDGE = Advertised(
+    "Hue Bridge - 123456._hue._tcp.local.",
+    "001788123456.local.",
+    IPv4Address("127.0.0.3"),
+    port=443,
+    properties={"bridgeid": "001788FFFE123456", "modelid": "BSB002"},
+)
+THE_BRIDGE = "hue_001788fffe123456"
+LAMP = Light("d073d5000001", "127.0.0.4", "Desk lamp")
+THE_LAMP = "lifx_d073d5000001"
+
+
+@dataclass
+class Network:
+    mdns: FakeMdns
+    lifx: FakeLifxNetwork
+    openrgb: FakeOpenRGB
+
+
+@pytest.fixture
+def network(monkeypatch: pytest.MonkeyPatch) -> Network:
+    """An empty network, and a computer with nothing attached."""
+    lifx = FakeLifxNetwork(by_broadcast=[])
+    lifx.install(monkeypatch, lifx_discovery)
+    openrgb = FakeOpenRGB("127.0.0.1", 6742)
+    openrgb.install(monkeypatch, openrgb_discovery)
+    midi_ports(monkeypatch, [])
+    resolve_only(monkeypatch, {"wled-kitchen.local": "127.0.0.2"})
+    monkeypatch.setattr(WLED, "get_config", AsyncMock(side_effect=AssertionError))
+    monkeypatch.setattr(found_module, "runs_in_container", lambda: False)
+    return Network(lifx.mdns, lifx, openrgb)
+
+
+@pytest.fixture
+async def core(
+    monkeypatch: pytest.MonkeyPatch, network: Network
+) -> AsyncIterator[MagicMock]:
+    monkeypatch.setattr(found_module, "FIRST_SEARCH_AFTER_S", 0)
+    monkeypatch.setattr(found_module, "MDNS_SEARCH_S", 0.01)
+    monkeypatch.setattr(lifx_discovery, "BROADCAST_SEARCH_S", 0.05)
+    async with core_with_devices(monkeypatch) as core:
+        core.found = FoundList(core)  # which hears of this core's events
+        yield core
+        core.found.stop()
+        await asyncio.sleep(0.01)
+        assert (network.mdns.open_browsers, network.mdns.open_zeroconfs) == (0, 0)
+
+
+async def until(happened: Callable[[], object]) -> None:
+    async with asyncio.timeout(5):
+        while not happened():
+            await asyncio.sleep(0.005)
+
+
+async def searched(core: MagicMock) -> dict[str, Found]:
+    """What is listed after one search, by key."""
+    await core.found._search()
+    return {item.key: item for item in core.found.items()}
+
+
+def add_device(core: MagicMock, type: str, config: dict[str, object]) -> None:
+    core.devices.create(
+        id=f"dev-{type}",
+        type=type,
+        config={"name": f"My {type}", **config},
+        context=context_of_core(core),
+    )
+
+
+# ---- what is found ---------------------------------------------------------
+
+
+async def test_it_lists_what_announces_itself_and_contacts_nothing(
+    core: MagicMock, network: Network
+) -> None:
+    core.found.start()
+    await until(lambda: core.found.state().state == "listening")
+    await until(lambda: not core.found.state().searching)
+    network.lifx.by_mdns.clear()  # a question to it would find nobody
+    for service in (KITCHEN, BRIDGE, announced(LAMP)):
+        network.mdns.appear(service)
+    await until(lambda: len(core.found.items()) == 3)
+    bridge, lamp, kitchen = core.found.items()
+    assert bridge == Found(
+        key=THE_BRIDGE,
+        kind="hub",
+        type="hue",
+        name="Hue Bridge - 123456",
+        address="127.0.0.3",
+        next_step="pair",
+        add={"address": "127.0.0.3", "port": 443},
+        device_count=None,
+        ignored=False,
+    )
+    assert lamp == Found(
+        key=THE_LAMP,
+        kind="device",
+        type="lifx",
+        name="LIFX 000001",
+        address="127.0.0.4",
+        next_step="add",
+        add={"name": "LIFX 000001", "ip_address": "127.0.0.4"},
+        device_count=None,
+        ignored=False,
+    )
+    assert kitchen == Found(
+        key=THE_KITCHEN,
+        kind="device",
+        type="wled",
+        name="wled-kitchen",
+        address="127.0.0.2",
+        next_step="add",
+        add={"ip_address": "wled-kitchen.local"},
+        device_count=None,
+        ignored=False,
+    )
+    assert core.config.devices == []
+
+
+async def test_a_search_finds_what_does_not_announce_itself(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    network.lifx.by_broadcast.append(LAMP)
+    ram = ServerDevice(0, "RAM", DeviceType.DRAM, 8)
+    network.openrgb.devices += [
+        ram,
+        replace(ram, id=1),
+        replace(ram, id=2, led_count=0),
+    ]
+    midi_ports(monkeypatch, ["Launchpad Mk2"])
+    items = await searched(core)
+    assert set(items) == {THE_LAMP, "openrgb_127.0.0.1_6742", "launchpad"}
+    assert items[THE_LAMP].name == "Desk lamp"
+    server = items["openrgb_127.0.0.1_6742"]
+    assert (server.kind, server.next_step, server.device_count) == ("hub", "choose", 2)
+    assert server.add == {"address": "127.0.0.1", "port": 6742}
+    launchpad = items["launchpad"]
+    assert (launchpad.name, launchpad.address) == ("Launchpad Mk2", None)
+    assert launchpad.add == {"name": "Launchpad Mk2", "pixel_count": 81, "rows": 9}
+
+
+async def test_two_things_with_one_name_can_both_be_added(
+    core: MagicMock, network: Network
+) -> None:
+    add_device(core, "ddp", {"name": "Lamp", "ip_address": "127.0.0.9"})
+    network.lifx.by_broadcast += [
+        Light(f"d073d500001{n}", f"127.0.0.1{n}", "Lamp") for n in range(2)
+    ]
+    items = await searched(core)
+    names = [item.add["name"] for item in items.values() if item.add is not None]
+    assert sorted(map(str, names)) == ["Lamp (2)", "Lamp (3)"]
+
+
+async def test_a_wled_that_was_asked_keeps_its_own_name(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A search that a person starts asks it; later announcements tell less."""
+    network.mdns.appear(KITCHEN)
+    get_config = AsyncMock(return_value={"name": "Kitchen shelf"})
+    with monkeypatch.context() as asked:
+        asked.setattr(WLED, "get_config", get_config)
+        asked.setattr("ledfx.wled_discovery.WLED_SEARCH_S", 0.05)
+        await WLEDDiscovery(core).find_wleds([])
+    assert (await searched(core))[THE_KITCHEN].name == "Kitchen shelf"
+
+
+@pytest.mark.parametrize(
+    "service",
+    [
+        replace(KITCHEN, server=None),
+        replace(BRIDGE, properties={}),
+        replace(BRIDGE, properties={"bridgeid": "../../etc"}),
+        replace(BRIDGE, properties={**BRIDGE.properties, "modelid": "BSB001"}),
+        replace(BRIDGE, address=None),
+        replace(BRIDGE, address=IPv4Address("8.8.8.8")),
+        replace(announced(LAMP), properties={"id": "x"}),
+    ],
+    ids=[
+        "no host",
+        "no bridge id",
+        "a bad bridge id",
+        "the first bridge",
+        "no address",
+        "an address elsewhere",
+        "a bad serial",
+    ],
+)
+async def test_what_ledfx_can_not_use_is_left_out(
+    core: MagicMock, network: Network, service: Advertised
+) -> None:
+    network.mdns.appear(service)
+    assert await searched(core) == {}
+
+
+async def test_a_name_that_is_not_local_is_not_looked_up(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    look_up = AsyncMock()
+    monkeypatch.setattr("ledfx.wled_discovery.look_up", look_up)
+    network.mdns.appear(replace(KITCHEN, server="wled.example.com."))
+    items = await searched(core)
+    assert items[THE_KITCHEN].add == {"ip_address": "127.0.0.2"}
+    look_up.assert_not_called()
+
+
+async def test_a_stranger_can_not_fill_the_memory(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(found_module, "MOST_FOUND", 3)
+    for n in range(5):
+        core.found.note("wled", Seen(f"{n}" * 1000, "x" * 1000, "127.0.0.2", {}))
+    items = core.found.items()
+    assert len(items) == 3
+    assert max(len(item.key) for item in items) == found_module.MOST_ID_LENGTH
+    assert max(len(item.name) for item in items) == 64
+
+
+# ---- what LedFx has --------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("type", "config", "key"),
+    [
+        ("wled", {"ip_address": "127.0.0.2"}, THE_KITCHEN),
+        ("wled", {"ip_address": "wled-kitchen.local"}, THE_KITCHEN),
+        ("lifx", {"ip_address": "127.0.0.9", "serial": LAMP.serial}, THE_LAMP),
+        ("lifx", {"ip_address": LAMP.ip}, THE_LAMP),
+        ("hue", {"ip_address": "127.0.0.3", "group_name": "Hall"}, THE_BRIDGE),
+        ("openrgb", {"ip_address": "127.0.0.1"}, "openrgb_127.0.0.1_6742"),
+    ],
+    ids=["address", "host name", "serial", "LIFX address", "bridge", "server"],
+)
+async def test_what_ledfx_has_is_not_offered(
+    core: MagicMock,
+    network: Network,
+    type: str,
+    config: dict[str, object],
+    key: str,
+) -> None:
+    network.lifx.by_broadcast.append(LAMP)
+    network.openrgb.devices.append(ServerDevice(0, "RAM", DeviceType.DRAM, 8))
+    network.mdns.appear(KITCHEN)
+    network.mdns.appear(BRIDGE)
+    everything = {THE_KITCHEN, THE_LAMP, THE_BRIDGE, "openrgb_127.0.0.1_6742"}
+    assert set(await searched(core)) == everything
+    add_device(core, type, config)
+    assert {item.key for item in core.found.items()} == everything - {key}
+
+
+async def test_a_wled_with_a_new_address_is_known_by_its_mac(
+    core: MagicMock, network: Network
+) -> None:
+    network.mdns.appear(KITCHEN)
+    add_device(core, "wled", {"ip_address": "127.0.0.99"})
+    assert set(await searched(core)) == {THE_KITCHEN}
+    [wled] = core.devices.values()
+    wled.hardware_id = "aabbccddeeff"
+    assert core.found.items() == []
+
+
+async def test_a_device_that_moves_to_another_address_frees_the_one_it_had(
+    core: MagicMock, network: Network
+) -> None:
+    """The new address may be another WLED, so its MAC address goes too."""
+    network.mdns.appear(KITCHEN)
+    add_device(core, "wled", {"ip_address": "127.0.0.2"})
+    [wled] = core.devices.values()
+    core.config.devices.append(
+        DeviceEntry(id=wled.id, type="wled", config=wled.config.as_dict())
+    )
+    wled.hardware_id = "aabbccddeeff"
+    wled._context.save_hardware_id(wled.id, "aabbccddeeff")
+    assert await searched(core) == {}
+    told: list[Event] = []
+    core.events.add_listener(told.append, Event.RESOURCE_CHANGED)
+
+    core.devices.update_device_config(wled, {"ip_address": "127.0.0.77"})
+
+    await asyncio.sleep(0.01)
+    assert [item.key for item in core.found.items()] == [THE_KITCHEN]
+    assert (wled.hardware_id, core.config.devices[0].hardware_id) == (None, None)
+    assert Resource.FOUND in [
+        event.resource for event in told if isinstance(event, ResourceChangedEvent)
+    ]
+
+
+# ---- what leaves the list --------------------------------------------------
+
+
+async def test_what_says_goodbye_leaves_at_once(
+    core: MagicMock, network: Network
+) -> None:
+    core.found.start()
+    network.mdns.appear(KITCHEN)
+    await until(core.found.items)
+    network.mdns.leave(KITCHEN.name)
+    assert core.found.items() == []
+    network.mdns.appear(KITCHEN)
+    await until(core.found.items)
+
+
+async def test_what_goes_silent_leaves_after_three_searches(
+    core: MagicMock, network: Network
+) -> None:
+    network.lifx.by_broadcast.append(LAMP)
+    assert set(await searched(core)) == {THE_LAMP}
+    network.lifx.by_broadcast.clear()
+    for _ in range(2):
+        assert set(await searched(core)) == {THE_LAMP}
+    network.lifx.by_broadcast.append(LAMP)  # it was only slow
+    assert set(await searched(core)) == {THE_LAMP}
+    network.lifx.by_broadcast.clear()
+    for _ in range(2):
+        assert set(await searched(core)) == {THE_LAMP}
+    assert await searched(core) == {}
+
+
+async def test_a_search_that_failed_does_not_count(
+    core: MagicMock, network: Network, caplog: pytest.LogCaptureFixture
+) -> None:
+    """And it doesn't stop the search for the others. The log says it once."""
+    network.lifx.by_broadcast.append(LAMP)
+    await searched(core)
+    network.lifx.broadcast_error = OSError("Network is unreachable")
+    network.mdns.appear(KITCHEN)
+    for _ in range(4):
+        assert set(await searched(core)) == {THE_LAMP, THE_KITCHEN}
+    warnings = [r.getMessage() for r in caplog.records if r.name == "ledfx.found"]
+    assert warnings == ["Can't look for lifx devices: Network is unreachable"]
+
+
+async def test_a_new_address_is_shown_after_the_next_search(
+    core: MagicMock, network: Network
+) -> None:
+    network.mdns.appear(BRIDGE)
+    await searched(core)
+    network.mdns.appear(replace(BRIDGE, address=IPv4Address("127.0.0.33")))
+    items = await searched(core)
+    assert items[THE_BRIDGE].address == "127.0.0.33"
+    assert items[THE_BRIDGE].add == {"address": "127.0.0.33", "port": 443}
+
+
+# ---- ignoring --------------------------------------------------------------
+
+
+async def test_what_is_ignored_stays_so_until_it_is_brought_back(
+    core: MagicMock, network: Network
+) -> None:
+    network.mdns.appear(BRIDGE)
+    await searched(core)
+    ignored = core.found.ignore(THE_BRIDGE, True)
+    assert (ignored.key, ignored.ignored) == (THE_BRIDGE, True)
+    core.config_store.request_save.assert_called()
+    # After a restart, with the bridge switched off.
+    after = FoundList(core)
+    [item] = after.items()
+    assert (item.key, item.name, item.ignored) == (THE_BRIDGE, ignored.name, True)
+    assert (item.address, item.add) == (None, None)
+    after.ignore(THE_BRIDGE, False)
+    assert after.items() == []
+    assert [item.ignored for item in core.found.items()] == [False]
+
+
+async def test_nothing_unknown_can_be_ignored(core: MagicMock) -> None:
+    with pytest.raises(NotFound):
+        core.found.ignore("wled_x", True)
+
+
+# ---- when it listens -------------------------------------------------------
+
+
+async def test_the_setting_switches_it_off_and_on(
+    core: MagicMock, network: Network
+) -> None:
+    core.found.start()
+    network.mdns.appear(KITCHEN)
+    await until(core.found.items)
+    core.config.find_devices = False
+    core.events.fire_event(BaseConfigUpdateEvent({"find_devices": False}))
+    await until(lambda: network.mdns.open_zeroconfs == 0)
+    assert core.found.state() == FoundState("off", None, False)
+    assert core.found.items() == []
+    core.config.find_devices = True
+    core.events.fire_event(BaseConfigUpdateEvent({"find_devices": True}))
+    await until(core.found.items)
+    assert core.found.state().state == "listening"
+
+
+async def test_switched_off_it_still_shows_what_a_search_found(
+    core: MagicMock, network: Network
+) -> None:
+    """One that somebody started. Other settings don't clear it."""
+    core.config.find_devices = False
+    midi = Seen("", "Launchpad Mk2", None, {})
+    core.found.note("launchpad", midi)
+    core.events.fire_event(BaseConfigUpdateEvent({"port": 8889}))
+    await asyncio.sleep(0.01)
+    assert [item.key for item in core.found.items()] == ["launchpad"]
+    assert core.found.state().state == "off"
+
+
+async def test_offline_it_does_nothing(core: MagicMock, network: Network) -> None:
+    core.offline_mode = True
+    core.found.start()
+    await asyncio.sleep(0.02)
+    assert core.found.state().state == "offline"
+    assert network.mdns.opened == 0
+
+
+async def test_without_a_network_it_says_why_and_tries_again(
+    core: MagicMock,
+    network: Network,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(found_module, "TRY_AGAIN_AFTER_S", 0.01)
+    network.mdns.appear(KITCHEN)
+    zeroconf = ledfx.mdns.AsyncZeroconf
+    no_network = MagicMock(side_effect=OSError(101, "Network is unreachable"))
+    monkeypatch.setattr(ledfx.mdns, "AsyncZeroconf", no_network)
+    core.found.start()
+    await until(lambda: no_network.call_count > 2)
+    assert core.found.state() == FoundState(
+        "failed", "[Errno 101] Network is unreachable", False
+    )
+    monkeypatch.setattr(ledfx.mdns, "AsyncZeroconf", zeroconf)
+    await until(core.found.items)
+    assert core.found.state().state == "listening"
+    warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(warnings) == 1
+
+
+async def test_in_a_container_it_says_that_it_may_not_hear(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Until it hears something."""
+    monkeypatch.setattr(found_module, "runs_in_container", lambda: True)
+    core.found.start()
+    await until(lambda: core.found.state().state == "listening")
+    assert core.found.state().reason == found_module.IN_A_CONTAINER
+    network.mdns.appear(KITCHEN)
+    await until(core.found.items)
+    assert core.found.state().reason is None
+
+
+async def test_it_searches_again_and_again(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(found_module, "SEARCH_EVERY_S", 0.01)
+    core.found.start()
+    await until(lambda: len(network.lifx.broadcasts) >= 3)
+    assert network.mdns.opened == 1
+
+
+async def test_a_fault_with_one_type_does_not_stop_the_others(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    broken = AsyncMock(side_effect=RuntimeError("a bug"))
+    monkeypatch.setattr(lifx_discovery.LifxSearch, "run", broken)
+    network.openrgb.devices.append(ServerDevice(0, "RAM", DeviceType.DRAM, 8))
+    assert set(await searched(core)) == {"openrgb_127.0.0.1_6742"}
+
+
+# ---- notices ---------------------------------------------------------------
+
+
+async def test_a_notice_comes_only_when_the_list_changed(
+    core: MagicMock, network: Network
+) -> None:
+    network.mdns.appear(KITCHEN)
+    await searched(core)
+
+    told: list[Resource] = []
+
+    def note(event: ResourceChangedEvent) -> None:
+        told.append(event.resource)
+
+    core.events.add_listener(note, Event.RESOURCE_CHANGED)
+    core.found.note("wled", Seen("aabbccddeeff", "x", "127.0.0.2", {}))
+    core.found.note("wled", Seen("aabbccddeeff", "x", "127.0.0.2", {}))
+    await asyncio.sleep(0)
+    assert told == [Resource.FOUND]
+    core.found.ignore(THE_KITCHEN, True)
+    await asyncio.sleep(0)
+    assert told == [Resource.FOUND] * 2
+
+
+async def test_a_search_for_a_midi_system_that_hangs_asks_it_once(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Else each search would hold one more thread for good."""
+    may_end = threading.Event()
+    asked: list[int] = []
+
+    def hangs() -> None:
+        asked.append(1)
+        may_end.wait(10)
+
+    monkeypatch.setattr(launchpad_discovery, "attached_launchpad", hangs)
+    monkeypatch.setattr(launchpad_discovery, "MIDI_TIMEOUT_S", 0.02)
+    for _ in range(3):
+        with pytest.raises(Unavailable):
+            await launchpad_discovery.look_for_launchpad(core)
+    may_end.set()
+    assert asked == [1]

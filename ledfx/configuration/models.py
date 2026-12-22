@@ -744,6 +744,10 @@ class DeviceEntry(HoldsSecrets):
     hub_id: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
     # Not in the entry's text, which goes to the log.
     config: dict[str, object] = Field(repr=False)
+    # What tells it from others of its type, also at another address: a WLED's
+    # MAC address, as its Finder reads it (Seen.id). None for a type that doesn't
+    # tell, or that LedFx hasn't reached yet. v1 doesn't show it (ConfigEndpoint).
+    hardware_id: str | None = Field(None, json_schema_extra=_UNSET)
 
     @field_validator("config")
     @classmethod
@@ -765,6 +769,13 @@ class DeviceEntry(HoldsSecrets):
             ", ".join(dropped),
         )
         return {name: config[name] for name in config if name not in from_hub}
+
+
+class IgnoredFind(LedFxModel):
+    """A device or hub on the network that nobody wants to be offered."""
+
+    type: str
+    name: str
 
 
 class DevicePart(LedFxModel):
@@ -1234,6 +1245,22 @@ class LedFxConfig(HoldsSecrets):
             title="Look for WLEDs at the start", help="LedFx adds each one it finds."
         ),
     ] = False
+    find_devices: Annotated[
+        bool,
+        InForms(
+            title="Look for devices",
+            help="LedFx listens for devices on your network, and searches now and then. It adds none by itself.",
+        ),
+    ] = Field(
+        True,
+        description="Listen for devices on the network, and search for them every"
+        " ten minutes. GET /found lists what LedFx found. It adds none by itself",
+        json_schema_extra={X_LEGACY: {"omit": True}},
+    )
+    # What GET /found shows as ignored, by its key there.
+    ignored_found: dict[str, IgnoredFind] = Field(
+        dict[str, IgnoredFind](), json_schema_extra={X_LEGACY: {"omit": True}}
+    )
     create_segments: Annotated[
         bool,
         InForms(

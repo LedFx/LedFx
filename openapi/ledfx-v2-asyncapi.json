@@ -823,7 +823,8 @@
           "snapcast_server",
           "venue",
           "migration_report",
-          "job"
+          "job",
+          "found"
         ],
         "title": "Resource",
         "type": "string"
@@ -945,7 +946,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Resource"
                 },
-                "maxItems": 22,
+                "maxItems": 23,
                 "minItems": 1,
                 "type": "array"
               },

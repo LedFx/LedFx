@@ -7,6 +7,7 @@ Devices
 .. toctree::
    :maxdepth: 2
 
+   finding_devices
    artnet
    ddp
    govee

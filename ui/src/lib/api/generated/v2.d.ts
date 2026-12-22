@@ -3483,6 +3483,11 @@ export interface components {
              */
             dev_mode?: boolean;
             /**
+             * Look for devices
+             * @description LedFx listens for devices on your network, and searches now and then. It adds none by itself.
+             */
+            find_devices?: boolean;
+            /**
              * Dark when a light stops
              * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.
              */
@@ -3666,6 +3671,12 @@ export interface components {
              */
             dev_mode?: boolean;
             /**
+             * Look for devices
+             * @description LedFx listens for devices on your network, and searches now and then. It adds none by itself.
+             * @default true
+             */
+            find_devices?: boolean;
+            /**
              * Dark when a light stops
              * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.
              * @default false
@@ -3801,6 +3812,11 @@ export interface components {
              * @description For work on LedFx itself: mistakes in its code that LedFx otherwise only logs are errors then.
              */
             dev_mode?: boolean;
+            /**
+             * Look for devices
+             * @description LedFx listens for devices on your network, and searches now and then. It adds none by itself.
+             */
+            find_devices?: boolean;
             /**
              * Dark when a light stops
              * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.
@@ -21563,7 +21579,7 @@ export interface operations {
     get_config: {
         parameters: {
             query?: {
-                key?: ("host" | "port" | "port_s" | "dev_mode" | "melbank_collection" | "preview_max_fps" | "global_transitions" | "scan_on_startup" | "create_segments" | "openrgb_create_segments" | "flush_on_deactivate" | "global_brightness" | "startup_scene_id" | "startup_playlist_id" | "lifx_broadcast_address" | "lifx_discovery_timeout" | "sendspin_always_on" | "snapcast_always_on" | "crash_reports" | "check_for_updates" | "allowed_origins" | "allowed_hosts" | "allow_null_origin" | "audio" | "melbanks" | "silence_scene")[] | null;
+                key?: ("host" | "port" | "port_s" | "dev_mode" | "melbank_collection" | "preview_max_fps" | "global_transitions" | "scan_on_startup" | "find_devices" | "create_segments" | "openrgb_create_segments" | "flush_on_deactivate" | "global_brightness" | "startup_scene_id" | "startup_playlist_id" | "lifx_broadcast_address" | "lifx_discovery_timeout" | "sendspin_always_on" | "snapcast_always_on" | "crash_reports" | "check_for_updates" | "allowed_origins" | "allowed_hosts" | "allow_null_origin" | "audio" | "melbanks" | "silence_scene")[] | null;
             };
             header?: never;
             path?: never;

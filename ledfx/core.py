@@ -44,10 +44,10 @@ from ledfx.events import (
     Resource,
     ResourceChangedEvent,
 )
+from ledfx.found import FoundList, announced_by_devices
 from ledfx.frame_times import FrameTimer
 from ledfx.http_manager import HttpServer
 from ledfx.integrations import IntegrationManager
-from ledfx.lifx_discovery import LIFX_SERVICE
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import (
     on_a_daemon_thread,
@@ -83,18 +83,9 @@ from ledfx.utils import (
 from ledfx.venues import VenueManager
 from ledfx.virtuals import VirtualManager, stored_pixel_counts
 from ledfx.web_pages import check_web_pages
-from ledfx.wled_discovery import WLED_SERVICE, WLEDDiscovery
+from ledfx.wled_discovery import WLEDDiscovery
 
 _LOGGER = logging.getLogger(__name__)
-
-# What LedFx looks for by mDNS.
-MDNS_SERVICE_TYPES = (
-    WLED_SERVICE,
-    LIFX_SERVICE,
-    SENDSPIN_SERVICE,
-    BROKER_SERVICE,
-    HOME_ASSISTANT_SERVICE,
-)
 
 # How long a stop waits for the integrations to close their connections, once
 # the devices are shut down. They begin before that. What takes longer is cut off.
@@ -681,7 +672,15 @@ class LedFxCore:
         self.sendspin_servers.load()
         self.snapcast_servers.load()
 
-        self.mdns = Mdns(MDNS_SERVICE_TYPES)
+        self.mdns = Mdns(
+            (
+                *announced_by_devices(self.devices.classes()),
+                SENDSPIN_SERVICE,
+                BROKER_SERVICE,
+                HOME_ASSISTANT_SERVICE,
+            )
+        )
+        self.found = FoundList(self)
         self.wled_discovery = WLEDDiscovery(self)
         self.virtuals.keep_own_virtuals_whole(pixel_counts_before)
         self.virtuals.create_from_config(self.config.virtuals, pause_all=pause_all)
@@ -701,6 +700,7 @@ class LedFxCore:
         if open_ui:
             self.open_ui()
 
+        self.found.start()
         if self.config.scan_on_startup:
             self.wled_discovery.add_wleds()
 

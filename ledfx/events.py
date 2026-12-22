@@ -733,6 +733,7 @@ class Resource(StrEnum):
     VENUE = "venue"
     MIGRATION_REPORT = "migration_report"
     JOB = "job"
+    FOUND = "found"
 
 
 ResourceChange = Literal["changed", "removed"]

@@ -8,8 +8,13 @@ from typing import TYPE_CHECKING, Literal
 from typing_extensions import TypedDict
 
 from ledfx.configuration.fields import DeviceIdStr
-from ledfx.devices.launchpad import LaunchpadDevice, attached_launchpad
+from ledfx.devices.launchpad import (
+    LaunchpadDevice,
+    LaunchpadModel,
+    attached_launchpad,
+)
 from ledfx.errors import Unavailable
+from ledfx.finding import Seen
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -46,13 +51,7 @@ async def find_launchpad(ledfx: "LedFxCore", found: list[FoundLaunchpad]) -> Non
     A Launchpad device has no address: it uses the first Launchpad attached,
     so there is never a second. Adds no device. Raises Unavailable when the
     MIDI system does not answer."""
-    try:
-        async with asyncio.timeout(MIDI_TIMEOUT_S):
-            model = await asyncio.to_thread(attached_launchpad)
-    except TimeoutError as error:
-        raise Unavailable(
-            "The MIDI system", f"no answer in {MIDI_TIMEOUT_S:g} s"
-        ) from error
+    model = await _attached_launchpad()
     if model is None:
         return
     if not model.pad.supported:
@@ -69,15 +68,51 @@ async def find_launchpad(ledfx: "LedFxCore", found: list[FoundLaunchpad]) -> Non
     name_to_add = model.name
     if existing is None:
         name_to_add = ledfx.devices.first_free_name(model.name)
+    config: LaunchpadConfigToAdd = {
+        "name": name_to_add,
+        "pixel_count": model.pad.layout["pixels"],
+        "rows": model.pad.layout["rows"],
+    }
+    ledfx.found.note(
+        "launchpad",
+        Seen(
+            id="",
+            name=model.name,
+            address=None,
+            to_add={
+                "name": name_to_add,
+                "pixel_count": config["pixel_count"],
+                "rows": config["rows"],
+            },
+        ),
+    )
     found.append(
         FoundLaunchpad(
             type="launchpad",
             name=model.name,
-            config={
-                "name": name_to_add,
-                "pixel_count": model.pad.layout["pixels"],
-                "rows": model.pad.layout["rows"],
-            },
+            config=config,
             device_id=None if existing is None else existing.id,
         )
     )
+
+
+async def look_for_launchpad(ledfx: "LedFxCore") -> None:
+    """Note the attached Launchpad in the found list, unless LedFx uses it."""
+    if not any(isinstance(one, LaunchpadDevice) for one in ledfx.devices.values()):
+        await find_launchpad(ledfx, [])
+
+
+# The question that the MIDI system still has to answer. A search repeats: with
+# a system that hangs, each new question would hold another thread.
+_asked: asyncio.Task[LaunchpadModel | None] | None = None
+
+
+async def _attached_launchpad() -> LaunchpadModel | None:
+    global _asked
+    if _asked is None or _asked.done():
+        _asked = asyncio.create_task(asyncio.to_thread(attached_launchpad))
+    asked = _asked
+    await asyncio.wait([asked], timeout=MIDI_TIMEOUT_S)
+    if not asked.done():
+        raise Unavailable("The MIDI system", f"no answer in {MIDI_TIMEOUT_S:g} s")
+    return asked.result()

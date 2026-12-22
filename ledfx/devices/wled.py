@@ -40,6 +40,7 @@ from ledfx.devices.udp import (
 from ledfx.errors import RefusedConfig
 from ledfx.events import DeviceGeometryChangedEvent, DevicesUpdatedEvent
 from ledfx.utils import WLED, WLEDNoAnswer, WLEDRefused
+from ledfx.wled_discovery import WLED_FINDER, mac_or_none
 
 _LOGGER = logging.getLogger(__name__)
 # Statuses at WLED's JSON API that mean another server: WLED has no
@@ -282,6 +283,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
 
     NAME = "WLED"
     SUMMARY = "LED strips and matrices on a controller with WLED."
+    FINDER = WLED_FINDER
     ONLY_COUNT_WHEN_ADDED = ("create_segments",)
 
     class Config(NetworkedDevice.Config):
@@ -409,6 +411,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             led_count = wled_config["leds"]["count"]
             rgbw = wled_config["leds"]["rgbw"]
             matrix_shape = reported_matrix(wled_config["leds"])
+            mac = mac_or_none(wled_config.get("mac"))
         # None of these is a bug: the probe is retried with backoff.
         except WLEDNoAnswer as error:
             raise OutputNotReady(f"probing it failed: {error}") from error
@@ -448,6 +451,9 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             matrix_changed = matrix_shape != self.matrix_shape
             self._matrix_shape = matrix_shape
             self._matrix_read_at = destination
+            if mac is not None and mac != self.hardware_id:
+                self.hardware_id = mac
+                self._context.save_hardware_id(self.id, mac)
         if led_count_changed:
             # Outside device_lock: the virtuals take their own locks.
             self._context.events.fire_event(DeviceGeometryChangedEvent(self.id))

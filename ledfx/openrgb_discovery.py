@@ -15,6 +15,7 @@ from ledfx.devices.addresses import look_up as look_up_host
 from ledfx.devices.openrgb import PROTOCOL_VERSION, OpenRGB, has_direct_mode
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Unavailable
+from ledfx.finding import Seen
 from ledfx.names import reported_name
 from ledfx.openrgb_client import EndingOpenRGBClient
 
@@ -82,6 +83,20 @@ class FoundOpenRGB:
     device_id: DeviceIdStr | None
 
 
+# Where OpenRGB listens on LedFx's own computer. LedFx looks nowhere else by
+# itself: OpenRGB doesn't announce itself.
+OWN_SERVER = "127.0.0.1"
+OPENRGB_PORT = 6742
+
+
+async def look_for_own_server(ledfx: "LedFxCore") -> None:
+    """Note OpenRGB in the found list, if it runs on LedFx's own computer."""
+    try:
+        await find_openrgb_devices(ledfx, OWN_SERVER, OPENRGB_PORT, [])
+    except Unavailable as error:
+        _LOGGER.debug("No OpenRGB on this computer: %s", error)
+
+
 async def find_openrgb_devices(
     ledfx: "LedFxCore", server: Host, port: int, found: list[FoundOpenRGB]
 ) -> None:
@@ -128,4 +143,15 @@ async def find_openrgb_devices(
                 },
                 device_id=None if existing is None else existing.id,
             )
+        )
+    if found and address.is_loopback:
+        ledfx.found.note(
+            "openrgb",
+            Seen(
+                id=f"{address}_{port}",
+                name="OpenRGB",
+                address=str(address),
+                to_add={"address": str(address), "port": port},
+                device_count=len(found),
+            ),
         )

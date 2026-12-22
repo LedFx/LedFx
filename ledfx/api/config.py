@@ -57,7 +57,8 @@ def _as_v1_shows(entry: DeviceEntry, config: LedFxConfig) -> dict[str, object]:
         in_order = {name: settings[name] for name in order if name in settings}
         # Then those that the type doesn't declare, such as a Hue's pixel_count.
         settings = in_order | settings
-    return json_dump(entry.model_copy(update={"hub_id": None, "config": settings}))
+    shown = entry.model_copy(update={"hub_id": None, "config": settings})
+    return _without_v2_settings(json_dump(shown))
 
 
 class ConfigEndpoint(RestEndpoint):
