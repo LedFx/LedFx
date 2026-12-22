@@ -14,6 +14,8 @@ test.each<Route>([
 	{ name: 'log' },
 	{ name: 'devices' },
 	{ name: 'device', id: 'add' as DeviceId },
+	{ name: 'own-effects' },
+	{ name: 'own-effects', id: 'vrt_1' as never },
 	{ name: 'add-device' },
 	{ name: 'integration', id: 'int_1' as IntegrationId },
 	{ name: 'add-integration', type: 'qlc' },

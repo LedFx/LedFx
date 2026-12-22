@@ -1,5 +1,6 @@
 // What LedFx can do, as the Explore page lists it. A new feature gets an entry here.
 import ArchiveIcon from '@lucide/svelte/icons/archive';
+import BlocksIcon from '@lucide/svelte/icons/blocks';
 import BookmarkIcon from '@lucide/svelte/icons/bookmark';
 import CombineIcon from '@lucide/svelte/icons/combine';
 import DiscIcon from '@lucide/svelte/icons/disc-3';
@@ -76,6 +77,13 @@ const GROUPS: { name: () => string; features: Entry[] }[] = [
 				to: () => ({ name: 'colors' }),
 				isUsed: ({ palette }) =>
 					[...palette.colors, ...palette.gradients].some(({ builtin }) => !builtin)
+			},
+			{
+				icon: BlocksIcon,
+				name: m.own_effects_title,
+				about: m.features_own_effects_about,
+				to: () => ({ name: 'own-effects' }),
+				isUsed: ({ savedEffects }) => savedEffects.length > 0
 			},
 			{
 				icon: CombineIcon,

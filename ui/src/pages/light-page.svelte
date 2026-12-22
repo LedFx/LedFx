@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import SlidersIcon from '@lucide/svelte/icons/sliders-horizontal';
+	import WandIcon from '@lucide/svelte/icons/wand-sparkles';
 	import { type VirtualId } from '$lib/api/types';
 	import EffectPicker from '$lib/components/effect-picker.svelte';
 	import EffectSettings from '$lib/components/effect-settings.svelte';
@@ -112,6 +113,9 @@
 			>
 				<h2 class="sr-only">{m.shared_effects()}</h2>
 				{@render skip()}
+				<Button variant="outline" size="lg" class="mb-3" href={href({ name: 'own-effects', id })}>
+					<WandIcon />{m.light_page_own_effect()}
+				</Button>
 				<EffectPicker
 					effects={ledfx.effectTypes}
 					current={light.effect?.type}

@@ -17,6 +17,7 @@
 	import ExplorePage from './pages/explore-page.svelte';
 	import AddIntegrationPage from './pages/add-integration-page.svelte';
 	import AddSoundServerPage from './pages/add-sound-server-page.svelte';
+	import OwnEffectsPage from './pages/own-effects-page.svelte';
 	import NowPlayingPage from './pages/now-playing-page.svelte';
 	import SoundServerPage from './pages/sound-server-page.svelte';
 	import IntegrationPage from './pages/integration-page.svelte';
@@ -38,6 +39,7 @@
 		light: LightPage,
 		'light-settings': LightSettingsPage,
 		'light-layout': LightLayoutPage,
+		'own-effects': OwnEffectsPage,
 		integration: IntegrationPage,
 		'add-integration': AddIntegrationPage,
 		scenes: ScenesPage,

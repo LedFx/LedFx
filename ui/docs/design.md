@@ -62,6 +62,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
 - **Lighting desk:** *Add* → what it does (press a pad, give a colour, be a lamp) → which lights → press that button or move that fader on the desk, and its numbers fill in. The channel that rises most counts; of a lamp the others are the ones after it.
   Above the list: which universes come in, and one switch that gives the lights back to LedFx.
   A link that an older LedFx stored and can't use can only be removed. One that it shows but no longer takes opens with the reason at the control when you change or switch it.
+- **Make your own:** a light's effects lead to a page with LedFx's ready-made ones (`GET …/effect-recipes`) and, above them, the saved ones: run on a light, rename, duplicate, remove. Choosing a ready-made one saves a copy at once under a free name and offers a light; only the one whose page led there is chosen already. A saved effect is an effect type, so presets and scenes work as for any other. They have no pictures: that takes LedFx's renderer, and so drafts. An editor follows once LedFx has drafts.
 - **Presets:** tiles above the settings of an effect: the defaults, then your own, then LedFx's. Each shows its colours, unless the effect has none to
   choose. The one that equals the settings now is checked; your own can be renamed and removed while it is. *Save as preset* under a name you have replaces it.
 - **Gradients:** the picker shows your own and LedFx's first. *Edit* opens a bar with draggable stops over one colour area.
