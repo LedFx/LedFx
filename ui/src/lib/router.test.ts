@@ -1,11 +1,13 @@
 import { expect, test } from 'vitest';
-import type { DeviceId, IntegrationId, PlaylistId, VirtualId } from '$lib/api/types';
+import type { DeviceId, IntegrationId, PlaylistId, VenueId, VirtualId } from '$lib/api/types';
 import { href, parseRoute, type Route } from './router.svelte';
 
 test.each<Route>([
 	{ name: 'lights' },
 	{ name: 'scenes' },
 	{ name: 'colors' },
+	{ name: 'venues' },
+	{ name: 'venue', id: 'ven_1' as VenueId },
 	{ name: 'audio' },
 	{ name: 'settings' },
 	{ name: 'log' },

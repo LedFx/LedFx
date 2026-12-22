@@ -35,7 +35,7 @@
 			name: m.page_scenes(),
 			route: { name: 'scenes' },
 			icon: SparklesIcon,
-			covers: ['scenes', 'playlist', 'venue']
+			covers: ['scenes', 'playlist', 'venues', 'venue']
 		},
 		{
 			name: m.page_audio(),

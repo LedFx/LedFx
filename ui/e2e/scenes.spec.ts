@@ -1,6 +1,13 @@
 import { DESK, expect, PANEL, SHELF, test } from './fixtures/ledfx';
 import { addScene, removeScene, startScene } from './fixtures/scenes';
 
+test('playlists show before there is a scene, and say that they need one', async ({ page }) => {
+	await page.goto('/#/scenes');
+	const playlists = page.getByRole('region', { name: 'Playlists' });
+	await expect(playlists).toContainText('Save a scene first.');
+	await expect(playlists.getByRole('button', { name: 'New playlist' })).toBeHidden();
+});
+
 test('save the lights as a scene, get them back, change it, remove it', async ({
 	page,
 	request

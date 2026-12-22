@@ -27,6 +27,7 @@
 	import PlaylistPage from './pages/playlist-page.svelte';
 	import SettingsPage from './pages/settings-page.svelte';
 	import VenuePage from './pages/venue-page.svelte';
+	import VenuesPage from './pages/venues-page.svelte';
 	import NotFoundPage from './pages/not-found-page.svelte';
 
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- each takes the params of its route
@@ -40,6 +41,7 @@
 		'add-integration': AddIntegrationPage,
 		scenes: ScenesPage,
 		playlist: PlaylistPage,
+		venues: VenuesPage,
 		venue: VenuePage,
 		audio: AudioPage,
 		'now-playing': NowPlayingPage,

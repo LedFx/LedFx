@@ -35,7 +35,7 @@ test('names what goes and what changes, one line for each', () => {
 		'“ROOM” stays, without the pixels of this device.',
 		'“WALL” has an effect setting that goes back to its default.',
 		'The scene “CALM” changes.',
-		'The venue “HALL” loses a light.',
+		'The set of pads “HALL” loses a light.',
 		'Now playing no longer shows colours from the cover there.',
 		'Now playing no longer shows the cover there.',
 		'2 DMX links stay, and do nothing until they get another light.'

@@ -1,14 +1,16 @@
 import { DESK, expect, PANEL, SHELF, test, removeAndConfirm } from './fixtures/ledfx';
 import { isGreen } from './fixtures/pixels';
 
-test('make a venue, colour its lights, change its pads, size and lights, and remove it', async ({
+test('make a set of pads, colour its lights, change its pads, size and lights, and remove it', async ({
 	page,
 	request
 }) => {
 	const stored = async () => (await request.get('/api/v2/venues')).json();
 
 	await page.goto('/#/scenes');
-	await page.getByRole('button', { name: 'New venue' }).click();
+	await page.getByRole('link', { name: 'Colour pads' }).click();
+	await expect(page.getByRole('heading', { name: 'Colour pads', level: 1 })).toBeVisible();
+	await page.getByRole('button', { name: 'New set of pads' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('Stage');
 	await dialog.getByRole('checkbox', { name: 'Shelf strip' }).click();
@@ -17,7 +19,7 @@ test('make a venue, colour its lights, change its pads, size and lights, and rem
 
 	// Smaller: the pads that fit stay.
 	const [before] = await stored();
-	const settings = page.getByRole('form', { name: 'Venue settings' });
+	const settings = page.getByRole('form', { name: 'Name and size of the set' });
 	for (const name of ['Rows of pads', 'Pads in a row']) {
 		const field = settings.getByRole('spinbutton', { name });
 		await field.fill('2');
@@ -102,11 +104,11 @@ test('make a venue, colour its lights, change its pads, size and lights, and rem
 	expect(JSON.stringify(await lightsOf())).not.toContain(SHELF);
 
 	await removeAndConfirm(page);
-	const venues = page.getByRole('region', { name: 'Venues' });
-	await expect(venues.getByRole('link', { name: 'Bar' })).toBeVisible();
-	await expect(venues.getByRole('link', { name: 'Stage' })).toBeHidden();
-	await venues.getByRole('button', { name: 'More for Bar' }).click();
+	await expect(page.getByRole('heading', { name: 'Colour pads', level: 1 })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Bar' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Stage' })).toBeHidden();
+	await page.getByRole('button', { name: 'More for Bar' }).click();
 	await page.getByRole('menuitem', { name: 'Remove…' }).click();
 	await dialog.getByRole('button', { name: 'Remove' }).click();
-	await expect(page.getByText('No venues yet')).toBeVisible();
+	await expect(page.getByText('No colour pads yet')).toBeVisible();
 });

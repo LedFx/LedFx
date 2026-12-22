@@ -32,8 +32,10 @@
 </script>
 
 <script lang="ts">
+	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import { ApiError } from '$lib/api/errors';
 	import type { DmxDraft, DmxTarget, IntegrationId } from '$lib/api/types';
+	import { href } from '$lib/router.svelte';
 	import { Label } from '$lib/components/ui/label';
 	import { atRest, CHANNELS, channelsFrom, moved, PARTS, type DmxValues } from '$lib/dmx';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -177,7 +179,13 @@
 				onchange={(value) => set({ target: value as DmxTarget, pad: undefined })}
 			/>
 		{:else}
-			<p class="text-sm text-muted-foreground">{m.dmx_link_dialog_no_venues()}</p>
+			<p class="text-sm text-muted-foreground">
+				<ParaglideMessage message={m.dmx_link_dialog_no_venues}>
+					{#snippet link({ children })}
+						<a href={href({ name: 'venues' })} class="text-link">{@render children?.()}</a>
+					{/snippet}
+				</ParaglideMessage>
+			</p>
 		{/if}
 		{#if now.does === 'press' && venue}
 			<PadGrid grid={venue} pressed={now.pad} onpress={(pad) => set({ pad })} size="3rem" />
