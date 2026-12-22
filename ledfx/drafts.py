@@ -32,7 +32,7 @@ from ledfx.effect_builder.effect import (
     grid_of,
 )
 from ledfx.effect_builder.pace import Pace
-from ledfx.effect_builder.pictures import Pictures
+from ledfx.effect_builder.pictures import Pictures, without_missing
 from ledfx.effect_builder.program import (
     Memory,
     NodeFailed,
@@ -320,11 +320,15 @@ class Drafts:
         draft.moves_sent += 1
         number = draft.moves_sent
         tried: tuple[Version, Pace] | None = None
+        found: Pictures = {}
         if virtual_id is not None and virtual_id != draft.virtual_id:
-            # Read again: one that was missing can have been uploaded since.
-            pictures = await self._ledfx.pictures.load(picture_srcs(draft.description))
+            # One that was missing can have been uploaded since. One that is shown and
+            # was deleted stays.
+            found = without_missing(
+                await self._ledfx.pictures.load(picture_srcs(draft.description))
+            )
             draft = self.get_or_raise(draft_id)
-            draft.effect.take_pictures(pictures)
+            pictures = {**draft.effect.pictures, **found}
             version = version_of(draft.description, self._ledfx.palette)
             pace = await self._try_on_light(
                 virtual_id, version, pictures, _on_this_light
@@ -352,6 +356,7 @@ class Drafts:
                 version, pace = tried
                 version = self._with_present_colors(version, draft.description)
                 draft.effect.show_revision(draft.revision, version, pace)
+            draft.effect.take_pictures(found)
             self._show(draft, virtual_id)
         self._changed(draft)
         return draft

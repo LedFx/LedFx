@@ -271,6 +271,74 @@ async def test_a_picture_that_was_uploaded_shows_after_a_move_and_a_save(
             await asyncio.sleep(0.001)
 
 
+async def test_a_picture_that_was_deleted_stays_wherever_the_draft_goes(
+    core: MagicMock, assets: Path
+) -> None:
+    """Also on the light where it stays, when another refuses it."""
+    _paint(assets / "a.png", "#ff0000")
+    draft = await core.drafts.create(
+        _node("picture", image="a.png"), duration_s=60, virtual_id=BIRD
+    )
+    (assets / "a.png").unlink()
+    with pytest.raises(Conflict):
+        await core.drafts.move(draft.id, EMPTY)
+    assert _next_color(_light(core)) == RED
+    await core.drafts.move(draft.id, MATRIX)
+    assert _next_color(_light(core, MATRIX)) == RED
+
+
+@pytest.fixture
+def reading_for_a_move(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> asyncio.Event:
+    """Pictures that a draft has already are read only when this is set."""
+    go_on = asyncio.Event()
+    load = core.pictures.load
+    seen: set[str] = set()
+
+    async def slowly(srcs: set[str]) -> object:
+        if srcs <= seen:
+            await go_on.wait()
+        seen.update(srcs)
+        return await load(srcs)
+
+    monkeypatch.setattr(core.pictures, "load", slowly)
+    return go_on
+
+
+async def test_a_definition_that_comes_while_a_draft_moves_is_tried_with_its_picture(
+    core: MagicMock,
+    assets: Path,
+    drawn_with: list[set[str]],
+    reading_for_a_move: asyncio.Event,
+) -> None:
+    _paint(assets / "a.png", "#ff0000")
+    _paint(assets / "b.png", "#0000ff")
+    draft = await core.drafts.create(_node("picture", image="a.png"), duration_s=60)
+    move = asyncio.create_task(core.drafts.move(draft.id, BIRD))
+    await asyncio.sleep(0)
+    await core.drafts.change(draft.id, description=_node("picture", image="b.png"))
+    drawn_with.clear()
+    reading_for_a_move.set()
+    await move
+    assert "b.png" in drawn_with[0]
+    assert _next_color(_light(core)) == BLUE
+
+
+async def test_a_draft_can_end_while_its_pictures_are_read_for_a_move(
+    core: MagicMock, assets: Path, reading_for_a_move: asyncio.Event
+) -> None:
+    _paint(assets / "a.png", "#ff0000")
+    draft = await core.drafts.create(_node("picture", image="a.png"), duration_s=60)
+    move = asyncio.create_task(core.drafts.move(draft.id, BIRD))
+    await asyncio.sleep(0)
+    core.drafts.end(draft.id)
+    reading_for_a_move.set()
+    with pytest.raises(NotFound):
+        await move
+    assert core.drafts.on_light(BIRD) is None
+
+
 async def test_a_draft_takes_its_pictures_to_another_light(
     core: MagicMock, assets: Path, drawn_with: list[set[str]]
 ) -> None:
@@ -740,6 +808,35 @@ async def test_a_color_that_is_deleted_while_a_picture_is_read(
     assert colors == ["#ff0000", "#ff0000"]
     if shown_on is None:
         await core.drafts.move(draft.id, BIRD)
+    assert _next_color(_light(core)) == RED
+    assert core.drafts._being_checked == []
+
+
+@pytest.mark.parametrize("is_new", [True, False])
+async def test_a_color_that_is_deleted_while_a_definition_is_tried_out(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, is_new: bool
+) -> None:
+    color = core.palette.colors.create("Mine", "#ff0000")
+    draft = None if is_new else await _start(core, "#00ff00")
+    has_begun, go_on = asyncio.Event(), threading.Event()
+
+    def try_out(*_arguments: object) -> Pace:
+        core.loop.call_soon_threadsafe(has_begun.set)
+        assert go_on.wait(5)
+        return Pace.FULL
+
+    monkeypatch.setattr(drafts, "try_out", try_out)
+    monkeypatch.setattr(BuiltEffect, "try_out", try_out)
+    sent = asyncio.create_task(
+        core.drafts.create(_solid(color.id), duration_s=60, virtual_id=BIRD)
+        if draft is None
+        else core.drafts.change(draft.id, description=_solid(color.id))
+    )
+    await has_begun.wait()
+    core.palette.colors.delete(color.id)
+    go_on.set()
+    draft = await sent
+    assert draft.description.document == _solid("#ff0000").document
     assert _next_color(_light(core)) == RED
 
 

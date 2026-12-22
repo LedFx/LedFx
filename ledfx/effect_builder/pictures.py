@@ -85,6 +85,11 @@ class Picture:
 Pictures = Mapping[str, Picture | None]
 
 
+def without_missing(pictures: Pictures) -> Pictures:
+    """An effect tries those again that it doesn't have."""
+    return {src: picture for src, picture in pictures.items() if picture is not None}
+
+
 def decode_picture(data: io.BytesIO) -> Picture:
     """Takes a while. Raises whatever Pillow does for a broken file."""
     with Image.open(data) as image:
