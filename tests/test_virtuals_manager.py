@@ -1319,14 +1319,10 @@ def test_a_refused_patch_restores_segments_that_no_longer_fit(
 
 
 def _transitions(ledfx: MagicMock) -> dict[str, tuple[str, str, float, str, float]]:
-    """Each virtual's transition: the one it runs, its config's, its entry's.
-
-    Only virtuals that run transitions (they have segments) are listed."""
+    """Each virtual's transition: the one it runs, its config's, its entry's."""
     names = {function: name for name, function in Transitions.NAMED_FUNCTIONS.items()}
     found: dict[str, tuple[str, str, float, str, float]] = {}
     for virtual in ledfx.virtuals.values():
-        if not hasattr(virtual, "frame_transitions"):
-            continue
         entry = virtual.entry
         assert entry is not None
         found[virtual.id] = (

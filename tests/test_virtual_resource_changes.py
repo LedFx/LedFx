@@ -102,6 +102,7 @@ def test_a_shared_transition_changes_the_virtuals_that_take_it(
     # dj bird itself has its virtual_config_update.
     assert resource_changes(ledfx) == [
         ("virtual", "mirror", "changed"),
+        ("virtual", "empty", "changed"),
         ("virtual", "matrix", "changed"),
     ]
 
@@ -116,7 +117,10 @@ def test_a_virtual_that_has_the_shared_transition_already_did_not_change(
     ledfx.virtuals.set_config(
         BIRD, replace_model(bird.config, transition_mode="Add", transition_time=3.0)
     )
-    assert resource_changes(ledfx) == [("virtual", "matrix", "changed")]
+    assert resource_changes(ledfx) == [
+        ("virtual", "empty", "changed"),
+        ("virtual", "matrix", "changed"),
+    ]
 
 
 def test_a_forgotten_effect_changes_the_virtual(ledfx: MagicMock) -> None:

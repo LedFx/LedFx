@@ -417,6 +417,9 @@ class Virtual:
 
         # Initialize transitions - will be resized in _reactivate_effect() when effect activates
         self.transitions = Transitions(0)
+        self.frame_transitions = self.transitions[self._config.transition_mode]
+        self.transition_frame_total: float = 0
+        self.transition_frame_counter: float = 0
 
     def activate_segments(self, segments):
         assert_loop_thread(self._ledfx.loop)
@@ -2877,19 +2880,16 @@ class VirtualManager:
 
     def _snapshot_transitions(self, changed: Virtual) -> list[_TransitionSnapshot]:
         """The transitions a change to changed's can overwrite: every other
-        virtual that runs transitions (see _share_transition)."""
-        snapshots: list[_TransitionSnapshot] = []
-        for virtual in self.values():
-            if virtual is changed or not hasattr(virtual, "frame_transitions"):
-                continue
-            snapshots.append(
-                _TransitionSnapshot(
-                    virtual,
-                    transition_mode=virtual.config.transition_mode,
-                    transition_time=virtual.config.transition_time,
-                )
+        virtual's (see _share_transition)."""
+        return [
+            _TransitionSnapshot(
+                virtual,
+                transition_mode=virtual.config.transition_mode,
+                transition_time=virtual.config.transition_time,
             )
-        return snapshots
+            for virtual in self.values()
+            if virtual is not changed
+        ]
 
     def _restore_transitions(self, snapshots: list[_TransitionSnapshot]) -> None:
         """Put back each virtual's transition, at runtime and in its entry.
@@ -3611,12 +3611,8 @@ class VirtualManager:
     def _share_transition(self, changed: Virtual, config: VirtualConfig) -> None:
         """global_transitions: every other virtual takes config's transition."""
         for virtual in self.values():
-            if virtual is changed:
-                continue
-            if not hasattr(virtual, "frame_transitions"):
-                _LOGGER.info("virtual of %s has no transitions", virtual.log_name)
-                continue
-            virtual.take_transition(config.transition_mode, config.transition_time)
+            if virtual is not changed:
+                virtual.take_transition(config.transition_mode, config.transition_time)
 
     def _check_segments(
         self, segments: Sequence[Segment], current: Sequence[Sequence[object]] = ()

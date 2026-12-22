@@ -75,6 +75,21 @@ def test_global_transitions_are_shared_and_stored(ledfx: MagicMock) -> None:
     assert mirror.entry.config is mirror.config
 
 
+def test_a_virtual_without_segments_takes_the_shared_transition_too(
+    ledfx: MagicMock,
+) -> None:
+    ledfx.config.global_transitions = True
+    empty = ledfx.virtuals.add(VirtualConfig(name="Not placed yet"))
+    changed = replace_model(
+        _bird(ledfx).config, transition_mode="Push", transition_time=1.5
+    )
+
+    ledfx.virtuals.set_config(BIRD, changed)
+
+    assert (empty.config.transition_mode, empty.config.transition_time) == ("Push", 1.5)
+    assert empty.entry.config is empty.config
+
+
 def test_set_config_keeps_the_entry_in_sync(ledfx: MagicMock) -> None:
     virtual = _bird(ledfx)
     ledfx.virtuals.set_config(BIRD, replace_model(virtual.config, max_brightness=0.5))
