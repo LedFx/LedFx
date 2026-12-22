@@ -10,6 +10,7 @@ from ledfx.configuration.fields import CoercedFloat, CoercedInt
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.twod import Twod
+from ledfx.effects.utils.noise_plane import noise_plane
 from ledfx.events import Event, GeneralDiagEvent
 
 _LOGGER = logging.getLogger(__name__)
@@ -92,9 +93,6 @@ class Noise2d(Twod, GradientEffect):
 
             self.first_run = False
 
-        self.scale_x = self.zoom / self.r_width
-        self.scale_y = self.zoom / self.r_height
-
         self.smoothness = min(250, self.intensity)
         # self.seed_image = Image.new("RGB", (self.r_width, self.r_height))
         # self.seed_matrix = True
@@ -128,46 +126,17 @@ class Noise2d(Twod, GradientEffect):
 
         if self.r_height > 1:
             self.noise_y += self.mov
-            bass_x = self.scale_x * self.lows_impulse
-            bass_y = self.scale_y * self.lows_impulse
-        else:
-            bass_x = 0
-            bass_y = self.scale_y * self.lows_impulse * (1 / self.r_width)
 
-        scale_x = self.scale_x + bass_x
-        scale_y = self.scale_y + bass_y
-
-        noise_x = self.noise_x - (scale_x * self.r_height / 2)
-        noise_y = self.noise_y - (scale_y * self.r_width / 2)
-
-        # generate arrays of the X adn Y axis of our plane, with a singular Z
-        # this should allow libs to use any internal acceleration for unrolling across all points
-        x_array = np.linspace(noise_x, noise_x + scale_x * self.r_height, self.r_height)
-        y_array = np.linspace(noise_y, noise_y + scale_y * self.r_width, self.r_width)
-
-        ###################################################################################
-        # This is where the magic happens, calling the lib to get the noise plane
-        ###################################################################################
-        # FastNoiseLite uses gen_from_coords for vectorized generation
-        # Create meshgrid for 2D coordinates
-        x_grid, y_grid = np.meshgrid(y_array, x_array, indexing="xy")
-        # Flatten coordinates - gen_from_coords expects shape (3, N) not (N, 3)
-        x_flat = x_grid.flatten()
-        y_flat = y_grid.flatten()
-        z_flat = np.full_like(x_flat, self.noise_z)
-        # Stack as rows: [all_x, all_y, all_z] with shape (3, N)
-        coords = np.stack([x_flat, y_flat, z_flat], axis=0).astype(np.float32)
+        coords = noise_plane(
+            self.r_width,
+            self.r_height,
+            span=self.zoom * (1 + self.lows_impulse),
+            centre=(self.noise_x, self.noise_y, self.noise_z),
+        )
 
         # Generate noise for all points at once (vectorized)
         noise_flat = self.noise.gen_from_coords(coords)
-
-        # Reshape back to 2D array and add extra dimension for consistency
-        self.noise_3d = noise_flat.reshape(self.r_height, self.r_width)[
-            :, :, np.newaxis
-        ]
-
-        # slice out the unwanted dimension
-        self.noise_sliced = self.noise_3d[..., 0]
+        self.noise_sliced = noise_flat.reshape(self.r_height, self.r_width)
 
         # apply the stetch param to expand the range of the color space, as noise is likely not full -1 to 1
         # TODO: look at what color mapping does with out of range values, do we need to cap here

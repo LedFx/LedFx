@@ -51,7 +51,7 @@ class Crawler(AudioReactiveEffect, HSVEffect):
         np.add(h, self.i1, h)
         np.add(h, self.sin(t1), h)
         v = np.copy(h)
-        np.add(v, t2)
+        np.add(v, t2, v)
         self.array_sin(v)
         np.power(v, 2, v)
 

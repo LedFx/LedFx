@@ -10,6 +10,7 @@ from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.twod import Twod
+from ledfx.effects.utils.noise_plane import noise_plane
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -97,9 +98,6 @@ class Smoke2d(Twod, GradientEffect):
 
             self.first_run = False
 
-        self.scale_x = self.zoom / self.r_width
-        self.scale_y = self.zoom / self.r_height
-
     def audio_data_updated(self, data):
         self.lows_impulse = self.lows_impulse_filter.update(
             data.lows_power(filtered=False) * self.multiplier
@@ -115,30 +113,13 @@ class Smoke2d(Twod, GradientEffect):
 
         if self.r_height > 1:
             self.noise_y += mov
-            bass_x = self.scale_x * self.lows_impulse
-            bass_y = self.scale_y * self.lows_impulse
-        else:
-            bass_x = 0.0
-            bass_y = self.scale_y * self.lows_impulse * (1 / self.r_width)
 
-        scale_x = self.scale_x + bass_x
-        scale_y = self.scale_y + bass_y
-
-        noise_x0 = self.noise_x - (scale_x * self.r_height / 2)
-        noise_y0 = self.noise_y - (scale_y * self.r_width / 2)
-
-        # Build coordinate plane (vectorized)
-        x_array = np.linspace(
-            noise_x0, noise_x0 + scale_x * self.r_height, self.r_height
+        coords = noise_plane(
+            self.r_width,
+            self.r_height,
+            span=self.zoom * (1 + self.lows_impulse),
+            centre=(self.noise_x, self.noise_y, self.noise_z),
         )
-        y_array = np.linspace(noise_y0, noise_y0 + scale_y * self.r_width, self.r_width)
-
-        x_grid, y_grid = np.meshgrid(y_array, x_array, indexing="xy")
-        x_flat = x_grid.ravel()
-        y_flat = y_grid.ravel()
-        z_flat = np.full_like(x_flat, self.noise_z)
-
-        coords = np.stack([x_flat, y_flat, z_flat], axis=0).astype(np.float32)
 
         noise_flat = self.noise.gen_from_coords(coords)
         noise_2d = noise_flat.reshape(self.r_height, self.r_width)

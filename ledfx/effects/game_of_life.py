@@ -150,8 +150,6 @@ class GameOfLifeVisualiser(Twod):
             )
             self.inject = False
 
-        # Pre-allocate image array to reuse across frames (avoid creating new arrays each frame)
-        self.img_array = np.zeros((self.r_height, self.r_width, 3), dtype=np.uint8)
         # Pre-allocate history stack array to avoid creating new arrays every frame
         self.game._history_stack = np.zeros(
             (self.history, self.r_height, self.r_width), dtype=bool
@@ -165,7 +163,6 @@ class GameOfLifeVisualiser(Twod):
             self.game._history_buffer = None
             self.game._history_stack = None
             self.game = None
-        self.img_array = None
         super().deactivate()
 
     def audio_data_updated(self, data):
@@ -241,10 +238,13 @@ class GameOfLifeVisualiser(Twod):
         alive_durations = np.sum(history_stack, axis=0)
         dead_durations = np.sum(~history_stack, axis=0)
 
+        # The cells go on top of this frame's background and test pattern
+        picture = np.array(self.matrix)
+
         # Map durations to colors using vectorized operations
         for duration in range(len(self.live_colors)):
             alive_mask = np.logical_and(current_board, alive_durations == duration)
-            self.img_array[alive_mask] = self.live_colors[duration]
+            picture[alive_mask] = self.live_colors[duration]
 
         for duration in range(len(self.dead_colors)):
             # where pixel is long dead, don't draw black, allows any image
@@ -253,16 +253,9 @@ class GameOfLifeVisualiser(Twod):
                 continue
 
             dead_mask = np.logical_and(~current_board, dead_durations == duration)
-            self.img_array[dead_mask] = self.dead_colors[duration]
+            picture[dead_mask] = self.dead_colors[duration]
 
-        # Clear old PIL Image reference before creating new one to help GC
-        if hasattr(self, "matrix") and self.matrix is not None:
-            old_matrix = self.matrix
-            self.matrix = None
-            del old_matrix
-
-        # Convert the reused NumPy array to PIL Image
-        self.matrix = Image.fromarray(self.img_array)
+        self.matrix = Image.fromarray(picture)
 
 
 class GameOfLife:

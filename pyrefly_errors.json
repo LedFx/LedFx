@@ -5020,13 +5020,6 @@
       "severity": "error"
     },
     {
-      "column": 26,
-      "path": "ledfx/effects/game_of_life.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/game_of_life.py",
       "name": "missing-override-decorator",
@@ -5108,27 +5101,6 @@
       "path": "ledfx/effects/game_of_life.py",
       "name": "missing-attribute",
       "concise_description": "Object of class `NoneType` has no attribute `_history_stack`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/effects/game_of_life.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/effects/game_of_life.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "ledfx/effects/game_of_life.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `ndarray[tuple[int, int, int], dtype[unsignedinteger[_8Bit]]] | Unknown | None` is not assignable to parameter `obj` with type `SupportsArrayInterface` in function `PIL.Image.fromarray`",
       "severity": "error"
     },
     {

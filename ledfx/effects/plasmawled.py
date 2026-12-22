@@ -2,6 +2,7 @@ import logging
 from typing import Annotated
 
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image
 from pydantic import Field
 
@@ -15,6 +16,12 @@ _LOGGER = logging.getLogger(__name__)
 
 # inspired by 2D Hiphotic effect in WLED
 # https://github.com/Aircoookie/WLED/blob/main/wled00/FX.cp
+
+
+def table_index(theta: NDArray[np.floating]) -> NDArray[np.int64]:
+    """Where each angle, 256 to a turn, is in a lookup table. By way of
+    int64: a float above 255 cast to uint8 wraps on x86, but not on ARM."""
+    return theta.astype(np.int64) & 255
 
 
 class Plasmawled(Twod, GradientEffect):
@@ -76,12 +83,10 @@ class Plasmawled(Twod, GradientEffect):
         self.cosine_lookup_table = np.clip(self.cosine_lookup_table, 0, 255)
 
     def sin8(self, theta):
-        # Convert theta to a NumPy array of unsigned 8-bit integers for vectorized operations
-        return self.sine_lookup_table[np.uint8(theta)]
+        return self.sine_lookup_table[table_index(theta)]
 
     def cos8(self, theta):
-        # Convert theta to a NumPy array of unsigned 8-bit integers for vectorized operations
-        return self.cosine_lookup_table[np.uint8(theta)]
+        return self.cosine_lookup_table[table_index(theta)]
 
     def config_updated(self, config):
         super().config_updated(config)
@@ -143,8 +148,8 @@ class Plasmawled(Twod, GradientEffect):
         y_vals = y_indices * v_stretch / 16 + a / 4
 
         # Use vectorized operations to compute indices for lookup tables
-        sin_cos_indices = (self.cosine_lookup_table[np.uint8(x_vals)] + a) % 256
-        sin_indices = (self.sine_lookup_table[np.uint8(y_vals)] + a) % 256
+        sin_cos_indices = (self.cos8(x_vals) + a) % 256
+        sin_indices = (self.sin8(y_vals) + a) % 256
 
         # Use advanced indexing to access lookup table values
         data = self.sin8(sin_cos_indices + sin_indices) / 255.0

@@ -14,6 +14,16 @@ from ledfx.effects.utils.image_asset import ImageAsset, LoadedImage
 _LOGGER = logging.getLogger(__name__)
 
 
+def frame_after(steps: int, frame_count: int, bounce: bool) -> int:
+    """The index of the frame a GIF shows so many steps after its first one.
+    Bouncing, it plays forwards, then backwards."""
+    if not bounce or frame_count == 1:
+        return steps % frame_count
+    there_and_back = 2 * (frame_count - 1)
+    step = steps % there_and_back
+    return min(step, there_and_back - step)
+
+
 class GifPlayer(Twod, GifBase):
     NAME = "GIF Player"
     CATEGORY = "Matrix"
@@ -82,25 +92,17 @@ class GifPlayer(Twod, GifBase):
 
     def step_gif_if_time_elapsed(self):
         """
-        Steps to the next frame of the GIF if the specified time has elapsed.
-
-        Returns:
-            None
+        Steps the GIF on by as many of its frames as the time that has
+        elapsed, which may be none or several. What is left of a frame's time
+        counts for the next step, so the GIF keeps its pace at any frame rate.
         """
-        if self.now - self.last_frame_time >= self.gif_frame_duration:
-            if self.bounce:
-                if self.current_frame == (len(self.frames) - 1):
-                    self.increment = -1
-                elif self.current_frame == 0:
-                    self.increment = 1
-                self.current_frame += self.increment
-            else:
-                if self.current_frame == (len(self.frames) - 1):
-                    self.current_frame = 0
-                else:
-                    self.current_frame += 1
-            self.frame_data = self.frames[self.current_frame]
-            self.last_frame_time = self.now
+        elapsed = self.now - self.last_frame_time
+        steps = int(elapsed / self.gif_frame_duration)
+        self.last_frame_time += steps * self.gif_frame_duration
+        self.steps_played += steps
+        self.frame_data = self.frames[
+            frame_after(self.steps_played, len(self.frames), self.bounce)
+        ]
 
     def process_gif(self, gif: Image.Image) -> None:
         """
@@ -115,7 +117,7 @@ class GifPlayer(Twod, GifBase):
         """
         # do_once re-runs on matrix/rotation changes; start from an empty frame list.
         self.frames = []
-        self.current_frame = 0
+        self.steps_played = 0
         black_background = Image.new("RGBA", gif.size, (0, 0, 0))
         # For every frame
         for frame in ImageSequence.Iterator(gif):

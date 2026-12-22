@@ -17,7 +17,6 @@ import pytest
 from PIL import Image, ImageEnhance, ImageFile
 
 import ledfx.utils
-from ledfx.configuration.models import VirtualConfig
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.gifplayer import GifPlayer
 from ledfx.effects.imagespin import Imagespin
@@ -29,23 +28,13 @@ from tests.test_utilities.loop_in_thread import (
     LoopInThread,
     loop_running_in_another_thread,
 )
+from tests.test_utilities.matrix import MatrixVirtual
 
 RED = (255, 0, 0)
 BLUE = (0, 0, 255)
 SLATE = (12, 34, 56)
 
 ImageEffect = GifPlayer | Imagespin | Keybeat2d
-
-
-class MatrixVirtual:
-    """What a matrix effect reads from the virtual it runs on."""
-
-    def __init__(self, rows: int, columns: int) -> None:
-        self.id = "matrix"
-        self.name = "matrix"
-        self.is_device = False
-        self.config = VirtualConfig.model_validate({"name": "matrix", "rows": rows})
-        self.effective_pixel_count = rows * columns
 
 
 class ImageOpens:

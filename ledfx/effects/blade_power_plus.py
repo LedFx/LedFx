@@ -54,4 +54,4 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
         # Must be zeroed every cycle to clear the previous frame
         bar_idx = int(self.bar * self.pixel_count)
         self.hsv_array[:, 2] *= self.config.decay / 2 + 0.45
-        self.hsv_array[:bar_idx, 2] = self.config.brightness
+        self.hsv_array[:bar_idx, 2] = 1
