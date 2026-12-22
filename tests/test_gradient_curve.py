@@ -43,3 +43,16 @@ def test_stops_between_0_and_100_are_drawn_as_before() -> None:
         [0, 128, 128],
         [0, 255, 0],
     ]
+
+
+@pytest.mark.parametrize(
+    "css",
+    [
+        "linear-gradient(90deg, #0000ff -1e309%, #00ff00 100%)",
+        "linear-gradient(90deg, #0000ff 0%, #00ff00 nan%)",
+    ],
+    ids=["infinity", "nan"],
+)
+def test_a_stop_at_no_position_is_drawn_as_before(css: str) -> None:
+    """v1 and stored configs can hold one: the effect still draws."""
+    assert len(drawn(css)) == 5

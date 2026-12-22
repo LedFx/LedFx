@@ -1,5 +1,6 @@
 import itertools
 import logging
+import math
 import time
 from typing import TYPE_CHECKING, ClassVar, Literal
 
@@ -27,6 +28,10 @@ def stops_from_0_to_1(gradient: ParsedGradient) -> list[tuple[RGB, float]]:
     outside gives way to the colour the gradient has at that end."""
     stops = list(gradient.colors)
     if all(0.0 <= position <= 1.0 for _, position in stops):
+        return stops
+    if not all(math.isfinite(position) for _, position in stops):
+        # Nowhere to place it, and nothing to sample: drawn as before. v1 and
+        # stored configs can hold one; v2 refuses it.
         return stops
     inside = [(color, position) for color, position in stops if 0.0 < position < 1.0]
     return [
