@@ -109,11 +109,20 @@ def bar_colours(build: float) -> np.ndarray:
     return mix * 255.0 / mix.max(-1, keepdims=True)
 
 
+def near_edges(idx: np.ndarray) -> np.ndarray:
+    """Each LED's nearer edge's distance from the middle, from its centre's
+    (idx), in the same half-strips: an LED is 2 / len(idx) of them long."""
+    return np.maximum(idx - 1.0 / len(idx), 0.0)
+
+
 class BuildUp:
     """Built when the effect starts; keeps its smoothing state."""
 
     def __init__(self, idx: np.ndarray) -> None:
         self.idx = idx  # each LED's distance from the middle: 0 there, 1 at the ends
+        # and of its nearer edge: a bar lights each LED it reaches into, so that
+        # the middle of a light of 2 or 4 LEDs shows the short bars at a build's top
+        self.near = near_edges(idx)
         self.reach = np.zeros(3)  # how far the lows, mids and highs bars reach
         self.level = np.zeros(3)  # and the music, falling back slowly
         self.slow = np.zeros(3)  # and its average lately
@@ -185,7 +194,7 @@ class BuildUp:
         reach *= (1 - NARROW * r) * (1 - NARROW * steady)
         capped = STEADY_REACH * np.tanh(reach / STEADY_REACH)
         reach += steady * (capped - reach)
-        within = np.clip((reach[:, None] - idx) / BAR_EDGE, 0.0, 1.0)
+        within = np.clip((reach[:, None] - self.near) / BAR_EDGE, 0.0, 1.0)
         bars = np.zeros((len(idx), 3))
         for band in np.argsort(-reach, kind="stable"):  # the shortest on top
             bars += within[band, :, None] * (colours[band] - bars)
