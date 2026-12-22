@@ -277,6 +277,22 @@ def test_the_image_is_opened_in_the_executor(
         assert opened_on not in (render_thread, loop_thread)
 
 
+@pytest.mark.parametrize("kind", ["gifplayer", "keybeat2d"])
+def test_see_through_pixels_are_black(
+    kind: str, rendering: Rendering, config_dir: Path
+) -> None:
+    """And not in the colour that they have in the palette."""
+    half_see_through = Image.new("P", (4, 4), 0)
+    half_see_through.putpalette([*BLUE, *RED])
+    half_see_through.paste(1, (2, 0, 4, 4))
+    half_see_through.save(config_dir / "assets" / "half.gif", transparency=0)
+    effect = rendering.start(EFFECTS[kind]("half.gif"))
+
+    frame = rendering.frame_once_it_shows(effect, RED).reshape(8, 8, 3)
+
+    assert not frame[:, 0].any()
+
+
 @pytest.mark.parametrize("kind", EFFECTS)
 def test_the_effect_draws_nothing_until_its_image_arrives(
     kind: str, rendering: Rendering, monkeypatch: pytest.MonkeyPatch

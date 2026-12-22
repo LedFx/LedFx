@@ -430,8 +430,8 @@ Browser-friendly method using query parameters.
 
 **Response:**
 - **Success**: Thumbnail image (HTTP 200)
-  - Static: PNG format (`image/png`)
-  - Animated: WebP format (`image/webp`)
+  - Static: PNG format (`image/png`), on black where the picture is see-through
+  - Animated: WebP format (`image/webp`), see-through where the picture is
 - **Error**: JSON error message (HTTP 200)
 
 **Examples:**
@@ -511,8 +511,8 @@ Programmatic method using JSON body.
 
 **Response:**
 - **Success**: Thumbnail image (HTTP 200)
-  - Static: PNG format (`image/png`)
-  - Animated: WebP format (`image/webp`)
+  - Static: PNG format (`image/png`), on black where the picture is see-through
+  - Animated: WebP format (`image/webp`), see-through where the picture is
 - **Error**: JSON error message (HTTP 200)
 
 **Examples:**

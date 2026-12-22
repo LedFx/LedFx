@@ -1429,6 +1429,18 @@ def open_gif(
         return None
 
 
+def on_black(picture: Image.Image) -> Image.Image:
+    """The picture in RGB, on black where it is see-through, as LEDs show it. A
+    see-through pixel has a colour too, which convert("RGB") would show."""
+    if not picture.has_transparency_data:
+        return picture.convert("RGB")
+    with_alpha = picture.convert("RGBA")
+    black = Image.new("RGBA", picture.size, (0, 0, 0))
+    black.alpha_composite(with_alpha)
+    black.info = with_alpha.info  # a colour profile, say
+    return black.convert("RGB")
+
+
 def open_image(image_path, force_refresh=False, config_dir=None):
     """
     Open an image from a URL or local file path with file type validation.
