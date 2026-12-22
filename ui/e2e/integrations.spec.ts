@@ -1,5 +1,6 @@
 import { BUTTON, FLASH, SLIDER, startBroker, startQlc } from '../scripts/services.ts';
 import { pasted } from './fixtures/clipboard';
+import { answerSearches } from './fixtures/searches';
 import { expect, read, SHELF, test, removeAndConfirm } from './fixtures/ledfx';
 import { addScene, removeScene, startScene } from './fixtures/scenes';
 
@@ -208,6 +209,44 @@ test('a scene sets buttons and sliders in QLC+', async ({ page, request }) => {
 	await expect(page.getByText('None yet.')).toBeVisible();
 	await removeScene(request, id);
 	qlc.stop();
+});
+
+test('a broker that the search finds is filled in, and not saved', async ({ page, request }) => {
+	const asked = await answerSearches(page, {
+		mqtt: {
+			result: [
+				{ found: 'broker', name: 'Mosquitto', address: '192.0.2.20', port: 8883 },
+				{ found: 'home_assistant', name: 'Home', address: '192.0.2.30', url: null }
+			]
+		}
+	});
+	await page.goto('/#/add-integration/mqtt_hass');
+	const form = page.getByRole('form', { name: 'Integration settings' });
+	await expect(form).toBeVisible();
+	expect(asked).toEqual({}); // nothing searches by itself
+	await page.getByRole('button', { name: 'Search' }).click();
+	const found = page.getByRole('list', { name: 'Found' }).getByRole('listitem');
+	await expect(found.filter({ hasText: 'Home Assistant at' })).toContainText(
+		'often one at this address, port 1883'
+	);
+
+	const address = form.getByRole('textbox', { name: /^Address of the broker/ });
+	const port = form.getByRole('spinbutton', { name: /^Port/ });
+	await page.getByRole('button', { name: 'Use Mosquitto' }).click();
+	await expect(address).toHaveValue('192.0.2.20');
+	await form.getByRole('button', { name: 'Advanced' }).click();
+	await expect(port).toHaveValue('8883');
+	await page.getByRole('button', { name: 'Use Home', exact: true }).click();
+	await expect(address).toHaveValue('192.0.2.30');
+	await expect(port).toHaveValue('1883');
+	expect(await read(request, '/api/v2/integrations')).toEqual([]);
+});
+
+test('a search for a broker that finds none doesn’t say there is none', async ({ page }) => {
+	await answerSearches(page, {});
+	await page.goto('/#/add-integration/mqtt');
+	await page.getByRole('button', { name: 'Search' }).click();
+	await expect(page.getByText('many brokers don’t announce themselves')).toBeVisible();
 });
 
 test('one that LedFx can’t load can only be removed', async ({ page }) => {

@@ -10,6 +10,7 @@ import {
 import type { Effect, NotSet, Segment, Settings, Virtual, VirtualId } from './types';
 import {
 	addIntegration,
+	findBrokers,
 	getIntegrations,
 	removeIntegration,
 	setDeskPaused,
@@ -220,6 +221,7 @@ export const api = {
 	updateSoundServer,
 	removeSoundServer,
 	findSoundServers,
+	findBrokers,
 	pictures: getPictures,
 	acceptedPictures: getAcceptedPictures,
 	addPicture,

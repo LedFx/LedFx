@@ -46,6 +46,11 @@
 		if (value === undefined || (config && config[key] === value)) delete changes[key];
 	}
 
+	/** Puts values in the form, as if typed. Nothing is saved. */
+	export function fill(values: Settings) {
+		for (const [key, value] of Object.entries(values)) change(key, value);
+	}
+
 	function discard() {
 		changes = {};
 		typed = false;

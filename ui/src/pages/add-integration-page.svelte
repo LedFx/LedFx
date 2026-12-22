@@ -2,6 +2,7 @@
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import PlugIcon from '@lucide/svelte/icons/plug';
 	import type { Settings } from '$lib/api/types';
+	import BrokerSearch from '$lib/components/broker-search.svelte';
 	import IntegrationGuide from '$lib/components/integration-guide.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
@@ -23,6 +24,8 @@
 	);
 	const type = $derived(types.find(({ id }) => id === chosen));
 	const guide = $derived(type && GUIDES[type.id]);
+
+	let form = $state<SettingsForm>();
 
 	const has = (type: string) => ledfx.integrations.filter((each) => each.type === type).length;
 
@@ -70,7 +73,13 @@
 		{#if guide}<IntegrationGuide {guide} />{/if}
 		<section aria-labelledby="connection">
 			<h2 id="connection" class="mb-3 font-medium">{m.shared_connection()}</h2>
+			{#if guide?.findsBroker}
+				<div class="mb-4 grid">
+					<BrokerSearch choose={(settings) => form?.fill(settings)} />
+				</div>
+			{/if}
 			<SettingsForm
+				bind:this={form}
 				label={m.shared_integration_settings()}
 				action={m.action_connect()}
 				fields={ledfx.fieldsOf(type)}
