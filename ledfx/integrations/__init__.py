@@ -145,9 +145,9 @@ class Integration(BaseRegistry):
 
     async def connect(self, msg=None):
         """
-        Establish a connection with the service.
-        This method must be overwritten by the integration implementation.
-        Be sure to end this function with await super().connect()
+        Connect to the service: every integration overrides it. One that is
+        connected when its connect ends calls await super().connect() last. One
+        that hears of it later, as over MQTT, calls _show_connected then.
         """
         self._set_state(Status.CONNECTED, None)
         if msg:
@@ -237,9 +237,8 @@ class Integration(BaseRegistry):
 
     async def disconnect(self, msg=None):
         """
-        Disconnect from the service.
-        This method must be overwritten by the integration implementation.
-        Be sure to end this function with await super().disconnect()
+        Disconnect from the service: every integration overrides it, and
+        calls await super().disconnect() once disconnected.
         A connect() that fails for good must call _give_up: this leaves the
         status of an integration that is switched on alone.
         """
@@ -247,12 +246,6 @@ class Integration(BaseRegistry):
             self._set_status(Status.DISCONNECTED)
         if msg:
             _LOGGER.info(msg)
-
-    def on_shutdown(self):
-        """
-        Integrations should reimplement this if there's anything they need to do on shutdown to close cleanly.
-        This method must be overwritten by the integration implementation.
-        """
 
     @property
     def name(self) -> str:
@@ -336,7 +329,6 @@ class IntegrationManager(RegistryLoader[Integration]):
             self._retired = True
             for integration in self.values():
                 integration.retire()
-                integration.on_shutdown()
 
         self._ledfx.events.add_listener(on_shutdown, Event.LEDFX_SHUTDOWN)
 

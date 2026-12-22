@@ -75,6 +75,13 @@ can use it:
   `loop.create_task(coro)` whenever the caller drops the task.
 - `log_failure_of(task)`: logs what a task raises as soon as it ends. For
   a task its owner keeps to cancel it but never awaits.
+- `await on_a_daemon_thread(work, name)`: `work()` on a daemon thread of its
+  own, and what it returns or raises. For a call that may never return: LedFx's
+  exit waits for the executor's threads, but not for this one. A caller that
+  shares the outcome, or doesn't wait for it, uses `start_on_a_daemon_thread`.
+- `off_the_loop(loop, work, *args)`: the same for a caller that needs no
+  outcome and may be on any thread. On the loop it starts a daemon thread, and
+  anywhere else it runs `work` right there.
 - `wait_despite_cancel(work)`: waits until a call in the executor, or a
   task that awaits one, has finished, even when the waiter is cancelled
   meanwhile; the waiter then ends cancelled. For work that must not run
