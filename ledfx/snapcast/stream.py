@@ -21,6 +21,7 @@ from numpy.typing import NDArray
 
 from ledfx.consts import PROJECT_VERSION
 from ledfx.events import AudioSourceErrorEvent, Events
+from ledfx.loop_thread import call_on_loop, log_failure_of
 from ledfx.name_lookup import LedFxLoop
 from ledfx.snapcast import protocol
 from ledfx.snapcast.config import DEFAULT_CLIENT_NAME, DEFAULT_PORT
@@ -59,12 +60,6 @@ def _json_ms(value: object) -> int:
     if not abs(number) <= _MAX_SETTING_MS:
         raise ValueError(f"{value} ms is out of range")
     return int(number)
-
-
-def _log_failure(task: asyncio.Task[None]) -> None:
-    """Log what ended a task that is meant to run until it is cancelled."""
-    if not task.cancelled() and (error := task.exception()) is not None:
-        _LOGGER.error("Snapcast's %s failed", task.get_name(), exc_info=error)
 
 
 class SnapcastServerDict(TypedDict, total=False):
@@ -224,11 +219,8 @@ class SnapcastAudioStream:
             return
         self._active = False
         loop, task = self._loop, self._main_task
-        if loop is not None and task is not None and loop.is_running():
-            try:
-                loop.call_soon_threadsafe(task.cancel)
-            except RuntimeError:
-                pass  # loop closed in the meantime
+        if loop is not None and task is not None:
+            call_on_loop(loop, task.cancel)
 
     def close(self):
         """Stop and wait for the background thread to exit."""
@@ -293,7 +285,7 @@ class SnapcastAudioStream:
     ) -> asyncio.Task[None]:
         """Run a loop that only ends by a failure, which is logged."""
         task = asyncio.create_task(coroutine, name=name)
-        task.add_done_callback(_log_failure)
+        log_failure_of(task)
         return task
 
     @staticmethod

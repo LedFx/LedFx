@@ -1,6 +1,7 @@
 """Lines that clients write to the log: cleaned, bounded, and one a second."""
 
 import logging
+import time
 
 import pytest
 
@@ -10,9 +11,9 @@ from ledfx.errors import Invalid
 
 @pytest.fixture
 def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
-    """The time, as its only item."""
-    now = [1000.0]
-    monkeypatch.setattr("time.time", lambda: now[0])
+    """The time since the computer started, as its only item."""
+    now = [0.5]
+    monkeypatch.setattr("time.monotonic", lambda: now[0])
     return now
 
 
@@ -41,4 +42,15 @@ def test_each_address_writes_one_line_a_second(clock: list[float]) -> None:
     with pytest.raises(RateLimited):
         log.write("two", "10.0.0.7")
     clock[0] += 0.1
+    log.write("two", "10.0.0.7")
+
+
+def test_an_address_can_write_after_the_clock_is_set_back(
+    clock: list[float], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = ClientLog()
+    log.write("one", "10.0.0.7")
+    an_hour_ago = time.time() - 3600
+    monkeypatch.setattr("time.time", lambda: an_hour_ago)
+    clock[0] += 1
     log.write("two", "10.0.0.7")
