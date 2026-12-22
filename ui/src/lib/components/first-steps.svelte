@@ -21,10 +21,17 @@
 	const ledfx = useLedFx();
 
 	const steps = $derived(firstSteps(ledfx));
-	const next = $derived(steps.findIndex((step) => !step.isDone));
+	const isOver = $derived(steps.every(({ isDone, canWait }) => isDone || canWait));
+	const next = $derived(
+		steps.findIndex(({ isDone, isReady, canWait }) => !isDone && isReady && !canWait)
+	);
+	// For good: later the input can fail, or the only scene go, on a LedFx that is long in use.
+	$effect(() => {
+		if (isOver) preferences.closeFirstSteps();
+	});
 </script>
 
-{#if next >= 0 && !preferences.firstStepsClosed}
+{#if !isOver && !preferences.firstStepsClosed}
 	<section aria-labelledby="first-steps" class="relative mb-6 panel p-4 md:p-5">
 		<h2 id="first-steps" class="pr-10 text-lg font-semibold tracking-tight">
 			{m.first_steps_title()}
@@ -37,7 +44,7 @@
 			</ParaglideMessage>
 		</p>
 		<ol class="mt-4 grid max-w-2xl gap-4 text-sm">
-			{#each steps as { title, about, isDone, action, to }, i (title)}
+			{#each steps as { title, about, isDone, isReady, action, to }, i (title)}
 				<li class="flex items-start gap-3">
 					<span
 						class={[
@@ -56,11 +63,14 @@
 							</p>
 							{#if !isDone}<p class="text-muted-foreground">{about}</p>{/if}
 						</div>
-						{#if i === next}
+						{#if isReady && !isDone}
+							{const variant = $derived(i === next ? 'default' : 'outline')}
 							{#if typeof to === 'object'}
-								<Button size="lg" href={href(to)}>{action}</Button>
+								<Button {variant} size="lg" href={href(to)}>{action}</Button>
 							{:else}
-								<Button size="lg" onclick={to === 'new light' ? make : save}>{action}</Button>
+								<Button {variant} size="lg" onclick={to === 'new light' ? make : save}>
+									{action}
+								</Button>
 							{/if}
 						{/if}
 					</div>

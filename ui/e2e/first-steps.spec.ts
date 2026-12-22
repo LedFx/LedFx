@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { playBeat } from '../scripts/sound.ts';
-import { expect, test } from './fixtures/ledfx';
+import { expect, read, test } from './fixtures/ledfx';
 
 test.use({ config: join(import.meta.dirname, 'fixtures/empty-config.json') });
 
@@ -24,6 +24,33 @@ test('closed first steps stay closed, and a new LedFx says what needs a light', 
 	await expect(page.getByText('Most of this needs a light first.')).toBeVisible();
 	await page.getByRole('link', { name: 'Add a device' }).click();
 	await expect(page.getByRole('heading', { name: 'Add a device', level: 1 })).toBeVisible();
+});
+
+test('without a sound input the steps go on, and once done they stay away', async ({
+	page,
+	request
+}) => {
+	const added = { type: 'dummy', config: { name: 'Shelf', pixel_count: 30 } };
+	const device = await (await request.post('/api/v2/devices', { data: added })).json();
+	await page.goto('/#/');
+	const steps = page.getByRole('region', { name: 'First steps' });
+	await expect(steps.getByRole('link', { name: 'Choose an input' })).toBeVisible();
+	await expect(steps.getByRole('button', { name: 'Save a scene' })).toBeHidden();
+	await steps.getByRole('link', { name: 'Show the effects' }).click();
+	await page.getByRole('button', { name: /^Rainbow/ }).click();
+	await expect(page.getByRole('region', { name: 'Presets' })).toBeVisible();
+	await page.getByRole('navigation').getByRole('link', { name: 'Lights' }).click();
+	await steps.getByRole('button', { name: 'Save a scene' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('Evening');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(steps).toBeHidden();
+
+	const [scene] = await read(request, '/api/v2/scenes');
+	await request.delete(`/api/v2/scenes/${scene.id}`);
+	await request.delete(`/api/v2/devices/${device.id}`);
+	await expect(page.getByRole('heading', { name: 'No lights yet' })).toBeVisible();
+	await expect(steps).toBeHidden();
 });
 
 test('the first steps tick themselves off as they are done', async ({ page, ledfx }) => {

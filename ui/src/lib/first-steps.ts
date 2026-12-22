@@ -8,6 +8,10 @@ export const hasInput = ({ audio }: LedFx) =>
 export const hasEffect = ({ virtuals }: LedFx) => virtuals.some(({ effect }) => effect);
 
 export interface Step {
+	/** What it needs is there. */
+	isReady: boolean;
+	/** LedFx can do the rest without it. */
+	canWait?: boolean;
 	title: string;
 	/** What it is for. */
 	about: string;
@@ -24,6 +28,7 @@ export function firstSteps(ledfx: LedFx): Step[] {
 		{
 			title: m.first_steps_device(),
 			about: m.first_steps_device_about(),
+			isReady: true,
 			isDone: ledfx.devices.length > 0,
 			action: m.page_add_device(),
 			to: { name: 'add-device' }
@@ -31,6 +36,9 @@ export function firstSteps(ledfx: LedFx): Step[] {
 		{
 			title: m.first_steps_sound(),
 			about: m.first_steps_sound_about(),
+			isReady: true,
+			// This computer has nothing to choose from.
+			canWait: ledfx.audio.inputs.length === 0,
 			isDone: hasInput(ledfx),
 			action: m.first_steps_sound_action(),
 			to: { name: 'audio' }
@@ -38,6 +46,7 @@ export function firstSteps(ledfx: LedFx): Step[] {
 		{
 			title: m.first_steps_effect(),
 			about: m.first_steps_effect_about(),
+			isReady: ledfx.devices.length > 0,
 			isDone: hasEffect(ledfx),
 			// Somebody may have removed the light that came with the device.
 			...(light
@@ -47,6 +56,7 @@ export function firstSteps(ledfx: LedFx): Step[] {
 		{
 			title: m.first_steps_scene(),
 			about: m.first_steps_scene_about(),
+			isReady: hasEffect(ledfx),
 			isDone: ledfx.scenes.length > 0,
 			action: m.first_steps_scene_action(),
 			to: 'save scene'
