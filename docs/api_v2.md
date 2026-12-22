@@ -235,6 +235,7 @@ Discovery and jobs:
 | `POST /discovery/sendspin` | Start a search for Sendspin servers |
 | `POST /discovery/mqtt` | Start a search for MQTT brokers and Home Assistant |
 | `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far. The websocket tells of each change |
+| `POST /jobs/{job_id}/cancel` | End a job early; it keeps what it had found |
 
 LedFx itself:
 
@@ -443,6 +444,12 @@ Behaviour worth knowing:
 - A job's `status` is `running`, `succeeded`, `failed` (its `problem` says
   why) or `cancelled`. The last 100 jobs that finished can be read; older ones
   are a 404, as is every job after a restart.
+- `POST /jobs/{job_id}/cancel` ends a job early, for every client that waits for
+  it, and answers with the job once it has ended: usually at once, and within
+  about a second at most. What it had found stays in its `result`, and the next
+  `POST /discovery/…` starts a new search. A job that has finished stays as it
+  is. One whose `can_cancel` is false, such as the look for a Launchpad, soon
+  ends by itself: cancelling it is a 409.
 - v2 shares the server's app-wide origin middleware; there is no separate CORS
   setup. Its 403 refusals on `/api/v2` are problems too
   (`urn:ledfx:problem:forbidden`).

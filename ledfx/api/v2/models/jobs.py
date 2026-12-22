@@ -51,10 +51,12 @@ def discoverable_types() -> frozenset[str]:
 class Job:
     """Work that goes on after the request that started it. result holds what
     a search has found so far; it is null for a job that finds nothing by
-    design. problem says why a failed job failed."""
+    design. can_cancel says whether POST /jobs/{job_id}/cancel can end it before
+    its time. problem says why a failed job failed."""
 
     id: JobId
     kind: JobKind
     status: JobStatus
+    can_cancel: bool
     result: Found | None
     problem: Problem | None

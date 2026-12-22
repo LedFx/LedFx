@@ -25422,8 +25422,12 @@
         "type": "object"
       },
       "Job": {
-        "description": "Work that goes on after the request that started it. result holds what\na search has found so far; it is null for a job that finds nothing by\ndesign. problem says why a failed job failed.",
+        "description": "Work that goes on after the request that started it. result holds what\na search has found so far; it is null for a job that finds nothing by\ndesign. can_cancel says whether POST /jobs/{job_id}/cancel can end it before\nits time. problem says why a failed job failed.",
         "properties": {
+          "can_cancel": {
+            "title": "Can Cancel",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -25527,6 +25531,7 @@
           "id",
           "kind",
           "status",
+          "can_cancel",
           "result",
           "problem"
         ],
@@ -38878,7 +38883,7 @@
     },
     "/api/v2/discovery/launchpad": {
       "post": {
-        "description": "Answers at once with a job, which usually ends within a second; read it\nwith GET /jobs/{job_id}. Its result has one Launchpad at most, the one that\na Launchpad device uses, and none if LedFx can't drive that model. It adds\nno device: to add it, create a device with its type and config, and with\ncreate_segments for a virtual per group of pads. device_id names the\nLaunchpad device that LedFx already had, or is null. While a search runs,\nanother request gets the same job.",
+        "description": "Answers at once with a job, which usually ends within a second and can't be\ncancelled; read it with GET /jobs/{job_id}. Its result has one Launchpad at\nmost, the one that a Launchpad device uses, and none if LedFx can't drive\nthat model. It adds no device: to add it, create a device with its type and\nconfig, and with create_segments for a virtual per group of pads. device_id\nnames the Launchpad device that LedFx already had, or is null. While a\nsearch runs, another request gets the same job.",
         "operationId": "discover_launchpad",
         "responses": {
           "202": {
@@ -44129,6 +44134,99 @@
           }
         },
         "summary": "Get a job.",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v2/jobs/{job_id}/cancel": {
+      "post": {
+        "description": "Answers once it has ended, within about a second: with the status cancelled,\nand what it had found until then. A job that has already finished stays as it\nis, and is answered. The job ends for every client that waits for it.\nAnswers 409 for a running job whose can_cancel is false.",
+        "operationId": "cancel_job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Cancel a job, such as a search that has found what you want.",
         "tags": [
           "jobs"
         ]

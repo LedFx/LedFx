@@ -396,6 +396,7 @@ NOT_CALLED = frozenset(
         "POST /discovery/wled",  # what it adds comes from DeviceManager.add()
         "DELETE /image-cache",  # the cache has no notice
         "POST /image-cache/refresh",  # the same
+        "POST /jobs/{job_id}/cancel",  # test_jobs.py has its notices
         "POST /notifications",  # it shows on LedFx's computer
         "POST /system/restart",  # every websocket ends
         "POST /system/shutdown",  # the same

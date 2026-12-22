@@ -42,7 +42,10 @@ async def discover_wleds(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     """
     found = GrowingList[FoundWLED]()
     return jobs.running("discover-wled") or jobs.start(
-        "discover-wled", ledfx.zeroconf.find_wleds(found), result=found
+        "discover-wled",
+        ledfx.zeroconf.find_wleds(found),
+        result=found,
+        can_cancel=True,
     )
 
 
@@ -61,7 +64,10 @@ async def discover_lifx(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     """
     found = GrowingList[FoundLIFX]()
     return jobs.running("discover-lifx") or jobs.start(
-        "discover-lifx", find_lifx_devices(ledfx, found), result=found
+        "discover-lifx",
+        find_lifx_devices(ledfx, found),
+        result=found,
+        can_cancel=True,
     )
 
 
@@ -69,13 +75,13 @@ async def discover_lifx(ledfx: LedFxDep, jobs: JobsDep) -> Job:
 async def discover_launchpad(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     """Look for a Launchpad attached to LedFx's machine.
 
-    Answers at once with a job, which usually ends within a second; read it
-    with GET /jobs/{job_id}. Its result has one Launchpad at most, the one that
-    a Launchpad device uses, and none if LedFx can't drive that model. It adds
-    no device: to add it, create a device with its type and config, and with
-    create_segments for a virtual per group of pads. device_id names the
-    Launchpad device that LedFx already had, or is null. While a search runs,
-    another request gets the same job.
+    Answers at once with a job, which usually ends within a second and can't be
+    cancelled; read it with GET /jobs/{job_id}. Its result has one Launchpad at
+    most, the one that a Launchpad device uses, and none if LedFx can't drive
+    that model. It adds no device: to add it, create a device with its type and
+    config, and with create_segments for a virtual per group of pads. device_id
+    names the Launchpad device that LedFx already had, or is null. While a
+    search runs, another request gets the same job.
     """
     found = GrowingList[FoundLaunchpad]()
     return jobs.running("discover-launchpad") or jobs.start(
@@ -105,6 +111,7 @@ async def discover_openrgb(body: OpenRGBServer, ledfx: LedFxDep, jobs: JobsDep) 
         find_openrgb_devices(ledfx, body.ip_address, body.port, found),
         result=found,
         target=server,
+        can_cancel=True,
     )
 
 
@@ -127,6 +134,7 @@ async def discover_sendspin_servers(ledfx: LedFxDep, jobs: JobsDep) -> Job:
         "discover-sendspin",
         find_sendspin_servers(ledfx.sendspin_servers, found, SENDSPIN_SEARCH_S),
         result=found,
+        can_cancel=True,
     )
 
 
@@ -146,5 +154,8 @@ async def discover_mqtt(jobs: JobsDep) -> Job:
     """
     found = GrowingList[FoundBroker | FoundHomeAssistant]()
     return jobs.running("discover-mqtt") or jobs.start(
-        "discover-mqtt", find_mqtt(found, MQTT_SEARCH_S), result=found
+        "discover-mqtt",
+        find_mqtt(found, MQTT_SEARCH_S),
+        result=found,
+        can_cancel=True,
     )
