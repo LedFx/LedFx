@@ -617,7 +617,7 @@ class TestSaveAsset:
             store_asset(
                 temp_config_dir, "led.png", sample_png_data, allow_overwrite=True
             )
-        assert refused.value.detail == "Write failed: Is a directory"
+        assert str(refused.value) == "Write failed: Is a directory"
 
     @pytest.mark.parametrize(
         "path",

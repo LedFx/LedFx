@@ -51,6 +51,8 @@ from ledfx.utilities.image_utils import get_image_metadata
 from ledfx.utilities.security_utils import (
     ALLOWED_IMAGE_EXTENSIONS,
     ALLOWED_MIME_TYPES,
+    ALLOWED_PIL_FORMATS,
+    MAX_IMAGE_PIXELS,
     resolve_safe_path_in_directory,
     validate_pil_image,
 )
@@ -117,6 +119,15 @@ _OTHER_NAME_ON_WINDOWS = re.compile(
     """,
     re.IGNORECASE | re.VERBOSE | re.DOTALL,
 )
+
+# How the name of a file ends, by what Pillow calls its format. The first is the
+# usual one.
+_ENDINGS = {
+    "JPEG": ("jpg", "jpeg"),
+    "PNG": ("png",),
+    "WEBP": ("webp",),
+    "GIF": ("gif",),
+}
 
 # This work runs in executor threads (asyncio.to_thread), several at a time.
 #
@@ -318,6 +329,21 @@ def validate_asset_extension(file_path: str) -> tuple[bool, str | None]:
     return True, None
 
 
+def check_picture_name(file_path: str, *, loc: tuple[str | int, ...] = ()) -> None:
+    """Raise Invalid for a file whose ending isn't one of a picture."""
+    is_valid, error = validate_asset_extension(file_path)
+    if is_valid:
+        return
+    _, ending = os.path.splitext(file_path)
+    raise Invalid(
+        f"LedFx doesn't take {ending} files. Save the picture as a PNG or JPEG."
+        if ending
+        else "The name of a picture needs an ending, such as .png.",
+        loc=loc,
+        with_ids=error,
+    )
+
+
 def validate_asset_content(
     data: bytes, file_path: str
 ) -> tuple[bool, str | None, Image.Image | None]:
@@ -370,16 +396,7 @@ def validate_asset_content(
 
         pil_format = image.format
         if pil_format:
-            # Normalize format names for comparison
-            format_extensions = {
-                "JPEG": {"jpg", "jpeg"},
-                "PNG": {"png"},
-                "WEBP": {"webp"},
-                "GIF": {"gif"},
-            }
-
-            # Find matching format
-            expected_exts = format_extensions.get(pil_format.upper(), set())
+            expected_exts = _ENDINGS.get(pil_format.upper(), ())
             if expected_exts and ext_lower not in expected_exts:
                 return (
                     False,
@@ -395,6 +412,40 @@ def validate_asset_content(
     except Exception as e:  # noqa: BLE001
         _LOGGER.warning("Image validation failed for %s: %s", file_path, e)
         return False, f"Not a valid image file: {e}", None
+
+
+def _why_it_is_no_picture(data: bytes, file_path: str) -> str:
+    """What validate_asset_content() refused, and what helps, for people."""
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            format_ = image.format or ""
+            pixels = image.width * image.height
+            frames = getattr(image, "n_frames", 1)
+    except Image.DecompressionBombError:
+        format_, pixels, frames = "", MAX_IMAGE_PIXELS + 1, 1
+    except Exception:  # noqa: BLE001 - whatever Pillow makes of a broken file
+        format_, pixels, frames = "", 0, 0
+    if pixels > MAX_IMAGE_PIXELS:
+        return (
+            "This picture has too many pixels. LedFx takes as many as 4096 × 4096:"
+            " make it smaller."
+        )
+    if format_ and format_ not in ALLOWED_PIL_FORMATS:
+        return f"LedFx doesn't take {format_} pictures. Save it as a PNG or JPEG."
+    _, ending = os.path.splitext(file_path)
+    endings = _ENDINGS.get(format_)
+    if endings and ending.lower().lstrip(".") not in endings:
+        name = "WebP" if format_ == "WEBP" else format_
+        return f"This is a {name} with the ending {ending}: rename it to .{endings[0]}."
+    if frames > 1:
+        return (
+            "This animation has too many frames, or too large ones: make it shorter or"
+            " smaller."
+        )
+    return (
+        "LedFx can't read this file as a picture. It is damaged, or another kind of"
+        " file."
+    )
 
 
 def validate_asset_size(
@@ -556,15 +607,21 @@ def stage_asset(
         )
     if not is_valid or absolute_path is None:
         raise Invalid(error or "Invalid path", loc=("body", "path"))
-    is_valid, error = validate_asset_extension(absolute_path)
-    if not is_valid:
-        raise Invalid(error or "Invalid file extension", loc=("body", "path"))
+    check_picture_name(absolute_path, loc=("body", "path"))
     is_valid, error = validate_asset_size(data, max_size)
     if not is_valid:
-        raise Invalid(error or "File too large", loc=("body", "file"))
+        raise Invalid(
+            f"This picture is larger than {max_size // 1024**2} MB.",
+            loc=("body", "file"),
+            with_ids=error,
+        )
     is_valid, error, image = validate_asset_content(data, absolute_path)
     if not is_valid:
-        raise Invalid(error or "Not a valid image file", loc=("body", "file"))
+        raise Invalid(
+            _why_it_is_no_picture(data, absolute_path),
+            loc=("body", "file"),
+            with_ids=error,
+        )
     if image:
         image.close()
 
@@ -670,7 +727,11 @@ def store_asset(
     except OSError as e:
         if e.errno not in _NO_FILE_NAME:
             raise
-        raise Invalid(f"Write failed: {e.strerror}", loc=("body", "path")) from e
+        raise Invalid(
+            "LedFx can't store a picture with this name: give it another one.",
+            loc=("body", "path"),
+            with_ids=f"Write failed: {e.strerror}",
+        ) from e
     fsync_directory(os.path.dirname(path))  # persist the rename itself
     if path != staged.path:
         root = os.path.realpath(get_assets_directory(config_dir))
@@ -684,7 +745,7 @@ def v1_text(error: LedFxError) -> str:
     """How v1 says it."""
     if isinstance(error, NotFound):
         return f"{error.kind} not found: {error.id}"
-    return error.detail
+    return str(error)
 
 
 def withdraw_asset(config_dir: str, relative_path: str) -> StagedAsset | None:
