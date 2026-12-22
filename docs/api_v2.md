@@ -707,6 +707,11 @@ answered or no longer does. `sent_fps` is what LedFx really sent to it: over UDP
 a frame that repeats the one before is left out, so a picture that is still, or
 moves in steps, has a low `sent_fps` and is no slow light.
 
+**The log** (`subscribe_log`) starts with the latest lines from before. Each
+`log` has one line or more, oldest first. It has what LedFx logs from the level
+`info` up, without the login and query of any URL. `missed` says how many lines
+were left out for a client that was too slow.
+
 The messages and their fields are in an AsyncAPI 3.1 document, at
 `/api/v2/asyncapi.json` and in the repository at
 `openapi/ledfx-v2-asyncapi.json`. Every client message also has its `type` and
@@ -719,6 +724,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `close` | - | End what the message with this id opened. | - |
 | `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
 | `subscribe_device_preview` | `max_pixels`, `fps`, `device_id` | Watch what a device is sent. | `PreviewFrame` |
+| `subscribe_log` | - | Hear what LedFx logs, from the level info up. | `log` |
 | `subscribe_virtual_diagnostics` | `virtual_id` | Hear about once a second how fast a virtual is drawn. | `virtual_diagnostics` |
 | `subscribe_virtual_preview` | `max_pixels`, `fps`, `virtual_id` | Watch what a virtual shows. | `PreviewFrame` |
 
@@ -728,6 +734,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `changes` | `changes` | What changed since the last one of these, each thing once. |
 | `error` | `problem` | A message was refused, and changed nothing. The connection stays open. |
 | `hello` | `client_id`, `api_version` | Always the first message. |
+| `log` | `lines`, `missed` | New lines of LedFx's log, oldest first. |
 | `ok` | `fps` | The message with this id was accepted. |
 | `virtual_diagnostics` | `fps`, `target_fps`, `sends_frames`, `render_ms_average`, `render_ms_min`, `render_ms_max`, `longest_gap_ms`, `devices` | How fast a virtual was drawn in the last second. |
 
@@ -749,7 +756,6 @@ than one call. The options of a call can differ.
 | v1 | Planned in v2 |
 |---|---|
 | `GET /api/websocket` | `GET /websocket`. Not there yet: The spectrum, messages between clients, and sound and visualiser frames from the browser |
-| `GET /api/log` | `GET /websocket`. Not there yet: The log |
 
 ### Covered by v2
 
@@ -874,6 +880,7 @@ than one call. The options of a call can differ.
 | `POST /api/snapcast/servers` | `POST /snapcast-servers` |
 | `PUT /api/snapcast/servers/{server_id}` | `PATCH /snapcast-servers/{server_id}` |
 | `DELETE /api/snapcast/servers/{server_id}` | `DELETE /snapcast-servers/{server_id}` |
+| `GET /api/log` | `GET /websocket` |
 
 ### Not carried over
 

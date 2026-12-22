@@ -6,11 +6,12 @@ import struct
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.core.problem import Problem
 from ledfx.events import Resource, ResourceChange
 
+LogLevel = Literal["info", "warning", "error", "critical"]
 MAX_ID = 2**32 - 1  # it has 4 bytes in a binary message
 StreamId = Annotated[int, Field(ge=0, le=MAX_ID)]
 
@@ -187,6 +188,30 @@ class VirtualDiagnostics(ServerMessage):
     devices: list[DeviceDiagnostics] = Field(
         description="Each WLED that it has a segment on. Other devices say nothing"
         " of themselves and are not in the list."
+    )
+
+
+class LogLine(ServerMessage):
+    """A line of LedFx's log."""
+
+    time: AwareDatetime
+    level: LogLevel
+    source: str = Field(description="What logged it, such as ledfx.virtuals")
+    text: str = Field(
+        description="Without the login and query of any URL. An error can have a"
+        " traceback, on more lines."
+    )
+
+
+class Log(ServerMessage):
+    """New lines of LedFx's log, oldest first."""
+
+    type: Literal["log"] = "log"
+    id: StreamId
+    lines: list[LogLine]
+    missed: int = Field(
+        description="How many lines before these were left out, as the client was"
+        " too slow for them"
     )
 
 

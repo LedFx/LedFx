@@ -13,6 +13,9 @@
         "Hello": {
           "$ref": "#/components/messages/Hello"
         },
+        "Log": {
+          "$ref": "#/components/messages/Log"
+        },
         "Ok": {
           "$ref": "#/components/messages/Ok"
         },
@@ -27,6 +30,9 @@
         },
         "SubscribeDevicePreview": {
           "$ref": "#/components/messages/SubscribeDevicePreview"
+        },
+        "SubscribeLog": {
+          "$ref": "#/components/messages/SubscribeLog"
         },
         "SubscribeVirtualDiagnostics": {
           "$ref": "#/components/messages/SubscribeVirtualDiagnostics"
@@ -63,6 +69,13 @@
           "$ref": "#/components/schemas/Hello"
         },
         "summary": "Always the first message."
+      },
+      "Log": {
+        "name": "log",
+        "payload": {
+          "$ref": "#/components/schemas/Log"
+        },
+        "summary": "New lines of LedFx's log, oldest first."
       },
       "Ok": {
         "name": "ok",
@@ -134,6 +147,14 @@
           "$ref": "#/components/schemas/SubscribeDevicePreview"
         },
         "summary": "Watch what a device is sent."
+      },
+      "SubscribeLog": {
+        "description": "The latest lines from before come first. Lines that wait for a slow client\ncome together, and the oldest are left out when there are too many.",
+        "name": "subscribe_log",
+        "payload": {
+          "$ref": "#/components/schemas/SubscribeLog"
+        },
+        "summary": "Hear what LedFx logs, from the level info up."
       },
       "SubscribeVirtualDiagnostics": {
         "description": "It is measured while someone listens, for every effect, whatever its setting\ndiag says. Nothing is sent while the virtual is not drawn: it is off, or has\nno effect.",
@@ -361,6 +382,81 @@
           "id"
         ],
         "title": "InUseBy",
+        "type": "object"
+      },
+      "Log": {
+        "description": "New lines of LedFx's log, oldest first.",
+        "properties": {
+          "id": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LogLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "missed": {
+            "description": "How many lines before these were left out, as the client was too slow for them",
+            "title": "Missed",
+            "type": "integer"
+          },
+          "type": {
+            "const": "log",
+            "default": "log",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "lines",
+          "missed"
+        ],
+        "title": "Log",
+        "type": "object"
+      },
+      "LogLine": {
+        "description": "A line of LedFx's log.",
+        "properties": {
+          "level": {
+            "enum": [
+              "info",
+              "warning",
+              "error",
+              "critical"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "source": {
+            "description": "What logged it, such as ledfx.virtuals",
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "description": "Without the login and query of any URL. An error can have a traceback, on more lines.",
+            "title": "Text",
+            "type": "string"
+          },
+          "time": {
+            "format": "date-time",
+            "title": "Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time",
+          "level",
+          "source",
+          "text"
+        ],
+        "title": "LogLine",
         "type": "object"
       },
       "Ok": {
@@ -694,6 +790,30 @@
         "title": "SubscribeDevicePreview",
         "type": "object"
       },
+      "SubscribeLog": {
+        "additionalProperties": false,
+        "description": "Hear what LedFx logs, from the level info up.\n\nThe latest lines from before come first. Lines that wait for a slow client\ncome together, and the oldest are left out when there are too many.",
+        "properties": {
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "type": {
+            "const": "subscribe_log",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "SubscribeLog",
+        "type": "object"
+      },
       "SubscribeVirtualDiagnostics": {
         "additionalProperties": false,
         "description": "Hear about once a second how fast a virtual is drawn.\n\nIt is measured while someone listens, for every effect, whatever its setting\ndiag says. Nothing is sent while the virtual is not drawn: it is off, or has\nno effect.",
@@ -993,6 +1113,53 @@
       "tags": [
         {
           "name": "previews"
+        }
+      ]
+    },
+    "subscribe_log": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SubscribeLog"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Hear what LedFx logs, from the level info up.",
+      "tags": [
+        {
+          "name": "log"
+        }
+      ]
+    },
+    "subscribe_log.sends": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/Log"
+        }
+      ],
+      "summary": "What subscribe_log opens.",
+      "tags": [
+        {
+          "name": "log"
         }
       ]
     },
