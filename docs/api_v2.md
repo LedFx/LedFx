@@ -144,11 +144,11 @@ Venues:
 
 | Method and path | What it does |
 |---|---|
-| `GET /venues`, `GET /venues/{venue_id}` | List venues, or read one: its virtuals, its colour pads, and which pad is on (`active_pad`) |
+| `GET /venues`, `GET /venues/{venue_id}` | List venues, or read one: its virtuals, its colour pads, which pad is on (`active_pad`), and which virtuals don't show it (`pad_not_shown_on`) |
 | `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "columns": 4}`) with a rainbow on its pads, and with the virtuals in `virtual_ids`. A name another venue has is a 409, also in a `PATCH` |
 | `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list; with `"move": true` also those in another venue), `color_pads` (`pads` has one pad for each cell; `rows` or `columns` without it keep the pads that still fit), `dmx_paused` |
 | `DELETE /venues/{venue_id}` | Delete a venue; its virtuals stay |
-| `PUT`, `DELETE /venues/{venue_id}/override` | Press a pad (`{"pad_index": 0}`), or clear its colour |
+| `PUT`, `DELETE /venues/{venue_id}/override` | Press a pad (`{"pad_index": 0}`), or clear its colour. A virtual without an effect shows the plain colour meanwhile; one that is switched off, or whose pixels another one has, is in `pad_not_shown_on` with the `reason` |
 
 Presets:
 

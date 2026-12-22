@@ -29999,6 +29999,39 @@
         "title": "Oneshot",
         "type": "object"
       },
+      "PadNotShown": {
+        "description": "Why a light in a venue doesn't show the pad that is on.",
+        "enum": [
+          "switched_off",
+          "pixels_in_use",
+          "no_pixels",
+          "silence",
+          "draft",
+          "dmx_color",
+          "dmx_paused"
+        ],
+        "title": "PadNotShown",
+        "type": "string"
+      },
+      "PadNotShownOn": {
+        "description": "A light that doesn't show the pad that is on.",
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/PadNotShown",
+            "description": "switched_off: it has an effect that doesn't run. pixels_in_use: another light runs on its pixels, or on a device that can't show both. no_pixels: it has none, or their devices are gone. silence: the silence scene keeps the lights dark until the sound is back. draft: it shows a draft of an effect. dmx_color: a DMX mapping sets its colour. dmx_paused: DMX pressed the pad, and is held off this light."
+          },
+          "virtual_id": {
+            "title": "Light",
+            "type": "string"
+          }
+        },
+        "required": [
+          "virtual_id",
+          "reason"
+        ],
+        "title": "PadNotShownOn",
+        "type": "object"
+      },
       "Paired": {
         "description": "What LedFx paired with: a hub, or a device that has no hub.",
         "properties": {
@@ -37063,6 +37096,14 @@
             "title": "Name",
             "type": "string"
           },
+          "pad_not_shown_on": {
+            "description": "The venue's virtuals that don't show the pad that is on. Empty when no pad is. What holds for all lights, as when they are off or LedFx is paused, isn't named here.",
+            "items": {
+              "$ref": "#/components/schemas/PadNotShownOn"
+            },
+            "title": "Pad not shown on",
+            "type": "array"
+          },
           "virtual_ids": {
             "items": {
               "type": "string"
@@ -37077,6 +37118,7 @@
           "virtual_ids",
           "color_pads",
           "active_pad",
+          "pad_not_shown_on",
           "dmx_mapped",
           "dmx_paused"
         ],
@@ -37409,7 +37451,7 @@
                 "type": "null"
               }
             ],
-            "description": "The colour or gradient of the venue's pad that recolours this virtual, or null",
+            "description": "The colour or gradient that recolours this virtual, from its venue's pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its venue)",
             "title": "Color override"
           },
           "config": {
@@ -38746,7 +38788,7 @@
                 "type": "null"
               }
             ],
-            "description": "The colour or gradient of the venue's pad that recolours this virtual, or null",
+            "description": "The colour or gradient that recolours this virtual, from its venue's pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its venue)",
             "title": "Color override"
           },
           "config": {
@@ -53546,7 +53588,7 @@
         ]
       },
       "put": {
-        "description": "Their effects keep running, in that colour. It stays until another pad is\npressed or the override is cleared, and is not saved, so it works in safe\nmode too. A virtual that joins the venue meanwhile gets it as well; a pad\nthat is changed meanwhile shows its new colour when it is pressed again. A\npad_index the grid does not have is a 422.",
+        "description": "Their effects keep running, in that colour. A virtual without an effect shows\nthe plain colour, and is dark again after the pad, but takes no pixels from\nanother that runs. One that is switched off stays off: pad_not_shown_on in the\nanswer names each that doesn't show the pad. It stays until another pad is\npressed or the override is cleared, and is not saved, so it works in safe\nmode too. A virtual that joins the venue meanwhile gets it as well; a pad\nthat is changed meanwhile shows its new colour when it is pressed again. A\npad_index the grid does not have is a 422.",
         "operationId": "set_venue_override",
         "parameters": [
           {

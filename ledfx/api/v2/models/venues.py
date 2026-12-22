@@ -4,6 +4,7 @@ As in models/virtuals.py, a stored value that breaks a v2 bound is shown as
 it is: what a response holds has no request bounds.
 """
 
+from collections.abc import Mapping
 from typing import Annotated, Self
 
 from pydantic import (
@@ -19,12 +20,14 @@ from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.palette import drawable_gradient
 from ledfx.api.v2.models.virtuals import MAX_TARGETS, ColorStr
 from ledfx.color import RGB, parse_gradient
+from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import VENUE_GRID_MAX
 from ledfx.configuration.models import Venue as StoredVenue
 from ledfx.configuration.models import VenueColorPads as StoredColorPads
 from ledfx.configuration.models import VenuePad as StoredPad
 from ledfx.messages import BadValue, Message
 from ledfx.venues import pad_shows
+from ledfx.virtuals import PadNotShown
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
@@ -175,6 +178,22 @@ class VenueUpdateView(BaseModel):
         )
 
 
+class PadNotShownOn(BaseModel):
+    """A light that doesn't show the pad that is on."""
+
+    model_config = _CLOSED
+
+    virtual_id: str
+    reason: PadNotShown = Field(
+        description="switched_off: it has an effect that doesn't run. pixels_in_use: "
+        "another light runs on its pixels, or on a device that can't show both. "
+        "no_pixels: it has none, or their devices are gone. silence: the silence "
+        "scene keeps the lights dark until the sound is back. draft: it shows a "
+        "draft of an effect. dmx_color: a DMX mapping sets its colour. "
+        "dmx_paused: DMX pressed the pad, and is held off this light."
+    )
+
+
 class Venue(BaseModel):
     """A named group of virtuals, with a grid of pads that recolour them all."""
 
@@ -187,6 +206,11 @@ class Venue(BaseModel):
     active_pad: int | None = Field(
         description="The index of the pad that is on: the one pressed last, "
         "until the override is cleared. Null when none is."
+    )
+    pad_not_shown_on: list[PadNotShownOn] = Field(
+        description="The venue's virtuals that don't show the pad that is on. Empty "
+        "when no pad is. What holds for all lights, as when they are off or LedFx is "
+        "paused, isn't named here."
     )
     dmx_mapped: bool = Field(
         description="Whether a DMX input controls the venue or one of its virtuals"
@@ -202,6 +226,7 @@ class Venue(BaseModel):
         venue: StoredVenue,
         *,
         active_pad: int | None,
+        pad_not_shown_on: Mapping[VirtualIdStr, PadNotShown],
         dmx_mapped: bool,
     ) -> Self:
         return cls.model_construct(
@@ -210,6 +235,10 @@ class Venue(BaseModel):
             virtual_ids=list(venue.virtual_ids),
             color_pads=VenueColorPads.of(venue.color_pads),
             active_pad=active_pad,
+            pad_not_shown_on=[
+                PadNotShownOn.model_construct(virtual_id=virtual_id, reason=reason)
+                for virtual_id, reason in pad_not_shown_on.items()
+            ],
             dmx_mapped=dmx_mapped,
             dmx_paused=venue.paused,
         )
