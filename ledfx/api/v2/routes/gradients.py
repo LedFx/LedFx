@@ -69,7 +69,8 @@ async def update_gradient(
 async def delete_gradient(gradient_id: GradientIdParam, ledfx: LedFxDep) -> None:
     """Delete a saved gradient.
 
-    409 while a light, a scene or a preset uses it, and for a built-in one.
+    409 while a light, a scene, a preset or a saved effect uses it, and for a
+    built-in one. The answer says what uses it.
     """
     ensure_writable(ledfx)
     ledfx.palette.gradients.delete(gradient_id)

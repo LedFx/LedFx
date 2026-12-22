@@ -217,7 +217,8 @@ export interface paths {
         post?: never;
         /**
          * Delete a saved color.
-         * @description 409 while a light, a scene or a preset uses it, and for a built-in one.
+         * @description 409 while a light, a scene, a preset or a saved effect uses it, and for a
+         *     built-in one. The answer says what uses it.
          */
         delete: operations["delete_color"];
         options?: never;
@@ -1073,7 +1074,8 @@ export interface paths {
         post?: never;
         /**
          * Delete a saved gradient.
-         * @description 409 while a light, a scene or a preset uses it, and for a built-in one.
+         * @description 409 while a light, a scene, a preset or a saved effect uses it, and for a
+         *     built-in one. The answer says what uses it.
          */
         delete: operations["delete_gradient"];
         options?: never;

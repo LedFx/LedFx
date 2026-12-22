@@ -38196,7 +38196,7 @@
     },
     "/api/v2/colors/{color_id}": {
       "delete": {
-        "description": "409 while a light, a scene or a preset uses it, and for a built-in one.",
+        "description": "409 while a light, a scene, a preset or a saved effect uses it, and for a\nbuilt-in one. The answer says what uses it.",
         "operationId": "delete_color",
         "parameters": [
           {
@@ -42979,7 +42979,7 @@
     },
     "/api/v2/gradients/{gradient_id}": {
       "delete": {
-        "description": "409 while a light, a scene or a preset uses it, and for a built-in one.",
+        "description": "409 while a light, a scene, a preset or a saved effect uses it, and for a\nbuilt-in one. The answer says what uses it.",
         "operationId": "delete_gradient",
         "parameters": [
           {
