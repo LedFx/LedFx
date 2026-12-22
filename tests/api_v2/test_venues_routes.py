@@ -353,6 +353,7 @@ async def test_safe_mode_refuses_changes_but_not_the_override(
     enter_safe_mode(core)
     for method, path, body in (
         ("POST", A, {"name": "A"}),
+        ("POST", A, {"name": "Stage"}),  # a taken name
         ("PATCH", STAGE, {"name": ""}),
         ("PATCH", f"{A}/{NO_VENUE}", {"name": "A"}),
         ("DELETE", STAGE, None),

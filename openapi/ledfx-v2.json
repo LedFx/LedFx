@@ -33427,11 +33427,6 @@
             "title": "Center Offset",
             "type": "integer"
           },
-          "complex_segments": {
-            "description": "Use complex segment mapping mode for performance",
-            "title": "Complex Segments",
-            "type": "boolean"
-          },
           "frequency_max": {
             "description": "Highest frequency for this virtual's audio reactive effects",
             "maximum": 15000,
@@ -33545,11 +33540,6 @@
             "title": "Center Offset",
             "type": "integer"
           },
-          "complex_segments": {
-            "description": "Use complex segment mapping mode for performance",
-            "title": "Complex Segments",
-            "type": "boolean"
-          },
           "frequency_max": {
             "description": "Highest frequency for this virtual's audio reactive effects",
             "maximum": 15000,
@@ -33656,12 +33646,6 @@
             "description": "Number of pixels from the perceived center of the device",
             "title": "Center Offset",
             "type": "integer"
-          },
-          "complex_segments": {
-            "default": false,
-            "description": "Use complex segment mapping mode for performance",
-            "title": "Complex Segments",
-            "type": "boolean"
           },
           "frequency_max": {
             "default": 15000,
@@ -33770,7 +33754,6 @@
         "required": [
           "name",
           "mapping",
-          "complex_segments",
           "grouping",
           "icon_name",
           "max_brightness",
@@ -34232,7 +34215,6 @@
             "required": [
               "name",
               "mapping",
-              "complex_segments",
               "grouping",
               "icon_name",
               "max_brightness",

@@ -35,8 +35,12 @@ _LOGGER = logging.getLogger(__name__)
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
 # v1 chooses the audio input by its index, and v2 by its id, which stays the same
 # when the input is plugged in again. preview_max_fps is for v2's previews, and v1
-# is frozen, so it gets no new settings. Each shows only its own.
-V1_ONLY_SETTINGS = ("audio_device",)
+# is frozen, so it gets no new settings. In v2 LedFx chooses by itself how a
+# virtual's segments are sent (complex_segments). Each shows only its own.
+V1_ONLY_SETTINGS = (
+    "audio_device",
+    "complex_segments",
+)
 V2_ONLY_SETTINGS = (
     "audio_device_id",
     "preview_max_fps",
