@@ -21,7 +21,8 @@
 		],
 		[m.home_assistant_entities_scene_selector(), m.home_assistant_entities_scene_selector_use()],
 		[m.home_assistant_entities_audio_selector(), m.home_assistant_entities_audio_selector_use()],
-		[m.home_assistant_entities_play_pause(), m.home_assistant_entities_play_pause_use()]
+		[m.home_assistant_entities_lights_switch(), m.home_assistant_entities_lights_switch_use()],
+		[m.home_assistant_entities_sending(), m.home_assistant_entities_sending_use()]
 	]);
 </script>
 

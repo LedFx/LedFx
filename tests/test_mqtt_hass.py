@@ -8,7 +8,7 @@ import pytest
 
 from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.errors import SafeMode
-from ledfx.events import Event, GlobalPauseEvent
+from ledfx.events import Event, GlobalPauseEvent, Resource, ResourceChangedEvent
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.virtuals import VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
@@ -83,7 +83,7 @@ def _playing_integration() -> tuple[MQTT_HASS, MagicMock]:
 
 
 def _switch_play(paused: bool, payload: bytes) -> tuple[bool, MagicMock, MagicMock]:
-    """Send payload to the Play / Pause switch while the lights are paused or not.
+    """Send payload to the switch "Send to the lights" while the lights are paused or not.
     Whether they are paused then, the client, and the manager's set_paused."""
     integration, client = _playing_integration()
     virtuals = integration._ledfx.virtuals
@@ -125,7 +125,62 @@ def test_the_play_switch_ignores_what_it_does_not_know(
     assert paused_now is False
     set_paused.assert_not_called()
     (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
-    assert "Play / Pause" in warning.getMessage()
+    assert "Send to the lights" in warning.getMessage()
+
+
+@pytest.mark.parametrize("were_off", [True, False])
+@pytest.mark.parametrize("payload", [b"ON", b"OFF", b'"ON"', b'"OFF"'])
+def test_the_lights_switch_does_what_it_is_told(were_off: bool, payload: bytes) -> None:
+    integration, client = _playing_integration()
+    devices = integration._ledfx.devices
+    devices.lights_off = were_off
+
+    def set_lights_off(off: bool) -> None:
+        devices.lights_off = off
+
+    devices.set_lights_off.side_effect = set_lights_off
+    integration._handle_message(
+        client, mqtt_message("ha/switch/ledfxlights/set", payload)
+    )
+
+    off = b"OFF" in payload
+    assert devices.lights_off is off
+    client.publish.assert_called_once_with(
+        "ha/switch/ledfxlights/state", "OFF" if off else "ON", retain=True
+    )
+
+
+@pytest.mark.parametrize("payload", [b"", b"toggle", b"null", b"[1]"])
+def test_the_lights_switch_ignores_what_it_does_not_know(
+    payload: bytes, caplog: pytest.LogCaptureFixture
+) -> None:
+    integration, client = _playing_integration()
+    integration._handle_message(
+        client, mqtt_message("ha/switch/ledfxlights/set", payload)
+    )
+    integration._ledfx.devices.set_lights_off.assert_not_called()
+    (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert '"Lights"' in warning.getMessage()
+
+
+def test_home_assistant_hears_that_somebody_turned_the_lights_off() -> None:
+    integration, client = _playing_integration()
+    integration._ledfx.scenes.names.return_value = list[str]()  # published as JSON
+    integration._ledfx.scenes.last_activated.return_value = None
+    integration._handle_connect(client)
+    listener = next(
+        call.args[0]
+        for call in integration._ledfx.events.add_listener.call_args_list
+        if call.args[1] == Event.RESOURCE_CHANGED
+    )
+    client.reset_mock()
+
+    integration._ledfx.devices.lights_off = True
+    listener(ResourceChangedEvent(Resource.SYSTEM, None))
+
+    client.publish.assert_called_once_with(
+        "ha/switch/ledfxlights/state", "OFF", retain=True
+    )
 
 
 @pytest.mark.parametrize(

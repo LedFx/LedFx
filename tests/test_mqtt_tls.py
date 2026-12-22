@@ -517,9 +517,10 @@ async def test_home_assistant_cleans_up_over_tls(tmp_path: Path) -> None:
             "select/ledfxtransitiontype",
             "number/ledfxtransitiontime",
             "sensor/ledfxpixelsensor",
+            "switch/ledfxlights",
             "switch/ledfxplay",
         )
-    } | {f"{prefix}/switch/ledfxplay/state"}
+    } | {f"{prefix}/switch/ledfxlights/state", f"{prefix}/switch/ledfxplay/state"}
     await _until(lambda: cleared <= set(broker.published_topics))
     broker.stop()
 

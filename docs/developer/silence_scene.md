@@ -98,7 +98,7 @@ That virtual leaves the recovery journal, so it then stays as it was left. Clear
 again in the silence, its light goes dark again. A temporary effect changes nothing
 that comes back.
 
-LedFx's pause does the same while "Deactivate to black" is on. A scene's black light
+LedFx's pause (`sending_paused` in v2) does the same while "Deactivate to black" is on. A scene's black light
 (`forceblack`) runs a black effect, which sends frames anyway. A light whose effect is
 cleared (`stop`) or that is switched off is given up, for something else to light it.
 
@@ -135,6 +135,27 @@ lights stay taken until the next silence. `lights_let_go` in v2's `GET /system`
 says whether they are let go now.
 
 After a restart in the silence, the lights come on until the timeout is over.
+
+## Lights Off
+
+`lights_off` in v2's `GET` and `PATCH /system`, and Home Assistant's switch "Lights",
+turn the lights off: `DeviceManager.set_lights_off`. It is no part of the silence, and
+wins over it:
+
+- Every light that LedFx lights is sent black in place of its frames
+  (`Device.show_black`), and black again every quarter of a second in case nothing is
+  drawn. So is one that it comes to light meanwhile. A light that LedFx doesn't use
+  stays as it is: it may be somebody's lamp.
+- Effects, playlists, triggers and the previews go on. Nothing that starts turns the
+  lights on; only a test pattern shows.
+- Lights that the silence let go of go black too, and are let go again afterwards if
+  the silence lasts. After a silence that turned them dark, they stay dark until the
+  sound is back.
+- While the sending is paused too, the lights show the last picture from before the
+  pause once they are on.
+- It is not saved: after a restart the lights are on.
+
+v1 neither shows nor changes it.
 
 ## Recovery Journal
 

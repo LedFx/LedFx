@@ -658,6 +658,7 @@ LONG = "x" * 100_000
 @pytest.mark.parametrize(
     ("target", "payload"),
     [
+        ("ledfxlights", LONG),
         ("ledfxplay", LONG),
         ("ledfxtransitiontype", LONG),
         ("ledfxtransitiontime", LONG),
@@ -670,6 +671,7 @@ LONG = "x" * 100_000
     ],
     # Not the payload: Windows refuses so long a name of a test.
     ids=[
+        "lights",
         "play",
         "transition type",
         "transition time",

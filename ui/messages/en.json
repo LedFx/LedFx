@@ -472,13 +472,15 @@
 			}
 		}
 	],
+	"home_assistant_entities_lights_switch": "Lights",
+	"home_assistant_entities_lights_switch_use": "Turns off the lights that LedFx lights, and on again with what runs then.",
 	"home_assistant_entities_lights_use": "Turn them on and off, and give them a colour or an effect. New ones appear by themselves.",
 	"home_assistant_entities_not_connected": "Once connected, it gets a device called LedFx, with:",
 	"home_assistant_entities_open": "Open it in Home Assistant",
-	"home_assistant_entities_play_pause": "Play / Pause",
-	"home_assistant_entities_play_pause_use": "Stops all lights where they are, and lets them go on.",
 	"home_assistant_entities_scene_selector": "Scene Selector",
 	"home_assistant_entities_scene_selector_use": "Starts one of your scenes.",
+	"home_assistant_entities_sending": "Send to the lights",
+	"home_assistant_entities_sending_use": "Off, LedFx sends nothing. A WLED then shows its own effect, others keep their last picture.",
 	"imported_notes_kept": "Who may reach LedFx is as it was. The file has something else for: {settings}.",
 	"imported_notes_line": "{#link}{name}{/link}: {settings}",
 	"imported_notes_secrets": "The file has no passwords or keys. Enter these again:",
