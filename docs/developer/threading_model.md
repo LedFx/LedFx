@@ -345,9 +345,10 @@ virtual.
   a networked device's address refresh, through `apply_if_current`.
 - `ImageAsset` (`ledfx/effects/utils/image_asset.py`): the image
   effects ask for their image when they first render, the executor reads
-  it (and makes Keybeat2d's frames), and the loop hands it to the effect
-  under `Effect.lock` while the request is current; a superseded load is
-  closed. The effect draws nothing until its first image arrives.
+  it and makes its frames, resized to the matrix, and the loop hands it to
+  the effect under `Effect.lock` while the request is current; a superseded
+  load is closed. The effect draws nothing until its first image arrives,
+  and its last frames until new ones are made (for new rows, say).
 - The asset, thumbnail and image cache routes (`ledfx/api/assets*.py`,
   `ledfx/api/cache_images*.py`): each hands its file and picture work to
   `asyncio.to_thread`, or, to make a thumbnail or a list, to the two

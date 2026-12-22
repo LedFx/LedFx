@@ -1,5 +1,5 @@
-import logging
 import os
+from dataclasses import dataclass
 from typing import Annotated, ClassVar
 
 from PIL import Image
@@ -13,7 +13,25 @@ from ledfx.effects.twod import Twod
 from ledfx.effects.utils.image_asset import ImageAsset, LoadedImage
 from ledfx.utils import get_icon_path
 
-_LOGGER = logging.getLogger(__name__)
+
+@dataclass(frozen=True)
+class ShrunkToFit:
+    """Image's FrameRecipe: the picture in RGBA, shrunk to fit a box when it
+    is larger. It runs in the executor, as part of the load."""
+
+    width: int
+    height: int
+
+    def __call__(self, loaded: LoadedImage) -> list[Image.Image]:
+        picture = loaded.image.copy()
+        if picture.mode != "RGBA":
+            # Without an alpha channel: a white image that has one, with the
+            # picture pasted onto it
+            image_with_alpha = Image.new("RGBA", picture.size, (255, 255, 255, 255))
+            image_with_alpha.paste(picture, (0, 0))
+            picture = image_with_alpha
+        picture.thumbnail((self.width, self.height))
+        return [picture]
 
 
 class Imagespin(Twod):
@@ -81,10 +99,11 @@ class Imagespin(Twod):
 
     def image_loaded(self, loaded: LoadedImage) -> None:
         """Loop, holding self.lock: draw the new image from the next frame."""
-        if self.loaded is not None:
-            self.loaded.close()
+        previous = self.loaded
         self.loaded = loaded
-        self.init = True
+        self.bass_image = loaded.frames[0]
+        if previous is not None:
+            previous.close()
 
     def audio_data_updated(self, data):
         # Get filtered bar power
@@ -93,43 +112,16 @@ class Imagespin(Twod):
     def do_once(self):
         super().do_once()
         if self.config.pattern:
-            self.image.request(
-                os.path.join(LEDFX_ASSETS_PATH, "test_images", "TVTestPattern.png")
+            location = os.path.join(
+                LEDFX_ASSETS_PATH, "test_images", "TVTestPattern.png"
             )
         else:
             # Blank or empty: the LedFx tray icon.
-            self.image.request(self.config.image_source)
-        if self.loaded is None:  # until the image arrives, draw nothing
-            self.bass_image = None
-            return
-        # A copy: the loaded image stays as it is for the next do_once.
-        self.bass_image = self.loaded.image.copy()
-        if not self.loaded.is_fallback:
-            _LOGGER.info("pre scaled %s", self.bass_image.size)
-
-            if self.bass_image.mode != "RGBA":
-                # If it doesn't have an alpha channel, create a new image with an alpha channel
-                image_with_alpha = Image.new(
-                    "RGBA", self.bass_image.size, (255, 255, 255, 255)
-                )  # Create a white image with an alpha channel
-                image_with_alpha.paste(
-                    self.bass_image, (0, 0)
-                )  # Paste the original image onto the new one
-                self.bass_image = image_with_alpha
-
+            location = self.config.image_source
         # preserve image resolution for manipulation, but don't expand it
-        self.bass_image.thumbnail(
-            (
-                min(self.r_width * 4, self.bass_image.width),
-                min(self.r_height * 4, self.bass_image.height),
-            )
-        )
-
-        self.init = False
+        self.image.request(location, ShrunkToFit(self.r_width * 4, self.r_height * 4))
 
     def draw(self):
-        if self.init:
-            self.do_once()
         if self.bass_image is None:
             return  # the image has not arrived yet: a blank frame
 

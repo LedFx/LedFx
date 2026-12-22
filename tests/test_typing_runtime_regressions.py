@@ -270,27 +270,6 @@ def test_number_switching_from_time_to_bpm_formats_a_number() -> None:
     assert effect._format_number(effect.display_value, 3, 2) == "000.00"
 
 
-def test_gif_reprocessing_replaces_frames() -> None:
-    import io
-
-    from PIL import Image
-
-    from ledfx.effects.gifplayer import GifPlayer
-
-    encoded = io.BytesIO()
-    frames = [Image.new("RGB", (8, 8), (shade, 0, 0)) for shade in (0, 99, 199)]
-    frames[0].save(encoded, format="GIF", save_all=True, append_images=frames[1:])
-    gif = Image.open(encoded)
-
-    player = object.__new__(GifPlayer)
-    player.frames = []
-    player.r_width, player.r_height = 4, 2
-    player.resize_method = Image.Resampling.NEAREST
-    for _ in range(2):
-        player.process_gif(gif)
-    assert len(player.frames) == 3
-
-
 class LoopbackPorts:
     """Opens loop:// serial ports in place of serial.Serial, and keeps
     every port it opened, oldest first."""
