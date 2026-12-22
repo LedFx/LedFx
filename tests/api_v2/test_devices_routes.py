@@ -23,6 +23,7 @@ from tests.api_v2.virtuals_client import (
     core_of,
     expect_problem,
 )
+from tests.test_nanoleaf_answers import BROKEN_HTTP, CUT_OFF, panel_that_answers
 from tests.test_utilities.devices_core import (
     NO_PERMISSION_ADDRESS,
     STRIP_ADDRESS,
@@ -639,6 +640,18 @@ async def test_a_nanoleaf_is_paired_when_it_is_added(v2_client: Client) -> None:
         assert device["pixel_count"] == panel.led_count
         resp = await v2_client.delete(f"{D}/{device['id']}")
         assert resp.status == 204
+
+
+@pytest.mark.parametrize("answer", [BROKEN_HTTP, CUT_OFF], ids=["not HTTP", "cut off"])
+async def test_a_broken_answer_of_a_nanoleaf_is_a_503(
+    v2_client: Client, answer: bytes
+) -> None:
+    async with panel_that_answers(answer) as port:
+        config = {"name": "Wall", "ip_address": "127.0.0.1", "port": port}
+        resp = await v2_client.post(D, json={"type": "nanoleaf", "config": config})
+    problem = await expect_problem(resp, 503, "unavailable")
+    assert "The device did not answer as expected" in problem["detail"]
+    assert "s3cret" not in problem["detail"]
 
 
 async def test_a_nanoleaf_that_refuses_its_token(v2_client: Client) -> None:

@@ -11,6 +11,7 @@ import pytest
 from ledfx.api import get_nanoleaf_token
 from ledfx.api.get_nanoleaf_token import GetNanoleadTokenEndpoint
 from ledfx.utilities import security_utils
+from tests.test_nanoleaf_answers import BROKEN_HTTP, CUT_OFF, panel_that_answers
 from tests.test_utilities.slow_server import HEADERS, slow_server
 
 
@@ -95,6 +96,22 @@ async def test_an_answer_without_end_is_given_up(monkeypatch: pytest.MonkeyPatch
     assert isinstance(resp.body, bytes)
     reason = json.loads(resp.body)["payload"]["reason"]
     assert "The answer is larger than 65536 bytes" in reason
+
+
+@pytest.mark.parametrize("answer", [BROKEN_HTTP, CUT_OFF], ids=["not HTTP", "cut off"])
+async def test_a_broken_answer_says_to_check_the_address(
+    monkeypatch: pytest.MonkeyPatch, answer: bytes
+):
+    monkeypatch.setattr(security_utils, "ALWAYS_BLOCKED_IP_NETWORKS", [])
+    monkeypatch.setattr(security_utils, "BLOCKED_HOSTNAMES", set())
+    endpoint = GetNanoleadTokenEndpoint(SimpleNamespace(thread_executor=None))
+    async with panel_that_answers(answer) as port:
+        resp = await endpoint.post(_Request({"ip_address": "127.0.0.1", "port": port}))
+    assert isinstance(resp.body, bytes)
+    assert json.loads(resp.body)["payload"]["reason"] == (
+        f"Error getting Nanoleaf token from 127.0.0.1:{port}: something answered, "
+        "but not like a Nanoleaf. Check its IP address and port"
+    )
 
 
 @pytest.mark.parametrize(

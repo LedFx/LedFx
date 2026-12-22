@@ -16,6 +16,7 @@ from tests.test_utilities.device_output import reason_offline, settle
 
 TOKEN = "s3cret-value"
 BROKEN_HTTP = b"this is not HTTP\r\n\r\n"
+CUT_OFF = b'HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{"auth_token": "s3cret-value'
 
 
 @asynccontextmanager
@@ -72,9 +73,13 @@ async def error_of_setup(answer: bytes, auth_token: str = TOKEN) -> ValueError:
     return raised.value
 
 
-async def test_a_broken_answer_at_setup_does_not_show_the_token() -> None:
-    error = await error_of_setup(BROKEN_HTTP)
-    assert "could not fetch Nanoleaf info" in str(error)
+@pytest.mark.parametrize(("auth_token", "what"), [(TOKEN, "info"), ("", "auth token")])
+@pytest.mark.parametrize("answer", [BROKEN_HTTP, CUT_OFF], ids=["not HTTP", "cut off"])
+async def test_a_broken_answer_at_setup_does_not_show_the_token(
+    auth_token: str, what: str, answer: bytes
+) -> None:
+    error = await error_of_setup(answer, auth_token)
+    assert f"could not fetch Nanoleaf {what}" in str(error)
     assert TOKEN not in "".join(traceback.format_exception(error))
 
 

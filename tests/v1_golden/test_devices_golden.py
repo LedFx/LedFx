@@ -21,6 +21,7 @@ from ledfx.api.devices import DevicesEndpoint
 from ledfx.api.ping import InfoEndpoint as PingEndpoint
 from ledfx.api.virtual import VirtualEndpoint
 from ledfx.devices import Device
+from tests.test_nanoleaf_answers import BROKEN_HTTP, CUT_OFF, panel_that_answers
 from tests.test_utilities.devices_core import (
     NO_PERMISSION_ADDRESS,
     STRIP_ADDRESS,
@@ -316,6 +317,24 @@ async def test_an_odd_reply_of_a_nanoleaf_is_told_as_a_bad_value(
         "payload": {"type": "error", "reason": reason},
         "errors": [error],
     }
+
+
+@pytest.mark.parametrize("answer", [BROKEN_HTTP, CUT_OFF], ids=["not HTTP", "cut off"])
+async def test_a_broken_answer_of_a_nanoleaf_that_is_paired(
+    ledfx: MagicMock, answer: bytes
+) -> None:
+    async with panel_that_answers(answer) as port:
+        config = {"name": "Wall", "ip_address": "127.0.0.1", "port": port}
+        [record] = await replay(
+            build_app(ledfx, ENDPOINTS),
+            [("POST", D, {"type": "nanoleaf", "config": config})],
+        )
+    assert isinstance(record, dict)
+    body = json.loads(str(record["body"]))
+    assert body["status"] == "failed"
+    reason = body["payload"]["reason"]
+    assert "Error creating device: Wall could not fetch Nanoleaf auth token" in reason
+    assert "s3cret" not in reason
 
 
 async def test_a_nanoleaf_that_has_no_leds_is_told_as_a_bad_value(
