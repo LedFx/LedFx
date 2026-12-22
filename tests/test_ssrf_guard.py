@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from http.client import IncompleteRead
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
@@ -88,11 +88,13 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
 
-class _IPv6Server(HTTPServer):
+class _IPv6Server(ThreadingHTTPServer):
     address_family = socket.AF_INET6
 
 
-def _serve(server: HTTPServer) -> Iterator[int]:
+# Threading: a client that connects and stays silent, such as another test
+# process that used this port before, can't keep the server from stopping.
+def _serve(server: ThreadingHTTPServer) -> Iterator[int]:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield server.server_address[1]
@@ -102,7 +104,7 @@ def _serve(server: HTTPServer) -> Iterator[int]:
 
 @pytest.fixture
 def public_port() -> Iterator[int]:
-    yield from _serve(HTTPServer(("127.0.0.1", 0), _Handler))
+    yield from _serve(ThreadingHTTPServer(("127.0.0.1", 0), _Handler))
 
 
 @pytest.fixture
