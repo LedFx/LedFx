@@ -114,7 +114,10 @@ def pictures(
     monkeypatch.setattr(np.random, "RandomState", SameEachTime)
     clock = Clock(monkeypatch)
     start = clock.now
-    monkeypatch.setattr(ledfx.audio_service, "tempo_bpm", lambda: 120.0)
+    # Rises by 20 a second, for Number.
+    monkeypatch.setattr(
+        ledfx.audio_service, "tempo_bpm", lambda: 100 + 20 * (clock.now - start)
+    )
     player = Player()
     monkeypatch.setattr(player.source, "volume", player.volume)
     monkeypatch.setattr(player.source, "_audio_stream_active", True, raising=False)
@@ -155,7 +158,7 @@ def test_an_effect_looks_the_same(
     apart = float(np.abs(slow - fast).mean())
     # How far the picture moves on from one frame of the slow light to the next.
     moves = float(np.abs(fast[1:] - fast[:-1]).mean())
-    assert fast.max() > 0
+    assert moves > 0
     assert apart <= 0.7 * moves
 
 

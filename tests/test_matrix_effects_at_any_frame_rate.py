@@ -175,6 +175,25 @@ def test_a_late_first_frame_of_soap_smears_once(
     assert smear.call_count == 2  # along the rows, then the columns
 
 
+def test_soap_measures_how_long_a_smear_takes(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    effect = _effect(ledfx, "soap2d")
+    assert isinstance(effect, Soap2D)
+    # Each reading of the clock is 0.3 seconds after the one before.
+    monkeypatch.setattr(timeit, "default_timer", MagicMock(side_effect=[1.0, 1.3]))
+    monkeypatch.setattr(effect, "whole_steps", lambda: 3)
+    effect._smear_seconds = 0.0
+    effect.render()
+    assert effect._smear_seconds == pytest.approx(0.1)
+
+    # A frame without a smear measures nothing.
+    monkeypatch.setattr(timeit, "default_timer", lambda: 2.0)
+    monkeypatch.setattr(effect, "whole_steps", lambda: 0)
+    effect.render()
+    assert effect._smear_seconds == pytest.approx(0.1)
+
+
 def test_the_noise_of_soap_follows_as_fast(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -206,6 +225,16 @@ def test_the_game_of_life_lives_as_fast(ledfx: MagicMock, impulse: float) -> Non
 
     steps = [steps_in_ten_seconds(SLOW), steps_in_ten_seconds(FAST)]
     assert steps == pytest.approx([200 * impulse] * 2, abs=1)
+
+
+def test_the_game_of_life_stands_still_without_bass(ledfx: MagicMock) -> None:
+    effect = _effect(ledfx, "game_of_life")
+    assert isinstance(effect, GameOfLifeVisualiser)
+    effect.game = MagicMock()
+    effect.impulse = 0.0
+    effect.last_game_step = 0.0
+    effect.step_board_if_time_elapsed(60.0)
+    effect.game.step_board.assert_not_called()
 
 
 def test_the_game_of_life_makes_up_for_no_silence(ledfx: MagicMock) -> None:
