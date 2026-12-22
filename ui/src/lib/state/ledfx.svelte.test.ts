@@ -23,6 +23,7 @@ vi.mock('$lib/api/client', () => {
 	const schemas = vi.fn(async () => ({
 		effectTypes: [{ id: 'rainbow' }],
 		deviceTypes: [],
+		hubTypes: [],
 		integrationTypes: [],
 		soundServerTypes: [],
 		settings: {},
@@ -31,7 +32,7 @@ vi.mock('$lib/api/client', () => {
 	const reads = { schemas, updateReport: vi.fn(async () => null), presets: vi.fn(async () => []) };
 	const names = ['virtuals', 'devices', 'system', 'scenes', 'playlists', 'player', 'venues'];
 	names.push('integrations', 'palette', 'audio', 'soundServers', 'nowPlaying', 'config');
-	names.push('savedEffects', 'effectType', 'onNetwork');
+	names.push('savedEffects', 'effectType', 'onNetwork', 'hubs');
 	return {
 		api: { ...Object.fromEntries(names.map((name) => [name, vi.fn(async () => [])])), ...reads }
 	};

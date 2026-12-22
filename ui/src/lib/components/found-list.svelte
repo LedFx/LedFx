@@ -4,36 +4,43 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import { searchEach } from '$lib/api/v2/jobs';
+	import type { HubTypeId } from '$lib/api/v2/schemas';
 	import type { Offer } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import { focusTitle } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
-	import { href } from '$lib/router.svelte';
+	import { goTo } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName, inWords } from '$lib/text';
 	import FindPanel from './find-panel.svelte';
 	import FoundDeviceRow from './found-device.svelte';
 	import FoundRow from './found-row.svelte';
+	import PairDialog from './pair-dialog.svelte';
 
 	interface Props {
 		/** Not there while LedFx has nothing to offer. */
 		onlyOffers?: boolean;
+		/** Only what is of this type. */
+		type?: string;
 		class?: string;
 	}
-	let { onlyOffers = false, class: className }: Props = $props();
+	let { onlyOffers = false, type, class: className }: Props = $props();
 	const ledfx = useLedFx();
 	const { state: looking, reason, isSearching } = $derived(ledfx.onNetwork);
 
 	/** Those that are being added, or were: they stay, with a link to what became of them. */
 	const kept = new SvelteMap<string, Offer>();
+	const isOffered = (offer: Offer) => !type || offer.type === type;
 	const offers = $derived.by(() => {
 		// One that was added can be offered again, for another reason: it has a new address.
 		const now = ledfx.offers.filter(({ key, nextStep }) => nextStep !== 'add' || !kept.has(key));
 		const rest = [...kept.values()].filter(({ key }) => !now.some((offer) => offer.key === key));
-		return [...now, ...rest].toSorted(byName);
+		return [...now, ...rest].filter(isOffered).toSorted(byName);
 	});
-	const ignored = $derived(ledfx.onNetwork.offers.filter(({ isIgnored }) => isIgnored));
+	const ignored = $derived(
+		ledfx.onNetwork.offers.filter((offer) => offer.isIgnored && isOffered(offer))
+	);
 	let showsIgnored = $state(false);
 
 	const names = (which: (type: (typeof ledfx.deviceTypes)[number]) => boolean) =>
@@ -54,10 +61,7 @@
 		)
 	);
 
-	/** Those whose search needs nothing typed. */
-	const searchable = $derived(
-		ledfx.deviceTypes.filter((type) => type.discoverable && !type.search)
-	);
+	const searchable = $derived(ledfx.deviceTypes.filter(({ discoverable }) => discoverable));
 	let failures = $state.raw<string[]>([]);
 	let searched = $state(false);
 	/** LedFx, or somebody here, has looked. */
@@ -71,7 +75,7 @@
 		searched = true;
 		await searchEach(
 			searchable,
-			({ id }) => ledfx.api.findDevices(id, () => {}, page.signal),
+			({ id }) => ledfx.api.searchDevices(id, page.signal),
 			({ name }, reason) => (failures = [...failures, m.shared_reason({ name, reason })])
 		);
 		await ledfx.refresh('onNetwork');
@@ -103,6 +107,13 @@
 		addingAll = false;
 	}
 
+	/** The address of the bridge that is being paired with. */
+	let pairing = $state<string>();
+	/** Its page lists what is behind it. */
+	async function choose({ type, config }: Offer) {
+		goTo({ name: 'hub', id: await ledfx.api.addHub(type as HubTypeId, config) });
+	}
+
 	async function move({ key, id, address, name }: Offer) {
 		await ledfx.api.updateDevice(id!, { ip_address: address });
 		kept.delete(key);
@@ -116,6 +127,7 @@
 			address ?? m.find_devices_plugged_in(),
 			...(count === null ? [] : [m.found_list_devices({ count })])
 		].join(' · ');
+	const kindOf = ({ type }: Offer) => (ledfx.hubType(type) ?? ledfx.deviceType(type))?.name;
 	const nameOf = ({ id, name }: Offer) => (id && ledfx.device(id)?.name) || name;
 </script>
 
@@ -139,6 +151,7 @@
 					<FoundDeviceRow
 						bind:this={rows[offer.key]}
 						device={offer}
+						facts={place(offer)}
 						showsKind
 						ignore={() => ignore(offer)}
 						keep={(is) => (is ? kept.set(offer.key, offer) : kept.delete(offer.key))}
@@ -146,8 +159,8 @@
 				{:else if offer.nextStep === 'change_address'}
 					<FoundRow
 						name={nameOf(offer)}
-						kind={ledfx.deviceType(offer.type)?.name}
-						address={m.found_list_moved({ address: offer.address! })}
+						kind={kindOf(offer)}
+						facts={m.found_list_moved({ address: offer.address! })}
 						action={m.found_list_use_address()}
 						add={() => move(offer)}
 						ignore={() => ignore(offer)}
@@ -155,10 +168,12 @@
 				{:else}
 					<FoundRow
 						name={offer.name}
-						kind={ledfx.deviceType(offer.type)?.name}
-						address={place(offer)}
+						kind={kindOf(offer)}
+						facts={place(offer)}
 						action={offer.nextStep === 'pair' ? m.found_list_set_up() : m.found_list_choose()}
-						add={href({ name: 'add-device', type: offer.type })}
+						add={offer.nextStep === 'pair'
+							? async () => void (pairing = offer.address ?? undefined)
+							: () => choose(offer)}
 						ignore={() => ignore(offer)}
 					/>
 				{/if}
@@ -186,8 +201,8 @@
 								{#each ignored as offer (offer.key)}
 									<FoundRow
 										name={offer.name}
-										kind={ledfx.deviceType(offer.type)?.name}
-										address={offer.address ? place(offer) : m.found_list_not_heard()}
+										kind={kindOf(offer)}
+										facts={offer.address ? place(offer) : m.found_list_not_heard()}
 										action={m.found_list_offer_again()}
 										add={() => ledfx.api.ignoreOffer(offer.key, false)}
 									/>
@@ -200,3 +215,4 @@
 		</FindPanel>
 	</div>
 {/if}
+<PairDialog bind:target={pairing} />

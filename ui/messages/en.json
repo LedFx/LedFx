@@ -50,11 +50,11 @@
 	"action_save": "Save",
 	"action_saving": "Saving…",
 	"action_search": "Search",
+	"action_try_again": "Try again",
 	"action_undo": "Undo",
 	"add_device_add": "Add device",
 	"add_device_no_type": "No type is called “{search}”.",
 	"add_device_opens_light": "LedFx makes a light for it, which opens next.",
-	"add_device_or_type": "Or type its settings",
 	"add_device_search": [
 		{
 			"declarations": ["input count", "local many = count: plural"],
@@ -66,6 +66,9 @@
 		}
 	],
 	"add_device_search_label": "Search device types",
+	"add_hub_add": "Add",
+	"add_hub_known": "LedFx has these already",
+	"add_hub_opens_page": "Its page then lists the devices behind it, for you to choose.",
 	"add_integration_page_connect": "Connect {name}",
 	"add_integration_page_have": "You have {count}",
 	"add_integration_page_summary": "What should LedFx work with?",
@@ -135,6 +138,30 @@
 	"audio_silence": "When the sound stops",
 	"audio_summary": "The sound that effects react to.",
 	"audio_system_browser": "Browser",
+	"behind_hub_about": "Choose what LedFx makes a light for.",
+	"behind_hub_leds": [
+		{
+			"declarations": ["input count", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{count} LED",
+				"many=other": "{count} LEDs"
+			}
+		}
+	],
+	"behind_hub_lights": [
+		{
+			"declarations": ["input count", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{count} light",
+				"many=other": "{count} lights"
+			}
+		}
+	],
+	"behind_hub_look_again": "Look again",
+	"behind_hub_taken": "Another app uses it now",
+	"behind_hub_title": "What is behind it",
 	"broker_search_about": "Looks on your network for an MQTT broker or Home Assistant. Choosing one fills in its address and port below.",
 	"broker_search_broker": "MQTT broker at {address}, port {port}",
 	"broker_search_filled": "Address and port are filled in below. Nothing is saved yet.",
@@ -209,6 +236,7 @@
 	"device_status_offline": "Offline",
 	"device_status_online": "Online",
 	"device_tries_again": "LedFx tries again while one of its lights is on.",
+	"devices_page_choose": "Choose devices",
 	"devices_page_empty": "No devices yet",
 	"devices_page_empty_about": "Add the first one, and LedFx makes a light for it.",
 	"devices_page_summary": "The hardware LedFx sends to. You control it through its lights.",
@@ -352,11 +380,7 @@
 	"field_row_reset": "Reset {label}",
 	"field_row_restart": "(after a restart)",
 	"filter_chips_all": "All",
-	"find_devices_about": "Set what to search with, to see what {name} finds. You choose which to add.",
-	"find_devices_nothing": "Nothing was found. Is {name} running, and is what you typed right?",
-	"find_devices_own": "Looking for what {name} sees? {#link}Find them with {name}{/link}.",
 	"find_devices_plugged_in": "Plugged into LedFx’s computer",
-	"find_devices_title": "Find what {name} sees",
 	"find_panel_found": "Found",
 	"find_panel_search_again": "Search again",
 	"find_panel_search_now": "Search now",
@@ -482,6 +506,11 @@
 	"home_assistant_entities_scene_selector_use": "Starts one of your scenes.",
 	"home_assistant_entities_sending": "Send to the lights",
 	"home_assistant_entities_sending_use": "Off, LedFx sends nothing. A WLED then shows its own effect, others keep their last picture.",
+	"hub_pair_again": "Pair again",
+	"hub_remove_about": "LedFx forgets it and its settings. This can’t be undone.",
+	"hub_status_connecting": "Connecting…",
+	"hub_status_needs_pairing": "Needs pairing",
+	"hub_tries_again": "LedFx tries again every minute.",
 	"imported_notes_kept": "Who may reach LedFx is as it was. The file has something else for: {settings}.",
 	"imported_notes_line": "{#link}{name}{/link}: {settings}",
 	"imported_notes_secrets": "The file has no passwords or keys. Enter these again:",
@@ -862,6 +891,9 @@
 	"page_scenes": "Scenes",
 	"page_settings": "Settings",
 	"page_venues": "Colour pads",
+	"pair_about": "LedFx has to be let in once. After that it finds the bridge by itself.",
+	"pair_asking": "Asking the bridge…",
+	"pair_title": "Connect to the bridge",
 	"picture_colours_choose": "Take the colours of a picture…",
 	"picture_colours_styles": "How strong the colours are",
 	"picture_control_from_web": "From the web. Choose another…",
@@ -1233,7 +1265,7 @@
 		}
 	],
 	"track_nothing": "Nothing that LedFx knows the name of. A Sendspin server says what it plays. LedFx can also ask the players on its own computer, once you allow it.",
-	"trouble_text_since": "{reason}, since {#time}{when}{/time}.",
+	"trouble_text_since": "{reason}. Since {#time}{when}{/time}.",
 	"update_check_button": "Check for updates",
 	"update_check_failed": "LedFx couldn’t reach GitHub to find out.",
 	"update_check_latest": "LedFx {version} is out",

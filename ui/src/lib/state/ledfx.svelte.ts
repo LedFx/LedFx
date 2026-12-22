@@ -12,6 +12,9 @@ import {
 	type FrameRate,
 	type LogLine,
 	type Integration,
+	type Hub,
+	type HubId,
+	type HubType,
 	type IntegrationId,
 	type IntegrationType,
 	type SoundServerKind,
@@ -66,6 +69,8 @@ export class LedFx {
 	/** What LedFx is, and how it runs. */
 	system = $state.raw<System>();
 	devices = $state.raw<Device[]>([]);
+	/** The bridges and servers that devices are behind. */
+	hubs = $state.raw<Hub[]>([]);
 	/** What LedFx found by itself. */
 	onNetwork = $state.raw<OnNetwork>({
 		state: 'starting',
@@ -75,6 +80,7 @@ export class LedFx {
 	});
 	effectTypes = $state.raw<EffectType[]>([]);
 	deviceTypes = $state.raw<DeviceType[]>([]);
+	hubTypes = $state.raw<HubType[]>([]);
 	integrationTypes = $state.raw<IntegrationType[]>([]);
 	soundServerTypes = $state.raw<SoundServerKind[]>([]);
 	/** The effect that shows a track, by what LedFx does with it. */
@@ -150,6 +156,9 @@ export class LedFx {
 				api.system()
 			]);
 		}),
+		hubs: this.#reader('hubs', async () => {
+			this.hubs = await api.hubs();
+		}),
 		onNetwork: this.#reader('onNetwork', async () => {
 			this.onNetwork = await api.onNetwork();
 		}),
@@ -207,6 +216,7 @@ export class LedFx {
 		({
 			effectTypes: this.effectTypes,
 			deviceTypes: this.deviceTypes,
+			hubTypes: this.hubTypes,
 			integrationTypes: this.integrationTypes,
 			soundServerTypes: this.soundServerTypes,
 			settings: this.settings,
@@ -326,6 +336,14 @@ export class LedFx {
 
 	soundServerType(id: string | undefined): SoundServerKind | undefined {
 		return this.soundServerTypes.find((type) => type.id === id);
+	}
+
+	hub(id: HubId): Hub | undefined {
+		return this.hubs.find((hub) => hub.id === id);
+	}
+
+	hubType(id: string): HubType | undefined {
+		return this.hubTypes.find((type) => type.id === id);
 	}
 
 	deviceType(id: string): DeviceType | undefined {

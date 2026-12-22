@@ -37,7 +37,7 @@ export const SECTIONS: {
 		name: m.page_devices,
 		route: { name: 'devices' },
 		icon: CpuIcon,
-		covers: ['devices', 'device', 'add-device']
+		covers: ['devices', 'device', 'add-device', 'hub']
 	},
 	{ name: m.page_explore, route: { name: 'explore' }, icon: CompassIcon, covers: ['explore'] },
 	{

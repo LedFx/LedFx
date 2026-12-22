@@ -26,7 +26,7 @@ const NOW_PLAYING: Record<Removal['nowPlaying'][number], () => string> = {
 	album_art: m.removal_now_playing_artwork
 };
 
-/** For a device or a light. isOwn: whether a light is the device's own, which has no other use. */
+/** For a device, a hub or a light. isOwn: whether a light is the device's own, which has no other use. */
 export function removalSentences(
 	removal: Removal,
 	nameOf: NameOf,

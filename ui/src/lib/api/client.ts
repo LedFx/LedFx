@@ -101,14 +101,15 @@ import {
 import {
 	addDevice,
 	endPattern,
-	findDevices,
 	getDevices,
 	removeDevice,
+	searchDevices,
 	showPattern,
 	updateDevice
 } from './v2/devices';
 import { getOnNetwork, ignoreOffer } from './v2/found';
-import { getDeviceRemoval, getLightRemoval, getSceneRemoval } from './v2/removal';
+import { addHub, getBehind, getHubs, pairHub, removeHub, updateHub } from './v2/hubs';
+import { getDeviceRemoval, getHubRemoval, getLightRemoval, getSceneRemoval } from './v2/removal';
 import {
 	dismissUpdateReport,
 	getCrashReportExample,
@@ -187,10 +188,17 @@ export const api = {
 	addDevice,
 	updateDevice,
 	deviceRemoval: getDeviceRemoval,
+	hubRemoval: getHubRemoval,
 	removeDevice,
 	showPattern,
 	endPattern,
-	findDevices,
+	searchDevices,
+	hubs: getHubs,
+	addHub,
+	updateHub,
+	removeHub,
+	behind: getBehind,
+	pairHub,
 	onNetwork: getOnNetwork,
 	ignoreOffer,
 	presets: getPresets,

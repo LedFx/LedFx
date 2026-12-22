@@ -21,7 +21,7 @@ const TELL_MS = 200;
 const tellers = new WeakMap<Page, Promise<(resource: string, id: string | null) => void>>();
 
 /** Says for LedFx, over its websocket, that something has changed. Gives the call that does. */
-function noticesOf(page: Page) {
+export function noticesOf(page: Page) {
 	if (!tellers.has(page)) tellers.set(page, routeNotices(page));
 	return tellers.get(page)!;
 }

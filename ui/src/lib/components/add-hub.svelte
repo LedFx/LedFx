@@ -1,0 +1,55 @@
+<!-- Adds a bridge or a server, whose devices can be chosen after that. -->
+<script lang="ts">
+	import type { HubType, Settings } from '$lib/api/types';
+	import { m } from '$lib/paraglide/messages.js';
+	import { goTo, href } from '$lib/router.svelte';
+	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import FoundList from './found-list.svelte';
+	import PairDialog from './pair-dialog.svelte';
+	import SettingsForm from './settings-form.svelte';
+
+	let { type }: { type: HubType } = $props();
+	const ledfx = useLedFx();
+	const known = $derived(ledfx.hubs.filter((hub) => hub.type === type.id));
+	const fields = $derived(ledfx.fieldsOf(type));
+	/** The address that is being paired with. */
+	let pairing = $state<string>();
+
+	async function add(config: Settings) {
+		goTo({ name: 'hub', id: await ledfx.api.addHub(type.id, config) }, { replace: true });
+	}
+</script>
+
+{#if known.length > 0}
+	<section aria-labelledby="known">
+		<h2 id="known" class="mb-3 font-medium">{m.add_hub_known()}</h2>
+		<ul class="divide-y overflow-hidden panel">
+			{#each known as { id, name, address } (id)}
+				<li>
+					<a
+						href={href({ name: 'hub', id })}
+						class="block px-4 py-2 text-sm hover:bg-accent focus-visible:bg-accent"
+					>
+						<span class="block font-medium">{name}</span>
+						<span class="block text-muted-foreground">{address}</span>
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+<FoundList onlyOffers type={type.id} />
+{#if type.canAdd}
+	{#if type.about}<p class="text-sm">{type.about}</p>{/if}
+	<SettingsForm label={m.shared_server_settings()} action={m.add_hub_add()} {fields} save={add} />
+{:else}
+	<SettingsForm
+		label={m.shared_connection()}
+		action={m.action_connect()}
+		fields={fields.filter(({ key }) => key === 'address')}
+		save={async ({ address }) => {
+			pairing = address as string;
+		}}
+	/>
+	<PairDialog bind:target={pairing} />
+{/if}

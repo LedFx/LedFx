@@ -52,7 +52,7 @@
 			{#snippet row({ name, address, key })}
 				<FoundRow
 					{name}
-					{address}
+					facts={address}
 					to={key ? href({ name: 'sound-server', id: key }) : undefined}
 					add={() => add('sendspin', { name, server_url: address })}
 				/>

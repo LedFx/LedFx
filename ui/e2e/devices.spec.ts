@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { faults } from './fixtures/faults';
-import { DESK, expect, ROOM, test, read } from './fixtures/ledfx';
+import { DESK, expect, removeAndConfirm, ROOM, test, read } from './fixtures/ledfx';
 import { wider } from './fixtures/pages';
 import { answerFound, answerSearches, foundEntry } from './fixtures/searches';
 
@@ -234,12 +234,14 @@ test.describe('what LedFx finds by itself', () => {
 		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 	});
 
-	test('a bridge and a server are listed with what they need', async ({ page }) => {
+	test('a server is added, and its page lists what is behind it', async ({ page }) => {
 		await answerFound(page, { items: [bridge, server] });
 		await page.goto('/#/add-device');
 		await expect(list(page)).toContainText('127.0.0.1 · 3 devices');
-		await expect(page.getByRole('link', { name: 'Choose OpenRGB' })).toBeVisible();
-		await expect(page.getByRole('link', { name: 'Set up Hue Bridge' })).toBeVisible();
+		await page.getByRole('button', { name: 'Choose OpenRGB' }).click();
+		// None is there in the network of the tests, and LedFx adds it all the same.
+		await expect(page.getByText('LedFx tries again every minute.')).toBeVisible();
+		await removeAndConfirm(page);
 	});
 
 	test('a search tells what failed, and what to look at', async ({ page }) => {
@@ -292,6 +294,25 @@ test.describe('what LedFx finds by itself', () => {
 	});
 });
 
+test('a type that LedFx newly says it can search for needs nothing here', async ({ page }) => {
+	// As a later LedFx would say it, of a type that this one can't search for.
+	await page.route('**/api/v2/schemas', async (route) => {
+		const answer = await route.fetch();
+		const all: { kind: string; type: string }[] = await answer.json();
+		const json = all.map((each) =>
+			each.kind === 'device' && each.type === 'nanoleaf'
+				? { ...each, discoverable: true, found_by_itself: true }
+				: each
+		);
+		await route.fulfill({ response: answer, json });
+	});
+	const asked = await answerSearches(page, {});
+	await page.goto('/#/add-device');
+	await expect(page.getByText(/LedFx only looks for .*Nanoleaf/)).toBeVisible();
+	await page.getByRole('button', { name: 'Search now' }).click();
+	await expect.poll(() => Object.keys(asked)).toContain('nanoleaf');
+});
+
 test('an unknown type or device is not found', async ({ page }) => {
 	await page.goto('/#/add-device/toaster');
 	await expect(page.getByRole('heading', { name: 'Not found' })).toBeVisible();
@@ -314,6 +335,6 @@ test('a device that is offline says why, and since when', async ({ page }) => {
 	const row = page.getByRole('listitem').filter({ hasText: 'Offline' }).first();
 	await row.getByRole('link').first().click();
 	await expect(page.getByRole('status').filter({ hasText: 'No answer' })).toContainText(
-		'No answer from 192.0.2.7, since'
+		'No answer from 192.0.2.7. Since'
 	);
 });
