@@ -7,6 +7,7 @@ from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_ENUM_SOURCE,
     X_OMIT_DEFAULT,
+    X_REQUIRED_WHEN,
     AudioDeviceIndex,
     CoercedFloat,
     CoercedInt,
@@ -15,6 +16,7 @@ from ledfx.configuration.fields import (
     Fps,
     IPv4,
     OneOf,
+    RequiredWhen,
     coerce,
     fps_validator,
 )
@@ -54,6 +56,33 @@ def test_defaults_are_validated_and_normalised() -> None:
 def test_range_rejects_out_of_bounds() -> None:
     with pytest.raises(ValidationError):
         Sample(ratio=1.5)
+
+
+class Delivery(LedFxModel):
+    by: str = "post"
+    street: Annotated[str | None, RequiredWhen("by", "post", "post needs a street")] = (
+        None
+    )
+    parcels: int = Field(1, ge=1)
+
+
+@pytest.mark.parametrize("street", [{}, {"street": None}, {"street": ""}])
+@pytest.mark.parametrize("by", [{}, {"by": "post"}])
+def test_a_setting_that_another_makes_necessary_is_refused_when_empty(
+    by: dict[str, str], street: dict[str, str | None]
+) -> None:
+    with pytest.raises(ValidationError) as refused:
+        Delivery.model_validate({**by, **street, "parcels": 0})
+    errors = {error["loc"]: error["msg"] for error in refused.value.errors()}
+    assert set(errors) == {("street",), ("parcels",)}
+    assert errors["street",] == "post needs a street"
+
+
+def test_a_setting_that_another_makes_necessary_can_be_empty_otherwise() -> None:
+    assert Delivery(by="hand").street is None
+    assert Delivery(by="post", street="Main").street == "Main"
+    street = Delivery.model_json_schema()["properties"]["street"]
+    assert street[X_REQUIRED_WHEN] == {"by": "post"}
 
 
 def test_fps_clamps_up_to_available_rate() -> None:

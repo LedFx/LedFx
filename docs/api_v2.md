@@ -271,6 +271,13 @@ Settings schemas, for making forms:
   has a value.
 - A setting with `x-ledfx-picture` takes a picture: a `src` from `GET /assets`, or
   an http(s) URL. Empty means none.
+- `x-ledfx-required-when` on a setting names another setting and a value: while
+  that one has the value, this one needs a value too. An E1.31 device's
+  `ip_address` has `{"transmission": "unicast"}`. If the other setting has no
+  value, its default counts; `null` and `""` here are no value. A config without
+  it is a 422 at `body.config.<setting>`, together with whatever else is wrong.
+- A plugin type whose schema can't be made, or has a keyword the spec doesn't
+  know, is left out, and the log names it.
 - Beside it is what a form needs to know about the settings: `hidden` names those
   not to show, `advanced` those to show on request, and `restart` those that need
   a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the
