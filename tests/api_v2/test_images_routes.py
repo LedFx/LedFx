@@ -194,6 +194,20 @@ async def test_a_free_name_has_no_thumbnail_of_an_earlier_picture(
         (pictures / src).unlink()
 
 
+@pytest.mark.parametrize("overwrite", ["false", "true"])
+async def test_a_bad_file_is_refused_as_that_also_when_its_name_is_taken(
+    v2_client: Client, pictures: Path, overwrite: str
+) -> None:
+    """Nobody is asked about the name of a file that LedFx doesn't take."""
+    form = upload("icons/led.png", b"no picture", overwrite=overwrite)
+    response = await v2_client.post(f"{V}/assets", data=form)
+    assert response.status == 422, await response.text()
+    [error] = (await response.json())["errors"]
+    assert error["loc"] == ["body", "file"]
+    assert [each.name for each in (pictures / "icons").iterdir()] == ["led.png"]
+    assert (pictures / "icons" / "led.png").read_bytes() == png()
+
+
 async def test_an_upload_answers_also_when_the_picture_is_deleted_at_once(
     v2_client: Client, pictures: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
