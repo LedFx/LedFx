@@ -386,6 +386,15 @@ async def test_a_scene_starts_it(v2_client: Client) -> None:
     assert (shown["type"], shown["config"]["width"]) == (effect_id, 1)
 
 
+async def test_every_recipe_can_be_saved_and_run(v2_client: Client) -> None:
+    recipes = await (await v2_client.get("/api/v2/effect-recipes")).json()
+    assert len(recipes) >= 5
+    for recipe in recipes:
+        saved = await _save(v2_client, recipe["name"], recipe["definition"])
+        resp = await v2_client.put(f"{BIRD}/effect", json={"type": saved["id"]})
+        assert resp.status == 200, await resp.text()
+
+
 @pytest.mark.parametrize("half", ["Input", "Output"])
 async def test_the_documents_have_the_nodes(v2_client: Client, half: str) -> None:
     """What may be left out is not required, in a request and in an answer. A

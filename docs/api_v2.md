@@ -163,6 +163,7 @@ Effects that people build:
 | `GET`, `PUT`, `DELETE /effect-definitions/{effect_id}` | Read a saved effect, change it, or delete it with its presets |
 | `GET /effect-definitions/{effect_id}/usage` | What uses a saved effect, as for a colour |
 | `POST /effect-definitions/validate` | Check a definition without saving it |
+| `GET /effect-recipes` | Ready-made definitions to start from. Save a copy to use one |
 
 - **A saved effect is an effect type.** Its id (`eff_8k3q2m9xwz`) works wherever a
   type does: on a virtual, in a scene and for presets. Its dials are its
