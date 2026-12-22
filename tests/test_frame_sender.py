@@ -22,7 +22,7 @@ from ledfx.devices.frame_sender import WaitingFrame
 from ledfx.devices.output_supervisor import OpenAttempt
 from ledfx.utils import BaseRegistry, RegistryLoader
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import flush_and_wait, settle
 
 # Seconds a test waits for a thread before it fails; one that works waits less.
 WAIT_S = 10.0
@@ -140,6 +140,17 @@ def test_every_device_class_says_whether_its_sends_can_wait() -> None:
         ]
         assert said, f"{cls.__name__} doesn't say whether its sends can wait"
 
+    waiting = {name for name, cls in Device.registry().items() if cls.SENDS_CAN_WAIT}
+    assert waiting == {
+        "adalight",
+        "hue",
+        "launchpad",
+        "openrgb",
+        "rpi_ws281x",
+        "spi_ws281x",
+        "zengee",
+    }
+
 
 async def test_a_flush_returns_while_the_send_waits() -> None:
     device = await strip()
@@ -246,7 +257,22 @@ async def test_a_frame_drawn_for_an_older_config_is_not_sent() -> None:
     assert output.happened[-1] == "closed"
 
 
-async def test_a_send_that_fails_is_logged_and_the_next_goes_out(
+async def test_the_config_can_not_change_during_a_send() -> None:
+    """A config change takes device_lock."""
+    device = await strip()
+    output = device.outputs[0]
+    output.hold()
+    device.flush(frame(1))
+    output.wait_for("sending 1")
+
+    assert not device.device_lock.acquire(timeout=0.05)
+
+    output.release()
+    assert device.device_lock.acquire(timeout=WAIT_S)
+    device.device_lock.release()
+
+
+async def test_sends_that_fail_are_logged_once_and_the_next_goes_out(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     device = await strip()
@@ -254,12 +280,14 @@ async def test_a_send_that_fails_is_logged_and_the_next_goes_out(
     output.failure = RuntimeError("a bug in the driver")
 
     with caplog.at_level(logging.ERROR, logger="ledfx.devices"):
-        device.flush(frame(1))
-        output.wait_for("sending 1")
-        device.flush(frame(2))
-        output.wait_for("sent 2")
+        flush_and_wait(device, frame(1))
+        output.failure = RuntimeError("a bug in the driver")
+        flush_and_wait(device, frame(2))
+        flush_and_wait(device, frame(3))
 
-    assert "Device strip: sending a frame failed" in caplog.text
+    assert output.sent() == ["sent 3"]
+    # At most every 5 s, not for each frame.
+    assert caplog.text.count("Device strip: sending a frame failed") == 1
     device.deactivate()
     await settle(device)
     assert output.happened[-1] == "closed"
