@@ -7433,7 +7433,7 @@
             "type": "array"
           },
           "discoverable": {
-            "description": "Whether LedFx can search for these devices, with POST /discovery/{type}.",
+            "description": "Whether a search built into LedFx finds these devices, with POST /discovery/{type}. The search of an extension doesn't count.",
             "title": "Discoverable",
             "type": "boolean"
           },
@@ -39386,7 +39386,7 @@
     },
     "/api/v2/discovery/openrgb": {
       "post": {
-        "description": "Send {} for the server on LedFx's own machine, at OpenRGB's usual port 6742.\nSend its ip_address, its port or both for another one.\n\nAnswers at once with a job, which usually ends within a second, and after\nabout 20 seconds at most when the server is silent; read it with\nGET /jobs/{job_id}. Devices without LEDs are left out. It adds no device: to\nadd one, create a device with its type and config. device_id names the\ndevice that LedFx already had for it when it was found, or is null. While a\nserver is asked, another request for it gets the same job.",
+        "description": "Send {} for the server on LedFx's own machine, at OpenRGB's usual port 6742.\nSend its ip_address, its port or both for another one.\n\nAnswers at once with a job, which usually ends within a second, and after\nabout 20 seconds at most when the server is silent; read it with\nGET /jobs/{job_id}. Devices that LedFx can't drive are left out: those\nwithout LEDs, and those without a direct mode. It adds no device: to add\none, create a device with its type and config. device_id names the device\nthat LedFx already had for it when it was found, or is null. While a server\nis asked, another request for it gets the same job.",
         "operationId": "discover_openrgb",
         "requestBody": {
           "content": {

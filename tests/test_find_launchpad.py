@@ -34,6 +34,25 @@ async def test_a_found_launchpad_can_be_added_and_is_then_known(
     assert [device.device_id for device in after] == ["pad"]
 
 
+async def test_a_found_launchpad_can_be_added_when_its_name_is_in_use(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LedFx takes a name once, and people name virtuals after their Launchpad."""
+    midi_ports(monkeypatch, ["Launchpad Mk2"])
+    async with core_with_devices(monkeypatch) as core:
+        core.devices.create(
+            id="strip",
+            type="dummy",
+            config={"name": "Launchpad Mk2", "pixel_count": 10},
+            context=context_of_core(core),
+        )
+        found: list[FoundLaunchpad] = []
+        await find_launchpad(core, found)
+    [launchpad] = found
+    assert launchpad.name == "Launchpad Mk2"
+    assert launchpad.config["name"] == "Launchpad Mk2 (2)"
+
+
 async def test_a_midi_system_that_hangs_is_given_up(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

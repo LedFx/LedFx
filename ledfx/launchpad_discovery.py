@@ -23,6 +23,7 @@ MIDI_TIMEOUT_S = 10.0
 class LaunchpadConfigToAdd(TypedDict):
     """All that adding a Launchpad takes."""
 
+    # Its model's name, numbered if that is in use: "Launchpad Mk2 (2)".
     name: str
     pixel_count: int
     rows: int
@@ -65,12 +66,15 @@ async def find_launchpad(ledfx: "LedFxCore", found: list[FoundLaunchpad]) -> Non
         ),
         None,
     )
+    name_to_add = model.name
+    if existing is None:
+        name_to_add = ledfx.devices.first_free_name(model.name)
     found.append(
         FoundLaunchpad(
             type="launchpad",
             name=model.name,
             config={
-                "name": model.name,
+                "name": name_to_add,
                 "pixel_count": model.pad.layout["pixels"],
                 "rows": model.pad.layout["rows"],
             },

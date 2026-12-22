@@ -349,8 +349,8 @@ class DeviceSchema(_SettingsSchema):
     hidden: _HiddenSettings
     secret: _SecretSettings
     discoverable: bool = Field(
-        description="Whether LedFx can search for these devices, with POST "
-        "/discovery/{type}."
+        description="Whether a search built into LedFx finds these devices, with "
+        "POST /discovery/{type}. The search of an extension doesn't count."
     )
 
     @classmethod

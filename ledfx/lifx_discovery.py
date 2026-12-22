@@ -5,6 +5,7 @@ import asyncio
 import logging
 import random
 from collections.abc import Awaitable, Callable
+from contextlib import aclosing
 from dataclasses import dataclass, field
 from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, Generic, Literal, TypeVar
@@ -19,7 +20,7 @@ from typing_extensions import TypedDict
 from ledfx.configuration.fields import DeviceIdStr
 from ledfx.devices.addresses import Host
 from ledfx.errors import Unavailable
-from ledfx.names import reported_name
+from ledfx.names import is_blank, reported_name
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -62,12 +63,20 @@ class Scan(Generic[FoundT]):
 
 
 class LifxSearch(Generic[FoundT]):
-    """Calls on_seen once with each LIFX device that answers. Use it for one
-    search."""
+    """Calls on_seen once with each LIFX device that answers. With ipv4_only, a
+    device that a method finds by an IPv6 address waits for the other method to
+    find it by an IPv4 one. Use it for one search."""
 
-    def __init__(self, on_seen: Callable[[SeenLifx], Awaitable[FoundT]]) -> None:
+    def __init__(
+        self,
+        on_seen: Callable[[SeenLifx], Awaitable[FoundT]],
+        ipv4_only: bool = False,
+    ) -> None:
         self._on_seen = on_seen
+        self._ipv4_only = ipv4_only
         self._seen_serials: set[str] = set()
+        # They answered the broadcast, and then not the question who they are.
+        self._silent_serials: set[str] = set()
 
     async def run(
         self, methods: tuple[Method, ...], timeout: float, broadcast_address: str
@@ -88,12 +97,14 @@ class LifxSearch(Generic[FoundT]):
         finally:
             for task in tasks:
                 task.cancel()  # no-op once finished
-        await asyncio.gather(*overran, return_exceptions=True)
+            # Until each has closed its sockets, also when this is cancelled.
+            await asyncio.gather(*tasks, return_exceptions=True)
 
         for scan, task in zip(scans, tasks, strict=True):
             if task in overran:
                 _LOGGER.warning("LIFX %s discovery was too slow: stopped", scan.method)
                 scan.found = []
+                scan.error = TimeoutError(f"{scan.method} took too long")
                 continue
             error = task.exception()
             if isinstance(error, (LifxError, OSError)):
@@ -146,7 +157,7 @@ class LifxSearch(Generic[FoundT]):
 
     async def _ask_who(self, serial: str, ip: str, found: list[FoundT]) -> None:
         """Get the device that answered from ip, and report it."""
-        if serial in self._seen_serials:
+        if serial in self._seen_serials or serial in self._silent_serials:
             return
         _LOGGER.debug("LIFX UDP response from %s (serial=%s)", ip, serial)
         try:
@@ -154,13 +165,14 @@ class LifxSearch(Generic[FoundT]):
             if device is not None:
                 await self._report(device, "udp", found)
         except (LifxError, OSError) as error:
-            self._seen_serials.add(serial)
+            self._silent_serials.add(serial)
             _LOGGER.debug("LIFX UDP: couldn't get device info for %s: %s", ip, error)
 
     async def _scan_mdns(self, found: list[FoundT], timeout: float) -> None:
         try:
-            async for device in discover_mdns(timeout=timeout):
-                await self._report(device, "mdns", found)
+            async with aclosing(discover_mdns(timeout=timeout)) as devices:
+                async for device in devices:
+                    await self._report(device, "mdns", found)
         except TimeoutError:
             pass  # the time is up
 
@@ -172,12 +184,16 @@ class LifxSearch(Generic[FoundT]):
         try:
             if device.serial in self._seen_serials:
                 return
+            if self._ipv4_only and not _is_ipv4(device.ip):
+                _LOGGER.info("LIFX %s has no IPv4 address", device.serial)
+                return
             self._seen_serials.add(device.serial)
             try:
                 label = await device.get_label()
             except (LifxError, OSError):
                 label = ""
-            label = reported_name(label, otherwise=f"LIFX {device.serial[-6:]}")
+            if is_blank(label):
+                label = f"LIFX {device.serial[-6:]}"
             lifx_class = type(device).__name__
             _LOGGER.info(
                 "LIFX discovered: %s (%s) at %s -> %s",
@@ -192,12 +208,29 @@ class LifxSearch(Generic[FoundT]):
             await device.close()
 
 
+def _is_ipv4(address: str) -> bool:
+    try:
+        IPv4Address(address)
+    except ValueError:
+        return False
+    return True
+
+
 def lifx_with_serial(devices: "DeviceManager", serial: str) -> "Device | None":
     """The device LedFx has for the LIFX device with this serial."""
     for device in devices.values():
         if device.type == "lifx" and getattr(device.config, "serial", None) == serial:
             return device
     return None
+
+
+def _device_at_its_address(devices: "DeviceManager", seen: SeenLifx) -> "Device | None":
+    """The device LedFx has at the address of a LIFX device. Not another LIFX
+    device, which had that address before."""
+    device = devices.registered_device_at(seen.ip, IPv4Address(seen.ip))
+    if device is None or getattr(device.config, "serial", None) is not None:
+        return None
+    return device
 
 
 class LIFXConfigToAdd(TypedDict):
@@ -227,36 +260,31 @@ async def find_lifx_devices(ledfx: "LedFxCore", found: list[FoundLIFX]) -> None:
     Unavailable when neither can search the network."""
 
     async def report(seen: SeenLifx) -> None:
-        try:
-            address = IPv4Address(seen.ip)
-        except ValueError:
-            _LOGGER.info("%s has no IPv4 address, which LedFx needs", seen.label)
-            return
         existing = lifx_with_serial(ledfx.devices, seen.serial)
         if existing is None:
-            existing = ledfx.devices.registered_device_at(seen.ip, address)
-        name_to_add = seen.label
+            existing = _device_at_its_address(ledfx.devices, seen)
+        name = name_to_add = reported_name(seen.label, otherwise=seen.serial)
         if existing is None:
             name_to_add = ledfx.devices.first_free_name(
-                seen.label, also_taken=[other.config["name"] for other in found]
+                name, also_taken=[other.config["name"] for other in found]
             )
         found.append(
             FoundLIFX(
                 type="lifx",
-                name=seen.label,
+                name=name,
                 address=seen.ip,
                 config={"name": name_to_add, "ip_address": seen.ip},
                 device_id=None if existing is None else existing.id,
             )
         )
 
-    scans = await LifxSearch(report).run(
+    scans = await LifxSearch(report, ipv4_only=True).run(
         ("mdns", "udp"),
         ledfx.config.lifx_discovery_timeout,
         ledfx.config.lifx_broadcast_address,
     )
     errors = [scan.error for scan in scans if scan.error is not None]
-    if len(errors) < len(scans):
+    if found or len(errors) < len(scans):
         return
     for error in errors:
         if not isinstance(error, (LifxError, OSError)):

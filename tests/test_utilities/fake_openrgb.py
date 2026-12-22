@@ -11,6 +11,11 @@ from ledfx.devices.openrgb import PROTOCOL_VERSION
 
 
 @dataclass(frozen=True)
+class Mode:
+    name: str
+
+
+@dataclass(frozen=True)
 class ServerDevice:
     """A device of an OpenRGB server, with so many LEDs."""
 
@@ -18,6 +23,7 @@ class ServerDevice:
     name: str
     type: DeviceType
     led_count: int
+    modes: tuple[Mode, ...] = (Mode("Direct"), Mode("Rainbow"))
 
     @property
     def leds(self) -> list[None]:

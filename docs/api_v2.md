@@ -385,8 +385,9 @@ Settings schemas, for making forms:
   get from it. `can_add` is false for a type that does nothing until a client does
   its part, so a client that doesn't should not offer it. The `summary` gives the
   reason.
-- A device type's `discoverable` is true when LedFx can search for such devices,
-  with `POST /discovery/{type}`.
+- A device type's `discoverable` is true when a search built into LedFx finds such
+  devices, with `POST /discovery/{type}`. An extension can bring a search of its
+  own, which doesn't count here.
 - An `audio_server` is a type of server that LedFx can take its audio from:
   `sendspin` or `snapcast`. Its `schema` is what `POST /sendspin-servers` or
   `POST /snapcast-servers` takes, and `changeable` names what `PATCH` takes.
@@ -425,8 +426,9 @@ Behaviour worth knowing:
 - Listing the devices of an OpenRGB server asks one server: send `{}` for the one
   on LedFx's own machine, at port 6742, or `{"ip_address": "…", "port": 6742}`
   with one or both for another. Several servers can be asked at once; a `POST`
-  for one that is being asked returns the same job. Devices without LEDs are
-  left out.
+  for one that is being asked returns the same job. Devices that
+  LedFx can't drive are left out: those without LEDs, and those without a direct
+  mode.
 - A search for Sendspin servers listens for 3 seconds, and takes 6 at most. It
   adds no server: send the `name` and `server_url` of one it found to
   `POST /sendspin-servers`. `server_id` is the server LedFx already had with
