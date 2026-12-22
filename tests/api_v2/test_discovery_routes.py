@@ -16,6 +16,7 @@ from ledfx import (
     mdns_manager,
     openrgb_discovery,
 )
+from ledfx.events import Resource
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.sendspin import discovery as sendspin_discovery
 from ledfx.utils import WLED
@@ -91,6 +92,42 @@ async def test_it_lists_the_wleds_it_finds_and_adds_none(
         "problem": None,
     }
     assert core_of(v2_client).config.devices == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "search"),
+    [
+        ("wled", None),  # the ZeroConfRunner has it
+        ("lifx", "find_lifx_devices"),
+        ("launchpad", "find_launchpad"),
+        ("openrgb", "find_openrgb_devices"),
+        ("sendspin", "find_sendspin_servers"),
+    ],
+)
+async def test_who_listens_hears_that_a_search_found_something(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch, kind: str, search: str | None
+) -> None:
+    async def finds_two(*args: object) -> None:
+        [found] = [arg for arg in args if isinstance(arg, list)]
+        found.append(MagicMock())
+        found.append(MagicMock())
+
+    core = core_of(v2_client)
+    if search is None:
+        monkeypatch.setattr(core.zeroconf, "find_wleds", finds_two)
+    else:
+        monkeypatch.setattr(f"ledfx.api.v2.routes.discovery.{search}", finds_two)
+    monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
+    core.events.fire_event.reset_mock()
+
+    body = {} if kind == "openrgb" else None
+    job = await start(v2_client, f"/api/v2/discovery/{kind}", body)
+    await asyncio.sleep(0.01)
+
+    told = [call.args[0] for call in core.events.fire_event.call_args_list]
+    assert [(event.resource, event.id) for event in told] == [
+        (Resource.JOB, job["id"])
+    ] * 4  # it started, found one, found another, ended
 
 
 async def test_a_second_request_joins_the_search_that_runs(

@@ -81,20 +81,21 @@ def test_raw_pixel_events_are_not_subscribable(event_type: str) -> None:
     )
 
 
-def test_resource_changes_are_for_the_v2_websocket() -> None:
-    # A new kind of message, and v1's messages are frozen.
+@pytest.mark.parametrize("event_type", ["resource_changed", "dmx_heard"])
+def test_new_events_are_for_the_v2_websocket(event_type: str) -> None:
+    # New kinds of message, and v1's messages are frozen.
     ledfx = MagicMock()
     conn = WebsocketConnection(ledfx)
     conn.send_error = MagicMock()
 
     conn.subscribe_event_handler(
-        {"id": 1, "type": "subscribe_event", "event_type": "resource_changed"}
+        {"id": 1, "type": "subscribe_event", "event_type": event_type}
     )
 
     ledfx.events.add_listener.assert_not_called()
     conn.send_error.assert_called_once_with(
         1,
-        "Websocket cannot subscribe to resource_changed events - "
+        f"Websocket cannot subscribe to {event_type} events - "
         "use /api/v2/websocket instead",
     )
 

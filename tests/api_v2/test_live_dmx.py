@@ -81,6 +81,22 @@ async def test_what_was_heard_comes_first_and_then_each_change(
     ]
 
 
+async def test_a_new_value_comes_once_and_so_does_a_change_back(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    hear(v2_ledfx, 1, 10)
+    await live.ask("subscribe_dmx", 7, integration_id=DESK)
+    await universes(live)
+
+    hear(v2_ledfx, 1, 11)
+    assert await universes(live) == [{"universe": 1, "values": [11]}]
+    hear(v2_ledfx, 1, 11)
+    await asyncio.sleep(0.05)  # for a few of its updates
+    await live.expect_nothing_more()
+    hear(v2_ledfx, 1, 10)
+    assert await universes(live) == [{"universe": 1, "values": [10]}]
+
+
 async def test_it_goes_on_after_a_change_of_the_settings(
     live: LiveClient, v2_ledfx: MagicMock
 ) -> None:
@@ -116,6 +132,21 @@ async def test_another_input_is_not_followed(
     assert await universes(live) == []
     v2_ledfx.events.fire_event(DmxHeardEvent("int_0ther00000", {"1": [10]}))
     await live.expect_nothing_more()
+
+
+async def test_nothing_is_copied_while_nobody_listens(
+    live: LiveClient, v2_ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    copied = MagicMock(wraps=desk(v2_ledfx).get_live_dmx)
+    monkeypatch.setattr(desk(v2_ledfx), "get_live_dmx", copied)
+    hear(v2_ledfx, 1, 10)
+    desk(v2_ledfx)._tell_what_it_hears()
+    copied.assert_not_called()
+
+    await live.ask("subscribe_dmx", 7, integration_id=DESK)
+    copied.reset_mock()  # what it answers with at once
+    desk(v2_ledfx)._tell_what_it_hears()
+    copied.assert_called_once_with()
 
 
 @pytest.mark.parametrize("ends", ["close", "gone"])
