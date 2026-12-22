@@ -973,6 +973,15 @@ class SavedGradient(LedFxModel):
     value: GradientValue
 
 
+class EffectDefinition(LedFxModel):
+    """An effect the user built, by its id in LedFxConfig.effect_definitions.
+    The definition is checked when it is used (ledfx.saved_effects), so that one
+    from a newer LedFx is kept."""
+
+    name: str
+    definition: dict[str, object]
+
+
 # A pad is drawn as it is, so one that does not parse, or a gradient with no
 # colour stops, is refused here rather than when it is drawn.
 PadColor = Annotated[str, AfterValidator(validate_color_or_gradient)]
@@ -1160,6 +1169,9 @@ class LedFxConfig(HoldsSecrets):
     )
     user_gradients: dict[str, SavedGradient] = Field(
         dict[str, SavedGradient](), json_schema_extra=_legacy_type("dict", {})
+    )
+    effect_definitions: dict[str, EffectDefinition] = Field(
+        dict[str, EffectDefinition](), json_schema_extra={X_LEGACY: {"omit": True}}
     )
     scan_on_startup: Annotated[
         bool,

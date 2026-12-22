@@ -33121,7 +33121,7 @@
         "description": "What uses something: what changes with it, and what keeps it from being\ndeleted.",
         "properties": {
           "definition_ids": {
-            "description": "The saved effects that draw with it. Empty for now: LedFx has no saved effects yet",
+            "description": "The saved effects that draw with a colour or a gradient, whatever their settings",
             "items": {
               "type": "string"
             },

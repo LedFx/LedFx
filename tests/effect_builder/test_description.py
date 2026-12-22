@@ -1,6 +1,7 @@
 import copy
 import json
 import random
+import re
 
 import numpy as np
 import pytest
@@ -24,6 +25,7 @@ from ledfx.effect_builder.parameters import (
     ByFormula,
     Follow,
 )
+from ledfx.effect_builder.saved_type import SavedEffectConfig
 from ledfx.effect_builder.sources import SOURCES
 from ledfx.effects import Effect
 
@@ -547,6 +549,24 @@ def test_every_choice_has_a_label_and_help() -> None:
 
 def test_the_common_settings_are_those_of_every_effect() -> None:
     assert COMMON_SETTINGS == set(Effect.Config.model_fields)
+
+
+@pytest.mark.parametrize(
+    "name", ["model_config", "model_dump", "as_dict", "copy", "model_post_init"]
+)
+def test_a_dial_cannot_have_a_name_that_ledfx_uses(name: str) -> None:
+    dial = {"id": name, "node": "a", "param": "brightness"}
+    document = _document(_node("a"), output="a", dials=[dial])
+    assert _places(document) == [("dials", 0, "id")]
+
+
+def test_no_dial_can_hide_a_part_of_the_settings_class() -> None:
+    names = [n for n in dir(SavedEffectConfig) if re.fullmatch("[a-z][a-z0-9_]*", n)]
+    assert "model_validate" in names
+    for name in names:
+        dial = {"id": name, "node": "a", "param": "brightness"}
+        document = _document(_node("a"), output="a", dials=[dial])
+        assert _places(document) == [("dials", 0, "id")], name
 
 
 def test_every_source_has_words_for_people() -> None:

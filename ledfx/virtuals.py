@@ -2,11 +2,18 @@ import asyncio
 import logging
 import threading
 import time
-from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import (
+    Callable,
+    Collection,
+    Iterable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from functools import cached_property
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -95,6 +102,9 @@ from ledfx.utils import (
     pixel_range_problem,
 )
 
+if TYPE_CHECKING:
+    from ledfx.effect_builder.saved_type import EffectChange
+
 _LOGGER = logging.getLogger(__name__)
 
 # The most pixels a virtual's gaps may take together in a request: a matrix
@@ -159,9 +169,25 @@ def _flash(params: OneshotParams) -> Flash:
     )
 
 
+def _settle(entry: VirtualEntry, type_id: str, change: "EffectChange") -> bool:
+    """Settle what is stored on a virtual for a saved effect, its history too.
+    Whether that changed anything."""
+    stored = [effect for effect in (entry.effect, entry.effects.get(type_id)) if effect]
+    changed = False
+    for effect in stored:
+        if effect.type != type_id:
+            continue
+        settled = change.settled(effect.config)
+        changed |= settled != effect.config
+        effect.config = settled
+    return changed
+
+
 def restarts_effect(effect: Effect, patch: PluginConfig) -> bool:
     """Whether patch restarts the running effect: a colour change on an effect
     that blends colours restarts it, so the change transitions."""
+    if effect.CHANGES_COLORS_ITSELF:
+        return False
     return bool(getattr(effect.config, "color_blend", True)) and any(
         "color" in key for key in patch.as_dict()
     )
@@ -2304,7 +2330,7 @@ class VirtualManager:
         whose effect type is no longer registered is left untouched."""
         effects = self._ledfx.effects
         for effect_type, slot in entry.effects.items():
-            if effect_type not in effects.types():
+            if not effects.knows(effect_type):
                 continue
             effects.validate_leniently(
                 effects.get_class(effect_type),
@@ -3311,22 +3337,116 @@ class VirtualManager:
         shows it goes on (its controller takes other effect changes as the
         user's)."""
         assert_loop_thread(self._ledfx.loop)
-        users = [
+
+        def uses_it(effect: Effect) -> bool:
+            return effect.uses_palette_entry(palette_id)
+
+        self._redraw(uses_it)
+
+    def follow_change(self, type_id: str, change: "EffectChange") -> list[str]:
+        """A saved effect changed: the lights that run it take it over and go on
+        from where they are, and every setting stored for it is settled. As with a
+        palette change, nobody operated them. The caller saves.
+
+        Returns the ids of the virtuals that use it and had a value that no longer
+        fits."""
+        assert_loop_thread(self._ledfx.loop)
+        losing = [
+            virtual.id
+            for virtual in self.values()
+            if any(
+                change.loses_something_of(settings)
+                for settings in self._settings_in_use_for(virtual, type_id)
+            )
+        ]
+        for virtual in self.values():
+            if virtual.entry is not None and _settle(virtual.entry, type_id, change):
+                self._ledfx.events.fire_event(
+                    ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
+                )
+
+        def is_one(effect: Effect) -> bool:
+            return effect.type == type_id
+
+        def unturned(effect: Effect) -> dict[str, object]:
+            return change.of_unturned_dials(effect.stored_config.as_dict())
+
+        self._redraw(is_one, unturned)
+        self._temporary_effects.follow_change(type_id, change)
+        return losing
+
+    def _settings_in_use_for(
+        self, virtual: Virtual, type_id: str
+    ) -> Iterator[Mapping[str, object]]:
+        """What a virtual has for the type now or will have, without its
+        history."""
+        for effect in virtual.shown_effects():
+            if effect.type == type_id:
+                yield effect.stored_config.as_dict()
+        if virtual.entry is not None:
+            stored = virtual.entry.effect
+            if stored is not None and stored.type == type_id:
+                yield stored.config
+        previous = self._temporary_effects.brings_back(virtual)
+        if previous is not None and previous.type == type_id:
+            yield previous.config.as_dict()
+
+    def _redraw(
+        self,
+        is_concerned: Callable[[Effect], bool],
+        changes_of: Callable[[Effect], dict[str, object]] = lambda _effect: {},
+    ) -> None:
+        concerned = [
             (virtual, effect)
             for virtual in self.values()
             for effect in virtual.shown_effects()
-            if palette_id in effect.stored_config.as_dict().values()
+            if is_concerned(effect)
         ]
         with self._ledfx.events.automated():
-            for virtual, effect in users:
+            for virtual, effect in concerned:
                 try:
-                    effect.update_config({})
+                    effect.update_config(changes_of(effect))
                 except (ValueError, RuntimeError) as err:
                     _LOGGER.warning(
-                        "The effect on %s refused a palette change: %s",
+                        "The effect on %s refused a change of what it draws: %s",
                         virtual.log_name,
                         err,
                     )
+
+    def using_type(self, type_id: str) -> dict[str, str]:
+        """The names, by id, of the virtuals with an effect of this type: the
+        running one, the stored one, or one that comes back later. The effect
+        history doesn't count."""
+        assert_loop_thread(self._ledfx.loop)
+        return {
+            virtual.id: virtual.name
+            for virtual in self.values()
+            if type_id in self._types_in_use(virtual)
+        }
+
+    def _types_in_use(self, virtual: Virtual) -> Iterator[str]:
+        if isinstance(virtual.active_effect, Effect):
+            yield virtual.active_effect.type
+        if virtual.entry is not None and virtual.entry.effect is not None:
+            yield virtual.entry.effect.type
+        previous = self._temporary_effects.brings_back(virtual)
+        if previous is not None:
+            yield previous.type
+
+    def forget_type(self, type_id: str) -> None:
+        """A saved effect is about to be deleted, and none of the virtuals uses
+        it: they forget the settings they last had for it. The caller saves."""
+        assert_loop_thread(self._ledfx.loop)
+        for virtual in self.values():
+            entry = virtual.entry
+            if entry is None:
+                continue
+            if entry.last_effect == type_id:
+                entry.last_effect = None
+            if entry.effects.pop(type_id, None) is not None:
+                self._ledfx.events.fire_event(
+                    ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
+                )
 
     def replace_in_effect_history(self, palette_id: str, value: str) -> None:
         """A colour or gradient is about to be deleted: the settings each
@@ -3782,7 +3902,7 @@ class VirtualManager:
         return virtual
 
     def _ensure_type(self, type_id: str) -> None:
-        if type_id not in self._ledfx.effects.types():
+        if not self._ledfx.effects.knows(type_id):
             raise Invalid(f"Unknown effect type: {type_id}", loc=("body", "type"))
 
     def _defaults(self, type_id: str) -> PluginConfig:

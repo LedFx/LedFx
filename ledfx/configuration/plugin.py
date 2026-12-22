@@ -56,7 +56,7 @@ class PluginConfig(LedFxModel):
         marked X_OMIT_DEFAULT are dropped while None)."""
         return json_dump(self) if mode == "json" else self.model_dump()
 
-    def with_values(self, **changes: object) -> Self:
+    def with_values(self, /, **changes: object) -> Self:
         return type(self).model_validate({**self.as_dict(), **changes})
 
 

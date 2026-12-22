@@ -5,7 +5,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ledfx.palette import PaletteUsage
+from ledfx.usage import UsedBy
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
@@ -33,12 +33,12 @@ class Usage(BaseModel):
     scene_ids: list[str] = Field(description="The scenes with an effect that uses it")
     presets: list[PresetInUsage] = Field(description="The user's presets that use it")
     definition_ids: list[str] = Field(
-        description="The saved effects that draw with it. Empty for now: LedFx has "
-        "no saved effects yet"
+        description="The saved effects that draw with a colour or a gradient, "
+        "whatever their settings"
     )
 
     @classmethod
-    def of(cls, usage: PaletteUsage) -> Self:
+    def of(cls, usage: UsedBy) -> Self:
         return cls(
             virtual_ids=list(usage.virtuals),
             scene_ids=list(usage.scenes),
@@ -46,5 +46,5 @@ class Usage(BaseModel):
                 PresetInUsage(effect_type=key.effect_type, preset_id=key.preset_id)
                 for key in usage.presets
             ],
-            definition_ids=[],
+            definition_ids=list(usage.effects),
         )

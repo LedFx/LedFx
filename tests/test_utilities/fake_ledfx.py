@@ -1,5 +1,6 @@
 """A MagicMock LedFx core backed by a real typed config and a mocked store."""
 
+from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -11,12 +12,21 @@ from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.drawing import Drawing
+from ledfx.effects import Effect
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.palette import Palette
 from ledfx.preview import CoreDeviceFrames
 from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
 from ledfx.snapcast_servers import SnapcastServers
+
+
+def _is_listed(ledfx: MagicMock, type_id: str) -> bool:
+    return type_id in ledfx.effects.types()
+
+
+def _as_stored(_type_id: str, settings: Mapping[str, object]) -> Mapping[str, object]:
+    return settings
 
 
 def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
@@ -74,6 +84,13 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.audio_service = AudioService(ledfx)
     ledfx.settings = Settings(ledfx)
     ledfx.palette = Palette(ledfx)
+    # No saved effects. install_virtuals (virtuals_core) puts the real registry
+    # and the real SavedEffects in place.
+    ledfx.effects.saved_types.return_value = dict[str, type[Effect]]()
+    # With no saved effect, what is known is what types() has.
+    ledfx.effects.knows.side_effect = partial(_is_listed, ledfx)
+    ledfx.effects.fitting.side_effect = _as_stored
+    ledfx.effects.saved_type.return_value = None
     ledfx.migration_reports = MigrationReports(ledfx)
     ledfx.client_log = ClientLog()
     ledfx.sendspin_servers = SendspinServers(ledfx)

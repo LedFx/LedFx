@@ -62,14 +62,14 @@ class _DummyEffectRegistry:
         self._created_effects.append(effect)
         return effect
 
-    def types(self):
+    def knows(self, type_id: str) -> bool:
         """Every type is registered."""
+        return True
 
-        class AnyType:
-            def __contains__(self, _):
-                return True
-
-        return AnyType()
+    def fitting(
+        self, type_id: str, settings: Mapping[str, object]
+    ) -> Mapping[str, object]:
+        return settings
 
     def get_class(self, effect_id):
         """Mock get_class for generate_default_config support."""

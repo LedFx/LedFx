@@ -21,9 +21,10 @@ from ledfx.power import RESTART_EXIT_CODE
 from ledfx.settings import ConfigNotWritten, MigrationFailed
 
 RUNTIME_KEYS = ("hosts", "ledfx_presets", "configuration_version", "schema_version")
-CONFIG_KEYS = frozenset((*LedFxConfig.model_fields, *RUNTIME_KEYS)) - {
-    *V2_ONLY_SETTINGS
-}
+# People export their whole config with GET, so it has their saved effects too.
+CONFIG_KEYS = frozenset((*LedFxConfig.model_fields, *RUNTIME_KEYS)) - (
+    {*V2_ONLY_SETTINGS} - {"effect_definitions"}
+)
 
 
 def _without_v2_settings(section: Mapping[str, object]) -> dict[str, object]:
@@ -71,9 +72,12 @@ class ConfigEndpoint(RestEndpoint):
             elif isinstance(wanted, str):
                 keys.add(wanted)
             keys &= CONFIG_KEYS
+        config = self._ledfx.config
         if not keys:
             keys = set(CONFIG_KEYS)
-        config = self._ledfx.config
+            if not config.effect_definitions:
+                # v1-compat: with none saved, the answer is as it always was.
+                keys.discard("effect_definitions")
         dumped = json_dump(config)
         # GET has always shown the resolved audio device (the old schema resolved it).
         audio = resolve_audio_config(AudioConfig, json_dump(config.audio))

@@ -1,0 +1,100 @@
+"""The dials of a built effect: settings of its nodes that it shows as its own.
+
+A dial is a plain value for whoever uses the effect, also where the node's
+setting follows the sound: then it is one end of that.
+"""
+
+import copy
+from collections.abc import Mapping
+from dataclasses import replace
+
+from pydantic import AfterValidator, Field
+from pydantic.fields import FieldInfo
+
+from ledfx.configuration.fields import (
+    CoercedFloat,
+    Color,
+    Gradient,
+    PaletteSetting,
+)
+from ledfx.effect_builder.description import Description, Dial, Node
+from ledfx.effect_builder.node_types import Params
+from ledfx.effect_builder.parameters import Choices, Follow, number_of
+from ledfx.ids import IdKind
+
+# The name in Follow of each part that a dial can have.
+_ENDS = {"from": "from_", "to": "to"}
+
+
+def dial_fields(description: Description) -> dict[str, tuple[object, object]]:
+    """The type and the field of each dial, for a config model."""
+    nodes = {node.id: node for node in description.nodes}
+    return {dial.id: _field_of(dial, nodes[dial.node]) for dial in description.dials}
+
+
+def with_dials(description: Description, settings: Mapping[str, object]) -> Description:
+    """description with the value that each dial has in settings, which have been
+    checked by a model with its dial_fields."""
+    dials: dict[str, list[Dial]] = {}
+    for dial in description.dials:
+        dials.setdefault(dial.node, []).append(dial)
+
+    def turned(node: Node) -> Node:
+        params = node.params
+        for dial in dials.get(node.id, ()):
+            params = _with_value(params, dial, settings[dial.id])
+        return node if params is node.params else replace(node, params=params)
+
+    return replace(
+        description,
+        nodes=tuple(turned(node) for node in description.nodes),
+        drawn_nodes=tuple(turned(node) for node in description.drawn_nodes),
+    )
+
+
+def _value_of(params: Params, dial: Dial) -> object:
+    value: object = getattr(params, dial.param)
+    if isinstance(value, Follow) and dial.part is not None:
+        return getattr(value, _ENDS[dial.part])
+    return value
+
+
+def _with_value(params: Params, dial: Dial, value: object) -> Params:
+    present: object = getattr(params, dial.param)
+    if isinstance(present, Follow) and dial.part is not None:
+        value = present.model_copy(update={_ENDS[dial.part]: value})
+    return params.model_copy(update={dial.param: value})
+
+
+def _field_of(dial: Dial, node: Node) -> tuple[object, object]:
+    param = type(node.params).model_fields[dial.param]
+    default = _value_of(node.params, dial)
+    title = dial.label or param.title
+    help_text = param.description
+    number = number_of(param)
+    if number is not None:
+        return CoercedFloat, Field(
+            default,
+            title=title,
+            description=help_text,
+            ge=number.lowest,
+            le=number.highest,
+            allow_inf_nan=False,
+        )
+    kind = _palette_kind(param)
+    if kind is not None:
+        field = Field(default, title=title, description=help_text)
+        return (Color if kind is IdKind.COLOR else Gradient), field
+    # A switch, a choice or a whole number: as the node has it.
+    own = copy.copy(param)
+    own.default = default
+    own.title = title
+    own.metadata = [data for data in param.metadata if not isinstance(data, Choices)]
+    return param.annotation, own
+
+
+def _palette_kind(param: FieldInfo) -> IdKind | None:
+    for data in param.metadata:
+        if isinstance(data, AfterValidator) and isinstance(data.func, PaletteSetting):
+            return data.func.id_kind
+    return None

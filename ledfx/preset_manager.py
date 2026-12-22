@@ -24,6 +24,7 @@ from ledfx.utils import generate_default_config
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
+    from ledfx.effect_builder.saved_type import EffectChange
     from ledfx.virtuals import Virtual
 
 
@@ -119,7 +120,9 @@ class PresetManager:
                 preset_id,
                 preset.name,
                 False,
-                _with_defaults(preset.config, defaults),
+                _with_defaults(
+                    self._ledfx.effects.fitting(effect_type, preset.config), defaults
+                ),
             )
             for preset_id, preset in self._user_presets.get(effect_type, {}).items()
         ]
@@ -144,7 +147,7 @@ class PresetManager:
 
     def ensure_effect_type(self, effect_type: str) -> None:
         """Raise NotFound for an effect type that isn't registered."""
-        if effect_type not in self._ledfx.effects.types():
+        if not self._ledfx.effects.knows(effect_type):
             raise NotFound("Effect type", effect_type)
 
     def every_setting(
@@ -163,7 +166,7 @@ class PresetManager:
         """The first preset of effect_type that has these settings, or None.
         A setting left out counts as its default. No preset matches a type that
         isn't registered: a stored scene can name one that is gone."""
-        if effect_type not in self._ledfx.effects.types():
+        if not self._ledfx.effects.knows(effect_type):
             return None
         every_setting = self.every_setting(effect_type, settings)
         for preset in self.presets_of(effect_type):
@@ -319,6 +322,28 @@ class PresetManager:
             if keeps_its_name(stored_name, name):
                 return preset_id
         return None
+
+    def follow_change(self, effect_type: str, change: "EffectChange") -> list[str]:
+        """A saved effect changed: take what no longer fits out of its presets.
+        Their other values stay, since a preset is there to keep them. The caller
+        saves. Returns the ids of the presets that changed."""
+        assert_loop_thread(self._ledfx.loop)
+        losing: list[str] = []
+        for preset_id, preset in self._user_presets.get(effect_type, {}).items():
+            fitting = change.fitting(preset.config)
+            if fitting != preset.config:
+                preset.config = fitting
+                losing.append(preset_id)
+        if losing:
+            self._tell_presets_changed(effect_type)
+        return losing
+
+    def forget_type(self, effect_type: str) -> None:
+        """A saved effect is about to be deleted: its presets go with it. The
+        caller saves."""
+        assert_loop_thread(self._ledfx.loop)
+        if self._user_presets.pop(effect_type, None):
+            self._tell_presets_changed(effect_type)
 
     def _names(self, effect_type: str) -> dict[str, str]:
         """The name of each user preset of effect_type, by its id."""

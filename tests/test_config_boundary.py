@@ -81,6 +81,7 @@ OWNERS = {
     "ledfx/network_audio_servers.py": "sendspin_servers and snapcast_servers sections",
     "ledfx/preset_manager.py": "user_presets section",
     "ledfx/palette.py": "user_colors and user_gradients sections",
+    "ledfx/saved_effects.py": "effect_definitions section",
     "ledfx/playlists.py": "playlists section",
     "ledfx/integrations/__init__.py": "integrations section",
     "ledfx/effects/audio.py": "audio section (AudioInputSource persists its own)",

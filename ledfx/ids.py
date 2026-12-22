@@ -38,6 +38,7 @@ class IdKind(StrEnum):
     GRADIENT = "grd"
     DMX_MAPPING = "dmx"
     QLC_LISTENER = "lst"
+    SAVED_EFFECT = "eff"
 
 
 def id_pattern(kind: IdKind) -> str:

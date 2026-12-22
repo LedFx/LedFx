@@ -12,6 +12,7 @@ from typing import Annotated, Literal, TypeVar
 
 from pydantic import BaseModel, Field, ValidationError
 
+from ledfx.configuration.plugin import PluginConfig
 from ledfx.effect_builder.node_types import (
     NODE_TYPES,
     Inputs,
@@ -96,6 +97,7 @@ class Description:
 
     # As it was sent.
     document: Document
+    nodes: tuple[Node, ...]
     # What the output needs, each node after its inputs.
     drawn_nodes: tuple[Node, ...]
     # The node whose image is the effect. None: the light is dark.
@@ -165,7 +167,8 @@ class _Reader:
         if self._problems:
             raise DescriptionRefused(self._problems)
         drawn = self._in_drawing_order(whole.output)
-        return Description(self._document, drawn, whole.output, dials)
+        nodes = tuple(self._nodes.values())
+        return Description(self._document, nodes, drawn, whole.output, dials)
 
     # ---- the nodes
 
@@ -257,6 +260,9 @@ class _Reader:
                 continue
             if dial.id in COMMON_SETTINGS:
                 message = f"Every effect has a setting {dial.id!r} already"
+                self._note((*at, "id"), message, "id_taken")
+            elif hasattr(PluginConfig, dial.id):  # a method, say: model_dump
+                message = f"LedFx uses the name {dial.id!r} itself: choose another"
                 self._note((*at, "id"), message, "id_taken")
             elif dial.id in dials:
                 self._note((*at, "id"), "Another dial has this id", "id_taken")

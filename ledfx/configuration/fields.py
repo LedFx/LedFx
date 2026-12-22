@@ -7,8 +7,8 @@ BeforeValidator, or pydantic emits raw ge/le instead of minimum/maximum.
 import ipaddress
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from functools import cache
 from typing import Annotated, NewType
+from weakref import WeakKeyDictionary
 
 from pydantic import (
     AfterValidator,
@@ -391,15 +391,24 @@ def gradient_setting(value: object) -> str:
     return LEDFX_GRADIENT_IDS.get(value) or validate_gradient(value)
 
 
-@cache
+# Weak: a saved effect gets a new model with each change.
+_PALETTE_SETTINGS: WeakKeyDictionary[type[BaseModel], dict[str, PaletteSetting]] = (
+    WeakKeyDictionary()
+)
+
+
 def palette_settings(model: type[BaseModel]) -> dict[str, PaletteSetting]:
     """The fields of model that hold a colour or a gradient, by name."""
-    return {
-        name: item.func
-        for name, field in model.model_fields.items()
-        for item in field.metadata
-        if isinstance(item, BeforeValidator) and isinstance(item.func, PaletteSetting)
-    }
+    settings = _PALETTE_SETTINGS.get(model)
+    if settings is None:
+        settings = _PALETTE_SETTINGS[model] = {
+            name: item.func
+            for name, field in model.model_fields.items()
+            for item in field.metadata
+            if isinstance(item, BeforeValidator)
+            and isinstance(item.func, PaletteSetting)
+        }
+    return settings
 
 
 def fps_validator(value: object) -> int:

@@ -110,7 +110,7 @@ class VirtualPresetsEndpoint(RestEndpoint):
             return await self.invalid_request(
                 "category, effect_id and preset_id must be strings"
             )
-        if effect_id not in self._ledfx.effects.types():
+        if not self._ledfx.effects.knows(effect_id):
             return await self.invalid_request(f"Unknown effect type: {effect_id}")
 
         if category != "ledfx_presets" and category != "user_presets":
