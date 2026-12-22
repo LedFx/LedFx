@@ -313,6 +313,7 @@ class AudioService:
         assert_loop_thread(self._core.loop)
         ensure_writable(self._core)
         self.ensure_input_device(index)
+        self.let_portaudio_try_again()
         device_index = int(index)  # JSON may name device 2 as 2.0
         # Under the source lock, a source being started finishes first (it
         # stores the config it started from), and one started after this
@@ -338,6 +339,14 @@ class AudioService:
         self._core.config_store.request_save()
         for resource in (Resource.CONFIG, Resource.AUDIO_DEVICE):
             self._core.events.fire_event(ResourceChangedEvent(resource, None))
+
+    @staticmethod
+    def let_portaudio_try_again() -> None:
+        """Someone chose an input, or restarts LedFx: if PortAudio failed to
+        start, the next open tries it at once. An effect that starts otherwise
+        tries it only after a while, as each failed try stays in memory. Safe
+        from any thread."""
+        AudioInputSource.let_portaudio_try_again()
 
     @staticmethod
     def ensure_input_device(index: int, *, loc: tuple[str | int, ...] = ()) -> None:
@@ -534,6 +543,8 @@ class AudioService:
         source = self._source
         if source is not None:
             await source.close_for_shutdown()
+        # A restart runs the next core in this process.
+        self.let_portaudio_try_again()
 
     @property
     def source(self) -> AudioAnalysisSource | None:

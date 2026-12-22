@@ -206,6 +206,7 @@ class Settings:
             if getattr(candidate, name) != getattr(config, name)
         }
         previous = {name: getattr(config, name) for name in changed}
+        input_chosen = _chosen_input(candidate.audio) != _chosen_input(config.audio)
         for name in changed:
             setattr(config, name, getattr(candidate, name))
         sent = dict(top_level)
@@ -217,6 +218,8 @@ class Settings:
                 name: value for name, value in silence_scene.items() if name != "let_go"
             }
         try:
+            if input_chosen:
+                self._ledfx.audio_service.let_portaudio_try_again()
             if audio:
                 self._ledfx.audio_service.apply_audio_config(candidate.audio)
             if melbanks:
@@ -232,9 +235,7 @@ class Settings:
             if melbanks:
                 self._ledfx.audio_service.apply_melbanks_config(config.melbanks)
             raise
-        if "audio" in changed and _chosen_input(previous["audio"]) != _chosen_input(
-            candidate.audio
-        ):
+        if input_chosen:
             # The source says it when it opens the input, and there may be none.
             self._ledfx.events.fire_event(
                 ResourceChangedEvent(Resource.AUDIO_DEVICE, None)
