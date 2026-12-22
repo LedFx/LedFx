@@ -122,11 +122,11 @@ _asked: asyncio.Future[LaunchpadModel | None] | None = None
 
 async def _attached_launchpad() -> LaunchpadModel | None:
     global _asked
-    if _asked is None or _asked.done():
+    loop = asyncio.get_running_loop()
+    # The answer to a loop that was closed never comes: each test has its own.
+    if _asked is None or _asked.done() or _asked.get_loop() is not loop:
         # LedFx's stop doesn't wait for a daemon thread.
-        _asked = start_on_a_daemon_thread(
-            asyncio.get_running_loop(), attached_launchpad, "MIDI search"
-        )
+        _asked = start_on_a_daemon_thread(loop, attached_launchpad, "MIDI search")
     asked = _asked
     await asyncio.wait([asked], timeout=MIDI_TIMEOUT_S)
     if not asked.done():
