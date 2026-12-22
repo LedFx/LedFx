@@ -371,7 +371,7 @@ Take locks in this order, and never the other way round:
 5. leaf locks, which call nothing that takes another lock: a device's
    `OutputSupervisor` lock, its `FrameSender`'s condition, `Drawing`'s
    condition, `Events._lock`, `PreviewSampler._lock`,
-   `ConfigStore._write_lock` and the like.
+   `ConfigStore._write_lock`, `rpi_ws281x._LIBRARY_LOCK` and the like.
 
 The drawing thread holds `Virtual.lock` while it assembles and flushes a
 frame, so code holding a device or effect lock must not call into a
