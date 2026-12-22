@@ -1514,8 +1514,14 @@ class AudioInputSource:
 
     def reopen_stream_on(self, device_name: str) -> None:
         """reopen_stream, if the stream is on this device by then: its settings
-        changed."""
+        changed. If it is not, but the device is the chosen input, open_stream:
+        the stream may have failed to open with the old settings."""
         self._change_stream(self._reopen_if_on, device_name)
+
+    def open_stream_on(self, device_name: str) -> None:
+        """open_stream, if this device is the chosen input by then: it has just
+        been added."""
+        self._change_stream(self._open_if_chosen, device_name)
 
     def close_stream(self, device_name: str) -> None:
         """Close the stream if it is on this device, as a stream change."""
@@ -1599,10 +1605,21 @@ class AudioInputSource:
             self.deactivate()
 
     def _reopen_if_on(self, device_name: str) -> None:
-        """A stream change: _reopen, unless the stream is on another device."""
+        """A stream change: _reopen if the stream is on this device, or else
+        _open_if_chosen."""
         if AudioInputSource._last_device_name == device_name:
             _LOGGER.info("%s changed; reopening its stream.", device_name)
             self._reopen()
+        else:
+            self._open_if_chosen(device_name)
+
+    def _open_if_chosen(self, device_name: str) -> None:
+        """A stream change: _open_if_wanted, if this device is the chosen
+        input. A newer choice wins, also one still waiting its turn: the
+        shared config has it already, and its own change opens its stream."""
+        chosen = self._ledfx.config.audio.audio_device_name
+        if self._config.audio_device_name == device_name == chosen:
+            self._open_if_wanted()
 
     def _reopen(self) -> None:
         """A stream change: close the stream, then open it if wanted."""

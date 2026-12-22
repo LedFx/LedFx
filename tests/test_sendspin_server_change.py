@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.api.sendspin_server import SendspinServerEndpoint
+from ledfx.api.sendspin_servers import SendspinServersEndpoint
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import (
@@ -275,3 +276,126 @@ async def test_the_stream_reports_to_the_audio_service(streams: MagicMock) -> No
     core = make_core(always_on=True)
 
     assert streams.call_args.kwargs["silence_observer"] is core.audio_service
+
+
+async def delete(core: MagicMock, server_id: str = "living-room") -> None:
+    _, response = await _call(
+        SendspinServerEndpoint(core), "DELETE", {}, server_id=server_id
+    )
+    assert response["status"] == "success", response
+
+
+async def post(core: MagicMock, url: str = OLD_URL) -> None:
+    """Add the living room through v1."""
+    body = {"id": "living-room", "server_url": url}
+    _, response = await _call(SendspinServersEndpoint(core), "POST", body)
+    assert response["status"] == "success", response
+
+
+async def test_the_chosen_server_added_again_opens_for_the_effect(
+    streams: MagicMock,
+) -> None:
+    """The UI's test bed: an effect runs, the server is removed and added
+    again with the same name."""
+    core = make_core(always_on=False)
+    core.audio_service.subscribe(an_effect_callback)
+    await delete(core)
+    assert core.audio_service.input_status().state == "idle"
+
+    await post(core)
+
+    assert opened_with(streams, "server_url") == [OLD_URL, OLD_URL]
+    status = core.audio_service.input_status()
+    assert status.reason is None
+    assert status.active_id == status.chosen_id
+
+
+async def test_the_chosen_server_added_after_an_effect_failed_on_it_opens(
+    streams: MagicMock,
+) -> None:
+    core = make_core(always_on=False)
+    await delete(core)
+    core.audio_service.subscribe(an_effect_callback)
+    assert core.audio_service.input_status().state == "failed"
+
+    core.sendspin_servers.add("living-room", NEW_URL)
+
+    assert opened_with(streams, "server_url") == [NEW_URL]
+    status = core.audio_service.input_status()
+    assert status.state != "failed"
+    assert status.reason is None
+
+
+async def test_the_chosen_server_added_with_nothing_listening_stays_closed(
+    streams: MagicMock,
+) -> None:
+    core = make_core(always_on=False)
+    await delete(core)
+
+    await post(core)
+
+    assert opened_with(streams, "server_url") == []
+
+
+@pytest.mark.parametrize("with_effect", [True, False])
+async def test_the_chosen_server_added_with_always_on_opens_once(
+    streams: MagicMock, with_effect: bool
+) -> None:
+    core = make_core(always_on=True)
+    if with_effect:
+        core.audio_service.subscribe(an_effect_callback)
+    await delete(core)
+
+    await post(core)
+
+    assert opened_with(streams, "server_url") == [OLD_URL, OLD_URL]
+
+
+async def test_a_new_url_opens_the_chosen_server_that_failed_to_open(
+    streams: MagicMock,
+) -> None:
+    """Its stream never opened, so there was none on it to reopen."""
+    streams.side_effect = [OSError("refused"), streams.return_value]
+    core = make_core(always_on=False)
+    core.audio_service.subscribe(an_effect_callback)
+    assert core.audio_service.input_status().state == "failed"
+
+    core.sendspin_servers.update("living-room", {"server_url": NEW_URL})
+
+    assert opened_with(streams, "server_url") == [OLD_URL, NEW_URL]
+    assert core.audio_service.input_status().reason is None
+
+
+async def test_choosing_another_server_while_the_chosen_one_is_added_wins(
+    streams: MagicMock,
+) -> None:
+    """While the idle stop closes living-room's stream, an effect listens
+    again, living-room is removed and added again, and kitchen is chosen.
+    Each change waits for the close. Living-room's addition finds kitchen
+    chosen already, so it opens nothing, and kitchen's choice opens kitchen."""
+    core = make_core(always_on=False)
+    core.audio_service.subscribe(an_effect_callback)
+    core.audio_service.unsubscribe(an_effect_callback)
+    core.loop.run_ready()
+    slow = SlowClose()
+    streams.return_value.close.side_effect = slow
+    stopping = threading.Thread(
+        target=core.loop.advance, args=(STREAM_IDLE_SECONDS,), daemon=True
+    )
+    stopping.start()
+    assert slow.closing.wait(timeout=5)
+
+    core.audio_service.subscribe(an_effect_callback)
+    await delete(core)
+    await post(core)
+    core.audio_service.apply_audio_config(
+        AudioConfig(audio_device=1, audio_device_name="SENDSPIN: kitchen")
+    )
+    assert stopping.is_alive()  # the close still blocks: the rest wait
+    slow.let_go.set()
+    stopping.join(timeout=5)
+
+    kitchen_url = SERVERS["kitchen"]["server_url"]
+    # Opened at the start, then by the effect that listens again
+    assert opened_with(streams, "server_url") == [OLD_URL, OLD_URL, kitchen_url]
+    assert AudioInputSource.active_device_name() == "SENDSPIN: kitchen"

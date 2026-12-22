@@ -15,6 +15,7 @@ import pytest
 
 from ledfx.api.audio_devices import AudioDevicesEndpoint
 from ledfx.api.snapcast_server import SnapcastServerEndpoint
+from ledfx.api.snapcast_servers import SnapcastServersEndpoint
 from ledfx.configuration.models import SnapcastServerConfig
 from ledfx.core import LedFxCore
 from ledfx.effects import audio as audio_module
@@ -109,6 +110,13 @@ async def delete(core: MagicMock) -> None:
         SnapcastServerEndpoint(core), "DELETE", {}, server_id="living-room"
     )
     assert response["status"] == "success"
+
+
+async def post(core: MagicMock, host: str = "192.0.2.12") -> None:
+    """Add the living room through v1."""
+    body = {"id": "living-room", "host": host}
+    _, response = await _call(SnapcastServersEndpoint(core), "POST", body)
+    assert response["status"] == "success", response
 
 
 def test_always_on_opens_the_chosen_server_at_startup(streams: MagicMock) -> None:
@@ -471,3 +479,91 @@ def test_a_problem_found_while_the_stream_starts_is_kept(streams: MagicMock) -> 
     ]("It is opus.")
     core = make_core(always_on=True)
     assert core.audio_service.input_status().reason == "It is opus."
+
+
+async def test_the_chosen_server_added_again_opens_for_the_effect(
+    streams: MagicMock,
+) -> None:
+    core = make_core(always_on=False)
+    core.audio_service.subscribe(an_effect_callback)
+    await delete(core)
+    assert core.audio_service.input_status().state == "idle"
+
+    await post(core)
+
+    assert hosts_opened(streams) == ["192.0.2.12", "192.0.2.12"]
+    status = core.audio_service.input_status()
+    assert (status.state, status.reason) == ("silent", None)
+    assert status.active_id == status.chosen_id
+
+
+async def test_the_chosen_server_added_after_an_effect_failed_on_it_opens(
+    streams: MagicMock,
+) -> None:
+    core = make_core(always_on=False)
+    await delete(core)
+    core.audio_service.subscribe(an_effect_callback)
+    assert core.audio_service.input_status().state == "failed"
+
+    core.snapcast_servers.add("living-room", {"host": "192.0.2.12"})
+
+    assert hosts_opened(streams) == ["192.0.2.12"]
+    status = core.audio_service.input_status()
+    assert (status.state, status.reason) == ("silent", None)
+
+
+async def test_the_chosen_server_added_with_nothing_listening_stays_closed(
+    streams: MagicMock,
+) -> None:
+    core = make_core(always_on=False)
+    await delete(core)
+
+    await post(core)
+
+    assert hosts_opened(streams) == []
+    assert core.audio_service.input_status().state == "idle"
+
+
+async def test_the_chosen_server_added_with_always_on_opens_once(
+    streams: MagicMock,
+) -> None:
+    core = make_core(always_on=True)
+    core.audio_service.subscribe(an_effect_callback)
+    await delete(core)
+
+    await post(core)
+
+    assert hosts_opened(streams) == ["192.0.2.12", "192.0.2.12"]
+
+
+async def test_a_server_added_after_another_was_chosen_leaves_that_one_open(
+    streams: MagicMock,
+) -> None:
+    core = make_core(always_on=False)
+    core.audio_service.subscribe(an_effect_callback)
+    await delete(core)
+    kitchen = core.config.audio.model_copy(
+        update={"audio_device": 0, "audio_device_name": "SNAPCAST: kitchen"}
+    )
+    core.audio_service.apply_audio_config(kitchen)
+
+    await post(core)
+
+    assert hosts_opened(streams) == ["192.0.2.12", "192.0.2.30"]
+    assert AudioInputSource.active_device_name() == "SNAPCAST: kitchen"
+
+
+async def test_a_new_host_opens_the_chosen_server_that_failed_to_open(
+    streams: MagicMock,
+) -> None:
+    """Its stream never opened, so there was none on it to reopen."""
+    streams.side_effect = [OSError("no route to host"), streams.return_value]
+    core = make_core(always_on=False)
+    core.audio_service.subscribe(an_effect_callback)
+    assert core.audio_service.input_status().state == "failed"
+
+    core.snapcast_servers.update("living-room", {"host": "192.0.2.20"})
+
+    assert hosts_opened(streams) == ["192.0.2.12", "192.0.2.20"]
+    status = core.audio_service.input_status()
+    assert (status.state, status.reason) == ("silent", None)

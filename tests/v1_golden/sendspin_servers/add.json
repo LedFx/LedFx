@@ -74,12 +74,16 @@
     "ledfx": [
       "request_save()",
       "load_sendspin_servers()",
+      "audio_service.open_server_stream('Sendspin', 'bath-room')",
       "request_save()",
       "load_sendspin_servers()",
+      "audio_service.open_server_stream('Sendspin', 'office')",
       "request_save()",
       "load_sendspin_servers()",
+      "audio_service.open_server_stream('Sendspin', 'default')",
       "request_save()",
-      "load_sendspin_servers()"
+      "load_sendspin_servers()",
+      "audio_service.open_server_stream('Sendspin', 'extra')"
     ]
   }
 ]
