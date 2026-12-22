@@ -176,6 +176,12 @@ test.describe('what LedFx finds by itself', () => {
 			`#/lights/${DESK}`
 		);
 		expect(sent).toEqual([{ type: 'launchpad', config: { ...pad.add, create_segments: true } }]);
+
+		// What was added a moment ago gets another address.
+		const moved = { address: '192.0.2.99', next_step: 'change_address' as const, add: null };
+		change({ items: [bulb, { ...pad, ...moved, device_id: device.id }] });
+		await expect(list(page).getByRole('listitem')).toHaveCount(2);
+		await expect(list(page)).toContainText('Has a new address: 192.0.2.99');
 	});
 
 	test('all can be added at once, and one that is refused says why', async ({ page, request }) => {

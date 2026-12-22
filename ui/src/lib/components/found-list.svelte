@@ -27,9 +27,12 @@
 
 	/** Those that are being added, or were: they stay, with a link to what became of them. */
 	const kept = new SvelteMap<string, Offer>();
-	const offers = $derived(
-		[...ledfx.offers.filter(({ key }) => !kept.has(key)), ...kept.values()].toSorted(byName)
-	);
+	const offers = $derived.by(() => {
+		// One that was added can be offered again, for another reason: it has a new address.
+		const now = ledfx.offers.filter(({ key, nextStep }) => nextStep !== 'add' || !kept.has(key));
+		const rest = [...kept.values()].filter(({ key }) => !now.some((offer) => offer.key === key));
+		return [...now, ...rest].toSorted(byName);
+	});
 	const ignored = $derived(ledfx.onNetwork.offers.filter(({ isIgnored }) => isIgnored));
 	let showsIgnored = $state(false);
 
