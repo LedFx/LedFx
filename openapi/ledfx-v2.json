@@ -25603,6 +25603,19 @@
             "title": "Can Add",
             "type": "boolean"
           },
+          "discoverable_with": {
+            "anyOf": [
+              {
+                "const": "mqtt",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The search that finds what it connects to, such as an MQTT broker: POST /discovery/{discoverable_with}. Null when there is none.",
+            "title": "Discoverable With"
+          },
           "hidden": {
             "description": "Settings not to show.",
             "items": {
@@ -25651,6 +25664,7 @@
           "summary",
           "can_add",
           "beta",
+          "discoverable_with",
           "advanced",
           "hidden",
           "secret"

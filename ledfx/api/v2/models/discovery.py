@@ -1,6 +1,7 @@
 """What a search needs to know."""
 
 from collections.abc import Mapping
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -26,3 +27,11 @@ class OpenRGBServer(BaseModel):
 # What POST /discovery/{type} takes, for the device types whose search takes a
 # body.
 SEARCH_BODIES: Mapping[str, type[BaseModel]] = {"openrgb": OpenRGBServer}
+
+IntegrationSearch = Literal["mqtt"]
+# The type of POST /discovery/{type} that finds what an integration connects to,
+# by the integration's type.
+INTEGRATION_SEARCHES: Mapping[str, IntegrationSearch] = {
+    "mqtt": "mqtt",
+    "mqtt_hass": "mqtt",
+}

@@ -31,7 +31,11 @@ from ledfx.api.v2.models.config import (
     SilenceSceneSettings,
     silence_scene_view,
 )
-from ledfx.api.v2.models.discovery import SEARCH_BODIES
+from ledfx.api.v2.models.discovery import (
+    INTEGRATION_SEARCHES,
+    SEARCH_BODIES,
+    IntegrationSearch,
+)
 from ledfx.api.v2.models.jobs import discoverable_types
 from ledfx.api.v2.models.now_playing import (
     NowPlayingAlbumArtUpdate,
@@ -413,6 +417,10 @@ class IntegrationSchema(_SettingsSchema):
         "the player and starts the scenes. The summary then gives the reason."
     )
     beta: bool
+    discoverable_with: IntegrationSearch | None = Field(
+        description="The search that finds what it connects to, such as an MQTT "
+        "broker: POST /discovery/{discoverable_with}. Null when there is none."
+    )
     advanced: _AdvancedSettings
     hidden: _HiddenSettings
     secret: _SecretSettings
@@ -427,6 +435,7 @@ class IntegrationSchema(_SettingsSchema):
             summary=integration.SUMMARY,
             can_add=integration.WORKS_BY_ITSELF,
             beta=integration.beta,
+            discoverable_with=INTEGRATION_SEARCHES.get(type_id),
             advanced=_advanced(model),
             hidden=_hidden(model),
             secret=sorted(secret_fields(model)),
