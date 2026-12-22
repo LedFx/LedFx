@@ -139,7 +139,12 @@ async def test_set_effect_on_virtuals(v2_client: Client) -> None:
         },
     )
     assert resp.status == 200
-    assert await resp.json() == {"applied": 1, "blocked": 0, "failed": 1}
+    assert await resp.json() == {
+        "applied": 1,
+        "blocked": 0,
+        "failed": 1,
+        "switched_off": [],
+    }
     assert _running(v2_client, IDS.bird) == "rainbow"
     resp = await v2_client.post(f"{V}/set-effect", json={"type": "gone"})
     body = await expect_problem(resp, 422, "validation")
@@ -175,7 +180,12 @@ async def test_a_repeated_id_is_applied_once(v2_client: Client) -> None:
     resp = await v2_client.post(
         f"{V}/set-effect", json={"type": "rainbow", "virtual_ids": [IDS.bird] * 5}
     )
-    assert await resp.json() == {"applied": 1, "blocked": 0, "failed": 0}
+    assert await resp.json() == {
+        "applied": 1,
+        "blocked": 0,
+        "failed": 0,
+        "switched_off": [],
+    }
 
 
 async def test_set_effect_on_an_unknown_virtual_is_a_404(v2_client: Client) -> None:
@@ -414,7 +424,7 @@ async def test_copy_effect(v2_client: Client) -> None:
     await _start(v2_client, IDS.bird)
     resp = await v2_client.post(f"{BIRD}/copy-effect", json={"targets": [IDS.mirror]})
     assert resp.status == 200
-    assert await resp.json() == {"not_set": []}
+    assert (await resp.json())["not_set"] == []
     assert _running(v2_client, IDS.mirror) == "rainbow"
     # An unknown target is a 404 and nothing is copied, even to the known ones.
     resp = await v2_client.post(
@@ -437,7 +447,7 @@ async def test_copy_effect(v2_client: Client) -> None:
     # The answer says why too when no target takes it.
     resp = await v2_client.post(f"{BIRD}/copy-effect", json={"targets": [IDS.empty]})
     assert resp.status == 200
-    assert await resp.json() == {"not_set": [refused]}
+    assert await resp.json() == {"not_set": [refused], "switched_off": []}
 
 
 async def test_an_effect_that_fades_out_is_not_copied(v2_client: Client) -> None:

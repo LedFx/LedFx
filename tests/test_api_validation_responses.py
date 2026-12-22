@@ -76,6 +76,7 @@ class _Virtual:
         self.is_device = False
         self.streaming = False
         self.draft: object = None
+        self.off_because: object = None
         self.set_effect = MagicMock()
         self.update_effect_config = MagicMock()
         self.get_effects_config = MagicMock(return_value=dict[str, object]())

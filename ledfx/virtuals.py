@@ -356,6 +356,17 @@ def _apply_gradient_override(
     return lut[indices] * maxc[:, np.newaxis]
 
 
+@dataclass(frozen=True)
+class OffBecause:
+    """LedFx switched a light off, as another one took its place."""
+
+    virtual_id: str
+    by_virtual_id: str
+    # They share LEDs; or a device shows either its own light or those that
+    # others put on it (VirtualManager._cannot_run_beside).
+    reason: Literal["same_leds", "same_device"]
+
+
 class Virtual:
     # Set by VirtualManager.create.
     is_device: str | Literal[False] = False
@@ -368,6 +379,10 @@ class Virtual:
     # being drawn has ended (VirtualManager._black_after). Loop only.
     black_is_due = False
     _active = False
+    # Set while it is off for another virtual, and not because somebody
+    # switched it off. The VirtualManager sets it. Not stored: at a restart
+    # both start, and the later one switches the other off again.
+    off_because: OffBecause | None = None
     _retired = False  # set by retire
     _active_effect = None
     _transition_effect = None
@@ -1863,6 +1878,8 @@ class Virtual:
         if not active and self._active:
             self.deactivate()
         self._active = active
+        if active:
+            self.off_because = None
 
     @property
     def id(self) -> VirtualIdStr:
@@ -2275,6 +2292,8 @@ class VirtualManager:
         self._retired = False
         # Set while pixels change hands (turning_devices_off_afterwards).
         self._keeps_devices_on = False
+        # The virtuals switched off for others, for each noting_switched_off.
+        self._noting: list[list[Virtual]] = []
         # Whom to tell when the draft on a light has to leave it.
         self._on_draft_lost: dict[VirtualIdStr, Callable[[LightLost], None]] = {}
         self._ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
@@ -2539,6 +2558,9 @@ class VirtualManager:
         self._temporary_effects.no_longer_displaced(self._virtuals[id])
         self._ledfx.preview_sampler.forget(PreviewKind.VIRTUAL, id)
         del self._virtuals[id]
+        for virtual in self.values():
+            if virtual.off_because and virtual.off_because.by_virtual_id == id:
+                self._forget_why_off(virtual)
 
     def __iter__(self):
         return iter(self._virtuals)
@@ -2964,7 +2986,7 @@ class VirtualManager:
         assert_loop_thread(self._ledfx.loop)
         virtual = self.get_or_raise(virtual_id)
         if not active:
-            self._temporary_effects.no_longer_displaced(virtual)
+            self._off_by_choice(virtual)
         # Activating takes the virtual's pixels; pausing takes none.
         pixels_to_take = virtual.segments if active else []
         with self._making_way_for(virtual, pixels_to_take):
@@ -3828,7 +3850,7 @@ class VirtualManager:
         # A temporary effect that ends later leaves the virtual in this state.
         self._temporary_effects.set_resume_active(virtual, active)
         if not active:
-            self._temporary_effects.no_longer_displaced(virtual)
+            self._off_by_choice(virtual)
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
             try:
                 self._set_active(virtual, active)
@@ -4101,7 +4123,7 @@ class VirtualManager:
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         self._stop_effect(virtual)
-        self._temporary_effects.no_longer_displaced(virtual)
+        self._off_by_choice(virtual)
         if store:
             entry = virtual.entry
             if entry is not None:
@@ -4145,7 +4167,7 @@ class VirtualManager:
         )
         if running:
             self._stop_effect(virtual)
-            self._temporary_effects.no_longer_displaced(virtual)
+            self._off_by_choice(virtual)
             self._draft_makes_way(virtual)
             if entry is not None:
                 entry.effect = None
@@ -4493,7 +4515,7 @@ class VirtualManager:
         try:
             for virtual in self.values():
                 if virtual_ids is None or virtual.id in virtual_ids:
-                    self._temporary_effects.no_longer_displaced(virtual)
+                    self._off_by_choice(virtual)
                     virtual.clear_frame()
                     self._draft_makes_way(virtual)
         finally:
@@ -4772,9 +4794,65 @@ class VirtualManager:
             self._resume_unless_still_in_the_way(virtual, paused)
             displaced = [other for other in paused if not other.active]
             self._temporary_effects.add_displaced(virtual, displaced)
+            for other in displaced:
+                self._note_why_off(other, virtual)
             if virtual.active:
                 self._temporary_effects.no_longer_displaced(virtual)
             self.check_and_deactivate_devices()
+
+    def _note_why_off(self, off: Virtual, by: Virtual) -> None:
+        """off has just been switched off for by. Not when it showed nothing
+        any more: its effect was fading out."""
+        if off.running_effect is None:
+            return
+        reason = "same_leds" if self._share_pixels(off, by) else "same_device"
+        off.off_because = OffBecause(off.id, by.id, reason)
+        for noted in self._noting:
+            noted.append(off)
+
+    def _share_pixels(self, one: Virtual, other: Virtual) -> bool:
+        """Whether their segments share a pixel of a device, whatever runs."""
+        ranges_of_one = self._pixel_ranges_by_device(one.segments)
+        return any(
+            start <= other_end and other_start <= end
+            for device, pixel_ranges in self._pixel_ranges_on_hardware(other.segments)
+            for other_start, other_end in pixel_ranges
+            for start, end in ranges_of_one.get(device.id, [])
+        )
+
+    def _off_by_choice(self, virtual: Virtual) -> None:
+        """Somebody switched virtual off, or stopped its effect. Then it doesn't
+        come back when a temporary effect ends, and no other virtual is why it
+        is off."""
+        self._temporary_effects.no_longer_displaced(virtual)
+        self._forget_why_off(virtual)
+
+    def _forget_why_off(self, virtual: Virtual) -> None:
+        if virtual.off_because is None:
+            return
+        virtual.off_because = None
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
+        )
+
+    @contextmanager
+    def noting_switched_off(self) -> Iterator[list[OffBecause]]:
+        """Around steps that switch virtuals on: afterwards the list has those
+        that went off for them and still are, each once. The steps must not
+        await, or it has those of others too."""
+        assert_loop_thread(self._ledfx.loop)
+        switched_off: list[OffBecause] = []
+        noted: list[Virtual] = []
+        self._noting.append(noted)
+        try:
+            yield switched_off
+        finally:
+            self._noting.pop()
+        switched_off.extend(
+            virtual.off_because
+            for virtual in dict.fromkeys(noted)
+            if virtual.off_because is not None
+        )
 
     def running_in_the_way_of(self, virtual: Virtual) -> list[Virtual]:
         """The running virtuals that would pause if virtual ran."""

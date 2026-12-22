@@ -13,6 +13,7 @@ from ledfx.api.v2.models.virtuals import (
     VirtualDuplicate,
     VirtualSegment,
     VirtualUpdate,
+    VirtualUpdated,
     VirtualUpdateView,
 )
 from ledfx.configuration.models import Segment, VirtualConfig
@@ -74,7 +75,7 @@ async def get_virtual(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> Virtual:
 @router.patch("/virtuals/{virtual_id}")
 async def update_virtual(
     virtual_id: VirtualIdParam, body: Partial[VirtualUpdate], ledfx: LedFxDep
-) -> Virtual:
+) -> VirtualUpdated:
     """Change a virtual's settings, segments or active state, or pause DMX for it.
 
     Only the fields sent change; a config object merges into the current one,
@@ -88,6 +89,9 @@ async def update_virtual(
 
     dmx_paused keeps the DMX input off the virtual, which goes on with its
     effect.
+
+    switched_off has the lights that make room: for one that goes on, or for the
+    new segments of one that is on.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     virtual = ledfx.virtuals.get_or_raise(virtual_id)
@@ -101,7 +105,9 @@ async def update_virtual(
         active=update.active if "active" in changed else None,
         dmx_paused=update.dmx_paused if "dmx_paused" in changed else None,
     )
-    return _shown(ledfx, ledfx.virtuals.patch(virtual_id, changes))
+    with ledfx.virtuals.noting_switched_off() as switched_off:
+        virtual = ledfx.virtuals.patch(virtual_id, changes)
+    return VirtualUpdated.after(_shown(ledfx, virtual), switched_off)
 
 
 @router.post("/virtuals/{virtual_id}/duplicate", status=201)

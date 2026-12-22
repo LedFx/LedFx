@@ -23,7 +23,7 @@ from ledfx.api.v2.models.presets import (
     SavePreset,
     VirtualPreset,
 )
-from ledfx.api.v2.models.virtuals import EffectHistoryItem, shown_effect
+from ledfx.api.v2.models.virtuals import EffectStarted
 from ledfx.configuration.models import Preset as StoredPreset
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.errors import Conflict, ensure_writable
@@ -153,7 +153,7 @@ async def list_virtual_presets(
 @router.post("/virtuals/{virtual_id}/apply-preset")
 async def apply_preset(
     virtual_id: VirtualIdParam, body: PresetRef, ledfx: LedFxDep
-) -> EffectHistoryItem:
+) -> EffectStarted:
     """Start an effect with the settings of a preset.
 
     409 when the virtual can't run an effect, and when the effect type no
@@ -163,10 +163,11 @@ async def apply_preset(
     ledfx.virtuals.get_or_raise(virtual_id)
     effect_variant(body.type, ledfx.effects)
     try:
-        virtual = ledfx.presets.apply(virtual_id, body.type, body.preset_id)
+        with ledfx.virtuals.noting_switched_off() as switched_off:
+            virtual = ledfx.presets.apply(virtual_id, body.type, body.preset_id)
     except ValidationError as err:
         raise stale_stored(err) from err
-    return shown_effect(virtual, ledfx.effects)
+    return EffectStarted.on(virtual, ledfx.effects, switched_off)
 
 
 @router.post("/virtuals/{virtual_id}/save-preset")

@@ -594,7 +594,7 @@ async def test_a_snapshot_keeps_the_entries_it_does_not_set(
 async def test_activate_says_which_lights_it_could_not_set(v2_client: Client) -> None:
     resp = await v2_client.post(f"{S}/{PARTY}/activate")
     assert resp.status == 200, await resp.text()
-    assert await resp.json() == {"not_set": []}
+    assert await resp.json() == {"not_set": [], "switched_off": []}
     assert (await _get(v2_client, PARTY))["active"] is True
 
     resp = await v2_client.post(f"{S}/{EVERY}/activate")

@@ -104,7 +104,7 @@ Scenes:
 | `GET /scenes/{scene_id}/removal` | What deleting the scene would delete and change |
 | `DELETE /scenes/{scene_id}` | Delete a scene, and what refers to it |
 | `POST /scenes/{scene_id}/snapshot` | Give a scene what its virtuals run now, or those of `virtual_ids`. With `name` it is renamed in the same step |
-| `POST /scenes/{scene_id}/activate` | Give the virtuals what the scene has for them; `not_set` names those that could not be set, and why |
+| `POST /scenes/{scene_id}/activate` | Give the virtuals what the scene has for them; `not_set` names those that could not be set, and why, and `switched_off` the lights that made room |
 | `POST /scenes/{scene_id}/deactivate` | Clear the effects of the virtuals that the scene sets |
 
 Colours and gradients:
@@ -774,6 +774,17 @@ Behaviour worth knowing:
   playlist of every scene is not listed.
 - v2 does not show a scene's `scene_midiactivate`, `scene_puturl` and
   `scene_payload`, which only v1 clients use. Every change through v2 keeps them.
+- LedFx switches lights off that share LEDs with one that goes on, or that a device
+  can't show beside it. The answers that switch a light on name them in
+  `switched_off`: of `PATCH /virtuals/{virtual_id}`, `PUT …/effect`,
+  `apply-preset`, `copy-effect`, `set-effect`, `POST /scenes/{scene_id}/activate`
+  and the playlist player. Each entry has the `virtual_id` that went off, the
+  `by_virtual_id` that took its place, and a `reason`: `same_leds` or `same_device`.
+  A light that a scene stops itself is not among them. The light keeps its effect:
+  `{"active": true}` brings it back, and switches the other one off. After a
+  `fallback_s` it comes back by itself. Until then the light has the same entry in
+  `off_because`, also when no request of yours switched it off, as with the next
+  scene of a playlist.
 - `PUT …/effect` without a `config` restores the settings the virtual last used
   for the type; if one of them no longer passes the type's checks, that is a 409
   naming the field, and nothing starts.
@@ -854,7 +865,8 @@ LedFx   {"type": "ok", "id": 1, "fps": null}
   `virtual_ids` or `active_virtual_ids` change. LedFx looks for these at most
   four times a second, so they come up to a quarter of a second after the virtual's.
   What a scene or a virtual shows of a preset follows that preset and has no
-  notice of its own, and neither has the time left of a playlist's scene.
+  notice of its own, and neither has the time left of a playlist's scene. Why LedFx
+  switched a virtual off is in its `off_because`.
 - **To miss nothing,** subscribe, wait for the `ok`, then read over REST. After
   a reconnect, do that again. While you are connected no notice is lost: those
   that wait for a slow client are merged.

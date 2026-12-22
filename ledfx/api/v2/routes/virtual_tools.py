@@ -22,6 +22,7 @@ from ledfx.api.v2.models.virtuals import (
     Oneshot,
     SetEffectAll,
     SetEffectAllCounts,
+    SwitchedOff,
     VirtualNotSet,
 )
 from ledfx.configuration.models import GlobalEffectUpdate, OneshotParams
@@ -92,11 +93,15 @@ async def set_effect_on_virtuals(
         config = PluginConfig.model_validate(
             checked_config(variant, body.config, body.config)
         )
-    result = ledfx.virtuals.set_effect_all(
-        body.type, config, body.virtual_ids, fallback=body.fallback_s
-    )
+    with ledfx.virtuals.noting_switched_off() as switched_off:
+        result = ledfx.virtuals.set_effect_all(
+            body.type, config, body.virtual_ids, fallback=body.fallback_s
+        )
     return SetEffectAllCounts(
-        applied=result.applied, blocked=result.blocked, failed=result.failed
+        applied=result.applied,
+        blocked=result.blocked,
+        failed=result.failed,
+        switched_off=SwitchedOff.each(switched_off),
     )
 
 
@@ -184,5 +189,9 @@ async def copy_effect(
     The others run it. 404 if a target does not exist, and 409 if this virtual
     runs nothing; nothing is copied then.
     """
-    not_set = ledfx.virtuals.copy_effect(virtual_id, body.targets)
-    return CopyEffectResult(not_set=VirtualNotSet.each(not_set))
+    with ledfx.virtuals.noting_switched_off() as switched_off:
+        not_set = ledfx.virtuals.copy_effect(virtual_id, body.targets)
+    return CopyEffectResult(
+        not_set=VirtualNotSet.each(not_set),
+        switched_off=SwitchedOff.each(switched_off),
+    )

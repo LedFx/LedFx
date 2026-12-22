@@ -309,8 +309,8 @@ async def test_a_light_runs_it(v2_client: Client) -> None:
     effect_id = (await _save(v2_client))["id"]
     effect = f"{BIRD}/effect"
     resp = await v2_client.put(effect, json={"type": effect_id, "config": {"width": 1}})
-    shown = await resp.json()
-    assert resp.status == 200, shown
+    assert resp.status == 200, await resp.text()
+    shown = (await resp.json())["effect"]
     assert shown["type"] == effect_id
     assert (shown["config"]["width"], shown["config"]["brightness"]) == (1, 1)
 
@@ -357,7 +357,7 @@ async def test_presets_follow_a_change_of_the_dials(v2_client: Client) -> None:
     assert (await (await v2_client.get(where)).json())["effect"]["config"]["width"] == 1
     ref: Json = {"type": effect_id, "preset_id": preset["id"]}
     resp = await v2_client.post(f"{BIRD}/apply-preset", json=ref)
-    assert (await resp.json())["config"]["width"] == 1
+    assert (await resp.json())["effect"]["config"]["width"] == 1
     active = await (await v2_client.get(f"{BIRD}/presets")).json()
     assert {p["name"] for p in active if p["active"]} == {"reset", "Wide"}
     resp = await v2_client.patch(where, json={"config": {"brightness": 0.5}})
@@ -448,7 +448,7 @@ async def test_a_text_that_differs_from_light_to_light(v2_client: Client) -> Non
     effect: Json = {"type": saved["id"], "config": {"text": "Good night"}}
     resp = await v2_client.put(f"{BIRD}/effect", json=effect)
     assert resp.status == 200, await resp.text()
-    assert (await resp.json())["config"]["text"] == "Good night"
+    assert (await resp.json())["effect"]["config"]["text"] == "Good night"
 
     effect["config"] = {"text": "Good\nnight"}
     resp = await v2_client.put(f"{BIRD}/effect", json=effect)

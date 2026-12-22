@@ -1865,7 +1865,8 @@ export interface paths {
         /**
          * Give the scene's virtuals what it has for them.
          * @description Answers the virtuals it could not set, and why: one that is gone, say, or
-         *     whose effect type is. The others are set.
+         *     whose effect type is. The others are set. switched_off has the lights that
+         *     LedFx switched off for them, but none that the scene stops itself.
          */
         post: operations["activate_scene"];
         delete?: never;
@@ -2495,6 +2496,9 @@ export interface paths {
          *
          *     dmx_paused keeps the DMX input off the virtual, which goes on with its
          *     effect.
+         *
+         *     switched_off has the lights that make room: for one that goes on, or for the
+         *     new segments of one that is on.
          */
         patch: operations["update_virtual"];
         trace?: never;
@@ -2610,8 +2614,8 @@ export interface paths {
          *     this virtual last used for the type apply (409 if they no longer pass
          *     the type's checks). With fallback_s the current effect comes back after
          *     that many seconds (409 if the virtual is being streamed to), and so do the
-         *     virtuals that it paused to get their pixels. Starting an effect makes the
-         *     virtual active.
+         *     virtuals that it paused to get their pixels: those in switched_off. Starting an
+         *     effect makes the virtual active.
          */
         put: operations["set_effect"];
         post?: never;
@@ -4132,6 +4136,8 @@ export interface components {
         CopyEffectResult: {
             /** Not Set */
             not_set: components["schemas"]["VirtualNotSet"][];
+            /** Switched Off */
+            switched_off: components["schemas"]["SwitchedOff"][];
         };
         /**
          * CrashReport
@@ -16106,6 +16112,17 @@ export interface components {
             /** Type */
             type: string;
         };
+        /**
+         * EffectStarted
+         * @description The effect that a virtual runs now, and the lights that LedFx switched off
+         *     for it.
+         */
+        EffectStarted: {
+            /** Effect */
+            effect: (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"];
+            /** Switched Off */
+            switched_off: components["schemas"]["SwitchedOff"][];
+        };
         /** EffectState_bands */
         EffectState_bands: {
             config: WithRequired<components["schemas"]["EffectConfig_bands"], "blur" | "flip" | "mirror" | "brightness" | "background_color" | "background_brightness" | "diag" | "gradient_source" | "gradient" | "gradient_roll" | "gradient_roll_bass" | "band_count" | "align">;
@@ -19094,6 +19111,11 @@ export interface components {
              * @description In the order of this round
              */
             scene_ids: string[];
+            /**
+             * Switched Off
+             * @description The lights that LedFx switched off for that scene, when it began
+             */
+            switched_off: components["schemas"]["SwitchedOff"][];
             /** @description The timing it plays with: of its start, or else its own */
             timing: components["schemas"]["PlaylistTiming"] | null;
         };
@@ -19484,6 +19506,8 @@ export interface components {
         SceneActivation: {
             /** Not Set */
             not_set: components["schemas"]["VirtualNotSet"][];
+            /** Switched Off */
+            switched_off: components["schemas"]["SwitchedOff"][];
         };
         /**
          * SceneCreate
@@ -19866,6 +19890,8 @@ export interface components {
             blocked: number;
             /** Failed */
             failed: number;
+            /** Switched Off */
+            switched_off: components["schemas"]["SwitchedOff"][];
         };
         /**
          * SettingsHolder
@@ -20136,6 +20162,26 @@ export interface components {
          * @enum {string}
          */
         Suits: "strip" | "matrix" | "both";
+        /**
+         * SwitchedOff
+         * @description A light that LedFx switched off, as another one took its place. It keeps
+         *     its effect: active true switches it on again, and the other one off.
+         */
+        SwitchedOff: {
+            /**
+             * By Virtual Id
+             * @description The light that took its place
+             */
+            by_virtual_id: string;
+            /**
+             * Reason
+             * @description same_leds: they share LEDs. same_device: a device shows either its own light or those that others put on it
+             * @enum {string}
+             */
+            reason: "same_leds" | "same_device";
+            /** Virtual Id */
+            virtual_id: string;
+        };
         /**
          * SystemInfo
          * @description LedFx itself: what it is, and how it runs.
@@ -20759,6 +20805,8 @@ export interface components {
             matching_preset_id: string | null;
             /** Name */
             name: string;
+            /** @description Why it is off, if LedFx switched it off for another light. Null while it is on, and when somebody switched it off */
+            off_because: components["schemas"]["SwitchedOff"] | null;
             /** @description The part of a device that this virtual was made for */
             part_of: components["schemas"]["DevicePart"] | null;
             /**
@@ -21107,6 +21155,72 @@ export interface components {
             dmx_paused?: boolean;
             /** Segments */
             segments?: components["schemas"]["VirtualSegment"][];
+        };
+        /**
+         * VirtualUpdated
+         * @description A virtual after a change, and the lights that LedFx switched off for it.
+         */
+        VirtualUpdated: {
+            /** Active */
+            active: boolean;
+            /** Auto Generated */
+            auto_generated: boolean;
+            /**
+             * Color Override
+             * @description The colour or gradient of the venue's pad that recolours this virtual, or null
+             */
+            color_override: string | null;
+            config: components["schemas"]["VirtualConfigView"];
+            /**
+             * Device Id
+             * @description The device whose own virtual this is. Null for any other, whichever devices its segments are on
+             */
+            device_id: string | null;
+            /**
+             * Dmx Mapped
+             * @description Whether a DMX input controls this virtual, itself or by its venue
+             */
+            dmx_mapped: boolean;
+            /**
+             * Dmx Paused
+             * @description Whether the DMX input is kept off this virtual. A pause of its venue or of the DMX input does not show here.
+             */
+            dmx_paused: boolean;
+            /** @description An effect that somebody makes at this moment and that shows in place of this virtual's (GET /effect-drafts/{draft_id}), also while it is not active. Everything else here is as without it. */
+            draft: components["schemas"]["DraftOnLight"] | null;
+            /** Effect */
+            effect: (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"] | null;
+            /** Id */
+            id: string;
+            /** Last Effect Type */
+            last_effect_type: string | null;
+            /**
+             * Led Count
+             * @description How many device pixels the segments hold, without the gaps; a pixel that two segments share counts once
+             */
+            led_count: number;
+            /**
+             * Matching Preset Id
+             * @description The first preset of the effect's type with the settings of effect, or null
+             */
+            matching_preset_id: string | null;
+            /** Name */
+            name: string;
+            /** @description Why it is off, if LedFx switched it off for another light. Null while it is on, and when somebody switched it off */
+            off_because: components["schemas"]["SwitchedOff"] | null;
+            /** @description The part of a device that this virtual was made for */
+            part_of: components["schemas"]["DevicePart"] | null;
+            /**
+             * Pixel Count
+             * @description How many pixels the effect draws: with the gaps, and with the mapping copy only the longest segment
+             */
+            pixel_count: number;
+            /** Segments */
+            segments: components["schemas"]["VirtualSegmentView"][];
+            /** Streaming */
+            streaming: boolean;
+            /** Switched Off */
+            switched_off: components["schemas"]["SwitchedOff"][];
         };
         /**
          * WLEDConfigToAdd
@@ -32502,7 +32616,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Virtual"];
+                    "application/json": components["schemas"]["VirtualUpdated"];
                 };
             };
             /** @description Bad Request */
@@ -32600,7 +32714,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"];
+                    "application/json": components["schemas"]["EffectStarted"];
                 };
             };
             /** @description Bad Request */
@@ -33048,7 +33162,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"];
+                    "application/json": components["schemas"]["EffectStarted"];
                 };
             };
             /** @description Bad Request */

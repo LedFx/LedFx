@@ -84,7 +84,7 @@ async def _apply(client: Client, effect_type: str, preset_id: str) -> EffectJson
         f"{BIRD}/apply-preset", json={"type": effect_type, "preset_id": preset_id}
     )
     assert resp.status == 200, await resp.text()
-    effect: EffectJson = await resp.json()
+    effect: EffectJson = (await resp.json())["effect"]
     return effect
 
 
