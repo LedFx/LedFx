@@ -1,0 +1,232 @@
+"""Crash reports, which go to LedFx's developers at Sentry (sentry.io).
+
+Nothing goes out before start_crash_reports, and nothing after stop_crash_reports.
+
+A report is made from a list of what may be in it (clean_report), so nothing
+that a new version of sentry_sdk adds gets out by itself. No text is on that
+list, neither an error's nor a log line's: any of them can hold a name, an
+address or a password, and no pattern finds them all.
+"""
+
+import errno
+import logging
+import os
+import platform
+import re
+import subprocess
+import sys
+from typing import TYPE_CHECKING, cast
+
+import sentry_sdk
+from sentry_sdk.integrations.atexit import AtexitIntegration
+from sentry_sdk.integrations.dedupe import DedupeIntegration
+from sentry_sdk.integrations.excepthook import ExcepthookIntegration
+from sentry_sdk.integrations.logging import LoggingIntegration
+from sentry_sdk.integrations.threading import ThreadingIntegration
+from sentry_sdk.transport import HttpTransport, Transport
+from typing_extensions import override
+
+from ledfx.consts import PROJECT_VERSION
+from ledfx.updates import is_release
+from ledfx.utils import currently_frozen
+
+if TYPE_CHECKING:
+    from sentry_sdk.envelope import Envelope
+    from sentry_sdk.types import Breadcrumb, BreadcrumbHint, Event, Hint
+
+_LOGGER = logging.getLogger(__name__)
+
+_RELEASES_DSN = (
+    "https://dc6070345a8dfa1f2f24433d16f7a133@o482797.ingest.sentry.io/4506350233321472"
+)
+_DEVELOPMENT_DSN = (
+    "https://b192934eebd517c86bf7e9c512b3888a@o482797.ingest.sentry.io/4506350241841152"
+)
+
+# ---- what is in a report ----
+
+_REPORT = (
+    "event_id",
+    "timestamp",
+    "platform",  # the language: python
+    "level",
+    "release",
+    "environment",
+    "sdk",
+)
+_ERROR = ("type", "module")
+# The last four say which error of an exception group, or of a chain, it is.
+_MECHANISM = (
+    "type",
+    "handled",
+    "exception_id",
+    "parent_id",
+    "is_exception_group",
+    "source",
+)
+_FRAME = ("function", "module", "lineno", "in_app")
+_LOG_LINE = ("type", "level", "timestamp")
+
+
+def _only(parts: object, names: tuple[str, ...]) -> dict[str, object]:
+    """The entries of parts, one part of a report, that are in names."""
+    if not isinstance(parts, dict):
+        return {}
+    return {name: parts[name] for name in names if name in parts}
+
+
+def _where_it_was_logged(record: logging.LogRecord) -> str:
+    """The place in the code that logged a line, in place of its text. The name of
+    a logger that is no module can hold the name or address of a device."""
+    module = record.name if record.name in sys.modules else record.module
+    return f"{module}, {record.funcName}, line {record.lineno}"
+
+
+def _system_error(error: dict[str, object]) -> str:
+    """The name of an error of the operating system, such as ENOSPC."""
+    found = error.get("mechanism")
+    for name in ("meta", "errno", "number"):
+        found = found.get(name) if isinstance(found, dict) else None
+    return errno.errorcode.get(found, "") if isinstance(found, int) else ""
+
+
+def _clean_frame(frame: dict[str, object]) -> dict[str, object]:
+    # A file outside of every package has its whole path here.
+    file = re.split(r"[\\/]", str(frame.get("filename")))
+    absolute = file[0] == "" or file[0].endswith(":")
+    return {
+        **_only(frame, _FRAME),
+        "filename": file[-1] if absolute else "/".join(file),
+    }
+
+
+def _clean_stack(part: dict[str, object]) -> dict[str, object]:
+    stacktrace = part.get("stacktrace")
+    frames = stacktrace.get("frames") if isinstance(stacktrace, dict) else None
+    return {"frames": [_clean_frame(frame) for frame in frames or ()]}
+
+
+def _clean_error(error: dict[str, object]) -> dict[str, object]:
+    return {
+        **_only(error, _ERROR),
+        "value": _system_error(error),
+        "mechanism": _only(error.get("mechanism"), _MECHANISM),
+        "stacktrace": _clean_stack(error),
+    }
+
+
+def clean_report(event: "Event", hint: "Hint") -> "Event":
+    """The report to send for event: only what is named here."""
+    whole = cast("dict[str, object]", event)
+    report = _only(whole, _REPORT)
+    report["contexts"] = {
+        "runtime": {
+            "name": platform.python_implementation(),
+            "version": platform.python_version(),
+        },
+        "os": {"name": platform.system()},
+    }
+    if (record := hint.get("log_record")) is not None:
+        report["logentry"] = {"message": _where_it_was_logged(record)}
+    if errors := event.get("exception", {}).get("values"):
+        report["exception"] = {"values": [_clean_error(error) for error in errors]}
+    if threads := whole.get("threads"):  # an error logged with stack_info
+        values = threads.get("values") if isinstance(threads, dict) else None
+        report["threads"] = {
+            "values": [{"stacktrace": _clean_stack(thread)} for thread in values or ()]
+        }
+    # They come from clean_log_line.
+    report["breadcrumbs"] = whole.get("breadcrumbs", {"values": []})
+    return cast("Event", report)
+
+
+def clean_log_line(crumb: "Breadcrumb", hint: "BreadcrumbHint") -> "Breadcrumb | None":
+    """A line of the log as a report shows it, or None to leave it out."""
+    record = hint.get("log_record")
+    if record is None:
+        return None
+    return {**_only(crumb, _LOG_LINE), "message": _where_it_was_logged(record)}
+
+
+# ---- sending them ----
+
+
+class _ReportSender(HttpTransport):
+    """Sends reports in a thread, and none that still waits once stopped is set."""
+
+    stopped = False
+
+    @override
+    def _send_envelope(self, envelope: "Envelope") -> None:
+        if not self.stopped:
+            super()._send_envelope(envelope)
+
+
+def _commit() -> str:
+    """The commit that this development build is of."""
+    if currently_frozen():
+        return os.getenv("GITHUB_SHA", "unknown")[:7]
+    try:
+        head = subprocess.run(
+            ["git", "rev-parse", "--short=7", "HEAD"],
+            cwd=os.path.dirname(__file__),
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=True,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    return head.stdout.strip()
+
+
+def _reporter(transport: type[Transport] | Transport) -> sentry_sdk.Client:
+    """A Sentry client that makes our reports, and hands them to transport."""
+    released = is_release()
+    return sentry_sdk.Client(
+        _RELEASES_DSN if released else _DEVELOPMENT_DSN,
+        transport=transport,
+        release=f"ledfx@{PROJECT_VERSION}" + ("" if released else f"-{_commit()}"),
+        # Only what finds errors. The others add the installed packages and the
+        # command line, and headers of Sentry's to every request LedFx makes.
+        default_integrations=False,
+        auto_enabling_integrations=False,
+        integrations=[
+            LoggingIntegration(level=logging.INFO, event_level=logging.ERROR),
+            ExcepthookIntegration(),
+            ThreadingIntegration(),
+            AtexitIntegration(),
+            DedupeIntegration(),
+        ],
+        # These would go out without any error.
+        auto_session_tracking=False,
+        send_client_reports=False,
+        # A peer dropping its socket (a browser tab reloading, a script
+        # exiting mid-request) is expected; Windows reports it as these.
+        # Applies to captured exceptions and to error logs with exc_info.
+        ignore_errors=[ConnectionResetError, ConnectionAbortedError],
+        include_local_variables=False,
+        include_source_context=False,
+        before_breadcrumb=clean_log_line,
+        before_send=clean_report,
+    )
+
+
+def start_crash_reports() -> None:
+    """Report every error from now on."""
+    if sentry_sdk.get_client().is_active():
+        return
+    sentry_sdk.get_global_scope().set_client(_reporter(_ReportSender))
+    _LOGGER.info("Crash reports are on: LedFx sends them to its developers.")
+
+
+def stop_crash_reports() -> None:
+    """Send nothing more, also no report that still waits to be sent."""
+    client = sentry_sdk.get_client()
+    if not client.is_active():
+        return
+    if isinstance(client.transport, _ReportSender):
+        client.transport.stopped = True
+    sentry_sdk.get_global_scope().set_client(None)
+    client.close(timeout=0)
+    _LOGGER.info("Crash reports are off.")

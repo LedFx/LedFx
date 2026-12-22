@@ -16,7 +16,7 @@ import sys
 import threading
 from logging.handlers import RotatingFileHandler
 
-from ledfx.sentry_config import setup_sentry
+from ledfx.crash_reports import start_crash_reports
 
 try:
     import psutil
@@ -304,7 +304,7 @@ def main():
             p.nice(15)
 
     if args.offline_mode is False:
-        setup_sentry()
+        start_crash_reports()
 
     if args.sentry_test:
         _LOGGER.warning("Steering LedFx into a brick wall.")

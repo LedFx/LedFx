@@ -17,7 +17,6 @@ import aiohttp
 import pytest
 import requests
 import sentry_sdk
-import sentry_sdk.client
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from sentry_sdk.envelope import Envelope
@@ -42,12 +41,12 @@ from ledfx.configuration.paths import get_log_file_location
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.core import LedFxCore
+from ledfx.crash_reports import start_crash_reports, stop_crash_reports
 from ledfx.devices import Device, NetworkedDevice
 from ledfx.devices.nanoleaf import NanoleafDevice, put_tcp_frame
 from ledfx.effects.singleColor import SingleColorEffect
 from ledfx.integrations import Integration
 from ledfx.log_queue import LogQueue
-from ledfx.sentry_config import setup_sentry
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import install_virtuals
@@ -114,7 +113,7 @@ class RedirectingPanel(Panel):
 
 @pytest.fixture
 def reports(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
-    """What the release's Sentry setup would send, as JSON."""
+    """What a release would send, as JSON."""
     sent: list[str] = []
 
     class Recorder(Transport):
@@ -123,12 +122,11 @@ def reports(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
                 sent.append(json.dumps(event))
 
     monkeypatch.setenv("IS_RELEASE", "true")
-    monkeypatch.setattr(sentry_sdk.client, "make_transport", Recorder)
+    monkeypatch.setattr("ledfx.crash_reports._ReportSender", Recorder)
     with sentry_sdk.isolation_scope():
-        setup_sentry()
+        start_crash_reports()
         yield sent
-        sentry_sdk.get_client().close()
-        sentry_sdk.get_global_scope().set_client(None)
+        stop_crash_reports()
 
 
 @pytest.fixture
@@ -288,9 +286,7 @@ def test_a_running_ledfx_tells_no_secret(
     assert MARK not in log
     assert any("id='nanoleaf-good'" in message for message in streamed)
     assert [message for message in streamed if MARK in message] == []
-    assert any("Something broke" in report for report in reports)
-    # A report has the last log lines, so what the log tells matters here too.
-    assert any("id='nanoleaf-good'" in report for report in reports)
+    assert any("test_secrets_stay_private, run, line" in report for report in reports)
     assert [report for report in reports if MARK in report] == []
 
 
@@ -363,10 +359,11 @@ def test_a_failed_migration_does_not_quote_the_config(
     store = ConfigStore.load(str(tmp_path))
 
     # Both name the error and its place.
-    for text in (str(store.error), log_file.read_text(), *reports):
+    for text in (str(store.error), log_file.read_text()):
         assert "ValueError in" in text
         assert "test_secrets_stay_private.py, line" in text
         assert MARK not in text
+    assert MARK not in "".join(reports)
     assert reports
 
 
@@ -418,16 +415,19 @@ async def test_no_library_logs_what_could_be_secret_in_a_url(
     with log_queue.reader() as records:
         streamed = records.get_nowait()
     failed, noticed = reports
-    for text in (log, console.getvalue(), failed, noticed):
+    for text in (log, console.getvalue()):
         assert "ws://host/first" in text
         assert "ws://host/second" in text
         assert MARK not in text
-    for text in (log, str(streamed.msg), failed):
+    for text in (failed, noticed):
+        assert "//host" not in text
+        assert MARK not in text
+    assert "RuntimeError" in failed
+    for text in (log, str(streamed.msg)):
         assert "RuntimeError" in text
         assert "ws://host/third" in text
         assert "//host/fourth" in text
         assert MARK not in text
-    assert "http://host/fifth" in noticed
 
 
 @pytest.mark.parametrize(
@@ -462,11 +462,13 @@ async def test_a_sendspin_server_that_refuses_the_login_leaves_none_in_the_log(
 
     log = log_file.read_text()
     [report] = reports
-    for text in (log, report):
-        assert f"Connecting to Sendspin server at {shown.format(address)}" in text
-        assert "Sendspin connection attempt failed" in text
-        assert "401" in text
-        assert MARK not in text
+    assert f"Connecting to Sendspin server at {shown.format(address)}" in log
+    assert "401" in log
+    assert "Sendspin connection attempt failed" in log
+    assert MARK not in log
+    assert "ledfx.sendspin.stream, _connect_and_receive, line" in report
+    assert address not in report
+    assert MARK not in report
 
 
 async def test_a_changed_device_is_logged_without_its_settings(
@@ -520,7 +522,7 @@ def test_a_crash_report_has_no_local_variables(reports: list[str]) -> None:
     except RuntimeError:
         _LOGGER.exception("Could not connect")
     [report] = reports
-    assert "boom" in report
+    assert '"function": "connect"' in report
     assert MARK not in report
 
 
@@ -550,5 +552,5 @@ async def test_a_crash_report_has_no_request_body(reports: list[str]) -> None:
             "/api/integrations", json={"type": "mqtt", "config": {"password": MARK}}
         )
     [report] = reports
-    assert "/api/integrations" in report
+    assert "test_secrets_stay_private, add, line" in report
     assert MARK not in report
