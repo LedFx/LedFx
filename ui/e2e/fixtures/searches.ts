@@ -1,10 +1,15 @@
 // The answers to LedFx's searches, so that a test never looks at a network or a USB port.
 import type { Page } from '@playwright/test';
+import type { components } from '../../src/lib/api/generated/v2';
+
+type Job = components['schemas']['Job'];
 
 export interface Search {
 	result?: object[];
 	/** Why it failed. */
 	problem?: string;
+	/** Somebody else cancelled it. */
+	stopped?: boolean;
 	/** It goes on until this is true. */
 	done?: () => boolean;
 }
@@ -41,15 +46,27 @@ async function jobNotices(page: Page) {
 export async function answerSearches(page: Page, searches: Record<string, Search>) {
 	const asked: Record<string, unknown[]> = {};
 	const job = (type: string, ended: boolean) => {
-		const { result = [], problem, done = () => true } = searches[type] ?? {};
+		const { result = [], problem, stopped, done = () => true } = searches[type] ?? {};
 		const over = ended && done();
 		return {
 			id: type,
-			kind: `discover-${type}`,
-			status: over ? (problem ? 'failed' : 'succeeded') : 'running',
-			result: over || searches[type]?.done ? result : [],
-			problem: over && problem ? { status: 503, detail: problem } : null
-		};
+			// A later LedFx can have kinds of its own, which a test of the page makes up.
+			kind: `discover-${type}` as Job['kind'],
+			status: over ? (stopped ? 'cancelled' : problem ? 'failed' : 'succeeded') : 'running',
+			can_cancel: true,
+			// What was found is each test's own.
+			result: (over || searches[type]?.done ? result : []) as Job['result'],
+			problem:
+				over && problem
+					? {
+							status: 503,
+							title: 'Unavailable',
+							detail: problem,
+							type: 'about:blank',
+							instance: `/api/v2/jobs/${type}`
+						}
+					: null
+		} satisfies Job;
 	};
 	const tell = await jobNotices(page);
 	/** Of the searches that have not been read to their end. */

@@ -28,3 +28,16 @@ test('gives the reasons that no setting shows, and not those that one does', asy
 	expect(submission.unplaced(() => true)).toBeUndefined();
 	expect(submission.unplaced(() => false)).toBe('Required. Too low');
 });
+
+test('forgets the reason of a setting that has changed, also in the sentence', async () => {
+	const submission = new Submission();
+	const fields = { name: 'Required', speed: 'Too low' };
+	await submission.run(() => Promise.reject(new ApiError(422, 'Required. Too low', fields)));
+	submission.forget('colour');
+	expect(submission.problem).toBe('Required. Too low');
+	submission.forget('name');
+	expect(submission.fields).toEqual({ speed: 'Too low' });
+	expect(submission.problem).toBe('Too low');
+	submission.forget('speed');
+	expect(submission.problem).toBeUndefined();
+});

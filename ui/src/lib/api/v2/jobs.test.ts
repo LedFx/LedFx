@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApiError } from '../errors';
+import type { components } from '../generated/v2';
 import { v2 } from '../http';
 import { FALLBACK_MS, jobChanged, runJob, searchEach } from './jobs';
 
@@ -15,8 +16,20 @@ const server = (name: string) => ({
 type Server = ReturnType<typeof server>;
 const isServer = (item: object): item is Server => 'server_url' in item;
 
-const job = (status: string, names: string[], problem: object | null = null) =>
-	({ id: 'job', kind: 'discover-sendspin', status, result: names.map(server), problem }) as never;
+type Job = components['schemas']['Job'];
+const job = (
+	status: Job['status'],
+	names: string[],
+	problem: Job['problem'] = null
+) =>
+	({
+		id: 'job',
+		kind: 'discover-sendspin',
+		status,
+		result: names.map(server),
+		problem,
+		can_cancel: true
+	}) satisfies Job as never;
 
 const start = (first: never) => () => Promise.resolve(first);
 const names = (tell: ReturnType<typeof vi.fn>) =>
@@ -25,6 +38,7 @@ const names = (tell: ReturnType<typeof vi.fn>) =>
 beforeEach(() => {
 	vi.useFakeTimers();
 	vi.mocked(v2.GET).mockReset();
+	vi.mocked(v2.POST).mockReset();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -41,7 +55,13 @@ test('tells what was found so far, until the job ends', async () => {
 });
 
 test('throws the job’s problem, after telling what it had found', async () => {
-	const problem = { status: 503, detail: 'No answer.' };
+	const problem = {
+		status: 503,
+		title: 'Unavailable',
+		detail: 'No answer.',
+		type: 'about:blank',
+		instance: '/api/v2/jobs/job'
+	};
 	const tell = vi.fn();
 	const run = runJob(
 		start(job('failed', ['a'], problem)),
@@ -63,6 +83,8 @@ test('asks no more once the page is left', async () => {
 	await run;
 	expect(v2.GET).not.toHaveBeenCalled();
 	expect(tell).toHaveBeenCalledTimes(1);
+	// Others may wait for the same search.
+	expect(v2.POST).not.toHaveBeenCalled();
 });
 
 test('a request that leaving the page stops is no failure', async () => {
@@ -126,4 +148,12 @@ test('a notice that comes before the answer to the start is not lost', async () 
 	await vi.advanceTimersByTimeAsync(0);
 	expect(v2.GET).toHaveBeenCalledTimes(1);
 	await run;
+});
+
+test('says that somebody else stopped it, after telling what it had found', async () => {
+	const tell = vi.fn();
+	const signal = new AbortController().signal;
+	const run = runJob(start(job('cancelled', ['a'])), isServer, tell, signal);
+	await expect(run).rejects.toThrow('The search was stopped.');
+	expect(names(tell)).toEqual([['a']]);
 });

@@ -29,6 +29,10 @@
 			: listed(scene.virtuals.map(({ virtual_id: id }) => nameOf(id)))
 	);
 
+	const others = $derived(
+		ledfx.scenes.filter((each) => each.id !== scene.id).map(({ name }) => name)
+	);
+
 	async function start() {
 		const missed = await ledfx.api.startScene(scene.id);
 		if (missed.length > 0) {
@@ -59,6 +63,7 @@
 	bind:open={renaming}
 	title={m.scene_card_rename()}
 	initial={scene.name}
+	taken={others}
 	save={(name) => ledfx.api.renameScene(scene.id, name)}
 />
 <ConfirmDialog

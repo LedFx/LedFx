@@ -30,6 +30,14 @@ export class Submission {
 		return reasonsOf(reasons.filter(([key]) => !isShown(key)).map(([, reason]) => reason));
 	}
 
+	/** Their reasons no longer hold: the settings have another value, or aren't needed any more. */
+	forget(...keys: string[]): void {
+		if (!keys.some((key) => key in this.fields)) return;
+		const kept = Object.entries(this.fields).filter(([key]) => !keys.includes(key));
+		this.fields = Object.fromEntries(kept);
+		this.problem = reasonsOf(kept.map(([, reason]) => reason));
+	}
+
 	clear(): void {
 		this.problem = undefined;
 		this.fields = {};

@@ -1,5 +1,6 @@
 import { faults } from './fixtures/faults';
 import { DESK, expect, ROOM, test, read } from './fixtures/ledfx';
+import { wider } from './fixtures/pages';
 import { answerSearches } from './fixtures/searches';
 
 test('add a device, see its light, rename it, remove it', async ({ page, request }) => {
@@ -82,6 +83,17 @@ test('an address is marked as needed only while the way of sending needs one', a
 	await page.getByRole('combobox', { name: 'Transmission' }).click();
 	await page.getByRole('option', { name: 'multicast' }).click();
 	await expect(address).not.toHaveAttribute('aria-required');
+});
+
+test('a refusal goes when its setting is no longer needed', async ({ page }) => {
+	await page.goto('/#/add-device/e131');
+	await page.getByRole('textbox', { name: 'Name' }).fill('Stage');
+	await page.getByRole('button', { name: 'Add device' }).click();
+	const reason = page.getByText('unicast needs an ip_address');
+	await expect(reason).toBeVisible();
+	await page.getByRole('combobox', { name: 'Transmission' }).click();
+	await page.getByRole('option', { name: 'multicast' }).click();
+	await expect(reason).toBeHidden();
 });
 
 test.describe('the search for devices', () => {
@@ -169,6 +181,15 @@ test.describe('the search for devices', () => {
 		await page.goto('/#/add-device');
 		await page.getByRole('button', { name: 'Search' }).click();
 		await expect(page.getByText('Nothing was found.')).toBeVisible();
+	});
+
+	test('a search that somebody else stopped says so', async ({ page }) => {
+		await answerSearches(page, { wled: { stopped: true }, lifx: { stopped: true } });
+		await page.goto('/#/add-device');
+		await page.getByRole('button', { name: 'Search' }).click();
+		await expect(page.getByRole('status').getByText('LIFX: The search was stopped.')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Search again' })).toBeEnabled();
+		await expect(page.getByText('Nothing was found.')).toBeHidden();
 	});
 
 	test('OpenRGB is asked at the address that is typed', async ({ page }) => {
@@ -259,13 +280,11 @@ test.describe('the search for devices', () => {
 				await page.goto('/#/add-device');
 				await page.getByRole('button', { name: 'Search' }).click();
 				await expect(page.getByRole('button', { name: 'Add Launchpad X' })).toBeVisible();
-				const wider = () =>
-					page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-				expect(await wider()).toBeLessThanOrEqual(0);
+				expect(await wider(page)).toBeLessThanOrEqual(0);
 				expect(await faults(page)).toEqual([]);
 				await page.goto('/#/add-device/openrgb');
 				await expect(page.getByRole('region', { name: 'Find what OpenRGB sees' })).toBeVisible();
-				expect(await wider()).toBeLessThanOrEqual(0);
+				expect(await wider(page)).toBeLessThanOrEqual(0);
 				expect(await faults(page)).toEqual([]);
 			});
 		}

@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import PlusIcon from '@lucide/svelte/icons/plus';
+	import { toast } from 'svelte-sonner';
 	import type { Playlist, PlaylistItem, Scene } from '$lib/api/types';
 	import { SECONDS_LIMITS } from '$lib/api/v2/playlists';
 	import { Button } from '$lib/components/ui/button';
@@ -38,12 +39,17 @@
 		switched = undefined;
 		submission.clear();
 	}
+	/** A reason is said of a place in the list: moving or removing puts another scene there. */
+	const forgetReasons = () => submission.forget(...draft.items.map((_, at) => `items.${at}`));
 	async function save() {
 		const items = draft.items.map(({ scene, seconds }) => ({ scene, seconds }));
 		const saved = await submission.run(() =>
 			ledfx.api.savePlaylist(every ? { every } : { items }, playlist.id)
 		);
-		if (saved) discard();
+		if (saved) {
+			discard();
+			toast.success(m.shared_saved());
+		}
 	}
 </script>
 
@@ -101,7 +107,10 @@
 </SaveForm>
 
 {#snippet row({ seconds }: PlaylistItem, at: number, scene: Scene | undefined)}
-	<li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+	<li
+		class="flex flex-wrap items-center gap-x-3 gap-y-2 py-3"
+		oninput={() => submission.forget(`items.${at}`)}
+	>
 		<div class="h-8 w-14 shrink-0 overflow-hidden rounded-sm bg-stage">
 			{#if scene}<ScenePicture {scene} />{/if}
 		</div>
@@ -118,7 +127,10 @@
 				aria-invalid={outside[at] || submission.fields[`items.${at}`] ? true : undefined}
 				placeholder={String(playlist.seconds)}
 				class="w-18"
-				onchange={(value) => draft.set(at, { seconds: value })}
+				onchange={(value) => {
+					submission.forget(`items.${at}`);
+					draft.set(at, { seconds: value });
+				}}
 			/>
 			<span class="mr-1 text-sm text-muted-foreground" aria-hidden="true">
 				{m.playlist_scenes_unit()}
@@ -129,8 +141,14 @@
 				removeLabel={m.playlist_scenes_remove({ place: at + 1 })}
 				isFirst={at === 0}
 				isLast={at === draft.items.length - 1}
-				onmove={(by) => draft.move(at, by)}
-				onremove={() => draft.remove(at)}
+				onmove={(by) => {
+					forgetReasons();
+					draft.move(at, by);
+				}}
+				onremove={() => {
+					forgetReasons();
+					draft.remove(at);
+				}}
 			/>
 		</div>
 		<ErrorText message={outside[at] ?? submission.fields[`items.${at}`]} class="w-full text-xs" />

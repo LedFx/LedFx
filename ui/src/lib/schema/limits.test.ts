@@ -10,4 +10,7 @@ test('says what a number has to be, only when it is outside the limits', () => {
 	expect(outsideLimits(11, limits)).toBe('Enter a number from 0.5 to 10.');
 	expect(outsideLimits(0, { min: 1 })).toBe('Enter a number of at least 1.');
 	expect(outsideLimits(2, { max: 1 })).toBe('Enter a number of at most 1.');
+	expect(outsideLimits(0, { min: 0.0001, max: 604800 })).toBe(
+		'Enter a number from 0.0001 to 604,800.'
+	);
 });

@@ -30,6 +30,7 @@
 	title={scene ? m.save_scene_change({ name: scene.name }) : m.shared_save_scene()}
 	description={m.save_scene_about()}
 	initial={scene?.name}
+	taken={ledfx.scenes.filter(({ id }) => id !== scene?.id).map(({ name }) => name)}
 	canSave={lights.length > 0}
 	{save}
 	onclosed={() => (picked = {})}

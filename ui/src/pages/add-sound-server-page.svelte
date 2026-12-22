@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
-	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import { onDestroy } from 'svelte';
 	import type { FoundServer, Settings, SoundServerType } from '$lib/api/types';
 	import FindPanel from '$lib/components/find-panel.svelte';
 	import FoundRow from '$lib/components/found-row.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
+	import TypeList from '$lib/components/type-list.svelte';
 	import { m } from '$lib/paraglide/messages.js';
 	import { goTo, href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -59,25 +59,10 @@
 				/>
 			{/snippet}
 		</FindPanel>
-		<section aria-labelledby="types">
-			<h2 id="types" class="mb-3 font-medium">{m.shared_choose_type()}</h2>
-			<ul class="divide-y overflow-hidden panel">
-				{#each ledfx.soundServerTypes as { id, name, summary } (id)}
-					<li>
-						<a
-							href={href({ name: 'add-sound-server', type: id })}
-							class="flex items-center justify-between gap-4 px-4 py-3 text-sm hover:bg-accent focus-visible:bg-accent"
-						>
-							<span>
-								<span class="block font-medium">{name}</span>
-								<span class="block text-muted-foreground">{summary}</span>
-							</span>
-							<ChevronRightIcon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-						</a>
-					</li>
-				{/each}
-			</ul>
-		</section>
+		<TypeList
+			types={ledfx.soundServerTypes}
+			to={(id) => href({ name: 'add-sound-server', type: id })}
+		/>
 	</div>
 {:else if kind}
 	<PageHeader

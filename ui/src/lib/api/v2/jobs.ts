@@ -1,4 +1,5 @@
 // Searches run as jobs of LedFx: start one, then read it at each of LedFx's notices until it has ended.
+import { m } from '../../paraglide/messages.js';
 import { ApiError, messageOf } from '../errors';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
@@ -18,9 +19,10 @@ export function jobChanged(id: string | null): void {
 }
 
 /**
- * Starts a job and follows it. Resolves when it has ended, or the signal aborts.
+ * Starts a job and follows it. Resolves when it has ended, or the signal aborts. That doesn't cancel
+ * the job: LedFx gives the same one to everybody who searches meanwhile, and it ends by itself.
  * is: what this kind of job finds. tell: gets all that were found so far, again and again.
- * Throws the job's problem.
+ * Throws the job's problem, and when somebody cancelled it.
  */
 export async function runJob<Item extends Found>(
 	start: (signal: AbortSignal) => Promise<Job>,
@@ -43,6 +45,7 @@ export async function runJob<Item extends Found>(
 			const found: Found[] = job.result ?? [];
 			tell(found.filter(is));
 			if (job.problem) throw new ApiError(job.problem.status, job.problem.detail);
+			if (job.status === 'cancelled') throw new Error(m.jobs_stopped());
 			if (job.status !== 'running') return;
 			const isTold = () => changed.has(job.id) || changed.has(null);
 			if (!isTold()) {

@@ -52,8 +52,8 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   rows, virtual and calibration don't appear.
 - **Integrations:** Settings → *Add an integration* → what it is good for, as cards → a page that says what you get and what has to be there first, with the maker's own steps, beside a short form. For MQTT and Home Assistant a search above the form finds brokers and fills in the address and port → its
   page, which says how the connection goes, what to look at when there is none, and what to do next. The texts are in `src/lib/integration-guides.ts`.
-- **A second light like one:** *Light settings* → *Duplicate* → a name → the copy opens, with the same parts and settings and running the same effect. Starting it turns off the lights on the same LEDs, and the dialog says so.
-  LedFx has no request for this, so the UI makes the light and copies the effect to it, and removes the light again when that fails.
+- **A second light like one:** *Light settings* → *Duplicate* → a name → the copy opens, with the same parts, settings and effect, and off. Starting it turns off the lights on the same LEDs, and the dialog says so.
+  LedFx makes the copy in one request.
 - **One strip, several effects:** *Light settings* → *Split into parts* → how many, on a picture of the light in its order, with borders to move and names → one new light for each, with the same settings and its slice of the segments, off and without an effect. A matrix is cut between rows. The original stays. LedFx has no request for this, so the UI makes them one by one and removes them again when one is refused. A light with a device that LedFx doesn't have can't be split, as LedFx takes no new light with one.
 - **QLC+:** what can start something is what LedFx offers (`GET …/event-types`), with its scenes and effects. `src/lib/happenings.ts` only has clearer words for the events it knows; a new one shows with LedFx's.
 - **Lighting desk:** *Add* → what it does (press a pad, give a colour, be a lamp) → which lights → press that button or move that fader on the desk, and its numbers fill in. The channel that rises most counts; of a lamp the others are the ones after it.
@@ -63,7 +63,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   choose. The one that equals the settings now is checked; your own can be renamed and removed while it is. *Save as preset* under a name you have replaces it.
 - **Gradients:** the picker shows your own and LedFx's first. *Edit* opens a bar with draggable stops over one colour area.
 - **Your colours:** *Colours* on Lights, or *All your colours* in a picker → yours first, then LedFx's, which stay as they are. Press one of yours to change its look: it goes to LedFx at once, and the lights
-  that have it show below. A new name is saved on a button. LedFx removes none that a light, a scene or a preset uses, and the dialog shows its reason.
+  that have it show below. A new name is saved on a button. *Remove* there and in a picker asks in one dialog. LedFx removes none that a light, a scene, a preset or a saved effect uses, and the dialog shows them by name; the setting that a picker removes it from keeps the look.
 - **Scenes:** *Save as scene* (on Lights and Scenes) → name it and pick its lights; one that is off goes dark in the scene → a card with a stripe per light → press
   to start. The one the lights show now is marked, as LedFx says it (`active`). When a light didn't get its part, a message says which and why. Removing a scene, a light or a device first says by name what goes or changes with it, as LedFx works it out. Playlists put scenes in order, with times.
 - **Audio input:** Audio → choose the input → a live spectrum beside it, and in words whether LedFx hears sound, silence, or isn't listening because no light
@@ -149,7 +149,7 @@ v2 websocket ──► notices ──► which part of the store is stale → re
   Only changed keys are sent (`PATCH`), because v2 refuses a whole config with an old out-of-range value in it. When a request is
   refused, the draft key goes back to the server's value and the reason shows beside the setting.
 - **Two ways to change something**, which differ only in when the change goes to LedFx:
-  - **On a button** (`Submission`): a settings form or a dialog. For what must not be half applied, such as an address and its port. A refusal shows beside each setting, or in the dialog, which stays open; a form that worked says *Saved*.
+  - **On a button** (`Submission`): a settings form or a dialog. For what must not be half applied, such as an address and its port. A refusal shows beside each setting, or in the dialog, which stays open; a form that worked says *Saved*. A reason beside a setting goes when somebody changes it, or when it is no longer needed.
   - **At once** (`Draft`): a slider, a field of an effect, a switch. It shows the new value at once, sends one request at a time, merges what changes meanwhile, and goes back to LedFx's value when refused. The reason shows beside the setting; a switch has no such place, so `QuickSwitch` passes it to a toast.
 
 - **What isn't saved** isn't lost quietly. `SaveForm` tells `src/lib/state/unsaved.ts` while it holds changes, and the router asks before a link or Back leaves them, as the browser does before the tab closes. A list that is saved whole (a playlist's scenes, a light's parts and layout) also says when LedFx has got another one meanwhile: saving replaces it.
@@ -220,6 +220,7 @@ bundling PR and a backend PR, in that order. Until this is the UI that LedFx ser
 Every text that this app shows is in `messages/en.json`. Paraglide compiles it into typed functions (`npm run texts`; the dev server and the build do it themselves), so a missing text or a forgotten value fails to compile. A second language is a second file. Names, help and reasons that come from LedFx are LedFx's, and are not in there.
 
 - **Whole sentences.** Never put one together from parts, and give no component a piece of one, such as `of="the topic"`: other languages have another order. The caller passes the whole text.
+- **Typographic marks:** ’ for an apostrophe, and “ ” around a name. `messages.test.ts` holds it.
 - **Numbers** choose between texts with `plural`, never with `=== 1` or an added "s". See `removal_scenes`.
 - **A link or emphasis inside a sentence** is markup in the message, shown with `<ParaglideMessage>`. See `about_everyone`.
 - **Names in a sentence** are joined with `inWords()`; a bare list in a card with `listed()`, both in `src/lib/text.ts`.

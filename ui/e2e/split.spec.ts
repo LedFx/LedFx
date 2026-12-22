@@ -30,6 +30,19 @@ async function remove(page: Page, names: string[]) {
 		if (names.includes(config.name)) await page.request.delete(`/api/v2/virtuals/${id}`);
 }
 
+test('a part can’t have the name of a device either', async ({ page }) => {
+	// LedFx keeps a device's name for its own light, also when the light is called something else.
+	await page.route('**/api/v2/devices', async (route) => {
+		const devices = await (await route.fetch()).json();
+		devices[0].name = 'Attic';
+		await route.fulfill({ json: devices });
+	});
+	const dialog = await open(page, SHELF);
+	await nameOf(dialog, 2).fill('attic');
+	await expect(dialog).toContainText('This name is taken.');
+	await expect(dialog.getByRole('button', { name: /^Make \d+ lights$/ })).toBeDisabled();
+});
+
 test('split a strip: borders by keys, pointer and number, and the lights LedFx then has', async ({
 	page
 }) => {

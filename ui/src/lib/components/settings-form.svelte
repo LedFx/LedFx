@@ -6,7 +6,7 @@
 	import { toast } from 'svelte-sonner';
 	import type { Settings } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
-	import type { Field } from '$lib/schema/fields';
+	import { withNeeds, type Field } from '$lib/schema/fields';
 	import { outsideLimits } from '$lib/schema/limits';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
@@ -50,14 +50,30 @@
 	// A reason that belongs to no setting on this form has to show somewhere.
 	const problem = $derived(submission.unplaced((name) => shown.some(({ key }) => key === name)));
 
+	const needed = () =>
+		withNeeds(shown, { ...config, ...changes }).flatMap((field) =>
+			field.required ? [field.key] : []
+		);
+
 	function change(key: string, value: unknown) {
+		const before = needed();
 		changes[key] = value;
 		if (value === undefined || (config && config[key] === value)) delete changes[key];
+		const after = needed();
+		submission.forget(key, ...before.filter((each) => !after.includes(each)));
 	}
 
 	/** Puts values in the form, as if typed. Nothing is saved. */
 	export function fill(values: Settings) {
 		for (const [key, value] of Object.entries(values)) change(key, value);
+	}
+
+	// A reason goes as soon as somebody types: a box says change only when it is left, often by
+	// pressing a button, which would then move away from under the pointer.
+	function typing({ target }: Event) {
+		typed = true;
+		const field = (target as Element).closest<HTMLElement>('[data-field]')?.dataset.field;
+		if (field) submission.forget(field);
 	}
 
 	function discard() {
@@ -77,7 +93,8 @@
 	}
 </script>
 
-<div class="contents" oninput={() => (typed = true)}>
+<!-- A field that is left has told its value, if it is another: what was typed counts no more by itself. -->
+<div class="contents" oninput={typing} onfocusout={() => (typed = false)}>
 	<SaveForm
 		{label}
 		{action}

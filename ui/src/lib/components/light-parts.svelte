@@ -1,6 +1,7 @@
 <!-- Where a light's pixels are, from its first to its last. -->
 <script lang="ts">
 	import PlusIcon from '@lucide/svelte/icons/plus';
+	import { toast } from 'svelte-sonner';
 	import { GAP, type Virtual } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import { Label } from '$lib/components/ui/label';
@@ -36,6 +37,8 @@
 		draft.discard();
 		submission.clear();
 	}
+	/** A reason is said of a place in the list: moving or removing puts another part there. */
+	const forgetReasons = () => submission.forget(...parts.map((_, at) => `segments.${at}`));
 	async function save() {
 		const segments = parts.map(({ device_id, start, end, invert }) => ({
 			device_id,
@@ -44,7 +47,10 @@
 			invert
 		}));
 		const saved = await submission.run(() => ledfx.api.updateVirtual(light.id, { segments }));
-		if (saved) discard();
+		if (saved) {
+			discard();
+			toast.success(m.shared_saved());
+		}
 	}
 
 	const pointer = new LedPointer(
@@ -84,6 +90,7 @@
 				class="py-4"
 				aria-label={m.light_parts_part({ number: at + 1 })}
 				onfocusin={() => (focused = part.key)}
+				oninput={() => submission.forget(`segments.${at}`)}
 			>
 				<LightPart
 					name={m.light_parts_part({ number: at + 1 })}
@@ -91,9 +98,18 @@
 					error={submission.fields[`segments.${at}`]}
 					isFirst={at === 0}
 					isLast={at === parts.length - 1}
-					onchange={(changes) => draft.set(at, changes)}
-					onmove={(by) => draft.move(at, by)}
-					onremove={() => draft.remove(at)}
+					onchange={(changes) => {
+						submission.forget(`segments.${at}`);
+						draft.set(at, changes);
+					}}
+					onmove={(by) => {
+						forgetReasons();
+						draft.move(at, by);
+					}}
+					onremove={() => {
+						forgetReasons();
+						draft.remove(at);
+					}}
 				/>
 			</li>
 		{:else}

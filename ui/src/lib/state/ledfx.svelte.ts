@@ -301,7 +301,9 @@ export class LedFx {
 	}
 
 	effectName(type: string): string {
-		return this.effectType(type)?.name ?? type;
+		// A saved effect that no light can run has no schema, and still has a name.
+		const known = this.effectType(type) ?? this.savedEffects.find(({ id }) => id === type);
+		return known?.name ?? type;
 	}
 
 	/** What a light does now, in a word or two. */

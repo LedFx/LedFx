@@ -20,10 +20,10 @@ test('an old setup is all there after the update, which says what it changed', a
 	const dialog = page.getByRole('dialog', { name: 'What the update changed' });
 	await expect(dialog.getByRole('listitem')).toHaveText([
 		'The scene “Party” is now called “Party (2)”.',
-		/^The light “Whole room” uses a device that doesn't exist\. +Open its settings$/,
-		"The scene “Film night” used a light that doesn't exist. LedFx took it out.",
-		"The playlist “Evening” used a scene that doesn't exist. LedFx took it out.",
-		"The venue “Stage” used a light that doesn't exist. LedFx took it out."
+		/^The light “Whole room” uses a device that doesn’t exist\. +Open its settings$/,
+		'The scene “Film night” used a light that doesn’t exist. LedFx took it out.',
+		'The playlist “Evening” used a scene that doesn’t exist. LedFx took it out.',
+		'The venue “Stage” used a light that doesn’t exist. LedFx took it out.'
 	]);
 
 	await dialog.getByRole('link', { name: 'Open its settings' }).click();
@@ -34,7 +34,7 @@ test('an old setup is all there after the update, which says what it changed', a
 	// Until someone says so, it stays.
 	await page.reload();
 	await page.getByRole('button', { name: 'See what' }).click();
-	await dialog.getByRole('button', { name: "Don't show again" }).click();
+	await dialog.getByRole('button', { name: 'Don’t show again' }).click();
 	await expect(dialog).toBeHidden();
 	await expect(page.getByRole('button', { name: 'See what' })).toBeHidden();
 	await page.goto('/#/');
@@ -50,7 +50,7 @@ test('a part on a device that is gone stays dark, and can be removed', async ({ 
 	await page.getByRole('link', { name: 'Light settings' }).click();
 	const pixels = page.getByRole('form', { name: 'Pixels' });
 	const save = pixels.getByRole('button', { name: 'Save' });
-	const dark = "LedFx doesn't have this device. Its 10 pixels stay dark";
+	const dark = 'LedFx doesn’t have this device. Its 10 pixels stay dark';
 	await expect(pixels.getByRole('listitem', { name: 'Part 3' })).toContainText(dark);
 
 	// Moved, it is still the same part to LedFx.

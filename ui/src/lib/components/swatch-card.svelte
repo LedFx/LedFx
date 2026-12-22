@@ -1,16 +1,15 @@
 <!-- A colour or gradient of your own. Press it to change its look. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
-	import type { Swatch, SwatchKind, SwatchUse } from '$lib/api/types';
+	import type { Swatch, SwatchKind } from '$lib/api/types';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName, listed } from '$lib/text';
-	import ConfirmDialog from './confirm-dialog.svelte';
 	import NameDialog from './name-dialog.svelte';
 	import { backgroundOf, lightsWith } from './schema-form/palette';
 	import StartCard from './start-card.svelte';
 	import SwatchDialog from './swatch-dialog.svelte';
-	import SwatchUseList from './swatch-use.svelte';
+	import SwatchRemove from './swatch-remove.svelte';
 
 	let { kind, swatch }: { kind: SwatchKind; swatch: Swatch } = $props();
 	const ledfx = useLedFx();
@@ -31,14 +30,6 @@
 	async function rename(name: string) {
 		await ledfx.api.updateSwatch(kind, swatch.id, { name });
 	}
-	let use = $state.raw<SwatchUse>();
-	const isUsed = $derived(!!use && Object.values(use).some(({ length }) => length > 0));
-	async function askToRemove() {
-		use = undefined;
-		removing = true;
-		// Without an answer it can still be tried: LedFx removes none that is in use.
-		use = await ledfx.api.swatchUse(kind, swatch.id).catch(() => undefined);
-	}
 </script>
 
 <StartCard name={swatch.name} {summary} edit={() => (changing = true)}>
@@ -47,7 +38,7 @@
 		<DropdownMenu.Item onSelect={() => (renaming = true)}>
 			{m.action_rename_more()}
 		</DropdownMenu.Item>
-		<DropdownMenu.Item variant="destructive" onSelect={askToRemove}>
+		<DropdownMenu.Item variant="destructive" onSelect={() => (removing = true)}>
 			{m.action_remove_more()}
 		</DropdownMenu.Item>
 	{/snippet}
@@ -61,12 +52,4 @@
 	taken={others}
 	save={rename}
 />
-<ConfirmDialog
-	bind:open={removing}
-	title={m.remove_title({ name: swatch.name })}
-	description={isUsed ? m.swatch_card_in_use() : m.swatch_card_gone()}
-	canConfirm={!isUsed}
-	confirm={() => ledfx.api.removeSwatch(kind, swatch.id)}
->
-	{#if use && isUsed}<SwatchUseList {use} />{/if}
-</ConfirmDialog>
+<SwatchRemove bind:open={removing} {kind} {swatch} />

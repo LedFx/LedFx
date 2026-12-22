@@ -19,6 +19,9 @@
 	{#each use.scenes as id (id)}
 		{@render entry(ledfx.scene(id)?.name ?? '', m.swatch_use_scene())}
 	{/each}
+	{#each use.effects as type (type)}
+		{@render entry(ledfx.effectName(type), m.swatch_use_saved_effect())}
+	{/each}
 	{#each use.presets as { effect, name } (effect + name)}
 		{@render entry(name, m.swatch_use_preset({ effect: ledfx.effectName(effect) }))}
 	{/each}

@@ -65,7 +65,7 @@
 		{#each failures as failure (failure)}
 			<p class="mt-3 text-sm text-destructive">{failure}</p>
 		{/each}
-		{#if found?.length === 0 && !request.busy && !request.problem}
+		{#if found?.length === 0 && !request.busy && !request.problem && failures.length === 0}
 			<p class="mt-3 text-sm">{nothing}</p>
 		{/if}
 	</div>

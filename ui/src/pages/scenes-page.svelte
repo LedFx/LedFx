@@ -30,10 +30,10 @@
 	{/if}
 </PageHeader>
 
-{#snippet cards(items: { id: string }[], card: Snippet<[never]>)}
+{#snippet cards<Item extends { id: string }>(items: Item[], card: Snippet<[Item]>)}
 	<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
 		{#each items as item (item.id)}
-			<li>{@render card(item as never)}</li>
+			<li>{@render card(item)}</li>
 		{/each}
 	</ul>
 {/snippet}
@@ -41,12 +41,12 @@
 {#snippet venueCard(venue: Venue)}<VenueCard {venue} />{/snippet}
 {#snippet playlistCard(playlist: Playlist)}<PlaylistCard {playlist} />{/snippet}
 
-{#snippet section(
+{#snippet section<Item extends { id: string }>(
 	title: string,
 	action: string,
 	make: () => void,
-	items: { id: string }[],
-	card: Snippet<[never]>,
+	items: Item[],
+	card: Snippet<[Item]>,
 	about: string,
 	none: string
 )}

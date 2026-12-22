@@ -64,10 +64,12 @@ export interface SwatchUse {
 	scenes: SceneId[];
 	/** Of the user. */
 	presets: { effect: string; name: string }[];
+	/** Saved effects that draw with it, by their type. */
+	effects: string[];
 }
 
 export async function getSwatchUse(kind: SwatchKind, id: string): Promise<SwatchUse> {
-	const { virtual_ids, scene_ids, presets } = await (kind === 'colors'
+	const { virtual_ids, scene_ids, presets, definition_ids } = await (kind === 'colors'
 		? answer(v2.GET('/api/v2/colors/{color_id}/usage', { params: { path: { color_id: id } } }))
 		: answer(
 				v2.GET('/api/v2/gradients/{gradient_id}/usage', { params: { path: { gradient_id: id } } })
@@ -75,6 +77,7 @@ export async function getSwatchUse(kind: SwatchKind, id: string): Promise<Swatch
 	return {
 		lights: virtual_ids as VirtualId[],
 		scenes: scene_ids as SceneId[],
+		effects: definition_ids,
 		presets: await Promise.all(
 			presets.map(async ({ effect_type: effect, preset_id }) => {
 				const path = { effect_type: effect, preset_id };
