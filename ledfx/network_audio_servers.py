@@ -4,6 +4,7 @@ ledfx.snapcast_servers."""
 
 from __future__ import annotations
 
+import re
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar
 
@@ -12,7 +13,6 @@ from ledfx.effects.audio import NetworkSourceKind
 from ledfx.errors import InUse, NotFound
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.loop_thread import assert_loop_thread
-from ledfx.utils import generate_id
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -22,8 +22,10 @@ ServerConfigT = TypeVar("ServerConfigT", SendspinServerConfig, SnapcastServerCon
 
 def server_id_of(name: str) -> str:
     """What a server of this name is stored and chosen by: "Living Room!" is
-    "living-room"."""
-    return generate_id(name)
+    "living-room". The selected audio device names it, so it has no other
+    id."""
+    words = re.sub("[^a-zA-Z0-9]", " ", name).lower().split()
+    return "-".join(words) or "default"
 
 
 class NetworkAudioServers(ABC, Generic[ServerConfigT]):

@@ -2,15 +2,23 @@
 
 import copy
 import logging
+import re
 
 from packaging.version import InvalidVersion
 from packaging.version import parse as parse_version
 
 from ledfx.configuration.jsonshape import as_dict as _obj
 from ledfx.configuration.jsonshape import as_list as _items
-from ledfx.utils import generate_id
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def generate_id(name: str) -> str:
+    """The id LedFx made from a name until schema version 6: "My Strip" is
+    "my-strip"."""
+    words = re.sub("[^a-zA-Z0-9]", " ", name).lower().split()
+    return "-".join(words) or "default"
+
 
 # Effect ids that existed when this step was frozen (2026-09-29). Legacy files
 # can only reference effects that existed then; never update this set.

@@ -16,12 +16,14 @@ from ledfx.configuration.models import (
     Segment,
     SetEffectAllResult,
     VirtualConfig,
+    VirtualEntry,
     replace_model,
 )
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.audio import AudioInputSource
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import GlobalPauseEvent, VirtualConfigUpdateEvent
+from ledfx.ids import IdKind, is_id
 from ledfx.transitions import Transitions
 from ledfx.virtuals import (
     MAX_ONESHOTS_PER_VIRTUAL,
@@ -117,15 +119,13 @@ def test_get_or_raise(ledfx: MagicMock) -> None:
 
 def test_add_stores_saves_and_fires(ledfx: MagicMock) -> None:
     virtual = ledfx.virtuals.add(VirtualConfig(name="Küche"))
-    assert virtual.id == "k-che"
-    # Another name that gives the same id.
-    assert ledfx.virtuals.add(VirtualConfig(name="K che")).id == "k-che-1"
-    assert entry_ids(ledfx)[-2:] == ["k-che", "k-che-1"]
-    assert ledfx.config.virtuals[-2].config is virtual.config
+    assert is_id(IdKind.VIRTUAL, virtual.id)
+    assert entry_ids(ledfx)[-1] == virtual.id
+    assert ledfx.config.virtuals[-1].config is virtual.config
     ledfx.config_store.request_save.assert_called()
     event = ledfx.events.fire_event.call_args.args[0]
     assert isinstance(event, VirtualConfigUpdateEvent)
-    assert event.virtual_id == "k-che-1"
+    assert event.virtual_id == virtual.id
 
 
 def test_add_with_segments_stores_them(ledfx: MagicMock) -> None:
@@ -160,25 +160,12 @@ def test_a_virtual_whose_segments_fail_is_not_added(
     ledfx.events.fire_event.assert_not_called()
 
 
-@pytest.mark.parametrize("name", ["oneshot", "Force Color"])
-def test_add_refuses_a_reserved_id(ledfx: MagicMock, name: str) -> None:
-    before = entry_ids(ledfx)
-    with pytest.raises(Invalid, match="is reserved") as refused:
-        ledfx.virtuals.add(VirtualConfig(name=name))
-    assert refused.value.loc == ("body", "config", "name")
-    assert entry_ids(ledfx) == before
-    ledfx.config_store.request_save.assert_not_called()
-
-
-def test_a_generated_id_is_at_most_128_characters(ledfx: MagicMock) -> None:
-    # Names that differ only past the 128th character give the same id.
-    names = ["a" * 300 + str(number) for number in range(12)]
-    ids = [ledfx.virtuals.add(VirtualConfig(name=name)).id for name in names]
-    assert len(set(ids)) == 12
-    assert {len(i) for i in ids} == {128}
-    assert ids[0] == "a" * 128
-    assert ids[1] == "a" * 126 + "-1"
-    assert ids[10] == "a" * 125 + "-10"
+def test_two_virtuals_never_share_an_id(ledfx: MagicMock) -> None:
+    with pytest.raises(ValueError, match="There is a virtual dj bird already"):
+        ledfx.virtuals.create(id=BIRD, config={"name": "Second"}, ledfx=ledfx)
+    stored = VirtualEntry.model_validate({"id": BIRD, "config": {"name": "Second"}})
+    ledfx.virtuals.create_from_config([stored])
+    assert ledfx.virtuals.get_or_raise(BIRD).name == "dj bird"
 
 
 def test_patch_config_segments_and_active(ledfx: MagicMock) -> None:
@@ -222,8 +209,8 @@ def test_set_segments_refuses_bad_segments_and_changes_nothing(
 
 
 def test_set_segments_accepts_a_gap_segment_beyond_any_range(ledfx: MagicMock) -> None:
-    virtual = ledfx.virtuals.set_segments(BIRD, [Segment("gap-1", 0, 500, False)])
-    assert virtual.segments == [["gap-1", 0, 500, False]]
+    virtual = ledfx.virtuals.set_segments(BIRD, [Segment("gap", 0, 500, False)])
+    assert virtual.segments == [["gap", 0, 500, False]]
 
 
 @pytest.mark.parametrize(

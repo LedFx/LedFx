@@ -10,7 +10,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created venue 'Stage'\"}, \"data\": {\"venue\": {\"id\": \"ven_0000000001\", \"name\": \"Stage\", \"virtual_ids\": [], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -18,14 +18,14 @@
   {
     "request": [
       "PUT",
-      "/api/venues/stage",
+      "/api/venues/ven_0000000001",
       {
         "action": "add_virtual",
         "virtual_id": "dj bird"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'dj bird' to venue 'stage'\"}, \"data\": {\"venue\": {\"id\": \"stage\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Added virtual 'dj bird' to venue 'ven_0000000001'\"}, \"data\": {\"venue\": {\"id\": \"ven_0000000001\", \"name\": \"Stage\", \"virtual_ids\": [\"dj bird\"], \"paused\": false, \"color_pads\": {\"rows\": 1, \"cols\": 2, \"pads\": [{\"color\": \"#ff0000\"}, {\"color\": \"#00feff\"}]}}}}"
   },
   {
     "overrides": {}
@@ -33,13 +33,13 @@
   {
     "request": [
       "POST",
-      "/api/venues/stage/override",
+      "/api/venues/ven_0000000001/override",
       {
         "pad_index": 0
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Color override activated (pad 0) on venue 'stage'\"}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Color override activated (pad 0) on venue 'ven_0000000001'\"}}"
   },
   {
     "overrides": {
@@ -49,13 +49,13 @@
   {
     "request": [
       "POST",
-      "/api/venues/stage/override",
+      "/api/venues/ven_0000000001/override",
       {
         "pad_index": "1"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Color override activated (pad 1) on venue 'stage'\"}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Color override activated (pad 1) on venue 'ven_0000000001'\"}}"
   },
   {
     "overrides": {
@@ -65,7 +65,7 @@
   {
     "request": [
       "POST",
-      "/api/venues/stage/override",
+      "/api/venues/ven_0000000001/override",
       {
         "pad_index": 2
       }
@@ -81,7 +81,7 @@
   {
     "request": [
       "POST",
-      "/api/venues/stage/override",
+      "/api/venues/ven_0000000001/override",
       {
         "pad_index": -1
       }
@@ -97,7 +97,7 @@
   {
     "request": [
       "POST",
-      "/api/venues/stage/override",
+      "/api/venues/ven_0000000001/override",
       {
         "pad_index": "x"
       }
@@ -113,7 +113,7 @@
   {
     "request": [
       "POST",
-      "/api/venues/stage/override",
+      "/api/venues/ven_0000000001/override",
       {}
     ],
     "status": 200,
@@ -127,7 +127,7 @@
   {
     "request": [
       "POST",
-      "/api/venues/stage/override",
+      "/api/venues/ven_0000000001/override",
       {
         "raw": "{"
       }
@@ -159,11 +159,11 @@
   {
     "request": [
       "DELETE",
-      "/api/venues/stage/override",
+      "/api/venues/ven_0000000001/override",
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Color override cleared on venue 'stage'\"}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Color override cleared on venue 'ven_0000000001'\"}}"
   },
   {
     "overrides": {}
@@ -171,11 +171,11 @@
   {
     "request": [
       "DELETE",
-      "/api/venues/stage/override",
+      "/api/venues/ven_0000000001/override",
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Color override cleared on venue 'stage'\"}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Color override cleared on venue 'ven_0000000001'\"}}"
   },
   {
     "overrides": {}

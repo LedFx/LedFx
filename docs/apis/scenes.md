@@ -167,7 +167,7 @@ More than one scene can be active.
   - Success: `{"status":"success", ...}` or with snackbar: `{"status":"success", "payload":{"type":"success", "reason":"message"}}`
   - Error: `{"status":"failed", "payload":{"type":"error", "reason":"message"}}`
 - Status codes: `200 OK` for success and for other failures (to ensure snackbar functionality works). Pydantic validation failures on POST and PUT are `400 Bad Request` with `{"status":"failed", "payload":{"type":"error", "reason":"N invalid value(s)"}, "errors":[...]}`, where each error has pydantic's `type`, `loc`, `msg` and the rejected `input`.
-- Scene IDs are auto-generated from names (lowercase, hyphenated) if not provided.
+- LedFx makes a scene's ID (`scn_` and ten random characters) when it is created. It never changes, and says nothing about the name.
 - Every request that names a scene must give its ID exactly as `GET /api/scenes` returns it. A scene's name, or another spelling of its ID, finds no scene.
 
 ---
@@ -177,7 +177,7 @@ More than one scene can be active.
 Creates a new scene or updates an existing one.
 
 **Operation Logic:**
-- **Create**: Omit `id` field. A new scene is created with an auto-generated ID from the `name` (lowercase, hyphenated).
+- **Create**: Omit `id` field. A new scene is created, and LedFx makes its ID.
 - **Update**: Provide `id` field with an existing scene ID. The scene will be updated, preserving any fields not explicitly provided in the request.
 - **Error**: Providing a non-existent `id` will return an error. To create a new scene, omit the `id` field entirely.
 
@@ -200,14 +200,13 @@ With `snapshot: true`, the scene captures all currently active virtuals in their
 **Specify virtuals explicitly**:
 ```json
 {
-  "id": "custom-scene",
   "name": "Custom Scene",
   "scene_image": "image: https://example.com/image.jpg",
   "scene_tags": "party,energetic",
   "scene_puturl": "",
   "scene_payload": "",
   "virtuals": {
-    "falcon1": {
+    "vrt_7k2m9x4qwe": {
       "action": "activate",
       "type": "blade_power_plus",
       "config": {
@@ -246,7 +245,7 @@ With `snapshot: true`, the scene captures all currently active virtuals in their
 {
   "name": "Legacy Scene",
   "virtuals": {
-    "falcon1": {
+    "vrt_7k2m9x4qwe": {
       "type": "blade_power_plus",
       "config": { /* ... */ }
     },
@@ -258,7 +257,7 @@ With `snapshot: true`, the scene captures all currently active virtuals in their
 ### Field Semantics
 
 - `id` *(string, optional)*:
-  - **For create**: Omit this field. The ID will be auto-generated from `name` (lowercase, hyphenated).
+  - **For create**: Omit this field. LedFx makes the ID.
   - **For update**: Provide the existing scene ID. If the ID does not exist, the request will fail.
 - `name` *(string)*:
   - **For create**: Required, non-empty string.
@@ -361,7 +360,7 @@ Action-based controller for scenes. All actions require an `id` to specify which
 ### Scene Control Actions
 
 ```json
-{ "id": "living-room", "action": "activate" }
+{ "id": "scn_5h2k9w7qxc", "action": "activate" }
 ```
 
 - `activate` — Activates the specified scene, applying its effect configurations to all virtuals.
@@ -375,7 +374,7 @@ Action-based controller for scenes. All actions require an `id` to specify which
 
 ```json
 {
-  "id": "living-room",
+  "id": "scn_5h2k9w7qxc",
   "action": "activate"
 }
 ```
@@ -395,7 +394,7 @@ Action-based controller for scenes. All actions require an `id` to specify which
 
 ```json
 {
-  "id": "living-room",
+  "id": "scn_5h2k9w7qxc",
   "action": "activate_in",
   "ms": 5
 }
@@ -428,7 +427,7 @@ is sent again for the same scene.
 
 ```json
 {
-  "id": "living-room",
+  "id": "scn_5h2k9w7qxc",
   "action": "deactivate"
 }
 ```
@@ -448,7 +447,7 @@ is sent again for the same scene.
 
 ```json
 {
-  "id": "living-room",
+  "id": "scn_5h2k9w7qxc",
   "action": "rename",
   "name": "Cozy Living Room"
 }
@@ -475,7 +474,7 @@ Deletes a scene by ID. Requires JSON body with scene ID. This legacy endpoint is
 
 ```json
 {
-  "id": "test-scene"
+  "id": "scn_5h2k9w7qxc"
 }
 ```
 
@@ -532,7 +531,7 @@ Deletes a scene by ID. The scene ID is specified in the URL path.
 ### Example
 
 ```bash
-curl -X DELETE http://localhost:8888/api/scenes/test-scene
+curl -X DELETE http://localhost:8888/api/scenes/scn_5h2k9w7qxc
 ```
 
 ---
@@ -549,7 +548,7 @@ Get all saved scenes with their configurations and active states. Includes autom
 {
   "status": "success",
   "scenes": {
-    "living-room": {
+    "scn_5h2k9w7qxc": {
       "name": "Living Room",
       "scene_image": "Wallpaper",
       "scene_midiactivate": null,
@@ -620,7 +619,7 @@ Get a specific scene by its ID. Returns the scene configuration with an `active`
 
 ### URL Parameters
 
-- `scene_id` *(string, required)*: The scene identifier (e.g., `living-room`)
+- `scene_id` *(string, required)*: The scene identifier (e.g., `scn_5h2k9w7qxc`)
 
 ### Response
 
@@ -628,7 +627,7 @@ Get a specific scene by its ID. Returns the scene configuration with an `active`
 {
   "status": "success",
   "scene": {
-    "id": "living-room",
+    "id": "scn_5h2k9w7qxc",
     "config": {
       "name": "Living Room",
       "active": true,
@@ -674,7 +673,7 @@ Preset matching ignores UI-only keys like `advanced` and `diag` when comparing c
   "status": "failed",
   "payload": {
     "type": "error",
-    "reason": "Scene living-room does not exist"
+    "reason": "Scene scn_5h2k9w7qxc does not exist"
   }
 }
 ```
@@ -699,7 +698,7 @@ curl -X POST http://localhost:8888/api/scenes \
 curl -X POST http://localhost:8888/api/scenes \
   -H "Content-Type: application/json" \
   -d '{
-    "id":"living-room",
+    "id":"scn_5h2k9w7qxc",
     "name":"Living Room",
     "scene_image":"Wallpaper",
     "virtuals":{
@@ -753,40 +752,40 @@ curl -X POST http://localhost:8888/api/scenes \
 ```bash
 curl -X PUT http://localhost:8888/api/scenes \
   -H "Content-Type: application/json" \
-  -d '{ "id":"living-room", "action":"activate" }'
+  -d '{ "id":"scn_5h2k9w7qxc", "action":"activate" }'
 ```
 
 **Activate a scene with delay**
 ```bash
 curl -X PUT http://localhost:8888/api/scenes \
   -H "Content-Type: application/json" \
-  -d '{ "id":"living-room", "action":"activate_in", "ms":5 }'
+  -d '{ "id":"scn_5h2k9w7qxc", "action":"activate_in", "ms":5 }'
 ```
 
 **Deactivate a scene**
 ```bash
 curl -X PUT http://localhost:8888/api/scenes \
   -H "Content-Type: application/json" \
-  -d '{ "id":"living-room", "action":"deactivate" }'
+  -d '{ "id":"scn_5h2k9w7qxc", "action":"deactivate" }'
 ```
 
 **Rename a scene**
 ```bash
 curl -X PUT http://localhost:8888/api/scenes \
   -H "Content-Type: application/json" \
-  -d '{ "id":"living-room", "action":"rename", "name":"Cozy Living Room" }'
+  -d '{ "id":"scn_5h2k9w7qxc", "action":"rename", "name":"Cozy Living Room" }'
 ```
 
 **Delete a scene (legacy method with JSON body)**
 ```bash
 curl -X DELETE http://localhost:8888/api/scenes \
   -H "Content-Type: application/json" \
-  -d '{ "id":"test-scene" }'
+  -d '{ "id":"scn_5h2k9w7qxc" }'
 ```
 
 **Delete a scene (RESTful method)**
 ```bash
-curl -X DELETE http://localhost:8888/api/scenes/test-scene
+curl -X DELETE http://localhost:8888/api/scenes/scn_5h2k9w7qxc
 ```
 
 **List all scenes**
@@ -796,7 +795,7 @@ curl -X GET http://localhost:8888/api/scenes
 
 **Get a specific scene**
 ```bash
-curl -X GET http://localhost:8888/api/scenes/living-room
+curl -X GET http://localhost:8888/api/scenes/scn_5h2k9w7qxc
 ```
 
 ---

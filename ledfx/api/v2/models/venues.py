@@ -15,7 +15,7 @@ from pydantic import (
     model_validator,
 )
 
-from ledfx.api.v2.models.ids import VirtualIdParam
+from ledfx.api.v2.models.ids import ListedVirtualIdParam
 from ledfx.api.v2.models.palette import drawable_gradient
 from ledfx.api.v2.models.virtuals import MAX_TARGETS, ColorStr
 from ledfx.color import RGB, parse_gradient
@@ -39,12 +39,11 @@ def _validate_gradient(value: str) -> str:
     return value
 
 
-# Not blank: the id is made from it.
 VenueName = Annotated[
     str, StringConstraints(min_length=1, max_length=128, pattern=r"\S")
 ]
 GridSide = Annotated[int, Field(ge=1, le=VENUE_GRID_MAX)]
-VenueVirtualIds = Annotated[list[VirtualIdParam], Field(max_length=MAX_TARGETS)]
+VenueVirtualIds = Annotated[list[ListedVirtualIdParam], Field(max_length=MAX_TARGETS)]
 Move = Annotated[
     bool,
     Field(
@@ -117,7 +116,7 @@ class VenueColorPadsPut(BaseModel):
 
 
 class VenueCreate(BaseModel):
-    """POST /venues. The id comes from the name (made unique)."""
+    """POST /venues."""
 
     model_config = _CLOSED
 

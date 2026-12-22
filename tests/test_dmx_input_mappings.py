@@ -23,6 +23,7 @@ from ledfx.integrations.dmx_input import DMXInput, compute_dmx_mapped
 from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.virtuals_core import (
+    add_venue,
     enter_safe_mode,
     reload_virtual,
     running_core,
@@ -75,7 +76,7 @@ def core(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> Iterator[MagicMock]:
     """A core with the venue "stage" (two pads) that has "dj bird" in it."""
     for core in running_core(monkeypatch):
         core.venues = VenueManager(core)
-        core.venues.create("Stage", rows=1, cols=2)
+        add_venue(core, "stage", "Stage", 1, 2)
         core.venues.add_virtual("stage", VirtualIdStr("dj bird"))
         yield core
 

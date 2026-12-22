@@ -9,6 +9,7 @@ import asyncio
 import sys
 import threading
 from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from unittest.mock import MagicMock
 
 import pytest
@@ -20,7 +21,7 @@ from ledfx.configuration.fields import (
     get_enum_source,
     register_enum_source,
 )
-from ledfx.configuration.models import VirtualEntry
+from ledfx.configuration.models import Venue, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import AudioAnalysisSource
@@ -29,6 +30,7 @@ from ledfx.events import Event, Events, VirtualRemovedEvent
 from ledfx.names import name_and_id
 from ledfx.preset_manager import PresetManager
 from ledfx.temporary_effects import TemporaryEffects
+from ledfx.venues import rainbow_pads
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.fake_ledfx import (
     core_device_frames,
@@ -126,7 +128,23 @@ class FakeDeviceManager:
         return EnumSource(options=self.ids, validate=LiveIds("device", self.ids))
 
 
-def install_virtuals(ledfx: MagicMock) -> MagicMock:
+@dataclass(frozen=True)
+class CoreIds:
+    """The ids of what install_virtuals and seed_standard make."""
+
+    strip: str = "strip"
+    matrix_device: str = "matrix"
+    bird: str = "dj bird"
+    mirror: str = "mirror"
+    empty: str = "empty"
+    matrix: str = "matrix"
+
+
+# Short ones, for the managers and v1: they take any id.
+PLAIN_IDS = CoreIds()
+
+
+def install_virtuals(ledfx: MagicMock, ids: CoreIds = PLAIN_IDS) -> MagicMock:
     """Give a fake_ledfx() core devices "strip" (50 px) and "matrix" (64 px),
     colors, gradients, the real EffectRegistry, the real PresetManager and
     the real VirtualManager (which builds its own TemporaryEffects).
@@ -136,7 +154,7 @@ def install_virtuals(ledfx: MagicMock) -> MagicMock:
     that opens a PortAudio stream: one stream for the whole run, which saves
     the config whenever it opens and closes 5 s after its last effect ends."""
     ledfx.devices = FakeDeviceManager(
-        FakeDevice(ledfx, "strip", 50), FakeDevice(ledfx, "matrix", 64)
+        FakeDevice(ledfx, ids.strip, 50), FakeDevice(ledfx, ids.matrix_device, 64)
     )
     ledfx.effects = EffectRegistry(ledfx)
     source = MagicMock(spec=AudioAnalysisSource)
@@ -198,18 +216,28 @@ def reload_virtual(ledfx: MagicMock, virtual_id: str) -> Virtual:
     return ledfx.virtuals.get_or_raise(VirtualIdStr(virtual_id))
 
 
-def seed_standard(ledfx: MagicMock) -> None:
+def seed_standard(ledfx: MagicMock, ids: CoreIds = PLAIN_IDS) -> None:
     """The virtuals most tests share:
     - "dj bird": all of strip (an id with a space);
     - "mirror": the first 10 px of strip (streams while dj bird runs);
     - "empty": no segments;
     - "matrix": the matrix device's own virtual."""
-    add_virtual(ledfx, "dj bird", "dj bird", [["strip", 0, 49, False]])
-    add_virtual(ledfx, "mirror", "Mirror", [["strip", 0, 9, False]])
-    add_virtual(ledfx, "empty", "Empty", [])
+    add_virtual(ledfx, ids.bird, "dj bird", [[ids.strip, 0, 49, False]])
+    add_virtual(ledfx, ids.mirror, "Mirror", [[ids.strip, 0, 9, False]])
+    add_virtual(ledfx, ids.empty, "Empty", [])
     add_virtual(
-        ledfx, "matrix", "matrix", [["matrix", 0, 63, False]], is_device="matrix"
+        ledfx,
+        ids.matrix,
+        "matrix",
+        [[ids.matrix_device, 0, 63, False]],
+        is_device=ids.matrix_device,
     )
+
+
+def add_venue(ledfx: MagicMock, venue_id: str, name: str, rows: int, cols: int) -> None:
+    """Store an empty venue under an id that the test knows."""
+    pads = rainbow_pads(rows, cols)
+    ledfx.config.venues[venue_id] = Venue(name=name, color_pads=pads)
 
 
 def deliver_events(ledfx: MagicMock) -> None:
@@ -267,7 +295,9 @@ def stop_virtuals(ledfx: MagicMock) -> None:
             effect._deactivate()
 
 
-def running_core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+def running_core(
+    monkeypatch: pytest.MonkeyPatch, ids: CoreIds = PLAIN_IDS
+) -> Iterator[MagicMock]:
     """Fixture body: a core with seed_standard() virtuals and no render threads.
 
     Its virtuals, devices, colors and gradients are enum sources, as
@@ -275,8 +305,8 @@ def running_core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
     Use as ``yield from running_core(monkeypatch)`` in a module's fixture."""
     monkeypatch.setattr(Virtual, "draw_frame", no_render)
-    ledfx = install_virtuals(fake_ledfx())
-    seed_standard(ledfx)
+    ledfx = install_virtuals(fake_ledfx(), ids)
+    seed_standard(ledfx, ids)
     sources = {
         "virtuals": ledfx.virtuals.enum_source(),
         "devices": ledfx.devices.enum_source(),
@@ -301,6 +331,17 @@ def cfg(values: Mapping[str, object]) -> PluginConfig:
 def entry_ids(ledfx: MagicMock) -> list[str]:
     """The ids of the stored virtual entries."""
     return [entry.id for entry in ledfx.config.virtuals]
+
+
+def entry_names(ledfx: MagicMock) -> list[str]:
+    """The names of the stored virtual entries."""
+    return [entry.config.name for entry in ledfx.config.virtuals]
+
+
+def virtual_called(ledfx: MagicMock, name: str) -> Virtual:
+    """The virtual with this name: LedFx chose its id."""
+    (virtual,) = [v for v in ledfx.virtuals.values() if v.name == name]
+    return virtual
 
 
 def flashes(ledfx: MagicMock, virtual_id: str) -> list[Flash]:

@@ -21,7 +21,7 @@ def get_ledfx_effects():
         set_effect_test_case = APITestCase(
             execution_order=execution_order,
             method="POST",
-            api_endpoint="/api/virtuals/ci-test-jig/effects",
+            api_endpoint="/api/virtuals/<virtual CI Test Jig>/effects",
             expected_return_code=200,
             payload_to_send={"type": effect_id},
             expected_response_keys=["status", "effect"],
@@ -38,7 +38,7 @@ def get_ledfx_effects():
         check_effect_test_case = APITestCase(
             execution_order=execution_order,
             method="GET",
-            api_endpoint="/api/virtuals/ci-test-jig/effects",
+            api_endpoint="/api/virtuals/<virtual CI Test Jig>/effects",
             expected_return_code=200,
             expected_response_keys=["effect"],
             expected_response_values=[

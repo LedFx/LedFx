@@ -311,12 +311,12 @@ Full update (all sections):
   "gradient": {
     "enabled": true,
     "variant": "led_punchy",
-    "virtual_ids": ["wled-living-room", "wled-bedroom"]
+    "virtual_ids": ["vrt_7k2m9x4qwe", "vrt_4n0q8s3tdb"]
   },
   "track_text": {
     "enabled": true,
     "duration": 5,
-    "virtual_ids": ["matrix-panel"],
+    "virtual_ids": ["vrt_9y5w1a7kcg"],
     "preset":""
   },
   "album_art": {
@@ -338,12 +338,12 @@ Full update (all sections):
       "gradient": {
         "enabled": true,
         "variant": "led_punchy",
-        "virtual_ids": ["wled-living-room", "wled-bedroom"]
+        "virtual_ids": ["vrt_7k2m9x4qwe", "vrt_4n0q8s3tdb"]
       },
       "track_text": {
         "enabled": true,
         "duration": 5,
-        "virtual_ids": ["matrix-panel"],
+        "virtual_ids": ["vrt_9y5w1a7kcg"],
         "preset":""
       },
       "album_art": {
@@ -498,7 +498,7 @@ curl -X PUT http://localhost:8888/api/now-playing \
     "gradient": {
       "enabled": true,
       "variant": "led_punchy",
-      "virtual_ids": ["wled-living-room", "wled-bedroom"]
+      "virtual_ids": ["vrt_7k2m9x4qwe", "vrt_4n0q8s3tdb"]
     }
   }'
 ```
@@ -528,7 +528,7 @@ curl -X PUT http://localhost:8888/api/now-playing \
     "track_text": {
       "enabled": true,
       "duration": 5,
-      "virtual_ids": ["matrix-panel"]
+      "virtual_ids": ["vrt_9y5w1a7kcg"]
       "preset":""
     }
   }'

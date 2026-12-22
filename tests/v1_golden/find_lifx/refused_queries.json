@@ -47,7 +47,7 @@
   {
     "stored": [
       {
-        "id": "hall-lamp",
+        "id": "dev_0000000034",
         "type": "lifx",
         "config": {
           "name": "Hall lamp",

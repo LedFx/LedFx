@@ -47,6 +47,7 @@ from tests.test_utilities.fake_lifx import (
     MIRRORS,
     a_mirror_on_the_network,
 )
+from tests.test_utilities.test_utils import delete_virtuals
 
 BUFFER_SIZE = 4 * 13
 UNUSED_POSITIONS = sorted(
@@ -57,9 +58,8 @@ UNUSED_POSITIONS = sorted(
 
 API = f"http://{SERVER_PATH}/api"
 DEVICE_NAME = "CI LIFX Mirror"
-DEVICE_ID = "ci-lifx-mirror"
-FRONT_ID = f"{DEVICE_ID}-front"
-BACK_ID = f"{DEVICE_ID}-back"
+FRONT_NAME = f"{DEVICE_NAME}-Front"
+BACK_NAME = f"{DEVICE_NAME}-Back"
 
 HUE_RED = 0
 HUE_BLUE = 43690  # 240 degrees as a LIFX uint16 hue
@@ -75,11 +75,6 @@ def _on_emulator(coro: Coroutine[object, object, T], timeout: float = 5) -> T:
     return asyncio.run_coroutine_threadsafe(coro, loop).result(timeout)
 
 
-def _delete_virtual(virtual_id: str) -> None:
-    """Delete a virtual (or device) if it exists; a missing one is fine."""
-    requests.delete(f"{API}/virtuals/{virtual_id}", timeout=10)
-
-
 @pytest.fixture
 def emulated_mirror() -> Iterator[EmulatedLifxDevice]:
     """Swap the emulator's Ceiling for a Mirror, and put the Ceiling back after."""
@@ -88,8 +83,7 @@ def emulated_mirror() -> Iterator[EmulatedLifxDevice]:
     server: EmulatedLifxServer = conftest.lifx_emulator_server
 
     # Free 127.0.0.1 in LedFx: one device per IP
-    for virtual_id in ("ci-test-jig", "ci-lifx-test"):
-        _delete_virtual(virtual_id)
+    delete_virtuals(SERVER_PATH, ["CI Test Jig", "CI LIFX Test"])
 
     async def swap_in() -> EmulatedLifxDevice:
         await server.remove_device(conftest.LIFX_TEST_SERIAL)
@@ -113,8 +107,7 @@ def emulated_mirror() -> Iterator[EmulatedLifxDevice]:
     try:
         yield mirror
     finally:
-        for virtual_id in (FRONT_ID, BACK_ID, DEVICE_ID):
-            _delete_virtual(virtual_id)
+        delete_virtuals(SERVER_PATH, [FRONT_NAME, BACK_NAME, DEVICE_NAME])
         _on_emulator(swap_out())
 
 
@@ -152,7 +145,6 @@ def test_mirror_end_to_end(emulated_mirror: EmulatedLifxDevice) -> None:
     )
     assert resp.status_code == 200, resp.text
     device = resp.json()["device"]
-    assert device["id"] == DEVICE_ID
     config = device["config"]
     assert config["lifx_class"] == "MirrorLight"
     assert config["lifx_type"] == "mirror"
@@ -160,23 +152,23 @@ def test_mirror_end_to_end(emulated_mirror: EmulatedLifxDevice) -> None:
     assert config["pixel_count"] == MIRROR_LAYOUT.zone_count == 50
 
     # A 25-pixel strip virtual for each ring
+    virtuals = requests.get(f"{API}/virtuals", timeout=10).json()["virtuals"]
+    by_name = {virtual["config"]["name"]: virtual for virtual in virtuals.values()}
     rings = {
-        FRONT_ID: (0, 24),
-        BACK_ID: (25, 49),
+        FRONT_NAME: (0, 24),
+        BACK_NAME: (25, 49),
     }
-    for virtual_id, (start, end) in rings.items():
-        resp = requests.get(f"{API}/virtuals/{virtual_id}", timeout=10)
-        assert resp.status_code == 200, resp.text
-        virtual = resp.json()[virtual_id]
+    for name, (start, end) in rings.items():
+        virtual = by_name[name]
         assert virtual["auto_generated"] is True
         assert virtual["pixel_count"] == 25
-        assert virtual["segments"] == [[DEVICE_ID, start, end, False]]
+        assert virtual["segments"] == [[device["id"], start, end, False]]
 
     # Scatter: each ring's colour lands at its buffer positions, and the
     # two unused positions stay black
-    for virtual_id, color in ((FRONT_ID, "#ff0000"), (BACK_ID, "#0000ff")):
+    for name, color in ((FRONT_NAME, "#ff0000"), (BACK_NAME, "#0000ff")):
         resp = requests.post(
-            f"{API}/virtuals/{virtual_id}/effects",
+            f"{API}/virtuals/{by_name[name]['id']}/effects",
             json={"type": "singleColor", "config": {"color": color}},
             timeout=10,
         )

@@ -126,19 +126,16 @@ def playlist_names(playlists: PlaylistManager) -> dict[str, str]:
     }
 
 
-@pytest.mark.parametrize("given_id", [None, "late"])
 async def test_a_new_playlist_may_not_take_a_name_in_use(
-    playlists: PlaylistManager, given_id: str | None
+    playlists: PlaylistManager,
 ) -> None:
     before = playlist_names(playlists)
     with pytest.raises(Conflict, match='A playlist called "Evening" already exists'):
-        await playlists.create_or_replace(
-            {"id": given_id, "name": " evening", "items": []}
-        )
+        await playlists.create_or_replace({"name": " evening", "items": []})
     assert playlist_names(playlists) == before
 
 
-@pytest.mark.parametrize("given_id", [None, "late", "morning"])
+@pytest.mark.parametrize("given_id", [None, "morning"])
 @pytest.mark.parametrize("blank", ["", "  "])
 async def test_a_playlist_needs_a_name(
     playlists: PlaylistManager, given_id: str | None, blank: str

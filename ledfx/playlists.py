@@ -37,10 +37,10 @@ from ledfx.events import (
     ResourceChange,
     ResourceChangedEvent,
 )
+from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
 from ledfx.playlist_order import order_after_change
-from ledfx.utils import generate_id
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -280,8 +280,13 @@ class PlaylistManager:
         return copy.deepcopy(self._playlists.get(pid))
 
     async def create_or_replace(self, playlist: dict) -> dict:
-        """Store a playlist, and save. One that is playing goes on as it is
-        now, at once (_follow_change)."""
+        """Store a playlist, and save: the new definition of the one that
+        has its id, or a new one, with a new id, when it has none. One that
+        is playing goes on as it is now, at once (_follow_change).
+
+        Raises NotFound for an id that no playlist has, Invalid when the name
+        is blank, and Conflict when another playlist has it. Nothing is
+        stored then."""
         async with self._lock:
             stored = await self._create_or_replace(playlist)
         return stored.model_dump()
@@ -297,21 +302,13 @@ class PlaylistManager:
 
     async def _create_or_replace(self, playlist: dict[str, object]) -> Playlist:
         """create_or_replace, for a caller that holds the lock."""
-        # If caller omitted an id, generate one from the provided name and
-        # ensure it's unique within current playlists. A name another
-        # playlist has, ignoring case and surrounding spaces, raises
-        # Conflict and stores nothing.
         p = dict(playlist)  # work on a shallow copy
         if not p.get("id"):
             if not isinstance(p.get("name"), str):
                 raise ValueError("Playlist must include 'id' or 'name' when creating")
-            base = generate_id(p["name"])
-            new_id = base
-            idx = 1
-            while new_id in self._playlists:
-                new_id = f"{base}-{idx}"
-                idx += 1
-            p["id"] = new_id
+            p["id"] = new_id(IdKind.PLAYLIST, self._playlists)
+        elif p["id"] not in self._playlists:
+            raise NotFound("Playlist", str(p["id"]))
 
         playlist_model = Playlist.model_validate(p)
         self._check_name(playlist_model.name, playlist_model.id)
@@ -634,7 +631,7 @@ class PlaylistManager:
         try:
             while self._active_playlist_id == pid:
                 # Missing only for a moment: whatever deletes a playlist stops it
-                # next, unless an edit stores it again first.
+                # next.
                 playlist = self._playlists.get(pid, {})
 
                 # Ensure we have a concrete order matching the current items

@@ -20,7 +20,6 @@ from ledfx.effects import fast_blur_array, mel
 from ledfx.effects.demand import Demand
 from ledfx.effects.math import ExpFilter
 from ledfx.events import Event, GraphUpdateEvent
-from ledfx.utils import generate_id
 
 # Since fft size and mic rate are tightly linked to melbank resolution,
 # they're defined here and imported into ledfx.audio
@@ -557,11 +556,10 @@ class Melbanks:
                     "max_frequency": freq,
                     **global_settings,
                 }
-                melbank_id = generate_id(melbank_config["name"])
                 melbank = Melbank(self._audio, melbank_config)
                 self.melbank_processors.append(melbank)
                 self.melbank_collection.append(
-                    {"id": melbank_id, "config": melbank_config}
+                    {"id": f"melbank-{i}", "config": melbank_config}
                 )
                 _LOGGER.debug("Melbank %s created from default config.", i)
         else:  # if melbank_configs is not empty

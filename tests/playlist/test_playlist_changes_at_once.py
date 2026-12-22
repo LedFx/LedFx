@@ -33,9 +33,10 @@ class Player:
             "ledfx.playlists.time", SimpleNamespace(monotonic=lambda: self.now)
         )
         scenes = {scene_id: {"name": scene_id} for scene_id in ("s1", "s2", "s3", "s4")}
-        self.core = fake_ledfx({"playlists": {}, "scenes": scenes})
-        self.manager = PlaylistManager(self.core)
         self.settings: dict[str, object] = {"id": "a", "name": "a"}
+        stored: dict[str, dict[str, object]] = {"a": {**self.settings, "items": []}}
+        self.core = fake_ledfx({"playlists": stored, "scenes": scenes})
+        self.manager = PlaylistManager(self.core)
 
     async def change(self, *scene_ids: str, **settings: object) -> None:
         """Store the playlist with these scenes, if any, and these settings."""
@@ -395,6 +396,6 @@ async def test_a_change_right_after_the_start_loses_no_scene(player: Player) -> 
 async def test_another_playlist_plays_on(player: Player) -> None:
     await player.play("s2")
     items = [{"scene_id": "s4"}]
-    await player.manager.create_or_replace({"id": "b", "name": "b", "items": items})
-    await player.manager.create_or_replace({"id": "b", "name": "b", "items": []})
+    other = await player.manager.create_or_replace({"name": "b", "items": items})
+    await player.manager.create_or_replace({**other, "items": []})
     assert (await player.playing(), player.activated()) == ("s2", [])

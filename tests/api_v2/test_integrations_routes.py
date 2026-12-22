@@ -25,16 +25,20 @@ SECRET = "do-not-show"
 RAINBOW = ["effect_set", {"effect_name": "Rainbow"}, True, {"1": 255}]
 CONFIG: dict[str, object] = {
     "integrations": [
-        {"id": "music", "type": "spotify", "config": {"name": "Music"}},
+        {"id": "int_mvs1c00000", "type": "spotify", "config": {"name": "Music"}},
         {
-            "id": "desk",
+            "id": "int_desk000000",
             "type": "qlc",
             "config": {"name": "Desk", "ip_address": "192.0.2.7"},
             "data": [RAINBOW],
         },
-        {"id": "old", "type": "gone", "config": {"name": "Old", "password": SECRET}},
         {
-            "id": "broker",
+            "id": "int_01d0000000",
+            "type": "gone",
+            "config": {"name": "Old", "password": SECRET},
+        },
+        {
+            "id": "int_br0ker0000",
             "type": "mqtt",
             "config": {
                 "name": "Broker",
@@ -106,14 +110,19 @@ async def test_the_list_shows_every_integration_as_its_own_get_does(
     assert resp.status == 200, await resp.text()
     integrations: list[IntegrationJson] = await resp.json()
     # The one that did not load comes last.
-    assert [item["id"] for item in integrations] == ["music", "desk", "broker", "old"]
+    assert [item["id"] for item in integrations] == [
+        "int_mvs1c00000",
+        "int_desk000000",
+        "int_br0ker0000",
+        "int_01d0000000",
+    ]
     for integration in integrations:
         assert await get(v2_client, integration["id"]) == integration
 
 
 async def test_an_integration(v2_client: Client) -> None:
-    assert await get(v2_client, "broker") == {
-        "id": "broker",
+    assert await get(v2_client, "int_br0ker0000") == {
+        "id": "int_br0ker0000",
         "name": "Broker",
         "type": "mqtt",
         "config": {
@@ -133,8 +142,8 @@ async def test_an_integration(v2_client: Client) -> None:
 
 async def test_one_that_did_not_load_shows_no_settings(v2_client: Client) -> None:
     """LedFx can't know which of them are secret."""
-    assert await get(v2_client, "old") == {
-        "id": "old",
+    assert await get(v2_client, "int_01d0000000") == {
+        "id": "int_01d0000000",
         "name": "Old",
         "type": "gone",
         "available": False,
@@ -150,14 +159,14 @@ def test_v2_has_a_word_for_every_status() -> None:
 
 
 async def test_no_answer_holds_a_secret(v2_client: Client) -> None:
-    path = f"{URL}/broker"
+    path = f"{URL}/int_br0ker0000"
     answers = [
         await v2_client.get(URL),
         await v2_client.get(path),
         await v2_client.patch(path, json={"config": {"port": 1884}}),
         await v2_client.patch(path, json={"config": {"nosuch": SECRET}}),
         await v2_client.patch(path, json={"config": {"password": [SECRET]}}),
-        await v2_client.get(f"{URL}/old"),
+        await v2_client.get(f"{URL}/int_01d0000000"),
     ]
     for answer in answers:
         assert SECRET not in await answer.text()
@@ -167,13 +176,13 @@ async def test_no_answer_holds_a_secret(v2_client: Client) -> None:
 async def test_a_secret_is_kept_until_it_is_sent(
     v2_client: Client, empty: str | None
 ) -> None:
-    changed = await patch(v2_client, "broker", {"config": {"port": 1884}})
+    changed = await patch(v2_client, "int_br0ker0000", {"config": {"port": 1884}})
     assert changed["secrets_set"] == ["password"]
-    assert stored(v2_client, "broker").config["password"] == SECRET
+    assert stored(v2_client, "int_br0ker0000").config["password"] == SECRET
 
-    changed = await patch(v2_client, "broker", {"config": {"password": empty}})
+    changed = await patch(v2_client, "int_br0ker0000", {"config": {"password": empty}})
     assert changed["secrets_set"] == []
-    assert stored(v2_client, "broker").config["password"] == ""
+    assert stored(v2_client, "int_br0ker0000").config["password"] == ""
 
 
 @pytest.mark.parametrize(
@@ -213,14 +222,14 @@ async def test_an_address_is_a_host_alone(v2_client: Client, refused: str) -> No
     new = {"type": "qlc", "config": {"name": "New", **address}}
     for resp in (
         await v2_client.post(URL, json=new),
-        await v2_client.patch(f"{URL}/broker", json={"config": address}),
+        await v2_client.patch(f"{URL}/int_br0ker0000", json={"config": address}),
     ):
         problem = await expect_problem(resp, 422, "validation")
         assert [error["loc"] for error in problem["errors"]] == [
             ["body", "config", "ip_address"]
         ]
         assert SECRET not in await resp.text()
-    assert "ip_address" not in stored(v2_client, "broker").config
+    assert "ip_address" not in stored(v2_client, "int_br0ker0000").config
 
 
 @pytest.mark.parametrize(
@@ -245,7 +254,7 @@ async def test_an_address_without_a_login_is_shown_as_it_is(
 
 @pytest.mark.parametrize("host", ["küche_1.local", "192.0.2.7", "::1", "fe80::1%eth0"])
 async def test_an_address_can_be_any_host(v2_client: Client, host: str) -> None:
-    changed = await patch(v2_client, "broker", {"config": {"ip_address": host}})
+    changed = await patch(v2_client, "int_br0ker0000", {"config": {"ip_address": host}})
     assert changed["config"]["ip_address"] == host
 
 
@@ -327,55 +336,57 @@ async def test_add_refuses_a_bad_body(
 async def test_a_name_in_use_is_a_conflict(v2_client: Client) -> None:
     resp = await v2_client.post(URL, json={"type": "qlc", "config": {"name": " desk"}})
     await expect_problem(resp, 409, "conflict")
-    resp = await v2_client.patch(f"{URL}/music", json={"config": {"name": "DESK"}})
+    resp = await v2_client.patch(
+        f"{URL}/int_mvs1c00000", json={"config": {"name": "DESK"}}
+    )
     await expect_problem(resp, 409, "conflict")
-    assert (await get(v2_client, "music"))["name"] == "Music"
+    assert (await get(v2_client, "int_mvs1c00000"))["name"] == "Music"
 
 
 # Changing
 
 
 async def test_patch_changes_only_what_is_sent(v2_client: Client) -> None:
-    before = await get(v2_client, "desk")
-    after = await patch(v2_client, "desk", {"config": {"port": 9998}})
+    before = await get(v2_client, "int_desk000000")
+    after = await patch(v2_client, "int_desk000000", {"config": {"port": 9998}})
     assert after == {**before, "config": {**before["config"], "port": 9998}}
-    entry = stored(v2_client, "desk")
+    entry = stored(v2_client, "int_desk000000")
     assert entry.config["port"] == 9998
     assert entry.data == [RAINBOW]
 
 
 async def test_patch_switches_it_on_and_off(v2_client: Client) -> None:
-    on = await patch(v2_client, "desk", {"active": True})
+    on = await patch(v2_client, "int_desk000000", {"active": True})
     assert (on["active"], on["status"]) == (True, "connecting")
-    assert stored(v2_client, "desk").active
+    assert stored(v2_client, "int_desk000000").active
 
-    off = await patch(v2_client, "desk", {"active": False})
+    off = await patch(v2_client, "int_desk000000", {"active": False})
     assert (off["active"], off["status"]) == (False, "disconnected")
-    assert not stored(v2_client, "desk").active
+    assert not stored(v2_client, "int_desk000000").active
 
 
 async def test_it_says_why_it_is_not_connected_and_since_when(
     v2_client: Client,
 ) -> None:
-    await patch(v2_client, "desk", {"active": True})
-    assert (await get(v2_client, "desk"))["trouble"] is None
+    await patch(v2_client, "int_desk000000", {"active": True})
+    assert (await get(v2_client, "int_desk000000"))["trouble"] is None
 
-    desk = core_of(v2_client).integrations.get("desk")
+    desk = core_of(v2_client).integrations.get("int_desk000000")
     desk._failed(TroubleCode.NO_ANSWER, "No answer from 192.0.2.1")
-    trouble = (await get(v2_client, "desk"))["trouble"]
+    trouble = (await get(v2_client, "int_desk000000"))["trouble"]
     assert trouble is not None
     assert trouble["code"] == "no_answer"
     assert trouble["reason"] == "No answer from 192.0.2.1"
     assert datetime.fromisoformat(trouble["since"]) == desk.trouble.since
 
-    off = await patch(v2_client, "desk", {"active": False})
+    off = await patch(v2_client, "int_desk000000", {"active": False})
     assert off["trouble"] is None
 
 
 async def test_switching_on_what_is_on_keeps_its_connection(v2_client: Client) -> None:
-    await patch(v2_client, "desk", {"active": True})
+    await patch(v2_client, "int_desk000000", {"active": True})
     await asyncio.sleep(0)
-    await patch(v2_client, "desk", {"active": True})
+    await patch(v2_client, "int_desk000000", {"active": True})
     await asyncio.sleep(0)
     connect = QLC.connect
     assert isinstance(connect, AsyncMock)
@@ -386,48 +397,54 @@ async def test_switching_on_what_is_on_keeps_its_connection(v2_client: Client) -
 async def test_patch_takes_settings_and_active_together(
     v2_client: Client, was_on: bool
 ) -> None:
-    await patch(v2_client, "desk", {"active": was_on})
+    await patch(v2_client, "int_desk000000", {"active": was_on})
     changed = await patch(
-        v2_client, "desk", {"config": {"port": 9998}, "active": not was_on}
+        v2_client, "int_desk000000", {"config": {"port": 9998}, "active": not was_on}
     )
     assert changed["active"] is not was_on
     assert changed["config"]["port"] == 9998
-    entry = stored(v2_client, "desk")
+    entry = stored(v2_client, "int_desk000000")
     assert (entry.active, entry.config["port"]) == (not was_on, 9998)
 
 
 async def test_new_settings_leave_it_on(v2_client: Client) -> None:
-    await patch(v2_client, "desk", {"active": True})
-    assert (await patch(v2_client, "desk", {"config": {"port": 9998}}))["active"]
+    await patch(v2_client, "int_desk000000", {"active": True})
+    assert (await patch(v2_client, "int_desk000000", {"config": {"port": 9998}}))[
+        "active"
+    ]
 
 
 @pytest.mark.parametrize("body", [{}, {"config": {}}])
 async def test_an_empty_patch_changes_nothing(
     v2_client: Client, body: dict[str, object]
 ) -> None:
-    await patch(v2_client, "desk", {"active": True})
-    running = core_of(v2_client).integrations.get("desk")
-    before = await get(v2_client, "desk")
-    assert await patch(v2_client, "desk", body) == before
-    assert core_of(v2_client).integrations.get("desk") is running
+    await patch(v2_client, "int_desk000000", {"active": True})
+    running = core_of(v2_client).integrations.get("int_desk000000")
+    before = await get(v2_client, "int_desk000000")
+    assert await patch(v2_client, "int_desk000000", body) == before
+    assert core_of(v2_client).integrations.get("int_desk000000") is running
 
 
 @pytest.mark.parametrize(
     ("integration_id", "body", "loc"),
     [
-        ("desk", {"active": None}, ["body", "active"]),
-        ("desk", {"active": 1}, ["body", "active"]),
-        ("desk", {"config": None}, ["body", "config"]),
-        ("desk", {"config": {"port": None}}, ["body", "config", "port"]),
+        ("int_desk000000", {"active": None}, ["body", "active"]),
+        ("int_desk000000", {"active": 1}, ["body", "active"]),
+        ("int_desk000000", {"config": None}, ["body", "config"]),
+        ("int_desk000000", {"config": {"port": None}}, ["body", "config", "port"]),
         (
-            "desk",
+            "int_desk000000",
             {"config": {"nosuch": 1}, "active": True},
             ["body", "config", "nosuch"],
         ),
-        ("desk", {"config": {"port": 9998}, "active": "on"}, ["body", "active"]),
-        ("desk", {"config": {"name": " "}}, ["body", "config", "name"]),
-        ("desk", {"nosuch": 1}, ["body", "nosuch"]),
-        ("broker", {"config": {"topic": ""}}, ["body", "config", "topic"]),
+        (
+            "int_desk000000",
+            {"config": {"port": 9998}, "active": "on"},
+            ["body", "active"],
+        ),
+        ("int_desk000000", {"config": {"name": " "}}, ["body", "config", "name"]),
+        ("int_desk000000", {"nosuch": 1}, ["body", "nosuch"]),
+        ("int_br0ker0000", {"config": {"topic": ""}}, ["body", "config", "topic"]),
     ],
 )
 async def test_a_refused_patch_changes_nothing(
@@ -442,14 +459,14 @@ async def test_a_refused_patch_changes_nothing(
 
 
 async def test_a_stored_empty_topic_blocks_no_other_change(v2_client: Client) -> None:
-    changed = await patch(v2_client, "broker", {"config": {"port": 1884}})
+    changed = await patch(v2_client, "int_br0ker0000", {"config": {"port": 1884}})
     assert (changed["config"]["topic"], changed["config"]["port"]) == ("", 1884)
 
 
 # Deleting
 
 
-@pytest.mark.parametrize("integration_id", ["desk", "old"])
+@pytest.mark.parametrize("integration_id", ["int_desk000000", "int_01d0000000"])
 async def test_delete(v2_client: Client, integration_id: str) -> None:
     """One that did not load goes too."""
     resp = await v2_client.delete(f"{URL}/{integration_id}")
@@ -470,16 +487,16 @@ async def test_delete(v2_client: Client, integration_id: str) -> None:
 async def test_an_unknown_integration_is_a_404(
     v2_client: Client, method: str, body: object
 ) -> None:
-    resp = await v2_client.request(method, f"{URL}/nosuch", json=body)
+    resp = await v2_client.request(method, f"{URL}/int_n0svch0000", json=body)
     problem = await expect_problem(resp, 404, "not-found")
-    assert problem["detail"] == "Integration 'nosuch' not found"
+    assert problem["detail"] == "Integration 'int_n0svch0000' not found"
 
 
 @pytest.mark.parametrize("body", [{"active": True}, {"config": {"name": "New"}}])
 async def test_one_that_did_not_load_can_not_be_changed(
     v2_client: Client, body: object
 ) -> None:
-    resp = await v2_client.patch(f"{URL}/old", json=body)
+    resp = await v2_client.patch(f"{URL}/int_01d0000000", json=body)
     problem = await expect_problem(resp, 409, "conflict")
     assert problem["detail"] == "The integration could not be loaded"
 
@@ -489,11 +506,11 @@ async def test_one_that_did_not_load_can_not_be_changed(
     [
         ("POST", "", {"type": "spotify", "config": {"name": "New"}}),
         ("POST", "", {"type": "nosuch", "config": {}}),
-        ("PATCH", "/desk", {"active": True}),
-        ("PATCH", "/desk", {"config": {"port": 1}}),
-        ("PATCH", "/nosuch", {}),
-        ("DELETE", "/desk", None),
-        ("DELETE", "/old", None),
+        ("PATCH", "/int_desk000000", {"active": True}),
+        ("PATCH", "/int_desk000000", {"config": {"port": 1}}),
+        ("PATCH", "/int_n0svch0000", {}),
+        ("DELETE", "/int_desk000000", None),
+        ("DELETE", "/int_01d0000000", None),
     ],
 )
 async def test_safe_mode_refuses_every_change(
@@ -501,7 +518,7 @@ async def test_safe_mode_refuses_every_change(
 ) -> None:
     core = core_of(v2_client)
     enter_safe_mode(core)
-    before = (core.config.model_dump(), await get(v2_client, "desk"))
+    before = (core.config.model_dump(), await get(v2_client, "int_desk000000"))
     resp = await v2_client.request(method, f"{URL}{path}", json=body)
     await expect_problem(resp, 409, "safe-mode")
-    assert (core.config.model_dump(), await get(v2_client, "desk")) == before
+    assert (core.config.model_dump(), await get(v2_client, "int_desk000000")) == before

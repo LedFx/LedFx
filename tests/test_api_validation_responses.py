@@ -598,7 +598,7 @@ async def test_multicast_devices_on_other_universes_are_checked_no_further() -> 
     devices._objects = {"old": multicast_e131("Old", 1)}
     config = {"name": "New", "transmission": "multicast", "universe": 2}
     added = await devices.add_new_device("e131", config)
-    assert devices.get("new") is added
+    assert devices.get(added.id) is added
 
 
 async def test_a_multicast_device_shares_no_address_with_a_unicast_one() -> None:
@@ -612,7 +612,7 @@ async def test_a_multicast_device_shares_no_address_with_a_unicast_one() -> None
         AsyncMock(return_value=IPv4Address("10.0.0.5")),
     ):
         added = await devices.add_new_device("e131", config)
-    assert devices.get("new") is added
+    assert devices.get(added.id) is added
 
 
 async def test_device_update_rejects_a_config_that_is_not_an_object() -> None:
@@ -738,13 +738,13 @@ async def test_segment_errors_are_not_500s() -> None:
     ledfx, virtual = _with_virtual()
     ledfx.devices.get.return_value = None  # a gap has no device
     virtual.update_segments.side_effect = ValueError("bad")
-    segments = [["gap-1", 0, 1, False]]
+    segments = [["gap", 0, 1, False]]
     status, response = await _call(
         VirtualEndpoint(ledfx), "POST", {"segments": segments}, virtual_id="v1"
     )
     assert status == 200 and "bad" in _reason(response)
     # update_segments restores itself; the endpoint doesn't call it again.
-    virtual.update_segments.assert_called_once_with([Segment("gap-1", 0, 1, False)])
+    virtual.update_segments.assert_called_once_with([Segment("gap", 0, 1, False)])
     ledfx.config_store.request_save.assert_not_called()
 
 

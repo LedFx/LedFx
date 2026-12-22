@@ -11,7 +11,7 @@ effect_tests = {
     "set_rainbow": APITestCase(
         execution_order=1,
         method="POST",
-        api_endpoint="/api/virtuals/ci-test-jig/effects",
+        api_endpoint="/api/virtuals/<virtual CI Test Jig>/effects",
         expected_return_code=200,
         payload_to_send={"type": "rainbow"},
         expected_response_keys=["status", "effect"],
@@ -22,7 +22,7 @@ effect_tests = {
     "check_rainbow_set": APITestCase(
         execution_order=2,
         method="GET",
-        api_endpoint="/api/virtuals/ci-test-jig/effects",
+        api_endpoint="/api/virtuals/<virtual CI Test Jig>/effects",
         expected_return_code=200,
         expected_response_keys=["effect"],
         expected_response_values=[
@@ -32,7 +32,7 @@ effect_tests = {
     "clear_rainbow": APITestCase(
         execution_order=3,
         method="DELETE",
-        api_endpoint="/api/virtuals/ci-test-jig/effects",
+        api_endpoint="/api/virtuals/<virtual CI Test Jig>/effects",
         expected_return_code=200,
         expected_response_keys=["status", "effect"],
         expected_response_values=[{"status": "success", "effect": {}}],
@@ -40,7 +40,7 @@ effect_tests = {
     "set_energy_effect": APITestCase(
         execution_order=4,
         method="POST",
-        api_endpoint="/api/virtuals/ci-test-jig/effects",
+        api_endpoint="/api/virtuals/<virtual CI Test Jig>/effects",
         expected_return_code=200,
         payload_to_send={"type": "energy"},
         expected_response_keys=["status", "effect"],
@@ -51,7 +51,7 @@ effect_tests = {
     "check_energy_set": APITestCase(
         execution_order=5,
         method="GET",
-        api_endpoint="/api/virtuals/ci-test-jig/effects",
+        api_endpoint="/api/virtuals/<virtual CI Test Jig>/effects",
         expected_return_code=200,
         expected_response_keys=["effect"],
         expected_response_values=[

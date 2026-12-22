@@ -27,6 +27,7 @@ from tests.test_utilities.virtuals_core import (
     flashes,
     running_core,
     temporary_effects_of,
+    virtual_called,
 )
 from tests.v1_golden.harness import build_app
 
@@ -259,6 +260,6 @@ async def test_v1_create_repairs_what_add_refuses(ledfx: MagicMock) -> None:
     async with TestClient(TestServer(build_app(ledfx, (VirtualsEndpoint,)))) as c:
         response = await c.post("/api/virtuals", json={"config": config})
         assert response.status == 200, await response.text()
-    stored = ledfx.virtuals.get_or_raise(VirtualIdStr("r")).config
+    stored = virtual_called(ledfx, "R").config
     assert stored.rotate == 0
     assert (stored.frequency_min, stored.frequency_max) == (100, 900)

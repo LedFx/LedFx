@@ -244,7 +244,7 @@ class TestPostSendspinServers:
 
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
     async def test_add_server_id_is_slugified(self, _):
-        """The 'id' field is run through generate_id (slugified)."""
+        """The 'id' field is made lower case, with hyphens."""
         payload = {
             "id": "Living Room Server!",
             "server_url": "ws://192.168.1.12:8927/sendspin",
@@ -254,7 +254,6 @@ class TestPostSendspinServers:
             data=json.dumps(payload),
             headers={"Content-Type": "application/json"},
         )
-        # generate_id("Living Room Server!") => "living-room-server"
         assert "living-room-server" in self.mock_ledfx.config.sendspin_servers
 
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=False)

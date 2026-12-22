@@ -15,16 +15,12 @@ from ledfx.configuration.presets import (
 )
 from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChangedEvent
+from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
-from ledfx.names import (
-    NAME_IN_BODY,
-    NameInUse,
-    ensure_unique_name,
-    keeps_its_name,
-)
+from ledfx.names import NAME_IN_BODY, ensure_unique_name, keeps_its_name
 from ledfx.now_playing_references import forget_preset
 from ledfx.presets import ledfx_presets
-from ledfx.utils import generate_default_config, generate_id
+from ledfx.utils import generate_default_config
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -221,45 +217,29 @@ class PresetManager:
         """Store settings as a new user preset for effect_type, and save.
         Returns its id.
 
-        Raises Invalid when the name is blank, Conflict when a preset has it or
-        the id made from it (see create_or_replace and
-        ensure_no_builtin_has_id_of), and ValidationError for a name the Preset
-        model refuses. Nothing is stored then."""
+        Raises NotFound for an effect type that isn't registered, Invalid when
+        the name is blank, Conflict when a user preset of effect_type has it,
+        and ValidationError for a name the Preset model refuses. Nothing is
+        stored then."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
-        self.ensure_no_builtin_has_id_of(effect_type, name)
+        self.ensure_effect_type(effect_type)
         return self._store_new(effect_type, Preset(name=name, config=dict(settings)))
-
-    def ensure_no_builtin_has_id_of(self, effect_type: str, name: str) -> None:
-        """Raise Conflict when a user preset called name would get the id of a
-        built-in preset. By its id alone, only the built-in one is found; v1
-        names the category too, and allows it."""
-        preset_id = generate_id(name)
-        for preset in self.presets_of(effect_type):
-            if preset.builtin and preset.id == preset_id:
-                raise NameInUse("preset", preset_id, preset.name, loc=NAME_IN_BODY)
 
     def create_or_replace(
         self, effect_type: str, name: str, settings: Mapping[str, object]
     ) -> str:
         """Store settings as the user preset called name for effect_type, and
-        save. Its id is made from the name ("My Preset" is "my-preset"). A
-        save updates the preset already at that id when it is called name,
-        ignoring case and surrounding spaces. Returns the id.
+        save. It replaces the one that is called name already, ignoring case
+        and surrounding spaces, or gets a new id. Returns the id.
 
-        Raises Invalid when the name is blank. Raises Conflict when another
-        preset of effect_type has the name, or the preset at the id is
-        called something else ("Slow!" gives the id of "Slow", and would
-        overwrite it). A preset renamed to a name that gives another id is
-        refused too: once "my-rainbow" is renamed "Calm", saving "Calm"
-        would make a second "Calm" at "calm". Raises ValidationError for a
-        name the Preset model refuses. Nothing is stored when it raises."""
+        Raises Invalid when the name is blank, and ValidationError for a
+        name the Preset model refuses. Nothing is stored then."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         preset = Preset(name=name, config=dict(settings))
-        preset_id = generate_id(name)
-        held = self._user_presets.get(effect_type, {}).get(preset_id)
-        if held is None or not keeps_its_name(held.name, name):
+        preset_id = self.id_of_name(effect_type, name)
+        if preset_id is None:
             return self._store_new(effect_type, preset)
         self._user_presets[effect_type][preset_id] = preset
         self._save()
@@ -269,19 +249,14 @@ class PresetManager:
     def _store_new(self, effect_type: str, preset: Preset) -> str:
         names = self._names(effect_type)
         ensure_unique_name("preset", preset.name, names, loc=NAME_IN_BODY)
-        preset_id = generate_id(preset.name)
-        held = self._user_presets.get(effect_type, {}).get(preset_id)
-        if held is not None:
-            raise NameInUse("preset", preset_id, held.name, loc=NAME_IN_BODY)
+        preset_id = new_id(IdKind.USER_PRESET, names)
         self._user_presets.setdefault(effect_type, {})[preset_id] = preset
         self._save()
         self._tell_presets_changed(effect_type)
         return preset_id
 
     def ensure_not_builtin(self, effect_type: str, preset_id: str) -> None:
-        """Raise Conflict when preset_id names a built-in preset. By its id
-        alone it does so even if a user preset has the same id, which v1 can
-        save; v1's own routes name the user presets, and change that one."""
+        """Raise Conflict when preset_id names a built-in preset."""
         if self.resolve(effect_type, preset_id, "ledfx_presets") is not None:
             raise Conflict("The preset is built-in and can't be changed")
 
@@ -336,6 +311,14 @@ class PresetManager:
             del self._user_presets[effect_type][preset_id]
             forget_preset(self._ledfx, effect_type, preset_id)
         self._tell_presets_changed(effect_type)
+
+    def id_of_name(self, effect_type: str, name: str) -> str | None:
+        """The id of the user preset that is called name, if there is one:
+        compared as a rename compares (keeps_its_name)."""
+        for preset_id, stored_name in self._names(effect_type).items():
+            if keeps_its_name(stored_name, name):
+                return preset_id
+        return None
 
     def _names(self, effect_type: str) -> dict[str, str]:
         """The name of each user preset of effect_type, by its id."""

@@ -17,9 +17,10 @@ from ledfx.configuration.store import QUARANTINE_FILE_NAME, ConfigStore
 from ledfx.core import LedFxCore
 from ledfx.devices.wled import WLEDDevice
 from ledfx.events import Events
+from ledfx.ids import IdKind, is_id
 from ledfx.log_queue import LogQueue
 from ledfx.utils import WLED
-from ledfx.virtuals import MAX_ID_LENGTH, Virtual
+from ledfx.virtuals import Virtual
 from tests.test_api_validation_responses import _devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
@@ -109,7 +110,8 @@ def test_a_device_without_its_own_virtual_gets_one(
     virtual = own_virtual(core, "strip")
     assert (virtual.name, virtual.segments) == ("Strip", [["strip", 0, 9, False]])
     assert virtual.active_effect is None
-    assert list(core.virtuals) == ["lamp", "strip"]
+    assert is_id(IdKind.VIRTUAL, virtual.id)
+    assert list(core.virtuals) == ["lamp", virtual.id]
     assert [
         record.getMessage()
         for record in caplog.records
@@ -143,36 +145,29 @@ def test_a_long_device_name_gives_an_id_that_can_be_addressed(
     core = starts.start()
     virtual = own_virtual(core, "strip")
     assert virtual.name == long_name
-    assert len(virtual.id) == MAX_ID_LENGTH
+    assert is_id(IdKind.VIRTUAL, virtual.id)
 
 
 def test_a_second_start_adds_nothing(starts: Starts) -> None:
     write_config(starts.config_dir, {"devices": [STRIP]})
-    starts.start()
-    assert stored_virtual_ids(starts.config_dir) == ["strip"]
-    assert list(starts.start().virtuals) == ["strip"]
-    assert stored_virtual_ids(starts.config_dir) == ["strip"]
+    virtual = own_virtual(starts.start(), "strip")
+    assert stored_virtual_ids(starts.config_dir) == [virtual.id]
+    assert list(starts.start().virtuals) == [virtual.id]
+    assert stored_virtual_ids(starts.config_dir) == [virtual.id]
 
 
 def test_nothing_is_saved_in_safe_mode(starts: Starts) -> None:
     write_config(starts.config_dir, {"devices": [STRIP]})
     before = (starts.config_dir / "config.json").read_text()
     core = starts.start(safe_mode=True)
-    assert list(core.virtuals) == ["strip"]
+    assert own_virtual(core, "strip").name == "Strip"
     assert (starts.config_dir / "config.json").read_text() == before
-
-
-def test_a_gap_placeholder_gets_none(starts: Starts) -> None:
-    gap = {"id": "gap-wall", "type": "dummy", "config": {"name": "gap-wall"}}
-    write_config(starts.config_dir, {"devices": [gap]})
-    assert list(starts.start().virtuals) == []
 
 
 def test_a_name_another_virtual_has_is_numbered(starts: Starts) -> None:
     users = {"id": "strip", "config": {"name": "strip "}}
     write_config(starts.config_dir, {"devices": [STRIP], "virtuals": [users]})
-    virtual = own_virtual(starts.start(), "strip")
-    assert (virtual.id, virtual.name) == ("strip-1", "Strip (2)")
+    assert own_virtual(starts.start(), "strip").name == "Strip (2)"
 
 
 def test_a_quarantined_own_virtual_is_not_replaced(
@@ -244,7 +239,7 @@ def test_other_quarantine_records_do_not_matter(starts: Starts) -> None:
         b'{"path": "integrations.0", "value": {"is_device": "strip"}}\n'
         b'{"path": "virtuals.0.config.rows", "value": -1}\n'
     )
-    assert list(starts.start().virtuals) == ["strip"]
+    assert own_virtual(starts.start(), "strip").name == "Strip"
 
 
 def test_a_device_that_fails_does_not_stop_the_next(
@@ -260,7 +255,7 @@ def test_a_device_that_fails_does_not_stop_the_next(
 
     monkeypatch.setattr(Virtual, "update_segments", refuse_the_strip)
     core = starts.start()
-    assert list(core.virtuals) == ["lamp"]
+    assert [virtual.name for virtual in core.virtuals.values()] == ["Lamp"]
     assert "Strip" in caplog.text
 
 
@@ -355,7 +350,7 @@ def test_a_starting_core_does_it(
     try:
         with pytest.raises(VirtualsAreLoaded):
             core.loop.run_until_complete(core.async_start())
-        assert list(core.virtuals) == ["strip"]
+        assert [virtual.name for virtual in core.virtuals.values()] == ["Strip"]
     finally:
         core.thread_executor.shutdown()
         core.loop.close()

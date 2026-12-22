@@ -16,7 +16,7 @@
   {
     "request": [
       "PUT",
-      "/api/venues/stage",
+      "/api/venues/ven_0000000001",
       {
         "name": "Hall"
       }
@@ -30,7 +30,7 @@
   {
     "request": [
       "PUT",
-      "/api/venues/stage",
+      "/api/venues/ven_0000000001",
       {
         "action": "add_virtual",
         "virtual_id": "mirror"
@@ -45,7 +45,7 @@
   {
     "request": [
       "PUT",
-      "/api/venues/stage",
+      "/api/venues/ven_0000000001",
       {
         "action": "remove_virtual",
         "virtual_id": "dj bird"
@@ -60,7 +60,7 @@
   {
     "request": [
       "DELETE",
-      "/api/venues/stage",
+      "/api/venues/ven_0000000001",
       null
     ],
     "status": 200,
@@ -98,13 +98,13 @@
   {
     "request": [
       "POST",
-      "/api/venues/stage/override",
+      "/api/venues/ven_0000000001/override",
       {
         "pad_index": 0
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Color override activated (pad 0) on venue 'stage'\"}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Color override activated (pad 0) on venue 'ven_0000000001'\"}}"
   },
   {
     "overrides": {
@@ -114,11 +114,11 @@
   {
     "request": [
       "DELETE",
-      "/api/venues/stage/override",
+      "/api/venues/ven_0000000001/override",
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Color override cleared on venue 'stage'\"}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Color override cleared on venue 'ven_0000000001'\"}}"
   },
   {
     "overrides": {}

@@ -425,6 +425,60 @@ def test_a_real_device_called_gap_matrix_keeps_its_pixels() -> None:
     assert removed["thing"] == {"kind": "virtual", "id": "matrix"}
 
 
+@pytest.mark.parametrize("name", ["Gap", "GAP", "Gap!"])
+def test_a_light_called_gap_keeps_its_pixels(name: str) -> None:
+    """Its id was "gap", and up to 2.2.1 a segment on that is no gap."""
+    light = device("gap", name)
+    migrated = Migrated(
+        {
+            "devices": [light],
+            "virtuals": [
+                own_virtual(light),
+                virtual("shelf", "Shelf", [["gap", 0, 4, False], ["gap", 5, 9, True]]),
+                # And this is a gap.
+                virtual("matrix", "Matrix", [["gap-matrix", 0, 1, False]]),
+            ],
+        }
+    )
+    (device_entry,) = migrated.config.devices
+    assert is_id(IdKind.DEVICE, device_entry.id)
+    assert migrated.segment_devices(0) == [device_entry.id]
+    assert migrated.segment_devices(1) == [device_entry.id, device_entry.id]
+    assert migrated.segment_devices(2) == ["gap"]
+    assert migrated.report.removed == []
+    assert migrated.report.kept == []
+
+
+def test_gaps_beside_a_light_called_gap_are_its_pixels_and_reported() -> None:
+    """A file with new ids and gaps, in which an older LedFx added such a light:
+    "gap" can be either there. The older LedFx lit it, so it stays lit."""
+    light = device("gap", "Gap")
+    strip = device("dev_str1p00000", "Strip")
+    matrix: list[list[object]] = [["dev_str1p00000", 0, 3, False], ["gap", 0, 1, False]]
+    migrated = Migrated(
+        {
+            "devices": [strip, light],
+            "virtuals": [
+                own_virtual(light),
+                virtual("vrt_matr1x0000", "Matrix", matrix),
+                virtual("shelf", "Shelf", [["gap", 2, 5, False]]),
+            ],
+        }
+    )
+    light_id = migrated.config.devices[1].id
+    assert migrated.segment_devices(0) == [light_id]
+    assert migrated.segment_devices(1) == ["dev_str1p00000", light_id]
+    assert migrated.segment_devices(2) == [light_id]
+    (removed,) = migrated.report.removed
+    assert removed == {
+        "path": "virtuals.vrt_matr1x0000.segments",
+        "code": "became_device",
+        "reason": 'gaps, or pixels of the device with the id "gap": they are the device\'s now',
+        "missing": None,
+        "thing": {"kind": "virtual", "id": "vrt_matr1x0000"},
+    }
+
+
 def test_a_dummy_device_of_the_user_stays() -> None:
     dummy = device("test", "Test", "dummy")
     migrated = Migrated({"devices": [dummy], "virtuals": [own_virtual(dummy)]})
@@ -801,7 +855,7 @@ def test_dmx_mappings_follow_their_virtual() -> None:
     color: Raw = {"type": "color", "virtual_id": "desk"}
     trigger: Raw = {
         "type": "trigger",
-        "venue_id": "stage",
+        "venue_id": "",
         "_type_field_cache": {
             "color": dict(color),
             "fixture": {"virtual_id": "gone"},
@@ -827,6 +881,38 @@ def test_dmx_mappings_follow_their_virtual() -> None:
         **in_a_dict,
         "mappings": [new_color],
     }
+
+
+def test_dmx_mappings_follow_their_venue() -> None:
+    trigger: Raw = {"id": "dmx_0123456789", "type": "trigger", "venue_id": "stage"}
+    color: Raw = {
+        "type": "color",
+        "venue_id": "stage",
+        "_type_field_cache": {
+            "trigger": {"venue_id": "stage"},
+            "fixture": {"venue_id": "gone"},
+        },
+    }
+    stored: list[object] = [trigger, color, {**trigger, "venue_id": "gone"}]
+    raw = with_integration("dmx_input", copy.deepcopy(stored))
+    raw["venues"] = {"stage": {"name": "Stage", "virtual_ids": ["desk"]}}
+    migrated = Migrated(raw)
+    stage = migrated.report.ids["venues"]["stage"]
+    assert migrated.config.integrations[0].data == [
+        {**trigger, "venue_id": stage},
+        {
+            **color,
+            "venue_id": stage,
+            "_type_field_cache": {
+                "trigger": {"venue_id": stage},
+                "fixture": {"venue_id": ""},
+            },
+        },
+        {**trigger, "venue_id": ""},
+    ]
+    (removed,) = migrated.report.removed
+    assert removed["path"] == "integrations.one.data[2].venue_id"
+    assert (removed["reason"], removed["missing"]) == ("no such venue", "venue")
 
 
 def test_home_assistant_gets_the_lights_to_remove() -> None:

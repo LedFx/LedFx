@@ -11,10 +11,23 @@ from aiohttp.test_utils import TestClient
 from ledfx.api.v2.core.binding import LEDFX_KEY
 from ledfx.api.v2.core.problem import PROBLEM_MEDIA_TYPE, PROBLEM_PREFIX
 from ledfx.events import Event
+from tests.test_utilities.virtuals_core import CoreIds
 
 Client = TestClient[web.Request, web.Application]
 V = "/api/v2/virtuals"
-BIRD = f"{V}/dj%20bird"  # the seeded virtual whose id has a space
+
+# What v2_ledfx holds (see seed_standard), and two ids that nothing has.
+IDS = CoreIds(
+    strip="dev_str1p00000",
+    matrix_device="dev_matr1x0000",
+    bird="vrt_djb1rd0000",
+    mirror="vrt_m1rr0r0000",
+    empty="vrt_empty00000",
+    matrix="vrt_matr1x0000",
+)
+NO_VIRTUAL = "vrt_gh0st00000"
+NO_DEVICE = "dev_gh0st00000"
+BIRD = f"{V}/{IDS.bird}"
 
 
 class ProblemErrorJson(TypedDict):

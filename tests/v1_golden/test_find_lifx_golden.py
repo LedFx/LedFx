@@ -14,8 +14,10 @@ import pytest
 
 from ledfx import lifx_discovery
 from ledfx.api.find_lifx import FindLifxEndpoint
+from ledfx.ids import ids_from
 from tests.test_utilities.device_core import core_with_devices
 from tests.test_utilities.fake_lifx_network import FakeLifxNetwork, Light, MatrixLight
+from tests.test_utilities.listed_ids import ListedIdSource
 from tests.v1_golden.harness import Step, build_app, check, golden_names, replay
 
 FIND = "/api/find_lifx?discovery_timeout=0.1"
@@ -64,10 +66,15 @@ async def core(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     # A bulb that is added is asked what it is: none answers.
     monkeypatch.setattr("ledfx.devices.lifx.find_by_ip", AsyncMock(return_value=None))
     async with core_with_devices(monkeypatch) as fake:
-        await fake.devices.add_new_device(
-            "lifx",
-            {"name": "Hall lamp", "ip_address": "127.0.0.9", "serial": KNOWN_SERIAL},
-        )
+        with ids_from(ListedIdSource([100, 101])):
+            await fake.devices.add_new_device(
+                "lifx",
+                {
+                    "name": "Hall lamp",
+                    "ip_address": "127.0.0.9",
+                    "serial": KNOWN_SERIAL,
+                },
+            )
         yield fake
 
 

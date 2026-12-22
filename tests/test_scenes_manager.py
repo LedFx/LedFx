@@ -19,6 +19,7 @@ from ledfx.events import (
     PlaylistAdvancedEvent,
     SceneActivatedEvent,
 )
+from ledfx.ids import IdKind, is_id
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.virtuals_core import (
@@ -150,15 +151,14 @@ async def test_safe_mode_refuses_the_whole_call_and_changes_nothing(
     assert activated_events(ledfx) == []
 
 
-def test_create_never_replaces_a_scene(ledfx: MagicMock, scenes: SceneManager) -> None:
-    """A new scene takes the id its name makes, numbered past those taken.
-    The names differ: "Plain!" and "Plain?" give the id of "Plain"."""
-    assert scenes.create(Scene(name="Fresh!")) == "fresh"
-    assert scenes.create(Scene(name="Plain!")) == "plain-1"
-    assert scenes.create(Scene(name="Plain?")) == "plain-2"
+def test_create_stores_a_scene_under_a_new_id(
+    ledfx: MagicMock, scenes: SceneManager
+) -> None:
+    scene_id = scenes.create(Scene(name="Plain!"))
+    assert is_id(IdKind.SCENE, scene_id)
+    assert ledfx.config.scenes[scene_id].name == "Plain!"
     assert ledfx.config.scenes["plain"].name == "Plain"
-    assert ledfx.config.scenes["plain-2"].name == "Plain?"
-    assert ledfx.config_store.request_save.call_count == 3
+    ledfx.config_store.request_save.assert_called_once()
 
 
 def test_a_removed_virtual_leaves_every_scene(ledfx: MagicMock) -> None:
@@ -570,14 +570,13 @@ async def run_one_item(
     core: SimpleNamespace, after_start: Callable[[], None] = lambda: None
 ) -> list[PlaylistAdvancedEvent]:
     manager = PlaylistManager(core)
-    await manager.create_or_replace(
+    playlist = await manager.create_or_replace(
         {
-            "id": "p1",
             "name": "P1",
             "items": [{"scene_id": "refused", "duration_ms": 600}],
         }
     )
-    assert await manager.start("p1")
+    assert await manager.start(playlist["id"])
     # start() only schedules the runner, so this runs before the first step.
     after_start()
     # The first step is applied before its event fires.
@@ -636,11 +635,20 @@ def test_the_log_names_the_scene_and_the_virtual(
     )
     with caplog.at_level(logging.WARNING, logger="ledfx.scenes"):
         scenes.activate("odd")
-    assert "Dance floor (dj bird)" in caplog.text
+    [refused] = caplog.messages
+    assert refused == (
+        "Scene Odd one (odd): virtual Dance floor (dj bird) refused its entry: "
+        "Its entry has neither settings nor a preset"
+    )
+    caplog.clear()
     ledfx.config.scenes["odd"].virtuals["dj bird"] = SceneVirtual(type="gone")
     with caplog.at_level(logging.WARNING, logger="ledfx.scenes"):
         scenes.activate("odd")
-    assert "Scene Odd one (odd): virtual Dance floor (dj bird) refused" in caplog.text
+    [refused] = caplog.messages
+    assert refused.startswith(
+        "Scene Odd one (odd): virtual Dance floor (dj bird) refused its entry: "
+    )
+    assert "gone" in refused
 
 
 def test_the_log_shows_only_the_id_of_what_is_gone(
@@ -657,12 +665,12 @@ async def test_playlist_start_is_refused_in_safe_mode(
 ) -> None:
     core = playlist_core(ledfx, scenes, tmp_path)
     manager = PlaylistManager(core)
-    await manager.create_or_replace(
-        {"id": "p1", "name": "P1", "items": [{"scene_id": "plain"}]}
+    playlist = await manager.create_or_replace(
+        {"name": "P1", "items": [{"scene_id": "plain"}]}
     )
     enter_safe_mode(ledfx)
     with pytest.raises(SafeMode):
-        await manager.start("p1")
+        await manager.start(playlist["id"])
     assert (await manager.get_state())["active_playlist"] is None
     assert not advanced_events(core)
 

@@ -20,7 +20,11 @@ from pydantic import (
 )
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
-from ledfx.api.v2.models.ids import DeviceIdParam, VirtualIdParam
+from ledfx.api.v2.models.ids import (
+    DeviceIdParam,
+    SegmentDeviceIdParam,
+    VirtualIdParam,
+)
 from ledfx.api.v2.models.plugins import (
     MAX_PIXEL,
     MAX_ROWS,
@@ -156,7 +160,7 @@ class VirtualSegment(BaseModel):
 
     model_config = _CLOSED
 
-    device_id: DeviceIdParam
+    device_id: SegmentDeviceIdParam
     start: Pixel
     end: Pixel
     invert: bool = False
@@ -172,8 +176,20 @@ class VirtualSegment(BaseModel):
 VirtualSegments = Annotated[list[VirtualSegment], Field(max_length=MAX_SEGMENTS)]
 
 
+class VirtualSegmentView(BaseModel):
+    """VirtualSegment as LedFx holds it. The device_id of an edited
+    config.json need not have the form of one that LedFx makes."""
+
+    model_config = _CLOSED
+
+    device_id: str = Field(description='A device\'s id, or "gap"')
+    start: int
+    end: int
+    invert: bool
+
+
 class VirtualCreate(BaseModel):
-    """POST /virtuals. The id comes from the name (made unique)."""
+    """POST /virtuals. LedFx makes the id."""
 
     model_config = _CLOSED
 
@@ -182,8 +198,8 @@ class VirtualCreate(BaseModel):
 
 
 class VirtualDuplicate(BaseModel):
-    """POST /virtuals/{virtual_id}/duplicate: the name of the copy. Its id
-    comes from the name (made unique)."""
+    """POST /virtuals/{virtual_id}/duplicate: the name of the copy. LedFx makes
+    its id."""
 
     model_config = _CLOSED
 
@@ -209,9 +225,9 @@ def _device_part(virtual: "VirtualObject") -> DevicePart | None:
     )
 
 
-def _segments(virtual: "VirtualObject") -> list[VirtualSegment]:
+def _segments(virtual: "VirtualObject") -> list[VirtualSegmentView]:
     return [
-        VirtualSegment.model_construct(
+        VirtualSegmentView.model_construct(
             device_id=device_id, start=start, end=end, invert=invert
         )
         for device_id, start, end, invert in virtual.segments
@@ -239,11 +255,16 @@ class VirtualUpdate(BaseModel):
         )
 
 
-class VirtualUpdateView(VirtualUpdate):
-    """VirtualUpdate with the config's request bounds left out: what a PATCH is
-    checked against for the settings it does not change."""
+class VirtualUpdateView(BaseModel):
+    """VirtualUpdate with the request bounds left out: what a PATCH is checked
+    against for the settings it does not change."""
+
+    model_config = _CLOSED
 
     config: VirtualConfigView
+    segments: list[VirtualSegmentView]
+    active: bool
+    dmx_paused: bool
 
 
 def current_effect(virtual: "VirtualObject") -> BaseModel | None:
@@ -284,7 +305,7 @@ class Virtual(BaseModel):
         description="The part of a device that this virtual was made for"
     )
     auto_generated: bool
-    segments: list[VirtualSegment]
+    segments: list[VirtualSegmentView]
     pixel_count: int = Field(
         description="How many pixels the effect draws: with the gaps, and with "
         "the mapping copy only the longest segment"

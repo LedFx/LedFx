@@ -17,10 +17,10 @@ from tests.test_utilities.devices_core import devices_core
 from tests.test_utilities.virtuals_core import cfg
 
 D = "/api/v2/devices"
-DESK = "desk"
-LAMP = "lamp"
-ATTIC = "attic"
-DESK_LIGHT = VirtualIdStr("desk-light")
+DESK = "dev_desk000000"
+LAMP = "dev_1amp000000"
+ATTIC = "dev_att1c00000"
+DESK_LIGHT = VirtualIdStr("vrt_desk000000")
 
 BLACK = (0, 0, 0)
 RED = (255, 0, 0)

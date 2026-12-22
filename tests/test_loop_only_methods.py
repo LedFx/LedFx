@@ -129,10 +129,10 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
     },
     PresetManager: {
         "ensure_effect_type",
-        "ensure_no_builtin_has_id_of",
         "ensure_not_builtin",
         "every_setting",
         "get_or_raise",
+        "id_of_name",
         "matching",
         "matching_running_effect",
         "is_shown_by",

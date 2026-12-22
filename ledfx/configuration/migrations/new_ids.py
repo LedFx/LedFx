@@ -7,7 +7,8 @@ and names are only labels.
 
 The step, in this order:
 1. A segment on a placeholder device ("gap-...") becomes a gap ("gap"), and
-   those devices go, with their virtuals.
+   those devices go, with their virtuals. A light that is called "Gap" has the
+   id "gap" and stays a light.
 2. Each device, virtual, scene, user preset, playlist and integration gets a
    new id, and everything that names one gets that id instead.
 3. Of things of one kind with the same name, all but the first get another.
@@ -95,6 +96,10 @@ def _section(raw: RawEntry, name: str) -> RawEntry:
 
 # ---- 1. gaps ----
 
+# "gap" itself is the id of a light called "Gap" until step 2 gives it a new one.
+# No device has this id: one made from a name doesn't end in "-".
+_GAP_UNTIL_STEP_2 = "gap-"
+
 
 class _Gaps:
     """Which device ids stand for a gap."""
@@ -144,7 +149,7 @@ def _replace_gaps(raw: RawEntry, report: MigrationReport) -> list[str]:
         was_on_a_device = False
         for segment, device_id in _segments_with_device(virtual):
             if gaps.is_gap(device_id, virtual_id):
-                segment[0] = GAP
+                segment[0] = _GAP_UNTIL_STEP_2
                 if gaps.is_real_device(device_id):
                     was_on_a_device = True
         if was_on_a_device:
@@ -412,15 +417,33 @@ class _References:
 
     def _segments(self, virtual: RawEntry, place: _Place) -> None:
         unknown_devices: set[str] = set()
+        may_be_a_gap = False
         for segment, device_id in _segments_with_device(virtual):
-            if device_id == GAP:
+            if device_id == _GAP_UNTIL_STEP_2:
+                segment[0] = GAP
                 continue
             new_id = self._new.devices.get(device_id)
+            if device_id == GAP:
+                if new_id is None:
+                    continue
+                # The light's, as LedFx up to 2.2.1 stores no gap with this id.
+                may_be_a_gap = is_id(IdKind.VIRTUAL, _old_id(virtual))
             if new_id is not None:
                 segment[0] = new_id
             elif device_id not in unknown_devices:
                 unknown_devices.add(device_id)
                 self._kept(place.at(".segments"), no_such("device"), device_id)
+        if may_be_a_gap:
+            # This step ran on the file before, then an older LedFx added the
+            # device. That one lit it for these segments too.
+            self._removed(
+                place.at(".segments"),
+                Cause(
+                    "became_device",
+                    'gaps, or pixels of the device with the id "gap": '
+                    "they are the device's now",
+                ),
+            )
 
     def _effect(self, effect: object, place: _Place) -> None:
         if isinstance(effect, dict):
@@ -653,18 +676,23 @@ class _References:
         return events
 
     def _dmx_mappings(self, stored: list[object], place: _Place) -> None:
-        """The virtual a mapping controls, also in what its editor keeps for
-        the mapping's other types. No LedFx before this step had the
+        """The virtual or the venue a mapping controls, also in what is
+        stored for its other types. No LedFx before this step had the
         integration, but whoever tried the branch it came from has mappings."""
         for position, mapping in enumerate(stored):
             if not isinstance(mapping, dict):
                 continue
             at = place.at(f"[{position}].")
             self._one(mapping, "virtual_id", "", self._new.virtuals, "virtual", at)
+            self._one(mapping, "venue_id", "", self._new.venues, "venue", at)
             for target in _by_key(mapping, "_type_field_cache").values():
-                virtual_id = target.get("virtual_id")
-                if isinstance(virtual_id, str) and virtual_id:
-                    target["virtual_id"] = self._new.virtuals.get(virtual_id) or ""
+                for setting, new_ids in (
+                    ("virtual_id", self._new.virtuals),
+                    ("venue_id", self._new.venues),
+                ):
+                    old_id = target.get(setting)
+                    if isinstance(old_id, str) and old_id:
+                        target[setting] = new_ids.get(old_id) or ""
 
     def _new_id_of_scene_called(self, name: str) -> str | None:
         for scene_id, scene in _by_key(self._raw, "scenes").items():

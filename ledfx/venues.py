@@ -42,18 +42,15 @@ from ledfx.configuration.models import (
 )
 from ledfx.errors import InUse, Invalid, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
+from ledfx.ids import IdKind, new_id
 from ledfx.integrations.dmx_input import telling_what_dmx_maps
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.names import name_and_id
-from ledfx.utils import generate_id
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
-
-# v2 takes ids of at most 128 characters: this leaves room for "-<number>".
-_MAX_BASE_ID = 120
 
 
 # What a pad with neither a colour nor a gradient shows.
@@ -145,13 +142,7 @@ class VenueManager:
         members = list(dict.fromkeys(virtual_ids))
         self._check_joining(members, move=move)
         losing = self._venues_without(members)
-        base_id = generate_id(name)[:_MAX_BASE_ID]
-        venue_id = base_id
-        idx = 1
-        while venue_id in self._venues:
-            venue_id = f"{base_id}-{idx}"
-            idx += 1
-
+        venue_id = new_id(IdKind.VENUE, self._venues)
         venue = Venue(
             name=name, virtual_ids=members, color_pads=rainbow_pads(rows, cols)
         )

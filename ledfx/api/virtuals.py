@@ -98,7 +98,6 @@ class VirtualsEndpoint(RestEndpoint):
             reason = f"Updated Virtual {virtual.name}"
         # Or, create new virtual if id does not exist
         else:
-            # Validate first: the id is generated from the name.
             try:
                 config = VirtualConfig.model_validate(virtual_config)
             except ValidationError as err:

@@ -44,7 +44,7 @@ def watch(ledfx: MagicMock) -> list[VisualisationUpdateEvent]:
 
 def make_virtual(ledfx: MagicMock, pixel_count: int = 10) -> Virtual:
     virtual = ledfx.virtuals.create(id="strip", config={"name": "strip"}, ledfx=ledfx)
-    virtual.update_segments([["gap-a", 0, pixel_count - 1, False]])
+    virtual.update_segments([["gap", 0, pixel_count - 1, False]])
     return virtual
 
 

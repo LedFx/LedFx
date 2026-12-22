@@ -20,13 +20,16 @@ from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.wled import WLEDDevice
 from ledfx.errors import Conflict, Invalid
 from ledfx.events import DeviceCreatedEvent, Event, Events
+from ledfx.ids import IdKind, id_from_number, ids_from
 from ledfx.utils import WLED
 from tests.test_api_validation_responses import _devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.listed_ids import ListedIdSource
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     enter_safe_mode,
     entry_ids,
+    entry_names,
     install_virtuals,
     stop_virtuals,
 )
@@ -149,8 +152,8 @@ async def test_a_failed_add_can_be_repeated(core: MagicMock) -> None:
         await core.devices.add_new_device("dummy", dict(STRIP))
 
     device = await core.devices.add_new_device("dummy", dict(STRIP))
-    assert (device.id, device.name) == ("strip", "Strip")
-    assert entry_ids(core) == ["shelf", "strip"]
+    assert device.name == "Strip"
+    assert entry_names(core) == ["Shelf", "Strip"]
 
 
 @pytest.mark.parametrize("safe_mode", [False, True])
@@ -172,18 +175,20 @@ async def test_nobody_can_use_a_device_before_it_is_added(
     core: MagicMock, slow_read: PartsRead
 ) -> None:
     """So a failed add leaves no virtual on a device that is gone."""
-    adding = start_adding(core)
-    await slow_read.started.wait()
+    with ids_from(ListedIdSource([1])):
+        adding = start_adding(core)
+        await slow_read.started.wait()
     assert core.devices.ids() == []
+    strip_id = id_from_number(IdKind.DEVICE, 1)
     with pytest.raises(Invalid):
         core.virtuals.set_segments(
-            VirtualIdStr("shelf"), [Segment("strip", 0, 4, False)]
+            VirtualIdStr("shelf"), [Segment(strip_id, 0, 4, False)]
         )
 
     slow_read.released.set()
     await adding
-    assert core.devices.ids() == ["strip"]
-    assert entry_ids(core) == ["shelf", "strip", "strip-front"]
+    assert core.devices.ids() == [strip_id]
+    assert entry_names(core) == ["Shelf", "Strip", "Strip-Front"]
 
 
 async def test_a_device_being_added_holds_its_name(
@@ -201,7 +206,7 @@ async def test_a_device_being_added_holds_its_name(
 
     slow_read.released.set()
     await adding
-    assert core.devices.ids() == ["strip"]
+    assert list(core.devices.names().values()) == ["Strip"]
 
 
 async def test_a_device_being_added_holds_its_address(core: MagicMock) -> None:
@@ -268,16 +273,20 @@ async def test_a_device_being_added_holds_the_address_it_looked_up(
 async def test_two_devices_added_at_once_get_different_ids(
     core: MagicMock, slow_read: PartsRead
 ) -> None:
-    """Different names can make one id."""
-    adding = start_adding(core)
-    await slow_read.started.wait()
+    """The id of one that is still being added is taken."""
+    with ids_from(ListedIdSource([1, 1, 2])):
+        adding = start_adding(core)
+        await slow_read.started.wait()
+        second = asyncio.create_task(
+            core.devices.add_new_device("dummy", {"name": "Lamp", "pixel_count": 5})
+        )
+        await asyncio.sleep(0)  # until it reads its parts
     slow_read.released.set()
-    second = await core.devices.add_new_device(
-        "dummy", {"name": "Strip!", "pixel_count": 5}
-    )
-    first = await adding
-    assert isinstance(first, DummyDevice)
-    assert {first.id, second.id} == {"strip", "strip-1"}
+    await asyncio.gather(adding, second)
+    assert core.devices.ids() == [
+        id_from_number(IdKind.DEVICE, 1),
+        id_from_number(IdKind.DEVICE, 2),
+    ]
 
 
 async def test_a_device_is_announced_once_it_has_its_virtuals(
@@ -287,12 +296,12 @@ async def test_a_device_is_announced_once_it_has_its_virtuals(
 
     def event_fired(event: Event) -> None:
         if isinstance(event, DeviceCreatedEvent):
-            virtuals_when_announced.extend(core.virtuals)
+            virtuals_when_announced.extend(entry_names(core))
 
     core.events.fire_event.side_effect = event_fired
     slow_read.released.set()
     await core.devices.add_new_device("dummy", dict(STRIP))
-    assert virtuals_when_announced == ["shelf", "strip", "strip-front"]
+    assert virtuals_when_announced == ["Shelf", "Strip", "Strip-Front"]
 
 
 async def test_an_add_that_waits_when_ledfx_stops_adds_nothing(

@@ -84,7 +84,7 @@ coexistance_tests = {
     "cleanup_artnet_1": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/devices/test-artnet-1",
+        api_endpoint="/api/devices/<device test artnet_1>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],
@@ -173,7 +173,7 @@ coexistance_tests = {
     "cleanup_openrgb_1": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/devices/openrgb-1",
+        api_endpoint="/api/devices/<device openrgb_1>",
         expected_return_code=200,
         expected_response_keys=["status"],
         expected_response_values=[{"status": "success"}],
@@ -182,7 +182,7 @@ coexistance_tests = {
     "cleanup_openrgb_2": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/devices/openrgb-2",
+        api_endpoint="/api/devices/<device openrgb_2>",
         expected_return_code=200,
         expected_response_keys=["status"],
         expected_response_values=[{"status": "success"}],
@@ -273,7 +273,7 @@ coexistance_tests = {
     "cleanup_osc_1": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/devices/test-osc-1",
+        api_endpoint="/api/devices/<device test_osc_1>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],
@@ -282,7 +282,7 @@ coexistance_tests = {
     "cleanup_osc_2": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/devices/test-osc-2",
+        api_endpoint="/api/devices/<device test_osc_2>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],
@@ -527,7 +527,7 @@ coexistance_tests = {
     "cleanup_ddp_1": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/devices/test-ddp-1",
+        api_endpoint="/api/devices/<device test_ddp_1>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],
@@ -536,7 +536,7 @@ coexistance_tests = {
     "cleanup_ddp_4": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/devices/test-ddp-4",
+        api_endpoint="/api/devices/<device test_ddp_4>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],
@@ -545,7 +545,7 @@ coexistance_tests = {
     "cleanup_ddp_5": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/devices/test-ddp-5",
+        api_endpoint="/api/devices/<device test_ddp_5>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],
@@ -554,7 +554,7 @@ coexistance_tests = {
     "cleanup_ddp_6": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/devices/test-ddp-6",
+        api_endpoint="/api/devices/<device test_ddp_6>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],
@@ -563,7 +563,7 @@ coexistance_tests = {
     "cleanup_udp_1": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/devices/test-udp-1",
+        api_endpoint="/api/devices/<device test_udp_1>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],
@@ -572,7 +572,7 @@ coexistance_tests = {
     "cleanup_e131": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/devices/test-e131-1",
+        api_endpoint="/api/devices/<device test_e131_1>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],

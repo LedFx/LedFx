@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 
+from ledfx.configuration.fields import SceneIdStr
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
+from ledfx.configuration.migrations.new_ids import computed_id
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.models import (
     DeviceEntry,
@@ -22,6 +24,7 @@ from ledfx.configuration.store import (
     ConfigStore,
     backup_config_file,
 )
+from ledfx.ids import IdKind
 from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
 
 
@@ -430,6 +433,22 @@ def test_save_and_backup_make_their_renames_durable(
     assert synced_dirs == [str(tmp_path)] * 2
 
 
+def test_things_keep_their_order(tmp_path: Path) -> None:
+    """The order that lists show: ids say nothing, so sorted by id is no order."""
+    path = _write(tmp_path, {"schema_version": CURRENT_SCHEMA_VERSION})
+    store = ConfigStore.load(str(tmp_path))
+    for scene_id, name in (("scn_z", "Bright"), ("scn_a", "Calm"), ("scn_m", "Dark")):
+        store.data.scenes[SceneIdStr(scene_id)] = Scene(name=name)
+    assert store.save_now()
+    assert list(json.loads(path.read_text())["scenes"]) == ["scn_z", "scn_a", "scn_m"]
+    again = ConfigStore.load(str(tmp_path))
+    assert [scene.name for scene in again.data.scenes.values()] == [
+        "Bright",
+        "Calm",
+        "Dark",
+    ]
+
+
 def test_failed_write_leaves_previous_file_intact(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -511,7 +530,7 @@ def test_entry_lookups(tmp_path: Path) -> None:
     (tmp_path / "config.json").write_text(
         json.dumps(
             {
-                "schema_version": 2,
+                "schema_version": CURRENT_SCHEMA_VERSION,
                 "devices": [{"id": "d", "type": "dummy", "config": {}}],
                 "virtuals": [{"id": "v", "config": {"name": "V"}, "segments": []}],
             }
@@ -610,7 +629,8 @@ def test_a_config_that_2_1_9_wrote_is_migrated_whatever_its_version(
         "transmission": "multicast",
     }
     triggers = {"a-5": ["a", "A", 5], "b-7": ["b", "B", 7]}
-    assert store.data.integrations[0].data == {"s1": triggers}
+    scene_id = computed_id(IdKind.SCENE, "s1", set())
+    assert store.data.integrations[0].data == {scene_id: triggers}
     # The file is this release's again, so the next start migrates nothing.
     ConfigStore.load(str(tmp_path))
     assert len(_backups(tmp_path, "VERSION")) == 1
@@ -650,8 +670,9 @@ def test_legacy_spotify_triggers_load_without_quarantine(tmp_path: Path) -> None
     store = ConfigStore.load(str(tmp_path))
     assert store.error is None
     assert not (tmp_path / QUARANTINE_FILE_NAME).exists()
-    assert store.data.integrations[0].data == {"s1": {"a-5": ["a", "A", 5]}}
-    assert store.data.scenes["s1"].name == "S1"
+    scene_id = computed_id(IdKind.SCENE, "s1", set())
+    assert store.data.integrations[0].data == {scene_id: {"a-5": ["a", "A", 5]}}
+    assert store.data.scenes[scene_id].name == "S1"
 
 
 def test_old_config_with_a_retired_pitch_method_loads(tmp_path: Path) -> None:
@@ -693,16 +714,18 @@ def test_non_trigger_scene_list_is_quarantined_not_moved(tmp_path: Path) -> None
         tmp_path,
         {
             "configuration_version": "2.3.6",
+            "virtuals": [{"id": "v", "config": {"name": "V"}}],
             "scenes": {"s1": {"name": "S1", "virtuals": {"v": {}}, "x": [1]}},
             "integrations": [{"id": "spotify", "type": "spotify"}],
         },
     )
     store = ConfigStore.load(str(tmp_path))
     assert store.data.integrations[0].data == {}
-    assert "x" not in store.data.scenes["s1"].model_dump()
+    scene_id = computed_id(IdKind.SCENE, "s1", set())
+    assert "x" not in store.data.scenes[scene_id].model_dump()
     records = (tmp_path / QUARANTINE_FILE_NAME).read_text().splitlines()
     assert [(r["path"], r["value"]) for r in map(json.loads, records)] == [
-        ("scenes.s1.x", [1])
+        (f"scenes.{scene_id}.x", [1])
     ]
 
 

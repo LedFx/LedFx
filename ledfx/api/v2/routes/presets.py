@@ -47,7 +47,7 @@ async def create_preset(
 
     config is checked against the type's settings. A name that another of the
     user's presets for this type has, ignoring case and surrounding spaces, is
-    a 409, and so is one that would give it the id of another preset.
+    a 409.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     ledfx.presets.ensure_effect_type(effect_type)
@@ -109,8 +109,6 @@ async def delete_preset(
     effect_type: TypeId, preset_id: PresetIdParam, ledfx: LedFxDep
 ) -> None:
     """Delete a preset. 409 for a built-in one."""
-    ensure_writable(ledfx)  # safe mode answers before a 409 or a 404
-    ledfx.presets.ensure_not_builtin(effect_type, preset_id)
     ledfx.presets.delete(effect_type, preset_id)
 
 
@@ -161,11 +159,9 @@ async def save_preset(
     """Save the running effect's settings as a preset of its type.
 
     It replaces the settings of the user's preset that has the name, ignoring
-    case and surrounding spaces. 409 when the virtual runs no effect, and for a
-    name that would give the preset the id of another one.
+    case and surrounding spaces. 409 when the virtual runs no effect.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 409
     effect_type, _ = ledfx.virtuals.running_effect(virtual_id)
-    ledfx.presets.ensure_no_builtin_has_id_of(effect_type, body.name)
     preset_id = ledfx.presets.save_running_effect(virtual_id, body.name)
     return Preset.of(ledfx.presets.get_or_raise(effect_type, preset_id))

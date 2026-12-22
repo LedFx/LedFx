@@ -451,27 +451,6 @@ def finite_number(value: object) -> int | float | None:
     return value if abs(value) <= sys.float_info.max else None
 
 
-# The longest id made from a name: the v2 id parameters accept no more.
-MAX_ID_LENGTH = 128
-
-
-def generate_id(name):
-    """
-    Converts a name to an ID.
-
-    Args:
-            name (str): The name to be converted.
-
-    Returns:
-            str: The converted ID.
-    """
-    part1 = re.sub("[^a-zA-Z0-9]", " ", name).lower()
-    result = re.sub(" +", " ", part1).strip().replace(" ", "-")
-    if result == "":
-        result = "default"
-    return result
-
-
 def generate_title(id):
     """
     Converts an id to a more human readable title.
@@ -504,30 +483,6 @@ def pixel_range_problem(
     if end > last:
         return "end", f"end must be within the device's pixels 0..{last}"
     return None
-
-
-def is_gap_device(device) -> bool:
-    """
-    Check if a device is a fake gap device used for discontiguous mappings.
-
-    Gap devices are dummy placeholders created by the frontend's matrix editor
-    to represent empty/unused pixels in discontiguous layouts. They should be
-    skipped during rendering and device processing.
-
-    A device is considered a gap device if and only if:
-    1. The device ID starts with "gap-"
-    2. The device type is "dummy"
-
-    Args:
-        device: The device object to check. Can be None.
-
-    Returns:
-        bool: True if the device ID starts with "gap-" AND the device type
-              is "dummy", False otherwise (including when device is None).
-    """
-    if device is None:
-        return False
-    return device.id.startswith("gap-") and device.type == "dummy"
 
 
 class BaseRegistry(ABC):

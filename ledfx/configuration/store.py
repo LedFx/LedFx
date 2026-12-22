@@ -401,7 +401,8 @@ class ConfigStore:
         view = json_dump(self.data)
         view["schema_version"] = CURRENT_SCHEMA_VERSION
         view["configuration_version"] = LEGACY_CONFIGURATION_VERSION
-        return json.dumps(view, ensure_ascii=False, sort_keys=True, indent=4)
+        # No sort_keys: scenes, presets and playlists keep the order that they have.
+        return json.dumps(view, ensure_ascii=False, indent=4)
 
     def _blocked(self) -> bool:
         if self.error is None:

@@ -400,6 +400,7 @@ async def test_import_takes_the_exported_file_and_restarts(v2_client: Client) ->
         {"port": 7777, "integrations": [MQTT]}, take_access_settings=False
     )
     exported = await (await v2_client.get(f"{CONFIG}/export")).json()
+    [integration] = exported["integrations"]
     await core.settings.reset()
     core.loop.call_soon_threadsafe.reset_mock()
 
@@ -410,7 +411,7 @@ async def test_import_takes_the_exported_file_and_restarts(v2_client: Client) ->
         "secrets_to_enter": [
             {
                 "section": "integrations",
-                "id": "mqtt",
+                "id": integration["id"],
                 "type": "mqtt",
                 "settings": ["password"],
             }

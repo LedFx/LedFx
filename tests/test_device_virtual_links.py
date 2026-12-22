@@ -10,7 +10,7 @@ from ledfx.api.devices import DevicesEndpoint
 from ledfx.api.info import InfoEndpoint
 from ledfx.api.virtual import VirtualEndpoint
 from ledfx.api.virtuals import VirtualsEndpoint
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceIdStr
 from ledfx.virtuals import Virtual
 from tests.test_api_validation_responses import _call, _devices
 from tests.test_utilities.device_context import context_of_core
@@ -20,6 +20,7 @@ from tests.test_utilities.virtuals_core import (
     install_virtuals,
     no_render,
     stop_virtuals,
+    virtual_called,
 )
 
 
@@ -59,15 +60,14 @@ async def test_a_device_names_its_own_virtual(ledfx: MagicMock) -> None:
 
 
 async def test_a_new_device_names_its_own_virtual(ledfx: MagicMock) -> None:
-    """Its id differs from the device's when another virtual has that id."""
-    ledfx.virtuals.rename(VirtualIdStr("ring"), "Halo")
-    config = {"name": "Ring", "pixel_count": 10}
+    config = {"name": "New ring", "pixel_count": 10}
     _, body = await _call(
         DevicesEndpoint(ledfx), "POST", {"type": "dummy", "config": config}
     )
     assert body["status"] == "success"
-    assert body["device"]["id"] == "ring"
-    assert body["device"]["own_virtual_id"] == "ring-1"
+    own_virtual = virtual_called(ledfx, "New ring")
+    assert body["device"]["own_virtual_id"] == own_virtual.id
+    assert own_virtual.is_device == body["device"]["id"]
 
 
 async def test_a_part_names_its_device(ledfx: MagicMock) -> None:

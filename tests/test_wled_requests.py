@@ -213,8 +213,8 @@ async def test_two_adds_of_one_wled_address_register_one_device() -> None:
         if isinstance(outcome, ValueError) and "already exists" in str(outcome)
     ]
     assert len(refusals) == 1, outcomes
-    assert [device.id for device in core.devices.values()] == ["kitchen"]
-    assert [entry.id for entry in core.config.devices] == ["kitchen"]
+    assert [device.name for device in core.devices.values()] == ["Kitchen"]
+    assert [entry.id for entry in core.config.devices] == core.devices.ids()
 
 
 def kitchen_reply(url: str, *, timeout: float) -> requests.Response:

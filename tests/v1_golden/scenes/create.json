@@ -24,16 +24,16 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"fresh\", \"config\": {\"name\": \"Fresh\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"matrix\": {\"action\": \"stop\"}, \"mirror\": {\"action\": \"activate\"}}}}}"
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"scn_0000000001\", \"config\": {\"name\": \"Fresh\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}}, \"matrix\": {\"action\": \"stop\"}, \"mirror\": {\"action\": \"activate\"}}}}}"
   },
   {
     "request": [
       "GET",
-      "/api/scenes/fresh",
+      "/api/scenes/scn_0000000001",
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"fresh\", \"config\": {\"name\": \"Fresh\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}, \"matrix\": {\"action\": \"stop\"}, \"mirror\": {\"action\": \"activate\"}}, \"active\": false}}}"
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"scn_0000000001\", \"config\": {\"name\": \"Fresh\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"color\": \"#ff0000\"}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}, \"matrix\": {\"action\": \"stop\"}, \"mirror\": {\"action\": \"activate\"}}, \"active\": false}}}"
   },
   {
     "request": [
@@ -56,16 +56,16 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"fresh-1\", \"config\": {\"name\": \"Fresh!\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}}, \"mirror\": {}, \"empty\": {}, \"matrix\": {\"type\": \"rainbow\", \"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"frequency\": 1.0}}}}}}"
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"scn_0000000002\", \"config\": {\"name\": \"Fresh!\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}}, \"mirror\": {}, \"empty\": {}, \"matrix\": {\"type\": \"rainbow\", \"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"frequency\": 1.0}}}}}}"
   },
   {
     "request": [
       "GET",
-      "/api/scenes/fresh-1",
+      "/api/scenes/scn_0000000002",
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"fresh-1\", \"config\": {\"name\": \"Fresh!\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}, \"mirror\": {}, \"empty\": {}, \"matrix\": {\"type\": \"rainbow\", \"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"frequency\": 1.0}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}}, \"active\": true}}}"
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"scn_0000000002\", \"config\": {\"name\": \"Fresh!\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}, \"mirror\": {}, \"empty\": {}, \"matrix\": {\"type\": \"rainbow\", \"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"frequency\": 1.0}, \"preset\": \"reset\", \"preset_category\": \"ledfx_presets\"}}, \"active\": true}}}"
   },
   {
     "request": [
@@ -80,7 +80,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"fresh-2\", \"config\": {\"name\": \"Fresh?\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}}, \"mirror\": {}, \"empty\": {}, \"matrix\": {\"type\": \"rainbow\", \"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"frequency\": 1.0}}}}}}"
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"scn_0000000003\", \"config\": {\"name\": \"Fresh?\", \"scene_image\": \"Wallpaper\", \"virtuals\": {\"dj bird\": {\"type\": \"singleColor\", \"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}}, \"mirror\": {}, \"empty\": {}, \"matrix\": {\"type\": \"rainbow\", \"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"frequency\": 1.0}}}}}}"
   },
   {
     "request": [
@@ -97,15 +97,15 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"dressed-up\", \"config\": {\"name\": \"Dressed up!\", \"scene_image\": \"image.png\", \"scene_tags\": \"a,b\", \"scene_puturl\": \"http://example.invalid/hook\", \"scene_payload\": \"{}\", \"scene_midiactivate\": \"note 60\", \"virtuals\": {}}}}"
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"scn_0000000004\", \"config\": {\"name\": \"Dressed up!\", \"scene_image\": \"image.png\", \"scene_tags\": \"a,b\", \"scene_puturl\": \"http://example.invalid/hook\", \"scene_payload\": \"{}\", \"scene_midiactivate\": \"note 60\", \"virtuals\": {}}}}"
   },
   {
     "request": [
       "GET",
-      "/api/scenes/dressed-up",
+      "/api/scenes/scn_0000000004",
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"dressed-up\", \"config\": {\"name\": \"Dressed up!\", \"scene_image\": \"image.png\", \"scene_tags\": \"a,b\", \"scene_puturl\": \"http://example.invalid/hook\", \"scene_payload\": \"{}\", \"scene_midiactivate\": \"note 60\", \"virtuals\": {}, \"active\": false}}}"
+    "body": "{\"status\": \"success\", \"scene\": {\"id\": \"scn_0000000004\", \"config\": {\"name\": \"Dressed up!\", \"scene_image\": \"image.png\", \"scene_tags\": \"a,b\", \"scene_puturl\": \"http://example.invalid/hook\", \"scene_payload\": \"{}\", \"scene_midiactivate\": \"note 60\", \"virtuals\": {}, \"active\": false}}}"
   }
 ]

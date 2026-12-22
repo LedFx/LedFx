@@ -8,7 +8,7 @@ import pytest
 from ledfx.effects.utils.logsec_helper import Phy
 from ledfx.events import LedFxShutdownEvent, VirtualDiagEvent
 from tests.api_v2.live_client import LiveClient, greeted, until
-from tests.api_v2.virtuals_client import Client
+from tests.api_v2.virtuals_client import IDS, NO_VIRTUAL, Client
 from tests.test_utilities.virtuals_core import deliver_events, running_core
 
 PATH = "/api/v2/websocket"
@@ -16,7 +16,7 @@ PATH = "/api/v2/websocket"
 
 @pytest.fixture
 async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
-    for core in running_core(monkeypatch):
+    for core in running_core(monkeypatch, IDS):
         deliver_events(core)
         yield core
 
@@ -38,14 +38,14 @@ def measured(virtual_id: str, phy: Phy) -> VirtualDiagEvent:
 async def test_times_come_in_milliseconds_with_what_the_light_says(
     live: LiveClient, v2_ledfx: MagicMock
 ) -> None:
-    answer = await live.ask("subscribe_virtual_diagnostics", 3, virtual_id="dj bird")
+    answer = await live.ask("subscribe_virtual_diagnostics", 3, virtual_id=IDS.bird)
     assert answer["type"] == "ok"
 
     v2_ledfx.events.fire_event(
-        measured("dj bird", Phy(55, "0.15.3", 1024, "wall", -61, 78))
+        measured(IDS.bird, Phy(55, "0.15.3", 1024, "wall", -61, 78))
     )
     # Another virtual's, after it: the newest would take its place.
-    v2_ledfx.events.fire_event(measured("matrix", Phy()))
+    v2_ledfx.events.fire_event(measured(IDS.matrix, Phy()))
 
     message = await live.receive()
     light = message.pop("light")
@@ -73,14 +73,14 @@ async def test_times_come_in_milliseconds_with_what_the_light_says(
 async def test_a_light_that_says_nothing_of_itself_is_null(
     live: LiveClient, v2_ledfx: MagicMock
 ) -> None:
-    await live.ask("subscribe_virtual_diagnostics", 1, virtual_id="dj bird")
-    v2_ledfx.events.fire_event(measured("dj bird", Phy()))
+    await live.ask("subscribe_virtual_diagnostics", 1, virtual_id=IDS.bird)
+    v2_ledfx.events.fire_event(measured(IDS.bird, Phy()))
     message = await live.receive()
     assert message["light"] is None
 
 
 async def test_an_unknown_virtual_is_a_404(live: LiveClient) -> None:
-    answer = await live.ask("subscribe_virtual_diagnostics", 1, virtual_id="ghost")
+    answer = await live.ask("subscribe_virtual_diagnostics", 1, virtual_id=NO_VIRTUAL)
     problem = answer["problem"]
     assert isinstance(problem, dict)
     assert problem["status"] == 404
@@ -92,10 +92,10 @@ async def test_ended_diagnostics_are_no_longer_made(
 ) -> None:
     def wanted() -> bool:
         return v2_ledfx.events.may_have_listeners(
-            "virtual_diag", {"virtual_id": "dj bird"}
+            "virtual_diag", {"virtual_id": IDS.bird}
         )
 
-    await live.ask("subscribe_virtual_diagnostics", 1, virtual_id="dj bird")
+    await live.ask("subscribe_virtual_diagnostics", 1, virtual_id=IDS.bird)
     assert wanted()
     if ends == "close":
         await live.ask("close", 1)

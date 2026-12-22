@@ -140,10 +140,12 @@ async def test_the_devices_source() -> None:
     core.loop = asyncio.get_running_loop()
     core.devices = DeviceManager(core, context_of_core(core))
     try:
-        await core.devices.add_new_device("dummy", {"name": "Desk", "pixel_count": 10})
+        desk = await core.devices.add_new_device(
+            "dummy", {"name": "Desk", "pixel_count": 10}
+        )
         source = core.devices.enum_source()
-        assert source.options() == ["desk"]
-        assert check(source, "desk") == "desk"
+        assert source.options() == [desk.id]
+        assert check(source, desk.id) == desk.id
         with pytest.raises(ValueError, match="No device has the id 'ghost'"):
             check(source, "ghost")
     finally:

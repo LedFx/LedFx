@@ -32,7 +32,6 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.models import replace_model
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.configuration.presets import resolve_preset
 from ledfx.consts import PROJECT_VERSION
 from ledfx.effects.audio import AudioInputSource
 from ledfx.effects.singleColor import SingleColorEffect
@@ -348,6 +347,17 @@ class MQTT_HASS(Integration):
             "None" if selected is None else selected.name,
         )
 
+    def _chosen_preset(self, effect_type: str, choice: str) -> dict[str, object] | None:
+        """The settings of the preset chosen for a light: the one with that id,
+        else the user's with that name. Home Assistant is offered the id of a
+        built-in one, and the name of the user's."""
+        presets = self._ledfx.presets
+        settings = presets.resolve(effect_type, choice)
+        if settings is not None:
+            return settings
+        preset_id = presets.id_of_name(effect_type, choice)
+        return None if preset_id is None else presets.resolve(effect_type, preset_id)
+
     def _chosen_scene_id(self, choice: str, payload: object) -> str:
         """The id of the scene chosen in the selector: the one with that name,
         else the choice itself, which is an id when a script sends one. A
@@ -638,12 +648,8 @@ class MQTT_HASS(Integration):
 
     @staticmethod
     def _has_light(virtual: "Virtual") -> bool:
-        """The helpers of the matrix editor and of blender have none."""
-        name = virtual.config.name
-        return not (
-            name.startswith("gap-")
-            or name.endswith(("-background", "-mask", "-foreground"))
-        )
+        """The helpers of blender have none."""
+        return not virtual.config.name.endswith(("-background", "-mask", "-foreground"))
 
     def _announce_light(
         self,
@@ -897,7 +903,7 @@ class MQTT_HASS(Integration):
                         effect_list = (
                             ["back"]
                             + list(system_presets.keys())
-                            + list(user_presets.keys())
+                            + [preset.name for preset in user_presets.values()]
                         )
                         what = f"effect of virtual {virtualid}"
                         settings = self._settings(
@@ -913,11 +919,8 @@ class MQTT_HASS(Integration):
                     else:
                         # If a preset is selected, apply it
                         effect_type = getattr(virtual.active_effect, "type", "")
-                        preset_config = resolve_preset(
-                            effect_type,
-                            selected_effect_or_preset,
-                            user_presets=self._ledfx.config.user_presets,
-                            effects=self._ledfx.effects,
+                        preset_config = self._chosen_preset(
+                            effect_type, selected_effect_or_preset
                         )
                         if preset_config is not None:
                             what = f"preset of virtual {virtualid}"

@@ -278,16 +278,15 @@ async def test_deleting_the_paused_playlists_only_scene_keeps_the_recovery(
     deliver_events(ledfx)
     ledfx.playlists = PlaylistManager(ledfx)
     ledfx.scenes = SceneManager(ledfx)
-    await ledfx.playlists.create_or_replace(
+    playlist = await ledfx.playlists.create_or_replace(
         {
-            "id": "evening",
             "name": "Evening",
             "items": [{"scene_id": only_scene}],
             # Long enough that the scene doesn't begin again before the silence.
             "default_duration_ms": 60_000,
         }
     )
-    assert await ledfx.playlists.start("evening")
+    assert await ledfx.playlists.start(playlist["id"])
     await asyncio.sleep(0)  # it plays its scene
     ledfx.virtuals.set_effect(matrix.id, "rainbow", cfg({}))
     await asyncio.sleep(0)  # the events of all this are delivered
@@ -328,11 +327,10 @@ async def _plays_party_then_dance(ledfx: MagicMock) -> None:
     ledfx.scenes = SceneManager(ledfx)
     ledfx.playlists = PlaylistManager(ledfx)
     items = [{"scene_id": "party"}, {"scene_id": "dance"}]
-    await ledfx.playlists.create_or_replace(
-        {"id": "evening", "name": "Evening", "items": items}
-        | {"default_duration_ms": 60_000}
+    playlist = await ledfx.playlists.create_or_replace(
+        {"name": "Evening", "items": items, "default_duration_ms": 60_000}
     )
-    assert await ledfx.playlists.start("evening")
+    assert await ledfx.playlists.start(playlist["id"])
     await _settle()
 
 
@@ -543,11 +541,14 @@ async def test_a_playlists_own_step_is_not_the_users(
         steps.append((event.scene_id, event._automated))
 
     ledfx.events.add_listener(note_step, Event.PLAYLIST_ADVANCED)
-    await ledfx.playlists.create_or_replace(
-        {"id": "short", "name": "Short", "items": [{"scene_id": "party"}]}
-        | {"default_duration_ms": 500}
+    playlist = await ledfx.playlists.create_or_replace(
+        {
+            "name": "Short",
+            "items": [{"scene_id": "party"}],
+            "default_duration_ms": 500,
+        }
     )
-    assert await ledfx.playlists.start("short")
+    assert await ledfx.playlists.start(playlist["id"])
     await _settle()
     await ledfx.playlists.next()
     await _settle()
@@ -962,10 +963,10 @@ async def test_a_playlist_the_user_pauses_in_silence_stays_paused(
     deliver_events(ledfx)
     ledfx.playlists = PlaylistManager(ledfx)
     ledfx.scenes = SceneManager(ledfx)
-    await ledfx.playlists.create_or_replace(
-        {"id": "evening", "name": "Evening", "items": [{"scene_id": "party"}]}
+    evening = await ledfx.playlists.create_or_replace(
+        {"name": "Evening", "items": [{"scene_id": "party"}]}
     )
-    assert await ledfx.playlists.start("evening")
+    assert await ledfx.playlists.start(evening["id"])
     await asyncio.sleep(0)  # it plays its scene
     await asyncio.sleep(0)  # the events of all this are delivered
     controller = SilenceSceneController(ledfx)
@@ -1722,7 +1723,7 @@ async def test_a_refused_playlist_leaves_no_journal_behind(
     """A journal of a version with other rules. Kept, it would put the old
     lights back at every sound, and the silence scene would never come on."""
     ledfx = core_with_real_scenes
-    await ledfx.playlists.create_or_replace({"id": "p1", "name": "p1", "items": []})
+    playlist = await ledfx.playlists.create_or_replace({"name": "p1", "items": []})
     journal_path = tmp_path / "silence_scene_recovery.json"
     snapshot: SilenceRecoverySnapshot = {
         "version": 1,
@@ -1730,7 +1731,7 @@ async def test_a_refused_playlist_leaves_no_journal_behind(
         "virtuals": {},
         "playlist": {
             "active": True,
-            "playlist_id": "p1",
+            "playlist_id": playlist["id"],
             "runtime_items": [{"scene_id": "quiet", "duration_ms": 1}],
             "index": 0,
             "order": [0],

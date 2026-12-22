@@ -67,7 +67,6 @@
   {
     "stored": [
       {
-        "id": "kitchen",
         "type": "wled",
         "config": {
           "name": "Kitchen",
@@ -83,7 +82,6 @@
         }
       },
       {
-        "id": "porch",
         "type": "wled",
         "config": {
           "name": "Porch",

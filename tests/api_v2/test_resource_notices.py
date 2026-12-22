@@ -8,7 +8,6 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx import events
-from ledfx.api.v2.models.virtuals import Virtual
 from ledfx.api.v2.resource_notices import (
     NOT_A_CHANGE,
     event_types_about,
@@ -111,31 +110,12 @@ def listen(ledfx: MagicMock, resource: Resource) -> list[tuple[str | None, str]]
     return heard
 
 
-async def add_lamp(ledfx: MagicMock, pixel_count: int) -> None:
-    config = {"name": "lamp", "pixel_count": pixel_count}
-    await ledfx.devices.add_new_device("dummy", config)
-    await asyncio.sleep(0.01)  # the listeners, and what they fire
-
-
 async def test_a_new_device_is_named_once(ledfx: MagicMock) -> None:
     heard = listen(ledfx, Resource.DEVICE)
-    await add_lamp(ledfx, 10)
-    assert heard == [("lamp", "changed")]
-
-
-@pytest.mark.parametrize(("pixel_count", "changes"), [(10, False), (5, True)])
-async def test_a_virtual_is_named_if_a_device_that_is_back_changes_it(
-    ledfx: MagicMock, pixel_count: int, changes: bool
-) -> None:
-    """Its segment on the lamp was kept while the lamp was missing."""
-    room = load_room(ledfx)
-    heard = listen(ledfx, Resource.VIRTUAL)
-    before = Virtual.of(room, dmx_mapped=False, matching_preset_id=None)
-    await add_lamp(ledfx, pixel_count)
-    assert (
-        Virtual.of(room, dmx_mapped=False, matching_preset_id=None) != before
-    ) == changes
-    assert ((room.id, "changed") in heard) == changes
+    config = {"name": "lamp", "pixel_count": 10}
+    lamp = await ledfx.devices.add_new_device("dummy", config)
+    await asyncio.sleep(0.01)  # the listeners, and what they fire
+    assert heard == [(lamp.id, "changed")]
 
 
 async def test_a_change_of_the_palette_gives_one_notice(ledfx: MagicMock) -> None:

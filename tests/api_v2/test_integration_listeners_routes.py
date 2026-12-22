@@ -12,18 +12,18 @@ from ledfx.events import EffectClearedEvent, Events, SceneActivatedEvent
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.qlc import QLC
 from ledfx.scenes import SceneManager
-from tests.api_v2.virtuals_client import Client, core_of, expect_problem
+from tests.api_v2.virtuals_client import IDS, Client, core_of, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import enter_safe_mode
 
-DESK = "/api/v2/integrations/desk"
+DESK = "/api/v2/integrations/int_desk000000"
 URL = f"{DESK}/listeners"
 NAN = float("nan")
 CONFIG: dict[str, object] = {
-    "scenes": {"party": {"name": "Party", "virtuals": {}}},
+    "scenes": {"scn_party00000": {"name": "Party", "virtuals": {}}},
     "integrations": [
         {
-            "id": "desk",
+            "id": "int_desk000000",
             "type": "qlc",
             "config": {"name": "Desk"},
             "data": [
@@ -32,13 +32,13 @@ CONFIG: dict[str, object] = {
                 ["effect_cleared", None, False, {"2": "on", "x": 300, "4": NAN}],
             ],
         },
-        {"id": "music", "type": "spotify", "config": {"name": "Music"}},
-        {"id": "old", "type": "gone", "config": {"name": "Old"}},
+        {"id": "int_mvs1c00000", "type": "spotify", "config": {"name": "Music"}},
+        {"id": "int_01d0000000", "type": "gone", "config": {"name": "Old"}},
     ],
 }
 PARTY = {
     "event_type": "scene_activated",
-    "filters": [{"name": "scene_id", "value": "party"}],
+    "filters": [{"name": "scene_id", "value": "scn_party00000"}],
     "values": [{"widget_id": "3", "value": 128}],
 }
 
@@ -79,7 +79,7 @@ def v2_ledfx() -> MagicMock:
 
 
 def qlc_of(client: Client) -> QLC:
-    integration = core_of(client).integrations.get("desk")
+    integration = core_of(client).integrations.get("int_desk000000")
     assert isinstance(integration, QLC)
     return integration
 
@@ -143,7 +143,12 @@ async def test_create(v2_client: Client) -> None:
     assert (await listed(v2_client))[-1] == listener
     data = stored(v2_client)
     assert isinstance(data, list)
-    assert data[-1] == ["scene_activated", {"scene_id": "party"}, True, {"3": 128}]
+    assert data[-1] == [
+        "scene_activated",
+        {"scene_id": "scn_party00000"},
+        True,
+        {"3": 128},
+    ]
 
 
 async def test_an_action_is_stored_as_what_qlc_gets(v2_client: Client) -> None:
@@ -200,15 +205,15 @@ async def test_it_listens_only_while_active(
     events = core_of(v2_client).events
     listener = await created(v2_client, PARTY)
 
-    events.fire_event(EffectClearedEvent("strip"))
+    events.fire_event(EffectClearedEvent(IDS.strip))
     sent.assert_not_called()
-    events.fire_event(SceneActivatedEvent("party"))
+    events.fire_event(SceneActivatedEvent("scn_party00000"))
     sent.assert_called_once_with({"3": 128})
 
     url = f"{URL}/{listener['id']}"
     resp = await v2_client.patch(url, json={"active": False})
     assert (await resp.json())["active"] is False
-    events.fire_event(SceneActivatedEvent("party"))
+    events.fire_event(SceneActivatedEvent("scn_party00000"))
     sent.assert_called_once()
 
 
@@ -374,7 +379,7 @@ async def test_event_types(v2_client: Client) -> None:
     assert labels == sorted(labels, key=str.casefold)
     assert choices["effect_cleared"] == {}
     assert choices["scene_activated"] == {
-        "scene_id": [{"value": "party", "label": "Party"}]
+        "scene_id": [{"value": "scn_party00000", "label": "Party"}]
     }
 
 
@@ -506,7 +511,7 @@ async def test_a_listener_that_goes_while_qlc_answers(v2_client: Client) -> None
 async def test_a_listener_added_while_qlc_answers(v2_client: Client) -> None:
     async def add_it_meanwhile() -> list[JsonValue]:
         qlc_of(v2_client).save_event(
-            "scene_activated", {"scene_id": "party"}, True, {"3": 1}
+            "scene_activated", {"scene_id": "scn_party00000"}, True, {"3": 1}
         )
         return CONSOLE
 
@@ -534,9 +539,9 @@ ROUTES = [
 @pytest.mark.parametrize(
     ("integration_id", "status", "suffix"),
     [
-        ("nosuch", 404, "not-found"),
-        ("music", 404, "not-found"),
-        ("old", 409, "conflict"),
+        ("int_n0svch0000", 404, "not-found"),
+        ("int_mvs1c00000", 404, "not-found"),
+        ("int_01d0000000", 409, "conflict"),
     ],
 )
 async def test_only_a_loaded_qlc_integration_has_them(

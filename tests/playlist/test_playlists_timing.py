@@ -40,7 +40,6 @@ async def test_shuffle_per_cycle(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "shuffle1",
         "name": "Shuffle One",
         "mode": "shuffle",
         "items": [
@@ -50,8 +49,9 @@ async def test_shuffle_per_cycle(tmp_path):
         ],
     }
 
-    await manager.create_or_replace(playlist)
-    await manager.start("shuffle1")
+    created = await manager.create_or_replace(playlist)
+    playlist_id = created["id"]
+    await manager.start(playlist_id)
     # Give time for first activation
     await asyncio.sleep(0.1)
     state1 = await manager.get_state()
@@ -83,7 +83,6 @@ async def test_shuffle_regenerates_on_natural_cycle_completion(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "shuffle2",
         "name": "Shuffle Two",
         "mode": "shuffle",
         "items": [
@@ -94,8 +93,9 @@ async def test_shuffle_regenerates_on_natural_cycle_completion(tmp_path):
         ],
     }
 
-    await manager.create_or_replace(playlist)
-    await manager.start("shuffle2")
+    created = await manager.create_or_replace(playlist)
+    playlist_id = created["id"]
+    await manager.start(playlist_id)
     await asyncio.sleep(0.05)
     state1 = await manager.get_state()
     order1 = state1.get("order")
@@ -141,7 +141,6 @@ async def test_next_regenerates_shuffle_on_wrap(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "shuffle3",
         "name": "Shuffle Three",
         "mode": "shuffle",
         "items": [
@@ -152,8 +151,9 @@ async def test_next_regenerates_shuffle_on_wrap(tmp_path):
         ],
     }
 
-    await manager.create_or_replace(playlist)
-    await manager.start("shuffle3")
+    created = await manager.create_or_replace(playlist)
+    playlist_id = created["id"]
+    await manager.start(playlist_id)
     await asyncio.sleep(0.05)
     state1 = await manager.get_state()
     order1 = state1.get("order")
@@ -196,13 +196,13 @@ async def test_get_state_includes_timing_fields(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "t1",
         "name": "T1",
         "items": [{"scene_id": "s1", "duration_ms": 700}],
     }
 
-    await manager.create_or_replace(playlist)
-    await manager.start("t1")
+    created = await manager.create_or_replace(playlist)
+    playlist_id = created["id"]
+    await manager.start(playlist_id)
     # The scene has not begun: its times are left out, not null.
     state = await manager.get_state()
     assert not {"effective_duration_ms", "remaining_ms"} & state.keys()
@@ -221,13 +221,13 @@ async def test_pause_sets_remaining_and_resume_uses_it(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "t2",
         "name": "T2",
         "items": [{"scene_id": "sX", "duration_ms": 800}],
     }
 
-    await manager.create_or_replace(playlist)
-    await manager.start("t2")
+    created = await manager.create_or_replace(playlist)
+    playlist_id = created["id"]
+    await manager.start(playlist_id)
     await asyncio.sleep(0.1)
     await manager.pause()
     state = await manager.get_state()
@@ -254,9 +254,9 @@ async def test_the_time_left_stands_still_while_paused(
     monkeypatch.setattr(
         "ledfx.playlists.time", SimpleNamespace(monotonic=lambda: clock.now)
     )
-    manager = PlaylistManager(fake_ledfx({"playlists": {}, "scenes": {}}))
     items = [{"scene_id": s, "duration_ms": 60_000} for s in ("s1", "s2")]
-    await manager.create_or_replace({"id": "a", "name": "a", "items": items})
+    stored = {"a": {"id": "a", "name": "a", "items": items}}
+    manager = PlaylistManager(fake_ledfx({"playlists": stored, "scenes": {}}))
 
     async def time_left(seconds_later: float) -> object:
         clock.now += seconds_later

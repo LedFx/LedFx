@@ -7,6 +7,7 @@ golden files instead of comparing, and review the diff before committing.
 """
 
 import io
+import itertools
 import json
 import os
 import re
@@ -20,6 +21,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from PIL import Image, ImageSequence, UnidentifiedImageError
 
 from ledfx.api import RestEndpoint
+from ledfx.ids import ids_from
+from tests.test_utilities.listed_ids import ListedIdSource
 
 GOLDEN_ROOT = Path(__file__).parent
 # Object reprs in some v1 reasons carry a memory address.
@@ -106,8 +109,16 @@ async def replay(
     steps: Sequence[Step],
     scrub: Callable[[str], str] = as_sent,
 ) -> list[object]:
-    """Send each step and record its answer. scrub replaces what differs from
-    run to run in a family's answers, such as times."""
+    """Send each step and record its answer. The ids that LedFx makes end in
+    0000000001, 0000000002, ... scrub replaces what else differs from run to
+    run in a family's answers, such as times."""
+    with ids_from(ListedIdSource(itertools.count(1))):
+        return await _replay(app, steps, scrub)
+
+
+async def _replay(
+    app: web.Application, steps: Sequence[Step], scrub: Callable[[str], str]
+) -> list[object]:
     records: list[object] = []
     async with TestClient(TestServer(app)) as client:
         for method, path, body in steps:

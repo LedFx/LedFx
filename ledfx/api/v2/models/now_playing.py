@@ -4,7 +4,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ledfx.api.v2.models.ids import VirtualIdParam
+from ledfx.api.v2.models.ids import ListedVirtualIdParam
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.nowplaying.models import ArtworkReference, NowPlayingState, TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService
@@ -12,7 +12,7 @@ from ledfx.nowplaying.service import NowPlayingService
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
 Seconds = Annotated[int, Field(ge=0, le=60)]
-TargetIds = Annotated[list[VirtualIdParam], Field(max_length=1024)]
+TargetIds = Annotated[list[ListedVirtualIdParam], Field(max_length=1024)]
 PresetName = Annotated[str, Field(max_length=256)]
 
 

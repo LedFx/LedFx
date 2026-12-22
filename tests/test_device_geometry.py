@@ -142,7 +142,7 @@ async def test_a_setting_that_keeps_the_size_keeps_the_own_virtuals_layout(
             id="shrunk",
         ),
         pytest.param(
-            [["lamp", 40, 49, False], ["gap-1", 0, 4, False], ["lamp", 30, 39, False]],
+            [["lamp", 40, 49, False], ["gap", 0, 4, False], ["lamp", 30, 39, False]],
             20,
             [["lamp", 0, 19, False]],
             id="nothing fits",
@@ -176,6 +176,16 @@ async def test_a_shrunk_device_clamps_another_virtuals_segments(
     stored = ledfx.config_store.virtual_entry("half")
     assert stored is not None and stored.segments == [["lamp", 25, 29, False]]
     ledfx.config_store.request_save.assert_called()
+
+
+async def test_a_virtual_follows_the_refresh_rate_of_its_device(
+    ledfx: MagicMock,
+) -> None:
+    half = ledfx.virtuals.get_or_raise(VirtualIdStr("half"))
+    assert half.refresh_rate != 10
+    lamp(ledfx).update_config({"refresh_rate": 10})
+    await let_listeners_run()
+    assert half.refresh_rate == 10
 
 
 async def test_fitting_reads_the_pixel_count_the_device_has_now(

@@ -1,8 +1,11 @@
 import asyncio
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
+from ledfx.errors import NotFound
+from ledfx.ids import IdKind, is_id
 from ledfx.playlists import PlaylistManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -32,30 +35,26 @@ async def test_create_and_list_playlists(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "evening",
         "name": "Evening",
         "items": [{"scene_id": "s1", "duration_ms": 500}, {"scene_id": "s2"}],
     }
 
     p = await manager.create_or_replace(playlist)
-    assert p["id"] == "evening"
-
-    allp = manager.list_playlists()
-    assert "evening" in allp
+    playlist_id = p["id"]
+    assert is_id(IdKind.PLAYLIST, playlist_id)
+    assert playlist_id in manager.list_playlists()
 
     # ensure persisted in core.config
-    assert core.config.playlists["evening"].name == "Evening"
+    assert core.config.playlists[playlist_id].name == "Evening"
 
 
 @pytest.mark.asyncio
-async def test_create_generates_id_when_missing(tmp_path):
+async def test_a_client_chooses_no_id(tmp_path: Path) -> None:
     core = DummyCore(str(tmp_path))
     manager = PlaylistManager(core)
-
-    playlist = {"name": "My Playlist", "items": [{"scene_id": "s1"}]}
-    p = await manager.create_or_replace(playlist)
-    assert "id" in p
-    assert p["id"] in core.config.playlists
+    with pytest.raises(NotFound, match="Playlist 'evening' not found"):
+        await manager.create_or_replace({"id": "evening", "name": "Evening"})
+    assert core.config.playlists == {}
 
 
 @pytest.mark.asyncio
@@ -64,7 +63,6 @@ async def test_validation_rejects_short_duration(tmp_path):
     manager = PlaylistManager(core)
 
     bad = {
-        "id": "bad",
         "name": "Bad",
         "items": [{"scene_id": "s1", "duration_ms": 100}],
     }
@@ -79,7 +77,6 @@ async def test_delete_stops_active_playlist(tmp_path):
     manager = PlaylistManager(core)
 
     playlist = {
-        "id": "to-delete",
         "name": "To Delete",
         "items": [
             {"scene_id": "s1", "duration_ms": 500},
@@ -87,15 +84,16 @@ async def test_delete_stops_active_playlist(tmp_path):
         ],
     }
 
-    await manager.create_or_replace(playlist)
+    created = await manager.create_or_replace(playlist)
+    playlist_id = created["id"]
 
-    ok = await manager.start("to-delete")
+    ok = await manager.start(playlist_id)
     assert ok is True
     # give the runner a moment to start
     await asyncio.sleep(0.01)
 
     # delete should stop the playlist and return True
-    deleted = await manager.delete("to-delete")
+    deleted = await manager.delete(playlist_id)
     assert deleted is True
 
     # active playlist should be cleared and task should be None

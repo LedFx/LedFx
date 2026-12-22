@@ -72,6 +72,7 @@ def render_config_dumps() -> dict[str, dict[str, str]]:
             with tempfile.TemporaryDirectory() as config_dir:
                 shutil.copy(source, os.path.join(config_dir, "config.json"))
                 data = ConfigStore.load(config_dir).data
+            data.migration_report = None  # it has the time in it
             digests = {
                 "config": _sha(
                     json.dumps(data.model_dump(mode="json"), ensure_ascii=False)

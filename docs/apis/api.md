@@ -30,8 +30,20 @@ Returns basic information about the LedFx instance as JSON, including a `feature
 }
 ```
 
-`migration_report` will say which ids an update of LedFx changed. It is `null`
-when none did, which is always so for now.
+`migration_report` says that an update of LedFx changed ids or names in the
+config. It is `null` when none did:
+
+``` json
+{
+  "file": "config_migration_10_11_20261221-101500.json",
+  "from": 10,
+  "to": 11,
+  "created": "2026-12-21T10:15:00+10:00",
+  "acknowledged": false
+}
+```
+
+The changes themselves are in [/api/migration_report](#api-migration-report).
 
 ### Features
 
@@ -45,6 +57,62 @@ The `features` object provides boolean flags for optional backend capabilities t
 | `now_playing_enabled` | The user turned that on | The `now_playing_enabled` setting |
 
 When a feature is `false`, the corresponding API endpoints will return error responses and the frontend should hide the related UI.
+
+## /api/migration_report
+
+What the last update of the config changed. LedFx stores it beside
+`config.json`, in the file that `/api/info` names.
+
+**GET**
+
+A client that keeps ids of its own, such as a browser with its order of the
+virtuals, replaces them with the new ones, once for each report. `created` tells
+the reports apart.
+
+``` json
+{
+  "status": "success",
+  "migration_report": {
+    "from": 10,
+    "to": 11,
+    "created": "2026-12-21T10:15:00+10:00",
+    "backup": "config_backup_VERSION_20261221-101500.json",
+    "ids": {
+      "devices": { "desk": "dev_0c3r8t5hzn" },
+      "virtuals": { "desk": "vrt_7k2m9x4qwe" },
+      "scenes": {},
+      "playlists": {},
+      "integrations": {},
+      "venues": {},
+      "user_presets": { "rainbow": { "slow": "pst_5d9w1j3bxa" } }
+    },
+    "renamed": [
+      { "kind": "scene", "id": "scn_2f6p0y8gvs", "from": "Evening", "to": "Evening (2)" }
+    ],
+    "removed": [],
+    "kept": [],
+    "acknowledged": false
+  }
+}
+```
+
+- *ids*: the new id of each thing by its old one. One that isn't there kept its
+  id. The ids of the user's presets are grouped by effect type.
+- *renamed*: what got another name, with its new id.
+- *removed*: entries and references that are gone, each with its `path` in the
+  old config and the `reason`.
+- *kept*: references that name nothing and stay: their `path`, the
+  `reason`, and the `value`, which can be missing.
+- *backup*: the config from before the update, or `null` when there is none.
+
+The request fails when there is no report, or its file can't be read.
+
+## /api/migration_report/ack
+
+**POST**
+
+Remember that the user has seen the report: `acknowledged` is then `true`. The
+report stays. No request body.
 
 ## /api/config
 
@@ -695,7 +763,8 @@ invert this segment when it is mapped onto the device
 The id `"gap"` makes a gap: pixels of the effect that go to no device, such
 as the empty cells of a matrix. It needs no device. Only the number of pixels
 from start to end counts, and the gaps of a virtual take at most 262144 pixels
-together. An id that starts with `gap-` means the same, for older frontends.
+together. An id that starts with `gap-`, as clients up to 2.2.0 send it, is a
+gap too, and is stored as `gap`.
 
 example:
 
@@ -1441,7 +1510,7 @@ its payload to set QLC+ widgets
 {
   "event_type": "scene_activated",
   "event_filter": {
-      "scene_id": "my-scene"
+      "scene_id": "scn_5h2k9w7qxc"
       }
 }
 ```
@@ -1456,7 +1525,7 @@ is a dict of {\"widget_id\": value} that will be sent to QLC+
 {
   "event_type": "scene_activated",
   "event_filter": {
-      "scene_id": "my-scene"
+      "scene_id": "scn_5h2k9w7qxc"
       },
   "qlc_payload": {
       "0":255,
@@ -1474,7 +1543,7 @@ Delete a QLC event listener, and associated payload data.
 {
   "event_type": "scene_activated",
   "event_filter": {
-      "scene_id": "my-scene"
+      "scene_id": "scn_5h2k9w7qxc"
       }
 }
 ```
@@ -1500,7 +1569,7 @@ virtuals to choose from
       "type": "trigger",
       "universe": 0,
       "channels": [1],
-      "venue_id": "stage",
+      "venue_id": "ven_3f8p1n6ybd",
       "pad_index": 0,
       "on_threshold": 128,
       "off_threshold": 96
@@ -1508,18 +1577,18 @@ virtuals to choose from
     {
       "type": "color",
       "channels": [2, 3, 4],
-      "virtual_id": "left-wall"
+      "virtual_id": "vrt_8c4t0r2jhm"
     },
     {
       "type": "fixture",
       "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4},
-      "virtual_id": "right-wall",
+      "virtual_id": "vrt_1z6v9g5efs",
       "strobe_probability": 1.0
     }
   ],
   "live_dmx": {"0": [255, 0, 0]},
   "venues": {},
-  "virtuals": {"left-wall": "Left wall", "right-wall": "Right wall"}
+  "virtuals": {"vrt_8c4t0r2jhm": "Left wall", "vrt_1z6v9g5efs": "Right wall"}
 }
 ```
 

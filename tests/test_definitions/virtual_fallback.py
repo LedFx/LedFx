@@ -32,7 +32,7 @@ virtual_fallback_tests = {
                         "pixel_count": 128,
                         "name": "test dummy 2",
                     },
-                    "id": "test-dummy-2",
+                    "id": "<device test dummy 2>",
                     "virtuals": [],
                 }
             },
@@ -42,7 +42,7 @@ virtual_fallback_tests = {
     "set_builtin_rainbow_effect": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="PUT",
-        api_endpoint="/api/virtuals/test-dummy-2/presets",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/presets",
         expected_return_code=200,
         payload_to_send={
             "category": "ledfx_presets",
@@ -58,7 +58,7 @@ virtual_fallback_tests = {
     "set_effect_to_virtual_with_fallback": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="POST",
-        api_endpoint="/api/virtuals/test-dummy-2/effects",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/effects",
         expected_return_code=200,
         payload_to_send={"type": "bar", "fallback": 2.0},
         expected_response_keys=["status", "effect"],
@@ -70,7 +70,7 @@ virtual_fallback_tests = {
     "get_effect_from_virtual_before_fallback": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="GET",
-        api_endpoint="/api/virtuals/test-dummy-2/effects",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/effects",
         expected_return_code=200,
         payload_to_send={},
         expected_response_keys=["effect"],
@@ -109,7 +109,7 @@ virtual_fallback_tests = {
     "get_effect_from_virtual_after_fallback": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="GET",
-        api_endpoint="/api/virtuals/test-dummy-2/effects",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>/effects",
         expected_return_code=200,
         payload_to_send={},
         expected_response_keys=["effect"],
@@ -137,7 +137,7 @@ virtual_fallback_tests = {
     "cleanup_dummy_device_2": APITestCase(
         execution_order=(test_count := test_count + 1),
         method="DELETE",
-        api_endpoint="/api/virtuals/test-dummy-2",
+        api_endpoint="/api/virtuals/<virtual test dummy 2>",
         expected_return_code=200,
         expected_response_keys=[],
         expected_response_values=[],

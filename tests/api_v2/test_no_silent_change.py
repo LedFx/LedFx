@@ -30,11 +30,11 @@ from ledfx.silence_scene import SilenceSceneController
 from ledfx.venues import VenueManager
 from tests.api_v2.live_client import Json
 from tests.api_v2.test_images_routes import png, upload
-from tests.api_v2.virtuals_client import Client, core_of
+from tests.api_v2.virtuals_client import IDS, Client, core_of
 from tests.test_audio_input_choice import list_devices
 from tests.test_utilities.devices_core import devices_core
 from tests.test_utilities.palette import color_id, gradient_id
-from tests.test_utilities.virtuals_core import cfg
+from tests.test_utilities.virtuals_core import add_venue, cfg
 
 # What each GET shows.
 SHOWS: Mapping[str, Resource] = {
@@ -142,14 +142,14 @@ class Call:
     form: Callable[[], FormData] | None = None  # in the place of a body
 
 
-BIRD = "/virtuals/dj%20bird"
+BIRD = f"/virtuals/{IDS.bird}"
 CORAL = color_id(0)
 DAWN = gradient_id(0)
 DAWN_VALUE = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
 WHITE = {"color": "white", "hold_ms": 100}
-DESK = "/integrations/desk"
+DESK = "/integrations/int_desk000000"
 RAINBOW_LISTENER = event_id_of("effect_set", {"effect_name": "Rainbow"})
-MIXER = "/integrations/mixer"
+MIXER = "/integrations/int_m1xer00000"
 MATRIX_MAPPING = "dmx_0000000001"
 
 # One for each route that is not a GET.
@@ -168,13 +168,17 @@ CALLS: Mapping[str, Call] = {
     "POST /devices": Call(
         "/devices", {"type": "dummy", "config": {"name": "New", "pixel_count": 5}}
     ),
-    "PATCH /devices/{device_id}": Call("/devices/strip", {"config": {"name": "Shelf"}}),
-    "DELETE /devices/{device_id}": Call("/devices/strip"),
+    "PATCH /devices/{device_id}": Call(
+        f"/devices/{IDS.strip}", {"config": {"name": "Shelf"}}
+    ),
+    "DELETE /devices/{device_id}": Call(f"/devices/{IDS.strip}"),
     "PUT /devices/{device_id}/test-pattern": Call(
-        "/devices/strip/test-pattern",
+        f"/devices/{IDS.strip}/test-pattern",
         {"parts": [{"start": 0, "end": 4, "color": "red"}]},
     ),
-    "DELETE /devices/{device_id}/test-pattern": Call("/devices/strip/test-pattern"),
+    "DELETE /devices/{device_id}/test-pattern": Call(
+        f"/devices/{IDS.strip}/test-pattern"
+    ),
     "PATCH /system/migration-report": Call(
         "/system/migration-report", {"acknowledged": True}
     ),
@@ -191,14 +195,14 @@ CALLS: Mapping[str, Call] = {
         "/integrations", {"type": "spotify", "config": {"name": "Songs"}}
     ),
     "PATCH /integrations/{integration_id}": Call(
-        "/integrations/music", {"config": {"name": "Tunes"}}
+        "/integrations/int_mvs1c00000", {"config": {"name": "Tunes"}}
     ),
-    "DELETE /integrations/{integration_id}": Call("/integrations/music"),
+    "DELETE /integrations/{integration_id}": Call("/integrations/int_mvs1c00000"),
     "POST /integrations/{integration_id}/listeners": Call(
         f"{DESK}/listeners",
         {
             "event_type": "scene_activated",
-            "filters": [{"name": "scene_id", "value": "party"}],
+            "filters": [{"name": "scene_id", "value": "scn_party00000"}],
             "values": [{"widget_id": "3", "value": 128}],
         },
     ),
@@ -210,43 +214,55 @@ CALLS: Mapping[str, Call] = {
     ),
     "POST /integrations/{integration_id}/mappings": Call(
         f"{MIXER}/mappings",
-        {"type": "color", "channels": [4, 5, 6], "virtual_id": "dj bird"},
+        {"type": "color", "channels": [4, 5, 6], "virtual_id": IDS.bird},
     ),
     "PUT /integrations/{integration_id}/mappings/{mapping_id}": Call(
         f"{MIXER}/mappings/{MATRIX_MAPPING}",
-        {"type": "trigger", "channels": [7], "venue_id": "stage", "pad_index": 0},
+        {
+            "type": "trigger",
+            "channels": [7],
+            "venue_id": "ven_stage00000",
+            "pad_index": 0,
+        },
     ),
     "DELETE /integrations/{integration_id}/mappings/{mapping_id}": Call(
         f"{MIXER}/mappings/{MATRIX_MAPPING}"
     ),
     "POST /integrations/{integration_id}/triggers": Call(
-        "/integrations/music/triggers",
-        {"scene_id": "calm", "song_id": "song2", "song_name": "Two", "position_ms": 0},
+        "/integrations/int_mvs1c00000/triggers",
+        {
+            "scene_id": "scn_ca1m000000",
+            "song_id": "song2",
+            "song_name": "Two",
+            "position_ms": 0,
+        },
     ),
     "PATCH /integrations/{integration_id}/triggers/{trigger_id}": Call(
-        "/integrations/music/triggers/song1-0", {"scene_id": "calm"}
+        "/integrations/int_mvs1c00000/triggers/song1-0", {"scene_id": "scn_ca1m000000"}
     ),
     "DELETE /integrations/{integration_id}/triggers/{trigger_id}": Call(
-        "/integrations/music/triggers/song1-0"
+        "/integrations/int_mvs1c00000/triggers/song1-0"
     ),
     "POST /logs": Call("/logs", {"text": "Hello"}),
     "PATCH /now-playing": Call(
         "/now-playing", {"config": {"gradient": {"enabled": True}}}
     ),
     "POST /playlists": Call("/playlists", {"name": "New", "every_scene": True}),
-    "PATCH /playlists/{playlist_id}": Call("/playlists/night", {"mode": "shuffle"}),
-    "DELETE /playlists/{playlist_id}": Call("/playlists/night"),
-    "POST /playlists/{playlist_id}/start": Call("/playlists/all/start"),
+    "PATCH /playlists/{playlist_id}": Call(
+        "/playlists/pls_n1ght00000", {"mode": "shuffle"}
+    ),
+    "DELETE /playlists/{playlist_id}": Call("/playlists/pls_n1ght00000"),
+    "POST /playlists/{playlist_id}/start": Call("/playlists/pls_a110000000/start"),
     "PATCH /playlist-player": Call("/playlist-player", {"paused": True}),
     "POST /playlist-player/stop": Call("/playlist-player/stop"),
     "POST /playlist-player/next": Call("/playlist-player/next"),
     "POST /playlist-player/prev": Call("/playlist-player/prev"),
     "POST /scenes": Call("/scenes", {"name": "New"}),
-    "PATCH /scenes/{scene_id}": Call("/scenes/party", {"name": "Night"}),
-    "DELETE /scenes/{scene_id}": Call("/scenes/party"),
-    "POST /scenes/{scene_id}/activate": Call("/scenes/party/activate"),
-    "POST /scenes/{scene_id}/deactivate": Call("/scenes/party/deactivate"),
-    "POST /scenes/{scene_id}/snapshot": Call("/scenes/party/snapshot", {}),
+    "PATCH /scenes/{scene_id}": Call("/scenes/scn_party00000", {"name": "Night"}),
+    "DELETE /scenes/{scene_id}": Call("/scenes/scn_party00000"),
+    "POST /scenes/{scene_id}/activate": Call("/scenes/scn_party00000/activate"),
+    "POST /scenes/{scene_id}/deactivate": Call("/scenes/scn_party00000/deactivate"),
+    "POST /scenes/{scene_id}/snapshot": Call("/scenes/scn_party00000/snapshot", {}),
     "POST /sendspin-servers": Call(
         "/sendspin-servers", {"name": "Bath", "server_url": "ws://bath.test:8927/"}
     ),
@@ -263,17 +279,19 @@ CALLS: Mapping[str, Call] = {
     "DELETE /snapcast-servers/{server_id}": Call("/snapcast-servers/kitchen"),
     "PATCH /system": Call("/system", {"paused": True}),
     "POST /venues": Call(
-        "/venues", {"name": "New", "virtual_ids": ["dj bird"], "move": True}
+        "/venues", {"name": "New", "virtual_ids": [IDS.bird], "move": True}
     ),
-    "PATCH /venues/{venue_id}": Call("/venues/stage", {"name": "Bar"}),
-    "DELETE /venues/{venue_id}": Call("/venues/stage"),
-    "PUT /venues/{venue_id}/override": Call("/venues/stage/override", {"pad_index": 1}),
-    "DELETE /venues/{venue_id}/override": Call("/venues/stage/override"),
+    "PATCH /venues/{venue_id}": Call("/venues/ven_stage00000", {"name": "Bar"}),
+    "DELETE /venues/{venue_id}": Call("/venues/ven_stage00000"),
+    "PUT /venues/{venue_id}/override": Call(
+        "/venues/ven_stage00000/override", {"pad_index": 1}
+    ),
+    "DELETE /venues/{venue_id}/override": Call("/venues/ven_stage00000/override"),
     "POST /virtuals": Call("/virtuals", {"config": {"name": "New"}}),
     "PATCH /virtuals/{virtual_id}": Call(
         BIRD,
         {
-            "segments": [{"device_id": "strip", "start": 0, "end": 29}],
+            "segments": [{"device_id": IDS.strip, "start": 0, "end": 29}],
         },
     ),
     "POST /virtuals/{virtual_id}/duplicate": Call(
@@ -290,7 +308,7 @@ CALLS: Mapping[str, Call] = {
     "POST /virtuals/{virtual_id}/effect/randomize": Call(f"{BIRD}/effect/randomize"),
     "POST /virtuals/{virtual_id}/effect/reset": Call(f"{BIRD}/effect/reset"),
     "DELETE /virtuals/{virtual_id}/effects/{effect_type}": Call(
-        "/virtuals/empty/effects/singleColor"
+        f"/virtuals/{IDS.empty}/effects/singleColor"
     ),
     "POST /virtuals/{virtual_id}/fallback": Call(f"{BIRD}/fallback"),
     "POST /virtuals/clear-effects": Call("/virtuals/clear-effects", {}),
@@ -308,11 +326,11 @@ CALLS: Mapping[str, Call] = {
         f"{BIRD}/calibration", {"enabled": True}
     ),
     "PUT /virtuals/{virtual_id}/highlight": Call(
-        f"{BIRD}/highlight", {"device_id": "strip", "start": 0, "end": 5}
+        f"{BIRD}/highlight", {"device_id": IDS.strip, "start": 0, "end": 5}
     ),
     "DELETE /virtuals/{virtual_id}/highlight": Call(f"{BIRD}/highlight"),
     "POST /virtuals/{virtual_id}/copy-effect": Call(
-        f"{BIRD}/copy-effect", {"targets": ["matrix"]}
+        f"{BIRD}/copy-effect", {"targets": [IDS.matrix]}
     ),
     "POST /virtuals/{virtual_id}/apply-preset": Call(
         f"{BIRD}/apply-preset", {"type": "rainbow", "preset_id": "slow"}
@@ -380,24 +398,24 @@ def test_every_route_has_its_place_here() -> None:
 CONFIG: dict[str, object] = {
     "devices": [
         {
-            "id": "strip",
+            "id": IDS.strip,
             "type": "dummy",
             "config": {"name": "Strip", "pixel_count": 50},
         },
         {
-            "id": "matrix",
+            "id": IDS.matrix_device,
             "type": "dummy",
             "config": {"name": "Matrix", "pixel_count": 64},
         },
     ],
     "virtuals": [
         {
-            "id": "dj bird",
+            "id": IDS.bird,
             "config": {"name": "DJ Bird"},
-            "segments": [["strip", 0, 49, False]],
+            "segments": [[IDS.strip, 0, 49, False]],
         },
         {
-            "id": "empty",
+            "id": IDS.empty,
             "config": {"name": "Empty"},
             "segments": [],
             "effects": {
@@ -405,10 +423,10 @@ CONFIG: dict[str, object] = {
             },
         },
         {
-            "id": "matrix",
-            "is_device": "matrix",
+            "id": IDS.matrix,
+            "is_device": IDS.matrix_device,
             "config": {"name": "Matrix"},
-            "segments": [["matrix", 0, 63, False]],
+            "segments": [[IDS.matrix_device, 0, 63, False]],
         },
     ],
     "user_presets": {
@@ -416,52 +434,52 @@ CONFIG: dict[str, object] = {
         "texter2d": {"title": {"name": "Title", "config": {}}},
     },
     "scenes": {
-        "party": {
+        "scn_party00000": {
             "name": "Party",
             "virtuals": {
-                "dj bird": {"action": "activate", "type": "singleColor", "config": {}}
+                IDS.bird: {"action": "activate", "type": "singleColor", "config": {}}
             },
         },
-        "calm": {
+        "scn_ca1m000000": {
             "name": "Calm",
             "virtuals": {
-                "dj bird": {"action": "activate", "type": "rainbow", "preset": "slow"}
+                IDS.bird: {"action": "activate", "type": "rainbow", "preset": "slow"}
             },
         },
     },
     "playlists": {
-        "night": {
-            "id": "night",
+        "pls_n1ght00000": {
+            "id": "pls_n1ght00000",
             "name": "Night",
-            "items": [{"scene_id": "party"}, {"scene_id": "calm"}],
+            "items": [{"scene_id": "scn_party00000"}, {"scene_id": "scn_ca1m000000"}],
             "default_duration_ms": 60_000,
         },
-        "all": {"id": "all", "name": "All", "items": []},
+        "pls_a110000000": {"id": "pls_a110000000", "name": "All", "items": []},
     },
-    "startup_scene_id": "party",
+    "startup_scene_id": "scn_party00000",
     "user_colors": {CORAL: {"name": "Coral", "value": "#ff7f50"}},
     "user_gradients": {DAWN: {"name": "Dawn", "value": DAWN_VALUE}},
     "now_playing": {
-        "gradient": {"virtual_ids": ["dj bird"]},
-        "track_text": {"virtual_ids": ["matrix"], "preset": "title"},
+        "gradient": {"virtual_ids": [IDS.bird]},
+        "track_text": {"virtual_ids": [IDS.matrix], "preset": "title"},
     },
     "sendspin_servers": {"kitchen": {"server_url": "ws://kitchen.test:8927/"}},
     "snapcast_servers": {"kitchen": {"host": "192.0.2.1"}},
     "integrations": [
         {
-            "id": "music",
+            "id": "int_mvs1c00000",
             "type": "spotify",
             "config": {"name": "Music"},
-            "data": {"party": {"song1-0": ["song1", "Song One", 0]}},
+            "data": {"scn_party00000": {"song1-0": ["song1", "Song One", 0]}},
         },
         {
-            "id": "desk",
+            "id": "int_desk000000",
             "type": "qlc",
             "config": {"name": "Desk", "ip_address": "192.0.2.7"},
             "data": [["effect_set", {"effect_name": "Rainbow"}, True, {"1": 255}]],
         },
         {
-            "id": "mixer",
+            "id": "int_m1xer00000",
             "type": "dmx_input",
             "config": {"name": "Mixer"},
             "data": {
@@ -470,7 +488,7 @@ CONFIG: dict[str, object] = {
                         "id": MATRIX_MAPPING,
                         "type": "color",
                         "channels": [1, 2, 3],
-                        "virtual_id": "matrix",
+                        "virtual_id": IDS.matrix,
                     }
                 ]
             },
@@ -505,11 +523,11 @@ async def v2_ledfx(
         core.venues = VenueManager(core)
         core.integrations = IntegrationManager(core)
         core.integrations.create_from_config(core.config.integrations)
-        bird = VirtualIdStr("dj bird")
-        core.venues.create("Stage", rows=1, cols=2)
-        core.venues.add_virtual("stage", bird)
-        core.venues.activate_override("stage", 0)
-        assert await core.playlists.start("night")
+        bird = VirtualIdStr(IDS.bird)
+        add_venue(core, "ven_stage00000", "Stage", 1, 2)
+        core.venues.add_virtual("ven_stage00000", bird)
+        core.venues.activate_override("ven_stage00000", 0)
+        assert await core.playlists.start("pls_n1ght00000")
         await asyncio.sleep(0)  # it plays its scene
         core.virtuals.set_effect(bird, "singleColor", None)
         core.virtuals.set_effect(bird, "rainbow", cfg({"speed": 9.0}), fallback=600)

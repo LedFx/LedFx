@@ -112,8 +112,7 @@
             "anyOf": [
               {
                 "items": {
-                  "maxLength": 128,
-                  "minLength": 1,
+                  "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
                   "type": "string",
                   "x-ledfx-enum-source": "virtuals"
                 },
@@ -1279,8 +1278,7 @@
             "anyOf": [
               {
                 "items": {
-                  "maxLength": 128,
-                  "minLength": 1,
+                  "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
                   "type": "string",
                   "x-ledfx-enum-source": "virtuals"
                 },
@@ -2345,8 +2343,7 @@
         "properties": {
           "targets": {
             "items": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             },
@@ -23103,8 +23100,7 @@
         "description": "Light a device's pixels start..end (inclusive) on a calibrating virtual.",
         "properties": {
           "device_id": {
-            "maxLength": 128,
-            "minLength": 1,
+            "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
             "title": "Device Id",
             "type": "string",
             "x-ledfx-enum-source": "devices"
@@ -24528,6 +24524,7 @@
                 "enum": [
                   "missing_reference",
                   "became_gap",
+                  "became_device",
                   "gap_device",
                   "second_own_virtual",
                   "too_many_segments",
@@ -24539,7 +24536,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
+            "description": "Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. became_device: pixels of a virtual that may have been a gap are on a device now. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
             "title": "Code"
           },
           "missing": {
@@ -24551,7 +24548,8 @@
                   "scene",
                   "user_preset",
                   "playlist",
-                  "integration"
+                  "integration",
+                  "venue"
                 ],
                 "type": "string"
               },
@@ -26225,7 +26223,7 @@
       },
       "PlaylistCreate": {
         "additionalProperties": false,
-        "description": "POST /playlists. The id comes from the name (made unique).",
+        "description": "POST /playlists. LedFx makes the id.",
         "properties": {
           "default_duration_ms": {
             "description": "How long a scene plays that has no duration_ms of its own. Left out: 30000",
@@ -29777,6 +29775,7 @@
                 "enum": [
                   "missing_reference",
                   "became_gap",
+                  "became_device",
                   "gap_device",
                   "second_own_virtual",
                   "too_many_segments",
@@ -29788,7 +29787,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
+            "description": "Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. became_device: pixels of a virtual that may have been a gap are on a device now. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
             "title": "Code"
           },
           "missing": {
@@ -29800,7 +29799,8 @@
                   "scene",
                   "user_preset",
                   "playlist",
-                  "integration"
+                  "integration",
+                  "venue"
                 ],
                 "type": "string"
               },
@@ -29862,7 +29862,8 @@
               "scene",
               "user_preset",
               "playlist",
-              "integration"
+              "integration",
+              "venue"
             ],
             "title": "Kind",
             "type": "string"
@@ -30077,8 +30078,7 @@
             "anyOf": [
               {
                 "items": {
-                  "maxLength": 128,
-                  "minLength": 1,
+                  "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
                   "type": "string",
                   "x-ledfx-enum-source": "virtuals"
                 },
@@ -30585,8 +30585,7 @@
             "anyOf": [
               {
                 "items": {
-                  "maxLength": 128,
-                  "minLength": 1,
+                  "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
                   "type": "string",
                   "x-ledfx-enum-source": "virtuals"
                 },
@@ -31403,8 +31402,7 @@
             "anyOf": [
               {
                 "items": {
-                  "maxLength": 128,
-                  "minLength": 1,
+                  "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
                   "type": "string",
                   "x-ledfx-enum-source": "virtuals"
                 },
@@ -32104,8 +32102,7 @@
           },
           "scene_id": {
             "description": "The scene to activate",
-            "maxLength": 128,
-            "minLength": 1,
+            "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
             "title": "Scene Id",
             "type": "string",
             "x-ledfx-enum-source": "scenes"
@@ -32319,8 +32316,7 @@
         "description": "PATCH /integrations/{integration_id}/triggers/{trigger_id}: any of these.\nThe song and the moment stay: another moment is another trigger.",
         "properties": {
           "scene_id": {
-            "maxLength": 128,
-            "minLength": 1,
+            "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
             "title": "Scene Id",
             "type": "string",
             "x-ledfx-enum-source": "scenes"
@@ -32343,8 +32339,7 @@
         "description": "PATCH /integrations/{integration_id}/triggers/{trigger_id}: any of these.\nThe song and the moment stay: another moment is another trigger.",
         "properties": {
           "scene_id": {
-            "maxLength": 128,
-            "minLength": 1,
+            "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
             "title": "Scene Id",
             "type": "string",
             "x-ledfx-enum-source": "scenes"
@@ -32734,7 +32729,7 @@
       },
       "VenueCreate": {
         "additionalProperties": false,
-        "description": "POST /venues. The id comes from the name (made unique).",
+        "description": "POST /venues.",
         "properties": {
           "cols": {
             "maximum": 16,
@@ -33330,18 +33325,7 @@
           },
           "segments": {
             "items": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/VirtualSegment"
-                }
-              ],
-              "required": [
-                "device_id",
-                "start",
-                "end",
-                "invert"
-              ],
-              "type": "object"
+              "$ref": "#/components/schemas/VirtualSegmentView"
             },
             "title": "Segments",
             "type": "array"
@@ -33745,15 +33729,14 @@
       },
       "VirtualCreate": {
         "additionalProperties": false,
-        "description": "POST /virtuals. The id comes from the name (made unique).",
+        "description": "POST /virtuals. LedFx makes the id.",
         "properties": {
           "config": {
             "$ref": "#/components/schemas/VirtualConfig"
           },
           "segments": {
             "items": {
-              "$ref": "#/components/schemas/VirtualSegment",
-              "unevaluatedProperties": false
+              "$ref": "#/components/schemas/VirtualSegment"
             },
             "maxItems": 4096,
             "title": "Segments",
@@ -33768,7 +33751,7 @@
       },
       "VirtualDuplicate": {
         "additionalProperties": false,
-        "description": "POST /virtuals/{virtual_id}/duplicate: the name of the copy. Its id\ncomes from the name (made unique).",
+        "description": "POST /virtuals/{virtual_id}/duplicate: the name of the copy. LedFx makes\nits id.",
         "properties": {
           "name": {
             "maxLength": 128,
@@ -34108,6 +34091,7 @@
         "type": "object"
       },
       "VirtualSegment": {
+        "additionalProperties": false,
         "description": "A run of one device's pixels, start and end inclusive; or, with \"gap\"\nas its device_id, pixels that go to no device (the empty cells of a\nmatrix). A virtual's gaps take at most 262144 pixels together.",
         "properties": {
           "device_id": {
@@ -34140,6 +34124,36 @@
           "end"
         ],
         "title": "VirtualSegment",
+        "type": "object"
+      },
+      "VirtualSegmentView": {
+        "description": "VirtualSegment as LedFx holds it. The device_id of an edited\nconfig.json need not have the form of one that LedFx makes.",
+        "properties": {
+          "device_id": {
+            "description": "A device's id, or \"gap\"",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "invert": {
+            "title": "Invert",
+            "type": "boolean"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "device_id",
+          "start",
+          "end",
+          "invert"
+        ],
+        "title": "VirtualSegmentView",
         "type": "object"
       },
       "VirtualUpdate": {
@@ -34182,8 +34196,7 @@
             "items": {
               "allOf": [
                 {
-                  "$ref": "#/components/schemas/VirtualSegment",
-                  "unevaluatedProperties": false
+                  "$ref": "#/components/schemas/VirtualSegment"
                 }
               ],
               "required": [
@@ -34225,8 +34238,7 @@
           },
           "segments": {
             "items": {
-              "$ref": "#/components/schemas/VirtualSegment",
-              "unevaluatedProperties": false
+              "$ref": "#/components/schemas/VirtualSegment"
             },
             "maxItems": 4096,
             "title": "Segments",
@@ -36076,8 +36088,7 @@
             "name": "device_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "devices"
             }
@@ -36161,8 +36172,7 @@
             "name": "device_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "devices"
             }
@@ -36323,8 +36333,7 @@
             "name": "device_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "devices"
             }
@@ -36537,8 +36546,7 @@
             "name": "device_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "devices"
             }
@@ -36721,8 +36729,7 @@
             "name": "device_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "devices"
             }
@@ -36826,8 +36833,7 @@
             "name": "device_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "devices"
             }
@@ -36900,8 +36906,7 @@
             "name": "device_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "devices"
             }
@@ -36986,8 +36991,7 @@
             "name": "device_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "devices"
             }
@@ -37541,7 +37545,7 @@
         ]
       },
       "post": {
-        "description": "config is checked against the type's settings. A name that another of the\nuser's presets for this type has, ignoring case and surrounding spaces, is\na 409, and so is one that would give it the id of another preset.",
+        "description": "config is checked against the type's settings. A name that another of the\nuser's presets for this type has, ignoring case and surrounding spaces, is\na 409.",
         "operationId": "create_preset",
         "parameters": [
           {
@@ -39335,8 +39339,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -39419,8 +39422,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -39524,8 +39526,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -39681,8 +39682,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -39755,8 +39755,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -39832,8 +39831,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -39907,8 +39905,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -40030,8 +40027,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           },
@@ -40124,8 +40120,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           },
@@ -40257,8 +40252,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -40357,8 +40351,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -40523,8 +40516,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           },
@@ -40616,8 +40608,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           },
@@ -40722,8 +40713,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           },
@@ -40898,8 +40888,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -40973,8 +40962,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -41096,8 +41084,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           },
@@ -41191,8 +41178,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           },
@@ -41325,8 +41311,7 @@
             "name": "integration_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -42336,8 +42321,7 @@
             "name": "playlist_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^pls_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "playlists"
             }
@@ -42421,8 +42405,7 @@
             "name": "playlist_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^pls_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "playlists"
             }
@@ -42494,8 +42477,7 @@
             "name": "playlist_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^pls_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "playlists"
             }
@@ -42619,8 +42601,7 @@
             "name": "playlist_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^pls_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "playlists"
             }
@@ -42898,8 +42879,7 @@
             "name": "scene_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "scenes"
             }
@@ -42983,8 +42963,7 @@
             "name": "scene_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "scenes"
             }
@@ -43056,8 +43035,7 @@
             "name": "scene_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "scenes"
             }
@@ -43181,8 +43159,7 @@
             "name": "scene_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "scenes"
             }
@@ -43276,8 +43253,7 @@
             "name": "scene_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "scenes"
             }
@@ -43364,8 +43340,7 @@
             "name": "scene_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "scenes"
             }
@@ -43439,8 +43414,7 @@
             "name": "scene_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "scenes"
             }
@@ -45380,7 +45354,7 @@
         ]
       },
       "post": {
-        "description": "It has the virtuals sent, or none, and the hues of a rainbow on its pads.\nIts id is made from the name, with a numeric suffix if another venue has it.\nA virtual in another venue is a 409 that names that venue; with move, it\nleaves that venue. All or nothing: a 4xx means no venue was made and no\nvirtual moved.",
+        "description": "It has the virtuals sent, or none, and the hues of a rainbow on its pads.\nA virtual in another venue is a 409 that names that venue; with move, it\nleaves that venue. All or nothing: a 4xx means no venue was made and no\nvirtual moved.",
         "operationId": "create_venue",
         "requestBody": {
           "content": {
@@ -45500,8 +45474,7 @@
             "name": "venue_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -45584,8 +45557,7 @@
             "name": "venue_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -45656,8 +45628,7 @@
             "name": "venue_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -45780,8 +45751,7 @@
             "name": "venue_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -45865,8 +45835,7 @@
             "name": "venue_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -46023,7 +45992,7 @@
         ]
       },
       "post": {
-        "description": "Its id is made from the name (lowercase, other characters as \"-\") and\nmade unique with a numeric suffix; it is at most 128 characters, so a long\nname is cut. A name another virtual has, ignoring case and surrounding\nspaces, is a 409.\n\nWithout segments it has no pixels until a PATCH gives it some. Segments\nare checked as a PATCH checks them. All or nothing: a 4xx means that no\nvirtual was made. The new virtual is inactive until an effect starts.",
+        "description": "LedFx makes its id, which says nothing about the name and never changes. A\nname another virtual has, ignoring case and surrounding spaces, is a 409.\n\nWithout segments it has no pixels until a PATCH gives it some. Segments\nare checked as a PATCH checks them. All or nothing: a 4xx means that no\nvirtual was made. The new virtual is inactive until an effect starts.",
         "operationId": "create_virtual",
         "requestBody": {
           "content": {
@@ -46703,8 +46672,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -46788,8 +46756,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -46861,8 +46828,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -46986,8 +46952,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -47388,8 +47353,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -47506,8 +47470,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -47623,7 +47586,7 @@
     },
     "/api/v2/virtuals/{virtual_id}/duplicate": {
       "post": {
-        "description": "The copy has the settings, the segments and the stored effect of the\noriginal, and what it remembers for other effects. It is off, so the lights\ndon't change until it is switched on. A temporary effect is not copied, but\nthe one it replaced. The copy is a virtual of its own, also when the\noriginal is a device's; it is in no scene and no venue, and a DMX pause is\nnot copied.\n\nIts id is made from the name, as for a new virtual. A name another virtual\nor a device has, ignoring case and surrounding spaces, is a 409.",
+        "description": "The copy has the settings, the segments and the stored effect of the\noriginal, and what it remembers for other effects. It is off, so the lights\ndon't change until it is switched on. A temporary effect is not copied, but\nthe one it replaced. The copy is a virtual of its own, also when the\noriginal is a device's; it is in no scene and no venue, and a DMX pause is\nnot copied.\n\nA name another virtual or a device has, ignoring case and surrounding\nspaces, is a 409.",
         "operationId": "duplicate_virtual",
         "parameters": [
           {
@@ -47631,8 +47594,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -47755,8 +47717,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -47841,8 +47802,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -48194,8 +48154,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -48594,8 +48553,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -48995,8 +48953,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -49367,8 +49324,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -49738,8 +49694,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -50093,8 +50048,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -50191,8 +50145,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -50278,8 +50231,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -50395,8 +50347,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -50480,8 +50431,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -50597,8 +50547,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -50683,8 +50632,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -50801,8 +50749,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -50879,8 +50826,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }
@@ -50946,7 +50892,7 @@
     },
     "/api/v2/virtuals/{virtual_id}/save-preset": {
       "post": {
-        "description": "It replaces the settings of the user's preset that has the name, ignoring\ncase and surrounding spaces. 409 when the virtual runs no effect, and for a\nname that would give the preset the id of another one.",
+        "description": "It replaces the settings of the user's preset that has the name, ignoring\ncase and surrounding spaces. 409 when the virtual runs no effect.",
         "operationId": "save_preset",
         "parameters": [
           {
@@ -50954,8 +50900,7 @@
             "name": "virtual_id",
             "required": true,
             "schema": {
-              "maxLength": 128,
-              "minLength": 1,
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
               "x-ledfx-enum-source": "virtuals"
             }

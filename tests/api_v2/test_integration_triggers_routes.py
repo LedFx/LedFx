@@ -13,19 +13,19 @@ from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import enter_safe_mode
 
-URL = "/api/v2/integrations/music/triggers"
+URL = "/api/v2/integrations/int_mvs1c00000/triggers"
 CONFIG: dict[str, object] = {
     "scenes": {
-        "party": {"name": "Party", "virtuals": {}},
-        "chill": {"name": "Chill", "virtuals": {}},
+        "scn_party00000": {"name": "Party", "virtuals": {}},
+        "scn_ch11100000": {"name": "Chill", "virtuals": {}},
     },
     "integrations": [
         {
-            "id": "music",
+            "id": "int_mvs1c00000",
             "type": "spotify",
             "config": {"name": "Music"},
             "data": {
-                "party": {
+                "scn_party00000": {
                     "song1-0": ["song1", "Song One", 0],
                     "song1-1.5": ["song1", "Song One", 1.5],
                     "song1-x": ["song1", "Song One", "x"],
@@ -33,12 +33,12 @@ CONFIG: dict[str, object] = {
                 }
             },
         },
-        {"id": "desk", "type": "qlc", "config": {"name": "Desk"}},
-        {"id": "old", "type": "gone", "config": {"name": "Old"}},
+        {"id": "int_desk000000", "type": "qlc", "config": {"name": "Desk"}},
+        {"id": "int_01d0000000", "type": "gone", "config": {"name": "Old"}},
     ],
 }
 NEW = {
-    "scene_id": "chill",
+    "scene_id": "scn_ch11100000",
     "song_id": "song2",
     "song_name": "Song Two",
     "position_ms": 1000,
@@ -77,7 +77,7 @@ async def test_the_list(v2_client: Client) -> None:
     """A damaged trigger is left out; a moment that is no number is null."""
     first: TriggerJson = {
         "id": "song1-0",
-        "scene_id": "party",
+        "scene_id": "scn_party00000",
         "song_id": "song1",
         "song_name": "Song One",
         "position_ms": 0,
@@ -96,10 +96,10 @@ async def test_create(v2_client: Client) -> None:
     assert (await listed(v2_client))[-1] == {"id": "song2-1000", **NEW}
     data = stored(v2_client)
     assert isinstance(data, dict)
-    assert data["chill"] == {"song2-1000": ["song2", "Song Two", 1000]}
+    assert data["scn_ch11100000"] == {"song2-1000": ["song2", "Song Two", 1000]}
 
 
-@pytest.mark.parametrize("scene_id", ["party", "chill"])
+@pytest.mark.parametrize("scene_id", ["scn_party00000", "scn_ch11100000"])
 async def test_a_moment_has_one_trigger(v2_client: Client, scene_id: str) -> None:
     before = await listed(v2_client)
     resp = await v2_client.post(
@@ -114,7 +114,7 @@ async def test_a_moment_has_one_trigger(v2_client: Client, scene_id: str) -> Non
 
 def store_as_v1(client: Client, triggers: dict[str, object]) -> None:
     """v1 checks none of this."""
-    music = core_of(client).integrations.get("music")
+    music = core_of(client).integrations.get("int_mvs1c00000")
     assert music is not None
     music.restore_from_data(triggers)
 
@@ -122,7 +122,9 @@ def store_as_v1(client: Client, triggers: dict[str, object]) -> None:
 async def test_a_moment_that_v1_stored_as_a_float_is_the_same(
     v2_client: Client,
 ) -> None:
-    store_as_v1(v2_client, {"party": {"song2-1000.0": ["song2", "Song Two", 1000.0]}})
+    store_as_v1(
+        v2_client, {"scn_party00000": {"song2-1000.0": ["song2", "Song Two", 1000.0]}}
+    )
     problem = await expect_problem(await v2_client.post(URL, json=NEW), 409, "conflict")
     assert problem["in_use_by"] == {"kind": "trigger", "id": "song2-1000.0"}
 
@@ -131,22 +133,26 @@ async def test_a_moment_that_v1_stored_as_a_float_is_the_same(
 async def test_a_position_that_json_cannot_hold_is_null(
     v2_client: Client, position: float
 ) -> None:
-    store_as_v1(v2_client, {"party": {"song1-x": ["song1", "Song One", position]}})
+    store_as_v1(
+        v2_client, {"scn_party00000": {"song1-x": ["song1", "Song One", position]}}
+    )
     assert [trigger["position_ms"] for trigger in await listed(v2_client)] == [None]
 
 
 async def test_a_damaged_scene_hides_no_other(v2_client: Client) -> None:
     kept = {"song1-0": ["song1", "Song One", 0]}
-    store_as_v1(v2_client, {"party": [], "ghost": None, "chill": kept})
+    store_as_v1(
+        v2_client, {"scn_party00000": [], "ghost": None, "scn_ch11100000": kept}
+    )
     assert [trigger["id"] for trigger in await listed(v2_client)] == ["song1-0"]
-    resp = await v2_client.post(URL, json={**NEW, "scene_id": "party"})
+    resp = await v2_client.post(URL, json={**NEW, "scene_id": "scn_party00000"})
     assert resp.status == 201, await resp.text()
 
 
 @pytest.mark.parametrize(
     ("change", "loc"),
     [
-        ({"scene_id": "nosuch"}, ["body", "scene_id"]),
+        ({"scene_id": "scn_n0svch0000"}, ["body", "scene_id"]),
         ({"song_id": ""}, ["body", "song_id"]),
         ({"position_ms": -1}, ["body", "position_ms"]),
         ({"position_ms": 1.5}, ["body", "position_ms"]),
@@ -165,28 +171,28 @@ async def test_create_refuses_a_bad_body(
 
 
 async def test_patch_moves_it_to_another_scene(v2_client: Client) -> None:
-    resp = await v2_client.patch(f"{URL}/song1-0", json={"scene_id": "chill"})
+    resp = await v2_client.patch(f"{URL}/song1-0", json={"scene_id": "scn_ch11100000"})
     assert resp.status == 200, await resp.text()
     changed: TriggerJson = await resp.json()
-    assert (changed["scene_id"], changed["song_name"]) == ("chill", "Song One")
+    assert (changed["scene_id"], changed["song_name"]) == ("scn_ch11100000", "Song One")
     data = stored(v2_client)
     assert isinstance(data, dict)
-    assert data["chill"] == {"song1-0": ["song1", "Song One", 0]}
-    assert "song1-0" not in data["party"]
+    assert data["scn_ch11100000"] == {"song1-0": ["song1", "Song One", 0]}
+    assert "song1-0" not in data["scn_party00000"]
 
 
 async def test_patch_changes_the_name_alone(v2_client: Client) -> None:
     resp = await v2_client.patch(f"{URL}/song1-1.5", json={"song_name": "One"})
     assert resp.status == 200, await resp.text()
     changed: TriggerJson = await resp.json()
-    assert (changed["scene_id"], changed["song_name"]) == ("party", "One")
+    assert (changed["scene_id"], changed["song_name"]) == ("scn_party00000", "One")
     assert changed["position_ms"] == 1.5
 
 
 @pytest.mark.parametrize(
     ("body", "loc"),
     [
-        ({"scene_id": "nosuch"}, ["body", "scene_id"]),
+        ({"scene_id": "scn_n0svch0000"}, ["body", "scene_id"]),
         ({"scene_id": None}, ["body", "scene_id"]),
         ({"position_ms": 5}, ["body", "position_ms"]),
     ],
@@ -213,7 +219,7 @@ async def test_delete(v2_client: Client) -> None:
     assert [item["id"] for item in await listed(v2_client)] == ["song1-1.5", "song1-x"]
     data = stored(v2_client)
     assert isinstance(data, dict)
-    assert "song1-0" not in data["party"]
+    assert "song1-0" not in data["scn_party00000"]
 
 
 async def test_a_song_id_may_need_encoding(v2_client: Client) -> None:
@@ -235,9 +241,9 @@ ROUTES = [
 @pytest.mark.parametrize(
     ("integration_id", "status", "suffix"),
     [
-        ("nosuch", 404, "not-found"),
-        ("desk", 404, "not-found"),
-        ("old", 409, "conflict"),
+        ("int_n0svch0000", 404, "not-found"),
+        ("int_desk000000", 404, "not-found"),
+        ("int_01d0000000", 409, "conflict"),
     ],
 )
 async def test_only_a_loaded_spotify_integration_has_triggers(
@@ -269,7 +275,7 @@ async def test_an_unknown_trigger_is_a_404(
     ("method", "path", "body"),
     [
         *ROUTES[1:],
-        ("POST", "", {**NEW, "scene_id": "nosuch"}),
+        ("POST", "", {**NEW, "scene_id": "scn_n0svch0000"}),
         ("PATCH", "/nosuch-0", {}),
         ("DELETE", "/nosuch-0", None),
     ],

@@ -7,9 +7,12 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.configuration.models import Preset
+from ledfx.ids import IdKind, is_id
 from ledfx.utils import generate_default_config
 from tests.api_v2.virtuals_client import (
     BIRD,
+    IDS,
+    NO_VIRTUAL,
     Client,
     EffectJson,
     V,
@@ -29,7 +32,7 @@ FAST = "fast"
 NO_PRESET = "ghost"
 DUSK = "linear-gradient(90deg, #0000ff 0%, #800080 100%)"
 # A virtual whose effect's plugin is gone.
-OLD = "old"
+OLD = "vrt_g0ne000000"
 
 
 class PresetJson(TypedDict):
@@ -45,7 +48,7 @@ class VirtualPresetJson(PresetJson):
 
 @pytest.fixture
 def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    for core in running_core(monkeypatch):
+    for core in running_core(monkeypatch, IDS):
         core.config.user_presets = {
             "rainbow": {
                 SLOW: Preset(name="Slow", config={"speed": 0.5}),
@@ -56,7 +59,7 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
             core,
             OLD,
             "Old",
-            [["strip", 10, 19, False]],
+            [[IDS.strip, 10, 19, False]],
             effect={"type": "gone", "config": {"x": 1}},
         )
         yield core
@@ -254,13 +257,10 @@ async def test_the_settings_change_beside_a_name_too_long_for_v2(
 
 
 async def test_a_renamed_preset_takes_what_a_virtual_runs(v2_client: Client) -> None:
-    """Saving under the old name would make a second preset at the id, so it
-    is a 409; the settings go to the preset by its id."""
+    """The settings go to the preset by its id, whatever its name is."""
     await v2_client.patch(f"{P}/{SLOW}", json={"name": "Calm"})
     await _apply(v2_client, "rainbow", FAST)
     running = (await (await v2_client.get(f"{BIRD}/effect")).json())["config"]
-    saved = await v2_client.post(f"{BIRD}/save-preset", json={"name": "Slow"})
-    await expect_problem(saved, 409, "conflict")
 
     resp = await v2_client.patch(f"{P}/{SLOW}", json={"config": running})
 
@@ -313,23 +313,6 @@ async def test_a_built_in_preset_cannot_change(
     assert preset_id in {p["id"] for p in await _list(v2_client)}
 
 
-async def test_a_users_preset_with_the_id_of_a_built_in_one_is_safe(
-    v2_client: Client,
-) -> None:
-    """v1 can save one. Reading the id gives the built-in preset, so a client
-    that changes it means that one."""
-    users = Preset(name="Cascade", config={"speed": 7.5})
-    _stored(v2_client)["cascade"] = users.model_copy()
-
-    renamed = await v2_client.patch(f"{P}/cascade", json={"name": "Mine"})
-    changed = await v2_client.patch(f"{P}/cascade", json={"config": {"speed": 2.0}})
-    deleted = await v2_client.delete(f"{P}/cascade")
-
-    for resp in (renamed, changed, deleted):
-        await expect_problem(resp, 409, "conflict")
-    assert _stored(v2_client)["cascade"] == users
-
-
 async def test_apply_starts_the_presets_effect(v2_client: Client) -> None:
     effect = await _apply(v2_client, "rainbow", SLOW)
 
@@ -359,7 +342,7 @@ async def _matching(client: Client) -> object:
     """matching_preset_id of the virtual, the same in the list of virtuals."""
     shown = (await (await client.get(BIRD)).json())["matching_preset_id"]
     listed = await (await client.get("/api/v2/virtuals")).json()
-    assert {v["id"]: v["matching_preset_id"] for v in listed}["dj bird"] == shown
+    assert {v["id"]: v["matching_preset_id"] for v in listed}[IDS.bird] == shown
     return shown
 
 
@@ -384,9 +367,10 @@ async def test_a_virtual_names_the_first_of_the_presets_that_are_active(
     v2_client: Client,
 ) -> None:
     await _apply(v2_client, "rainbow", "reset")
-    await v2_client.post(f"{BIRD}/save-preset", json={"name": "Mine"})
+    saved = await v2_client.post(f"{BIRD}/save-preset", json={"name": "Mine"})
+    mine = (await saved.json())["id"]
     active = [p["id"] for p in (await _of_virtual(v2_client)).values() if p["active"]]
-    assert active == ["reset", "mine"]
+    assert active == ["reset", mine]
     assert await _matching(v2_client) == "reset"
 
 
@@ -450,16 +434,17 @@ async def test_save_under_the_name_of_a_preset_updates_it(v2_client: Client) -> 
 
 
 @pytest.mark.parametrize("name", ["Cascade", "reset"])
-async def test_a_preset_cannot_get_the_id_of_a_builtin_one(
+async def test_a_preset_may_be_called_as_a_builtin_one(
     v2_client: Client, name: str
 ) -> None:
-    """By its id, only the built-in one would be found."""
-    await _apply(v2_client, "rainbow", SLOW)
+    """Its id is another, so both can be found."""
     created = await v2_client.post(P, json={"name": name, "config": {"speed": 5.0}})
-    await expect_problem(created, 409, "conflict")
-    saved = await v2_client.post(f"{BIRD}/save-preset", json={"name": name})
-    await expect_problem(saved, 409, "conflict")
-    assert list(_stored(v2_client)) == [SLOW, FAST]
+    assert created.status == 201, await created.text()
+    preset: PresetJson = await created.json()
+    assert is_id(IdKind.USER_PRESET, preset["id"])
+    assert preset["effect"]["config"]["speed"] == 5.0
+    [builtin] = [p for p in await _list(v2_client) if p["id"] == name.lower()]
+    assert builtin["builtin"] is True
 
 
 async def test_save_needs_a_running_effect(v2_client: Client) -> None:
@@ -469,7 +454,7 @@ async def test_save_needs_a_running_effect(v2_client: Client) -> None:
 
 async def test_apply_refuses_what_is_not_there(v2_client: Client) -> None:
     ghost = await v2_client.post(
-        f"{V}/ghost/apply-preset", json={"type": "rainbow", "preset_id": SLOW}
+        f"{V}/{NO_VIRTUAL}/apply-preset", json={"type": "rainbow", "preset_id": SLOW}
     )
     await expect_problem(ghost, 404, "not-found")
     no_preset = await v2_client.post(

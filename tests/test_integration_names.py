@@ -109,7 +109,7 @@ async def test_a_name_taken_while_the_old_one_stops_is_refused(
 
     with pytest.raises(Conflict, match='"desk" already exists'):
         await update
-    assert stored_names(core) == {"spotify": "Spotify", "qlc": "QLC+", "desk": "desk"}
+    assert list(stored_names(core).values()) == ["Spotify", "QLC+", "desk"]
     assert core.integrations.get("qlc") is qlc
     assert qlc.active
 

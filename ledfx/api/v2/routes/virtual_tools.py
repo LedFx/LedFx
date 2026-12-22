@@ -2,10 +2,8 @@
 
 /virtuals/oneshot and /virtuals/force-color act on every virtual. They share
 a depth with /virtuals/{virtual_id}, and aiohttp (like OpenAPI 3.2) matches
-the fixed path first: DELETE /virtuals/oneshot ends every flash. VirtualManager.add
-refuses both ids (RESERVED_IDS), but a virtual that already has the id
-"oneshot" (an older config, or a device's own virtual) cannot be deleted
-through v2. Other methods on that id reach the virtual.
+the fixed path first: DELETE /virtuals/oneshot ends every flash. No virtual
+has one of them as its id, as LedFx makes those ("vrt_...").
 """
 
 from ledfx.api.v2.core.binding import LedFxDep

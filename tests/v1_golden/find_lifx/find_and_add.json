@@ -11,7 +11,7 @@
   {
     "stored": [
       {
-        "id": "hall-lamp",
+        "id": "dev_0000000034",
         "type": "lifx",
         "config": {
           "name": "Hall lamp",
@@ -24,7 +24,7 @@
         }
       },
       {
-        "id": "lamp",
+        "id": "dev_0000000001",
         "type": "lifx",
         "config": {
           "name": "Lamp",
@@ -37,7 +37,7 @@
         }
       },
       {
-        "id": "lamp-2",
+        "id": "dev_0000000003",
         "type": "lifx",
         "config": {
           "name": "Lamp (2)",
@@ -50,7 +50,7 @@
         }
       },
       {
-        "id": "lifx-000003",
+        "id": "dev_0000000005",
         "type": "lifx",
         "config": {
           "name": "LIFX 000003",

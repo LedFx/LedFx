@@ -12,21 +12,15 @@ import requests
 
 from tests import conftest
 from tests.test_utilities.consts import SERVER_PATH
+from tests.test_utilities.test_utils import delete_virtuals
 
 API = f"http://{SERVER_PATH}/api"
 DEVICE_NAME = "CI LIFX Matrix"
-DEVICE_ID = "ci-lifx-matrix"
-
-
-def _delete_virtual(virtual_id: str) -> None:
-    """Delete a virtual (or device) if it exists; a missing one is fine."""
-    requests.delete(f"{API}/virtuals/{virtual_id}", timeout=10)
 
 
 def test_new_matrix_device_virtual_has_matrix_rows() -> None:
     # Free 127.0.0.1 in LedFx: one device per IP
-    for virtual_id in ("ci-test-jig", "ci-lifx-test", DEVICE_ID):
-        _delete_virtual(virtual_id)
+    delete_virtuals(SERVER_PATH, ["CI Test Jig", "CI LIFX Test", DEVICE_NAME])
 
     response = requests.post(
         f"{API}/devices",
@@ -47,7 +41,8 @@ def test_new_matrix_device_virtual_has_matrix_rows() -> None:
             == conftest.LIFX_TEST_MATRIX_HEIGHT
         )
 
-        virtual = requests.get(f"{API}/virtuals/{DEVICE_ID}", timeout=10).json()
-        assert virtual[DEVICE_ID]["config"]["rows"] == conftest.LIFX_TEST_MATRIX_HEIGHT
+        virtual_id = response["device"]["own_virtual_id"]
+        virtual = requests.get(f"{API}/virtuals/{virtual_id}", timeout=10).json()
+        assert virtual[virtual_id]["config"]["rows"] == conftest.LIFX_TEST_MATRIX_HEIGHT
     finally:
-        _delete_virtual(DEVICE_ID)
+        delete_virtuals(SERVER_PATH, [DEVICE_NAME])

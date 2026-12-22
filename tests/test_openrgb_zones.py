@@ -58,14 +58,21 @@ async def add(core: MagicMock, **settings: object) -> OpenRGB:
 
 
 def segments_of(core: MagicMock) -> dict[str, object]:
-    return {virtual.id: virtual.segments for virtual in core.virtuals.values()}
+    """By the names of the virtuals, and with those of the devices."""
+    name_of = {device.id: device.name for device in core.devices.values()}
+    return {
+        virtual.name: [
+            [name_of[device_id], *rest] for device_id, *rest in virtual.segments
+        ]
+        for virtual in core.virtuals.values()
+    }
 
 
-WHOLE_BOARD = {"board": [["board", 0, 47, False]]}
+WHOLE_BOARD = {"Board": [["Board", 0, 47, False]]}
 BOARD_AND_ZONES = {
     **WHOLE_BOARD,
-    "board-header-1": [["board", 0, 31, False]],
-    "board-header-2": [["board", 32, 47, False]],
+    "Board-Header 1": [["Board", 0, 31, False]],
+    "Board-Header 2": [["Board", 32, 47, False]],
 }
 
 
@@ -96,10 +103,10 @@ async def test_the_devices_own_setting_makes_a_virtual_for_each_zone(
     core: MagicMock,
 ) -> None:
     with openrgb_server(openrgb_with(HEADERS)):
-        await add(core, create_segments=True)
+        device = await add(core, create_segments=True)
     assert segments_of(core) == BOARD_AND_ZONES
-    second = core.virtuals.get("board-header-2")
-    assert second.part_of == DevicePart(device_id="board", part="zone-1")
+    [_, _, second] = core.virtuals.values()
+    assert second.part_of == DevicePart(device_id=device.id, part="zone-1")
 
 
 async def test_the_setting_for_all_devices_does_too(core: MagicMock) -> None:
@@ -112,16 +119,16 @@ async def test_the_setting_for_all_devices_does_too(core: MagicMock) -> None:
 async def test_a_single_zone_gets_no_virtual_of_its_own(core: MagicMock) -> None:
     with openrgb_server(openrgb_with([("DRAM", 8), ("Not set up", 0)])):
         await add(core, create_segments=True)
-    assert segments_of(core) == {"board": [["board", 0, 7, False]]}
+    assert segments_of(core) == {"Board": [["Board", 0, 7, False]]}
 
 
 async def test_zones_with_the_same_name_each_get_a_virtual(core: MagicMock) -> None:
     with openrgb_server(openrgb_with([("Fan", 8), ("Fan", 8)])):
         await add(core, create_segments=True)
     assert list(segments_of(core).values()) == [
-        [["board", 0, 15, False]],
-        [["board", 0, 7, False]],
-        [["board", 8, 15, False]],
+        [["Board", 0, 15, False]],
+        [["Board", 0, 7, False]],
+        [["Board", 8, 15, False]],
     ]
 
 
@@ -133,7 +140,7 @@ async def test_without_a_server_a_device_is_added_as_it_was_given(
     with openrgb_server(server):
         device = await add(core, pixel_count=20, create_segments=True)
     assert device.pixel_count == 20
-    assert segments_of(core) == {"board": [["board", 0, 19, False]]}
+    assert segments_of(core) == {"Board": [["Board", 0, 19, False]]}
     assert "remove it and add it again once OpenRGB answers" in caplog.text
 
 
@@ -143,7 +150,7 @@ async def test_a_start_asks_nothing_and_restores_the_virtuals(
     """It loads what is stored, whether or not OpenRGB runs by then."""
     server = openrgb_with(HEADERS)
     with openrgb_server(server):
-        await add(core, create_segments=True)
+        board = await add(core, create_segments=True)
         server.connections.clear()
 
         stored = json.loads(core.config.model_dump_json())
@@ -156,12 +163,12 @@ async def test_a_start_asks_nothing_and_restores_the_virtuals(
         started.virtuals.add_missing_own_virtuals()
 
     assert server.connections == []
-    assert started.devices.get("board").pixel_count == 48
+    assert started.devices.get(board.id).pixel_count == 48
     assert segments_of(started) == BOARD_AND_ZONES
     assert [virtual.part_of for virtual in started.virtuals.values()] == [
         None,
-        DevicePart(device_id="board", part="zone-0"),
-        DevicePart(device_id="board", part="zone-1"),
+        DevicePart(device_id=board.id, part="zone-0"),
+        DevicePart(device_id=board.id, part="zone-1"),
     ]
     stop_virtuals(started)
 
