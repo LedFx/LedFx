@@ -587,20 +587,31 @@ def stage_asset(
     return staged
 
 
+def _has_to_be_turned(photo: Image.Image) -> bool:
+    return photo.getexif().get(ExifTags.Base.Orientation) in _TURNED
+
+
 def _upright(data: bytes, max_size: int) -> bytes:
     """A photo with its pixels turned the way it is to be shown. Cameras store it as
     the sensor saw it, with a note (EXIF) on how to turn it. A browser follows the
     note, but nothing in LedFx that draws, measures or shrinks a picture does.
+
+    Phones also write JPEGs that hold more than the photo, such as its depth or what
+    a bright screen adds (MPO). LedFx takes no such file, so this is the photo alone.
 
     What else the camera noted, such as the place, is not kept. Any other picture
     comes back as it is, and so does a photo that can't be read, or that would get
     larger than max_size. Pillow turns a TIFF itself, whenever it opens one.
     """
     try:
-        with Image.open(io.BytesIO(data)) as photo:
+        photo = Image.open(io.BytesIO(data))
+        has_several = photo.format == "MPO"
+        if has_several:
+            photo = JpegImageFile(io.BytesIO(data))  # reads the first one alone
+        with photo:
             if (
                 photo.format not in ("JPEG", "WEBP")
-                or photo.getexif().get(ExifTags.Base.Orientation) not in _TURNED
+                or not (has_several or _has_to_be_turned(photo))
                 or getattr(photo, "n_frames", 1) > 1
                 or not validate_pil_image(photo)  # before it is decoded
             ):
@@ -620,7 +631,7 @@ def _upright(data: bytes, max_size: int) -> bytes:
             else:
                 upright.save(turned, "WEBP", quality=95, icc_profile=profile)
     except Exception as e:  # noqa: BLE001
-        _LOGGER.warning("Can't turn an uploaded photo upright: %s", e)
+        _LOGGER.warning("Can't read an uploaded photo to store it upright: %s", e)
         return data
     return turned.getvalue() if turned.tell() <= max_size else data
 

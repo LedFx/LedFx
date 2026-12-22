@@ -36970,7 +36970,7 @@
         ]
       },
       "post": {
-        "description": "It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in\nthe path are made. Names that mean something else to Windows are refused, such\nas `CON.png` and `a:b.png`.\n\nA JPEG or WebP photo that a camera took on its side is stored upright, without\nwhat else the camera noted in it.\n\nWhen something has this path, the picture gets a free one beside it, such as\n`icons/led (2).png`: use the `src` of the answer. With `overwrite=true` it\nreplaces the picture that is there. Effects that use that one show the new one\nwhen they start again.",
+        "description": "It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in\nthe path are made. Names that mean something else to Windows are refused, such\nas `CON.png` and `a:b.png`.\n\nA JPEG or WebP photo that a camera took on its side is stored upright, without\nwhat else the camera noted in it, such as the place. Of a JPEG that holds\nseveral pictures, as some phones write, the first is stored.\n\nWhen something has this path, the picture gets a free one beside it, such as\n`icons/led (2).png`: use the `src` of the answer. With `overwrite=true` it\nreplaces the picture that is there. Effects that use that one show the new one\nwhen they start again.",
         "operationId": "upload_asset",
         "requestBody": {
           "content": {

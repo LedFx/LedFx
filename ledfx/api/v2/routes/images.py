@@ -69,7 +69,8 @@ async def upload_asset(body: AssetUpload, ledfx: LedFxDep) -> Asset:
     as `CON.png` and `a:b.png`.
 
     A JPEG or WebP photo that a camera took on its side is stored upright, without
-    what else the camera noted in it.
+    what else the camera noted in it, such as the place. Of a JPEG that holds
+    several pictures, as some phones write, the first is stored.
 
     When something has this path, the picture gets a free one beside it, such as
     `icons/led (2).png`: use the `src` of the answer. With `overwrite=true` it

@@ -104,6 +104,18 @@ def photo(orientation: int, picture_format: str = "JPEG", **options: object) -> 
     return data.getvalue()
 
 
+def photo_of_several(orientation: int) -> bytes:
+    """As phones write it: with a second picture, for depth or for bright screens."""
+    second = Image.new("RGB", (16, 8), "gray")
+    return photo(orientation, "MPO", save_all=True, append_images=[second])
+
+
+def assert_corners(image: Image.Image) -> None:
+    for (column, row), color in CORNERS.items():
+        pixel = image.convert("RGB").getpixel((32 * column + 16, 16 * row + 8))
+        assert pixel == pytest.approx(ImageColor.getrgb(color), abs=6)
+
+
 def stored_photo(config_dir: str, data: bytes, name: str = "photo.jpg") -> bytes:
     with open(store_asset(config_dir, name, data).path, "rb") as file:
         return file.read()
@@ -124,9 +136,7 @@ class TestPhotosAreStoredUpright:
         with Image.open(stored.path) as image:
             assert image.format == picture_format
             assert ExifTags.Base.Orientation not in image.getexif()
-            for (column, row), color in CORNERS.items():
-                pixel = image.convert("RGB").getpixel((32 * column + 16, 16 * row + 8))
-                assert pixel == pytest.approx(ImageColor.getrgb(color), abs=6)
+            assert_corners(image)
 
     def test_a_turned_photo_is_as_good_as_it_was(self, temp_config_dir: str) -> None:
         data = photo(6, quality=93, subsampling=0, icc_profile=b"a colour profile")
@@ -137,6 +147,21 @@ class TestPhotosAreStoredUpright:
         assert after.quantization == before.quantization
         assert get_sampling(after) == get_sampling(before)
         assert after.info["icc_profile"] == b"a colour profile"
+
+    @pytest.mark.parametrize("orientation", [1, 6])
+    def test_the_first_of_several_pictures_is_stored(
+        self, temp_config_dir: str, orientation: int
+    ) -> None:
+        data = photo_of_several(orientation)
+        with Image.open(io.BytesIO(data)) as sent:
+            assert sent.format == "MPO"
+        stored = store_asset(temp_config_dir, "photo.jpg", data)
+        assert stored.listed[3:] == (64, 32, "JPEG", 1, False)
+        with Image.open(stored.path) as image:
+            assert isinstance(sent, JpegImageFile)
+            assert isinstance(image, JpegImageFile)
+            assert image.quantization == sent.quantization
+            assert_corners(image)
 
     def test_v1_stores_it_upright_too(self, temp_config_dir: str) -> None:
         assert save_asset(temp_config_dir, "photo.jpg", photo(6))[0]
@@ -167,14 +192,18 @@ class TestPhotosAreStoredUpright:
         stored = store_asset(temp_config_dir, "a.jpg", data, max_size=len(data))
         assert stored.listed.size == len(data)
 
+    @pytest.mark.parametrize("data", [photo(6), photo_of_several(6)])
     def test_a_photo_with_too_many_pixels_is_not_decoded(
-        self, temp_config_dir: str, monkeypatch: pytest.MonkeyPatch
+        self,
+        temp_config_dir: str,
+        monkeypatch: pytest.MonkeyPatch,
+        data: bytes,
     ) -> None:
         monkeypatch.setattr("ledfx.utilities.security_utils.MAX_IMAGE_PIXELS", 100)
         turn = MagicMock()
         monkeypatch.setattr(ImageOps, "exif_transpose", turn)
         with pytest.raises(Invalid, match="dimensions"):
-            store_asset(temp_config_dir, "photo.jpg", photo(6))
+            store_asset(temp_config_dir, "photo.jpg", data)
         turn.assert_not_called()
 
     def test_the_cover_of_the_track_is_staged_as_it_came(
