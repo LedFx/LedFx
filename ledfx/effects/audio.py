@@ -2027,6 +2027,18 @@ def tempo_methods() -> list[str]:
     return [*methods, "beatnn"]
 
 
+@lru_cache(maxsize=64)
+def known_tempo_method(name: str) -> str:
+    """name, when aubio can find beats with it: also a method that the settings
+    page does not offer. A ValueError otherwise."""
+    try:
+        aubio.tempo(name, FFT_SIZE, MIC_RATE // 60, MIC_RATE)
+    except RuntimeError:
+        offered = ", ".join(tempo_methods())
+        raise ValueError(f"LedFx knows no such tempo method. Use {offered}") from None
+    return name
+
+
 # Seconds of silence (volume at or below min_volume) after which the beat
 # tracker starts afresh with the next sound.
 TEMPO_RESTART_SILENCE_S = 1.0
