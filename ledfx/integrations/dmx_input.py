@@ -38,7 +38,7 @@ import socket
 import struct
 import time
 from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated, Literal, NamedTuple, Self
 
@@ -66,7 +66,7 @@ from ledfx.errors import LedFxError, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.integrations import Integration, StoredData
-from ledfx.loop_thread import assert_loop_thread
+from ledfx.loop_thread import assert_loop_thread, start_on_loop
 from ledfx.trouble import TroubleCode
 from ledfx.utils import get_local_ip
 
@@ -88,6 +88,13 @@ DMX_CHANNELS = 512  # in one universe
 # A controller polls every few seconds. More answers would let a stranger, with
 # a forged sender address, have LedFx flood someone else.
 MAX_REPLIES_PER_SECOND = 10
+
+# As large as a UDP packet can be.
+MAX_PACKET = 65536
+
+# Errors without a packet between them after which the port counts as lost. An
+# answer that nobody takes is one error on Windows, so there can be a few.
+MAX_ERRORS_IN_A_ROW = 100
 
 # Universes that no mapping uses are kept too, for the live view in which one
 # looks for a channel. Only so many: a stranger can send all 32768.
@@ -323,52 +330,103 @@ def parse_artdmx(data: bytes) -> tuple[int, bytes] | None:
     return universe, bytes(dmx)
 
 
-class _ArtNetProtocol(asyncio.DatagramProtocol):
-    """Minimal UDP protocol that forwards parsed ArtDMX frames upstream.
+async def _open_port(bind: str, port: int) -> socket.socket:
+    """Raises OSError."""
+    found = await asyncio.get_running_loop().getaddrinfo(
+        bind, port, type=socket.SOCK_DGRAM
+    )
+    # A name such as localhost can have an IPv6 address that can't be used.
+    *others, last = [(family, address) for family, _, _, _, address in found]
+    for family, address in others:
+        with suppress(OSError):
+            return _socket_on(family, address)
+    return _socket_on(*last)
 
-    Also responds to ArtPoll broadcasts so Art-Net controllers (e.g.
-    SoundSwitch) can discover LedFx via the standard node-discovery flow
-    instead of requiring a manually entered IP address.
+
+def _socket_on(family: int, address: tuple[object, ...]) -> socket.socket:
+    sock = socket.socket(family, socket.SOCK_DGRAM)
+    try:
+        sock.setblocking(False)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        sock.bind(address)
+    except OSError:
+        sock.close()
+        raise
+    return sock
+
+
+class _ArtNetPort:
+    """The open port. It hands on the DMX that arrives, and answers ArtPoll, so
+    Art-Net controllers (e.g. SoundSwitch) find LedFx by themselves and nobody
+    has to type in its address.
+
+    It is no asyncio.DatagramProtocol: with Windows' event loop, one of those
+    reads nothing more after an error. There an answer to a program that is gone
+    is such an error. A second socket for the answers would keep it away, but
+    Art-Net wants them sent from this port too.
     """
 
     def __init__(
         self,
+        sock: socket.socket,
         on_dmx: Callable[[str, int, bytes], None],
         local_ip: str,
-        port: int = ARTNET_PORT,
+        port: int,
     ) -> None:
+        self._sock = sock
         self._on_dmx = on_dmx
         self._reply = build_artpollreply(local_ip, port)
-        self._transport: asyncio.DatagramTransport | None = None
         self._replies_since = 0.0
         self._replies = 0
-        self.closed = asyncio.Event()  # the port is free again
 
-    @override
-    def connection_made(self, transport: asyncio.BaseTransport) -> None:
-        assert isinstance(transport, asyncio.DatagramTransport)
-        self._transport = transport
+    async def read(self) -> None:
+        """Take what arrives, until cancelled. Raises OSError once the port
+        gives errors only."""
+        loop = asyncio.get_running_loop()
+        errors = 0
+        while True:
+            try:
+                data, address = await loop.sock_recvfrom(self._sock, MAX_PACKET)
+            except OSError as e:
+                errors += 1
+                if errors == MAX_ERRORS_IN_A_ROW:
+                    raise
+                _LOGGER.debug("DMX Input: could not read from the port: %s", e)
+            else:
+                errors = 0
+                if address is not None:  # None: an error that asyncio left out
+                    try:
+                        self.take(data, str(address[0]))
+                    except Exception:  # one packet must not stop the rest
+                        _LOGGER.exception("DMX Input: could not use a packet")
+            # Reading doesn't wait while there are packets, and the rest of
+            # LedFx needs its turn.
+            await asyncio.sleep(0)
 
-    @override
-    def connection_lost(self, exc: Exception | None) -> None:
-        self._transport = None
-        self.closed.set()
+    def close(self) -> None:
+        self._sock.close()
 
-    @override
-    def datagram_received(self, data: bytes, addr: tuple[str | object, ...]) -> None:
+    def take(self, data: bytes, sender: str) -> None:
+        """A packet from the IP address sender."""
         if len(data) < 10 or data[:8] != ARTNET_ID:
             return
         opcode = data[8] | (data[9] << 8)
         if opcode == OPCODE_ARTPOLL:
-            # Reply directly to the controller that asked
-            if self._transport is not None and self._may_reply():
-                self._transport.sendto(self._reply, (addr[0], ARTNET_PORT))
-                _LOGGER.debug("DMX Input: ArtPoll from %s, replied", addr[0])
+            if self._may_reply():
+                self._answer(sender)
         elif opcode == OPCODE_ARTDMX:
             parsed = parse_artdmx(data)
             if parsed is not None:
                 universe, dmx = parsed
-                self._on_dmx(str(addr[0]), universe, dmx)
+                self._on_dmx(sender, universe, dmx)
+
+    def _answer(self, sender: str) -> None:
+        try:
+            self._sock.sendto(self._reply, (sender, ARTNET_PORT))
+        except OSError as e:
+            _LOGGER.debug("DMX Input: could not answer %s: %s", sender, e)
+        else:
+            _LOGGER.debug("DMX Input: ArtPoll from %s, replied", sender)
 
     def _may_reply(self) -> bool:
         now = time.monotonic()
@@ -377,10 +435,6 @@ class _ArtNetProtocol(asyncio.DatagramProtocol):
             self._replies = 0
         self._replies += 1
         return self._replies <= MAX_REPLIES_PER_SECOND
-
-    @override
-    def error_received(self, exc: Exception) -> None:
-        _LOGGER.debug("Art-Net socket error: %s", exc)
 
 
 def _why_not_listening(error: OSError, bind: str, port: int) -> tuple[TroubleCode, str]:
@@ -572,8 +626,8 @@ class DMXInput(Integration):
 
         # One opens or closes the port at a time.
         self._port_lock = asyncio.Lock()
-        self._transport: asyncio.DatagramTransport | None = None
-        self._protocol: _ArtNetProtocol | None = None
+        self._port: _ArtNetPort | None = None
+        self._read_task: asyncio.Task[None] | None = None
         self._update_task: asyncio.Task[None] | None = None
 
         self._streams: dict[int, _Stream] = {}  # by universe
@@ -775,22 +829,17 @@ class DMXInput(Integration):
         port = self.config.port
         local_ip = get_local_ip() if bind == "0.0.0.0" else bind
         async with self._port_lock:
-            if not self._active or self._transport is not None:
+            if not self._active or self._port is not None:
                 return  # switched off meanwhile, or on twice
             try:
-                (
-                    self._transport,
-                    self._protocol,
-                ) = await self._ledfx.loop.create_datagram_endpoint(
-                    lambda: _ArtNetProtocol(self._on_dmx, local_ip, port),
-                    local_addr=(bind, port),
-                    allow_broadcast=True,
-                )
+                sock = await _open_port(bind, port)
             except OSError as e:
                 code, reason = _why_not_listening(e, bind, port)
                 _LOGGER.warning("%s: %s (%s)", self.name, reason, e)
                 self._give_up(code, reason)
                 return
+            self._port = _ArtNetPort(sock, self._on_dmx, local_ip, port)
+            self._read_task = self._ledfx.loop.create_task(self._read(self._port))
             self._update_task = self._ledfx.loop.create_task(self._update_loop())
             await super().connect(
                 f"{self.name} listens for Art-Net on {bind}:{port}, "
@@ -809,11 +858,13 @@ class DMXInput(Integration):
             if self._update_task is not None:
                 self._update_task.cancel()
                 self._update_task = None
-            if self._transport is not None and self._protocol is not None:
-                self._transport.abort()
-                await self._protocol.closed.wait()
-                self._transport = None
-                self._protocol = None
+            if self._read_task is not None:
+                self._read_task.cancel()
+                await asyncio.wait([self._read_task])
+                self._read_task = None
+            if self._port is not None:
+                self._port.close()
+                self._port = None
             self._release_all()
             self._streams.clear()
             await super().disconnect(f"{self.name} stopped")
@@ -821,6 +872,16 @@ class DMXInput(Integration):
     # ------------------------------------------------------------------
     # Art-Net intake (runs on the loop thread, kept tiny)
     # ------------------------------------------------------------------
+
+    async def _read(self, port: _ArtNetPort) -> None:
+        try:
+            await port.read()
+        except OSError as e:
+            reason = f"LedFx can't read from port {self.config.port} any more"
+            _LOGGER.warning("%s: %s (%s)", self.name, reason, e)
+            self._give_up(TroubleCode.LOCAL, reason)
+            # Not from here: disconnect waits for this task.
+            start_on_loop(self._ledfx.loop, self.disconnect())
 
     def _on_dmx(self, source: str, universe: int, dmx: bytes) -> None:
         now = time.monotonic()

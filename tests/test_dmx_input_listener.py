@@ -8,12 +8,13 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.configuration.models import IntegrationEntry
-from ledfx.integrations import IntegrationManager, Status
+from ledfx.integrations import IntegrationManager, Status, dmx_input
 from ledfx.integrations.dmx_input import (
+    MAX_ERRORS_IN_A_ROW,
     MAX_REPLIES_PER_SECOND,
     MAX_UNMAPPED_UNIVERSES,
     DMXInput,
-    _ArtNetProtocol,
+    _ArtNetPort,
     parse_artdmx,
 )
 from ledfx.trouble import TroubleCode
@@ -111,20 +112,125 @@ async def test_switched_off_and_on_at_once_it_listens_once(core: MagicMock) -> N
         other.bind(("127.0.0.1", integration.config.port))  # it is free
 
 
+async def channels_heard(integration: DMXInput, universe: int) -> list[int]:
+    """What it heard on a universe, once it has heard anything there."""
+    async with asyncio.timeout(5):
+        while str(universe) not in integration.get_live_dmx():
+            await asyncio.sleep(0.01)
+    return integration.get_live_dmx()[str(universe)]
+
+
+async def test_it_hears_on_after_an_answer_that_nobody_took(core: MagicMock) -> None:
+    """Windows reports such an answer as an error of the port, at the next read."""
+    integration = running(core)
+    await integration.activate()
+    assert await settled(integration) == Status.CONNECTED
+    port = ("127.0.0.1", integration.config.port)
+    for universe in range(3):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as desk:
+            desk.sendto(ARTPOLL, port)  # and it doesn't listen where answers go
+            desk.sendto(artdmx(universe, bytes([1, 2, 3])), port)
+        assert await channels_heard(integration, universe) == [1, 2, 3]
+    assert integration.status == Status.CONNECTED
+
+
+async def test_answers_come_from_the_port_it_listens_on(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Art-Net has one port, for the sender and for the receiver."""
+    integration = running(core)
+    await integration.activate()
+    assert await settled(integration) == Status.CONNECTED
+    port = ("127.0.0.1", integration.config.port)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as desk:
+        desk.bind(("127.0.0.1", 0))
+        desk.settimeout(5)
+        monkeypatch.setattr(dmx_input, "ARTNET_PORT", desk.getsockname()[1])
+        desk.sendto(ARTPOLL, port)
+        reply, sender = await asyncio.to_thread(desk.recvfrom, 1000)
+    assert (len(reply), sender) == (239, port)
+
+
+def fail_to_read(monkeypatch: pytest.MonkeyPatch, core: MagicMock, times: int) -> None:
+    """Have reading from a port fail so many times, and then work."""
+    read = core.loop.sock_recvfrom
+    failures = iter(range(times))
+
+    async def fails(sock: socket.socket, size: int) -> tuple[bytes, tuple[str, int]]:
+        if next(failures, None) is not None:
+            raise ConnectionResetError(10054, "as on Windows")
+        return await read(sock, size)
+
+    monkeypatch.setattr(core.loop, "sock_recvfrom", fails)
+
+
+async def test_reading_goes_on_after_errors(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The one above, for the systems that report no such error."""
+    fail_to_read(monkeypatch, core, times=MAX_REPLIES_PER_SECOND)
+    integration = running(core)
+    await integration.activate()
+    assert await settled(integration) == Status.CONNECTED
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as desk:
+        desk.sendto(artdmx(0, bytes([1])), ("127.0.0.1", integration.config.port))
+    assert await channels_heard(integration, 0) == [1]
+
+
+async def test_reading_goes_on_after_a_packet_that_breaks_something(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    parse = parse_artdmx
+
+    def breaks_on_universe_0(data: bytes) -> tuple[int, bytes] | None:
+        parsed = parse(data)
+        assert parsed is not None and parsed[0] != 0
+        return parsed
+
+    monkeypatch.setattr(dmx_input, "parse_artdmx", breaks_on_universe_0)
+    integration = running(core)
+    await integration.activate()
+    assert await settled(integration) == Status.CONNECTED
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as desk:
+        for universe in range(2):
+            desk.sendto(
+                artdmx(universe, bytes([1])), ("127.0.0.1", integration.config.port)
+            )
+    assert await channels_heard(integration, 1) == [1]
+
+
+async def test_a_port_that_it_can_not_read_any_more_is_a_trouble(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fail_to_read(monkeypatch, core, times=MAX_ERRORS_IN_A_ROW)
+    integration = running(core)
+    port = integration.config.port
+    await integration.activate()
+    async with asyncio.timeout(5):
+        while integration.trouble is None:
+            await asyncio.sleep(0.01)
+    assert integration.status == Status.DISCONNECTED
+    assert integration.trouble.reason == f"LedFx can't read from port {port} any more"
+    assert integration.trouble.code == TroubleCode.LOCAL
+
+    await integration.activate()  # it has let go of the port
+    assert await settled(integration) == Status.CONNECTED
+    assert integration.trouble is None
+
+
 def test_a_stranger_gets_few_answers(monkeypatch: pytest.MonkeyPatch) -> None:
     now = [1000.0]
     monkeypatch.setattr("ledfx.integrations.dmx_input.time.monotonic", lambda: now[0])
-    protocol = _ArtNetProtocol(MagicMock(), "10.0.0.1")
-    transport = MagicMock(spec=asyncio.DatagramTransport)
-    protocol.connection_made(transport)
+    sock = MagicMock(spec=socket.socket)
+    port = _ArtNetPort(sock, MagicMock(), "10.0.0.1", 6454)
     for _ in range(1000):
-        protocol.datagram_received(ARTPOLL, ("10.0.0.2", 6454))
-    assert transport.sendto.call_count == MAX_REPLIES_PER_SECOND
-    reply, address = transport.sendto.call_args.args
+        port.take(ARTPOLL, "10.0.0.2")
+    assert sock.sendto.call_count == MAX_REPLIES_PER_SECOND
+    reply, address = sock.sendto.call_args.args
     assert (len(reply), address) == (239, ("10.0.0.2", 6454))
     now[0] += 1
-    protocol.datagram_received(ARTPOLL, ("10.0.0.2", 6454))
-    assert transport.sendto.call_count == MAX_REPLIES_PER_SECOND + 1
+    port.take(ARTPOLL, "10.0.0.2")
+    assert sock.sendto.call_count == MAX_REPLIES_PER_SECOND + 1
 
 
 def test_a_packet_with_more_than_a_universe_is_refused() -> None:
