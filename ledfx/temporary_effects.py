@@ -102,8 +102,7 @@ class TemporaryEffects:
         pixels. Loop only."""
         assert_loop_thread(self._loop)
         return any(
-            VirtualIdStr(virtual.id) in temporary.displaced
-            for temporary in self._running.values()
+            virtual.id in temporary.displaced for temporary in self._running.values()
         )
 
     def will_run(self, virtual: Virtual) -> bool:
@@ -155,7 +154,7 @@ class TemporaryEffects:
         temporary.end_timer = self._loop.call_later(
             seconds, self._time_is_up, temporary
         )
-        self._running[VirtualIdStr(virtual.id)] = temporary
+        self._running[virtual.id] = temporary
         self.add_displaced(virtual, displaced)
 
     def add_displaced(self, virtual: Virtual, displaced: Iterable[Virtual]) -> None:
@@ -165,14 +164,14 @@ class TemporaryEffects:
         running = self._running_on(virtual)
         if running is not None:
             for other in displaced:
-                running.displaced[VirtualIdStr(other.id)] = other
+                running.displaced[other.id] = other
 
     def no_longer_displaced(self, virtual: Virtual) -> None:
         """virtual runs, was paused by the user or is gone: no end of a
         temporary effect runs it again. Loop only."""
         assert_loop_thread(self._loop)
         for temporary in self._running.values():
-            temporary.displaced.pop(VirtualIdStr(virtual.id), None)
+            temporary.displaced.pop(virtual.id, None)
 
     def restarted(self, virtual: Virtual, effect: Effect) -> None:
         """effect has just replaced virtual's temporary effect: the same one
@@ -244,7 +243,7 @@ class TemporaryEffects:
     def _time_is_up(self, temporary: TemporaryEffect) -> None:
         """temporary's timer ran out. Ends it unless it no longer runs (it
         ended, or another temporary effect or virtual took its place)."""
-        if self._running.get(VirtualIdStr(temporary.virtual.id)) is not temporary:
+        if self._running.get(temporary.virtual.id) is not temporary:
             return
         with self._events.automated():  # nobody did it: a silence goes on
             self._end(temporary)
@@ -255,7 +254,7 @@ class TemporaryEffects:
         a normal effect, or one that no longer runs, changes nothing. The
         effect is matched by its instance number, not its id: a newer
         effect can take the id of the one that sent a late event."""
-        temporary = self._running.get(VirtualIdStr(event.virtual_id))
+        temporary = self._running.get(event.virtual_id)
         if temporary is None:
             return
         if temporary.effect.instance_number != event.effect_instance:
@@ -291,12 +290,12 @@ class TemporaryEffects:
     def _forget(self, temporary: TemporaryEffect) -> None:
         if temporary.end_timer is not None:
             temporary.end_timer.cancel()
-        virtual_id = VirtualIdStr(temporary.virtual.id)
+        virtual_id = temporary.virtual.id
         if self._running.get(virtual_id) is temporary:
             del self._running[virtual_id]
 
     def _running_on(self, virtual: Virtual) -> TemporaryEffect | None:
-        temporary = self._running.get(VirtualIdStr(virtual.id))
+        temporary = self._running.get(virtual.id)
         if temporary is None or temporary.virtual is not virtual:
             return None
         return temporary

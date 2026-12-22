@@ -364,7 +364,9 @@ def state_models(kind: PluginKind) -> Mapping[str, type[BaseModel]]:
 class StoredPlugin(Protocol):
     """An entry of config.json: a DeviceEntry or an IntegrationEntry."""
 
-    id: str
+    @property
+    def id(self) -> str: ...
+
     type: str
     config: dict[str, object]
 

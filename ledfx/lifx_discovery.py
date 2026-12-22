@@ -246,7 +246,7 @@ async def find_lifx_devices(ledfx: "LedFxCore", found: list[FoundLIFX]) -> None:
                 name=seen.label,
                 address=seen.ip,
                 config={"name": name_to_add, "ip_address": seen.ip},
-                device_id=None if existing is None else DeviceIdStr(existing.id),
+                device_id=None if existing is None else existing.id,
             )
         )
 

@@ -56,7 +56,9 @@ def test_the_cycle_event_reaches_its_listeners_on_the_loop() -> None:
         events = Events(core)
         events.add_listener(listener, Event.EFFECT_CYCLE_COMPLETE)
         # Fired here, as a render thread fires it.
-        events.fire_event(EffectCycleCompleteEvent("matrix", "texter2d", 1))
+        events.fire_event(
+            EffectCycleCompleteEvent(VirtualIdStr("matrix"), "texter2d", 1)
+        )
         assert received.wait(timeout=5)
         loop_thread = running.thread.ident
     assert received_on == [loop_thread]

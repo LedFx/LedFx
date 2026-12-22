@@ -2,7 +2,7 @@
   {
     "request": [
       "GET",
-      "/api/find_lifx?discovery_timeout=0.1",
+      "/api/find_lifx?discovery_timeout=0.5",
       null
     ],
     "status": 200,

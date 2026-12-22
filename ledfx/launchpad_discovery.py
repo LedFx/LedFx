@@ -74,6 +74,6 @@ async def find_launchpad(ledfx: "LedFxCore", found: list[FoundLaunchpad]) -> Non
                 "pixel_count": model.pad.layout["pixels"],
                 "rows": model.pad.layout["rows"],
             },
-            device_id=None if existing is None else DeviceIdStr(existing.id),
+            device_id=None if existing is None else existing.id,
         )
     )

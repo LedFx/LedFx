@@ -434,7 +434,7 @@ class SilenceSceneController:
             else:
                 with self._ledfx.events.automated():
                     for virtual in self._ledfx.virtuals.values():
-                        virtual_id = VirtualIdStr(virtual.id)
+                        virtual_id = virtual.id
                         self._ledfx.virtuals.clear_effect(virtual_id, store=False)
                         # Flush the final zero frame while the virtual is still
                         # active; deactivation first would suppress its update.
@@ -516,7 +516,7 @@ class SilenceSceneController:
         """What each virtual shows, or what comes after a temporary effect:
         that one is over when the sound is back."""
         captured: dict[str, VirtualRecoverySnapshot] = {}
-        for virtual_id in map(VirtualIdStr, self._ledfx.virtuals.ids()):
+        for virtual_id in self._ledfx.virtuals.ids():
             effect = self._ledfx.virtuals.lasting_effect(virtual_id)
             captured[virtual_id] = {
                 "active": self._ledfx.virtuals.will_run(virtual_id),
@@ -578,7 +578,8 @@ class SilenceSceneController:
         not be, and another try may help."""
         complete = True
         with self._ledfx.events.automated():
-            for virtual_id, saved in virtuals.items():
+            for stored_id, saved in virtuals.items():
+                virtual_id = VirtualIdStr(stored_id)
                 virtual = self._ledfx.virtuals.get(virtual_id)
                 if virtual is None:
                     _LOGGER.warning(
@@ -586,9 +587,9 @@ class SilenceSceneController:
                     )
                     continue
                 try:
-                    self._restore_effect(VirtualIdStr(virtual_id), saved)
+                    self._restore_effect(virtual_id, saved)
                     self._ledfx.virtuals.set_runtime_active(
-                        VirtualIdStr(virtual_id), bool(saved.get("active", True))
+                        virtual_id, bool(saved.get("active", True))
                     )
                 except EffectRejected as err:
                     _LOGGER.warning(
@@ -859,7 +860,7 @@ class SilenceSceneController:
     ) -> None:
         """Bring back the virtuals that the scene skipped to leaves alone, and let
         the playlist go on, unless it was paused before the silence."""
-        scene = self._ledfx.config.scenes.get(SceneIdStr(scene_id or ""))
+        scene = self._ledfx.config.scenes.get(scene_id or "")
         left_alone = dict(snapshot.get("virtuals", {}))
         switched_on: list[Virtual] = []
         if scene is not None:
@@ -873,9 +874,7 @@ class SilenceSceneController:
         with self._ledfx.events.automated():
             for virtual in switched_on:
                 if not virtual.active:  # one that came back took its pixels
-                    self._ledfx.virtuals.set_runtime_active(
-                        VirtualIdStr(virtual.id), True
-                    )
+                    self._ledfx.virtuals.set_runtime_active(virtual.id, True)
         if not snapshot.get("playlist", {}).get("paused"):
             with self._ledfx.events.automated():
                 await self._ledfx.playlists.resume()

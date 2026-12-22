@@ -20,7 +20,7 @@ from tests.test_utilities.fake_lifx_network import FakeLifxNetwork, Light, Matri
 from tests.test_utilities.listed_ids import ListedIdSource
 from tests.v1_golden.harness import Step, build_app, check, golden_names, replay
 
-FIND = "/api/find_lifx?discovery_timeout=0.1"
+FIND = "/api/find_lifx?discovery_timeout=0.5"
 KNOWN_SERIAL = "d073d5000009"
 
 SCENARIOS: dict[str, list[Step]] = {

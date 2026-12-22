@@ -1712,7 +1712,7 @@ class Virtual:
         self._active = active
 
     @property
-    def id(self) -> str:
+    def id(self) -> VirtualIdStr:
         """Returns the id for the virtual"""
         return getattr(self, "_id", None)
 
@@ -2135,7 +2135,7 @@ class VirtualManager:
         )
 
     def _on_device_geometry_changed(self, event: DeviceGeometryChangedEvent) -> None:
-        device_id = DeviceIdStr(event.device_id)
+        device_id = event.device_id
         if event.rows is None:
             # The device's config changed.
             self.fit_to_device(device_id)
@@ -2505,7 +2505,7 @@ class VirtualManager:
         self._check_segments(segments)
         self.check_name(config.name)
         virtual = self.create(
-            id=new_id(IdKind.VIRTUAL, self._virtuals),
+            id=self._new_id(),
             config=config,
             is_device=False,
             ledfx=self._ledfx,
@@ -2548,7 +2548,7 @@ class VirtualManager:
         stored = original.entry
         assert stored is not None
         entry = VirtualEntry(
-            id=new_id(IdKind.VIRTUAL, self._virtuals),
+            id=self._new_id(),
             config=replace_model(stored.config, name=name),
             segments=stored.segments,
             active=False,
@@ -2558,7 +2558,7 @@ class VirtualManager:
         ).model_copy(deep=True)
         self._ledfx.config_store.add_virtual(entry)
         self.create_from_config([entry], pause_all=self._paused)
-        return self.get_or_raise(VirtualIdStr(entry.id))
+        return self.get_or_raise(entry.id)
 
     def add_missing_own_virtuals(self) -> None:
         """Give each device that has no own virtual one, as an add does, with
@@ -2634,7 +2634,7 @@ class VirtualManager:
         ids_before = set(self._virtuals)
         try:
             self._add_own_virtual(device, wled_matrix_rows)
-            self.add_sub_virtuals(DeviceIdStr(device.id), sub_virtuals)
+            self.add_sub_virtuals(device.id, sub_virtuals)
         except BaseException:
             config.virtuals = entries_before
             for new_id in set(self._virtuals) - ids_before:
@@ -2652,7 +2652,7 @@ class VirtualManager:
         else:
             rows = getattr(device.config, "rows", 1)
         virtual = self.create(
-            id=new_id(IdKind.VIRTUAL, self._virtuals),
+            id=self._new_id(),
             config={
                 # An add has refused a name that a virtual has; a device in
                 # config.json may have one.
@@ -2699,13 +2699,13 @@ class VirtualManager:
     def _add_sub_virtual(self, device: Device, sub_virtual: SubVirtual) -> None:
         taken_names = [*self._names().values(), *self._device_names().values()]
         name = first_free_name(f"{device.name}-{sub_virtual.name}", taken_names)
-        part_of = DevicePart(device_id=DeviceIdStr(device.id), part=sub_virtual.part)
+        part_of = DevicePart(device_id=device.id, part=sub_virtual.part)
         _LOGGER.info("Creating a virtual for device %s", name)
         icon_name = get_icon_name(name)
         if icon_name == "wled" and sub_virtual.icon_name is not None:
             icon_name = sub_virtual.icon_name
         virtual = self.create(
-            id=new_id(IdKind.VIRTUAL, self._virtuals),
+            id=self._new_id(),
             config={
                 "name": name,
                 "icon_name": icon_name,
@@ -3138,7 +3138,7 @@ class VirtualManager:
             return None
         if self._ledfx.devices.get(virtual.is_device) is None:
             return None
-        return DeviceIdStr(virtual.is_device)
+        return virtual.is_device
 
     def plan_removal(self, virtual_id: VirtualIdStr) -> Removal:
         """What goes with a virtual: a device's own takes its device with it.
@@ -3156,7 +3156,7 @@ class VirtualManager:
         of what LedFx shows: not the settings that a virtual remembers for
         effects it doesn't run, nor those of an effect that fades out. And the
         DMX mappings that then do nothing."""
-        virtual_ids = [VirtualIdStr(virtual.id) for virtual in virtuals]
+        virtual_ids = [virtual.id for virtual in virtuals]
         return VirtualReferences(
             scene_ids=self._ledfx.scenes.naming(virtual_ids),
             venue_ids=self._ledfx.venues.holding(virtual_ids),
@@ -3273,7 +3273,7 @@ class VirtualManager:
         # While the devices still exist: those it leaves unused send their
         # last black frame and turn off.
         self.check_and_deactivate_devices()
-        self._forget_references(VirtualIdStr(virtual.id))
+        self._forget_references(virtual.id)
         self.destroy(virtual.id)
         config = self._ledfx.config
         config.virtuals = [entry for entry in config.virtuals if entry.id != virtual.id]
@@ -4327,7 +4327,10 @@ class VirtualManager:
             self._ledfx.config_store.request_save()
         return not_set
 
-    def ids(self) -> list[str]:
+    def _new_id(self) -> VirtualIdStr:
+        return VirtualIdStr(new_id(IdKind.VIRTUAL, self._virtuals))
+
+    def ids(self) -> list[VirtualIdStr]:
         """The ids of the virtuals, in the order they were added."""
         return list(self._virtuals)
 
