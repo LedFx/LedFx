@@ -629,16 +629,15 @@ jobs:
         run: |
           7z x "LedFx-$VERSION-win-x64.zip"
           "LedFx-$VERSION/LedFx.exe" -vv --ci-smoke-test --offline
-      # The library of the build, and the one that developers install with
-      # ledfx-loopback-install. Not again if the build took a tested library.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        if: needs.frozen-windows.outputs.portaudio-tested != 'true'
         with:
           persist-credentials: false
           path: source
           sparse-checkout: |
             .github/scripts
             loopback
+      # The library of the build, and the one that developers install with
+      # ledfx-loopback-install. Not again if the build took a tested library.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: needs.frozen-windows.outputs.portaudio-tested != 'true'
         with:
@@ -684,6 +683,9 @@ jobs:
           $expected = if ($env:RELEASE -eq "true") { $env:VERSION } else { "$env:VERSION (test build *)" }
           if ($versions.Count -ne 1 -or $versions[0] -notlike $expected) { throw "Wrong product version: $versions" }
           if (@($shown | Where-Object ProductName -ne "LedFx")) { throw "Wrong product name" }
+      - name: Click through the setup, and check the answer about crash reports
+        shell: pwsh
+        run: source/.github/scripts/check_setup.ps1 "LedFx-$env:VERSION-setup.exe"
       # _?= makes the uninstaller run in place, so -Wait waits for it. It must be
       # last and unquoted, which Git Bash can't pass.
       - name: Uninstall
