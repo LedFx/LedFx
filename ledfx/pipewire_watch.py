@@ -98,15 +98,16 @@ class PipeWireWatch:
             self._connection.close()
 
     async def _watch(self) -> None:
-        # LedFx may have opened its stream already, so the first one counts at
-        # once.
-        connection = await self._connect(settle_seconds=0)
+        # LedFx may have opened its stream already. So the first connection
+        # counts at once, and so does a first try that fails.
+        connection = await self._try_to_connect()
         while True:
-            await connection.wait_for_end()
+            if connection is not None:
+                await connection.wait_for_end()
             _LOGGER.warning(
                 "PipeWire stopped. LedFx opens its audio input again when it is back."
             )
-            connecting = asyncio.create_task(self._connect(SETTLE_SECONDS))
+            connecting = asyncio.create_task(self._connect())
             try:
                 await asyncio.wait({connecting}, timeout=LONGEST_WAIT_SECONDS)
                 if not connecting.done():
@@ -122,18 +123,22 @@ class PipeWireWatch:
         except Exception:
             _LOGGER.exception("LedFx could not open its audio input again")
 
-    async def _connect(self, settle_seconds: float) -> _Connection:
-        """A connection to PipeWire that has lasted settle_seconds, however long
+    async def _connect(self) -> _Connection:
+        """A connection to PipeWire that has lasted SETTLE_SECONDS, however long
         that takes."""
-        loop = asyncio.get_running_loop()
         while True:
-            try:
-                _transport, self._connection = await loop.create_unix_connection(
-                    _Connection, self._socket
-                )
-            except OSError as err:
-                _LOGGER.debug("PipeWire doesn't answer at %s: %s", self._socket, err)
-            else:
-                if await self._connection.lasts(settle_seconds):
-                    return self._connection
+            connection = await self._try_to_connect()
+            if connection is not None and await connection.lasts(SETTLE_SECONDS):
+                return connection
             await asyncio.sleep(RETRY_SECONDS)
+
+    async def _try_to_connect(self) -> _Connection | None:
+        loop = asyncio.get_running_loop()
+        try:
+            _transport, self._connection = await loop.create_unix_connection(
+                _Connection, self._socket
+            )
+        except OSError as err:
+            _LOGGER.debug("PipeWire doesn't answer at %s: %s", self._socket, err)
+            return None
+        return self._connection

@@ -6,6 +6,7 @@ The PipeWire here is a socket of the test's own that says nothing.
 import asyncio
 import logging
 import os
+import socket
 import sys
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
@@ -189,6 +190,26 @@ async def test_a_restart_just_after_ledfx_starts_is_told_too(
     await pipewire.start()
     await heard.reach(1)
     await watch.stop()
+
+
+async def test_a_pipewire_that_stopped_before_the_first_try_is_told_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx had opened its stream just before."""
+    monkeypatch.setattr(pipewire_watch, "LONGEST_WAIT_SECONDS", 0.1)
+    path = tmp_path / "sound-server"
+    with socket.socket(socket.AF_UNIX) as listening:
+        listening.bind(str(path))  # and stays there, but refuses from now on
+    heard = Restarts()
+    watch = PipeWireWatch(str(path), heard.tell)
+    watch.start()
+    await heard.reach(1)
+
+    pipewire = StandInPipeWire(path)
+    await pipewire.start()
+    await heard.reach(2)
+    await watch.stop()
+    await pipewire.stop()
 
 
 async def test_a_watch_goes_on_after_what_it_calls_fails(
