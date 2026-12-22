@@ -131,6 +131,23 @@ def test_sound_in_the_chosen_range_speeds_the_twinkles_up(frequency_range: str) 
     assert _phase_step(effect, sound={frequency_range: 1.0}) > 1.1 * quiet
 
 
+def test_twinklefox_twinkles_as_fast() -> None:
+    """At any frame rate."""
+
+    def phase_after_a_fifth(frame_rate: int) -> float:
+        effect = _twinklefox(pixels=1)
+        effect.phase[:] = 0.1
+        effect.speed_modifier[:] = 1.0
+        for _ in range(frame_rate // 5):
+            effect.now += 1 / frame_rate
+            effect.render()
+        return float(effect.phase[0])
+
+    slow, fast = phase_after_a_fifth(30), phase_after_a_fifth(120)
+    assert slow > 0.1
+    assert slow == pytest.approx(fast)
+
+
 def test_the_last_sound_is_forgotten_once_the_audio_stops() -> None:
     effect = _twinklefox()
     quiet = _phase_step(effect)
