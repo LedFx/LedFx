@@ -1,5 +1,6 @@
 // The pictures that LedFx has, for the effects that show one.
 import { answer, v2 } from '../http';
+import type { CoverStyle } from '../types';
 import { useOf, type Use } from './usage';
 
 export interface Picture {
@@ -84,6 +85,11 @@ async function upload(file: File, path: string, overwrite = false): Promise<stri
 /** What shows one of your own. LedFx removes it all the same. */
 export async function getPictureUse(path: string): Promise<Use> {
 	return useOf(await answer(v2.GET('/api/v2/assets/usage', { params: { query: { path } } })));
+}
+
+/** Gradients made of its colours, by their style. */
+export async function getPictureGradients(path: string): Promise<Record<CoverStyle, string>> {
+	return answer(v2.GET('/api/v2/images/gradients', { params: { query: { src: path } } }));
 }
 
 export async function removePicture(path: string): Promise<void> {
