@@ -3865,13 +3865,6 @@
       "severity": "error"
     },
     {
-      "column": 17,
-      "path": "ledfx/effects/blender.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `name`",
-      "severity": "error"
-    },
-    {
       "column": 50,
       "path": "ledfx/effects/blender.py",
       "name": "implicit-any-lambda",
