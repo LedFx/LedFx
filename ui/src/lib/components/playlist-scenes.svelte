@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import PlusIcon from '@lucide/svelte/icons/plus';
+	import { toast } from 'svelte-sonner';
 	import type { Playlist, PlaylistItem, Scene } from '$lib/api/types';
 	import { SECONDS_LIMITS } from '$lib/api/v2/playlists';
 	import { Button } from '$lib/components/ui/button';
@@ -43,7 +44,10 @@
 		const saved = await submission.run(() =>
 			ledfx.api.savePlaylist(every ? { every } : { items }, playlist.id)
 		);
-		if (saved) discard();
+		if (saved) {
+			discard();
+			toast.success(m.shared_saved());
+		}
 	}
 </script>
 

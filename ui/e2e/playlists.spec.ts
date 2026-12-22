@@ -29,6 +29,7 @@ test('make a playlist, set its times, play it, skip, pause and remove it', async
 	await time.fill('90');
 	await time.press('Tab');
 	await save.click();
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 	await expect(save).toBeDisabled();
 	expect(await stored()).toMatchObject({
 		items: [{ scene_id: party, duration_ms: 90_000 }, { scene_id: calm }],

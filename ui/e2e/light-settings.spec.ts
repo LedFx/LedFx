@@ -55,6 +55,7 @@ test('make a light of two devices, trim it, show its parts, rename it, remove it
 	expect((await (await shown).response())?.status()).toBe(204);
 
 	await save.click();
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 	await expect(save).toBeDisabled();
 	const [desk, shelf] = (await lightNamed(request, 'Window')).segments;
 	expect(desk).toMatchObject({ start: 10, end: 47, invert: true });

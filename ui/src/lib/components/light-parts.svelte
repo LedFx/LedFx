@@ -1,6 +1,7 @@
 <!-- Where a light's pixels are, from its first to its last. -->
 <script lang="ts">
 	import PlusIcon from '@lucide/svelte/icons/plus';
+	import { toast } from 'svelte-sonner';
 	import { GAP, type Virtual } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import { Label } from '$lib/components/ui/label';
@@ -44,7 +45,10 @@
 			invert
 		}));
 		const saved = await submission.run(() => ledfx.api.updateVirtual(light.id, { segments }));
-		if (saved) discard();
+		if (saved) {
+			discard();
+			toast.success(m.shared_saved());
+		}
 	}
 
 	const pointer = new LedPointer(
