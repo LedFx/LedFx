@@ -1491,6 +1491,8 @@ class AudioInputSource:
                     instance_id=self._ledfx.config.instance_id,
                     ledfx=self._ledfx,
                     silence_observer=self._silence_observer,
+                    name=device["name"],
+                    on_problem=self._note_stream_problem,
                 )
             elif hostapis[device["hostapi"]]["name"] == SNAPCAST_HOSTAPI:
                 stream = SnapcastAudioStream(

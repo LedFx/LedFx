@@ -18,7 +18,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ledfx.consts import PROJECT_VERSION
+from ledfx.events import AudioSourceErrorEvent, Events
 from ledfx.loop_thread import call_on_loop, log_failure_of
+from ledfx.messages import Message, Told
 from ledfx.name_lookup import LedFxLoop
 from ledfx.nowplaying.providers.sendspin import (
     LedFxNowPlaying,
@@ -39,6 +41,7 @@ from aiosendspin.models import AudioCodec, PlayerCommand, Roles
 from aiosendspin.models.artwork import ArtworkChannel, ArtworkStatePayload
 from aiosendspin.models.core import (
     DeviceInfo,
+    GroupUpdatePayload,
     ServerCommandPayload,
     ServerStatePayload,
     StreamClearMessage,
@@ -50,7 +53,9 @@ from aiosendspin.models.types import ArtworkSource, PictureFormat
 from aiosendspin.noise import (
     ClientPairingStore,
     FileClientPairingStore,
+    HandshakeAbortedError,
     Identity,
+    InitRejectedError,
     InMemoryClientPairingStore,
 )
 
@@ -68,12 +73,29 @@ _SUB_CHUNK_SAMPLES = 800  # ~16.7 ms at 48 kHz → 60 Hz update rate
 _LATE_WARN_THRESHOLD_US = 1_000_000
 _LATE_WARN_INTERVAL_S = 30.0
 
+_SERVER_TOO_OLD = Message(
+    "sendspin_server_too_old",
+    "This Sendspin server is too old for LedFx. Update Music Assistant to version "
+    "2.10.14 or newer. If it is that new already, something else answers at the "
+    "server's address.",
+)
+# A server that is stopping can look like an old one, but not twice in a row.
+_ATTEMPTS_BEFORE_TOO_OLD = 2
+_TOO_OLD_RETRY_SECONDS = 60.0
+
+
+class _ServerTooOldError(ConnectionError):
+    """The server seems to speak a Sendspin version from before aiosendspin 11."""
+
 
 class _LedFxConfig(LedFxNowPlaying, Protocol):
     """LedFx fields needed to persist Sendspin state."""
 
     @property
     def config_dir(self) -> str: ...
+
+    @property
+    def events(self) -> Events: ...
 
 
 class SourceSilenceObserver(Protocol):
@@ -110,6 +132,9 @@ class SendspinAudioStream:
         callback: LedFx's _audio_sample_callback(data, frame_count, time_info, status)
         instance_id: Persistent LedFx installation UUID from top-level config.
             Retained for compatibility with LedFx's persistent installation config.
+        name: The server's name in LedFx, for the error event.
+        on_problem: Called from the stream's thread with why the server can't be
+            used, in a sentence for people, and with None once it can.
     """
 
     # Watchdog constants
@@ -126,6 +151,8 @@ class SendspinAudioStream:
         instance_id: str = "",
         ledfx: _LedFxConfig | None = None,
         silence_observer: SourceSilenceObserver | None = None,
+        name: str = "",
+        on_problem: Callable[[Told | None], None] | None = None,
     ) -> None:
         """Set up stream state; see the class docstring for the arguments.
 
@@ -138,6 +165,10 @@ class SendspinAudioStream:
         self._instance_id = instance_id
         self._ledfx = ledfx
         self._silence_observer = silence_observer
+        self._device_name = f"SENDSPIN: {name}" if name else "SENDSPIN"
+        self._on_problem = on_problem
+        # Attempts in a row that ended as those with an old server do.
+        self._too_old_attempts = 0
         if not instance_id:
             raise ValueError("instance_id must be provided and non-empty")
 
@@ -779,10 +810,10 @@ class SendspinAudioStream:
             return
 
         progress = metadata.progress
-        if progress is None:
+        if progress is None and not self._sendspin_paused:
             return
 
-        self._sendspin_paused = progress.playback_speed == 0
+        self._sendspin_paused = progress is not None and progress.playback_speed == 0
         self._report_sendspin_state(
             "sendspin_paused" if self._sendspin_paused else "sendspin_playback_resumed"
         )
@@ -1100,27 +1131,32 @@ class SendspinAudioStream:
             except Exception as e:  # noqa: BLE001
                 if not self._active:
                     break
-                _LOGGER.warning(
+                still_too_old = (
+                    isinstance(e, _ServerTooOldError) and self._known_too_old
+                )
+                wait = _TOO_OLD_RETRY_SECONDS if still_too_old else backoff
+                _LOGGER.log(
+                    logging.DEBUG if still_too_old else logging.WARNING,
                     "Sendspin connection lost (attempt=%d), "
                     "retrying in %.0fs (decoder=%s, "
                     "exc_type=%s): %s",
                     attempt,
-                    backoff,
+                    wait,
                     "alive" if self._flac_decoder is not None else "None",
                     type(e).__name__,
                     e,
                 )
                 # Use stop_event.wait with timeout so stop() can wake us
-                # immediately instead of waiting the full backoff period.
+                # immediately instead of waiting the full period.
                 try:
                     stop_event = self._stop_event
                     if stop_event is None:
                         break
-                    await asyncio.wait_for(stop_event.wait(), timeout=backoff)
+                    await asyncio.wait_for(stop_event.wait(), timeout=wait)
                     # If we get here, stop_event was set → exit
                     break
                 except TimeoutError:
-                    pass  # Normal: backoff elapsed, retry
+                    pass  # Normal: the wait is over, retry
                 except asyncio.CancelledError:
                     if not self._active:
                         raise
@@ -1129,7 +1165,37 @@ class SendspinAudioStream:
                         task.uncancel()
                     # Otherwise, treat as reconnect
                     continue
-                backoff = min(backoff * 2, max_backoff)
+                if not still_too_old:
+                    backoff = min(backoff * 2, max_backoff)
+
+    @property
+    def _known_too_old(self) -> bool:
+        """The last attempts all ended as those with an old server do."""
+        return self._too_old_attempts >= _ATTEMPTS_BEFORE_TOO_OLD
+
+    def _server_seems_too_old(self) -> None:
+        """Tell the user once, when it happened often enough to be sure."""
+        self._too_old_attempts += 1
+        if self._too_old_attempts != _ATTEMPTS_BEFORE_TOO_OLD:
+            return
+        _LOGGER.warning("Sendspin: %s", _SERVER_TOO_OLD)
+        if self._on_problem is not None:
+            self._on_problem(_SERVER_TOO_OLD)
+        if self._ledfx is not None:
+            self._ledfx.events.fire_event(
+                AudioSourceErrorEvent(
+                    error_type="sendspin_server_too_old",
+                    message=str(_SERVER_TOO_OLD),
+                    device_name=self._device_name,
+                )
+            )
+
+    def _server_fits(self) -> None:
+        """The server speaks LedFx's Sendspin version."""
+        told = self._known_too_old
+        self._too_old_attempts = 0
+        if told and self._on_problem is not None:
+            self._on_problem(None)
 
     async def _get_identity_and_pairing_store(
         self,
@@ -1255,9 +1321,18 @@ class SendspinAudioStream:
             # Per-connection event set by the disconnect callback so the
             # keep-alive loop below exits immediately when the server drops.
             _disconnect_event = asyncio.Event()
+            # A server tells the group as soon as a client connects. The client
+            # closes the connection over an old server's, without passing it on.
+            group_told = asyncio.Event()
+
+            def _group_update_handler(_group: GroupUpdatePayload) -> None:
+                group_told.set()
+                self._server_fits()
 
             def _disconnect_handler() -> None:
-                if self._active:
+                if self._active and self._known_too_old:
+                    _LOGGER.debug("Sendspin server is still too old (id=%s)", id(self))
+                elif self._active:
                     _LOGGER.warning(
                         "Sendspin server disconnected (id=%s), triggering reconnect",
                         id(self),
@@ -1290,6 +1365,7 @@ class SendspinAudioStream:
             client.add_stream_end_listener(self._stream_end_handler)
             client.add_stream_clear_listener(self._stream_clear_handler)
             client.add_disconnect_listener(_disconnect_handler)
+            client.add_group_update_listener(_group_update_handler)
             client.add_metadata_listener(self._metadata_pause_handler)
             client.add_server_command_listener(_server_command_handler)
             if self._now_playing_provider is not None:
@@ -1297,7 +1373,14 @@ class SendspinAudioStream:
                 client.add_artwork_listener(self._now_playing_provider.on_artwork)
 
             # Connect to server
-            await client.connect(server_url)
+            try:
+                await client.connect(server_url)
+            except HandshakeAbortedError as error:
+                refused = isinstance(error, InitRejectedError)
+                timed_out = isinstance(error.__cause__, TimeoutError)
+                if refused or timed_out:
+                    raise
+                raise _ServerTooOldError(str(error)) from error
             self._connected_at = asyncio.get_running_loop().time()
             self._has_connected = True
             self._sendspin_disconnected = False
@@ -1318,6 +1401,10 @@ class SendspinAudioStream:
             # disconnects (detected via the disconnect callback above).
             while self._active:
                 if _disconnect_event.is_set():
+                    if not group_told.is_set():
+                        raise _ServerTooOldError(
+                            "disconnected before the server told its group"
+                        )
                     raise ConnectionError("Sendspin server disconnected")
                 if self._scheduler_task.done():
                     self._scheduler_task.result()  # raises what ended it
@@ -1333,7 +1420,12 @@ class SendspinAudioStream:
         except asyncio.CancelledError:
             _LOGGER.debug("_connect_and_receive cancelled (id=%s)", id(self))
             raise
+        except _ServerTooOldError:
+            self._server_seems_too_old()
+            raise
         except Exception as e:
+            if not self._known_too_old:
+                self._too_old_attempts = 0
             _LOGGER.warning(
                 "Sendspin connection attempt failed "
                 "(decoder=%s, id=%s, exc_type=%s): %s",

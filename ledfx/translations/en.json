@@ -2022,6 +2022,7 @@
 	"sendspin_not_available": "This LedFx can't use Sendspin.",
 	"sendspin_server_name_missing": "A Sendspin server needs a name",
 	"sendspin_server_not_found": "Sendspin server '{id}' not found",
+	"sendspin_server_too_old": "This Sendspin server is too old for LedFx. Update Music Assistant to version 2.10.14 or newer. If it is that new already, something else answers at the server's address.",
 	"sendspin_url_host_missing": "server_url must contain a non-empty hostname",
 	"sendspin_url_login_not_escaped": "server_url has an @ after its host. In a user name or password, write / as %2F, ? as %3F, # as %23 and @ as %40",
 	"sendspin_url_not_a_text": "server_url must be a string",

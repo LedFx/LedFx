@@ -81,6 +81,12 @@ def test_client_disconnects_are_not_sent(
     assert sent == []
 
 
+def test_a_sendspin_servers_faults_are_not_sent(sent: list[Envelope]) -> None:
+    start_crash_reports()
+    logging.getLogger("aiosendspin.client.connection").error("Protocol error")
+    assert sent == []
+
+
 def test_a_report_says_what_went_wrong_and_where(sent: list[Envelope]) -> None:
     start_crash_reports()
     logging.getLogger("ledfx.core").warning("Adding device %s", "Anna's bedroom")

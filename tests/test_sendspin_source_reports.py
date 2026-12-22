@@ -67,6 +67,26 @@ def test_a_playing_stream_hands_back_to_the_volume() -> None:
     assert log.reports == [("unknown", "sendspin_resumed")]
 
 
+def test_a_track_without_progress_is_not_paused() -> None:
+    """Each message holds all that is known of the track: what the one before
+    said of the progress is over."""
+    from aiosendspin.models.core import ServerStatePayload
+    from aiosendspin.models.metadata import MetadataStatePayload, Progress
+
+    log = ReportLog()
+    stream = make_stream(log)
+    stream._expecting_audio = True
+    paused = Progress(track_progress=0, track_duration=1000, playback_speed=0)
+    for progress in (paused, None, None):
+        metadata = MetadataStatePayload(timestamp=1, progress=progress)
+        stream._metadata_pause_handler(ServerStatePayload(metadata=metadata))
+
+    assert log.reports == [
+        ("silence", "sendspin_paused"),
+        ("unknown", "sendspin_playback_resumed"),
+    ]
+
+
 def test_the_audio_service_passes_the_reports_to_its_observer() -> None:
     core = fake_ledfx()
     log = ReportLog()
