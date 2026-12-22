@@ -11679,6 +11679,7 @@
     "kind": "device",
     "type": "adalight",
     "name": "Adalight",
+    "summary": "An LED strip on an Arduino or a similar board, over USB.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -11869,6 +11870,7 @@
     "kind": "device",
     "type": "artnet",
     "name": "Art-Net",
+    "summary": "Stage lights and LED controllers that take Art-Net.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -11995,6 +11997,7 @@
     "kind": "device",
     "type": "ddp",
     "name": "DDP",
+    "summary": "LED controllers that take DDP.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -12098,6 +12101,7 @@
     "kind": "device",
     "type": "dummy",
     "name": "Dummy",
+    "summary": "No real lights: you see the effects on the screen only.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -12275,6 +12279,7 @@
     "kind": "device",
     "type": "e131",
     "name": "E1.31 (sACN)",
+    "summary": "Stage lights and LED controllers that take sACN.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -12398,6 +12403,7 @@
     "kind": "device",
     "type": "govee",
     "name": "Govee",
+    "summary": "Govee lights that have LAN control turned on in the Govee app.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -12527,6 +12533,7 @@
     "kind": "device",
     "type": "hue",
     "name": "Philips Hue",
+    "summary": "The lights of an entertainment area on a Philips Hue bridge.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -12632,8 +12639,8 @@
           "default": "launchpad"
         },
         "create_segments": {
-          "title": "Create Segments",
-          "description": "Adds a light for each group of pads, when the Launchpad is added.",
+          "title": "Also make a light for each group of pads",
+          "description": "Only when you add the Launchpad.",
           "type": "boolean",
           "default": false
         },
@@ -12658,6 +12665,7 @@
     "kind": "device",
     "type": "launchpad",
     "name": "Launchpad",
+    "summary": "The pads of a Novation Launchpad on the computer that LedFx runs on.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -12840,6 +12848,7 @@
     "kind": "device",
     "type": "lifx",
     "name": "LIFX",
+    "summary": "LIFX bulbs, strips, tiles and other lights.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -12979,6 +12988,7 @@
     "kind": "device",
     "type": "nanoleaf",
     "name": "Nanoleaf",
+    "summary": "Nanoleaf light panels.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -13099,6 +13109,7 @@
     "kind": "device",
     "type": "open_pixel_control",
     "name": "Open Pixel Control",
+    "summary": "LED controllers that take Open Pixel Control over UDP.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -13215,8 +13226,8 @@
           "maximum": 65535
         },
         "create_segments": {
-          "title": "Create Segments",
-          "description": "Adds a light for each zone of the device, when the device is added.",
+          "title": "Also make a light for each zone",
+          "description": "Only when you add the device, and if it has more than one zone.",
           "type": "boolean",
           "default": false
         }
@@ -13230,6 +13241,7 @@
     "kind": "device",
     "type": "openrgb",
     "name": "OpenRGB",
+    "summary": "Keyboards, fans, RAM and other parts of a computer, through OpenRGB.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -13240,12 +13252,12 @@
     "search_schema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "OpenRGBServer",
-      "description": "Where an OpenRGB server listens: on this machine unless you say so.",
+      "description": "Turn on the SDK server in OpenRGB first.",
       "type": "object",
       "properties": {
         "ip_address": {
-          "title": "Ip Address",
-          "description": "Its IPv4 address or host name",
+          "title": "Address",
+          "description": "The computer that OpenRGB runs on: its host name or IPv4 address. 127.0.0.1 is the one LedFx runs on.",
           "type": "string",
           "default": "127.0.0.1",
           "minLength": 1,
@@ -13398,6 +13410,7 @@
     "kind": "device",
     "type": "osc",
     "name": "OSC",
+    "summary": "Programs and stage gear that take colours as OSC messages.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -13540,6 +13553,7 @@
     "kind": "device",
     "type": "rpi_ws281x",
     "name": "Raspberry Pi (WS281x)",
+    "summary": "An LED strip on a Raspberry Pi's own pins, for models before the Pi 5.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -13679,6 +13693,7 @@
     "kind": "device",
     "type": "spi_ws281x",
     "name": "Raspberry Pi SPI (WS281x)",
+    "summary": "An LED strip on a Raspberry Pi's SPI pin, for every model.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -13789,6 +13804,7 @@
     "kind": "device",
     "type": "twinkly_squares",
     "name": "Twinkly Squares",
+    "summary": "Twinkly Squares panels.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -13935,6 +13951,7 @@
     "kind": "device",
     "type": "udp",
     "name": "UDP Realtime",
+    "summary": "LED controllers that take WLED's realtime UDP packets, or HyperHDR's.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -14042,8 +14059,8 @@
           "maximum": 255
         },
         "create_segments": {
-          "title": "Create Segments",
-          "description": "Import WLED segments into LedFx",
+          "title": "Also make a light for each segment",
+          "description": "Only when you add the WLED, and if it is a strip with more than one segment.",
           "type": "boolean",
           "default": false
         },
@@ -14063,6 +14080,7 @@
     "kind": "device",
     "type": "wled",
     "name": "WLED",
+    "summary": "LED strips and matrices on a controller with WLED.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -14175,6 +14193,7 @@
     "kind": "device",
     "type": "zengee",
     "name": "Zengge / MagicHome",
+    "summary": "Wi-Fi bulbs and LED controllers of the MagicHome app.",
     "advanced": [
       "center_offset",
       "refresh_rate"
@@ -14248,6 +14267,7 @@
     "summary": "Buttons and faders of a lighting desk color your lights.",
     "can_add": true,
     "beta": false,
+    "discoverable_with": null,
     "advanced": [
       "name",
       "bind_address",
@@ -14331,6 +14351,7 @@
     "summary": "Buttons, sensors and other programs start your scenes with a message.",
     "can_add": true,
     "beta": true,
+    "discoverable_with": "mqtt",
     "advanced": [
       "name",
       "port"
@@ -14412,6 +14433,7 @@
     "summary": "Your lights and scenes appear in Home Assistant.",
     "can_add": true,
     "beta": true,
+    "discoverable_with": "mqtt",
     "advanced": [
       "name",
       "topic",
@@ -14465,6 +14487,7 @@
     "summary": "Scenes and effects of LedFx press buttons and move sliders in QLC+.",
     "can_add": true,
     "beta": false,
+    "discoverable_with": null,
     "advanced": [
       "name",
       "port"
@@ -14501,6 +14524,7 @@
     "summary": "Songs that you play on Spotify start your scenes, but only while an app follows the player and starts them: LedFx can't do that itself.",
     "can_add": false,
     "beta": false,
+    "discoverable_with": null,
     "advanced": [
       "name"
     ],

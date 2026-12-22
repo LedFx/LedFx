@@ -141,7 +141,7 @@ test.describe('the search for devices', () => {
 
 		await found
 			.filter({ hasText: 'Launchpad X' })
-			.getByRole('switch', { name: 'Create segments' })
+			.getByRole('switch', { name: 'Also make a light for each group of pads' })
 			.click();
 		await page.getByRole('button', { name: 'Add Launchpad X' }).click();
 		await expect(page.getByRole('link', { name: 'Added. Open Launchpad X' })).toBeVisible();
@@ -187,7 +187,7 @@ test.describe('the search for devices', () => {
 		await page.getByRole('button', { name: 'Search' }).click();
 		await expect(page.getByRole('button', { name: 'Add Keyboard' })).toBeVisible();
 		const search = page.getByRole('region', { name: 'Find what OpenRGB sees' });
-		await search.getByRole('textbox', { name: 'IP address' }).fill(' desk.local ');
+		await search.getByRole('textbox', { name: 'Address' }).fill(' desk.local ');
 		await search.getByRole('spinbutton', { name: 'Port', exact: true }).fill('6800');
 		await page.keyboard.press('Enter');
 		await expect.poll(() => asked.openrgb).toEqual([{}, { ip_address: 'desk.local', port: 6800 }]);
