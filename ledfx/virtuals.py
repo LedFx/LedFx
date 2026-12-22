@@ -2794,6 +2794,8 @@ class VirtualManager:
         """Set a virtual's runtime active flag without changing its stored entry."""
         assert_loop_thread(self._ledfx.loop)
         virtual = self.get_or_raise(virtual_id)
+        if not active:
+            self._temporary_effects.no_longer_displaced(virtual)
         # Activating takes the virtual's pixels; pausing takes none.
         pixels_to_take = virtual.segments if active else []
         with self._making_way_for(virtual, pixels_to_take):
@@ -3915,6 +3917,7 @@ class VirtualManager:
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         self._stop_effect(virtual)
+        self._temporary_effects.no_longer_displaced(virtual)
         if store:
             entry = virtual.entry
             if entry is not None:
@@ -3957,6 +3960,7 @@ class VirtualManager:
         )
         if running:
             self._stop_effect(virtual)
+            self._temporary_effects.no_longer_displaced(virtual)
             if entry is not None:
                 entry.effect = None
         if entry is not None:
@@ -4182,6 +4186,7 @@ class VirtualManager:
         try:
             for virtual in self.values():
                 if virtual_ids is None or virtual.id in virtual_ids:
+                    self._temporary_effects.no_longer_displaced(virtual)
                     virtual.clear_frame()
         finally:
             # Also when one clear raises: those cleared before it are paused.

@@ -330,12 +330,36 @@ def delete(ledfx: MagicMock) -> None:
     ledfx.virtuals.remove(BIRD)
 
 
+def clear_all(ledfx: MagicMock) -> None:
+    ledfx.virtuals.clear_all_effects([BIRD])
+
+
+def forget_its_effect(ledfx: MagicMock) -> None:
+    ledfx.virtuals.delete_effect_history(BIRD, "single_color")
+
+
+def pause_for_a_while(ledfx: MagicMock) -> None:
+    """As the end of a silence scene does with a light that was off before it."""
+    ledfx.virtuals.set_runtime_active(BIRD, False)
+
+
 def start_then_pause(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_active(BIRD, True)
     ledfx.virtuals.set_active(BIRD, False)
 
 
-@pytest.mark.parametrize("change", [pause, clear, delete, start_then_pause])
+@pytest.mark.parametrize(
+    "change",
+    [
+        pause,
+        clear,
+        clear_all,
+        forget_its_effect,
+        delete,
+        pause_for_a_while,
+        start_then_pause,
+    ],
+)
 def test_a_displaced_virtual_that_somebody_changed_is_left_alone(
     ledfx: MagicMock, change: Callable[[MagicMock], None]
 ) -> None:
@@ -343,6 +367,19 @@ def test_a_displaced_virtual_that_somebody_changed_is_left_alone(
     change(ledfx)
     run_end_timer(ledfx, temporary)
     assert running(ledfx) == set()
+
+
+@pytest.mark.parametrize(
+    "change", [pause, clear, clear_all, forget_its_effect, pause_for_a_while]
+)
+def test_a_displaced_virtual_that_was_stopped_will_not_run(
+    ledfx: MagicMock, change: Callable[[MagicMock], None]
+) -> None:
+    """A silence scene that starts now remembers it so."""
+    bird_displaced_by(ledfx, MIRROR)
+    assert ledfx.virtuals.will_run(BIRD)
+    change(ledfx)
+    assert not ledfx.virtuals.will_run(BIRD)
 
 
 def test_a_displaced_virtual_started_by_hand_runs_on(ledfx: MagicMock) -> None:
