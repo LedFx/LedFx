@@ -73,6 +73,8 @@ from ledfx.events import (
     DeviceCreatedEvent,
     DeviceGeometryChangedEvent,
     DevicesUpdatedEvent,
+    Resource,
+    ResourceChangedEvent,
 )
 from ledfx.finding import Finder
 from ledfx.ids import IdKind, new_id
@@ -301,6 +303,8 @@ class Device(BaseRegistry, Generic[OutputT]):
         # or something has come to use it since. Changed under device_lock.
         self._is_let_go = False
         self._used_while_let_go = False
+        # Whether black is sent in place of what is drawn (show_black).
+        self._shows_black = False
         # The next try of a take_back that a send held up. Loop only.
         self._taking_back: asyncio.TimerHandle | None = None
         self._silence_start = None
@@ -563,9 +567,7 @@ class Device(BaseRegistry, Generic[OutputT]):
                 if frame is None:  # deactivated by another thread meanwhile
                     return None
                 sent_frame = frame.copy() if copy_sent_frame else None
-                # A light that is let go may be open, for a test pattern alone.
-                if not self._is_let_go or pattern_in_frame:
-                    self.flush(frame)
+                self._flush_assembled(frame, is_pattern=pattern_in_frame)
                 self._blackouts_sent = blackouts_in_frame
                 return sent_frame
         else:
@@ -573,6 +575,47 @@ class Device(BaseRegistry, Generic[OutputT]):
                 "Flush skipped as %s has no priority_virtual", self.log_name
             )
         return None
+
+    def _flush_assembled(self, frame: NDArray[np.float64], *, is_pattern: bool) -> None:
+        """Send frame, or black in its place while the light shows black. A test
+        pattern always shows. A light that is let go gets nothing else, though it
+        may be open for one."""
+        if is_pattern:
+            self.flush(frame)
+        elif self._shows_black:
+            self.flush(np.zeros_like(frame))
+        elif not self._is_let_go:
+            self.flush(frame)
+
+    @property
+    def is_lit_by_a_virtual(self) -> bool:
+        """Whether a virtual that runs sends it frames: not one that is only
+        drawn for its preview."""
+        return any(
+            virtual.runs and not virtual.config.preview_only
+            for virtual in self._virtuals_objs
+        )
+
+    @final
+    def show_black(self, shows_black: bool) -> None:
+        """Send black in place of what is drawn from the next frame on, or what
+        is drawn again. The previews show that all the time. A light that is let
+        go shows black too, and closes again afterwards. Loop only."""
+        assert_loop_thread(self._context.loop)
+        self._shows_black = shows_black
+        if not shows_black:
+            self._close_if_let_go()
+
+    @final
+    def keep_showing_black(self) -> None:
+        """Send black again after show_black. The output of a light that is let go
+        opens for that; while a send holds device_lock it stays closed, until this
+        is called again. Loop only."""
+        assert_loop_thread(self._context.loop)
+        with try_lock(self.device_lock) as locked:
+            if locked and self._used_while_let_go and not self._supervisor.wanted:
+                self._want_output()
+        self.repeat_frame()
 
     def assemble_frame(self):
         """
@@ -635,9 +678,7 @@ class Device(BaseRegistry, Generic[OutputT]):
     def close_unless_pattern(self) -> None:
         """Close a light that is let go again, when no test pattern came after
         open_for_pattern."""
-        with self.device_lock:
-            if self._is_let_go and not self.shows_pattern:
-                self._close_let_go()
+        self._close_if_let_go()
 
     def end_pattern(self, *, to_black: bool = False) -> None:
         """Send what the virtuals drew last: they may not draw now. With to_black
@@ -647,7 +688,7 @@ class Device(BaseRegistry, Generic[OutputT]):
             self._pattern = None
             if to_black:
                 self._turn_pixels_black()
-            if self._is_let_go:
+            if self._is_let_go and not self._shows_black:
                 self._close_let_go()
             else:
                 self._send_assembled_frame()
@@ -655,7 +696,7 @@ class Device(BaseRegistry, Generic[OutputT]):
     def _send_assembled_frame(self) -> None:
         frame = self.assemble_frame()
         if frame is not None:
-            self.flush(frame)
+            self._flush_assembled(frame, is_pattern=self.shows_pattern)
 
     @final
     def activate(self) -> None:
@@ -720,19 +761,25 @@ class Device(BaseRegistry, Generic[OutputT]):
         one first. Loop only."""
         assert_loop_thread(self._context.loop)
         self._stop_taking_back()
-        # A sender holds device_lock for as long as its send takes, and the
-        # loop must not wait for that. What changes here changes on the loop
-        # alone, and the sender lets no frame follow the black one
-        # (FrameSender.finish). Without a sender, device_lock sees to that.
-        lock: AbstractContextManager[object] = (
-            nullcontext() if self.SENDS_CAN_WAIT else self.device_lock
-        )
-        with lock:
+        with self._locked_for_letting_go():
             if self._is_let_go:
                 return
             self._is_let_go = True
             self._used_while_let_go = self._supervisor.wanted
-            if not self.shows_pattern:
+            self._close_if_let_go()
+
+    def _locked_for_letting_go(self) -> AbstractContextManager[object]:
+        """A sender holds device_lock for as long as its send takes, and the loop
+        must not wait for that. What let_go changes, it changes on the loop alone,
+        and the sender lets no frame follow the black one (FrameSender.finish).
+        Without a sender, device_lock sees to that."""
+        return nullcontext() if self.SENDS_CAN_WAIT else self.device_lock
+
+    def _close_if_let_go(self) -> None:
+        """Close a light that is let go, unless it shows a test pattern or
+        black (show_black)."""
+        with self._locked_for_letting_go():
+            if self._is_let_go and not self.shows_pattern and not self._shows_black:
                 self._close_let_go()
 
     def _close_let_go(self) -> None:
@@ -1260,10 +1307,8 @@ class Device(BaseRegistry, Generic[OutputT]):
             frame = self.assemble_frame()
             if frame is None:
                 return None
-            # A light that is let go may be open, for a test pattern alone.
-            if not self._is_let_go or self.shows_pattern:
-                # A copy: some senders convert the frame in place.
-                self.flush(frame.copy())
+            # A copy: some senders convert the frame in place.
+            self._flush_assembled(frame.copy(), is_pattern=self.shows_pattern)
         except Exception:
             _LOGGER.log(
                 on_error,
@@ -1760,7 +1805,11 @@ class DeviceManager(RegistryLoader[Device]):
         self._lights_let_go = False
         # The devices that get black frames until end_dark.
         self._kept_dark: list[DeviceIdStr] = []
-        self._black_frames = Repeater(ledfx.loop, self._keep_black)
+        self._lights_off = False
+        # The devices that get black frames while the lights are off: those that
+        # LedFx lit then, or has come to light since.
+        self._turned_off: set[DeviceIdStr] = set()
+        self._black_frames = Repeater(ledfx.loop, self._send_black_frames)
         # The VirtualManager deactivates the devices on shutdown, after the
         # virtuals' black frame: a listener here would run first and drop it.
 
@@ -1818,6 +1867,42 @@ class DeviceManager(RegistryLoader[Device]):
         for device in self._known_devices():
             device.take_back()
 
+    @property
+    def lights_off(self) -> bool:
+        return self._lights_off
+
+    def set_lights_off(self, off: bool) -> None:
+        """Turn off the lights that LedFx lights, and those that it comes to light
+        meanwhile, or turn them on again. What runs on them goes on, with its
+        previews, and shows at once when they are on. Runtime only, so allowed in
+        safe mode. Loop only.
+
+        A light that LedFx doesn't use stays as it is: it may be somebody's
+        lamp. Only a test pattern shows while the lights are off."""
+        assert_loop_thread(self._ledfx.loop)
+        if off == self._lights_off:
+            return
+        self._lights_off = off
+        for device in self._known_devices():
+            device.show_black(off)
+        if off:
+            self._turned_off = {
+                DeviceIdStr(device.id)
+                for device in self.values()
+                if device.is_active() and device.id in self._kept_dark
+            }
+            self._send_black_frames()
+            self._black_frames.start()
+        else:
+            were_off, self._turned_off = self._turned_off, set()
+            self._stop_unneeded_black_frames()
+            # First, so that one that nothing uses any more doesn't light up.
+            self._ledfx.virtuals.check_and_deactivate_devices()
+            for device in self.values():
+                if device.id in were_off:
+                    device.repeat_frame()
+        self._ledfx.events.fire_event(ResourceChangedEvent(Resource.SYSTEM, None))
+
     def keep_dark(self) -> None:
         """Keep the lights that are in use now black until end_dark, whenever
         nothing draws for them. One that stays black by itself needs nothing for
@@ -1842,11 +1927,27 @@ class DeviceManager(RegistryLoader[Device]):
 
     def is_kept_dark(self, device: Device) -> bool:
         """Whether it stays on for black frames, although nothing uses it."""
-        return device.id in self._kept_dark
+        return device.id in self._kept_dark or device.id in self._turned_off
 
     def _forget_dark(self) -> None:
         self._kept_dark = []
-        self._black_frames.stop()
+        self._stop_unneeded_black_frames()
+
+    def _stop_unneeded_black_frames(self) -> None:
+        if not self._kept_dark and not self._lights_off:
+            self._black_frames.stop()
+
+    def _send_black_frames(self) -> None:
+        self._keep_black()
+        if self._lights_off:
+            self._keep_lights_off()
+
+    def _keep_lights_off(self) -> None:
+        for device in self.values():
+            if device.is_lit_by_a_virtual:
+                self._turned_off.add(DeviceIdStr(device.id))
+            if device.id in self._turned_off:
+                device.keep_showing_black()
 
     def _keep_black(self) -> None:
         for device_id in self._kept_dark:
@@ -1890,7 +1991,9 @@ class DeviceManager(RegistryLoader[Device]):
 
     def deactivate_devices(self):
         assert_loop_thread(self._ledfx.loop)
-        self._forget_dark()
+        self._kept_dark = []
+        self._turned_off.clear()
+        self._black_frames.stop()
         for device in self.values():
             device.deactivate()
 
@@ -2150,6 +2253,8 @@ class DeviceManager(RegistryLoader[Device]):
         self._being_added[device.id] = _DeviceBeingAdded(device, resolved_dest)
         if self._lights_let_go:
             device.let_go()
+        if self._lights_off:
+            device.show_black(True)
         try:
             # All the waiting: nothing is registered or stored before it ends.
             if hasattr(device, "async_initialize"):

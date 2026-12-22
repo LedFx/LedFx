@@ -116,6 +116,7 @@ class FakeDeviceManager:
 
     def __init__(self, *devices: FakeDevice) -> None:
         self._objects = {device.id: device for device in devices}
+        self.lights_off = False
 
     def get(self, device_id: str) -> FakeDevice | None:
         return self._objects.get(device_id)
@@ -134,6 +135,10 @@ class FakeDeviceManager:
 
     def end_patterns(self) -> None:
         """A FakeDevice shows no test pattern."""
+
+    def set_lights_off(self, off: bool) -> None:
+        """Nothing is sent to a FakeDevice: only the state changes."""
+        self.lights_off = off
 
     def is_kept_dark(self, device: FakeDevice) -> bool:
         return False
