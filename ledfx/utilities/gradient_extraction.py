@@ -839,6 +839,26 @@ def _small_copy(pil_image: Image.Image) -> Image.Image:
     return pil_image.resize(size, Image.Resampling.NEAREST)
 
 
+def _visible_pixels(picture: Image.Image) -> Image.Image:
+    """The picture itself, or a row of the pixels that can be seen in it when some
+    can't: a transparent pixel has a colour too, that of its palette index, say.
+
+    A pixel counts, and then in full, if it is at least half as opaque as the most
+    opaque ones: the 95th percentile, so that a few sparks in thin smoke don't decide.
+    Its frequency times its opacity would not do: with a background, each other colour
+    gets the same room in the gradient, however rare it is."""
+    if not picture.has_transparency_data:
+        return picture
+    pixels = np.asarray(picture.convert("RGBA"))
+    opacity = pixels[..., 3]
+    if not opacity.any():
+        return Image.new("RGB", (1, 1))  # black, as LEDs show it
+    visible = opacity >= np.percentile(opacity[opacity > 0], 95) / 2
+    if visible.all():
+        return picture
+    return Image.fromarray(pixels[visible][np.newaxis, :, :3])
+
+
 def _extract_gradient_metadata_from_image(
     pil_image: Image.Image, start_time: float
 ) -> PictureGradients:
@@ -860,7 +880,7 @@ def _extract_gradient_metadata_from_image(
     """
     try:
         pil_image.load()  # a broken picture fails here, and is not taken for black
-        sample = _small_copy(pil_image)
+        sample = _visible_pixels(_small_copy(pil_image))
 
         # First pass: full-image palette for robust background-cluster detection
         full_colors = extract_dominant_colors(
