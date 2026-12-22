@@ -169,7 +169,7 @@ def _seen(
 async def _who_is_at(ledfx: "LedFxCore", address: str) -> str | None:
     try:
         return mac_or_none((await WLED(address).get_config()).get("mac"))
-    except ValueError:  # no answer, or not a WLED's
+    except (ValueError, TypeError):  # no answer, or not a WLED's
         return None
 
 

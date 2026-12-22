@@ -780,6 +780,22 @@ async def test_it_follows_none_of_two_that_answer_as_one_light(
     await until(lambda: address_of(device) == "127.0.0.2")
 
 
+async def test_it_follows_none_of_two_lifx_that_answer_a_broadcast_as_one(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    device = lost("lifx")
+    twin = Light(LAMP.serial, "127.0.0.7", "Desk lamp")
+    network.lifx.by_broadcast = [LAMP, twin, LAMP]
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    assert address_of(device) == "127.0.0.99"
+    assert "answers at more than one address (127.0.0.4, 127.0.0.7)" in caplog.text
+
+
 async def test_it_follows_none_that_does_not_answer_when_asked_again(
     core: MagicMock, network: Network, lost: Callable[..., Device]
 ) -> None:
@@ -903,6 +919,27 @@ async def test_an_address_that_somebody_changes_meanwhile_stays(
     core.devices.update_device_config(looking, {"ip_address": "127.0.0.50"})
     await followed(core)
     assert address_of(looking) == "127.0.0.50"
+
+
+async def test_an_address_that_somebody_gives_a_lifx_meanwhile_stays(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its serial number stays in its config, so it is still that light's device."""
+    device = lost("lifx")
+
+    async def change_it_meanwhile(ledfx: MagicMock, address: str) -> None:
+        core.devices.update_device_config(device, {"ip_address": "127.0.0.50"})
+
+    asking = replace(lifx_discovery.LIFX_FINDER, who_is_at=change_it_meanwhile)
+    monkeypatch.setattr(core.found, "_finders", lambda: {"lifx": asking})
+    network.mdns.appear(announced(LAMP))
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    assert address_of(device) == "127.0.0.50"
 
 
 async def test_a_stop_ends_the_second_look(core: MagicMock, looking: Device) -> None:

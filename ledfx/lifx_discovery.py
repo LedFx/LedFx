@@ -81,24 +81,32 @@ class Scan(Generic[FoundT]):
 class LifxSearch(Generic[FoundT]):
     """Calls on_seen once with each LIFX device that answers. With ipv4_only, a
     device that a method finds by an IPv6 address waits for the other method to
-    find it by an IPv4 one. Without logs_unavailable, only the scan says that the
-    network can't be searched, not the log. Use it for one search."""
+    find it by an IPv4 one. With tells_twins, on_seen hears of a serial number again
+    when it answers from another address too. Without logs_unavailable, only the scan
+    says that the network can't be searched, not the log. Use it for one search."""
 
     def __init__(
         self,
         mdns: Mdns,
         on_seen: Callable[[SeenLifx], Awaitable[FoundT]],
         ipv4_only: bool = False,
+        tells_twins: bool = False,
         logs_unavailable: bool = True,
     ) -> None:
         self._mdns = mdns
+        self._tells_twins = tells_twins
         self._on_seen = on_seen
         self._ipv4_only = ipv4_only
         self._logs_unavailable = logs_unavailable
-        self._seen_serials: set[str] = set()
+        # By _key().
+        self._seen: set[tuple[str, str | None]] = set()
         # They answered the broadcast, and then not the question who they are.
         # mDNS still asks them.
-        self._silent_serials: set[str] = set()
+        self._silent: set[tuple[str, str | None]] = set()
+
+    def _key(self, serial: str, ip: str) -> tuple[str, str | None]:
+        """What on_seen hears of once."""
+        return serial, ip if self._tells_twins else None
 
     async def run(
         self, methods: tuple[Method, ...], timeout: float, broadcast_address: str
@@ -163,10 +171,11 @@ class LifxSearch(Generic[FoundT]):
                 return False
             # The target is 8 bytes, and a serial its first 6.
             serial = header.target[:6].hex()
-            if serial not in self._silent_serials and not await self._ask_who(
+            key = self._key(serial, ip)
+            if key not in self._silent and not await self._ask_who(
                 serial, ip, LIFX_UDP_PORT, "udp", found
             ):
-                self._silent_serials.add(serial)
+                self._silent.add(key)
             return True
 
         await ask_the_network(question, timeout, ask_who)
@@ -187,7 +196,7 @@ class LifxSearch(Generic[FoundT]):
     ) -> bool:
         """Get the device that answered from ip, and report it, unless that was
         done. False when it doesn't say who it is."""
-        if serial in self._seen_serials:
+        if self._key(serial, ip) in self._seen:
             return True
         _LOGGER.debug("LIFX %s response from %s (serial=%s)", method, ip, serial)
         try:
@@ -207,12 +216,13 @@ class LifxSearch(Generic[FoundT]):
         """Tell on_seen of the device, unless another method already did, and
         close it: also when the scan is cancelled meanwhile."""
         try:
-            if device.serial in self._seen_serials:
+            key = self._key(device.serial, device.ip)
+            if key in self._seen:
                 return
             if self._ipv4_only and not _is_ipv4(device.ip):
                 _LOGGER.info("LIFX %s has no IPv4 address", device.serial)
                 return
-            self._seen_serials.add(device.serial)
+            self._seen.add(key)
             try:
                 label = await device.get_label()
             except (LifxError, OSError):
@@ -330,7 +340,9 @@ async def _search_by_broadcast(ledfx: "LedFxCore") -> None:
         _note(ledfx, lifx)
 
     # The found list logs it once, and this search repeats.
-    search = LifxSearch(ledfx.mdns, note, ipv4_only=True, logs_unavailable=False)
+    search = LifxSearch(
+        ledfx.mdns, note, ipv4_only=True, tells_twins=True, logs_unavailable=False
+    )
     [scan] = await search.run(
         ("udp",), BROADCAST_SEARCH_S, ledfx.config.lifx_broadcast_address
     )

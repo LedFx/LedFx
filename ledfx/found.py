@@ -548,10 +548,15 @@ class FoundList:
         while (found := self._next_to_look_for()) is not None:
             key, entry, device = found
             self._looked_for.add(key)
+            before = _stored_address(device)
             address = await self._new_address(key, entry, device)
             seen = replace(entry.seen, address=address, addresses=())
             # Somebody may have changed or deleted the device meanwhile.
-            if address and moved_device(self._ledfx, entry.type, seen) is device:
+            if (
+                address
+                and _stored_address(device) == before
+                and moved_device(self._ledfx, entry.type, seen) is device
+            ):
                 self._moved.add(key)
                 if self._may_follow(entry.type, device):
                     self._move(device, address)
