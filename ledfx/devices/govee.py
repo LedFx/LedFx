@@ -98,6 +98,27 @@ class StatusReply(TypedDict):
 STATUS_REPLY = TypeAdapter(StatusReply)
 
 
+class SearchBody(TypedDict):
+    cmd: Literal["scan"]
+
+
+class SearchReply(TypedDict):
+    """A device's reply to a program that searches for Govee devices."""
+
+    msg: SearchBody
+
+
+SEARCH_REPLY = TypeAdapter(SearchReply)
+
+
+def _answers_a_search(reply: bytes) -> bool:
+    try:
+        SEARCH_REPLY.validate_json(reply)
+    except ValueError:
+        return False
+    return True
+
+
 class GoveeSocket(Protocol):
     """A UDP socket a Govee output sends through, and lets go of on close."""
 
@@ -192,7 +213,8 @@ class GoveeOutput:
     def status_reply(self) -> str | None:
         """Ask the device for its status: its reply, or None if it did not
         answer in time. A reply from another address (another device, or
-        a late answer to an earlier enquiry) is skipped. Raises OSError if
+        a late answer to an earlier enquiry) is skipped, and so is its late
+        answer to a search, which comes to the same port. Raises OSError if
         the enquiry cannot be sent. Blocking: run it in the executor, with
         udp.turn held."""
         # example: {"msg":{"cmd":"devStatus","data":{"onOff":1,"brightness":100,
@@ -205,9 +227,12 @@ class GoveeOutput:
             except TimeoutError:
                 _LOGGER.debug("No response received within the timeout period.")
                 return None
-            if sender == self.destination:
+            if sender != self.destination:
+                _LOGGER.info(
+                    "Discarding packet from unknown %s on port %s", sender, port
+                )
+            elif not _answers_a_search(reply):
                 return reply.decode("utf-8")
-            _LOGGER.info("Discarding packet from unknown %s on port %s", sender, port)
 
     def ask_whether_it_is_on(self) -> SessionAnswer:
         """Whether the device answers, and is on. It does not tell whether
