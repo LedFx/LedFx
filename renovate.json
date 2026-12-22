@@ -3,6 +3,8 @@
   "extends": [
     "github>LedFx/renovate-config"
   ],
+  "description": "Rebase a branch only on a conflict. The default rebases every automerging branch whenever main moves, and each rebase restarts its CI. main does not require branches to be up to date, so GitHub still merges them once CI is green.",
+  "rebaseWhen": "conflicted",
   "customManagers": [
     {
       "customType": "regex",
