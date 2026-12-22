@@ -1076,26 +1076,6 @@ def _find_file(kind: str, root: str, relative_path: str) -> str:
     return absolute_path
 
 
-def get_asset_path(
-    config_dir: str, relative_path: str
-) -> tuple[bool, str | None, str | None]:
-    """find_user_asset(), answered as v1 does: (exists, absolute path, error)."""
-    try:
-        return True, find_user_asset(config_dir, relative_path), None
-    except LedFxError as e:
-        return False, None, v1_text(e)
-
-
-def get_asset_or_builtin_path(
-    config_dir: str, relative_path: str
-) -> tuple[bool, str | None, str | None]:
-    """find_asset(), answered as v1 does: (exists, absolute path, error)."""
-    try:
-        return True, find_asset(config_dir, relative_path), None
-    except LedFxError as e:
-        return False, None, v1_text(e)
-
-
 class Assets:
     """The user's images: LedFx's asset folder. A change goes through here, so
     that open pages hear of it."""

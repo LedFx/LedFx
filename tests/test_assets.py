@@ -15,11 +15,13 @@ from PIL import ExifTags, Image, ImageColor, ImageOps
 from PIL.JpegImagePlugin import JpegImageFile, get_sampling
 
 from ledfx.assets import (
+    BUILTIN_ASSETS_DIRECTORY,
     DEFAULT_MAX_ASSET_SIZE_BYTES,
     asset_files_lock,
     delete_asset,
     ensure_assets_directory,
-    get_asset_path,
+    find_asset,
+    find_user_asset,
     get_assets_directory,
     list_assets,
     resolve_safe_asset_path,
@@ -30,7 +32,7 @@ from ledfx.assets import (
     validate_asset_extension,
     validate_asset_size,
 )
-from ledfx.errors import Invalid
+from ledfx.errors import Invalid, NotFound
 
 
 @pytest.fixture
@@ -941,8 +943,8 @@ class TestDeleteAsset:
         assert error is None
 
         # Verify it's gone
-        exists, _, _ = get_asset_path(temp_config_dir, "icon.png")
-        assert exists is False
+        with pytest.raises(NotFound):
+            find_user_asset(temp_config_dir, "icon.png")
 
     def test_delete_nested_asset(self, temp_config_dir, sample_png_data):
         """Test deleting asset in nested directory."""
@@ -1119,33 +1121,22 @@ class TestListAssets:
         assert all("\\" not in asset["path"] for asset in assets)
 
 
-class TestGetAssetPath:
-    """Test getting asset paths."""
+class TestFindUserAsset:
+    """Where a picture of the user's is."""
 
-    def test_get_existing_asset(self, temp_config_dir, sample_png_data):
-        """Test getting path to existing asset."""
-        save_asset(temp_config_dir, "icon.png", sample_png_data)
+    def test_an_asset_that_is_there(
+        self, temp_config_dir: str, sample_png_data: bytes
+    ) -> None:
+        _, saved_path, _ = save_asset(temp_config_dir, "icon.png", sample_png_data)
+        assert find_user_asset(temp_config_dir, "icon.png") == saved_path
 
-        exists, abs_path, error = get_asset_path(temp_config_dir, "icon.png")
-        assert exists is True
-        assert error is None
-        assert abs_path is not None
-        assert os.path.exists(abs_path)
+    def test_an_asset_that_is_not_there(self, temp_config_dir: str) -> None:
+        with pytest.raises(NotFound, match=r"nonexistent\.png"):
+            find_user_asset(temp_config_dir, "nonexistent.png")
 
-    def test_get_nonexistent_asset(self, temp_config_dir):
-        """Test getting path to non-existent asset."""
-        exists, abs_path, error = get_asset_path(temp_config_dir, "nonexistent.png")
-        assert exists is False
-        assert abs_path is None
-        assert error is not None
-        assert "not found" in error.lower()
-
-    def test_get_path_traversal_rejected(self, temp_config_dir):
-        """Test that path traversal is rejected."""
-        exists, abs_path, error = get_asset_path(temp_config_dir, "../../../etc/passwd")
-        assert exists is False
-        assert abs_path is None
-        assert error is not None
+    def test_a_path_out_of_the_folder_is_refused(self, temp_config_dir: str) -> None:
+        with pytest.raises(Invalid):
+            find_user_asset(temp_config_dir, "../../../etc/passwd")
 
 
 class TestSecurityPatterns:
@@ -1304,130 +1295,26 @@ class TestAnimationMetadata:
         assert asset["is_animated"] is False
 
 
-class TestGetAssetOrBuiltinPath:
-    """Test get_asset_or_builtin_path() with explicit prefix-based selection."""
+class TestFindAsset:
+    """A picture by its src: the user's own, or a built-in one."""
 
-    def test_user_asset_without_prefix(self, temp_config_dir, sample_png_data):
-        """Test that user assets are accessed without prefix."""
-        from ledfx.assets import get_asset_or_builtin_path
+    def test_a_users_asset(self, temp_config_dir: str, sample_png_data: bytes) -> None:
+        _, saved_path, _ = save_asset(temp_config_dir, "test.png", sample_png_data)
+        assert find_asset(temp_config_dir, "test.png") == saved_path
 
-        # Create user asset
-        ensure_assets_directory(temp_config_dir)
-        success, user_path, error = save_asset(
-            temp_config_dir, "test.png", sample_png_data
-        )
-        assert success is True
+    @pytest.mark.parametrize("name", ["skull.gif", "pixelart/chicken.gif"])
+    def test_a_built_in_asset(self, temp_config_dir: str, name: str) -> None:
+        path = find_asset(temp_config_dir, f"builtin://{name}")
+        assert os.path.samefile(path, os.path.join(BUILTIN_ASSETS_DIRECTORY, name))
 
-        # get_asset_or_builtin_path without prefix should find user asset
-        exists, resolved_path, error = get_asset_or_builtin_path(
-            temp_config_dir, "test.png"
-        )
-        assert exists is True
-        assert error is None
-        assert resolved_path == user_path
+    @pytest.mark.parametrize("src", ["doesnotexist.png", "builtin://doesnotexist.gif"])
+    def test_an_asset_that_is_not_there(self, temp_config_dir: str, src: str) -> None:
+        with pytest.raises(NotFound, match="doesnotexist"):
+            find_asset(temp_config_dir, src)
 
-    def test_builtin_asset_with_prefix(self, temp_config_dir):
-        """Test that built-in assets are accessed with builtin:// prefix."""
-        from ledfx.assets import get_asset_or_builtin_path
-        from ledfx.consts import LEDFX_ASSETS_PATH
-
-        # Ensure LEDFX_ASSETS_PATH/gifs directory exists
-        builtin_gifs_dir = os.path.join(LEDFX_ASSETS_PATH, "gifs")
-        if not os.path.exists(builtin_gifs_dir):
-            pytest.skip("Built-in assets directory not available")
-
-        # Find any built-in GIF
-        builtin_files = [
-            f
-            for f in os.listdir(builtin_gifs_dir)
-            if f.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp"))
-        ]
-
-        if len(builtin_files) == 0:
-            pytest.skip("No built-in assets available for testing")
-
-        test_file = builtin_files[0]
-
-        # get_asset_or_builtin_path with builtin:// prefix should find built-in asset
-        exists, resolved_path, error = get_asset_or_builtin_path(
-            temp_config_dir, f"builtin://{test_file}"
-        )
-        assert exists is True
-        assert error is None
-        assert resolved_path is not None
-        assert os.path.exists(resolved_path)
-
-    def test_nonexistent_user_asset(self, temp_config_dir):
-        """Test that non-existent user assets return exists=False."""
-        from ledfx.assets import get_asset_or_builtin_path
-
-        exists, resolved_path, error = get_asset_or_builtin_path(
-            temp_config_dir, "doesnotexist.png"
-        )
-        assert exists is False
-        assert resolved_path is None
-        assert "not found" in error.lower()
-
-    def test_nonexistent_builtin_asset(self, temp_config_dir):
-        """Test that non-existent built-in assets return exists=False."""
-        from ledfx.assets import get_asset_or_builtin_path
-
-        exists, resolved_path, error = get_asset_or_builtin_path(
-            temp_config_dir, "builtin://doesnotexist.gif"
-        )
-        assert exists is False
-        assert resolved_path is None
-        assert "not found" in error.lower()
-
-    def test_builtin_path_traversal_rejected(self, temp_config_dir):
-        """Test that path traversal is rejected for built-in assets."""
-        from ledfx.assets import get_asset_or_builtin_path
-
-        exists, resolved_path, error = get_asset_or_builtin_path(
-            temp_config_dir, "builtin://../../../etc/passwd"
-        )
-        assert exists is False
-        assert resolved_path is None
-        assert error is not None
-
-    def test_builtin_nested_path(self, temp_config_dir):
-        """Test that nested paths work for built-in assets with builtin:// prefix."""
-        from ledfx.assets import get_asset_or_builtin_path
-        from ledfx.consts import LEDFX_ASSETS_PATH
-
-        # Check if there are subdirectories in built-in gifs
-        builtin_gifs_dir = os.path.join(LEDFX_ASSETS_PATH, "gifs")
-        if not os.path.exists(builtin_gifs_dir):
-            pytest.skip("Built-in assets directory not available")
-
-        # Find any subdirectory with images
-        for root, _dirs, files in os.walk(builtin_gifs_dir):
-            for file in files:
-                if file.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")):
-                    # Get relative path from gifs directory
-                    full_path = os.path.join(root, file)
-                    rel_path = os.path.relpath(full_path, builtin_gifs_dir)
-
-                    # Test nested path resolution with builtin:// prefix
-                    exists, resolved_path, error = get_asset_or_builtin_path(
-                        temp_config_dir, f"builtin://{rel_path}"
-                    )
-                    assert exists is True
-                    assert error is None
-                    # Normalize paths for comparison (case-insensitive on Windows)
-                    assert os.path.normcase(resolved_path) == os.path.normcase(
-                        full_path
-                    )
-                    return
-
-        pytest.skip("No nested built-in assets available for testing")
-
-    def test_empty_path_rejected(self, temp_config_dir):
-        """Test that empty path is rejected."""
-        from ledfx.assets import get_asset_or_builtin_path
-
-        exists, resolved_path, error = get_asset_or_builtin_path(temp_config_dir, "")
-        assert exists is False
-        assert resolved_path is None
-        # Empty path gets treated as directory, not a file
-        assert error is not None
+    @pytest.mark.parametrize("src", ["", "builtin://../../../etc/passwd"])
+    def test_what_is_no_file_of_the_folder_is_refused(
+        self, temp_config_dir: str, src: str
+    ) -> None:
+        with pytest.raises(Invalid):
+            find_asset(temp_config_dir, src)
