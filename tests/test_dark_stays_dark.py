@@ -14,12 +14,20 @@ from numpy.typing import NDArray
 from ledfx import keep_sending
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import SilenceSceneConfig
+from ledfx.derived_changes import DerivedChanges
 from ledfx.devices import Device
 from ledfx.devices.dummy import DummyDevice
 from ledfx.effects import Effect
-from ledfx.events import LedFxShutdownEvent
+from ledfx.events import (
+    Event,
+    LedFxShutdownEvent,
+    Resource,
+    ResourceChangedEvent,
+)
 from ledfx.silence_scene import SilenceSceneController
 from ledfx.utils import RegistryLoader
+from ledfx.venues import VenueManager
+from ledfx.virtuals import PadNotShown
 from tests.test_frame_sender import SerialStrip
 from tests.test_silence_lets_go import (
     OTHER,
@@ -30,7 +38,7 @@ from tests.test_silence_lets_go import (
     the_music_stops,
 )
 from tests.test_utilities.device_context import context_of_core, device_context
-from tests.test_utilities.virtuals_core import add_virtual, cfg
+from tests.test_utilities.virtuals_core import add_venue, add_virtual, cfg
 
 __all__ = ["ledfx"]  # the fixture
 
@@ -143,6 +151,74 @@ async def test_a_light_that_stays_black_by_itself_is_turned_off(
     assert not lamp.device.is_active()
     assert not lamp.frames[-1].any()
     assert await lamp.is_quiet()
+    controller.stop_monitoring()
+
+
+@pytest.mark.parametrize("pressed_before", [True, False])
+async def test_a_pad_lights_nothing_in_the_dark(
+    ledfx: MagicMock, lamps: Callable[..., Lamp], pressed_before: bool
+) -> None:
+    """Neither the light with an effect nor the one without (OTHER)."""
+    lamp, other = lamps(), lamps("other")
+    add_virtual(ledfx, "other", "Other", [["other", 0, 3, False]])
+    ledfx.venues = VenueManager(ledfx)
+    add_venue(ledfx, "stage", "Stage", 1, 1)
+    ledfx.venues.update("stage", virtual_ids=[STRIP, OTHER])
+    if pressed_before:
+        ledfx.venues.activate_override("stage", 0)
+        assert ledfx.virtuals.get_or_raise(OTHER).runs
+    controller = await the_lights_go_dark(ledfx)
+    if not pressed_before:
+        ledfx.venues.activate_override("stage", 0)
+    else:
+        assert await other.is_black()  # again and again, as it was lit
+    assert await lamp.is_black()
+    assert not ledfx.virtuals.get_or_raise(OTHER).runs
+    assert ledfx.venues.pad_not_shown_on("stage") == {
+        STRIP: PadNotShown.SILENCE,
+        OTHER: PadNotShown.SILENCE,
+    }
+
+    await sound(controller)
+    assert ledfx.virtuals.get_or_raise(OTHER).shows_pad_only
+    assert ledfx.venues.pad_not_shown_on("stage") == {}
+    controller.stop_monitoring()
+
+
+@pytest.mark.parametrize("cleared_in_the_dark", [False, True])
+async def test_the_pages_hear_that_a_pad_shows_again_after_the_dark(
+    ledfx: MagicMock, lamps: Callable[..., Lamp], cleared_in_the_dark: bool
+) -> None:
+    """Also when no light has an effect that comes back."""
+    lamps()
+    if not cleared_in_the_dark:
+        ledfx.virtuals.clear_effect(STRIP)
+        ledfx.virtuals.set_active(STRIP, False)
+    ledfx.venues = VenueManager(ledfx)
+    add_venue(ledfx, "stage", "Stage", 1, 1)
+    ledfx.venues.update("stage", virtual_ids=[STRIP])
+    ledfx.venues.activate_override("stage", 0)
+    controller = await the_lights_go_dark(ledfx)
+    if cleared_in_the_dark:
+        ledfx.virtuals.clear_effect(STRIP)
+    assert ledfx.venues.pad_not_shown_on("stage") == {STRIP: PadNotShown.SILENCE}
+
+    told: list[str | None] = []
+
+    def note(event: ResourceChangedEvent) -> None:
+        if event.resource is Resource.VENUE:
+            told.append(event.id)
+
+    ledfx.derived_changes = DerivedChanges(ledfx)
+    stop_watching = ledfx.derived_changes.watch([Resource.VENUE])
+    ledfx.events.add_listener(note, Event.RESOURCE_CHANGED)
+    await sound(controller)
+    async with asyncio.timeout(5):
+        while not told:
+            await asyncio.sleep(0.001)
+    assert told == ["stage"]
+    assert ledfx.venues.pad_not_shown_on("stage") == {}
+    stop_watching()
     controller.stop_monitoring()
 
 

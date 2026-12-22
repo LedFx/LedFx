@@ -207,8 +207,8 @@ class _Mapping:
     failing: bool = False
     # trigger
     triggered: bool = False
-    # The paused virtuals that don't show the pad it pressed
-    left_out: set[str] = field(default_factory=set)
+    # Which press of a pad it made last (VenueManager.press_that_is_on)
+    press: int | None = None
     # color: the colour that each virtual got from it, by virtual id
     colored: dict[str, str] = field(default_factory=dict)
     # fixture
@@ -646,8 +646,6 @@ class DMXInput(Integration):
 
         self._streams: dict[int, _Stream] = {}  # by universe
         self._warned_of_second_sender_at = -math.inf
-        # The mapping that pressed the pad that is on, by venue id
-        self._pad_owner: dict[str, _Mapping] = {}
 
     # ------------------------------------------------------------------
     # Mapping management
@@ -1021,40 +1019,41 @@ class DMXInput(Integration):
             if value <= settings.off_threshold:
                 self._release_pad(mapping, settings)
             else:
-                self._follow_pauses(mapping, settings.venue_id, settings.pad_index)
+                self._follow_pauses(mapping, settings.venue_id)
         elif value >= settings.on_threshold:
             mapping.triggered = True
-            members = self._members(settings.venue_id)
-            mapping.left_out = {v.id for v in members if v.is_dmx_paused()}
             try:
-                self._ledfx.venues.activate_override(
-                    settings.venue_id, settings.pad_index, without=mapping.left_out
+                mapping.press = self._ledfx.venues.activate_override(
+                    settings.venue_id, settings.pad_index, by_dmx=True
                 )
             except LedFxError as e:  # no such venue or pad
                 _LOGGER.warning("DMX Input: '%s' pressed no pad: %s", mapping.name, e)
-                return
-            self._pad_owner[settings.venue_id] = mapping
 
-    def _follow_pauses(self, mapping: _Mapping, venue_id: str, pad_index: int) -> None:
+    def _holds_the_pad(self, mapping: _Mapping, venue_id: str) -> bool:
+        """Whether the pad that is on is the one that mapping pressed, and nobody
+        has pressed one since, be it the same."""
+        return (
+            mapping.press is not None
+            and self._ledfx.venues.press_that_is_on(venue_id) == mapping.press
+        )
+
+    def _follow_pauses(self, mapping: _Mapping, venue_id: str) -> None:
         """While the button is down: a virtual that is paused loses the pad's
         colour, and has it again when it is not paused any more."""
         venues = self._ledfx.venues
-        if (
-            self._pad_owner.get(venue_id) is not mapping
-            or venues.active_pad(venue_id) != pad_index
-        ):
-            return  # someone pressed another pad by hand
+        if not self._holds_the_pad(mapping, venue_id):
+            return
         for virtual in self._members(venue_id):
             shown = venues.shown_on(virtual.id)
+            if shown is None or virtual.gets_color_from_dmx:
+                continue
             if virtual.is_dmx_paused():
-                mapping.left_out.add(virtual.id)
-                # Also when a change to the venue has shown the pad again.
-                if shown is not None and virtual.color_override == shown:
+                if virtual.color_override == shown:
                     virtual.clear_color_override()
-            elif virtual.id in mapping.left_out:
-                mapping.left_out.discard(virtual.id)
-                if shown is not None:
-                    virtual.set_color_override(shown)
+                    self._ledfx.virtuals.follow_pads()
+            elif virtual.color_override != shown:
+                virtual.set_color_override(shown)
+                self._ledfx.virtuals.follow_pads()
 
     def _apply_color(
         self, mapping: _Mapping, settings: ColorSettings, dmx: bytes
@@ -1188,24 +1187,22 @@ class DMXInput(Integration):
     def _release_pad(self, mapping: _Mapping, settings: TriggerSettings) -> None:
         mapping.triggered = False
         venue_id = settings.venue_id
-        if venue_id is None or self._pad_owner.get(venue_id) is not mapping:
-            return
-        del self._pad_owner[venue_id]
-        # Else someone pressed another pad by hand, or cleared this one.
-        if self._ledfx.venues.active_pad(venue_id) == settings.pad_index:
+        # Else someone pressed a pad by hand, or cleared this one.
+        if venue_id is not None and self._holds_the_pad(mapping, venue_id):
             self._ledfx.venues.clear_override(venue_id)
+        mapping.press = None
 
     def _release_color(self, mapping: _Mapping, virtual_id: str) -> None:
         color = mapping.colored.pop(virtual_id)
         virtual = self._ledfx.virtuals.get(virtual_id)
         if virtual is None or virtual.color_override != color:
             return
-        pad_shown = self._ledfx.venues.shown_on(virtual_id)
-        paused = any(virtual_id in m.left_out for m in self._pad_owner.values())
-        if pad_shown is None or paused:
+        pad_shown = self._ledfx.venues.pad_for(virtual.id)
+        if pad_shown is None:
             virtual.clear_color_override()
         else:
             virtual.set_color_override(pad_shown)
+        self._ledfx.virtuals.follow_pads()
 
     def _release_wash(self, mapping: _Mapping, virtual_id: str) -> None:
         mapping.washed.discard(virtual_id)

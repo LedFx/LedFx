@@ -12,6 +12,7 @@ from collections.abc import (
 )
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
+from enum import StrEnum
 from functools import cached_property
 from typing import TYPE_CHECKING, Literal
 
@@ -280,6 +281,20 @@ def stored_pixel_counts(devices: Sequence[DeviceEntry]) -> dict[DeviceIdStr, int
     return counts
 
 
+class PadNotShown(StrEnum):
+    """Why a light in a venue doesn't show the pad that is on."""
+
+    SWITCHED_OFF = "switched_off"  # it has an effect, which doesn't run
+    # Another light runs on them, or on a device that can't show both
+    # (VirtualManager._cannot_run_beside).
+    PIXELS_IN_USE = "pixels_in_use"
+    NO_PIXELS = "no_pixels"
+    SILENCE = "silence"  # the lights are dark until the sound is back
+    DRAFT = "draft"  # it shows a draft, which nothing tints
+    DMX_COLOR = "dmx_color"  # a DMX mapping sets its colour, or makes it a wash
+    DMX_PAUSED = "dmx_paused"  # DMX pressed the pad, and is held off this light
+
+
 def is_gap(device_id: str) -> bool:
     """Whether a segment with this device id is a gap: pixels of the effect
     that go to no device."""
@@ -424,6 +439,9 @@ class Virtual:
     _transition_effect = None
     # What it shows in place of its effect (show_draft).
     _draft: "BuiltEffect | None" = None
+    # Whether it runs without an effect, for the colour of its venue's pad only
+    # (show_pad).
+    _shows_pad_only = False
 
     _last_render_error = float("-inf")
     # Its frames on the drawing thread, made at the first activate.
@@ -1154,7 +1172,11 @@ class Virtual:
         """
         assert_loop_thread(self._ledfx.loop)
         with self.lock:
-            changed = self.color_override != color_or_gradient
+            # Also when it had this colour from DMX, and has it from a pad now.
+            changed = (
+                self._followed_color is not None
+                or self._color_override != color_or_gradient
+            )
             self._followed_color = None
             self._color_override = color_or_gradient
             self._apply_color_override_to_effect()
@@ -1185,11 +1207,12 @@ class Virtual:
         """Loop only: set_color_override for a colour that changes many times
         a second, such as live DMX. The next frame takes it up, so this never
         waits for a frame that is being rendered. It tells that the virtual
-        changed when it had no override, but not of every shade."""
+        changed when it takes over from nothing or from a pad, but not of every
+        shade."""
         assert_loop_thread(self._ledfx.loop)
-        was_off = self.color_override is None
+        takes_over = self._followed_color is None
         self._followed_color = color
-        if was_off:
+        if takes_over:
             self._ledfx.events.fire_event(
                 ResourceChangedEvent(Resource.VIRTUAL, self.id)
             )
@@ -1216,12 +1239,22 @@ class Virtual:
         """
         assert_loop_thread(self._ledfx.loop)
         full = np.clip(np.asarray(rgb, dtype=float), 0, 255)
+        takes_over = self._dmx_wash is None
         self._dmx_wash = full * float(np.clip(dimmer, 0.0, 1.0))
+        if takes_over:
+            self._ledfx.derived_changes.look_soon()  # it no longer shows its pad
 
     def clear_dmx_wash(self) -> None:
         """Release the DMX wash takeover; the running effect is visible again."""
         assert_loop_thread(self._ledfx.loop)
-        self._dmx_wash = None
+        if self._dmx_wash is not None:
+            self._dmx_wash = None
+            self._ledfx.derived_changes.look_soon()
+
+    @property
+    def gets_color_from_dmx(self) -> bool:
+        """Whether a DMX mapping sets its colour now, or makes it a wash light."""
+        return self._dmx_wash is not None or self._followed_color is not None
 
     def set_dmx_paused(self, paused: bool) -> None:
         """Mute (or unmute) DMX Input for this virtual. The DMX Input
@@ -1338,10 +1371,46 @@ class Virtual:
     @property
     def runs(self) -> bool:
         """Whether its frames are drawn and it has its pixels: it is active, or
-        shows a draft. Only what shares out pixels and devices asks this. active
-        is the user's choice, which is shown and stored, and a draft leaves that
-        alone."""
-        return self._active or self._draft is not None
+        shows a draft, or a pad without an effect. Only what shares out pixels and
+        devices asks this. active is the user's choice, which is shown and stored,
+        and a draft or a pad leaves that alone."""
+        return self._active or self._draft is not None or self._shows_pad_only
+
+    @property
+    def shows_pad_only(self) -> bool:
+        """Whether it runs without an effect, for the colour of its venue's pad."""
+        return self._shows_pad_only
+
+    def show_pad(self) -> None:
+        """Show the colour override as it is, on a light that doesn't run.
+
+        A primitive: only the VirtualManager calls it, when nothing else has the
+        pixels."""
+        assert_loop_thread(self._ledfx.loop)
+        self._refuse_once_retired()
+        with self.lock:
+            # A gradient effect that is gone took the colour itself: no frame was
+            # made of it.
+            self._apply_color_override_to_effect()
+            self._shows_pad_only = True
+        self._take_pixels()
+        self._start_frames()
+
+    def take_pad_off(self) -> None:
+        """Go dark, if it runs for a pad only. A primitive: only the VirtualManager
+        calls it."""
+        assert_loop_thread(self._ledfx.loop)
+        if not self._shows_pad_only:
+            return
+        try:
+            with self.lock:
+                try:
+                    # Now, as a device sends nothing for a virtual that has stopped.
+                    self._send_black()
+                finally:
+                    self._shows_pad_only = False
+        finally:
+            self._stop_frames()
 
     def show_draft(self, draft: "BuiltEffect") -> None:
         """Show draft in place of the effect and of the draft it shows. The effect
@@ -1359,6 +1428,7 @@ class Virtual:
             self.clear_transition_effect()
             draft.activate(self)
             before, self._draft = self._draft, draft
+            self._shows_pad_only = False
             if before is not None:
                 before._deactivate()
         if not ran:
@@ -1410,8 +1480,11 @@ class Virtual:
                         self.assembled_frame = np.tile(
                             wash, (len(self.assembled_frame), 1)
                         )
-                    # Nothing tints a draft: people see the colours they build.
-                    elif self._draft is not None and not self._draft.is_dark:
+                    # Nothing tints a draft: people see the colours they build. Nor
+                    # a frame that is the pad's colour itself.
+                    elif self._shows_pad_only or (
+                        self._draft is not None and not self._draft.is_dark
+                    ):
                         pass
                     # Apply color override as a gel/tint keeping the effect's animation.
                     elif self._color_override_lut is not None:
@@ -1448,6 +1521,8 @@ class Virtual:
     def _has_something_to_draw(self) -> bool:
         """Whether a frame can be drawn now. The caller holds self.lock."""
         if self._draft is not None and self._draft.is_active:
+            return True
+        if self._shows_pad_only:
             return True
         effect = self._active_effect
         return bool(effect and effect.is_active and hasattr(effect, "pixels"))
@@ -1496,6 +1571,9 @@ class Virtual:
             draft._render()
             if not draft.is_dark or self._active_effect is None:
                 return draft.get_pixels()
+        if self._shows_pad_only:
+            pad = self._color_override_frame
+            return None if pad is None else pad.copy()  # the caller writes to it
         effect = self._active_effect
         if effect is None:
             return None
@@ -1626,6 +1704,7 @@ class Virtual:
         if not self._active:
             ran = self.runs
             self._active = True
+            self._shows_pad_only = False
             if not ran:
                 self._take_pixels()
             self._os_active = False
@@ -2329,6 +2408,7 @@ class VirtualManager:
         self._retired = False
         # Set while pixels change hands (turning_devices_off_afterwards).
         self._keeps_devices_on = False
+        self._holds_pads_back = False
         # The virtuals switched off for others, for each noting_switched_off.
         self._noting: list[list[Virtual]] = []
         # Whom to tell when the draft on a light has to leave it.
@@ -2417,6 +2497,7 @@ class VirtualManager:
                 virtual.flush(np.zeros((virtual.effective_pixel_count, 3)))
             else:
                 self._take_draft_from(virtual, LightLost.GONE)
+                virtual.take_pad_off()
                 virtual.clear_frame()
         except Exception:
             _LOGGER.warning(
@@ -2426,6 +2507,7 @@ class VirtualManager:
             )
         if frame_hangs:
             virtual._draft = None  # not deactivated: its frame holds its lock
+            virtual._shows_pad_only = False
         if virtual.active:
             # clear_frame did it, unless it failed.
             virtual.deactivate(frame_hangs=frame_hangs)
@@ -3256,6 +3338,9 @@ class VirtualManager:
         if device is None:
             return
         segments_changed = False
+        for virtual in self.values():
+            if self._uses_device(virtual, device.id):
+                virtual.take_pad_off()  # it is no reason to pause another one
         for virtual in list(self.values()):
             if virtual.is_device == device.id:
                 # Nothing is in its way: no other virtual runs on the device
@@ -3529,6 +3614,7 @@ class VirtualManager:
         it, and then the virtual itself: last, so that a delete that failed
         can be repeated. Does not save, and does not fire
         VirtualRemovedEvent: the caller fires it once the change is saved."""
+        virtual.clear_color_override()  # or it would show its venue's pad
         self._stop_effect(virtual)
         # After that, as the virtuals which the draft displaced get their pixels back.
         self._take_draft_from(virtual, LightLost.GONE)
@@ -3881,6 +3967,8 @@ class VirtualManager:
 
     def _apply_segments(self, virtual: Virtual, segments: Sequence[Segment]) -> None:
         """Apply segments as they are; callers check request input first."""
+        # A pad pauses no other light. It is shown again if the new pixels are free.
+        virtual.take_pad_off()
         # A running virtual takes the new segments' pixels at once.
         pixels_to_take = segments if virtual.runs else []
         try:
@@ -4608,6 +4696,89 @@ class VirtualManager:
         if not virtual._devices:
             self._take_draft_from(virtual, LightLost.GONE)
 
+    # ---- pads on lights without an effect --------------------------------------
+
+    def follow_pads(self) -> None:
+        """A pad of a venue was pressed or released, or its lights changed: those
+        without an effect show it, or go dark. Runtime only."""
+        assert_loop_thread(self._ledfx.loop)
+        if self._show_pads():
+            self.check_and_deactivate_devices()
+
+    def hold_pads_back(self, held_back: bool) -> None:
+        """Light nothing with a pad alone while a silence keeps the lights dark, or
+        show the pads that are on by then. Runtime only."""
+        assert_loop_thread(self._ledfx.loop)
+        self._holds_pads_back = held_back
+        self.follow_pads()
+        self._ledfx.derived_changes.look_soon()  # it is why a pad isn't shown
+
+    def _show_pads(self) -> bool:
+        """Show the pads that are on, on the lights without an effect whose pixels no
+        other light has, and take them off all others. Returns whether a light
+        changed."""
+        changed = False
+        for virtual in self.values():
+            if virtual.shows_pad_only and (
+                not self._is_for_its_pad(virtual)
+                or self._virtuals_in_the_way(virtual, virtual.segments)
+            ):
+                virtual.take_pad_off()
+                changed = True
+        for virtual in self.values():
+            if (
+                not virtual.runs
+                and self._is_for_its_pad(virtual)
+                and not self._virtuals_in_the_way(virtual, virtual.segments)
+            ):
+                virtual.show_pad()
+                changed = True
+        return changed
+
+    def _is_for_its_pad(self, virtual: Virtual) -> bool:
+        """Whether virtual has nothing to show but the pad that is on in its venue. A
+        DMX mapping can give it a colour too, which lights nothing by itself."""
+        entry = virtual.entry
+        return (
+            virtual.color_override is not None
+            and not self._retired
+            and not self._holds_pads_back
+            and not virtual.active
+            and virtual.draft is None
+            and virtual.running_effect is None
+            # One that is only stored was blanked, or a silence scene cleared it.
+            and (entry is None or entry.effect is None)
+            and self._ledfx.venues.shown_on(virtual.id) is not None
+            and _has_pixels(virtual)
+        )
+
+    def why_pad_is_not_shown(self, virtual_id: VirtualIdStr) -> PadNotShown | None:
+        """Why a light doesn't show the pad that is on in its venue. None when it
+        does."""
+        assert_loop_thread(self._ledfx.loop)
+        virtual = self.get_or_raise(virtual_id)
+        shown = self._ledfx.venues.shown_on(virtual_id)
+        if shown is None:
+            return None  # no pad is on
+        if virtual.color_override is None:
+            return PadNotShown.DMX_PAUSED
+        if not _has_pixels(virtual):
+            return PadNotShown.NO_PIXELS  # it can be on all the same
+        if virtual.runs:
+            if virtual.draft is not None:
+                return PadNotShown.DRAFT
+            if virtual.gets_color_from_dmx:
+                return PadNotShown.DMX_COLOR
+            if virtual.color_override != shown:
+                # It still shows the pad that somebody pressed before the desk.
+                return PadNotShown.DMX_PAUSED
+            return None
+        if self._holds_pads_back:
+            return PadNotShown.SILENCE
+        if self._virtuals_in_the_way(virtual, virtual.segments):
+            return PadNotShown.PIXELS_IN_USE
+        return PadNotShown.SWITCHED_OFF
+
     # ---- bulk actions and tools --------------------------------------------
 
     def is_config_read_only(self) -> bool:
@@ -4986,7 +5157,11 @@ class VirtualManager:
 
     def running_in_the_way_of(self, virtual: Virtual) -> list[Virtual]:
         """The running virtuals that would pause if virtual ran."""
-        return self._virtuals_in_the_way(virtual, virtual.segments)
+        return [
+            other
+            for other in self._virtuals_in_the_way(virtual, virtual.segments)
+            if not other.shows_pad_only
+        ]
 
     def paused_by(self) -> dict[str, set[str]]:
         """For each virtual's id, those of the virtuals that pause it when they
@@ -5021,6 +5196,7 @@ class VirtualManager:
         assert_loop_thread(self._ledfx.loop)
         if virtual.running_effect is None:
             return
+        self._take_pads_off_for(virtual, virtual.segments)
         try:
             virtual.active = True
         except RuntimeError:
@@ -5034,6 +5210,8 @@ class VirtualManager:
         those can be in the way then."""
         for other in self._virtuals_in_the_way(virtual, segments):
             self._take_draft_from(other, LightLost.OTHER_LIGHT)
+        # After the drafts, as a light that loses one can show its pad.
+        self._take_pads_off_for(virtual, segments)
         in_the_way = self._virtuals_in_the_way(virtual, segments)
         for other in in_the_way:
             _LOGGER.info(
@@ -5043,6 +5221,11 @@ class VirtualManager:
             )
             other.active = False
         return in_the_way
+
+    def _take_pads_off_for(self, virtual: Virtual, segments: Sequence[Segment]) -> None:
+        """A light that shows a pad without an effect gives way to any that runs."""
+        for other in self._virtuals_in_the_way(virtual, segments):
+            other.take_pad_off()
 
     def _virtuals_in_the_way(
         self, virtual: Virtual, segments: Sequence[Segment]
@@ -5162,12 +5345,16 @@ class VirtualManager:
 
         It also walks through all virtuals, if they are in the active devices list, but not active, they will be marked as streaming
 
+        A light that has no effect and is in a venue with a pad that is on can have
+        got its pixels, or its effect is gone: it shows the pad from now on.
+
         Note: This is a relatively expensive operation but only runs when a virtual
         is deactivated or segments are modified.
         """
         assert_loop_thread(self._ledfx.loop)
         if self._keeps_devices_on:
             return
+        self._show_pads()
 
         active_devices = set()
         for virtual in self.values():
@@ -5228,6 +5415,11 @@ class VirtualManager:
                 if device.id in active_devices
             ],
         )
+
+
+def _has_pixels(virtual: Virtual) -> bool:
+    """Whether virtual has any pixel of a device that is there."""
+    return virtual.pixel_count > 0 and bool(virtual._devices)
 
 
 def _apply_to_running_effects(

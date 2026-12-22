@@ -29,6 +29,7 @@ Exclusive membership is enforced: a virtual may belong to at most one venue.
 from __future__ import annotations
 
 import colorsys
+import itertools
 import logging
 from collections.abc import Collection, Sequence
 from typing import TYPE_CHECKING, NamedTuple
@@ -50,6 +51,7 @@ from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
+    from ledfx.virtuals import PadNotShown
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -109,6 +111,10 @@ class ActivePad(NamedTuple):
 
     index: int
     shown: str
+    press: int
+    """Tells one press from the next, also of the same pad."""
+    by_dmx: bool
+    """Then it isn't for a virtual that keeps DMX off."""
 
 
 def venue_payload(venue_id: str, venue: Venue) -> dict[str, object]:
@@ -123,6 +129,7 @@ class VenueManager:
         self._ledfx = ledfx
         # The pad that is on, by venue id. In memory, as the override itself.
         self._active_pads: dict[str, ActivePad] = {}
+        self._presses = itertools.count(1)
 
     @property
     def _venues(self) -> dict[str, Venue]:
@@ -160,12 +167,41 @@ class VenueManager:
         active = self._active_pads.get(venue_id)
         return None if active is None else active.index
 
+    def press_that_is_on(self, venue_id: str) -> int | None:
+        """What activate_override returned for the pad that is on."""
+        assert_loop_thread(self._ledfx.loop)
+        active = self._active_pads.get(venue_id)
+        return None if active is None else active.press
+
     def shown_on(self, virtual_id: str) -> str | None:
         """The colour or gradient of the pad that is on in the virtual's venue."""
         for venue_id, active in self._active_pads.items():
             if virtual_id in self._venues[venue_id].virtual_ids:
                 return active.shown
         return None
+
+    def pad_for(self, virtual_id: VirtualIdStr) -> str | None:
+        """As shown_on, but None for a virtual that keeps DMX off when DMX pressed the
+        pad."""
+        assert_loop_thread(self._ledfx.loop)
+        for venue_id, active in self._active_pads.items():
+            if virtual_id in self._venues[venue_id].virtual_ids:
+                is_for_it = self._it_is_for(active, [virtual_id])
+                return active.shown if is_for_it else None
+        return None
+
+    def pad_not_shown_on(self, venue_id: str) -> dict[VirtualIdStr, PadNotShown]:
+        """The venue's virtuals that don't show the pad that is on, and why. Empty
+        when no pad is on."""
+        assert_loop_thread(self._ledfx.loop)
+        if venue_id not in self._active_pads:
+            return {}
+        why = {
+            virtual_id: self._ledfx.virtuals.why_pad_is_not_shown(virtual_id)
+            for virtual_id in self.get_or_raise(venue_id).virtual_ids
+            if self._ledfx.virtuals.get(virtual_id) is not None
+        }
+        return {id: reason for id, reason in why.items() if reason is not None}
 
     def create(
         self,
@@ -268,7 +304,9 @@ class VenueManager:
         if active is None:
             self._clear_colors(moved)
         else:
-            self._show(joining, active.shown)
+            shows_it = self._it_is_for(active, joining)
+            self._clear_colors([v for v in moved if v not in shows_it])
+            self._show(shows_it, active.shown)
         self._ledfx.config_store.request_save()
         for changed_id in (*losing, venue_id):
             self._changed(changed_id)
@@ -403,20 +441,35 @@ class VenueManager:
     # Nothing about an override is saved, so it works in safe mode too.
 
     def activate_override(
-        self, venue_id: str, pad_index: int, *, without: Collection[str] = ()
-    ) -> None:
-        """Give the venue's virtuals the pad's colour or gradient, but not those
-        in without. Raises what get_or_raise and pad_or_raise raise."""
+        self, venue_id: str, pad_index: int, *, by_dmx: bool = False
+    ) -> int:
+        """Give the venue's virtuals the pad's colour or gradient. One that has no
+        effect shows it as it is; one that is switched off stays off (see
+        pad_not_shown_on). by_dmx leaves out those that keep DMX off. Returns a
+        number for this press (see press_that_is_on). Raises what get_or_raise
+        and pad_or_raise raise."""
         assert_loop_thread(self._ledfx.loop)
         venue = self.get_or_raise(venue_id)
         pad = self.pad_or_raise(venue_id, pad_index)
         was_on = self.active_pad(venue_id)
-        pressed = ActivePad(pad_index, pad_shows(pad))
+        pressed = ActivePad(pad_index, pad_shows(pad), next(self._presses), by_dmx)
         self._active_pads[venue_id] = pressed
-        self._show([v for v in venue.virtual_ids if v not in without], pressed.shown)
+        self._show(self._it_is_for(pressed, venue.virtual_ids), pressed.shown)
         if was_on != pad_index:
             self._changed(venue_id)
         self._ledfx.virtuals.ask_for_light()
+        return pressed.press
+
+    def _it_is_for(
+        self, pad: ActivePad, virtual_ids: Sequence[VirtualIdStr]
+    ) -> list[VirtualIdStr]:
+        virtuals = self._ledfx.virtuals
+        return [
+            virtual_id
+            for virtual_id in virtual_ids
+            if (virtual := virtuals.get(virtual_id)) is not None
+            and not (pad.by_dmx and virtual.is_dmx_paused())
+        ]
 
     def clear_override(self, venue_id: str) -> None:
         """Take the pad's colour off the venue's virtuals."""
@@ -431,12 +484,14 @@ class VenueManager:
             virtual = self._ledfx.virtuals.get(virtual_id)
             if virtual is not None:
                 virtual.set_color_override(shown)
+        self._ledfx.virtuals.follow_pads()
 
     def _clear_colors(self, virtual_ids: Sequence[VirtualIdStr]) -> None:
         for virtual_id in virtual_ids:
             virtual = self._ledfx.virtuals.get(virtual_id)
             if virtual is not None:
                 virtual.clear_color_override()
+        self._ledfx.virtuals.follow_pads()
 
 
 def _check_pad_count(color_pads: VenueColorPads) -> None:

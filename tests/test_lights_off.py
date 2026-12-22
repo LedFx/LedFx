@@ -21,6 +21,7 @@ from ledfx.devices import Device
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.output_supervisor import OpenAttempt
 from ledfx.events import Event, Resource, ResourceChangedEvent
+from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
 from tests.test_dark_stays_dark import (
     RAINBOW,
@@ -43,7 +44,7 @@ from tests.test_silence_lets_go import (
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.device_output import settle as output_settles
 from tests.test_utilities.device_output import wait_for_sends
-from tests.test_utilities.virtuals_core import add_virtual, cfg
+from tests.test_utilities.virtuals_core import add_venue, add_virtual, cfg
 
 __all__ = ["lamps", "ledfx", "quick"]  # the fixtures
 
@@ -144,6 +145,29 @@ async def test_an_effect_started_meanwhile_stays_dark(
 
     ledfx.devices.set_lights_off(False)
     assert is_lit(other.frames[-1])
+
+
+async def test_a_pad_on_a_light_without_an_effect_stays_dark(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    lamps()
+    other = lamps("other")
+    add_virtual(ledfx, "other", "Other", [["other", 0, 3, False]])
+    ledfx.venues = VenueManager(ledfx)
+    add_venue(ledfx, "stage", "Stage", 1, 1)
+    ledfx.venues.update("stage", virtual_ids=[OTHER])
+    ledfx.devices.set_lights_off(True)
+
+    ledfx.venues.activate_override("stage", 0)
+    assert ledfx.virtuals.get_or_raise(OTHER).shows_pad_only
+    draw(ledfx, OTHER)
+    assert await other.is_black()
+
+    ledfx.devices.set_lights_off(False)
+    assert is_lit(other.frames[-1])
+    ledfx.venues.clear_override("stage")
+    assert not other.frames[-1].any()
+    assert not other.device.is_active()
 
 
 @pytest.mark.parametrize("started_meanwhile", [False, True])
