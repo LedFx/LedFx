@@ -12,6 +12,8 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 
+from tests.test_utilities.sendspin_messages import clear_of
+
 if TYPE_CHECKING:
     from ledfx.sendspin.stream import SendspinAudioStream
 
@@ -82,7 +84,7 @@ class TestStreamClearFinishesDecoder:
         mock_decoder = MagicMock()
         stream._flac_decoder = mock_decoder
 
-        stream._stream_clear_handler(roles=["player"])
+        stream._stream_clear_handler(clear_of("player"))
 
         mock_decoder.finish.assert_called_once()
         assert stream._flac_decoder is None
@@ -93,7 +95,7 @@ class TestStreamClearFinishesDecoder:
         with stream._buffer_lock:
             stream._chunk_buffer.append((0, 0, np.zeros(10, dtype=np.float32)))
 
-        stream._stream_clear_handler(roles=["player"])
+        stream._stream_clear_handler(clear_of("player"))
 
         assert len(stream._leftover) == 0
         assert stream._leftover_ts == 0
@@ -260,7 +262,7 @@ class TestPcmPathNoDecoderCleanup:
         with stream._buffer_lock:
             stream._chunk_buffer.append((0, 0, np.zeros(10, dtype=np.float32)))
 
-        stream._stream_clear_handler(roles=["player"])
+        stream._stream_clear_handler(clear_of("player"))
 
         assert stream._flac_decoder is None
         assert len(stream._leftover) == 0

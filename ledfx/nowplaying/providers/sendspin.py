@@ -3,9 +3,8 @@
 Receives track metadata from a Sendspin server via the aiosendspin client's
 metadata listener and forwards it to the NowPlayingService.
 
-Sendspin sends incremental state updates — fields set to UndefinedField mean
-"not included in this message" (retain previous value), while explicit None
-means "cleared". The provider accumulates state across messages.
+Each message with metadata holds all there is to know of the track: a field it
+leaves out is None, and has no value any more.
 """
 
 import asyncio
@@ -17,7 +16,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from functools import partial
 from time import monotonic
-from typing import TYPE_CHECKING, Protocol, TypedDict
+from typing import TYPE_CHECKING, Protocol
 
 from PIL import Image
 
@@ -74,30 +73,19 @@ class _StreamArt(Enum):
     AWAITING_METADATA = auto()
     AWAITING_URL = auto()
 
-    def advance(
-        self,
-        previous: TrackMetadata,
-        current: TrackMetadata,
-        url_sent: bool,
-        title_sent: bool,
-    ) -> "_StreamArt":
+    def advance(self, previous: TrackMetadata, current: TrackMetadata) -> "_StreamArt":
         if self is _StreamArt.NONE:
             return self
         track_changed = previous.track_identity() != current.track_identity()
         url_changed = previous.artwork_url != current.artwork_url
-        # A replacement frame may precede the title and URL in separate
-        # messages. An omitted URL is not confirmation of the inherited URL.
         if self is _StreamArt.AWAITING_METADATA:
-            if url_changed or (track_changed and url_sent):
+            # A replacement frame may precede its track's metadata.
+            if url_changed or track_changed:
                 return _StreamArt.CURRENT
-            if track_changed and title_sent:
-                return _StreamArt.AWAITING_URL
-        elif self is _StreamArt.AWAITING_URL:
-            # Artist/album may arrive separately after the title.
-            if not track_changed or not title_sent:
-                return _StreamArt.CURRENT if url_sent else self
-            if not url_changed or not current.artwork_url:
-                return _StreamArt.CURRENT
+        elif self is _StreamArt.AWAITING_URL and (
+            not track_changed or not url_changed or not current.artwork_url
+        ):
+            return _StreamArt.CURRENT
         if url_changed and current.artwork_url:
             return _StreamArt.NONE
         return self
@@ -120,34 +108,20 @@ class _ServerState(Protocol):
     def metadata(self) -> object: ...
 
 
-class _SentMetadata(TypedDict, total=False):
-    """What one message says about the track. A field it leaves out keeps its
-    value; None clears it."""
-
-    title: str | None
-    artist: str | None
-    album: str | None
-    artwork_url: str | None
-
-
-def _sent_metadata(server_state_payload: _ServerState) -> _SentMetadata | None:
+def _track_in(server_state_payload: _ServerState) -> TrackMetadata | None:
     """None when the message isn't about the track. Safe from any thread."""
-    from aiosendspin.models.metadata import SessionUpdateMetadata
-    from aiosendspin.models.types import UndefinedField
+    from aiosendspin.models.metadata import MetadataStatePayload
 
     metadata = server_state_payload.metadata
-    if not isinstance(metadata, SessionUpdateMetadata):
+    if not isinstance(metadata, MetadataStatePayload):
         return None
-    sent: _SentMetadata = {}
-    if not isinstance(metadata.title, UndefinedField):
-        sent["title"] = metadata.title
-    if not isinstance(metadata.artist, UndefinedField):
-        sent["artist"] = metadata.artist
-    if not isinstance(metadata.album, UndefinedField):
-        sent["album"] = metadata.album
-    if not isinstance(metadata.artwork_url, UndefinedField):
-        sent["artwork_url"] = metadata.artwork_url
-    return sent
+    return TrackMetadata(
+        source_id=SOURCE_ID,
+        title=metadata.title,
+        artist=metadata.artist,
+        album=metadata.album,
+        artwork_url=metadata.artwork_url,
+    )
 
 
 class SendspinNowPlayingProvider:
@@ -161,9 +135,6 @@ class SendspinNowPlayingProvider:
     Created and owned by SendspinAudioStream. Receives ServerStatePayload
     objects from the aiosendspin metadata listener and normalizes them into
     TrackMetadata for the Now Playing Service.
-
-    Accumulates state across incremental updates — only fields explicitly
-    sent by the server are updated; UndefinedField values are ignored.
 
     Args:
         ledfx: LedFxCore instance (.now_playing may be absent or None).
@@ -192,7 +163,7 @@ class SendspinNowPlayingProvider:
         self._hint = _EarlyHint.NONE
         # The track that the last cover from a URL is right for
         self._cover_of: tuple[str | None, ...] | None = None
-        # Accumulated track state (survives across incremental updates)
+        # The track the server last told of
         self._title: str | None = None
         self._artist: str | None = None
         self._album: str | None = None
@@ -204,9 +175,13 @@ class SendspinNowPlayingProvider:
         # including disconnect, in FIFO order on the core's event loop.
         call_on_loop(self._ledfx.loop, callback)
 
-    def on_metadata(self, server_state_payload: _ServerState) -> None:
-        """Handle a server/state update from aiosendspin."""
-        sent = _sent_metadata(server_state_payload)
+    def on_metadata(self, server_state_payload: _ServerState | None) -> None:
+        """Handle a server/state update from aiosendspin. None says that the
+        server no longer tells what plays."""
+        if server_state_payload is None:
+            self.clear()
+            return
+        track = _track_in(server_state_payload)
         # A later frame must not run ahead of this metadata update.
         with self._ingress_lock:
             if self._stopped:
@@ -214,25 +189,16 @@ class SendspinNowPlayingProvider:
             if self._incoming:
                 self._incoming.sealed = True
             epoch = self._epoch
-        if sent is not None:
-            self._dispatch(lambda: self._apply_metadata(sent, epoch))
+        if track is not None:
+            self._dispatch(lambda: self._apply_metadata(track, epoch))
 
-    def _apply_metadata(self, sent: _SentMetadata, epoch: int) -> None:
+    def _apply_metadata(self, track: TrackMetadata, epoch: int) -> None:
         if epoch != self._epoch:
             return  # the stream disconnected or stopped since
-        self._title = sent.get("title", self._title)
-        self._artist = sent.get("artist", self._artist)
-        self._album = sent.get("album", self._album)
-        self._artwork_url = sent.get("artwork_url", self._artwork_url)
-
-        # Build TrackMetadata from accumulated state
-        track_metadata = TrackMetadata(
-            source_id=SOURCE_ID,
-            title=self._title,
-            artist=self._artist,
-            album=self._album,
-            artwork_url=self._artwork_url,
-        )
+        self._title = track.title
+        self._artist = track.artist
+        self._album = track.album
+        self._artwork_url = track.artwork_url
 
         # Forward to Now Playing Service
         now_playing = getattr(self._ledfx, "now_playing", None)
@@ -241,19 +207,13 @@ class SendspinNowPlayingProvider:
         previous = now_playing.get_current().metadata
         if not previous or previous.source_id != SOURCE_ID:
             previous = TrackMetadata(source_id=SOURCE_ID)
-        if previous.track_identity() != track_metadata.track_identity():
+        if previous.track_identity() != track.track_identity():
             self._hint = self._hint.next_track()
-        url_sent = "artwork_url" in sent
-        title_sent = "title" in sent
-        self._stream_art = self._stream_art.advance(
-            previous, track_metadata, url_sent, title_sent
-        )
-        self._frame_art = self._frame_art.advance(
-            previous, track_metadata, url_sent, title_sent
-        )
-        now_playing.set_metadata(SOURCE_ID, track_metadata)
+        self._stream_art = self._stream_art.advance(previous, track)
+        self._frame_art = self._frame_art.advance(previous, track)
+        now_playing.set_metadata(SOURCE_ID, track)
         if self._shows_the_urls_cover(now_playing):
-            self._cover_of = track_metadata.track_identity()
+            self._cover_of = track.track_identity()
         self._schedule_fallback(now_playing)
 
     def _invalidate_frames(self) -> None:

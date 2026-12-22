@@ -36,16 +36,17 @@ except (ImportError, OSError):
 from aiosendspin.client import SendspinClient
 from aiosendspin.client.models import AudioFormat
 from aiosendspin.models import AudioCodec, PlayerCommand, Roles
-from aiosendspin.models.artwork import ArtworkChannel, ClientHelloArtworkSupport
+from aiosendspin.models.artwork import ArtworkChannel, ArtworkStatePayload
 from aiosendspin.models.core import (
     DeviceInfo,
     ServerCommandPayload,
     ServerStatePayload,
+    StreamClearMessage,
     StreamStartMessage,
 )
-from aiosendspin.models.metadata import SessionUpdateMetadata
+from aiosendspin.models.metadata import MetadataStatePayload
 from aiosendspin.models.player import ClientHelloPlayerSupport, SupportedAudioFormat
-from aiosendspin.models.types import ArtworkSource, PictureFormat, UndefinedField
+from aiosendspin.models.types import ArtworkSource, PictureFormat
 from aiosendspin.noise import (
     ClientPairingStore,
     FileClientPairingStore,
@@ -211,7 +212,11 @@ class SendspinAudioStream:
         )
 
     def _audio_chunk_handler(
-        self, timestamp: int, chunk_data: bytes, audio_format: AudioFormat
+        self,
+        timestamp: int,
+        chunk_data: bytes,
+        audio_format: AudioFormat,
+        send_ahead_us: int,
     ) -> None:
         """
         Called by aiosendspin when an audio chunk arrives.
@@ -225,6 +230,7 @@ class SendspinAudioStream:
             timestamp: Server timestamp in microseconds (raw, not offset-adjusted)
             chunk_data: Raw audio bytes from Sendspin
             audio_format: Audio format description for this chunk
+            send_ahead_us: How long before its play time the server sent it (unused)
         """
         if not self._active or self._client is None:
             return
@@ -690,7 +696,23 @@ class SendspinAudioStream:
             )
         self._report_sendspin_state("sendspin_stream_ended")
 
-    def _stream_clear_handler(self, roles: list[str] | None) -> None:
+    def _drop_playback_from(self, server_timestamp: int | None) -> int:
+        """Discard the queued audio from this server time on, all with None."""
+        client = self._client
+        if server_timestamp is None or client is None:
+            return self._clear_playback_buffer()
+        cutoff = client.compute_play_time(server_timestamp)
+        # The partial chunk is the newest audio, so it goes in any case.
+        self._leftover = np.array([], dtype=np.float32)
+        self._leftover_ts = 0
+        with self._buffer_lock:
+            kept = [queued for queued in self._chunk_buffer if queued[0] < cutoff]
+            discarded = len(self._chunk_buffer) - len(kept)
+            heapq.heapify(kept)
+            self._chunk_buffer = kept
+        return discarded
+
+    def _stream_clear_handler(self, message: StreamClearMessage) -> None:
         """Called on stream/clear (e.g. seek). Flush the playback buffer.
 
         Also finishes the FLAC decoder so a subsequent audio chunk triggers
@@ -698,10 +720,11 @@ class SendspinAudioStream:
         Without this the decoder can accumulate stale internal state across
         seeks/discontinuities, eventually causing decode failures.
         """
+        roles = message.payload.roles
         if roles is not None and "player" not in roles:
             return
         self._finish_flac_decoder("stream clear")
-        buf_len = self._clear_playback_buffer()
+        buf_len = self._drop_playback_from(message.payload.from_timestamp)
         _LOGGER.info(
             "Playback buffer cleared (stream/clear, roles=%s, discarded_chunks=%d)",
             roles,
@@ -733,7 +756,9 @@ class SendspinAudioStream:
         self._sendspin_volume = volume
         self._report_sendspin_state("sendspin_volume_changed")
 
-    def _metadata_pause_handler(self, server_state_payload: ServerStatePayload) -> None:
+    def _metadata_pause_handler(
+        self, server_state_payload: ServerStatePayload | None
+    ) -> None:
         """Belt-and-suspenders flush when metadata reports playback_speed == 0.
 
         The primary pause flush happens in ``_stream_end_handler`` because
@@ -747,12 +772,14 @@ class SendspinAudioStream:
         Unlike ``_stream_clear_handler`` (seek), we do **not** reset the FLAC
         decoder here because the stream will resume without a new stream_start.
         """
+        if server_state_payload is None:
+            return
         metadata = server_state_payload.metadata
-        if metadata is None or not isinstance(metadata, SessionUpdateMetadata):
+        if not isinstance(metadata, MetadataStatePayload):
             return
 
         progress = metadata.progress
-        if isinstance(progress, UndefinedField) or progress is None:
+        if progress is None:
             return
 
         self._sendspin_paused = progress.playback_speed == 0
@@ -1198,23 +1225,19 @@ class SendspinAudioStream:
             player_support = ClientHelloPlayerSupport(
                 supported_formats=supported_formats,
                 buffer_capacity=buffer_capacity,
-                supported_commands=[
-                    PlayerCommand.VOLUME,
-                    PlayerCommand.MUTE,
-                ],
             )
 
             client = SendspinClient(
                 identity=identity,
                 client_name=client_name,
                 roles=[Roles.PLAYER, Roles.METADATA, Roles.ARTWORK],
-                artwork_support=ClientHelloArtworkSupport(
+                artwork_state=ArtworkStatePayload(
                     channels=[
                         ArtworkChannel(
                             source=ArtworkSource.ALBUM,
                             format=PictureFormat.JPEG,
-                            media_width=512,
-                            media_height=512,
+                            width=512,
+                            height=512,
                         )
                     ]
                 ),
@@ -1225,6 +1248,7 @@ class SendspinAudioStream:
                     software_version=PROJECT_VERSION,
                 ),
                 player_support=player_support,
+                state_supported_commands=[PlayerCommand.VOLUME, PlayerCommand.MUTE],
             )
             self._client = client
 
