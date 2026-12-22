@@ -1,0 +1,226 @@
+# The new web UI: design
+
+A new web UI for LedFx, in Svelte 5, Vite, TypeScript, Tailwind CSS 4 and shadcn-svelte, in the folder `ui/`. Today's UI is LedFx-Frontend-v2, a repository of its own.
+
+## 1. Why, and what for
+
+It is to be cohesive, modern, understandable, data-driven and easily maintained. Today's UI grew with LedFx over years, and showed what
+people need. It came before LedFx had schemas for everything, API v2, or ids that aren't names. This one starts from those, and lives in
+LedFx's repository, so that both change together.
+
+- **Goals:** someone new gets from "LedFx is running" to "my strip reacts to music" without the docs. A new effect or device type in
+  LedFx appears here with no change here. An API change that breaks the UI fails `npm run verify`, not a user.
+- **Not goals:** everything today's page can do, in the first release; a plugin system; Electron; supporting LedFx releases before API v2.
+- **Would be a failure:** hand-built forms per effect, or an id made from a name.
+
+## 2. Approaches considered
+
+| | What | For | Against |
+|---|---|---|---|
+| **A. Vite single-page app (chosen)** | Svelte and Vite, a small typed hash router, static files | Little to learn and to maintain. The output fits LedFx's fixed routes as they are | A router of our own, about 100 lines |
+| B. SvelteKit with the static adapter | Kit's routing, hash mode | A known structure | Its server features are dead weight here, and it wants to own the output layout |
+| C. Rework LedFx-Frontend-v2 | Change the React UI in place | Nothing to catch up on | Every page would change anyway, for the new ids, API v2 and forms from schemas |
+
+## 3. Information architecture
+
+| Section | What it holds | Backend words |
+|---|---|---|
+| **Lights** (home) | Every light with its live picture, effect and on/off | virtuals |
+| **Light** | Large preview, effect, presets, settings, and where its LEDs are | virtual, segments |
+| **Devices** | Hardware: type, address, online, which lights use it. Add and remove | devices |
+| **Scenes** | Saved looks, and playlists of them | scenes, playlists |
+| **Audio** | Input device, level, frequency range, and what LedFx hears | audio, melbanks |
+| **Settings** | LedFx's own settings and integrations | core, integrations |
+
+"Light" is the word for a virtual. A section enters the navigation when it works: there are no empty pages.
+Wide screens have a side bar; phones have a bar at the bottom with the same items.
+
+### Main flows
+
+- **Set an effect:** Lights → a light → choose an effect by its picture (search, or filter by category). It starts at once, with the settings this light
+  last used for that effect. The settings appear beside the preview and apply as they change.
+- **Add a device:** Devices → Add. *Search* comes first, and nothing searches until it is pressed: it looks for every type that needs nothing typed (WLED and LIFX on the network, a Launchpad on LedFx's computer) and shows each as a row with its type and *Add* while the others still run. A type whose search fails is named in one line. OpenRGB asks a server, so its page has its own search, with an address that can be left empty. Which types can be searched for is in LedFx's schemas (`discoverable`); what a search needs is in `src/lib/device-searches.ts`. Below that,
+  *choose a type* (a list you can filter) → a form from that type's schema, required settings first, the rest under *Advanced* → LedFx makes the
+  device and its light → the light's page opens. The id comes from the answer. A device's settings are saved together,
+  not one by one as an effect's: half an address would send to the wrong place.
+- **A light of several devices:** Lights → *New light* → pick the devices → how should they play: *in a line*, *as a picture*, or *each on its own*, as three small pictures.
+  *As a picture* goes on to the page below.
+- **Where the LEDs are:** one picture, seen from the front. Each device is a block that you drag to its place. Nobody makes gaps: a place without an LED is one. A device that says its rows and columns starts in that shape.
+  *No LED here* marks a place that the wire skips, *Keep dark* an LED that isn't to shine. *Find the wiring on the LEDs* lights one LED, then a line, then one LED again, with the rest dark, and asks
+  each time where you see it: three answers cover all 16 wirings of a panel. *Check* lights the LED you press. *Around a screen or window* makes the four sides from their counts.
+  LedFx stores segments only, so `src/lib/layout/layout.ts` finds the blocks in them again. What no wiring explains stays as it is, and can still be moved. The words segment, matrix
+  rows, virtual and calibration don't appear.
+- **Integrations:** Settings → *Add an integration* → what it is good for, as cards → a page that says what you get and what has to be there first, with the maker's own steps, beside a short form → its
+  page, which says how the connection goes, what to look at when there is none, and what to do next. The texts are in `src/lib/integration-guides.ts`.
+- **A second light like one:** *Light settings* → *Duplicate* → a name → the copy opens, with the same parts and settings and running the same effect. Starting it turns off the lights on the same LEDs, and the dialog says so.
+  LedFx has no request for this, so the UI makes the light and copies the effect to it, and removes the light again when that fails.
+- **One strip, several effects:** *Light settings* → *Split into parts* → how many, on a picture of the light in its order, with borders to move and names → one new light for each, with the same settings and its slice of the segments, off and without an effect. A matrix is cut between rows. The original stays. LedFx has no request for this, so the UI makes them one by one and removes them again when one is refused. A light with a device that LedFx doesn't have can't be split, as LedFx takes no new light with one.
+- **QLC+:** what can start something is what LedFx offers (`GET …/event-types`), with its scenes and effects. `src/lib/happenings.ts` only has clearer words for the events it knows; a new one shows with LedFx's.
+- **Lighting desk:** *Add* → what it does (press a pad, give a colour, be a lamp) → which lights → press that button or move that fader on the desk, and its numbers fill in. The channel that rises most counts; of a lamp the others are the ones after it.
+  Above the list: which universes come in, and one switch that gives the lights back to LedFx.
+  A link that an older LedFx stored and can't use can only be removed. One that it shows but no longer takes opens with the reason at the control when you change or switch it.
+- **Presets:** tiles above the settings of an effect: the defaults, then your own, then LedFx's. Each shows its colours, unless the effect has none to
+  choose. The one that equals the settings now is checked; your own can be renamed and removed while it is. *Save as preset* under a name you have replaces it.
+- **Gradients:** the picker shows your own and LedFx's first. *Edit* opens a bar with draggable stops over one colour area.
+- **Your colours:** *Colours* on Lights, or *All your colours* in a picker → yours first, then LedFx's, which stay as they are. Press one of yours to change its look: it goes to LedFx at once, and the lights
+  that have it show below. A new name is saved on a button. LedFx removes none that a light, a scene or a preset uses, and the dialog shows its reason.
+- **Scenes:** *Save as scene* (on Lights and Scenes) → name it and pick its lights; one that is off goes dark in the scene → a card with a stripe per light → press
+  to start. The one the lights show now is marked, as LedFx says it (`active`). When a light didn't get its part, a message says which and why. Removing a scene, a light or a device first says by name what goes or changes with it, as LedFx works it out. Playlists put scenes in order, with times.
+- **Audio input:** Audio → choose the input → a live spectrum beside it, and in words whether LedFx hears sound, silence, or isn't listening because no light
+  needs sound → the minimum volume and the delay below, the analysis under *Advanced*. LedFx doesn't send its volume, so there is no level to draw the minimum
+  on. When LedFx can't listen, a banner on every page says why and links here.
+  *Add a sound server* searches for Sendspin, or takes the address of a Sendspin server or a Snapserver, and LedFx listens to it at once. A server's settings are behind its input.
+- **Venues:** a section on *Scenes* → name it and pick its lights → its page: the grid of pads, and beside it the lights, live. The pad that is on is marked, wherever it was pressed,
+  and *Back to their own colours* can be used while there is one. A light can be in one venue, so choosing it moves it.
+- **What plays:** Audio names the track with its cover, when its source tells LedFx. Behind it is what the lights do with it: take the colours of the cover, run artist and title across a matrix, show the cover.
+- **Silence and bands:** on *Audio*, below the input: a scene for when the sound stops, and how LedFx splits the sound.
+- **Log:** from *Settings*. The newest line is at the bottom and stays in sight. It connects again by itself after LedFx was gone.
+- **Settings:** groups of rows from the core schema. A setting that needs a restart says so (LedFx lists them beside the schema), and one restart button collects them.
+ - **Backup:** an export leaves passwords and keys out unless asked. After an import, the page names what has to be entered again, and which settings LedFx kept. When LedFx couldn't read its config, every page says so and leads here.
+- **Migration to opaque ids:** when LedFx has a migration report, a banner says so and links to the report: a line of counts, then only what
+  needs the user (names that got a number, references that lead nowhere), and the name of the backup. *Done* acknowledges it for every browser.
+
+## 4. Visual system
+
+- **Neutral, and dark first.** Graphite surfaces with borders instead of shadows, so the LEDs carry the colour. The light theme is equal in
+  function. The theme follows the system until the user chooses.
+- **One accent: lamp amber.** For what is on, chosen, or the main action. Never decoration. Green and red only mean online and failed,
+  always with a word or an icon.
+- **Type:** Geist, bundled (a LedFx box often has no internet). Numbers use tabular figures, so a moving value doesn't shift its neighbours.
+- **Shape:** radius 10 px, a 4 px grid, touch targets of at least 40 px on phones.
+- **Motion:** only the previews move on their own. *Pause previews* is in the navigation. It starts paused for people who ask their system
+  for reduced motion, because effects can strobe.
+- **Contrast:** WCAG AA for text and controls in both themes.
+
+All colours are CSS variables in `src/app.css`, under shadcn's names. Components never name a colour.
+
+**Pictures of effects.** `npm run effects:pictures` runs every effect of a LedFx checkout on dummy lights to a made-up beat, and records what it
+renders: one moment of a matrix effect, or two seconds of a strip from top to bottom. They are one file of 69 kB. An effect without a picture (a new one, or
+one that needs another light) shows its name on a dark tile, so nothing breaks when LedFx is newer than the pictures.
+
+## 5. Data-driven screens
+
+LedFx publishes standard JSON Schema for every effect, device type, integration, sound server and its own settings at
+`GET /api/v2/schemas`. A form is made in two steps:
+
+1. `parseFields(schema, options)` turns a schema into a list of **fields**: key, label, help, kind, limits, default, required, read-only, advanced.
+2. `<SchemaForm>` shows each field with the control for its **kind**, and reports `change(key, value)`. It doesn't know what it is editing.
+
+| Kind | From the schema | Control |
+|---|---|---|
+| toggle | boolean | switch |
+| slider | number with both limits, in a range a slider can show | slider, number and reset, on one line |
+| number | any other number | number box |
+| choice | `enum`, with LedFx's `x-ledfx-labels` where its values say little | select |
+| reference | `x-ledfx-enum-source` (virtuals, scenes, audio devices...) | select of names that sends ids |
+| variant | a `discriminator`: one of several things, each with settings of its own | select, and below it the settings of the chosen one. It is sent once it has what it needs |
+| color, gradient | `format` | colour picker; rows of saved gradients. A saved one is stored by its id, and the light follows it when it changes; the editor can put its result in the place of one of your own |
+| picture | `x-ledfx-picture` | the chosen picture, which opens all of LedFx's and your own; add one, or give a web address. A name that is taken asks: replace, or keep both |
+| text | string | text box |
+| numbers | an array of integers | text box, with commas |
+| secret | `writeOnly` | password box. LedFx never shows a stored one, which can be kept, replaced or removed |
+| unsupported | anything else | the value, read-only, so that nothing is hidden or lost |
+
+- A switch that the others depend on (LedFx's `x-ledfx-leads`) comes first, before colours and amounts.
+- `X | null` is the kind of X, with "not set" allowed.
+- Beside each schema LedFx lists what goes under *Advanced* (`advanced`) and what doesn't show (`hidden`).
+- A setting that the schema's `if`/`then` requires is marked as needed while the condition holds, and isn't under *Advanced* then.
+- A setting's `description` is behind a button in an effect's form, because most repeat the label. In LedFx's own settings it stays in sight.
+- An unknown `format` or source falls back to text. A new kind in LedFx is therefore usable on day one, and gets a better control later.
+- **A rule to keep:** no component may test for an effect's or a device's type. If one needs special treatment, the schema must say so.
+
+## 6. State and live updates
+
+One store and one connection:
+
+```
+REST v2      ──► api client ──► LedFx store (runes) ──► pages
+v2 websocket ──► notices ──► which part of the store is stale → read it again
+             └─► frames: straight to a canvas, never into reactive state. Frame rates, the spectrum
+                 and the log: to the page that shows them
+```
+
+- **Notices say what changed; REST says what it is now.** A notice never patches the store. That keeps one source for each value. Nothing polls, except what a lighting desk sends: LedFx has no notice for it.
+- **After each connect:** subscribe to the changes, wait for LedFx's `ok`, then read everything. Nothing can fall between (`docs/api_v2.md`,
+  "The websocket"). It is the same after a restart (1012) and an overflow (1013).
+- **Reconnect** after 0.5 s, doubling to 10 s, without end. The UI stays, marked *Reconnecting*, with its controls off.
+- **Edits** go into a draft at once, so a slider never jumps back. One request runs at a time; changes made meanwhile merge into the next.
+  Only changed keys are sent (`PATCH`), because v2 refuses a whole config with an old out-of-range value in it. When a request is
+  refused, the draft key goes back to the server's value and the reason shows beside the setting.
+- **Two ways to change something**, which differ only in when the change goes to LedFx:
+  - **On a button** (`Submission`): a settings form or a dialog. For what must not be half applied, such as an address and its port. A refusal shows beside each setting, or in the dialog, which stays open; a form that worked says *Saved*.
+  - **At once** (`Draft`): a slider, a field of an effect, a switch. It shows the new value at once, sends one request at a time, merges what changes meanwhile, and goes back to LedFx's value when refused. The reason shows beside the setting; a switch has no such place, so `QuickSwitch` passes it to a toast.
+
+  A command that sets no value, such as starting a scene or applying a preset, isn't a change of a setting: `attempt()` runs it and toasts a failure. Every component calls LedFx through `ledfx.api` (lint refuses the bare client in a component). A change in it reads what it changed before it resolves, so the page shows it before LedFx's notice comes. What each call changes is one table, `src/lib/state/changes.ts`: a new call that changes something gets a row there, and no component names what to read again. A removal resolves before that reading, so its page can be left before the store forgets what it shows. Presets and the links of QLC+ and a desk are not in the store: what shows them reads them. A desk's links are read again when their integration is, which LedFx's notice about a change of them causes.
+- **What only one page needs** stays out of the store, but is read the same way: `ledfx.presetsOf(type)` reads presets while something shows them (`createSubscriber`), and again on LedFx's notice.
+- **Svelte's own advice** ([best practices](https://svelte.dev/docs/svelte/best-practices)) holds: the store is passed with `createContext`, answers of LedFx are `$state.raw`, a DOM observer is an `{@attach}`, and an `$effect` only talks to something outside Svelte (LedFx, a canvas, a timer). The `{#key}` blocks are deliberate: each makes a new page, effect or step, so that none keeps another one's state.
+- **Frames:** a preview subscribes only while it is on the screen and the tab is visible, and asks LedFx for no more pixels than it
+  shows there (`max_pixels`, rounded up to a power of two so that dragging a window larger doesn't ask anew each time). One light alone gets
+  all that the screen has, at up to 120 frames a second; the cards of the start page get one LED per CSS pixel at 60, since many together
+  must not flood a phone. LedFx's setting `preview_max_fps` can lower both. Drawing happens at most once per display frame, for all lights
+  together, and only the newest frame is drawn. A canvas has one pixel per LED, but never more than there is room for.
+
+  `npm run bench:previews` measures it with made-up frames, made smaller as LedFx does. On a busy machine without a GPU, sent 120 a second
+  (2026-12-22):
+
+  | Light | Sent per frame | Script per frame | Drawn per second | Of the browser's main thread |
+  |---|---|---|---|---|
+  | 256×256 | 197 KB | 0.23 ms | 120 | 12 % |
+  | 512×512 | 197 KB | 0.21 ms | 120 | 11 % |
+  | Strip of 65,535 | 3 KB | 0.14 ms | 120 | 8 % |
+
+  Before LedFx made them smaller, 512×512 took 0.56 ms and came to 110 a second. Not
+  measured with a GPU, on a phone, or over Wi-Fi.
+
+## 7. Ids
+
+LedFx's ids say nothing about a name (`dev_…`, `vrt_…`, `scn_…`), and a device and its own light have different ones.
+
+- An id is a text that LedFx gave. The UI never makes one, takes one apart, shows one, or sends one with a create.
+- `DeviceId` and `VirtualId` are different TypeScript types, so passing one for the other doesn't compile.
+- A device's own light is the one whose `is_device` is the device's id. A light's devices come from its segments; the segment id `gap` is no device.
+- Ids in URLs are percent-encoded. An unknown one shows *not found* with a link home, since old bookmarks will break.
+- The browser stores no ids so far. When it does, the store must be rewritten from the migration report.
+- The end-to-end tests run on a config with opaque ids, where every device id differs from its light's.
+
+## 8. Types and the API
+
+Generated, never written by hand. API v2 comes from the spec beside this folder; the rest from a snapshot in `api/` that names its LedFx commit:
+
+| File | Made from |
+|---|---|
+| `v2.d.ts` | LedFx's `openapi/ledfx-v2.json` |
+| `live.d.ts`, `live-messages.ts` | LedFx's `openapi/ledfx-v2-asyncapi.json`: what is in each message of API v2's websocket, who sends it, which message opens which, and at which byte the parts of a binary one begin. `live-socket.ts` takes its types from there, so `socket.open({ type: 'subscribe_virtual_diagnostics', … })` knows what comes back, and a renamed field or message fails to compile |
+| `schemas.json` | `ledfx --dump-v2-schemas`: every settings schema, for the unit tests and the diff between LedFx versions |
+
+`npm run api:types` writes the types again and `npm run api:pull` renews the snapshot too. `npm run api:check` fails when the types don't match LedFx's spec.
+
+## 9. How it ships
+
+**The build drops into LedFx as it is.** LedFx serves fixed paths only, so `dist/ledfx_frontend/` has `index.html`, `static/`, `favicon/`, `fonts/`,
+`modules/`, `fonts.css`, `manifest.json`, `frontend_config.json`, `asset-manifest.json` and both service worker files, and routing uses the
+part after `#`. The two service workers only remove themselves and their caches: browsers that used the UI before this one have one that would go
+on serving it. The end-to-end tests run LedFx with this folder in place of its own.
+
+**The source lives in LedFx, in `ui/`.** An API change and its UI change are then one pull request. LedFx's CI runs the checks of this folder (the job "Web UI"). Two repositories need a UI release, a
+bundling PR and a backend PR, in that order. Until this is the UI that LedFx serves, `ledfx_frontend/` stays as it is and `tools/update_frontend.py` keeps vendoring it.
+
+## 10. Quality
+
+- **Static:** svelte-check (strict), ESLint, Prettier, and the API check.
+- **Vitest:** schema parsing against every schema LedFx has, the websockets, the edit queue, frame decoding, the router.
+- **Playwright:** a real LedFx with dummy devices serves the built UI. It all runs in a network namespace that has only loopback, so nothing
+  can reach an LED on the network, a broker or discovery.
+
+## 11. Texts
+
+Every text that this app shows is in `messages/en.json`. Paraglide compiles it into typed functions (`npm run texts`; the dev server and the build do it themselves), so a missing text or a forgotten value fails to compile. A second language is a second file. Names, help and reasons that come from LedFx are LedFx's, and are not in there.
+
+- **Whole sentences.** Never put one together from parts, and give no component a piece of one, such as `of="the topic"`: other languages have another order. The caller passes the whole text.
+- **Numbers** choose between texts with `plural`, never with `=== 1` or an added "s". See `removal_scenes`.
+- **A link or emphasis inside a sentence** is markup in the message, shown with `<ParaglideMessage>`. See `about_everyone`.
+- **Names in a sentence** are joined with `inWords()`; a bare list in a card with `listed()`, both in `src/lib/text.ts`.
+- **A button that says less than it does** ("Copy", beside a topic) has the whole in `aria-label`, and starts with what it shows.
+- **Keys** are `<component or page>_<what>`, in the order of the alphabet. What several places say is `action_…` (buttons), `page_…` (names of pages) or `shared_…`. Two places that happen to say the same, but could differ in another language, have a key each.
+- **Not** `m[key]()`: nobody could tell which texts are used. A choice is a map of functions, as in `src/lib/removal.ts`.
+- Lint refuses loose texts in components. It can't see all of them.

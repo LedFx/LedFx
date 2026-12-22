@@ -1,0 +1,127 @@
+import { expect, test } from 'vitest';
+import type { UpdateReport } from '$lib/api/types';
+import { findingsOf } from './update-report';
+
+type Removed = UpdateReport['removed'][number];
+type Thing = NonNullable<Removed['thing']>;
+
+const NOTHING: UpdateReport = {
+	from: 5,
+	to: 6,
+	created: '2026-12-21T10:15:00+10:00',
+	backup: null,
+	acknowledged: false,
+	ids: {
+		devices: {},
+		virtuals: {},
+		scenes: {},
+		playlists: {},
+		integrations: {},
+		venues: {},
+		user_presets: {}
+	},
+	renamed: [],
+	removed: [],
+	kept: []
+};
+const NAMES: Record<string, string> = { vrt_1: 'Whole room' };
+const textsOf = (changes: Partial<UpdateReport>) =>
+	findingsOf({ ...NOTHING, ...changes }, (id) => NAMES[id]).map(({ text }) => text);
+
+const thing = (kind: Thing['kind'], id: string | null, name: string | null = null): Thing => ({
+	kind,
+	id,
+	name,
+	effect_type: null
+});
+/** An entry. Its reason and path say nothing that the UI could use. */
+const entry = (
+	code: Removed['code'],
+	about: Thing | null,
+	missing: Removed['missing'] = null,
+	path = 'somewhere.else'
+): Removed => ({ code, thing: about, missing, path, reason: 'words of LedFx' });
+
+test('new ids alone are nothing to tell', () => {
+	expect(textsOf({ ids: { ...NOTHING.ids, virtuals: { room: 'vrt_1' } } })).toEqual([]);
+});
+
+test('says what has another name', () => {
+	const renamed = { kind: 'virtual', id: 'vrt_2', from: 'Desk', to: 'Desk (2)' } as const;
+	expect(textsOf({ renamed: [renamed] })).toEqual(['The light “Desk” is now called “Desk (2)”.']);
+});
+
+test('says what uses something that is not there, and leads to the light', () => {
+	const kept = [
+		{ ...entry('missing_reference', thing('virtual', 'vrt_1', 'Old name'), 'device'), value: 'x' }
+	];
+	expect(findingsOf({ ...NOTHING, kept }, (id) => NAMES[id])).toEqual([
+		{ text: "The light “Whole room” uses a device that doesn't exist.", light: 'vrt_1' }
+	]);
+});
+
+test('says what LedFx took out, with the name it has in the report', () => {
+	expect(
+		textsOf({
+			removed: [entry('missing_reference', thing('venue', 'ven_1', 'Stage'), 'virtual')]
+		})
+	).toEqual(["The venue “Stage” used a light that doesn't exist. LedFx took it out."]);
+});
+
+test('says which light has empty pixels now, and leads to it', () => {
+	const removed = [entry('became_gap', thing('virtual', 'vrt_1'))];
+	expect(findingsOf({ ...NOTHING, removed }, (id) => NAMES[id])).toEqual([
+		{
+			text: 'The light “Whole room” has gaps that LedFx took for a device. They are empty now.',
+			light: 'vrt_1'
+		}
+	]);
+});
+
+test('has words for each code that it knows', () => {
+	expect(
+		textsOf({
+			removed: [
+				entry('gap_device', thing('device', null)),
+				entry('second_own_virtual', thing('virtual', 'vrt_9', 'Desk'))
+			],
+			kept: [
+				{ ...entry('equal_gradient', thing('gradient', 'grd_2', 'Sea')), value: 'Ocean' },
+				entry('too_many_segments', thing('device', 'dev_1', 'Govee'))
+			]
+		})
+	).toEqual([
+		'The gradient “Sea” is the same as “Ocean”, which lights follow now.',
+		// Only LedFx knows the numbers.
+		'The device “Govee”: words of LedFx.',
+		'A device only stood for gaps, so LedFx removed it.',
+		'The light “Desk” is no longer its device’s own light: another one is.'
+	]);
+});
+
+test('gives the reason for a code that it does not know', () => {
+	expect(textsOf({ removed: [entry('newer_code' as Removed['code'], null)] })).toEqual([
+		'Something in your setup: words of LedFx.'
+	]);
+});
+
+test('says the same thing once, and names a setting of LedFx itself', () => {
+	const gone = (path: string, about: Thing | null, missing: Removed['missing']) =>
+		entry('missing_reference', about, missing, path);
+	expect(
+		textsOf({
+			removed: [
+				gone('scenes.a.virtuals.b', thing('scene', 'scn_1', 'Film night'), 'virtual'),
+				gone('scenes.a.virtuals.c', thing('scene', 'scn_1', 'Film night'), 'virtual'),
+				gone('playlists.evening.items[1]', thing('playlist', null), 'scene'),
+				gone('startup_scene_id', null, 'scene'),
+				gone('user_presets.bars.x', thing('user_preset', null), 'user_preset')
+			]
+		})
+	).toEqual([
+		"The scene “Film night” used a light that doesn't exist. LedFx took it out.",
+		"A playlist used a scene that doesn't exist. LedFx took it out.",
+		"The startup scene used a scene that doesn't exist. LedFx took it out.",
+		"A preset used a preset that doesn't exist. LedFx took it out."
+	]);
+});

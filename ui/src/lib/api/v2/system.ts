@@ -1,0 +1,34 @@
+// LedFx itself: what it is, whether it is paused, and what became of an update.
+import type { components } from '../generated/v2';
+import { answer, v2 } from '../http';
+
+export type System = components['schemas']['SystemInfo'];
+/** What the last update of LedFx changed in the config. */
+export type UpdateReport = components['schemas']['MigrationReport'];
+/** Whether there is a newer LedFx. */
+export type Updates = components['schemas']['Updates'];
+
+export const getSystem = (): Promise<System> => answer(v2.GET('/api/v2/system'));
+
+/** Every light stands still, or all go on. */
+export async function setPaused(paused: boolean): Promise<void> {
+	await answer(v2.PATCH('/api/v2/system', { body: { paused } }));
+}
+
+export async function restart(): Promise<void> {
+	await answer(v2.POST('/api/v2/system/restart'));
+}
+
+/** LedFx asks GitHub, so only when somebody wants to know. */
+export const getUpdates = (): Promise<Updates> => answer(v2.GET('/api/v2/system/updates'));
+
+/** Null when nothing changed, and once someone has seen it. */
+export async function getUpdateReport(): Promise<UpdateReport | null> {
+	const report = await answer(v2.GET('/api/v2/system/migration-report'));
+	return report?.acknowledged ? null : report;
+}
+
+/** Nobody is told about it again. */
+export async function dismissUpdateReport(): Promise<void> {
+	await answer(v2.PATCH('/api/v2/system/migration-report', { body: { acknowledged: true } }));
+}

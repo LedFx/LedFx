@@ -1,0 +1,367 @@
+import { createContext } from 'svelte';
+import { api } from '$lib/api/client';
+import { messageOf } from '$lib/api/errors';
+import { Live, TOPICS, type ConnectionStatus, type Topic } from '$lib/api/live';
+import {
+	GAP,
+	type Audio,
+	type Device,
+	type DeviceId,
+	type DeviceType,
+	type EffectType,
+	type FrameRate,
+	type LogLine,
+	type Integration,
+	type IntegrationId,
+	type IntegrationType,
+	type SoundServerKind,
+	type NowPlaying,
+	type Palette,
+	type Player,
+	type Playlist,
+	type PlaylistId,
+	type Scene,
+	type SceneId,
+	type Segment,
+	type Settings,
+	type SoundServer,
+	type SettingsKind,
+	type Schemas,
+	type SettingsSchema,
+	type System,
+	type UpdateReport,
+	type Venue,
+	type VenueId,
+	type Virtual,
+	type VirtualId
+} from '$lib/api/types';
+import { m } from '$lib/paraglide/messages.js';
+import type { Available } from '$lib/layout/change';
+import type { Sources } from '$lib/components/schema-form/sources';
+import { Previews } from '$lib/preview/previews';
+import { parseFields, type Field } from '$lib/schema/fields';
+import { Presets } from './presets.svelte';
+import { CHANGES, readingAfter } from './changes';
+import { latest } from './latest';
+
+/** Until what could not be read is read again. */
+const RETRY_MS = 3000;
+
+/**
+ * What LedFx has, kept up to date. A notice only says that something changed; the new state is
+ * always read over REST, so each value has one source.
+ */
+export class LedFx {
+	/** LedFx's API. A change reads what it changed (./changes) before it resolves. */
+	readonly api = readingAfter(api, CHANGES, (topics) =>
+		Promise.all(topics.map((topic) => this.refresh(topic)))
+	);
+	status = $state<ConnectionStatus>('connecting');
+	virtuals = $state.raw<Virtual[]>([]);
+	/** What LedFx is, and how it runs. */
+	system = $state.raw<System>();
+	devices = $state.raw<Device[]>([]);
+	effectTypes = $state.raw<EffectType[]>([]);
+	deviceTypes = $state.raw<DeviceType[]>([]);
+	integrationTypes = $state.raw<IntegrationType[]>([]);
+	soundServerTypes = $state.raw<SoundServerKind[]>([]);
+	/** The effect that shows a track, by what LedFx does with it. */
+	nowPlayingEffects = $state.raw<Schemas['nowPlayingEffects']>({});
+	integrations = $state.raw<Integration[]>([]);
+	/** The settings that LedFx and every light have. */
+	settings = $state.raw<Partial<Record<SettingsKind, SettingsSchema>>>({});
+	scenes = $state.raw<Scene[]>([]);
+	playlists = $state.raw<Playlist[]>([]);
+	venues = $state.raw<Venue[]>([]);
+	/** What plays now. */
+	player = $state.raw<Player | null>(null);
+	audio = $state.raw<Audio>({ inputs: [] });
+	/** The track that plays, and what the lights do with it. */
+	nowPlaying = $state.raw<NowPlaying>();
+	/** The servers it can take sound from. */
+	soundServers = $state.raw<SoundServer[]>([]);
+	/** LedFx's own settings. There are more in it than a form shows. */
+	config = $state.raw<Settings>({});
+	palette = $state.raw<Palette>({ colors: [], gradients: [] });
+	/** What an update of LedFx changed, until someone has seen it. */
+	updateReport = $state.raw<UpdateReport | null>(null);
+	/** Everything has been read at least once. */
+	loaded = $state(false);
+	/** Why something could not be read the last time, by what it is. */
+	#problems = $state<Record<string, string>>({});
+	/** Why something that shows may be out of date. */
+	error = $derived.by((): string | undefined => Object.values(this.#problems)[0]);
+	/** What was never read yet. */
+	#missing = [...TOPICS, 'schemas'];
+
+	readonly previews: Previews;
+	#live: Live;
+	#fields = new WeakMap<SettingsSchema, Field[]>();
+
+	constructor() {
+		this.#live = new Live({
+			onStatus: (status) => (this.status = status),
+			onReady: () => this.#readAll()
+		});
+		this.previews = new Previews(this.#live);
+		for (const topic of TOPICS) this.#live.onChanged(topic, () => void this.refresh(topic));
+	}
+
+	/** Every light stands still, whether it is on or not. */
+	get paused(): boolean {
+		return this.system?.paused ?? false;
+	}
+
+	connect(): () => void {
+		this.#live.connect();
+		return () => this.#live.close();
+	}
+
+	#readers: Record<Topic, () => Promise<void>> = {
+		// shortcut: any change reads every light again. One small request; read single ones if a setup
+		// with hundreds of lights ever makes it slow.
+		lights: this.#reader('lights', async () => {
+			[this.virtuals, this.devices, this.system] = await Promise.all([
+				api.virtuals(),
+				api.devices(),
+				api.system()
+			]);
+		}),
+		scenes: this.#reader('scenes', async () => {
+			this.scenes = await api.scenes();
+		}),
+		playlists: this.#reader('playlists', async () => {
+			[this.playlists, this.player] = await Promise.all([api.playlists(), api.player()]);
+		}),
+		venues: this.#reader('venues', async () => {
+			this.venues = await api.venues();
+		}),
+		integrations: this.#reader('integrations', async () => {
+			this.integrations = await api.integrations();
+		}),
+		palette: this.#reader('palette', async () => {
+			this.palette = await api.palette();
+		}),
+		audio: this.#reader('audio', async () => {
+			[this.audio, this.soundServers] = await Promise.all([api.audio(), api.soundServers()]);
+		}),
+		nowPlaying: this.#reader('nowPlaying', async () => {
+			this.nowPlaying = await api.nowPlaying();
+		}),
+		config: this.#reader('config', async () => {
+			this.config = await api.config();
+		}),
+		// Not worth an error: the app works without it.
+		report: this.#reader('report', async () => {
+			this.updateReport = await api.updateReport().catch(() => null);
+		})
+	};
+	#readSchemas = this.#reader('schemas', async () => {
+		({
+			effectTypes: this.effectTypes,
+			deviceTypes: this.deviceTypes,
+			integrationTypes: this.integrationTypes,
+			soundServerTypes: this.soundServerTypes,
+			settings: this.settings,
+			nowPlayingEffects: this.nowPlayingEffects
+		} = await api.schemas());
+		// Made here, outside any $derived, so that a page can look them up in one.
+		for (const { id } of this.effectTypes) this.presetsOf(id);
+	});
+
+	/** Reads a topic again. After a change of our own: LedFx's notice about it may come later. */
+	refresh(topic: Topic): Promise<void> {
+		return this.#readers[topic]();
+	}
+
+	// A cache, filled while a page is drawn: reactive, it would be a change of state during that.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	#presets = new Map<string, Presets>();
+	/**
+	 * The presets of a type of effect, kept as LedFx has them while something shows them. Those of
+	 * every type are made with the schemas: one made in a $derived would belong to that $derived.
+	 */
+	presetsOf(type: string): Presets {
+		let presets = this.#presets.get(type);
+		if (!presets) {
+			presets = new Presets(type, (of, listener) => this.onPresetsChanged(of, listener));
+			this.#presets.set(type, presets);
+		}
+		return presets;
+	}
+
+	/** Calls the listener when a preset of an effect was added, changed or removed. */
+	onPresetsChanged(type: string, listener: () => void): () => void {
+		return this.#live.onPresetsChanged(type, listener);
+	}
+
+	/** Calls the listener with each spectrum, until the returned function is called. */
+	onSpectrum(listener: (bands: number[]) => void): () => void {
+		return this.#live.onSpectrum(listener);
+	}
+
+	/** Calls the listener with new lines of LedFx's log, and how many were left out before them. */
+	onLog(listener: (lines: LogLine[], missed: number) => void): () => void {
+		return this.#live.onLog(listener);
+	}
+
+	/** Calls the listener about once a second, while the light is drawn. */
+	onFrameRate(id: VirtualId, listener: (rate: FrameRate) => void): () => void {
+		return this.#live.onFrameRate(id, listener);
+	}
+
+	/** What a new light can't be called: LedFx keeps the names of devices for their own lights. */
+	get namesOfLights(): string[] {
+		return [...this.virtuals, ...this.devices].map(({ name }) => name);
+	}
+
+	virtual(id: VirtualId): Virtual | undefined {
+		return this.virtuals.find((virtual) => virtual.id === id);
+	}
+
+	device(id: DeviceId): Device | undefined {
+		return this.devices.find((device) => device.id === id);
+	}
+
+	scene(id: SceneId): Scene | undefined {
+		return this.scenes.find((scene) => scene.id === id);
+	}
+
+	playlist(id: PlaylistId): Playlist | undefined {
+		return this.playlists.find((playlist) => playlist.id === id);
+	}
+
+	venue(id: VenueId): Venue | undefined {
+		return this.venues.find((venue) => venue.id === id);
+	}
+
+	/** The venue a light is in. */
+	venueOf(id: VirtualId): Venue | undefined {
+		return this.venues.find((venue) => venue.lights.includes(id));
+	}
+
+	integration(id: IntegrationId): Integration | undefined {
+		return this.integrations.find((integration) => integration.id === id);
+	}
+
+	integrationType(id: string): IntegrationType | undefined {
+		return this.integrationTypes.find((type) => type.id === id);
+	}
+
+	soundServerType(id: string | undefined): SoundServerKind | undefined {
+		return this.soundServerTypes.find((type) => type.id === id);
+	}
+
+	deviceType(id: string): DeviceType | undefined {
+		return this.deviceTypes.find((type) => type.id === id);
+	}
+
+	effectType(id: string): EffectType | undefined {
+		return this.effectTypes.find((type) => type.id === id);
+	}
+
+	effectName(type: string): string {
+		return this.effectType(type)?.name ?? type;
+	}
+
+	/** What a light does now, in a word or two. */
+	doing = ({ active, effect }: Virtual): string =>
+		active && effect ? this.effectName(effect.type) : m.shared_off();
+
+	/** The fields of a type or of settings. None for one that this LedFx doesn't know. */
+	fieldsOf(schema: SettingsSchema | undefined): Field[] {
+		if (!schema) return [];
+		let fields = this.#fields.get(schema);
+		if (!fields) this.#fields.set(schema, (fields = parseFields(schema.schema, schema)));
+		return fields;
+	}
+
+	effectFields(type: string): Field[] {
+		return this.fieldsOf(this.effectType(type));
+	}
+
+	/** The devices a light's pixels are on. */
+	devicesOf(virtual: Virtual): Device[] {
+		return this.devices.filter(({ id }) => virtual.segments.some((part) => part.device_id === id));
+	}
+
+	/** What anything with an id is called. */
+	nameOf = (id: string): string | undefined =>
+		[
+			...this.virtuals,
+			...this.devices,
+			...this.scenes,
+			...this.playlists,
+			...this.venues,
+			...this.integrations
+		].find((each) => each.id === id)?.name;
+
+	/** What a setting can refer to, by name. */
+	get sources(): Sources {
+		const named = (items: { id: string; name: string }[]) =>
+			items.map(({ id, name }) => ({ value: id, label: name }));
+		return {
+			virtuals: named(this.virtuals),
+			scenes: named(this.scenes),
+			playlists: named(this.playlists)
+		};
+	}
+
+	/** A part on a device that is gone, or that LedFx couldn't load. Its pixels stay dark. */
+	isMissing({ device_id: id }: Segment): boolean {
+		return id !== GAP && !this.device(id);
+	}
+
+	/** How many LEDs a device has. Undefined for a gap, and as long as nobody knows. */
+	pixelsOf(id: Segment['device_id']): number | undefined {
+		return (id !== GAP && this.device(id)?.pixels) || undefined;
+	}
+
+	/** All of a device, or a gap of one pixel. */
+	wholeOf(id: Segment['device_id']): Segment {
+		return { device_id: id, start: 0, end: (this.pixelsOf(id) ?? 1) - 1, invert: false };
+	}
+
+	/** What is known of a device's shape. Rows that somebody set on its own light go before what it reports. */
+	shapeOf({ id, pixels, rows, columns }: Device): Available {
+		const own = this.virtuals.find(({ is_device }) => is_device === id);
+		const set = Number(own?.config.rows ?? 1);
+		if (set > 1 || !rows || !columns) return { id, pixels, rows: set };
+		return { id, pixels, rows, columns };
+	}
+
+	/** The lights with pixels on a device, its own one first. */
+	lightsOn({ id }: Device): Virtual[] {
+		return this.virtuals
+			.filter((virtual) => virtual.segments.some((part) => part.device_id === id))
+			.sort((a, b) => Number(b.is_device === id) - Number(a.is_device === id));
+	}
+
+	/** Also after each reconnect: what changed meanwhile was announced to nobody. */
+	#readAll(): void {
+		void this.#readSchemas();
+		for (const topic of TOPICS) void this.refresh(topic);
+		for (const presets of this.#presets.values()) presets.readAgain();
+	}
+
+	#reader(name: string, read: () => Promise<void>): () => Promise<void> {
+		let retry: ReturnType<typeof setTimeout>;
+		const run = latest(async () => {
+			clearTimeout(retry);
+			try {
+				await read();
+				delete this.#problems[name];
+				this.#missing = this.#missing.filter((each) => each !== name);
+				if (this.#missing.length === 0) this.loaded = true;
+			} catch (error) {
+				this.#problems[name] = messageOf(error);
+				// Without a connection everything is read again once there is one.
+				retry = setTimeout(() => this.status === 'ready' && void run(), RETRY_MS);
+			}
+		});
+		return run;
+	}
+}
+
+/** The LedFx of the app, for every component in it. */
+export const [useLedFx, provideLedFx] = createContext<LedFx>();

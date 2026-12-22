@@ -1,0 +1,29 @@
+import { expect, test } from 'vitest';
+import { readAudio } from './audio';
+
+const input = (id: string, name: string, more = {}) => ({
+	id,
+	name,
+	kind: 'system' as const,
+	host_api: 'ALSA',
+	available: true,
+	...more
+});
+
+test('names what lists an input for people', () => {
+	const { inputs, chosen, state } = readAudio({
+		inputs: [
+			input('a', 'pulse'),
+			input('b', 'kitchen', { kind: 'sendspin', host_api: null }),
+			input('c', 'bar', { kind: 'snapcast', host_api: null }),
+			input('d', 'phone', { kind: 'web', host_api: null })
+		],
+		chosen_id: 'b',
+		active_id: null,
+		state: 'idle',
+		reason: null
+	});
+	expect(inputs.map(({ system }) => system)).toEqual(['ALSA', 'Sendspin', 'Snapcast', 'Browser']);
+	expect(chosen?.name).toBe('kitchen');
+	expect(state).toBe('idle');
+});

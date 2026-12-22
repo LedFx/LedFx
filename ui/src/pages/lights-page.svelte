@@ -1,0 +1,52 @@
+<script lang="ts">
+	import PaletteIcon from '@lucide/svelte/icons/palette';
+	import PlusIcon from '@lucide/svelte/icons/plus';
+	import AllLights from '$lib/components/all-lights.svelte';
+	import EmptyState from '$lib/components/empty-state.svelte';
+	import LightCard from '$lib/components/light-card.svelte';
+	import NewLight from '$lib/components/new-light.svelte';
+	import PageHeader from '$lib/components/page-header.svelte';
+	import Player from '$lib/components/player.svelte';
+	import SaveScene from '$lib/components/save-scene.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { m } from '$lib/paraglide/messages.js';
+	import { href } from '$lib/router.svelte';
+	import { useLedFx } from '$lib/state/ledfx.svelte';
+
+	const ledfx = useLedFx();
+	let saving = $state(false);
+	let making = $state(false);
+	const on = $derived(ledfx.virtuals.filter((light) => light.active).length);
+</script>
+
+<PageHeader title={m.page_lights()} summary={m.lights_on({ on, total: ledfx.virtuals.length })}>
+	<Button variant="ghost" size="lg" class="text-muted-foreground" href={href({ name: 'colors' })}>
+		<PaletteIcon />{m.page_colors()}
+	</Button>
+	{#if on > 0}
+		<Button variant="outline" size="lg" onclick={() => (saving = true)}>
+			{m.shared_save_scene()}
+		</Button>
+	{/if}
+	{#if ledfx.devices.length > 0}
+		<Button size="lg" onclick={() => (making = true)}><PlusIcon />{m.shared_new_light()}</Button>
+	{/if}
+</PageHeader>
+
+{#if ledfx.virtuals.length > 0}
+	<Player />
+	<AllLights />
+	<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+		{#each ledfx.virtuals as light (light.id)}
+			<li><LightCard {light} /></li>
+		{/each}
+	</ul>
+{:else}
+	<EmptyState title={m.lights_none()}>
+		{m.lights_none_about()}
+		<a href={href({ name: 'add-device' })} class="text-link">{m.page_add_device()}</a>
+	</EmptyState>
+{/if}
+
+<SaveScene bind:open={saving} />
+<NewLight bind:open={making} />

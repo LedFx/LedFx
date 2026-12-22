@@ -1,0 +1,50 @@
+import { expect, test } from 'vitest';
+import { readNowPlaying } from './now-playing';
+
+const config = {
+	gradient: { enabled: false, variant: 'led_punchy' as const, virtual_ids: null },
+	track_text: { enabled: true, duration: 60, virtual_ids: [], preset_id: null },
+	album_art: { enabled: true, duration: 10, virtual_ids: [] }
+};
+const nothing = {
+	source: null,
+	track: null,
+	artwork: null,
+	gradient: null,
+	updated_at: null,
+	local_players: false
+};
+const track = { title: 'Steady Beat', artist: 'Test Bed', album: null, track_id: null };
+
+test('says nothing about what does not play', () => {
+	expect(readNowPlaying({ ...nothing, config })).toEqual({
+		track: undefined,
+		cover: undefined,
+		gradients: {},
+		uses: config,
+		asksPlayers: false
+	});
+});
+
+test('names a track by what its source knows', () => {
+	const named = (known: object) =>
+		readNowPlaying({ ...nothing, config, track: { ...track, ...known } }).track;
+	expect(named({})).toEqual({ title: 'Steady Beat', about: 'Test Bed' });
+	expect(named({ album: 'Generated' })?.about).toBe('Test Bed · Generated');
+	expect(named({ title: null })).toEqual({ title: 'Test Bed', about: '' });
+	expect(named({ title: null, artist: null })).toBeUndefined();
+});
+
+test('asks for the picture again when the cover is another', () => {
+	const artwork = {
+		src: 'now playing/cover.jpg',
+		content_type: null,
+		width: null,
+		height: null,
+		gradients: null
+	};
+	const cover = (hash: string) =>
+		readNowPlaying({ ...nothing, config, track, artwork: { ...artwork, hash } }).cover;
+	expect(cover('a1')).toContain('/api/v2/images/thumbnail?src=now+playing%2Fcover.jpg');
+	expect(cover('a1')).not.toBe(cover('b2'));
+});

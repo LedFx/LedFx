@@ -1,0 +1,42 @@
+import { expect, test } from 'vitest';
+import type { DeviceId, IntegrationId, PlaylistId, VirtualId } from '$lib/api/types';
+import { href, parseRoute, type Route } from './router.svelte';
+
+test.each<Route>([
+	{ name: 'lights' },
+	{ name: 'scenes' },
+	{ name: 'colors' },
+	{ name: 'audio' },
+	{ name: 'settings' },
+	{ name: 'log' },
+	{ name: 'devices' },
+	{ name: 'device', id: 'add' as DeviceId },
+	{ name: 'add-device' },
+	{ name: 'integration', id: 'int_1' as IntegrationId },
+	{ name: 'add-integration', type: 'qlc' },
+	{ name: 'playlist', id: 'pls_1' as PlaylistId },
+	{ name: 'add-device', type: 'e131' },
+	{ name: 'light', id: 'vrt_8k3q2m9xwz' as VirtualId },
+	{ name: 'light-settings', id: 'vrt_8k3q2m9xwz' as VirtualId },
+	// Ids of today's LedFx, some of them made by old releases.
+	{ name: 'light', id: 'dj bird/50% ü' as VirtualId }
+])('a link to $name leads back to it', (route) => {
+	expect(parseRoute(href(route as never))).toEqual(route);
+});
+
+test.each(['', '#', '#/'])('"%s" is the start page', (hash) => {
+	expect(parseRoute(hash)).toEqual({ name: 'lights' });
+});
+
+test.each([
+	'#/lights',
+	'#/lights/',
+	'#/lights/a/b',
+	'#/lights/%E0%A4%A',
+	'#/light-settings',
+	'#/nothing',
+	'#/devices/x/y',
+	'#/scenes/x'
+])('%s is not found', (hash) => {
+	expect(parseRoute(hash)).toEqual({ name: 'not-found' });
+});

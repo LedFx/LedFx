@@ -1,0 +1,98 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { ApiError } from '../errors';
+import { v2 } from '../http';
+import { runJob, searchEach } from './jobs';
+
+vi.mock('../http');
+
+const server = (name: string) => ({
+	name,
+	address: '192.0.2.1',
+	port: 1,
+	server_url: `ws://${name}`,
+	server_id: null
+});
+type Server = ReturnType<typeof server>;
+const isServer = (item: object): item is Server => 'server_url' in item;
+
+const job = (status: string, names: string[], problem: object | null = null) =>
+	({ id: 'job', kind: 'discover-sendspin', status, result: names.map(server), problem }) as never;
+
+const start = (first: never) => () => Promise.resolve(first);
+const names = (tell: ReturnType<typeof vi.fn>) =>
+	tell.mock.calls.map(([found]) => (found as Server[]).map(({ name }) => name));
+
+beforeEach(() => {
+	vi.useFakeTimers();
+	vi.mocked(v2.GET).mockReset();
+});
+afterEach(() => vi.useRealTimers());
+
+test('tells what was found so far, until the job ends', async () => {
+	vi.mocked(v2.GET)
+		.mockResolvedValueOnce(job('running', ['a', 'b']))
+		.mockResolvedValueOnce(job('succeeded', ['a', 'b', 'c']));
+	const tell = vi.fn();
+	const run = runJob(start(job('running', ['a'])), isServer, tell, new AbortController().signal);
+	await vi.runAllTimersAsync();
+	await run;
+	expect(names(tell)).toEqual([['a'], ['a', 'b'], ['a', 'b', 'c']]);
+	expect(v2.GET).toHaveBeenCalledTimes(2);
+});
+
+test('throws the job’s problem, after telling what it had found', async () => {
+	const problem = { status: 503, detail: 'No answer.' };
+	const tell = vi.fn();
+	const run = runJob(
+		start(job('failed', ['a'], problem)),
+		isServer,
+		tell,
+		new AbortController().signal
+	);
+	await expect(run).rejects.toEqual(new ApiError(503, 'No answer.'));
+	expect(names(tell)).toEqual([['a']]);
+});
+
+test('asks no more once the page is left', async () => {
+	const page = new AbortController();
+	const tell = vi.fn();
+	const run = runJob(start(job('running', [])), isServer, tell, page.signal);
+	await vi.advanceTimersByTimeAsync(0);
+	page.abort();
+	await vi.runAllTimersAsync();
+	await run;
+	expect(v2.GET).not.toHaveBeenCalled();
+	expect(tell).toHaveBeenCalledTimes(1);
+});
+
+test('a request that leaving the page stops is no failure', async () => {
+	const page = new AbortController();
+	vi.mocked(v2.GET).mockImplementation(() => {
+		page.abort();
+		return Promise.reject(new ApiError(0, 'LedFx doesn’t answer.')) as never;
+	});
+	const run = runJob(start(job('running', [])), isServer, vi.fn(), page.signal);
+	await vi.runAllTimersAsync();
+	await expect(run).resolves.toBeUndefined();
+});
+
+test('one search that fails lets the others go on, and says why', async () => {
+	vi.mocked(v2.GET).mockResolvedValue(job('succeeded', ['late']));
+	const tell = vi.fn();
+	const signal = new AbortController().signal;
+	const failed = vi.fn();
+	const searching = searchEach(
+		['lifx', 'wled'],
+		(kind) =>
+			kind === 'lifx'
+				? runJob(() => Promise.reject(new ApiError(409, 'Busy.')), isServer, tell, signal)
+				: runJob(start(job('running', [])), isServer, tell, signal),
+		failed
+	);
+	await vi.advanceTimersByTimeAsync(0);
+	expect(failed).toHaveBeenCalledWith('lifx', 'Busy.'); // while the other still runs
+	await vi.runAllTimersAsync();
+	await searching;
+	expect(failed).toHaveBeenCalledTimes(1);
+	expect(names(tell)).toEqual([[], ['late']]);
+});

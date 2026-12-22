@@ -1,0 +1,100 @@
+// Routes live after the "#", because LedFx serves the UI at / only.
+import type { DeviceId, IntegrationId, PlaylistId, VenueId, VirtualId } from '$lib/api/types';
+
+export type Route =
+	| { name: 'lights' }
+	| { name: 'colors' }
+	| { name: 'light'; id: VirtualId }
+	| { name: 'light-settings'; id: VirtualId }
+	| { name: 'light-layout'; id: VirtualId }
+	| { name: 'scenes' }
+	| { name: 'playlist'; id: PlaylistId }
+	| { name: 'venue'; id: VenueId }
+	| { name: 'audio' }
+	| { name: 'now-playing' }
+	| { name: 'sound-server'; id: string }
+	| { name: 'add-sound-server'; type?: string }
+	| { name: 'devices' }
+	| { name: 'device'; id: DeviceId }
+	| { name: 'add-device'; type?: string }
+	| { name: 'settings' }
+	| { name: 'log' }
+	| { name: 'about' }
+	| { name: 'integration'; id: IntegrationId }
+	| { name: 'add-integration'; type?: string }
+	| { name: 'not-found' };
+type Address = Exclude<Route, { name: 'not-found' }>;
+
+/**
+ * #/section or #/section/param. An id can be any text, so what isn't an id never shares a section
+ * with one: a device made by an older LedFx may be called "add".
+ */
+const ROUTES: { name: Address['name']; section: string; param?: 'id' | 'type' }[] = [
+	{ name: 'lights', section: '' },
+	{ name: 'colors', section: 'colors' },
+	{ name: 'light', section: 'lights', param: 'id' },
+	{ name: 'light-settings', section: 'light-settings', param: 'id' },
+	{ name: 'light-layout', section: 'light-layout', param: 'id' },
+	{ name: 'scenes', section: 'scenes' },
+	{ name: 'playlist', section: 'playlists', param: 'id' },
+	{ name: 'venue', section: 'venues', param: 'id' },
+	{ name: 'audio', section: 'audio' },
+	{ name: 'now-playing', section: 'now-playing' },
+	{ name: 'sound-server', section: 'sound-servers', param: 'id' },
+	{ name: 'add-sound-server', section: 'add-sound-server' },
+	{ name: 'add-sound-server', section: 'add-sound-server', param: 'type' },
+	{ name: 'settings', section: 'settings' },
+	{ name: 'log', section: 'log' },
+	{ name: 'about', section: 'about' },
+	{ name: 'integration', section: 'integrations', param: 'id' },
+	{ name: 'add-integration', section: 'add-integration' },
+	{ name: 'add-integration', section: 'add-integration', param: 'type' },
+	{ name: 'devices', section: 'devices' },
+	{ name: 'device', section: 'devices', param: 'id' },
+	{ name: 'add-device', section: 'add-device' },
+	{ name: 'add-device', section: 'add-device', param: 'type' }
+];
+
+export function parseRoute(hash: string): Route {
+	try {
+		const [section = '', value, ...rest] = hash
+			.replace(/^#?\/?/, '')
+			.split('/')
+			.map(decodeURIComponent);
+		const route = ROUTES.find((each) => each.section === section && !each.param === !value);
+		if (route && value !== '' && rest.length === 0) {
+			return { name: route.name, ...(route.param && { [route.param]: value }) } as Route;
+		}
+	} catch {
+		// Not percent-encoded text: no link of ours.
+	}
+	return { name: 'not-found' };
+}
+
+export function href(address: Address): string {
+	const values: { name: string; id?: string; type?: string } = address;
+	const { section, param } = ROUTES.find(
+		(each) => each.name === address.name && !each.param === !(values.id ?? values.type)
+	)!;
+	const value = param && values[param];
+	return `#/${section}${value ? `/${encodeURIComponent(value)}` : ''}`;
+}
+
+/** Goes to a page. replace: the one before it is no use to come back to. */
+export function goTo(address: Address, { replace = false } = {}): void {
+	if (replace) location.replace(href(address));
+	else location.hash = href(address);
+}
+
+class Router {
+	current = $state.raw<Route>(parseRoute(location.hash));
+
+	constructor() {
+		window.addEventListener('hashchange', () => {
+			this.current = parseRoute(location.hash);
+			window.scrollTo(0, 0);
+		});
+	}
+}
+
+export const router = new Router();

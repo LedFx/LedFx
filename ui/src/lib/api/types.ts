@@ -1,0 +1,73 @@
+// The names the app uses for the generated API types, with ids that can't be mixed up.
+import type { components as Live } from './generated/live';
+import type { components as V2 } from './generated/v2';
+
+/** The settings of anything: which ones there are is known at run time only, from its schema. */
+export type Settings = Record<string, unknown>;
+
+declare const kind: unique symbol;
+/** An id LedFx gave. Never make one, take one apart, or show one. */
+type Id<Kind extends string> = string & { readonly [kind]: Kind };
+export type VirtualId = Id<'virtual'>;
+export type DeviceId = Id<'device'>;
+export type SceneId = Id<'scene'>;
+export type PresetId = Id<'preset'>;
+export type PlaylistId = Id<'playlist'>;
+export type IntegrationId = Id<'integration'>;
+export type VenueId = Id<'venue'>;
+
+/** What a virtual runs. The settings are data for a form: their type depends on the effect. */
+export type Effect = Omit<V2['schemas']['UnknownPlugin'], 'available'> & { available?: boolean };
+
+/** Pixels of a device, or of the gaps in a matrix, which are no device's. */
+export type Segment = Omit<V2['schemas']['VirtualSegment'], 'device_id'> & {
+	device_id: DeviceId | typeof GAP;
+};
+export const GAP = 'gap';
+
+export type Virtual = Omit<
+	V2['schemas']['Virtual'],
+	'id' | 'is_device' | 'segments' | 'effect' | 'matching_preset_id'
+> & {
+	id: VirtualId;
+	/** The first preset with the settings that its effect has now. */
+	matching_preset_id: PresetId | null;
+	/** The device whose own virtual this is. */
+	is_device: DeviceId | null;
+	segments: Segment[];
+	effect: Effect | null;
+};
+
+export type { Device, DeviceSearch, FoundDevice, ServerAddress } from './v2/devices';
+export type { Removal, SceneRemoval } from './v2/removal';
+export type { CoverStyle, NowPlaying, NowPlayingUses } from './v2/now-playing';
+export type { Audio, AudioInput } from './v2/audio';
+export type { FoundServer, SoundServer } from './sound-servers';
+export type { Integration, Trouble } from './v2/integrations';
+export type { BrokenDmxLink, DmxDraft, DmxEntry, DmxLink, DmxTarget } from './v2/dmx';
+export type { QlcEvent, QlcLink, QlcLinkDraft, QlcWidget } from './v2/qlc';
+export type { AcceptedPictures, Picture } from './v2/pictures';
+export type { Preset } from './v2/presets';
+export type { Player, Playlist, PlaylistItem } from './v2/playlists';
+export type { NotSet, Scene, SceneEntry } from './v2/scenes';
+export type { Palette, Swatch, SwatchKind, SwatchUse } from './v2/palette';
+export type {
+	DeviceType,
+	EffectType,
+	IntegrationType,
+	SettingsKind,
+	Schemas,
+	SettingsSchema,
+	SoundServerKind,
+	SoundServerType,
+	ConfigSection
+} from './v2/schemas';
+export type { Imported } from './v2/config';
+export type { Venue } from './v2/venues';
+export type { System, UpdateReport, Updates } from './v2/system';
+export type { FrameRate } from './live';
+export type LogLine = Live['schemas']['LogLine'];
+
+/** Some LEDs of a device, in one colour. */
+export type PatternPart = V2['schemas']['DevicePatternPart'];
+export type Problem = V2['schemas']['Problem'];

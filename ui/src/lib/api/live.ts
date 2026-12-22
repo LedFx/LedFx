@@ -1,0 +1,159 @@
+// What LedFx tells by itself. The rest of the app knows only this module, not the messages.
+import { readFrame, type Frame } from '$lib/preview/frame';
+import type { Wanted } from '$lib/preview/previews';
+import { websocketUrl } from './address';
+import { BINARY_LAYOUTS } from './generated/live-messages';
+import { LiveSocket } from './live-socket';
+import { Notices, type Notice, type Resource } from './notices';
+import type { LogLine, VirtualId } from './types';
+
+export type ConnectionStatus = 'connecting' | 'ready' | 'reconnecting';
+
+/**
+ * What was read about a topic is out of date when one of these has changed. Whether a scene is on
+ * follows from the lights, and what it or a light shows from presets: LedFx has no notice of its own for that.
+ */
+const TOPIC_OF = {
+	lights: ['virtual', 'device', 'system', 'preset'],
+	scenes: ['scene', 'preset', 'virtual'],
+	playlists: ['playlist', 'playlist_player'],
+	venues: ['venue'],
+	integrations: ['integration'],
+	palette: ['color', 'gradient'],
+	audio: ['audio_device', 'sendspin_server', 'snapcast_server'],
+	nowPlaying: ['now_playing'],
+	config: ['config'],
+	report: ['migration_report']
+} satisfies Record<string, Resource[]>;
+
+export type Topic = keyof typeof TOPIC_OF;
+export const TOPICS = Object.keys(TOPIC_OF) as Topic[];
+
+export interface FrameRate {
+	/** What LedFx draws in a second, and what it aims for. */
+	fps: number;
+	targetFps: number;
+	/** How long it takes for one, on average. */
+	drawMs: number;
+	/** What the light's devices say of themselves. Only WLED does. */
+	devices: {
+		/** What it is sent in a second, and what it shows. */
+		sentFps: number | null;
+		fps: number | null;
+		/** How good its Wi-Fi is, in percent, and how strong in dBm. */
+		signal: number | null;
+		rssi: number | null;
+	}[];
+}
+
+export interface LiveOptions {
+	onStatus: (status: ConnectionStatus) => void;
+	/** What is read from now on can't miss a change. */
+	onReady: () => void;
+}
+
+export class Live {
+	#socket: LiveSocket;
+	#notices: Notices;
+
+	constructor({ onStatus, onReady }: LiveOptions) {
+		this.#socket = new LiveSocket({
+			url: websocketUrl('/api/v2/websocket'),
+			onLost: () => onStatus('reconnecting')
+		});
+		this.#notices = new Notices(this.#socket, {
+			resources: [...new Set(Object.values(TOPIC_OF).flat())],
+			onReady: () => {
+				onStatus('ready');
+				onReady();
+			}
+		});
+	}
+
+	connect = () => this.#socket.connect();
+	close = () => this.#socket.close();
+
+	onChanged(topic: Topic, listener: () => void): () => void {
+		return this.#notices.on(TOPIC_OF[topic], listener);
+	}
+
+	/** The presets of a type of effect. */
+	onPresetsChanged(effect: string, listener: () => void): () => void {
+		const isAbout = ({ id }: Notice) => id === null || id === effect;
+		return this.#notices.on(['preset'], (notices) => {
+			if (notices.some(isAbout)) listener();
+		});
+	}
+
+	/**
+	 * How loud each band of the sound is, from low to high: 0 to about 1. Nothing comes while LedFx
+	 * doesn't listen, which it only does for effects that need sound.
+	 */
+	onSpectrum(listener: (bands: number[]) => void): () => void {
+		return this.#socket.open(
+			{ type: 'subscribe_spectrum' },
+			{
+				onMessage: (message) => {
+					if (!(message instanceof ArrayBuffer)) return; // which bands there are
+					listener([...new Float32Array(message, BINARY_LAYOUTS.SpectrumFrame.data)]);
+				}
+			}
+		);
+	}
+
+	/**
+	 * New lines of LedFx's log, oldest first, starting with the latest from before. "Missed" is how many
+	 * were left out before these. No line comes twice, also when LedFx was gone in between.
+	 */
+	onLog(listener: (lines: LogLine[], missed: number) => void): () => void {
+		const at = ({ time }: LogLine) => Date.parse(time);
+		let latest = 0;
+		let known = 0;
+		return this.#socket.open(
+			{ type: 'subscribe_log' },
+			{
+				onAnswer: () => (known = latest),
+				onMessage: ({ lines, missed }) => {
+					const fresh = lines.filter((line) => at(line) > known);
+					latest = Math.max(latest, ...fresh.map(at));
+					if (fresh.length > 0) listener(fresh, missed);
+				}
+			}
+		);
+	}
+
+	/** About once a second, while the light is drawn. */
+	onFrameRate(id: VirtualId, listener: (rate: FrameRate) => void): () => void {
+		return this.#socket.open(
+			{ type: 'subscribe_virtual_diagnostics', virtual_id: id },
+			{
+				onMessage: ({ fps, target_fps, render_ms_average, devices }) =>
+					listener({
+						fps,
+						targetFps: target_fps,
+						drawMs: render_ms_average,
+						devices: devices.map(({ sent_fps, fps, signal_percent, rssi_dbm }) => ({
+							sentFps: sent_fps,
+							fps,
+							signal: signal_percent,
+							rssi: rssi_dbm
+						}))
+					})
+			}
+		);
+	}
+
+	/** The pictures of a light, in the colours that it gets, until the returned function is called. */
+	onFrame(id: VirtualId, wanted: Wanted, listener: (frame: Frame) => void): () => void {
+		const { maxPixels: max_pixels, fps } = wanted;
+		return this.#socket.open(
+			{ type: 'subscribe_virtual_preview', virtual_id: id, max_pixels, fps },
+			{
+				onMessage: (message) => {
+					const frame = readFrame(message);
+					if (frame) listener(frame);
+				}
+			}
+		);
+	}
+}

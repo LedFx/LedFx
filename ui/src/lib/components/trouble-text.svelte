@@ -1,0 +1,24 @@
+<!-- What LedFx says is wrong, and since when: the date too, when it wasn't today. -->
+<script lang="ts">
+	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
+	import type { Trouble } from '$lib/api/types';
+	import { m } from '$lib/paraglide/messages.js';
+
+	let { trouble }: { trouble: Trouble } = $props();
+	const since = $derived(new Date(trouble.since));
+	const isToday = $derived(since.toDateString() === new Date().toDateString());
+	const shown = $derived(
+		isToday
+			? since.toLocaleTimeString()
+			: since.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+	);
+</script>
+
+<ParaglideMessage
+	message={m.trouble_text_since}
+	inputs={{ reason: trouble.reason.replace(/\.$/, ''), when: shown }}
+>
+	{#snippet time({ children })}
+		<time datetime={trouble.since}>{@render children?.()}</time>
+	{/snippet}
+</ParaglideMessage>

@@ -1,0 +1,245 @@
+// Every request the app makes, one module per family.
+import { answer, v2 } from './http';
+import {
+	addSoundServer,
+	findSoundServers,
+	getSoundServers,
+	removeSoundServer,
+	updateSoundServer
+} from './sound-servers';
+import type { Effect, NotSet, Segment, Settings, Virtual, VirtualId } from './types';
+import {
+	addIntegration,
+	getIntegrations,
+	removeIntegration,
+	setDeskPaused,
+	setIntegrationActive,
+	updateIntegration
+} from './v2/integrations';
+import { addVirtual, addVirtuals, removeVirtual } from './v2/virtuals';
+import {
+	getDmxLinks,
+	getDmxValues,
+	removeDmxLink,
+	saveDmxLink,
+	setDmxLinkActive
+} from './v2/dmx';
+import {
+	addPicture,
+	getAcceptedPictures,
+	getPictures,
+	removePicture,
+	replacePicture
+} from './v2/pictures';
+import {
+	control,
+	getPlayer,
+	getPlaylists,
+	removePlaylist,
+	savePlaylist,
+	startPlaylist
+} from './v2/playlists';
+import { chooseInput, getAudio } from './v2/audio';
+import { exportConfig, getConfig, importConfig, resetConfig, updateConfig } from './v2/config';
+import { getNowPlaying, setPlayersAsked, updateNowPlaying } from './v2/now-playing';
+import { addSwatch, getPalette, getSwatchUse, removeSwatch, updateSwatch } from './v2/palette';
+import {
+	applyPreset,
+	getPresets,
+	removePreset,
+	renamePreset,
+	savePreset
+} from './v2/presets';
+import {
+	getQlcEvents,
+	getQlcLinks,
+	getQlcWidgets,
+	removeQlcLink,
+	saveQlcLink,
+	setQlcLinkActive
+} from './v2/qlc';
+import {
+	addScene,
+	getScenes,
+	removeScene,
+	renameScene,
+	retakeScene,
+	startScene
+} from './v2/scenes';
+import { getSchemas } from './v2/schemas';
+import {
+	addVenue,
+	getVenues,
+	pressPad,
+	releasePads,
+	removeVenue,
+	setVenueDeskPaused,
+	setVenueLights,
+	updateVenue
+} from './v2/venues';
+import {
+	addDevice,
+	endPattern,
+	findDevices,
+	getDevices,
+	removeDevice,
+	showPattern,
+	updateDevice
+} from './v2/devices';
+import { getDeviceRemoval, getLightRemoval, getSceneRemoval } from './v2/removal';
+import {
+	dismissUpdateReport,
+	getSystem,
+	getUpdateReport,
+	getUpdates,
+	restart,
+	setPaused
+} from './v2/system';
+
+/** All or nothing. Settings that aren't in config stay as they are; segments replace the old ones. */
+async function updateVirtual(
+	id: VirtualId,
+	changes: { active?: boolean; config?: Settings; segments?: Segment[] }
+): Promise<void> {
+	await answer(
+		// Which settings there are is known at run time only, from the schema.
+		v2.PATCH('/api/v2/virtuals/{virtual_id}', { ...at(id), body: changes as never })
+	);
+}
+
+const at = (id: VirtualId) => ({ params: { path: { virtual_id: id } } });
+
+export const api = {
+	virtuals: async () => (await answer(v2.GET('/api/v2/virtuals'))) as Virtual[],
+
+	addVirtual,
+	updateVirtual,
+	removeVirtual,
+	lightRemoval: getLightRemoval,
+	/** Another with the same parts, settings and effect. It is off, and no other light changes. */
+	duplicateLight: async (id: VirtualId, name: string): Promise<VirtualId> => {
+		const copy = v2.POST('/api/v2/virtuals/{virtual_id}/duplicate', { ...at(id), body: { name } });
+		return (await answer(copy)).id as VirtualId;
+	},
+	/** All of them, or none. */
+	addVirtuals,
+
+	/** On or off. Off keeps the effect. */
+	turn: async (id: VirtualId, active: boolean) => {
+		await answer(
+			v2.PATCH('/api/v2/virtuals/{virtual_id}', { ...at(id), body: { active }, keepalive: true })
+		);
+	},
+
+	/** Starts an effect with the settings this virtual last used for it. */
+	startEffect: async (id: VirtualId, type: string) =>
+		(await answer(
+			v2.PUT('/api/v2/virtuals/{virtual_id}/effect', { ...at(id), body: { type } })
+		)) as Effect,
+
+	/** Of this type of effect. LedFx refuses it (409) when another one, or none, runs by now. */
+	updateEffect: async (id: VirtualId, type: string, config: Settings) =>
+		(await answer(
+			v2.PATCH('/api/v2/virtuals/{virtual_id}/effect', {
+				...at(id),
+				// Which settings an effect takes is known at run time only, from its schema.
+				body: { type, config: config as never }
+			})
+		)) as Effect,
+
+	/** Starts what a virtual does on others too. Gives those that couldn't, which are passed over. */
+	copyEffect: async (id: VirtualId, targets: VirtualId[]) => {
+		const { not_set } = await answer(
+			v2.POST('/api/v2/virtuals/{virtual_id}/copy-effect', { ...at(id), body: { targets } })
+		);
+		return not_set as NotSet[];
+	},
+
+	devices: getDevices,
+	addDevice,
+	updateDevice,
+	deviceRemoval: getDeviceRemoval,
+	removeDevice,
+	showPattern,
+	endPattern,
+	findDevices,
+	presets: getPresets,
+	applyPreset,
+	savePreset,
+	renamePreset,
+	removePreset,
+	scenes: getScenes,
+	addScene,
+	retakeScene,
+	startScene,
+	renameScene,
+	removeScene,
+	sceneRemoval: getSceneRemoval,
+	playlists: getPlaylists,
+	savePlaylist,
+	removePlaylist,
+	startPlaylist,
+	player: getPlayer,
+	control,
+	venues: getVenues,
+	addVenue,
+	updateVenue,
+	setVenueLights,
+	removeVenue,
+	pressPad,
+	releasePads,
+	integrations: getIntegrations,
+	addIntegration,
+	updateIntegration,
+	setIntegrationActive,
+	removeIntegration,
+	qlcEvents: getQlcEvents,
+	qlcLinks: getQlcLinks,
+	qlcWidgets: getQlcWidgets,
+	dmxLinks: getDmxLinks,
+	dmxValues: getDmxValues,
+	saveDmxLink,
+	setDmxLinkActive,
+	removeDmxLink,
+	setDeskPaused,
+	setVenueDeskPaused,
+	/** It goes on with its effect, whatever the desk does. */
+	setLightDeskPaused: async (id: VirtualId, dmx_paused: boolean) => {
+		await answer(v2.PATCH('/api/v2/virtuals/{virtual_id}', { ...at(id), body: { dmx_paused } }));
+	},
+	saveQlcLink,
+	setQlcLinkActive,
+	removeQlcLink,
+	audio: getAudio,
+	chooseInput,
+	nowPlaying: getNowPlaying,
+	updateNowPlaying,
+	setPlayersAsked,
+	soundServers: getSoundServers,
+	addSoundServer,
+	updateSoundServer,
+	removeSoundServer,
+	findSoundServers,
+	pictures: getPictures,
+	acceptedPictures: getAcceptedPictures,
+	addPicture,
+	replacePicture,
+	removePicture,
+	palette: getPalette,
+	swatchUse: getSwatchUse,
+	addSwatch,
+	updateSwatch,
+	removeSwatch,
+	config: getConfig,
+	updateConfig,
+	exportConfig,
+	importConfig,
+	resetConfig,
+	system: getSystem,
+	setPaused,
+	restart,
+	updates: getUpdates,
+	schemas: getSchemas,
+	updateReport: getUpdateReport,
+	dismissUpdateReport
+};
