@@ -39,6 +39,7 @@ Virtuals:
 | `POST /virtuals` | Create a virtual (`{"config": {"name": "Küche"}}`); the id comes from the name (`k-che`) and is in the `Location` header |
 | `PATCH /virtuals/{virtual_id}` | Change only what you send: `config` settings, `segments`, `active`, `dmx_paused` |
 | `POST /virtuals/{virtual_id}/duplicate` | Make a copy, off, under a new name (`{"name": "Shelf 2"}`) |
+| `GET /virtuals/{virtual_id}/removal` | What deleting the virtual would delete and change |
 | `DELETE /virtuals/{virtual_id}` | Delete a virtual |
 | `GET`, `PUT`, `PATCH`, `DELETE /virtuals/{virtual_id}/effect` | Read, start (`{"type": "rainbow", "config": {…}}`), adjust (`{"config": {"speed": 2}}`; with `"type": "rainbow"` a 409 if another effect runs) or clear the effect |
 | `POST /virtuals/{virtual_id}/effect/randomize`, `…/effect/reset` | Random or default settings for the running effect |
@@ -56,7 +57,7 @@ Devices:
 | `GET /devices`, `GET /devices/{device_id}` | List devices, or read one: settings, address, whether it is online and why not, its virtuals |
 | `POST /devices` | Add a device (`{"type": "wled", "config": {"ip_address": "192.0.2.7"}}`) and a virtual for its pixels, whose id is `own_virtual_id` |
 | `PATCH /devices/{device_id}` | Change only the settings you send |
-| `GET /devices/{device_id}/removal` | What deleting the device would delete and shorten |
+| `GET /devices/{device_id}/removal` | What deleting the device would delete and change |
 | `DELETE /devices/{device_id}` | Delete a device and the virtuals it leaves without pixels |
 | `POST /devices/{device_id}/activate` | Open the connection to a device, without waiting for it |
 | `POST /devices/{device_id}/ping` | Ping a device four times |
@@ -91,6 +92,7 @@ Scenes:
 | `GET /scenes`, `GET /scenes/{scene_id}` | List the scenes, or read one: what each of its virtuals gets, and whether it is `active` |
 | `POST /scenes` | Create a scene from what the virtuals run now (`{"name": "Party"}`; `virtual_ids` for some of them), or from `virtuals` |
 | `PATCH /scenes/{scene_id}` | Change only what you send: `name`, `image`, `tags`, `virtuals` |
+| `GET /scenes/{scene_id}/removal` | What deleting the scene would delete and change |
 | `DELETE /scenes/{scene_id}` | Delete a scene, and what refers to it |
 | `POST /scenes/{scene_id}/snapshot` | Give a scene what its virtuals run now, or those of `virtual_ids` |
 | `POST /scenes/{scene_id}/activate` | Give the virtuals what the scene has for them; `not_set` names those that could not be set, and why |
@@ -559,8 +561,15 @@ Behaviour worth knowing:
   `virtual_ids` leaves the scene's `ignore` entries as they are.
 - A scene is `active` when its virtuals show what it gives them. A virtual that
   is gone does not count, and a scene with no other is never active. One that is
-  switched off does not show its effect, unless the scene also runs another
-  virtual on its pixels: the two can't both be on.
+  switched off does not show its effect, so the scene is not active. The
+  exception is a virtual that the scene itself leaves off, because it starts
+  another one on the same pixels after it: that one must be off.
+- `GET …/removal` answers what a `DELETE` would do, and changes nothing. For a
+  virtual or a device: the devices and virtuals that go, the virtuals, scenes,
+  venues and parts of now playing that change, and the DMX mappings that then do
+  nothing. For a scene: the playlists that go or lose it, the triggers and
+  listeners that go, and whether LedFx starts with it or shows it in silence. A
+  playlist of every scene is not listed.
 - v2 does not show a scene's `scene_midiactivate`, `scene_puturl` and
   `scene_payload`, which only v1 clients use. Every change through v2 keeps them.
 - `PUT …/effect` without a `config` restores the settings the virtual last used

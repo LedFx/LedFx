@@ -34,6 +34,13 @@ class _DummyVirtual:
         self.active = effect is not None
 
 
+class _DummyVirtuals(dict[str, _DummyVirtual]):
+    """Virtuals that share no pixels."""
+
+    def paused_by(self) -> dict[str, set[str]]:
+        return {virtual_id: set() for virtual_id in self}
+
+
 class _DummyEffect:
     def __init__(self, effect_type, config):
         self.type = effect_type
@@ -59,7 +66,7 @@ class _DummyLedFx:
         self.config = fake.config
         self.config_store = fake.config_store
         presets_module.ledfx_presets.update(presets or {})
-        self.virtuals = virtuals or {}
+        self.virtuals = _DummyVirtuals(virtuals or {})
         self.events = _DummyEvents()
         self.effects = _DummyEffectRegistry()
         fake.effects = self.effects

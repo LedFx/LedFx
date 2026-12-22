@@ -106,8 +106,10 @@ NO_NOTICE = frozenset(
         "/integrations/{integration_id}/mappings/{mapping_id}",  # the list has it
         "/integrations/{integration_id}/widgets",  # LedFx asks QLC+ each time
         "/jobs/{job_id}",  # who started a job asks until it has ended
+        "/scenes/{scene_id}/removal",  # it follows what uses the scene
         "/serial-ports",  # LedFx looks when it is asked
         "/system/updates",  # LedFx asks GitHub each time
+        "/virtuals/{virtual_id}/removal",  # it follows what uses the virtual
         "/virtuals/{virtual_id}/presets",  # it follows the virtual and the presets
     }
 )

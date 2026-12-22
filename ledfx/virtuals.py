@@ -79,6 +79,7 @@ from ledfx.names import (
     keeps_its_name,
     name_and_id,
 )
+from ledfx.now_playing_references import NowPlayingPart
 from ledfx.preview import DeviceFrames, PreviewKind
 from ledfx.temporary_effects import (
     PreviousEffect,
@@ -2026,12 +2027,26 @@ class _ShrinkingVirtual:
         self.virtual.update_segments(self.segments_before)
 
 
-class DeviceRemoval:
-    """What removing a device takes with it, worked out before anything
-    changes (see VirtualManager.remove_device)."""
+@dataclass(frozen=True)
+class VirtualReferences:
+    """What names virtuals, and so changes when they are deleted (see
+    VirtualManager.references_to)."""
 
-    def __init__(self, device_id: DeviceIdStr) -> None:
-        self.device_ids: list[DeviceIdStr] = [device_id]
+    scene_ids: list[str]
+    venue_ids: list[str]
+    virtual_ids: list[str]  # others, with an effect setting that names one
+    now_playing: list[NowPlayingPart]
+    # The ids of the DMX mappings on them, by the integration's id. These stay
+    # as they are.
+    dmx_mappings: dict[str, list[str]]
+
+
+class Removal:
+    """What removing a device or a virtual takes with it, worked out before
+    anything changes (see VirtualManager.remove_device and remove)."""
+
+    def __init__(self, *device_ids: DeviceIdStr) -> None:
+        self.device_ids: list[DeviceIdStr] = list(device_ids)
         self.virtuals_to_remove: list[Virtual] = []
         self.virtuals_to_shrink: list[_ShrinkingVirtual] = []
 
@@ -3140,7 +3155,51 @@ class VirtualManager:
             return None
         return DeviceIdStr(virtual.is_device)
 
-    def plan_device_removal(self, device_id: DeviceIdStr) -> DeviceRemoval:
+    def plan_removal(self, virtual_id: VirtualIdStr) -> Removal:
+        """What goes with a virtual: a device's own takes its device with it.
+        Changes nothing. NotFound for an unknown virtual."""
+        virtual = self.get_or_raise(virtual_id)
+        owner_id = self._owner_device_id(virtual)
+        if owner_id is not None:
+            return self.plan_device_removal(owner_id)
+        removal = Removal()
+        removal.virtuals_to_remove.append(virtual)
+        return removal
+
+    def references_to(self, virtuals: Sequence[Virtual]) -> VirtualReferences:
+        """What _forget_references changes, once these virtuals are deleted,
+        of what LedFx shows: not the settings that a virtual remembers for
+        effects it doesn't run, nor those of an effect that fades out. And the
+        DMX mappings that then do nothing."""
+        virtual_ids = [VirtualIdStr(virtual.id) for virtual in virtuals]
+        return VirtualReferences(
+            scene_ids=self._ledfx.scenes.naming(virtual_ids),
+            venue_ids=self._ledfx.venues.holding(virtual_ids),
+            virtual_ids=[
+                other.id
+                for other in self.values()
+                if other not in virtuals and self._effects_name(other, virtual_ids)
+            ],
+            now_playing=now_playing_references.parts_showing_on(
+                self._ledfx, virtual_ids
+            ),
+            dmx_mappings=self._ledfx.integrations.entries_for_virtuals(virtual_ids),
+        )
+
+    def _effects_name(
+        self, virtual: Virtual, virtual_ids: Sequence[VirtualIdStr]
+    ) -> bool:
+        """Whether a setting of an effect in use on virtual names one of
+        virtual_ids."""
+        return any(
+            self._ledfx.effects.stored_settings_without_virtual(
+                effect_type, settings, virtual_id
+            )
+            for effect_type, settings in self._effects_in_use(virtual)
+            for virtual_id in virtual_ids
+        )
+
+    def plan_device_removal(self, device_id: DeviceIdStr) -> Removal:
         """Which devices and virtuals go with a device, and which virtuals
         shrink. Changes nothing. NotFound for an unknown device; one that could
         not be loaded can be removed too."""
@@ -3149,7 +3208,7 @@ class VirtualManager:
             and self._ledfx.config_store.device_entry(device_id) is None
         ):
             raise NotFound("Device", device_id)
-        removal = DeviceRemoval(device_id)
+        removal = Removal(device_id)
         # A removed virtual can take another device with it, which can leave
         # more virtuals empty: look again until nothing more goes.
         found_more = True
@@ -3243,19 +3302,23 @@ class VirtualManager:
             for virtual in self.values()
             if any(
                 palette_id in settings.values()
-                for settings in self._settings_in_use(virtual)
+                for _effect_type, settings in self._effects_in_use(virtual)
             )
         }
 
-    def _settings_in_use(self, virtual: Virtual) -> Iterator[Mapping[str, object]]:
+    def _effects_in_use(
+        self, virtual: Virtual
+    ) -> Iterator[tuple[str, Mapping[str, object]]]:
+        """The type and settings of each."""
         # The effect that fades out goes on with the values it draws.
-        if isinstance(virtual.active_effect, Effect):
-            yield virtual.active_effect.stored_config.as_dict()
+        running = virtual.active_effect
+        if isinstance(running, Effect):
+            yield running.type, running.stored_config.as_dict()
         if virtual.entry is not None and virtual.entry.effect is not None:
-            yield virtual.entry.effect.config
+            yield virtual.entry.effect.type, virtual.entry.effect.config
         previous = self._temporary_effects.brings_back(virtual)
         if previous is not None:
-            yield previous.config.as_dict()
+            yield previous.type, previous.config.as_dict()
 
     def redraw_users_of(self, palette_id: str) -> None:
         """A colour or gradient changed: the running effects that use it draw
@@ -4313,6 +4376,31 @@ class VirtualManager:
     def running_in_the_way_of(self, virtual: Virtual) -> list[Virtual]:
         """The running virtuals that would pause if virtual ran."""
         return self._virtuals_in_the_way(virtual, virtual.segments)
+
+    def paused_by(self) -> dict[str, set[str]]:
+        """For each virtual's id, those of the virtuals that pause it when they
+        start. As _virtuals_in_the_way, but for all, and whatever runs now."""
+        pixels_on: dict[str, list[tuple[str, int, int]]] = {}
+        for virtual in self.values():
+            for device_id, start, end, _invert in virtual.segments:
+                pixels_on.setdefault(device_id, []).append((virtual.id, start, end))
+        paused_by: dict[str, set[str]] = {
+            virtual.id: set() for virtual in self.values()
+        }
+        for starting in self.values():
+            for device, pixel_ranges in self._pixel_ranges_on_hardware(
+                starting.segments
+            ):
+                paused = self._cannot_run_beside(starting, device.id)
+                paused |= {
+                    other_id
+                    for other_id, other_start, other_end in pixels_on[device.id]
+                    for start, end in pixel_ranges
+                    if other_start <= end and start <= other_end
+                }
+                for other_id in paused - {starting.id}:
+                    paused_by[other_id].add(starting.id)
+        return paused_by
 
     def run_again(self, virtual: Virtual) -> None:
         """Run a virtual that was paused for another's temporary effect, now

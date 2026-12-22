@@ -380,16 +380,24 @@ class PlaylistManager:
                 return True
             return False
 
+    def items_without_scene(self, scene_id: str) -> dict[str, list[PlaylistItem]]:
+        """What is left of each playlist that has the scene, once that is
+        deleted, by the playlist's id. With nothing left it is deleted too
+        (forget_scene)."""
+        return {
+            playlist_id: [item for item in playlist.items if item.scene_id != scene_id]
+            for playlist_id, playlist in self._core.config.playlists.items()
+            if any(item.scene_id == scene_id for item in playlist.items)
+        }
+
     def forget_scene(self, scene_id: str) -> None:
         """Drop a deleted scene's items from every playlist. A playlist this
         leaves with none is deleted too, as no items means every scene. Call
         follow_deletion next, for the running one. Does not save:
         SceneManager.destroy does."""
         assert_loop_thread(self._core.loop)
-        for playlist_id, playlist in list(self._core.config.playlists.items()):
-            remaining = [item for item in playlist.items if item.scene_id != scene_id]
-            if len(remaining) == len(playlist.items):
-                continue
+        for playlist_id, remaining in self.items_without_scene(scene_id).items():
+            playlist = self._core.config.playlists[playlist_id]
             if not remaining:
                 _LOGGER.info(
                     "Playlist %s deleted: its only scene, %s, was deleted",

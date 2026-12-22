@@ -70,6 +70,17 @@ def test_presets_of_fills_in_the_settings_a_preset_leaves_out(
     assert listed["slow"].config == {**defaults, "speed": 0.5}
 
 
+def test_the_defaults_of_an_effect_stay_when_a_caller_changes_its_copy(
+    ledfx: MagicMock,
+) -> None:
+    """They are worked out once for every caller."""
+    defaults = generate_default_config(ledfx.effects, "rainbow")
+    changed = generate_default_config(ledfx.effects, "rainbow")
+    changed["speed"] = 5.0
+
+    assert generate_default_config(ledfx.effects, "rainbow") == defaults
+
+
 def test_presets_of_changes_no_stored_or_built_in_preset(
     ledfx: MagicMock, presets: PresetManager
 ) -> None:

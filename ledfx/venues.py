@@ -281,6 +281,14 @@ class VenueManager:
                 return venue_id
         return None
 
+    def holding(self, virtual_ids: Collection[VirtualIdStr]) -> list[str]:
+        """The ids of the venues that these virtuals are in."""
+        return [
+            venue_id
+            for venue_id, venue in self._venues.items()
+            if any(virtual_id in venue.virtual_ids for virtual_id in virtual_ids)
+        ]
+
     def add_virtual(self, venue_id: str, virtual_id: VirtualIdStr) -> Venue:
         """Add a virtual to the venue; one that is in it already stays."""
         assert_loop_thread(self._ledfx.loop)

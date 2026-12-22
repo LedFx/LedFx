@@ -30,7 +30,6 @@ from ledfx.api.v2.models.virtuals import (
     ToolSeconds,
     start_after_end,
 )
-from ledfx.virtuals import DeviceRemoval as PlannedRemoval
 
 if TYPE_CHECKING:
     from ledfx.devices import Device as DeviceObject
@@ -145,29 +144,6 @@ def shown_device(
         own_virtual_id=own_virtual.id if own_virtual is not None else None,
         secrets_set=secrets_set(device.config),
     )
-
-
-class DeviceRemoval(BaseModel):
-    """What goes when a device is deleted."""
-
-    model_config = _CLOSED
-
-    device_ids: list[str] = Field(
-        description="The device, and each other device that goes with it: one "
-        "whose own virtual would be left without pixels"
-    )
-    virtual_ids: list[str] = Field(description="The virtuals that are deleted")
-    shortened_virtual_ids: list[str] = Field(
-        description="The virtuals that stay, without their pixels on those devices"
-    )
-
-    @classmethod
-    def of(cls, removal: PlannedRemoval) -> Self:
-        return cls(
-            device_ids=list(removal.device_ids),
-            virtual_ids=[virtual.id for virtual in removal.virtuals_to_remove],
-            shortened_virtual_ids=removal.shrinking_virtual_ids(),
-        )
 
 
 class Ping(BaseModel):

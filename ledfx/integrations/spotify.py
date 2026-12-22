@@ -209,6 +209,15 @@ class Spotify(Integration):
                 del self._data[scene_id][trigger_id]
 
     @override
+    def entries_for_scene(self, scene_id: str) -> list[str]:
+        """The ids of the scene's song triggers."""
+        return [
+            trigger.id
+            for trigger in self.song_triggers()
+            if trigger.scene_id == scene_id
+        ]
+
+    @override
     def forget_scene(self, scene_id: str) -> bool:
         """Drop the song triggers of a deleted scene."""
         if scene_id not in self._data:

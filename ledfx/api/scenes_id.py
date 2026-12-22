@@ -27,7 +27,9 @@ class SceneEndpoint(RestEndpoint):
         if scene is None:
             return await self.invalid_request(f"Scene {scene_id} does not exist")
 
-        payload = scene_payload(self._ledfx, scene_id, scene)
+        payload = scene_payload(
+            self._ledfx, scene, active=self._ledfx.scenes.is_active(scene_id)
+        )
 
         response = {
             "status": "success",

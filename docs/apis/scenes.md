@@ -139,12 +139,12 @@ If any virtual differs from its expected state based on the action, `active` ret
 
 - Scene with `action: "ignore"` on a virtual is always active regardless of the virtual's current state
 - Scene with `action: "stop"` is active only when the virtual has no effect running, or is switched off. Pausing all virtuals doesn't switch them off
-- Scene with `action: "forceblack"` is active only when the virtual shows black (Single Color #000000)
+- Scene with `action: "forceblack"` is active only when the virtual is on and shows black (Single Color #000000)
 - Scene with `action: "activate"` and preset is active when the virtual's effect matches the resolved preset configuration
 
 A virtual in the scene that no longer exists is left out of the comparison. A scene none of whose virtuals exist, or that has none, is not active.
 
-A virtual that is switched off keeps its effect, but doesn't show it: it matches a scene that stops it, and not one that starts that effect. The exception is a scene that starts effects on two virtuals that share pixels. They can't both be on, so one that is switched off still matches while another virtual of the scene runs on its pixels.
+A virtual that is switched off keeps its effect, but doesn't show it: it matches a scene that stops it, and not one that starts an effect on it (`activate` or `forceblack`). The exception is a scene that starts effects on two virtuals that share pixels. They can't both be on: the one that the scene starts last switches the other off, and that is how they match.
 
 More than one scene can be active.
 

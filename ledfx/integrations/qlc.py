@@ -387,18 +387,30 @@ class QLC(Integration):
             event_filter,
         )
 
+    def _events_of_scene(self, scene_id: str) -> list[StoredEvent]:
+        """The events that wait for the scene. One with no filter (stored as
+        null) waits for every scene, and is not among them."""
+        return [
+            event
+            for event in self.events()
+            if isinstance(event.event_filter, dict)
+            and event.event_filter.get("scene_id") == scene_id
+        ]
+
+    @override
+    def entries_for_scene(self, scene_id: str) -> list[str]:
+        """The ids of the events that wait for the scene."""
+        return [
+            event_id_of(event.event_type, event.event_filter)
+            for event in self._events_of_scene(scene_id)
+        ]
+
     @override
     def forget_scene(self, scene_id: str) -> bool:
-        """Delete the events that wait for a deleted scene. One with no
-        filter (stored as null) waits for every scene, and stays."""
-        events_of_scene = [
-            (event_type, event_filter)
-            for event_type, event_filter, _active, _payload in self._data
-            if isinstance(event_filter, dict)
-            and event_filter.get("scene_id") == scene_id
-        ]
-        for event_type, event_filter in events_of_scene:
-            self.delete_event(event_type, event_filter)
+        """Delete the events that wait for a deleted scene."""
+        events_of_scene = self._events_of_scene(scene_id)
+        for event in events_of_scene:
+            self.delete_event(event.event_type, event.event_filter)
         return bool(events_of_scene)
 
     def _remove_listener(self, event_type, event_filter):

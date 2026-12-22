@@ -73,6 +73,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
     },
     # DMXInput.with_ids is a class method that changes nothing.
     DMXInput: {
+        "entries_for_virtual",
         "get_live_dmx",
         "get_mappings",
         "mapped_ids",
@@ -80,7 +81,13 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "stored_mappings",
         "with_ids",
     },
-    IntegrationManager: {"get_of_type", "get_or_raise", "not_loaded"},
+    IntegrationManager: {
+        "entries_for_scene",
+        "entries_for_virtuals",
+        "get_of_type",
+        "get_or_raise",
+        "not_loaded",
+    },
     NowPlayingService: {
         "album_gradient_enabled",
         "get_current",
@@ -113,6 +120,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "get_or_raise",
         "get_playlist",
         "ids",
+        "items_without_scene",
         "list_playlists",
         "log_name",
         "missing_scene_ids",
@@ -146,6 +154,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
     SceneManager: {
         # ConfigStore.request_save.
         "save_to_config",
+        "active_ids",
         "current_look",
         "enum_source",
         "get",
@@ -158,6 +167,8 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "log_name",
         "names",
         "names_by_id",
+        "naming",
+        "plan_removal",
         "settings_started_by",
         "snapshot_virtuals",
         "using",
@@ -171,6 +182,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
     VenueManager: {
         "active_pad",
         "get_or_raise",
+        "holding",
         "is_paused",
         "list_venues",
         "shown_on",
@@ -202,7 +214,10 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "on_device",
         "own_virtual",
         "part_virtual",
+        "paused_by",
         "plan_device_removal",
+        "plan_removal",
+        "references_to",
         "running_effect",
         "running_effect_as_stored",
         "running_in_the_way_of",

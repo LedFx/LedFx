@@ -9,7 +9,6 @@ from ledfx.api.v2.models.devices import (
     DeviceCreate,
     DeviceNotLoaded,
     DevicePattern,
-    DeviceRemoval,
     DeviceUpdate,
     Ping,
     shown_device,
@@ -22,6 +21,7 @@ from ledfx.api.v2.models.plugins import (
     plugin_checks_config,
     registered_variant,
 )
+from ledfx.api.v2.models.removal import Removal
 from ledfx.configuration.models import PatternPart
 from ledfx.core import LedFxCore
 from ledfx.devices import Device as DeviceObject
@@ -114,14 +114,13 @@ async def delete_device(device_id: DeviceIdParam, ledfx: LedFxDep) -> None:
 
 
 @router.get("/devices/{device_id}/removal")
-async def get_device_removal(
-    device_id: DeviceIdParam, ledfx: LedFxDep
-) -> DeviceRemoval:
-    """Get what deleting the device would take with it.
+async def get_device_removal(device_id: DeviceIdParam, ledfx: LedFxDep) -> Removal:
+    """Get what deleting the device would take with it, and what it would change.
 
     It changes nothing, and is worked out as the delete itself does.
     """
-    return DeviceRemoval.of(ledfx.virtuals.plan_device_removal(device_id))
+    removal = ledfx.virtuals.plan_device_removal(device_id)
+    return Removal.of(removal, ledfx.virtuals.references_to(removal.virtuals_to_remove))
 
 
 @router.post("/devices/{device_id}/activate")
