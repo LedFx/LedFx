@@ -20,8 +20,20 @@ test('save the lights as a scene, get them back, change it, remove it', async ({
 	await expect(dialog.getByRole('checkbox', { name: 'Shelf strip' })).toBeChecked();
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('Evening');
 	await dialog.getByRole('checkbox', { name: 'Whole room' }).click();
+	// The scene is there before the dialog has faded, and its name is no other's.
+	const said = await dialog.getByRole('status').evaluateHandle((status) => {
+		const texts: string[] = [];
+		const listen = () => texts.push(status.textContent!.trim());
+		new MutationObserver(listen).observe(status, {
+			childList: true,
+			characterData: true,
+			subtree: true
+		});
+		return texts;
+	});
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(dialog).toBeHidden();
+	expect((await said.jsonValue()).filter(Boolean)).toEqual([]);
 
 	await page.getByRole('link', { name: 'Scenes' }).click();
 	const evening = page.getByRole('button', { name: 'Evening', exact: true });

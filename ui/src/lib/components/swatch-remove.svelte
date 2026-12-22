@@ -10,10 +10,10 @@
 		open: boolean;
 		kind: SwatchKind;
 		swatch: Swatch;
-		/** From a setting that holds its id: the setting takes the look itself, before the removal. */
-		release?: () => unknown;
+		/** From a setting that holds its id: the setting takes the look itself, or the id again. */
+		hold?: (isHeld: boolean) => unknown;
 	}
-	let { open = $bindable(), kind, swatch, release }: Props = $props();
+	let { open = $bindable(), kind, swatch, hold }: Props = $props();
 	const ledfx = useLedFx();
 	// Not the swatch itself: each reading of the store would ask again.
 	const id = $derived(swatch.id);
@@ -38,13 +38,19 @@
 		if (!use) return false;
 		const { lights, ...others } = use;
 		// The light of the setting that asks lets go of it.
-		const own = release ? 1 : 0;
+		const own = hold ? 1 : 0;
 		return lights.length > own || Object.values(others).some(({ length }) => length > 0);
 	});
 
 	async function remove() {
-		await release?.();
-		await ledfx.api.removeSwatch(kind, id);
+		const setting = hold; // it is none any more once it has let go
+		await setting?.(false);
+		try {
+			await ledfx.api.removeSwatch(kind, id);
+		} catch (error) {
+			await setting?.(true); // another setting of the same light has it too
+			throw error;
+		}
 	}
 </script>
 
@@ -53,7 +59,7 @@
 	title={m.remove_title({ name: swatch.name })}
 	description={isUsed
 		? m.swatch_remove_in_use()
-		: release
+		: hold
 			? m.swatch_remove_kept()
 			: m.swatch_remove_gone()}
 	canConfirm={!asking && !isUsed}

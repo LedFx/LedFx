@@ -50,16 +50,21 @@
 	let typed = $state<string>();
 	const submission = new Submission();
 	const name = $derived(typed ?? initial);
-	const isTaken = $derived(taken.some((each) => isSameName(each, name)));
+	/** From "Save" until it has faded: what is saved meanwhile has this very name. */
+	let isSaved = $state(false);
+	const isTaken = $derived(!isSaved && taken.some((each) => isSameName(each, name)));
 	const note = $derived(isTaken ? m.shared_name_taken() : noteOn?.(name.trim()));
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
+		isSaved = true;
 		if (await submission.run(() => save(name.trim()))) open = false;
+		else isSaved = false;
 	}
 	/** Once closed, so that nothing changes while it fades. */
 	function reset() {
 		typed = undefined;
+		isSaved = false;
 		submission.clear();
 		onclosed?.();
 	}
