@@ -279,7 +279,13 @@ async def test_deleting_the_paused_playlists_only_scene_keeps_the_recovery(
     ledfx.playlists = PlaylistManager(ledfx)
     ledfx.scenes = SceneManager(ledfx)
     await ledfx.playlists.create_or_replace(
-        {"id": "evening", "name": "Evening", "items": [{"scene_id": only_scene}]}
+        {
+            "id": "evening",
+            "name": "Evening",
+            "items": [{"scene_id": only_scene}],
+            # Long enough that the scene doesn't begin again before the silence.
+            "default_duration_ms": 60_000,
+        }
     )
     assert await ledfx.playlists.start("evening")
     await asyncio.sleep(0)  # it plays its scene
