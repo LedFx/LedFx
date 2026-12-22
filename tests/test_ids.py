@@ -22,6 +22,7 @@ def test_the_prefixes_never_change() -> None:
     assert {kind.name: kind.value for kind in IdKind} == {
         "VIRTUAL": "vrt",
         "DEVICE": "dev",
+        "HUB": "hub",
         "SCENE": "scn",
         "USER_PRESET": "pst",
         "PLAYLIST": "pls",

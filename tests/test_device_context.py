@@ -48,6 +48,18 @@ async def test_a_saved_device_config_reaches_its_stored_entry() -> None:
     assert parts.entries.saves_requested == 1
 
 
+async def test_a_device_saves_nothing_into_an_imported_config() -> None:
+    parts = device_context_parts()
+    imported = DeviceEntry(id="strip", type="dummy", config={"name": "imported"})
+    parts.entries.by_id["strip"] = imported
+    parts.entries.replaced = True
+    parts.context.save_device_config(
+        "strip", DummyDevice.Config.model_validate({"name": "strip", "pixel_count": 4})
+    )
+    assert imported.config == {"name": "imported"}
+    assert parts.entries.saves_requested == 0
+
+
 async def test_a_device_with_no_stored_entry_saves_nothing() -> None:
     parts = device_context_parts()
     parts.context.save_device_config(

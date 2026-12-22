@@ -62,6 +62,7 @@ class DeviceEntriesById:
     def __init__(self) -> None:
         self.by_id: dict[str, DeviceEntry] = {}
         self.saves_requested = 0
+        self.replaced = False
 
     def device_entry(self, id: str) -> DeviceEntry | None:
         return self.by_id.get(id)

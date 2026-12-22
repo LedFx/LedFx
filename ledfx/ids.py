@@ -29,6 +29,7 @@ class IdKind(StrEnum):
 
     VIRTUAL = "vrt"
     DEVICE = "dev"
+    HUB = "hub"
     SCENE = "scn"
     USER_PRESET = "pst"
     PLAYLIST = "pls"

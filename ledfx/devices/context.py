@@ -15,6 +15,7 @@ from concurrent.futures import Executor
 from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, Protocol, TypeVar, TypeVarTuple
 
+from ledfx.configuration.hubs import own_settings
 from ledfx.configuration.models import DeviceEntry, LedFxConfig
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices.addresses import Host, look_up
@@ -62,6 +63,10 @@ class DeviceVirtuals(Protocol):
 
 class DeviceEntries(Protocol):
     """The config store, as far as a device writes its own stored entry."""
+
+    replaced: bool
+    """Whether an import or a reset has replaced the config: LedFx runs on the new
+    one only after its restart."""
 
     def device_entry(self, id: str) -> DeviceEntry | None:
         """The stored entry of the device with this id, or None."""
@@ -189,10 +194,12 @@ class DeviceContext:
         """Write config to the device's stored entry, and ask for a save:
         what a device found out itself (a probed pixel count) outlives a
         restart. Nothing is written for a device with no stored entry (one
-        being added, before the DeviceManager stores it)."""
+        being added, before the DeviceManager stores it), nor into a config that
+        has replaced the one it runs with."""
         entry = self._entries.device_entry(device_id)
-        if entry is not None:
-            entry.config = config.as_dict()
+        if entry is not None and not self._entries.replaced:
+            # Not what its hub has: the DeviceManager stores that, on the loop.
+            entry.config = own_settings(entry, config.as_dict())
             self._entries.request_save()
 
     async def look_up(self, host: Host) -> IPv4Address:

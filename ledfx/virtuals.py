@@ -3007,8 +3007,7 @@ class VirtualManager:
             )
         if self._ledfx.devices.get(device_id) is not None:
             self._ledfx.devices.destroy(device_id)
-        config = self._ledfx.config
-        config.devices = [entry for entry in config.devices if entry.id != device_id]
+        self._ledfx.config_store.remove_device(device_id)
         self._ledfx.events.fire_event(
             ResourceChangedEvent(Resource.DEVICE, device_id, "removed")
         )

@@ -11,6 +11,7 @@ import pytest
 import serial
 from icmplib import Host
 
+from ledfx.configuration.hubs import all_settings
 from ledfx.devices import Device, DeviceManager, MatrixShape, NetworkedDevice
 from ledfx.devices.addresses import LOOKUP_TIMEOUT_S
 from ledfx.devices.dummy import DummyDevice
@@ -361,7 +362,10 @@ async def test_a_secret_is_kept_until_it_is_sent(
     v2_client: Client, device_id: str, name: str
 ) -> None:
     def stored() -> object:
-        return core_of(v2_client).config_store.device_entry(device_id).config.get(name)
+        core = core_of(v2_client)
+        settings = all_settings(core.config_store.device_entry(device_id), core.config)
+        assert settings is not None
+        return settings.get(name)
 
     async def change(config: dict[str, object]) -> DeviceJson:
         resp = await v2_client.patch(f"{D}/{device_id}", json={"config": config})

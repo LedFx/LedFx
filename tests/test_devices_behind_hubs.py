@@ -1,0 +1,194 @@
+"""Hue and OpenRGB devices that run while their bridge or server is a hub in the
+config."""
+
+import copy
+import json
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from ledfx.api.config import ConfigEndpoint
+from ledfx.configuration.hubs import all_settings
+from ledfx.configuration.migrations.hubs import give_devices_hubs
+from ledfx.configuration.migrations.report import MigrationReport
+from ledfx.configuration.models import DeviceEntry, LedFxConfig
+from ledfx.devices.hue import HueDevice
+from tests.test_hue_native_lifecycle import ZONE, FakeBridge, FakeSenders
+from tests.test_utilities.devices_core import devices_core
+from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
+from tests.v1_golden.harness import Step, build_app, replay
+
+Entry = dict[str, object]
+
+
+def hue(device_id: str, **changes: object) -> Entry:
+    config = {
+        "name": device_id,
+        "ip_address": "127.0.0.1",
+        "group_name": "Room",
+        "username": "user",
+        "clientkey": "11" * 16,
+        "entertainment_id": ZONE,
+        "pixel_count": 2,
+        "channel_ids": [7, 12],
+    }
+    return {"id": device_id, "type": "hue", "config": {**config, **changes}}
+
+
+@pytest.fixture
+def bridge() -> Iterator[FakeBridge]:
+    fake = FakeBridge()
+    fake.zone_names = ["Room", "Hall"]
+    with (
+        patch("ledfx.devices.hue.requests.request", side_effect=fake.request),
+        patch("ledfx.devices.hue.HueSender", side_effect=FakeSenders()),
+    ):
+        yield fake
+
+
+@pytest.fixture
+async def core(
+    bridge: FakeBridge, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[MagicMock]:
+    """Lounge and Hall are behind one hub."""
+    devices: list[object] = [hue("Lounge"), hue("Hall", group_name="Hall")]
+    stored = give_devices_hubs({"devices": devices}, MigrationReport())
+    async for core in devices_core(monkeypatch, stored):
+        yield core
+
+
+def device_of(core: MagicMock, device_id: str) -> HueDevice:
+    device = core.devices.get(device_id)
+    assert isinstance(device, HueDevice)
+    return device
+
+
+def stored_settings(core: MagicMock, device_id: str) -> dict[str, object]:
+    entry = core.config_store.device_entry(device_id)
+    settings = all_settings(entry, core.config)
+    assert settings is not None
+    return settings
+
+
+def logins_in(core: MagicMock) -> list[str | None]:
+    return [hub.login.username for hub in core.config.hubs if hub.login is not None]
+
+
+async def test_a_device_runs_with_its_hubs_address_and_login(core: MagicMock) -> None:
+    assert len(core.config.hubs) == 1
+    config = device_of(core, "Hall").config
+    assert config.ip_address == "127.0.0.1"
+    assert config.username == "user"
+    assert config.group_name == "Hall"
+
+
+async def test_a_new_login_of_one_device_leaves_the_others_alone(
+    core: MagicMock,
+) -> None:
+    changes = {"username": "mine", "clientkey": "33" * 16}
+    core.devices.update_device_config(device_of(core, "Lounge"), changes)
+
+    assert stored_settings(core, "Lounge")["username"] == "mine"
+    assert stored_settings(core, "Hall")["username"] == "user"
+    assert logins_in(core) == ["user", "mine"]
+
+
+async def test_what_a_device_finds_out_itself_leaves_its_hub_alone(
+    core: MagicMock,
+) -> None:
+    """It can store that from another thread, where no hub may be made."""
+    device = device_of(core, "Lounge")
+    hubs = copy.deepcopy(core.config.hubs)
+    entry = core.config_store.device_entry("Lounge")
+
+    device._set_config_values(pixel_count=7)
+
+    assert entry.config["pixel_count"] == 7
+    assert not {"ip_address", "username", "clientkey"} & entry.config.keys()
+    assert core.config.hubs == hubs
+
+
+async def test_a_login_from_a_new_pairing_at_the_start_is_stored(
+    core: MagicMock, bridge: FakeBridge
+) -> None:
+    bridge.revoked_usernames = {"user"}
+    await core.devices.async_initialize_devices()
+
+    assert stored_settings(core, "Lounge")["username"] == "paired"
+    assert stored_settings(core, "Hall")["username"] == "paired"
+    assert logins_in(core) == ["paired"]
+
+
+async def test_a_login_from_a_new_pairing_is_stored_when_the_area_is_not_found(
+    core: MagicMock, bridge: FakeBridge
+) -> None:
+    bridge.revoked_usernames = {"user"}
+    bridge.zone_names = ["Hall"]
+    await core.devices.async_initialize_devices()
+
+    assert stored_settings(core, "Lounge")["username"] == "paired"
+
+
+async def test_an_add_that_fails_leaves_no_hub(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hubs = list(core.config.hubs)
+    failing = MagicMock(side_effect=RuntimeError("no virtual"))
+    monkeypatch.setattr(core.virtuals, "add_for_device", failing)
+    new = {"name": "New", "ip_address": "127.0.0.8", "group_name": "Room"}
+
+    with pytest.raises(RuntimeError, match="no virtual"):
+        await core.devices.add_new_device("hue", new)
+
+    assert core.config.hubs == hubs
+    assert len(core.config.devices) == 2
+
+
+async def test_a_device_whose_hub_is_gone_is_not_loaded(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    stored = give_devices_hubs({"devices": [hue("Lounge")]}, MigrationReport())
+    async for core in devices_core(monkeypatch, {**stored, "hubs": []}):
+        assert core.devices.get("Lounge") is None
+        assert [entry.id for entry in core.devices.not_loaded()] == ["Lounge"]
+        assert "its bridge or server is gone" in caplog.text
+
+
+async def test_a_repaired_setting_does_not_bring_the_login_into_the_device(
+    monkeypatch: pytest.MonkeyPatch, bridge: FakeBridge
+) -> None:
+    broken = hue("Lounge", refresh_rate="fast")
+    stored = give_devices_hubs({"devices": [broken]}, MigrationReport())
+    async for core in devices_core(monkeypatch, stored):
+        assert device_of(core, "Lounge").config.username == "user"
+        (entry,) = core.config.devices
+        assert not {"ip_address", "username", "clientkey"} & entry.config.keys()
+        assert isinstance(entry.config["refresh_rate"], int)
+
+
+async def test_v1_shows_a_device_of_no_known_type_that_names_a_hub(
+    core: MagicMock,
+) -> None:
+    entry = {"id": "odd", "type": "gone", "hub_id": "hub_0", "config": {"name": "Odd"}}
+    core.config.devices.append(DeviceEntry.model_validate(entry))
+    steps: list[Step] = [("GET", "/api/config", ["devices"])]
+    (answer,) = await replay(build_app(core, (ConfigEndpoint,)), steps)
+    assert '\\"id\\": \\"odd\\", \\"type\\": \\"gone\\"' in json.dumps(answer)
+
+
+async def test_what_v1_exports_comes_back_with_hubs(tmp_path: Path) -> None:
+    """v1 exports whole devices, in a file that says it is of this version."""
+    core = fake_ledfx()
+    give_real_store(core, tmp_path)
+    exported: Entry = {
+        "schema_version": 13,
+        "devices": [hue("Lounge"), hue("Hall", group_name="Hall")],
+    }
+    await core.settings.import_config(exported, take_access_settings=False)
+
+    config = core.config
+    assert isinstance(config, LedFxConfig)
+    assert len(config.hubs) == 1
+    assert {device.hub_id for device in config.devices} == {config.hubs[0].id}

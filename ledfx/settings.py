@@ -17,6 +17,7 @@ from ledfx.configuration.migrations import (
     schema_version_of,
     where_it_failed,
 )
+from ledfx.configuration.migrations.hubs import give_devices_hubs
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import (
@@ -290,6 +291,8 @@ class Settings:
         # It names a report of the LedFx that the file comes from.
         raw.pop("migration_report", None)
         migrated = _migrated(raw, from_version, report)
+        # v1 exports devices without hubs, in a file of the current version.
+        migrated = give_devices_hubs(migrated, report)
         strip_envelope(migrated)
         backup = await asyncio.to_thread(self._back_up, "IMPORT")
         report_file: MigrationReportFile | None = None

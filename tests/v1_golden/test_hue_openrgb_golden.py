@@ -10,6 +10,7 @@ is recorded. Regenerate with:
 
 import json
 from collections.abc import AsyncIterator, Iterator
+from functools import partial
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -21,8 +22,11 @@ from ledfx.api import RestEndpoint
 from ledfx.api.config import ConfigEndpoint
 from ledfx.api.device import DeviceEndpoint
 from ledfx.api.devices import DevicesEndpoint
+from ledfx.configuration.migrations.hubs import give_devices_hubs
+from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.devices.hue import HueDevice
 from ledfx.devices.openrgb import OpenRGB
+from ledfx.ids import id_from_place
 from tests.test_hue_native_lifecycle import OTHER_ZONE, ZONE, FakeBridge, FakeSenders
 from tests.test_openrgb_lifecycle import (
     FakeClient,
@@ -272,7 +276,12 @@ def bridge() -> Iterator[FakeBridge]:
 async def ledfx(
     bridge: FakeBridge, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[MagicMock]:
-    async for core in devices_core(monkeypatch, {"devices": DEVICES}):
+    # v1 doesn't show the ids of hubs, so they take none of the listed ones.
+    monkeypatch.setattr(
+        "ledfx.configuration.hubs.new_id", partial(id_from_place, owner_id="", place=0)
+    )
+    stored = give_devices_hubs({"devices": DEVICES}, MigrationReport())
+    async for core in devices_core(monkeypatch, stored):
         yield core
 
 
@@ -314,7 +323,8 @@ async def test_v1_shows_devices_that_are_offline_unchanged(ledfx: MagicMock) -> 
 async def test_v1_shows_devices_that_are_not_whole_unchanged(
     bridge: FakeBridge, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async for core in devices_core(monkeypatch, {"devices": NOT_WHOLE}):
+    stored = give_devices_hubs({"devices": NOT_WHOLE}, MigrationReport())
+    async for core in devices_core(monkeypatch, stored):
         records = await replay(build_app(core, ENDPOINTS), ALL_SHOWN)
         check("hue_openrgb", "not_whole", records)
 

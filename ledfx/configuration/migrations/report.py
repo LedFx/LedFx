@@ -24,6 +24,7 @@ ReportCode = Literal[
     "second_own_virtual",
     "too_many_segments",
     "equal_gradient",
+    "unreadable_hub",
 ]
 """Why an entry is in the report, for a program: the reason is for people."""
 

@@ -8,14 +8,17 @@ from ledfx.api import RestEndpoint
 from ledfx.api.presets import v1_builtin_presets
 from ledfx.api.utils import resolve_audio_config
 from ledfx.configuration.half_emoji import json_dump
+from ledfx.configuration.hubs import all_settings
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import (
     RESTART_FIELDS,
     AudioConfig,
+    DeviceEntry,
     LedFxConfig,
 )
 from ledfx.configuration.schema import V2_ONLY_SETTINGS
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION
+from ledfx.devices import Device
 from ledfx.errors import Invalid
 from ledfx.power import RESTART_EXIT_CODE
 from ledfx.settings import ConfigNotWritten, MigrationFailed
@@ -41,6 +44,20 @@ def _refuse_v2_settings(patch: Mapping[str, object]) -> None:
     silence_scene = patch.get("silence_scene")
     if isinstance(silence_scene, dict) and "let_go" in silence_scene:
         raise Invalid("Unknown/forbidden silence_scene config key: 'let_go'")
+
+
+def _as_v1_shows(entry: DeviceEntry, config: LedFxConfig) -> dict[str, object]:
+    """A stored device as v1 knows it: with the settings that its hub has, in the
+    order of the device's config."""
+    settings = all_settings(entry, config)
+    if settings is None:  # its hub is gone
+        settings = entry.config
+    if entry.hub_id is not None and entry.type in Device.registry():
+        order = Device.registry()[entry.type].config_model().model_fields
+        in_order = {name: settings[name] for name in order if name in settings}
+        # Then those that the type doesn't declare, such as a Hue's pixel_count.
+        settings = in_order | settings
+    return json_dump(entry.model_copy(update={"hub_id": None, "config": settings}))
 
 
 class ConfigEndpoint(RestEndpoint):
@@ -79,6 +96,7 @@ class ConfigEndpoint(RestEndpoint):
                 # v1-compat: with none saved, the answer is as it always was.
                 keys.discard("effect_definitions")
         dumped = json_dump(config)
+        dumped["devices"] = [_as_v1_shows(entry, config) for entry in config.devices]
         # GET has always shown the resolved audio device (the old schema resolved it).
         audio = resolve_audio_config(AudioConfig, json_dump(config.audio))
         dumped["audio"] = _without_v2_settings(audio)

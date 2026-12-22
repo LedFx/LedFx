@@ -3,7 +3,7 @@ import json
 import logging
 import threading
 import time
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
 from functools import cached_property
@@ -42,6 +42,7 @@ from ledfx.configuration.fields import (
     output_setting_fields,
     register_enum_source,
 )
+from ledfx.configuration.hubs import all_settings
 from ledfx.configuration.models import DeviceEntry, PatternPart
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.device_patterns import DevicePatterns
@@ -1755,11 +1756,19 @@ class DeviceManager(RegistryLoader[Device]):
         assert_loop_thread(self._ledfx.loop)
         for device in config:
             _LOGGER.info("Loading device from config: %s", device)
+            settings = all_settings(device, self._ledfx.config)
+            if settings is None:
+                _LOGGER.warning(
+                    "Failed to load device %s: its bridge or server is gone from the"
+                    " config",
+                    stored_name_and_id(device.config, device.id),
+                )
+                continue
             try:
                 created = self._ledfx.devices.create(
                     id=device.id,
                     type=device.type,
-                    config=device.config,
+                    config=settings,
                     context=self._context,
                     lenient=self._ledfx.config_store.quarantine,
                     lenient_entry=device,
@@ -1899,6 +1908,18 @@ class DeviceManager(RegistryLoader[Device]):
         up to its own SHUTDOWN_TIMEOUT_S: together, not one after another."""
         await asyncio.gather(*(shut_down(device) for device in self._known_devices()))
 
+    async def _store_login_from(self, device: Device, set_up: Awaitable[None]) -> None:
+        """Wait until a loaded device is set up. Its bridge may give it a new
+        login, which is stored at once, also when a later step fails."""
+        config = device.config
+        try:
+            await set_up
+        finally:
+            if device.config is not config and self.get(device.id) is device:
+                self._ledfx.config_store.store_device_settings(
+                    device.id, device.config.as_dict()
+                )
+
     async def async_initialize_devices(self):
         """Set up the loaded devices, all at once. One that fails is kept,
         and warned about."""
@@ -1906,7 +1927,11 @@ class DeviceManager(RegistryLoader[Device]):
             device for device in self.values() if hasattr(device, "async_initialize")
         ]
         results = await asyncio.gather(
-            *(device.async_initialize() for device in devices), return_exceptions=True
+            *(
+                self._store_login_from(device, device.async_initialize())
+                for device in devices
+            ),
+            return_exceptions=True,
         )
         for device, result in zip(devices, results, strict=True):
             if isinstance(result, ValidationError):
@@ -2135,8 +2160,6 @@ class DeviceManager(RegistryLoader[Device]):
             raise ValueError("LedFx is stopping")
         if self._ledfx.config_store.replaced:
             raise ValueError("LedFx restarts with another config")
-        config = self._ledfx.config
-        entries_before = list(config.devices)
         with self._ledfx.config_store.transaction(virtuals=()):
             self._objects[device.id] = device
             try:
@@ -2148,7 +2171,7 @@ class DeviceManager(RegistryLoader[Device]):
                 self._ledfx.virtuals.add_for_device(device, sub_virtuals, wled_matrix)
             except BaseException:
                 super().destroy(device.id)
-                config.devices = entries_before
+                self._ledfx.config_store.remove_device(device.id)
                 raise
 
     def _known_devices(self) -> list[Device]:
@@ -2275,7 +2298,9 @@ class DeviceManager(RegistryLoader[Device]):
             raise RefusedConfig(str(err)) from err
         if new_name is not None:
             self._rename_own_virtual(device)
-        self._context.save_device_config(device.id, device.config)
+        self._ledfx.config_store.store_device_settings(
+            device.id, device.config.as_dict()
+        )
 
     async def refresh_address(self, device: Device) -> None:
         """Look a WLED's address up again, before it is activated: it may

@@ -691,7 +691,9 @@ class RegistryLoader(Generic[RegistryObject]):
         skipped (its stored config is left untouched)."""
         from pydantic import ValidationError
 
+        from ledfx.configuration.hubs import own_settings
         from ledfx.configuration.lenient import lenient_validate
+        from ledfx.configuration.models import DeviceEntry
 
         model = _cls.config_model()
         with suppress(ValidationError):
@@ -721,7 +723,12 @@ class RegistryLoader(Generic[RegistryObject]):
                     stored_name_and_id(raw, id),
                 )
             else:
-                entry.config = config.as_dict()
+                settings = config.as_dict()
+                entry.config = (
+                    own_settings(entry, settings)
+                    if isinstance(entry, DeviceEntry)
+                    else settings
+                )
                 self._ledfx.config_store.request_save()
         return config
 

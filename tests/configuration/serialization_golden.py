@@ -22,6 +22,7 @@ from pydantic import ValidationError
 from pydantic.json_schema import JsonSchemaValue
 
 import ledfx.utils
+from ledfx.configuration.hubs import all_settings
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from tests.configuration.model_schema import _registry_by_kind
@@ -55,7 +56,7 @@ def _sha(text: str) -> str:
 
 def _plugin_entries(data: LedFxConfig) -> list[tuple[str, str, dict[str, object]]]:
     """(kind, type, stored config) for every plugin config in data."""
-    entries = [("devices", e.type, e.config) for e in data.devices]
+    entries = [("devices", e.type, all_settings(e, data) or {}) for e in data.devices]
     entries += [("integrations", e.type, e.config) for e in data.integrations]
     for virtual in data.virtuals:
         if virtual.effect is not None:

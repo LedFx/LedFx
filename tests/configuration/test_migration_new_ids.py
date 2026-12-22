@@ -162,6 +162,7 @@ def test_an_id_is_computed_from_the_old_one() -> None:
     assert ids == {
         IdKind.VIRTUAL: "vrt_qbyqxvfd2h",
         IdKind.DEVICE: "dev_7hhj2xrk44",
+        IdKind.HUB: "hub_dgrj5mjxp4",
         IdKind.SCENE: "scn_3tqmhbrfxc",
         IdKind.USER_PRESET: "pst_1d02tyvgph",
         IdKind.PLAYLIST: "pls_nnwxzhpm58",
