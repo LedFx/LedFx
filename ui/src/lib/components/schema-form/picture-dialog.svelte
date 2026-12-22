@@ -1,58 +1,88 @@
 <!-- The pictures that LedFx has, to choose from, to add to, and to remove your own. -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
 	import UploadIcon from '@lucide/svelte/icons/upload';
-	import type { AcceptedPictures, Picture } from '$lib/api/types';
-	import { nameOfPicture, namesakeOf } from '$lib/api/v2/pictures';
+	import { messageOf } from '$lib/api/errors';
+	import type { AcceptedPictures, Picture, Use } from '$lib/api/types';
+	import { namesakeOf } from '$lib/api/v2/pictures';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
+	import { keepFocus } from '$lib/focus';
 	import { Submission } from '$lib/state/submission.svelte';
-	import { byName } from '$lib/text';
+	import { isFound } from '$lib/text';
 	import ConfirmDialog from '../confirm-dialog.svelte';
 	import ErrorText from '../error-text.svelte';
 	import PictureTile from '../picture-tile.svelte';
-	import Thumbnail, { pictureReplaced } from './thumbnail.svelte';
+	import SearchField from '../search-field.svelte';
+	import UseList from '../use-list.svelte';
+	import Thumbnail from './thumbnail.svelte';
 
 	interface Props {
 		open: boolean;
 		path: string;
+		/** All that LedFx has. */
+		pictures: Picture[];
+		/** Reads them again. */
+		read: () => Promise<void>;
 		onchange: (path: string) => void;
 	}
-	let { open = $bindable(), path, onchange }: Props = $props();
+	let { open = $bindable(), path, pictures, read, onchange }: Props = $props();
 	const ledfx = useLedFx();
 
-	let pictures = $state.raw<Picture[]>([]);
 	const submission = new Submission();
-	const read = async () => {
-		pictures = (await ledfx.api.pictures()).toSorted(byName);
-	};
 	let accepted = $state.raw<AcceptedPictures>();
 	$effect(() => {
 		if (!open) return;
-		void submission.run(async () => {
-			[accepted] = await Promise.all([ledfx.api.acceptedPictures(), read()]);
-		});
+		search = '';
+		void submission
+			.run(async () => {
+				[accepted] = await Promise.all([ledfx.api.acceptedPictures(), read()]);
+			})
+			.then(tick)
+			.then(() => tileOfChosen()?.scrollIntoView({ block: 'nearest' }));
 	});
 
+	let content = $state<HTMLElement | null>(null);
+	let adder = $state<HTMLElement | null>(null);
+	const tileOfChosen = () => content?.querySelector<HTMLElement>('[aria-pressed="true"]');
+	/** The button that was pressed is gone, or was off for a while. */
+	const goOn = () => (tileOfChosen() ?? adder)?.focus();
+
 	const chosen = $derived(pictures.find((each) => each.path === path));
+	let search = $state('');
+	const found = $derived(pictures.filter(({ name }) => isFound(search, name)));
 	const groups = $derived(
 		[
-			{ title: m.picture_dialog_yours(), items: pictures.filter(({ isMine }) => isMine) },
-			{ title: m.picture_dialog_ledfx(), items: pictures.filter(({ isMine }) => !isMine) }
+			{ title: m.picture_dialog_yours(), items: found.filter(({ isMine }) => isMine) },
+			{ title: m.picture_dialog_ledfx(), items: found.filter(({ isMine }) => !isMine) }
 		].filter(({ items }) => items.length > 0)
 	);
 
+	/** With more than these one looks for a name, not for a picture. */
+	const MANY = 24;
 	let picker = $state<HTMLInputElement>();
 	/** One whose name is taken: it waits for what to do with it. */
 	let clash = $state.raw<{ file: File; with: Picture }>();
 	let asking = $state(false);
-	function choose(file: File) {
+	async function choose(file: File) {
+		if (accepted && file.size > accepted.bytes) {
+			const { megabytes } = accepted;
+			submission.problem = m.picture_dialog_too_large({ name: file.name, megabytes });
+			return;
+		}
 		const namesake = namesakeOf(file, pictures);
-		if (!namesake) return void submission.run(() => add(file));
-		clash = { file, with: namesake };
-		asking = true;
+		if (namesake) {
+			clash = { file, with: namesake };
+			asking = true;
+			return;
+		}
+		const isAdded = await submission.run(() => add(file));
+		await tick();
+		if (isAdded) goOn();
+		else adder?.focus();
 	}
 	async function add(file: File) {
 		const added = await ledfx.api.addPicture(file);
@@ -64,21 +94,36 @@
 	}
 	async function replace() {
 		const { file, with: old } = clash!;
-		pictureReplaced(await ledfx.api.replacePicture(old.path, file));
+		await ledfx.api.replacePicture(old.path, file);
 		await read();
 		onchange(old.path);
 	}
 
+	/** Kept while the question is up: once removed, none is chosen. */
+	let asked = $state.raw<Picture>();
 	let removing = $state(false);
+	let use = $state.raw<Use>();
+	let unread = $state<string>();
+	const isUsed = $derived(!!use && Object.values(use).some(({ length }) => length > 0));
+	async function askToRemove(picture: Picture) {
+		use = unread = undefined;
+		asked = picture;
+		removing = true;
+		try {
+			use = await ledfx.api.pictureUse(picture.path);
+		} catch (error) {
+			unread = messageOf(error);
+		}
+	}
 	async function remove() {
-		await ledfx.api.removePicture(chosen!.path);
+		await ledfx.api.removePicture(asked!.path);
 		onchange('');
 		await read();
 	}
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="flex max-h-[85dvh] flex-col sm:max-w-2xl">
+	<Dialog.Content bind:ref={content} class="flex max-h-[85dvh] flex-col sm:max-w-2xl">
 		<Dialog.Header>
 			<Dialog.Title>{m.picture_dialog_title()}</Dialog.Title>
 			<Dialog.Description>
@@ -87,7 +132,12 @@
 			</Dialog.Description>
 		</Dialog.Header>
 		<div class="flex flex-wrap items-center gap-2">
-			<Button variant="outline" disabled={submission.busy} onclick={() => picker?.click()}>
+			<Button
+				bind:ref={adder}
+				variant="outline"
+				disabled={submission.busy}
+				onclick={() => picker?.click()}
+			>
 				<UploadIcon />{m.picture_dialog_add()}
 			</Button>
 			<Button variant="ghost" disabled={path === ''} onclick={() => onchange('')}>
@@ -98,13 +148,20 @@
 					variant="ghost"
 					class="text-muted-foreground"
 					disabled={submission.busy}
-					onclick={() => (removing = true)}
+					onclick={() => askToRemove(chosen)}
 				>
 					<Trash2Icon />{m.picture_dialog_remove({ name: chosen.name })}
 				</Button>
 			{/if}
 		</div>
 		<ErrorText message={submission.problem} />
+		{#if pictures.length > MANY}
+			<SearchField
+				bind:value={search}
+				label={m.picture_dialog_search()}
+				placeholder={m.picture_dialog_search_all({ count: pictures.length })}
+			/>
+		{/if}
 		<div class="-mx-4 grid min-h-0 flex-1 gap-4 overflow-y-auto px-4 pb-1">
 			{#each groups as { title, items } (title)}
 				<section aria-label={title}>
@@ -120,6 +177,7 @@
 								<!-- Only the chosen one moves: a page full of moving pictures is hard to look at. -->
 								<Thumbnail
 									path={item.path}
+									version={item.version}
 									moving={item.isMoving && item.path === path}
 									class="aspect-square w-full"
 								/>
@@ -127,6 +185,10 @@
 						{/each}
 					</div>
 				</section>
+			{:else}
+				{#if search}
+					<p class="text-sm text-muted-foreground">{m.picture_dialog_none({ search })}</p>
+				{/if}
 			{/each}
 		</div>
 	</Dialog.Content>
@@ -141,7 +203,7 @@
 	onchange={({ currentTarget }) => {
 		const file = currentTarget.files?.[0];
 		currentTarget.value = ''; // so that the same file can be chosen again
-		if (file) choose(file);
+		if (file) void choose(file);
 	}}
 />
 <ConfirmDialog
@@ -150,6 +212,7 @@
 	description={m.picture_dialog_replace_about()}
 	action={m.action_replace()}
 	confirm={replace}
+	onclosed={() => keepFocus(goOn)}
 >
 	<Button variant="outline" size="lg" disabled={submission.busy} onclick={keepBoth}>
 		{m.picture_dialog_keep_both()}
@@ -157,7 +220,12 @@
 </ConfirmDialog>
 <ConfirmDialog
 	bind:open={removing}
-	title={m.remove_title({ name: nameOfPicture(path) })}
-	description={m.picture_dialog_remove_about()}
+	title={m.remove_title({ name: asked?.name ?? '' })}
+	description={isUsed ? m.picture_dialog_remove_in_use() : m.picture_dialog_remove_about()}
+	canConfirm={!!use}
 	confirm={remove}
-/>
+	onclosed={() => keepFocus(goOn)}
+>
+	<ErrorText message={unread} />
+	{#if use && isUsed}<UseList {use} />{/if}
+</ConfirmDialog>

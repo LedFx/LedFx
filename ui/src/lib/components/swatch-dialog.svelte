@@ -9,7 +9,7 @@
 	import ErrorText from './error-text.svelte';
 	import LightPreview from './light-preview.svelte';
 	import LookEditor from './schema-form/look-editor.svelte';
-	import SwatchUseList from './swatch-use.svelte';
+	import UseList from './use-list.svelte';
 
 	interface Props {
 		open: boolean;
@@ -54,7 +54,7 @@
 		{/if}
 		<!-- Not needed to go on: without an answer the sentence above still says it. -->
 		{#await ledfx.api.swatchUse(kind, swatch.id) then { scenes, presets, effects }}
-			<SwatchUseList use={{ scenes, presets, effects }} />
+			<UseList use={{ scenes, presets, effects }} />
 		{:catch}{/await}
 		<Dialog.Footer>
 			<Button variant="outline" size="lg" onclick={() => (open = false)}>

@@ -37,6 +37,7 @@ import {
 	addPicture,
 	getAcceptedPictures,
 	getPictures,
+	getPictureUse,
 	removePicture,
 	replacePicture
 } from './v2/pictures';
@@ -232,6 +233,7 @@ export const api = {
 	findBrokers,
 	pictures: getPictures,
 	acceptedPictures: getAcceptedPictures,
+	pictureUse: getPictureUse,
 	addPicture,
 	replacePicture,
 	removePicture,

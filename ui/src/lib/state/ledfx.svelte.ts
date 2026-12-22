@@ -44,6 +44,7 @@ import { Previews } from '$lib/preview/previews';
 import { parseFields, type Field } from '$lib/schema/fields';
 import { Presets } from './presets.svelte';
 import { CHANGES, readingAfter } from './changes';
+import { connection } from './connection.svelte';
 import { latest } from './latest';
 
 /** Until what could not be read is read again. */
@@ -105,7 +106,10 @@ export class LedFx {
 	constructor() {
 		this.#live = new Live({
 			onStatus: (status) => (this.status = status),
-			onReady: () => this.#readAll()
+			onReady: () => {
+				connection.times++;
+				this.#readAll();
+			}
 		});
 		this.previews = new Previews(this.#live);
 		for (const topic of TOPICS) this.#live.onChanged(topic, () => void this.refresh(topic));
@@ -228,6 +232,11 @@ export class LedFx {
 	/** Calls the listener when a preset of an effect was added, changed or removed. */
 	onPresetsChanged(type: string, listener: () => void): () => void {
 		return this.#live.onPresetsChanged(type, listener);
+	}
+
+	/** Calls the listener when a picture was added, replaced or removed. */
+	onPicturesChanged(listener: () => void): () => void {
+		return this.#live.onPicturesChanged(listener);
 	}
 
 	/** Calls the listener with each spectrum, until the returned function is called. */

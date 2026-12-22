@@ -118,7 +118,7 @@ LedFx publishes standard JSON Schema for every effect, device type, integration,
 | reference | `x-ledfx-enum-source` (virtuals, scenes, audio devices...) | select of names that sends ids |
 | variant | a `discriminator`: one of several things, each with settings of its own | select, and below it the settings of the chosen one. It is sent once it has what it needs |
 | color, gradient | `format` | colour picker; rows of saved gradients. A saved one is stored by its id, and the light follows it when it changes; the editor can put its result in the place of one of your own |
-| picture | `x-ledfx-picture` | the chosen picture, which opens all of LedFx's and your own; add one. There is no field for a web address: one that is stored stays, and says so, until another picture is chosen. A name that is taken asks: replace, or keep both |
+| picture | `x-ledfx-picture` | the chosen picture, which opens all of LedFx's and your own; add one. There is no field for a web address: one that is stored stays, and says so, until another picture is chosen. A name that is taken asks: replace, or keep both. Removing one says what uses it; where it was, the control says that it is gone |
 | text | string | text box |
 | numbers | an array of integers | text box, with commas |
 | secret | `writeOnly` | password box. LedFx never shows a stored one, which can be kept, replaced or removed |

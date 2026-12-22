@@ -52,7 +52,8 @@ export type { Preset } from './v2/presets';
 export type { EffectRecipe, SavedEffect } from './v2/effect-definitions';
 export type { Player, Playlist, PlaylistItem } from './v2/playlists';
 export type { NotSet, Scene } from './v2/scenes';
-export type { Palette, Swatch, SwatchKind, SwatchUse } from './v2/palette';
+export type { Palette, Swatch, SwatchKind } from './v2/palette';
+export type { Use } from './v2/usage';
 export type {
 	DeviceType,
 	EffectType,
