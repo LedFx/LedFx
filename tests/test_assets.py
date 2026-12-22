@@ -14,6 +14,7 @@ from PIL import Image
 
 from ledfx.assets import (
     DEFAULT_MAX_ASSET_SIZE_BYTES,
+    asset_files_lock,
     delete_asset,
     ensure_assets_directory,
     get_asset_path,
@@ -527,6 +528,45 @@ class TestSaveAsset:
             stored.path, os.path.join(get_assets_directory(temp_config_dir), stored_as)
         )
         assert len(list_assets(temp_config_dir)) == len(taken) + 1
+
+    def test_a_name_that_the_system_takes_for_another_is_not_free(
+        self,
+        temp_config_dir: str,
+        sample_png_data: bytes,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """As macOS does with the two ways to write "ä"."""
+
+        def is_led(path: str) -> bool:
+            return os.path.basename(path) == "led.png"
+
+        monkeypatch.setattr(os.path, "lexists", is_led)
+        stored = store_asset(temp_config_dir, "led.png", sample_png_data)
+        assert stored.listed.path == "led (2).png"
+
+    def test_a_free_name_stays_free_until_the_picture_has_it(
+        self,
+        temp_config_dir: str,
+        sample_png_data: bytes,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """No other upload can take it between the look and the rename."""
+        steps: list[tuple[str, bool]] = []
+        listdir, replace = os.listdir, os.replace
+
+        def look(folder: str) -> list[str]:
+            steps.append(("look", asset_files_lock.locked()))
+            return listdir(folder)
+
+        def rename(source: str, target: str) -> None:
+            steps.append(("rename", asset_files_lock.locked()))
+            replace(source, target)
+
+        staged = stage_asset(temp_config_dir, "led.png", sample_png_data)
+        monkeypatch.setattr(os, "listdir", look)
+        monkeypatch.setattr(os, "replace", rename)
+        staged.publish()
+        assert steps == [("look", True), ("rename", True)]
 
     def test_a_folder_with_the_name_is_not_free_either(
         self, temp_config_dir: str, sample_png_data: bytes
