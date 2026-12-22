@@ -226,7 +226,7 @@ class PreviewSampler:
     def submit_device(self, device_id: str, pixels: NDArray[np.generic]) -> None:
         """Keep a frame the device sent (a private copy the caller gives up),
         shown with the rows of the device's own virtual: 1 when it has
-        none. Safe from a render thread, as own_virtual is."""
+        none. Safe from the drawing thread, as own_virtual is."""
         own_virtual = self._ledfx.virtuals.own_virtual(device_id)
         rows = own_virtual.rows if own_virtual is not None else 1
         self.submit(PreviewKind.DEVICE, device_id, pixels, rows)

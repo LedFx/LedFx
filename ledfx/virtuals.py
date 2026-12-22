@@ -125,7 +125,7 @@ LOCK_RETRY_S = 0.001
 FAILED_FRAMES_BEFORE_DARK = 10
 
 # The most one-shots (flashes) a virtual runs at once. Each runs on every
-# frame inside the virtual's lock, so a flood of them slows the render thread
+# frame inside the virtual's lock, so a flood of them slows the drawing thread
 # and then the API, which takes the same lock to add one (#2040).
 MAX_ONESHOTS_PER_VIRTUAL = 64
 
@@ -907,7 +907,7 @@ class Virtual:
         Use for pre-clearing in calibration scenarios
         """
         assert_loop_thread(self._ledfx.loop)
-        with self.lock:  # as the render thread draws its own frames
+        with self.lock:  # as the drawing thread draws its frames
             self.assembled_frame = np.full((self.effective_pixel_count, 3), color)
             self.flush(self.assembled_frame)
             self._fire_update_event()
@@ -1067,7 +1067,7 @@ class Virtual:
     def set_dmx_wash(self, rgb: Sequence[float], dimmer: float = 1.0) -> None:
         """Take the virtual over as a solid DMX wash fixture.
 
-        While active, the render thread replaces the assembled frame with a
+        While active, the drawing thread replaces the assembled frame with a
         solid ``rgb * dimmer`` colour, suppressing (but not removing) the
         running effect. Intended for external DMX control (e.g. SoundSwitch via
         the DMX input integration), so an LED run can be programmed alongside
@@ -1155,7 +1155,7 @@ class Virtual:
                 f"Cannot set highlight when {self.name} is not in calibration mode"
             )
 
-        # The render thread reads the range once _hl_state is on: set it last.
+        # The drawing thread reads the range once _hl_state is on: set it last.
         self._hl_device = device_id
         self._hl_start = h.start
         self._hl_end = h.end
@@ -1332,7 +1332,7 @@ class Virtual:
                         self.transitions, frame, transition_frame, weight
                     )
                 if self.transition_frame_counter == self.transition_frame_total:
-                    # This is the render thread: the loop stops the effect that
+                    # This is the drawing thread: the loop stops the effect that
                     # faded out, and takes it out of its registry.
                     finished, self._transition_effect = self._transition_effect, None
                     call_on_loop(self._ledfx.loop, self._discard_effect, finished)
@@ -1562,7 +1562,7 @@ class Virtual:
     def _send_to_device(self, device: Device, data: Sequence[SegmentPixels]) -> None:
         """Hand this virtual's segments to the device. When the device sends
         its frame (this is its priority virtual), publish that frame: the
-        device preview and DeviceUpdateEvent, on this render thread."""
+        device preview and DeviceUpdateEvent, on the drawing thread."""
         sent_frame = device.update_pixels(
             self.id, data, copy_sent_frame=self._device_frames.wanted(device.id)
         )
@@ -1869,7 +1869,7 @@ class Virtual:
     def replace_config(self, new: VirtualConfig) -> None:
         """Make new the config, as it is (no repair), and apply what changed."""
         assert_loop_thread(self._ledfx.loop)
-        # The render thread draws each frame under this lock: it sees all of the
+        # The drawing thread draws each frame under this lock: it sees all of the
         # change or none of it. A frame halfway would work out the sizes again,
         # and keep them, from a config that is only half applied.
         with self.lock:
@@ -2376,7 +2376,7 @@ class VirtualManager:
         """The virtual with this id, or None.
 
         Safe from any thread: one dict lookup, which the loop's adds and
-        removals cannot tear. Render threads use it to read a source virtual
+        removals cannot tear. The drawing thread uses it to read a source virtual
         (Blender, Radial)."""
         return self._virtuals.get(virtual_id)
 

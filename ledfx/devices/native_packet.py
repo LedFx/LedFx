@@ -47,7 +47,7 @@ class PacedOutput(Generic[PacingSenderT]):
         self.sender.close()
 
 
-class FrameSender(Protocol):
+class NativeSender(Protocol):
     """A native sender, or an adapter around one, that takes whole frames."""
 
     def send(self, frame: NDArray[np.generic], /) -> None: ...
@@ -55,7 +55,7 @@ class FrameSender(Protocol):
     def close(self) -> None: ...
 
 
-FrameSenderT = TypeVar("FrameSenderT", bound=FrameSender)
+NativeSenderT = TypeVar("NativeSenderT", bound=NativeSender)
 
 
 # Seconds with no failed send before a ConnectionlessOutput reports its
@@ -85,7 +85,7 @@ class PeerReports(Protocol):
     def report_reachable(self) -> None: ...
 
 
-class ConnectionlessOutput(Generic[FrameSenderT]):
+class ConnectionlessOutput(Generic[NativeSenderT]):
     """The output of a sender over UDP, which has no connection to lose: a
     failed send means only that the device cannot be reached now. It keeps
     sending, and reports each change: unreachable at the first send that
@@ -104,7 +104,7 @@ class ConnectionlessOutput(Generic[FrameSenderT]):
 
     def __init__(
         self,
-        sender: FrameSenderT,
+        sender: NativeSenderT,
         peer_reports: PeerReports,
         device_name: str,
         *,
@@ -204,7 +204,7 @@ class ConnectionlessOutput(Generic[FrameSenderT]):
 
 
 @BaseRegistry.no_registration
-class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[FrameSenderT]]):
+class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[NativeSenderT]]):
     """A networked device whose output is a native packet sender over UDP.
 
     A subclass checks the config the sender is built from
@@ -222,7 +222,7 @@ class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[FrameSenderT]]):
         """Raise ValueError if the config cannot build a sender. Called
         with device_lock held."""
 
-    def _make_sender(self, destination: IPv4Address) -> FrameSenderT:
+    def _make_sender(self, destination: IPv4Address) -> NativeSenderT:
         """Build the sender for destination. Called with device_lock held,
         after _validate_configuration."""
         raise NotImplementedError
@@ -241,7 +241,7 @@ class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[FrameSenderT]]):
     @override
     async def _connect_to(
         self, destination: IPv4Address, attempt: OpenAttempt
-    ) -> ConnectionlessOutput[FrameSenderT]:
+    ) -> ConnectionlessOutput[NativeSenderT]:
         # Built from the config under device_lock: a config update changes
         # it under the same lock.
         with self.device_lock:
