@@ -346,9 +346,10 @@ Settings schemas, for making forms:
 
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
   shows them. It is the schema v1 has at `/api/schemas`, but for the audio input,
-  which has `audio_device_id` in place of `audio_device`, for `complex_segments`,
-  which v2 doesn't have, and for some titles and descriptions, MQTT's `topic`,
-  `x-ledfx-labels`, `x-ledfx-choice-help` and `x-ledfx-leads`, which only v2 has. What `x-ledfx-enum-source`, `readOnly` and
+  which has `audio_device_id` in place of `audio_device`, for `complex_segments` and
+  the settings of v1's previews, which v2 doesn't have, and for some titles and
+  descriptions, MQTT's `topic`, `x-ledfx-labels`, `x-ledfx-choice-help` and
+  `x-ledfx-leads`, which only v2 has. What `x-ledfx-enum-source`, `readOnly` and
   the frame rate `examples` mean is the same too. `writeOnly` marks a secret,
   such as a password: `secrets_set` on the device or integration says whether it
   has a value.
@@ -655,7 +656,7 @@ Behaviour worth knowing:
   `null` for the default one. An unknown id is a 422 at
   `body.audio.audio_device_id`. The input that is chosen already stays valid while
   it is unplugged, so a client can send back what it read. v1's index,
-  `audio_device`, is not in v2.
+  `audio_device`, is not in v2, nor are the settings of v1's previews.
 - A virtual's `config` has no `complex_segments` in v2. LedFx chooses by itself how
   it sends the segments; v1 still shows the setting, which changes nothing.
 - An export names the secrets it leaves out in the device or integration they
@@ -751,8 +752,10 @@ layout gets a kind of its own, which comes only to a client that asks for it whe
 it subscribes. Bytes 1, 6 and 7 are reserved: LedFx sends them as 0, and a client
 ignores what they hold.
 
-The colours are those the lights get: `ui_brightness_boost`,
-`visualisation_fps` and `visualisation_maxlen` are for v1 only. The setting
+The colours are those the lights get. The settings of v1's previews
+(`transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and
+`ui_brightness_boost`) do nothing here, and of v2 only `GET /config/export` has
+them, so that an import brings them back. The setting
 `preview_max_fps` (1 to 120, by default 120) caps the rate of every v2 preview:
 a lower value saves work on a small computer. A preview is never faster than its
 light is drawn, so the `ok` says the lowest of the rate asked for, that setting
@@ -905,8 +908,8 @@ than one call. The options of a call can differ.
 | `POST /api/colors` | `POST /colors`, `PATCH /colors/{color_id}`, `POST /gradients`, `PATCH /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `GET /api/config` | `GET /config`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
-| `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
+| `GET /api/config` | `GET /config`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost` |
+| `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost` |
 | `POST /api/config` | `POST /config/import` |
 | `DELETE /api/config` | `POST /config/reset` |
 | `GET /api/audio/devices` | `GET /audio/devices` |

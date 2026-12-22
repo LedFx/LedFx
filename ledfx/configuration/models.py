@@ -23,6 +23,7 @@ from typing_extensions import override
 from ledfx.color import validate_color, validate_color_or_gradient
 from ledfx.configuration.fields import (
     ADVANCED,
+    HIDDEN,
     RUNTIME_CONTEXT,
     X_ENUM_SOURCE,
     X_LEGACY,
@@ -149,13 +150,8 @@ class AudioInputConfig(LedFxModel):
             help="How many times a second LedFx analyses the sound.",
         ),
     ] = Field(60, json_schema_extra=_RO)
-    mic_rate: Annotated[
-        int,
-        InForms(
-            title="Microphone rate (Hz)",
-            help="LedFx doesn't use this setting.",
-        ),
-    ] = Field(44100, json_schema_extra=_RO)
+    # Nothing uses it: LedFx hears at MIC_RATE.
+    mic_rate: Annotated[int, HIDDEN] = Field(44100, json_schema_extra=_RO)
     fft_size: Annotated[
         int,
         InForms(
@@ -1111,31 +1107,9 @@ class LedFxConfig(HoldsSecrets):
     )
     # No restart: PreviewSampler._encode (ledfx/preview.py) reads it for every
     # visualisation frame.
-    transmission_mode: Annotated[
-        Literal["compressed", "uncompressed"],
-        InForms(
-            title="How previews are sent",
-            help="For clients of API v1. Compressed previews take less of the network.",
-            labels={"compressed": "Compressed", "uncompressed": "As lists of numbers"},
-            advanced=True,
-        ),
-    ] = "compressed"
-    visualisation_fps: Annotated[
-        int,
-        InForms(
-            title="Preview frames per second",
-            help="For clients of API v1: at most, for each light.",
-            advanced=True,
-        ),
-    ] = Field(30, ge=1, le=60)
-    visualisation_maxlen: Annotated[
-        int,
-        InForms(
-            title="Pixels in a preview",
-            help="For clients of API v1: at most. The preview of a bigger light is scaled down.",
-            advanced=True,
-        ),
-    ] = Field(81, ge=5, le=65536)
+    transmission_mode: Literal["compressed", "uncompressed"] = "compressed"
+    visualisation_fps: int = Field(30, ge=1, le=60)
+    visualisation_maxlen: int = Field(81, ge=5, le=65536)
     preview_max_fps: Annotated[
         int,
         InForms(
@@ -1210,14 +1184,7 @@ class LedFxConfig(HoldsSecrets):
     global_brightness: Annotated[
         CoercedFloat, InForms(title="Brightness of all lights")
     ] = Field(1.0, ge=0, le=1.0)
-    ui_brightness_boost: Annotated[
-        CoercedFloat,
-        InForms(
-            title="Brighter previews",
-            help="For clients of API v1. The lights stay as they are.",
-            advanced=True,
-        ),
-    ] = Field(0.0, ge=0, le=1.0)
+    ui_brightness_boost: CoercedFloat = Field(0.0, ge=0, le=1.0)
     startup_scene_id: Annotated[
         SceneId,
         InForms(title="Scene at the start", help="The scene that LedFx starts with."),

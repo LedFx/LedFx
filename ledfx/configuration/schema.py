@@ -34,12 +34,17 @@ from ledfx.utils import RegistryObject, generate_title
 _LOGGER = logging.getLogger(__name__)
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
 # v1 chooses the audio input by its index, and v2 by its id, which stays the same
-# when the input is plugged in again. preview_max_fps is for v2's previews, and v1
-# is frozen, so it gets no new settings. In v2 LedFx chooses by itself how a
-# virtual's segments are sent (complex_segments). Each shows only its own.
+# when the input is plugged in again. Only v1's visualisation_update events heed the
+# four preview settings, and only v2's previews preview_max_fps. v1 is frozen, so it
+# gets no new settings. In v2 LedFx chooses by itself how a virtual's segments are
+# sent (complex_segments). Each shows only its own.
 V1_ONLY_SETTINGS = (
     "audio_device",
     "complex_segments",
+    "transmission_mode",
+    "visualisation_fps",
+    "visualisation_maxlen",
+    "ui_brightness_boost",
 )
 # Saved effects came with v2: their setting, and its type among the "$defs".
 V2_ONLY_SETTINGS = (

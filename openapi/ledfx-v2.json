@@ -687,9 +687,8 @@
           },
           "mic_rate": {
             "default": 44100,
-            "description": "LedFx doesn't use this setting.",
             "readOnly": true,
-            "title": "Microphone rate (Hz)",
+            "title": "Mic Rate",
             "type": "integer"
           },
           "min_volume": {
@@ -1854,40 +1853,6 @@
             "title": "Scene at the start",
             "type": "string",
             "x-ledfx-enum-source": "scenes"
-          },
-          "transmission_mode": {
-            "description": "For clients of API v1. Compressed previews take less of the network.",
-            "enum": [
-              "compressed",
-              "uncompressed"
-            ],
-            "title": "How previews are sent",
-            "type": "string",
-            "x-ledfx-labels": {
-              "compressed": "Compressed",
-              "uncompressed": "As lists of numbers"
-            }
-          },
-          "ui_brightness_boost": {
-            "description": "For clients of API v1. The lights stay as they are.",
-            "maximum": 1.0,
-            "minimum": 0,
-            "title": "Brighter previews",
-            "type": "number"
-          },
-          "visualisation_fps": {
-            "description": "For clients of API v1: at most, for each light.",
-            "maximum": 60,
-            "minimum": 1,
-            "title": "Preview frames per second",
-            "type": "integer"
-          },
-          "visualisation_maxlen": {
-            "description": "For clients of API v1: at most. The preview of a bigger light is scaled down.",
-            "maximum": 65536,
-            "minimum": 5,
-            "title": "Pixels in a preview",
-            "type": "integer"
           }
         },
         "title": "Config",
@@ -1951,6 +1916,14 @@
             "title": "Changeable",
             "type": "array"
           },
+          "hidden": {
+            "description": "Settings not to show.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Hidden",
+            "type": "array"
+          },
           "kind": {
             "const": "config",
             "title": "Kind",
@@ -1986,6 +1959,7 @@
           "kind",
           "type",
           "advanced",
+          "hidden",
           "changeable",
           "restart"
         ],
@@ -2183,44 +2157,6 @@
             "title": "Scene at the start",
             "type": "string",
             "x-ledfx-enum-source": "scenes"
-          },
-          "transmission_mode": {
-            "default": "compressed",
-            "description": "For clients of API v1. Compressed previews take less of the network.",
-            "enum": [
-              "compressed",
-              "uncompressed"
-            ],
-            "title": "How previews are sent",
-            "type": "string",
-            "x-ledfx-labels": {
-              "compressed": "Compressed",
-              "uncompressed": "As lists of numbers"
-            }
-          },
-          "ui_brightness_boost": {
-            "default": 0.0,
-            "description": "For clients of API v1. The lights stay as they are.",
-            "maximum": 1.0,
-            "minimum": 0,
-            "title": "Brighter previews",
-            "type": "number"
-          },
-          "visualisation_fps": {
-            "default": 30,
-            "description": "For clients of API v1: at most, for each light.",
-            "maximum": 60,
-            "minimum": 1,
-            "title": "Preview frames per second",
-            "type": "integer"
-          },
-          "visualisation_maxlen": {
-            "default": 81,
-            "description": "For clients of API v1: at most. The preview of a bigger light is scaled down.",
-            "maximum": 65536,
-            "minimum": 5,
-            "title": "Pixels in a preview",
-            "type": "integer"
           }
         },
         "required": [
@@ -2404,40 +2340,6 @@
             "title": "Scene at the start",
             "type": "string",
             "x-ledfx-enum-source": "scenes"
-          },
-          "transmission_mode": {
-            "description": "For clients of API v1. Compressed previews take less of the network.",
-            "enum": [
-              "compressed",
-              "uncompressed"
-            ],
-            "title": "How previews are sent",
-            "type": "string",
-            "x-ledfx-labels": {
-              "compressed": "Compressed",
-              "uncompressed": "As lists of numbers"
-            }
-          },
-          "ui_brightness_boost": {
-            "description": "For clients of API v1. The lights stay as they are.",
-            "maximum": 1.0,
-            "minimum": 0,
-            "title": "Brighter previews",
-            "type": "number"
-          },
-          "visualisation_fps": {
-            "description": "For clients of API v1: at most, for each light.",
-            "maximum": 60,
-            "minimum": 1,
-            "title": "Preview frames per second",
-            "type": "integer"
-          },
-          "visualisation_maxlen": {
-            "description": "For clients of API v1: at most. The preview of a bigger light is scaled down.",
-            "maximum": 65536,
-            "minimum": 5,
-            "title": "Pixels in a preview",
-            "type": "integer"
           }
         },
         "title": "ConfigUpdate",
@@ -39364,9 +39266,6 @@
                       "port_s",
                       "dev_mode",
                       "melbank_collection",
-                      "transmission_mode",
-                      "visualisation_fps",
-                      "visualisation_maxlen",
                       "preview_max_fps",
                       "global_transitions",
                       "scan_on_startup",
@@ -39374,7 +39273,6 @@
                       "openrgb_create_segments",
                       "flush_on_deactivate",
                       "global_brightness",
-                      "ui_brightness_boost",
                       "startup_scene_id",
                       "startup_playlist_id",
                       "lifx_broadcast_address",
@@ -39393,7 +39291,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 31,
+                  "maxItems": 27,
                   "type": "array"
                 },
                 {

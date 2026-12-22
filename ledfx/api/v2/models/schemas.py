@@ -424,6 +424,7 @@ class ConfigSchema(_SettingsSchema):
     kind: Literal["config"]
     type: ConfigSection
     advanced: _AdvancedSettings
+    hidden: _HiddenSettings
     changeable: list[str] = Field(description="Settings that PATCH /config takes.")
     restart: list[str] = Field(
         description="Settings that need a restart of LedFx to take effect."
@@ -440,6 +441,7 @@ class ConfigSchema(_SettingsSchema):
             kind="config",
             type=section,
             advanced=_advanced(model),
+            hidden=_hidden(model),
             changeable=sorted(CHANGEABLE[section]),
             restart=restart,
             schema=_core_schema() if section == "core" else schema_of(model),

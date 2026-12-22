@@ -55,7 +55,11 @@ def by(*operations: str, lacks: str = "", leaves_out: str = "") -> ReplacedBy:
     return ReplacedBy(operations, lacks, leaves_out)
 
 
-_WLED_PREFERENCES = "`wled_preferences`, which LedFx stores and nothing reads"
+_V1_SETTINGS = (
+    "`wled_preferences`, which LedFx stores and nothing reads, and the settings of"
+    " v1's previews: `transmission_mode`, `visualisation_fps`,"
+    " `visualisation_maxlen` and `ui_brightness_boost`"
+)
 _TOOL_NAMES = "It only lists tool names, and in v2 each tool is a path of its own"
 
 COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
@@ -199,11 +203,9 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     ),
     # Config and audio. An import and a reset restart LedFx by themselves, in v1
     # and v2. After a change v1 does too; v2 leaves that to the client.
-    "GET /api/config": by(
-        "GET /config", "GET /config/export", leaves_out=_WLED_PREFERENCES
-    ),
+    "GET /api/config": by("GET /config", "GET /config/export", leaves_out=_V1_SETTINGS),
     "PUT /api/config": by(
-        "PATCH /config", "POST /system/restart", leaves_out=_WLED_PREFERENCES
+        "PATCH /config", "POST /system/restart", leaves_out=_V1_SETTINGS
     ),
     "POST /api/config": by("POST /config/import"),
     "DELETE /api/config": by("POST /config/reset"),
