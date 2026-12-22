@@ -2232,6 +2232,28 @@ class VirtualManager:
             # clear_frame did it, unless it failed.
             virtual.deactivate(frame_hangs=frame_hangs)
 
+    def keep_own_virtuals_whole(
+        self, stored_pixel_counts: Mapping[DeviceIdStr, int]
+    ) -> None:
+        """A device may find out at the start that it has more pixels than
+        config.json says. The stored own virtual that spanned all of them then
+        spans all it has now, as fit_to_device does it for one that is loaded.
+        The core calls this between setting up the devices and loading their
+        virtuals. Fewer pixels need nothing: loading shortens the segments."""
+        assert_loop_thread(self._ledfx.loop)
+        for entry in self._ledfx.config.virtuals:
+            device_id = entry.is_device
+            if not device_id or device_id not in stored_pixel_counts:
+                continue
+            last_then = stored_pixel_counts[device_id] - 1
+            last_now = self._ledfx.devices.get_or_raise(device_id).pixel_count - 1
+            if last_now > last_then and entry.segments in (
+                [[device_id, 0, last_then, False]],
+                [[device_id, 0, last_then, True]],
+            ):
+                entry.segments = [[device_id, 0, last_now, entry.segments[0][3]]]
+                self._ledfx.config_store.request_save()
+
     def create_from_config(
         self, config: list[VirtualEntry], pause_all: bool = False
     ) -> None:

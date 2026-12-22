@@ -658,6 +658,9 @@ class LedFxCore:
 
         # TODO: Deferr
         self.devices.create_from_config(self.config.devices)
+        stored_pixel_counts = {
+            device.id: device.pixel_count for device in self.devices.values()
+        }
         await self.devices.async_initialize_devices()
 
         # Before the virtuals: a running audio effect starts the audio, which
@@ -666,6 +669,7 @@ class LedFxCore:
         self.snapcast_servers.load()
 
         self.zeroconf = ZeroConfRunner(ledfx=self)
+        self.virtuals.keep_own_virtuals_whole(stored_pixel_counts)
         self.virtuals.create_from_config(self.config.virtuals, pause_all=pause_all)
         self.virtuals.add_missing_own_virtuals()
         self.integrations.create_from_config(self.config.integrations)
