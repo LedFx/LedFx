@@ -64,7 +64,8 @@ def words_from_the_left(text: str) -> list[str]:
     """The words of text in the order they stand in, as the bidirectional
     algorithm of Unicode has it: in a Hebrew line, English words keep their own
     order, and so do Hebrew words in an English one. Each word is laid out by
-    itself later."""
+    itself later, so a sign at its end stays with it, and the characters that
+    override a direction change no order."""
     words = text.split()
     line = _Reads.LEFT_TO_RIGHT
     if reads_right_to_left(text):

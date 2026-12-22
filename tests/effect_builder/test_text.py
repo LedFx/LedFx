@@ -1,5 +1,6 @@
 """The node that shows a line of text."""
 
+import re
 import time
 from collections.abc import Sequence
 from itertools import pairwise
@@ -112,6 +113,10 @@ SALAM = "\u0633\u0644\u0627\u0645"
         ("12 - 34", ["12", "-", "34"]),
         ("& &", ["&", "&"]),
         ("  ", []),
+        # The last letter of a word says what follows it.
+        (f"ab{SHALOM} 12 {OLAM}", [f"ab{SHALOM}", OLAM, "12"]),
+        # Arabic numbers stand from the right, whatever is around them.
+        ("Say \u0661 \u0662 now", ["Say", "\u0662", "\u0661", "now"]),
     ],
 )
 def test_words_stand_in_the_order_of_their_direction(
@@ -127,6 +132,12 @@ def test_words_stand_in_the_order_of_their_direction(
 def test_a_text_is_one_line_of_1_to_200_characters(text: object) -> None:
     with pytest.raises(ValidationError):
         TextParams.model_validate({"text": text})
+
+
+def test_a_client_sees_in_the_schema_what_a_line_is() -> None:
+    line = re.compile(TextParams.model_json_schema()["properties"]["text"]["pattern"])
+    assert line.search("Hi there")
+    assert not line.search("two\nlines")
 
 
 @pytest.mark.parametrize(
@@ -161,11 +172,12 @@ def test_a_text_that_stands_is_there_once() -> None:
     assert np.flatnonzero(lit)[-1] - np.flatnonzero(lit)[0] < 8
 
 
-def test_a_text_that_stands_is_sharp() -> None:
+@pytest.mark.parametrize("rows", [8, 9])
+def test_a_text_that_stands_is_sharp(rows: int) -> None:
     """On whole pixels, as the font has it."""
-    font: Font = "Press Start 2P"
-    lit = _lit(_draw(Grid(8, 33), text="LedFx", font=font, speed=0), Grid(8, 33))
-    assert set(np.unique(lit)) <= {0, 1}
+    grid, font = Grid(rows, 33), "Press Start 2P"
+    lit = _lit(_draw(grid, text="LedFx", font=font, speed=0, size=8 / rows), grid)
+    assert set(np.unique(lit)) == {0, 1}
 
 
 def test_letters_as_high_as_the_light() -> None:
@@ -192,6 +204,14 @@ def test_a_text_that_moves_starts_with_its_beginning() -> None:
     assert np.flatnonzero(lit)[0] <= 1
     lit = _lit(_draw(text=HEBREW * 3, speed=0.2)).any(axis=0)
     assert np.flatnonzero(lit)[-1] >= 62
+
+
+def test_how_far_a_text_has_moved_stays_a_small_number() -> None:
+    """A large one would make its movement rough after some hours."""
+    drawer = TextDrawer()
+    for _ in range(50):
+        _draw(drawer=drawer, passed=100, text="Hi", speed=5)
+    assert abs(drawer.moved) < 3
 
 
 def test_the_speed_is_in_widths_of_the_light() -> None:
@@ -318,6 +338,14 @@ def test_letters_are_drawn_once(monkeypatch: pytest.MonkeyPatch) -> None:
         _draw(drawer=drawer, passed=0.02, text="Once")
     _draw(drawer=drawer, passed=0.02, text="Twice")
     assert [text for text, *_ in drawn] == ["Once", "Twice"]
+
+
+def test_drawn_letters_are_shared_so_they_can_not_be_changed() -> None:
+    drawn = draw_letters("Shared", "Roboto Bold", 16)
+    assert draw_letters("Shared", "Roboto Bold", 16) is drawn
+    for part in (drawn.covers, drawn.on_a_strip):
+        with pytest.raises(ValueError, match="read-only"):
+            part[0] = 0
 
 
 def test_a_long_text_costs_no_more_than_a_short_one() -> None:
