@@ -249,6 +249,8 @@ class Govee(NetworkedDevice[GoveeOutput]):
     """
 
     NAME = "Govee"
+    # A UDP send never waits.
+    SENDS_CAN_WAIT = False
 
     class Config(NetworkedDevice.Config):
         ip_address: Annotated[Host, OutputSetting()] = Field(

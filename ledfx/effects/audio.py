@@ -5,6 +5,7 @@ import os
 import queue
 import threading
 import time
+import timeit
 from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -56,6 +57,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.models import AudioConfig, MelbanksConfig, replace_model
 from ledfx.effects import Effect
 from ledfx.effects.demand import Demand
+from ledfx.effects.lows_clock import LowsClock
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE, Melbanks
 from ledfx.events import (
@@ -820,6 +822,28 @@ class AudioInputSource:
             )
         )
 
+    def _report_server_unavailable(
+        self, kind: NetworkSourceKind, server_id: str
+    ) -> None:
+        """The chosen server isn't there, or its stream didn't open. No local
+        device takes its place: LedFx tells the clients, so the user can act."""
+        device_name = network_device_name(kind, server_id)
+        _LOGGER.warning(
+            "%s audio device '%s' is not available. "
+            "Not falling back to default audio device.",
+            kind,
+            device_name,
+        )
+        self._report_problem(
+            f"{kind.lower()}_device_unavailable",
+            (
+                f"{kind} audio source '{server_id}' "
+                f"is not available. Check your {kind} server configuration "
+                "or select a different audio source."
+            ),
+            device_name,
+        )
+
     def input_problem(self) -> str | None:
         """Why LedFx can't read the open input, or why none could be opened when
         one was last needed, in a sentence for people, or None. Safe from any
@@ -1153,27 +1177,8 @@ class AudioInputSource:
         else:
             is_there = device_idx in valid_device_indexes
         if not is_there:
-            # For network audio sources, never fall back to a real audio
-            # device — notify the frontend so the user can take action.
             if network_source:
-                kind, server_id = network_source
-                _LOGGER.warning(
-                    "%s audio device '%s' (index %s) is not available. "
-                    "Not falling back to default audio device.",
-                    kind,
-                    configured_name,
-                    device_idx,
-                )
-
-                self._report_problem(
-                    f"{kind.lower()}_device_unavailable",
-                    (
-                        f"{kind} audio source '{server_id}' "
-                        f"is not available. Check your {kind} server configuration "
-                        "or select a different audio source."
-                    ),
-                    configured_name,
-                )
+                self._report_server_unavailable(*network_source)
                 return
 
             # Configured device is invalid — resolve the default now
@@ -1383,6 +1388,12 @@ class AudioInputSource:
             self._persist_active_device_config()
             return
 
+        if network_source:
+            if not self._ledfx.stopping:
+                self.deactivate()
+                self._report_server_unavailable(*network_source)
+            return
+
         _LOGGER.info("Reinitializing PortAudio and retrying device [%s]...", device_idx)
         if try_open_device(device_idx, reinit=True):
             _LOGGER.info(
@@ -1514,8 +1525,14 @@ class AudioInputSource:
 
     def reopen_stream_on(self, device_name: str) -> None:
         """reopen_stream, if the stream is on this device by then: its settings
-        changed."""
+        changed. If it is not, but the device is the chosen input, open_stream:
+        the stream may have failed to open with the old settings."""
         self._change_stream(self._reopen_if_on, device_name)
+
+    def open_stream_on(self, device_name: str) -> None:
+        """open_stream, if this device is the chosen input by then: it has just
+        been added."""
+        self._change_stream(self._open_if_chosen, device_name)
 
     def close_stream(self, device_name: str) -> None:
         """Close the stream if it is on this device, as a stream change."""
@@ -1599,10 +1616,21 @@ class AudioInputSource:
             self.deactivate()
 
     def _reopen_if_on(self, device_name: str) -> None:
-        """A stream change: _reopen, unless the stream is on another device."""
+        """A stream change: _reopen if the stream is on this device, or else
+        _open_if_chosen."""
         if AudioInputSource._last_device_name == device_name:
             _LOGGER.info("%s changed; reopening its stream.", device_name)
             self._reopen()
+        else:
+            self._open_if_chosen(device_name)
+
+    def _open_if_chosen(self, device_name: str) -> None:
+        """A stream change: _open_if_wanted, if this device is the chosen
+        input. A newer choice wins, also one still waiting its turn: the
+        shared config has it already, and its own change opens its stream."""
+        chosen = self._ledfx.config.audio.audio_device_name
+        if self._config.audio_device_name == device_name == chosen:
+            self._open_if_wanted()
 
     def _reopen(self) -> None:
         """A stream change: close the stream, then open it if wanted."""
@@ -2378,6 +2406,8 @@ class AudioAnalysisSource(AudioInputSource):
         self.bar_oscillator.cache_clear()
         self.sections.cache_clear()
         self._sections_compute.cache_clear()
+        self.lows_clock.cache_clear()
+        self.slow_lows_clock.cache_clear()
 
     def _sections_tick(self) -> None:
         """Keep aubio's section tracker fed while something reads sections()."""
@@ -2700,6 +2730,33 @@ class AudioAnalysisSource(AudioInputSource):
             self.get_freq_power(0, filtered) + self.get_freq_power(1, filtered)
         ) * 0.5
 
+    @cached_property
+    def _lows_clock(self) -> LowsClock:
+        return LowsClock()
+
+    @cached_property
+    def _slow_lows_clock(self) -> LowsClock:
+        return LowsClock()
+
+    @cached_property
+    def _slow_lows_filter(self) -> ExpFilter:
+        return ExpFilter(0.0, alpha_decay=0.1, alpha_rise=0.1)
+
+    @cache  # noqa: B019
+    def lows_clock(self) -> LowsClock:
+        """A clock that runs as fast as lows_power() is high. All effects share it.
+        Get it in each block: it stands still while nobody does."""
+        self._lows_clock.hear(self.lows_power(), timeit.default_timer())
+        return self._lows_clock
+
+    @cache  # noqa: B019
+    def slow_lows_clock(self) -> LowsClock:
+        """lows_clock for bass that rises and falls over about 10 blocks, so that
+        a single beat gives no jerk."""
+        lows = self._slow_lows_filter.update(self.lows_power(filtered=False))
+        self._slow_lows_clock.hear(lows, timeit.default_timer())
+        return self._slow_lows_clock
+
     def mids_power(self, filtered=True):
         """
         Returns a float (0<=x<=1) corresponding to the mids power
@@ -2999,6 +3056,9 @@ class AudioReactiveEffect(Effect):
 
         size, int      : interpolate the melbank to the target size. value of 0 is no interpolation
         filtered, bool : melbank with smoothed attack and decay
+
+        The array is the effect's own: it may write to it, and keep it to
+        compare with the next block.
         """
         audio = self.audio
         if audio is not None:
@@ -3016,8 +3076,9 @@ class AudioReactiveEffect(Effect):
 
         if size and (self._input_mel_length != size):
             return np.interp(*self._melbank_interp_linspaces(size), melbank)
-        else:
-            return melbank
+        # Not the slice: it is the buffer that every effect reads and the next
+        # block of audio overwrites.
+        return melbank.copy()
 
     def melbank_thirds(self, **kwargs):
         """

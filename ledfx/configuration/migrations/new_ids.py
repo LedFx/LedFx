@@ -27,13 +27,19 @@ quarantine.
 import copy
 import hashlib
 from collections.abc import Iterator
+from dataclasses import dataclass, replace
 
 from ledfx.configuration.migrations.new_ids_builtin_presets import is_builtin_preset
 from ledfx.configuration.migrations.report import (
+    Cause,
     ChangedIds,
     MigrationReport,
     ReportedKind,
+    Thing,
+    ThingKind,
     id_in_path,
+    no_such,
+    thing_with_old_id,
 )
 from ledfx.ids import ID_BITS, IdKind, id_from_number, is_id
 
@@ -144,16 +150,20 @@ def _replace_gaps(raw: RawEntry, report: MigrationReport) -> list[str]:
         if was_on_a_device:
             report.add_removed(
                 f"virtuals.{id_in_path(virtual_id)}.segments",
-                "gaps of the matrix editor, not the device with the same id",
+                Cause(
+                    "became_gap",
+                    "gaps of the matrix editor, not the device with the same id",
+                ),
+                thing_with_old_id("virtual", virtual_id),
             )
     for device in _entries(raw, "devices"):
         if gaps.is_placeholder(_old_id(device)):
-            _remove_entry(raw, "devices", device, report)
+            _remove_entry(raw, "devices", "device", device, report)
     for virtual in _entries(raw, "virtuals"):
         device_id = virtual.get("is_device")
         if isinstance(device_id, str) and gaps.is_placeholder(device_id):
             removed_virtuals.append(_old_id(virtual))
-            _remove_entry(raw, "virtuals", virtual, report)
+            _remove_entry(raw, "virtuals", "virtual", virtual, report)
     _remove_from_scenes(raw, removed_virtuals)
     return removed_virtuals
 
@@ -167,13 +177,19 @@ def _remove_from_scenes(raw: RawEntry, virtual_ids: list[str]) -> None:
 
 
 def _remove_entry(
-    raw: RawEntry, section: str, removed: RawEntry, report: MigrationReport
+    raw: RawEntry,
+    section: str,
+    kind: ReportedKind,
+    removed: RawEntry,
+    report: MigrationReport,
 ) -> None:
     stored = raw[section]
     if isinstance(stored, list):
         raw[section] = [entry for entry in stored if entry is not removed]
     report.add_removed(
-        f"{section}.{id_in_path(_old_id(removed))}", "gaps need no device"
+        f"{section}.{id_in_path(_old_id(removed))}",
+        Cause("gap_device", "gaps need no device"),
+        thing_with_old_id(kind, _old_id(removed)),
     )
 
 
@@ -298,6 +314,19 @@ def _store_keys(holder: RawEntry, section: str, new_ids: _NewIds) -> None:
 # ---- 2. what names an id ----
 
 
+@dataclass(frozen=True)
+class _Place:
+    """Where a reference is, for the report."""
+
+    path: str
+    # By its new id. None for LedFx's own settings.
+    thing: Thing | None = None
+
+    def at(self, rest: str) -> "_Place":
+        """A place inside this one: rest goes on with the path."""
+        return replace(self, path=self.path + rest)
+
+
 class _References:
     """Replaces each old id that something names by the new one.
 
@@ -313,6 +342,12 @@ class _References:
         self._new = new_ids
         self._report = report
 
+    def _removed(self, place: _Place, cause: Cause) -> None:
+        self._report.add_removed(place.path, cause, place.thing)
+
+    def _kept(self, place: _Place, cause: Cause, value: str) -> None:
+        self._report.add_kept(place.path, cause, place.thing, value)
+
     def replace_all(self) -> None:
         self._virtuals()
         self._scenes()
@@ -326,17 +361,21 @@ class _References:
 
     def _virtuals(self) -> None:
         devices_with_one: set[str] = set()
-        for virtual in _entries(self._raw, "virtuals"):
-            path = f"virtuals.{id_in_path(_old_id(virtual))}"
-            self._own_device(virtual, path, devices_with_one)
-            self._part_of(virtual, path)
-            self._segments(virtual, path)
-            self._effect(virtual.get("effect"), f"{path}.effect")
+        virtuals = _entries(self._raw, "virtuals")
+        for virtual, new_id in zip(virtuals, self._new.virtuals.in_order, strict=True):
+            place = _Place(
+                f"virtuals.{id_in_path(_old_id(virtual))}",
+                {"kind": "virtual", "id": new_id},
+            )
+            self._own_device(virtual, place, devices_with_one)
+            self._part_of(virtual, place)
+            self._segments(virtual, place)
+            self._effect(virtual.get("effect"), place.at(".effect"))
             for effect_type, effect in _by_key(virtual, "effects").items():
-                self._effect(effect, f"{path}.effects.{id_in_path(effect_type)}")
+                self._effect(effect, place.at(f".effects.{id_in_path(effect_type)}"))
 
     def _own_device(
-        self, virtual: RawEntry, path: str, devices_with_one: set[str]
+        self, virtual: RawEntry, place: _Place, devices_with_one: set[str]
     ) -> None:
         """The device whose own virtual this is. One that claims a device
         that is gone, or that has one already, becomes an ordinary one."""
@@ -346,17 +385,18 @@ class _References:
         new_id = self._new.devices.get(device_id)
         if new_id is None:
             virtual["is_device"] = False
-            self._report.add_removed(f"{path}.is_device", "no such device")
+            self._removed(place.at(".is_device"), no_such("device"))
         elif new_id in devices_with_one:
             virtual["is_device"] = False
-            self._report.add_removed(
-                f"{path}.is_device", "another virtual is the device's own"
+            self._removed(
+                place.at(".is_device"),
+                Cause("second_own_virtual", "another virtual is the device's own"),
             )
         else:
             virtual["is_device"] = new_id
             devices_with_one.add(new_id)
 
-    def _part_of(self, virtual: RawEntry, path: str) -> None:
+    def _part_of(self, virtual: RawEntry, place: _Place) -> None:
         part_of = virtual.get("part_of")
         if not isinstance(part_of, dict):
             return
@@ -366,11 +406,11 @@ class _References:
         new_id = self._new.devices.get(device_id)
         if new_id is None:
             del virtual["part_of"]
-            self._report.add_removed(f"{path}.part_of", "no such device")
+            self._removed(place.at(".part_of"), no_such("device"))
         else:
             part_of["device_id"] = new_id
 
-    def _segments(self, virtual: RawEntry, path: str) -> None:
+    def _segments(self, virtual: RawEntry, place: _Place) -> None:
         unknown_devices: set[str] = set()
         for segment, device_id in _segments_with_device(virtual):
             if device_id == GAP:
@@ -380,13 +420,13 @@ class _References:
                 segment[0] = new_id
             elif device_id not in unknown_devices:
                 unknown_devices.add(device_id)
-                self._report.add_kept(f"{path}.segments", "no such device", device_id)
+                self._kept(place.at(".segments"), no_such("device"), device_id)
 
-    def _effect(self, effect: object, path: str) -> None:
+    def _effect(self, effect: object, place: _Place) -> None:
         if isinstance(effect, dict):
-            self._effect_settings(effect.get("config"), f"{path}.config")
+            self._effect_settings(effect.get("config"), place.at(".config"))
 
-    def _effect_settings(self, config: object, path: str) -> None:
+    def _effect_settings(self, config: object, place: _Place) -> None:
         if not isinstance(config, dict):
             return
         for setting in VIRTUAL_SETTINGS:
@@ -397,9 +437,7 @@ class _References:
             if new_id is not None:
                 config[setting] = new_id
             elif virtual_id not in _NO_VIRTUAL:
-                self._report.add_kept(
-                    f"{path}.{setting}", "no such virtual", virtual_id
-                )
+                self._kept(place.at(f".{setting}"), no_such("virtual"), virtual_id)
 
     # -- scenes, presets and playlists --
 
@@ -408,21 +446,24 @@ class _References:
             stored = scene.get("virtuals")
             if not isinstance(stored, dict):
                 continue
-            path = f"scenes.{id_in_path(scene_id)}.virtuals"
+            place = _Place(
+                f"scenes.{id_in_path(scene_id)}.virtuals",
+                _thing("scene", self._new.scenes, scene_id),
+            )
             virtuals: dict[str, object] = {}
             for virtual_id, entry in stored.items():
-                entry_path = f"{path}.{id_in_path(virtual_id)}"
+                entry_place = place.at(f".{id_in_path(virtual_id)}")
                 new_id = self._new.virtuals.get(virtual_id)
                 if new_id is None:
-                    self._report.add_removed(entry_path, "no such virtual")
+                    self._removed(entry_place, no_such("virtual"))
                     continue
                 if isinstance(entry, dict):
-                    self._scene_entry(entry, entry_path)
+                    self._scene_entry(entry, entry_place)
                 virtuals[new_id] = entry
             scene["virtuals"] = virtuals
 
-    def _scene_entry(self, entry: RawEntry, path: str) -> None:
-        self._effect_settings(entry.get("config"), f"{path}.config")
+    def _scene_entry(self, entry: RawEntry, place: _Place) -> None:
+        self._effect_settings(entry.get("config"), place.at(".config"))
         preset_id = entry.get("preset")
         if not isinstance(preset_id, str) or preset_id == "":
             return
@@ -431,7 +472,7 @@ class _References:
             return
         new_id = self._new.preset(effect_type, preset_id)
         if new_id is None:
-            self._report.add_kept(f"{path}.preset", "no such preset", preset_id)
+            self._kept(place.at(".preset"), no_such("user_preset"), preset_id)
         else:
             entry["preset"] = new_id
 
@@ -439,17 +480,26 @@ class _References:
         for effect_type in _by_key(self._raw, "user_presets"):
             presets = _by_key(_section(self._raw, "user_presets"), effect_type)
             for preset_id, preset in presets.items():
-                self._effect_settings(
-                    preset.get("config"),
+                thing = _thing(
+                    "user_preset", self._new.user_presets[effect_type], preset_id
+                )
+                thing["effect_type"] = id_in_path(effect_type)
+                place = _Place(
                     f"user_presets.{id_in_path(effect_type)}"
                     f".{id_in_path(preset_id)}.config",
+                    thing,
                 )
+                self._effect_settings(preset.get("config"), place)
 
     def _playlists(self) -> None:
         for playlist_id, playlist in _by_key(self._raw, "playlists").items():
             stored = playlist.get("items")
             if not isinstance(stored, list):
                 continue
+            place = _Place(
+                f"playlists.{id_in_path(playlist_id)}",
+                _thing("playlist", self._new.playlists, playlist_id),
+            )
             items: list[object] = []
             for position, item in enumerate(stored):
                 scene_id = item.get("scene_id") if isinstance(item, dict) else None
@@ -458,10 +508,7 @@ class _References:
                     continue
                 new_id = self._new.scenes.get(scene_id)
                 if new_id is None:
-                    self._report.add_removed(
-                        f"playlists.{id_in_path(playlist_id)}.items[{position}]",
-                        "no such scene",
-                    )
+                    self._removed(place.at(f".items[{position}]"), no_such("scene"))
                     continue
                 items.append({**item, "scene_id": new_id})
             playlist["items"] = items
@@ -470,11 +517,19 @@ class _References:
 
     def _settings(self) -> None:
         raw = self._raw
-        self._one(raw, "startup_scene_id", "", self._new.scenes, "scene")
-        self._one(raw, "startup_playlist_id", "", self._new.playlists, "playlist")
+        settings = _Place("")
+        self._one(raw, "startup_scene_id", "", self._new.scenes, "scene", settings)
+        self._one(
+            raw, "startup_playlist_id", "", self._new.playlists, "playlist", settings
+        )
         silence_scene = _section(raw, "silence_scene")
         self._one(
-            silence_scene, "scene_id", None, self._new.scenes, "scene", "silence_scene."
+            silence_scene,
+            "scene_id",
+            None,
+            self._new.scenes,
+            "scene",
+            settings.at("silence_scene."),
         )
 
     def _one(
@@ -484,7 +539,7 @@ class _References:
         none_chosen: str | None,
         new_ids: _NewIds,
         kind: ReportedKind,
-        path: str = "",
+        holder_place: _Place,
     ) -> None:
         """A setting that holds one id, or none_chosen."""
         old_id = holder.get(setting)
@@ -492,14 +547,18 @@ class _References:
             return
         holder[setting] = new_ids.get(old_id) or none_chosen
         if holder[setting] == none_chosen:
-            self._report.add_removed(f"{path}{setting}", f"no such {kind}")
+            self._removed(holder_place.at(setting), no_such(kind))
 
     def _now_playing(self) -> None:
         now_playing = _section(self._raw, "now_playing")
         for part in ("gradient", "track_text", "album_art"):
-            self._shown_on(_section(now_playing, part), f"now_playing.{part}")
+            self._shown_on(_section(now_playing, part), _Place(f"now_playing.{part}"))
         for venue_id, venue in _by_key(self._raw, "venues").items():
-            self._shown_on(venue, f"venues.{id_in_path(venue_id)}")
+            place = _Place(
+                f"venues.{id_in_path(venue_id)}",
+                _thing("venue", self._new.venues, venue_id),
+            )
+            self._shown_on(venue, place)
         track_text = _section(now_playing, "track_text")
         preset_id = track_text.get("preset")
         if not isinstance(preset_id, str) or preset_id == "":
@@ -509,9 +568,11 @@ class _References:
         new_id = self._new.preset(TRACK_TEXT_EFFECT_TYPE, preset_id)
         track_text["preset"] = new_id or ""
         if new_id is None:
-            self._report.add_removed("now_playing.track_text.preset", "no such preset")
+            self._removed(
+                _Place("now_playing.track_text.preset"), no_such("user_preset")
+            )
 
-    def _shown_on(self, part: RawEntry, path: str) -> None:
+    def _shown_on(self, part: RawEntry, place: _Place) -> None:
         stored = part.get("virtual_ids")
         if not isinstance(stored, list) or stored == []:
             return
@@ -522,47 +583,48 @@ class _References:
                 continue
             new_id = self._new.virtuals.get(virtual_id)
             if new_id is None:
-                self._report.add_removed(
-                    f"{path}.virtual_ids[{position}]", "no such virtual"
-                )
+                self._removed(place.at(f".virtual_ids[{position}]"), no_such("virtual"))
             else:
                 virtual_ids.append(new_id)
         part["virtual_ids"] = virtual_ids
-        if virtual_ids == [] and path == "now_playing.gradient":
+        if virtual_ids == [] and place.path == "now_playing.gradient":
             # With no virtual in the list, it would go to all of them.
             part["enabled"] = False
 
     # -- integrations --
 
     def _integrations(self) -> None:
-        for integration in _entries(self._raw, "integrations"):
-            path = f"integrations.{id_in_path(_old_id(integration))}.data"
+        integrations = _entries(self._raw, "integrations")
+        new_ids = self._new.integrations.in_order
+        for integration, new_id in zip(integrations, new_ids, strict=True):
+            place = _Place(
+                f"integrations.{id_in_path(_old_id(integration))}.data",
+                {"kind": "integration", "id": new_id},
+            )
             data = integration.get("data")
             if integration.get("type") == "spotify" and isinstance(data, dict):
-                integration["data"] = self._spotify_triggers(data, path)
+                integration["data"] = self._spotify_triggers(data, place)
             elif integration.get("type") == "qlc" and isinstance(data, list):
-                integration["data"] = self._qlc_events(data, path)
+                integration["data"] = self._qlc_events(data, place)
             elif integration.get("type") == "dmx_input":
                 # The first version kept the bare list.
                 if isinstance(data, dict):
-                    data, path = data.get("mappings"), f"{path}.mappings"
+                    data, place = data.get("mappings"), place.at(".mappings")
                 if isinstance(data, list):
-                    self._dmx_mappings(data, path)
+                    self._dmx_mappings(data, place)
 
-    def _spotify_triggers(self, stored: RawEntry, path: str) -> RawEntry:
+    def _spotify_triggers(self, stored: RawEntry, place: _Place) -> RawEntry:
         """The songs that start a scene, by the scene's id."""
         triggers: RawEntry = {}
         for scene_id, songs in stored.items():
             new_id = self._new.scenes.get(scene_id)
             if new_id is None:
-                self._report.add_removed(
-                    f"{path}.{id_in_path(scene_id)}", "no such scene"
-                )
+                self._removed(place.at(f".{id_in_path(scene_id)}"), no_such("scene"))
             else:
                 triggers[new_id] = songs
         return triggers
 
-    def _qlc_events(self, stored: list[object], path: str) -> list[object]:
+    def _qlc_events(self, stored: list[object], place: _Place) -> list[object]:
         """[type, filter, active, payload] each, with the scene in the filter.
         An older LedFx could store the scene's name there, and never sent
         that event. When another has the same scene's id, that one worked,
@@ -584,19 +646,19 @@ class _References:
                 if (event_type, new_id) in with_id:
                     continue
             if new_id is None:
-                self._report.add_removed(f"{path}[{position}]", "no such scene")
+                self._removed(place.at(f"[{position}]"), no_such("scene"))
             else:
                 events.append(_with_scene(event, new_id))
         return events
 
-    def _dmx_mappings(self, stored: list[object], path: str) -> None:
+    def _dmx_mappings(self, stored: list[object], place: _Place) -> None:
         """The virtual a mapping controls, also in what its editor keeps for
         the mapping's other types. No LedFx before this step had the
         integration, but whoever tried the branch it came from has mappings."""
         for position, mapping in enumerate(stored):
             if not isinstance(mapping, dict):
                 continue
-            at = f"{path}[{position}]."
+            at = place.at(f"[{position}].")
             self._one(mapping, "virtual_id", "", self._new.virtuals, "virtual", at)
             for target in _by_key(mapping, "_type_field_cache").values():
                 virtual_id = target.get("virtual_id")
@@ -608,6 +670,10 @@ class _References:
             if scene.get("name") == name:
                 return self._new.scenes.get(scene_id)
         return None
+
+
+def _thing(kind: ThingKind, new_ids: _NewIds, old_id: str) -> Thing:
+    return {"kind": kind, "id": new_ids.get(old_id) or old_id}
 
 
 def _scene_of_event(event: object) -> tuple[str, str | None]:

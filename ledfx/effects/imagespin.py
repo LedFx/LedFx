@@ -5,7 +5,7 @@ from typing import Annotated, ClassVar
 from PIL import Image
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, OneOf
+from ledfx.configuration.fields import CoercedFloat, OneOf, PictureSrc
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.effects.audio import AudioReactiveEffect
@@ -48,7 +48,7 @@ class Imagespin(Twod):
             False,
             description="When spinning the image, force fit to frame, or allow clipping",
         )
-        image_source: str = Field("", description="Load image from")
+        image_source: PictureSrc = Field("", description="Load image from")
         album_art: bool = Field(
             False, description="Configuration for Album art display"
         )
@@ -148,12 +148,13 @@ class Imagespin(Twod):
         image_h = int(self.r_height * size)
 
         if image_w > 0 and image_h > 0:
-            # make a copy of the original that we will manipulate
-            spin_img = self.bass_image
-
+            # A copy to manipulate: thumbnail() below resizes in place, and
+            # bass_image keeps its size for the next frame.
             if self.do_spin:
                 self.spin = (self.spin + spin) % 360.0
-                spin_img = spin_img.rotate(self.spin, expand=self.clip)
+                spin_img = self.bass_image.rotate(self.spin, expand=self.clip)
+            else:
+                spin_img = self.bass_image.copy()
 
             # resize bass_image to fit in the target
             spin_img.thumbnail(

@@ -74,6 +74,13 @@ SchemaNode = TypedDict(
                 "com_ports, devices, playlists, scenes or virtuals."
             ),
         ],
+        "x-ledfx-picture": Annotated[
+            bool,
+            Field(
+                description="The value names a picture, as the src of /images does. "
+                "Empty: none."
+            ),
+        ],
         "$ref": str,
         "anyOf": "list[SchemaNode]",
         "items": "SchemaNode",

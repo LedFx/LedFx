@@ -171,7 +171,7 @@ def _request_body(
         schema = schemas[(f"body:{route.operation_id}", "validation")]
     return {
         "required": route.body_default is None,
-        "content": {"application/json": {"schema": schema}},
+        "content": {route.body_media_type: {"schema": schema}},
     }
 
 

@@ -295,6 +295,10 @@ must check those as well as properties:
 For these string fields `""` means none: no COM port, no blender layer, no
 startup scene or playlist.
 
+A field with `x-ledfx-picture: true` takes a picture: a path in the user's assets
+(`icons/led.png`), a built-in one (`builtin://skull.gif`) or an http(s) URL. `""`
+means none.
+
 Frame rates (`refresh_rate`) are an integer with `examples` listing the rates
 this machine can deliver. Any integer is accepted: below the fastest rate it
 is rounded up to the next available rate, and above it it is clamped down to
@@ -1420,7 +1424,9 @@ listening to, and their associated widget value payloads
 
 In the requests below, `scene_id` in an `event_filter` takes the scene's id
 or its name. LedFx stores the id, so the listener stays with the scene when
-it is renamed.
+it is renamed. `effect_name` takes the effect's name, as `event_types` lists it.
+LedFx stores the effect's type, so the listener still works after an update that
+renames the effect.
 
 **PUT**
 
@@ -1515,7 +1521,9 @@ virtuals to choose from
 
 Channels count from 1; 0 is no channel. Universes count from 0. A `color` or
 `fixture` mapping has a `virtual_id` or a `venue_id`. `"active": false`
-switches a mapping off. Other keys are kept as they are.
+switches a mapping off. Other keys are kept as they are. LedFx gives each
+mapping an `id`, by which API v2 names it; it stays when the mapping is
+replaced, and an `id` that you send is not taken.
 
 **POST**
 

@@ -41,13 +41,13 @@ class CacheImagesEndpoint(RestEndpoint):
             )
 
         stats = await asyncio.to_thread(cache.get_stats)
-        stats["cache_policy"] = {
+        policy = {
             "expiration": "none",
             "refresh": "explicit only",
             "eviction": "LRU when limits exceeded",
         }
 
-        return await self.bare_request_success(stats)
+        return await self.bare_request_success({**stats, "cache_policy": policy})
 
     async def delete(self, request: web.Request) -> web.Response:
         """

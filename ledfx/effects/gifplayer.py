@@ -4,7 +4,7 @@ import os
 from PIL import Image, ImageSequence
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedInt
+from ledfx.configuration.fields import CoercedInt, PictureSrc
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.effects.gifbase import GifBase
@@ -28,7 +28,9 @@ class GifPlayer(Twod, GifBase):
     DEFAULT_GIF_PATH = os.path.join(LEDFX_ASSETS_PATH, "animated.gif")
 
     class Config(Twod.Config, GifBase.Config):
-        image_location: str = Field("", description="Load GIF from URL/local file")
+        image_location: PictureSrc = Field(
+            "", description="Load GIF from URL/local file"
+        )
         bounce: bool = Field(False, description="Bounce the GIF instead of looping")
         gif_fps: CoercedInt = Field(
             10, description="How fast to play the gif", ge=1, le=60

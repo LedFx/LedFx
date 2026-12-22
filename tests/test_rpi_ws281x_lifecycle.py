@@ -15,7 +15,12 @@ import pytest
 
 from ledfx.devices.rpi_ws281x import RPI_WS281X
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import reason_offline, settle, use_fast_retries
+from tests.test_utilities.device_output import (
+    flush_and_wait,
+    reason_offline,
+    settle,
+    use_fast_retries,
+)
 
 
 class StripRecord:
@@ -125,7 +130,7 @@ async def test_a_strip_is_begun_off_the_loop_and_shows_each_frame() -> None:
         assert STRIPS.events == []
         device.activate()
         await settle(device)
-        device.flush(np.array([[1.0, 2.0, 3.0], [255.0, 0.0, 0.0]]))
+        flush_and_wait(device, np.array([[1.0, 2.0, 3.0], [255.0, 0.0, 0.0]]))
         assert device.online
         assert STRIPS.begun_on != [threading.current_thread()]
         assert STRIPS.events == [
@@ -142,7 +147,7 @@ async def test_an_rgbw_strip_gets_32_bit_colours() -> None:
         device = strip_device(white_mode="Accurate")
         device.activate()
         await settle(device)
-        device.flush(np.array([[255.0, 255.0, 255.0], [0.0, 0.0, 0.0]]))
+        flush_and_wait(device, np.array([[255.0, 255.0, 255.0], [0.0, 0.0, 0.0]]))
         assert STRIPS.colours[0] >> 24 == 255
         assert STRIPS.colours[1] == 0
         await device.async_shutdown()
@@ -213,7 +218,7 @@ async def test_a_strip_that_fails_to_show_is_freed_and_begun_again(
         device.activate()
         await settle(device)
         STRIPS.show_error = RuntimeError("ws2811_render failed with code -1")
-        device.flush(np.array([[1.0, 2.0, 3.0], [255.0, 0.0, 0.0]]))
+        flush_and_wait(device, np.array([[1.0, 2.0, 3.0], [255.0, 0.0, 0.0]]))
         assert reason_offline(device) == "The LED strip stopped taking frames"
         async with asyncio.timeout(2):
             while STRIPS.events.count("begin pin 18") < 2:

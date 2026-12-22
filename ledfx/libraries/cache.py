@@ -9,9 +9,12 @@ import os
 import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Concatenate, ParamSpec, TypeVar
+from typing import Concatenate, ParamSpec, TypedDict, TypeVar
 
-from ledfx.utilities.gradient_extraction import extract_gradient_metadata
+from ledfx.utilities.gradient_extraction import (
+    PictureGradients,
+    extract_gradient_metadata,
+)
 from ledfx.utilities.image_utils import get_image_metadata
 from ledfx.utilities.security_utils import url_for_log
 
@@ -34,6 +37,31 @@ def _locked(
             return method(self, *args, **kwargs)
 
     return wrapper
+
+
+class CachedImage(TypedDict):
+    """What get_stats() tells of a picture from the web."""
+
+    url: str
+    cached_at: str  # ISO 8601, as last_accessed
+    last_accessed: str
+    access_count: int
+    file_size: int
+    content_type: str
+    width: int
+    height: int
+    format: str | None
+    n_frames: int
+    is_animated: bool
+    gradients: PictureGradients | None
+
+
+class CacheStats(TypedDict):
+    total_size: int
+    total_count: int
+    max_size: int
+    max_count: int
+    entries: list[CachedImage]
 
 
 class ImageCache:
@@ -149,7 +177,7 @@ class ImageCache:
         etag: str | None = None,
         last_modified: str | None = None,
         params: dict | None = None,
-    ):
+    ) -> bool:
         """
         Store image in cache with extracted metadata.
 
@@ -163,6 +191,9 @@ class ImageCache:
             etag: Optional ETag header from server
             last_modified: Optional Last-Modified header from server
             params: Optional dict of parameters (for thumbnails)
+
+        Returns:
+            True if it was stored; a failure is logged
         """
         cache_key = self._generate_cache_key(url, params)
 
@@ -189,7 +220,7 @@ class ImageCache:
                 f.write(data)
         except Exception as e:  # noqa: BLE001
             _LOGGER.error("Failed to write cache file %s: %s", cache_path, e)
-            return
+            return False
 
         # Update metadata
         now = datetime.now(UTC).isoformat()
@@ -240,7 +271,7 @@ class ImageCache:
                 _LOGGER.error("Failed to write cache file %s: %s", cache_path, e)
                 with contextlib.suppress(OSError):
                     os.remove(tmp_path)
-                return
+                return False
 
             # Remove old entry size if updating
             old = self.metadata["cache_entries"].get(cache_key)
@@ -261,6 +292,7 @@ class ImageCache:
             self._enforce_limits()
 
         _LOGGER.info("Cached image from %s (%s bytes)", url_for_log(url), len(data))
+        return True
 
     def _enforce_limits(self):
         """Evict LRU entries if cache exceeds size or count limits."""
@@ -331,13 +363,14 @@ class ImageCache:
         return False
 
     @_locked
-    def delete_all_for_url(self, url: str) -> int:
+    def delete_all_for_url(self, url: str, *, thumbnails_only: bool = False) -> int:
         """
         Remove all cache entries for a given URL (regardless of params).
         Useful for clearing all thumbnail variations of an asset.
 
         Args:
             url: The URL or asset path to remove
+            thumbnails_only: Keep the picture itself
 
         Returns:
             Number of entries deleted
@@ -347,7 +380,8 @@ class ImageCache:
 
         # Find all entries matching the URL
         for cache_key, entry in self.metadata["cache_entries"].items():
-            if entry["url"] == url:
+            is_thumbnail = entry.get("params") is not None
+            if entry["url"] == url and (is_thumbnail or not thumbnails_only):
                 keys_to_delete.append(cache_key)
 
         # Delete found entries
@@ -387,7 +421,7 @@ class ImageCache:
         return {"cleared_count": cleared_count, "freed_bytes": freed_bytes}
 
     @_locked
-    def get_stats(self) -> dict:
+    def get_stats(self) -> CacheStats:
         """
         Get cache statistics with image metadata.
 
@@ -413,7 +447,7 @@ class ImageCache:
 
             Note: Excludes thumbnail cache entries (entries with params or URLs starting with "asset://").
         """
-        entries = [
+        entries: list[CachedImage] = [
             {
                 "url": entry["url"],
                 "cached_at": entry["cached_at"],

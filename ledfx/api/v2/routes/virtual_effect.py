@@ -68,6 +68,9 @@ async def update_effect(
 ) -> EffectHistoryItem:
     """Change some settings of the running effect.
 
+    With type, it is a 409 and nothing changes when another effect runs, or
+    none: a client that edits the effect it last read can't change one that
+    started meanwhile. While a temporary effect runs, that is the one changed.
     The settings are checked against the running effect's type. A setting
     the change leaves alone is kept even if it lies outside the bounds v2
     accepts in a request. A colour
@@ -75,7 +78,9 @@ async def update_effect(
     A restart keeps the virtual's pause state.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404, a 409 or a 422
-    type_id, config = ledfx.virtuals.running_effect_as_stored(virtual_id)
+    type_id, config = ledfx.virtuals.running_effect_as_stored(
+        virtual_id, of_type=body.type
+    )
     variant = registered_variant("effect", type_id)
     patch = checked_change(variant, config, body.config)
     return shown_effect(

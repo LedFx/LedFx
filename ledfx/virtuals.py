@@ -2256,7 +2256,7 @@ class VirtualManager:
         self._temporary_effects.end_all()
 
     def pause_all(self) -> None:
-        """Toggle the global pause (the --pause-all flag and MQTT)."""
+        """Toggle the global pause (the --pause-all flag)."""
         assert_loop_thread(self._ledfx.loop)
         self.set_paused(not self._paused)
 
@@ -3476,9 +3476,7 @@ class VirtualManager:
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
-        effect = self._running_effect(virtual)
-        if type_id is not None and effect.type != type_id:
-            raise Conflict(f"Virtual {virtual_id} runs {effect.type}, not {type_id}")
+        effect = self._running_effect(virtual, of_type=type_id)
         if restarts_effect(effect, patch):
             try:
                 merged = effect.stored_config.with_values(**patch.as_dict())
@@ -3783,11 +3781,12 @@ class VirtualManager:
         return effect.type, effect.config
 
     def running_effect_as_stored(
-        self, virtual_id: VirtualIdStr
+        self, virtual_id: VirtualIdStr, *, of_type: str | None = None
     ) -> tuple[str, PluginConfig]:
         """As running_effect, with the settings as they are stored
-        (Effect.stored_config)."""
-        effect = self._running_effect(self.get_or_raise(virtual_id))
+        (Effect.stored_config). With of_type, also Conflict when an effect of
+        another type runs."""
+        effect = self._running_effect(self.get_or_raise(virtual_id), of_type=of_type)
         return effect.type, effect.stored_config
 
     def lasting_effect(self, virtual_id: VirtualIdStr) -> PreviousEffect | None:
@@ -3805,10 +3804,17 @@ class VirtualManager:
         they are over."""
         return self._temporary_effects.will_run(self.get_or_raise(virtual_id))
 
-    def _running_effect(self, virtual: Virtual) -> Effect:
+    def _running_effect(
+        self, virtual: Virtual, *, of_type: str | None = None
+    ) -> Effect:
+        """The effect that a change of settings changes: while a temporary
+        effect runs, that one. Raises Conflict when none runs, and with
+        of_type when one of another type runs."""
         effect = virtual.active_effect
         if not effect or isinstance(effect, DummyEffect):
             raise Conflict(f"Virtual {virtual.id} has no active effect")
+        if of_type is not None and effect.type != of_type:
+            raise Conflict(f"Virtual {virtual.id} runs {effect.type}, not {of_type}")
         return effect
 
     # ---- bulk actions and tools --------------------------------------------
@@ -4017,21 +4023,22 @@ class VirtualManager:
 
     def copy_effect(
         self, virtual_id: VirtualIdStr, targets: Sequence[VirtualIdStr]
-    ) -> None:
+    ) -> dict[str, str]:
         """Start the source's effect, with its settings, on each target.
+        Answers why, by id, for each target that refused it; the others run it.
 
-        Raises NotFound for an unknown target before anything starts, Conflict
-        if the source runs nothing or no target took the effect. A target that
-        refuses is passed over when another takes it; a repeated one is copied
-        to once."""
+        Raises NotFound for an unknown target before anything starts, and
+        Conflict if the source runs nothing. A repeated target is copied to
+        once."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         source = self.get_or_raise(virtual_id).active_effect
         self.ensure_known(targets)
         if source is None or isinstance(source, DummyEffect):
             raise Conflict(f"Virtual {virtual_id} has no active effect")
-        updated = 0
-        for target_id in dict.fromkeys(targets):  # a repeated target once
+        not_set: dict[str, str] = {}
+        target_ids = list(dict.fromkeys(targets))  # a repeated target once
+        for target_id in target_ids:
             try:
                 effect = self._ledfx.effects.create(
                     ledfx=self._ledfx, type=source.type, config=source.stored_config
@@ -4043,11 +4050,10 @@ class VirtualManager:
                     self.log_name(target_id),
                     err,
                 )
-                continue
-            updated += 1
-        if updated == 0:
-            raise Conflict("No target could run the effect")
-        self._ledfx.config_store.request_save()
+                not_set[target_id] = err.detail
+        if len(not_set) < len(target_ids):
+            self._ledfx.config_store.request_save()
+        return not_set
 
     def ids(self) -> list[str]:
         """The ids of the virtuals, in the order they were added."""

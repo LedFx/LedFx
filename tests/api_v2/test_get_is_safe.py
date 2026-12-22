@@ -7,9 +7,11 @@ device write fails it). A new GET route whose path has a parameter fails here
 until its id is added to PATH_PARAM_FIXTURES and the resource is seeded.
 """
 
+import inspect
 import re
 import urllib.request
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import quote
 from uuid import UUID
@@ -40,6 +42,7 @@ from ledfx.integrations import IntegrationManager
 from ledfx.integrations.qlc import QLC
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.scenes import SceneManager
+from ledfx.utils import init_image_cache
 from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core
@@ -63,6 +66,7 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     # Built in, so they need no seeding.
     "color_id": LEDFX_COLOR_IDS["red"],
     "gradient_id": LEDFX_GRADIENT_IDS["Rainbow"],
+    "mapping_id": "dmx_0123456789",
 }
 # Routes that only one type of integration has, and the id of one.
 _INTEGRATION_WITH: dict[str, str] = {
@@ -70,7 +74,13 @@ _INTEGRATION_WITH: dict[str, str] = {
     "/integrations/{integration_id}/listeners": "desk",
     "/integrations/{integration_id}/event-types": "desk",
     "/integrations/{integration_id}/widgets": "desk",
+    "/integrations/{integration_id}/mappings": "lights",
+    "/integrations/{integration_id}/mappings/{mapping_id}": "lights",
+    "/integrations/{integration_id}/dmx": "lights",
 }
+
+# The value of each query parameter that a route can't do without.
+QUERY_PARAM_FIXTURES: dict[str, str] = {"src": "builtin://skull.gif"}
 
 # The only calls a GET may make on the fake core (the last name of each
 # recorded call). Anything else (save, fire_event, destroy, create, flush,
@@ -149,6 +159,12 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
         IntegrationEntry(id="gone", type="gone", config={"name": "Gone"}),
         IntegrationEntry(id="music", type="spotify", config={"name": "Music"}),
         IntegrationEntry(id="desk", type="qlc", config={"name": "Desk"}),
+        IntegrationEntry(
+            id="lights",
+            type="dmx_input",
+            config={"name": "Lights"},
+            data={"mappings": [{"type": "trigger", "id": "dmx_0123456789"}]},
+        ),
     ]
     core.integrations = IntegrationManager(core)
     core.integrations.create_from_config(core.config.integrations)
@@ -287,16 +303,24 @@ async def test_get_is_safe(
     spec: RouteSpec,
     v2_client: TestClient[web.Request, web.Application],
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     path = _fill_path(spec.path)
+    query = {
+        name: value
+        for name, value in QUERY_PARAM_FIXTURES.items()
+        if name in inspect.signature(spec.handler).parameters
+    }
     _seed(v2_client.app, monkeypatch)
+    v2_client.app[LEDFX_KEY].config_dir = str(tmp_path)
+    init_image_cache(str(tmp_path))
     blocked = _block_outbound(monkeypatch, v2_client)
     core = v2_client.app[LEDFX_KEY]
     assert isinstance(core, MagicMock)  # tests/api_v2/conftest.py: fake_ledfx()
     before = len(core.mock_calls)
     config_before = core.config.model_dump()
 
-    resp = await v2_client.get(V2_PREFIX + path)
+    resp = await v2_client.get(V2_PREFIX + path, params=query)
 
     assert not blocked, f"GET {spec.path} reached the network: {blocked}"
     assert resp.status == 200, await resp.text()

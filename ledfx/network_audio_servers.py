@@ -70,8 +70,11 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
         return server_id
 
     def _store_new(self, server_id: str, server: ServerConfigT) -> None:
+        """Add a server. If it is the chosen input, its stream opens when
+        something wants sound: it may have been removed and added again."""
         self.all()[server_id] = server
         self._save_and_load()
+        self._ledfx.audio_service.open_server_stream(self.kind, server_id)
         self._tell(server_id, "changed")
 
     def _replace(self, server_id: str, new: ServerConfigT) -> None:

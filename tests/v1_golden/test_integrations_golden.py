@@ -66,7 +66,7 @@ CONFIG: dict[str, object] = {
             "type": "qlc",
             "active": False,
             "config": {"name": "QLC+", "ip_address": "127.0.0.1", "port": 9999},
-            "data": [["effect_set", {"effect_name": "Rainbow"}, True, {"1": 255}]],
+            "data": [["effect_set", {"effect_type": "rainbow"}, True, {"1": 255}]],
         },
     ],
 }

@@ -54,13 +54,27 @@ def test_saving_a_preset_names_its_effect_type(core: MagicMock) -> None:
 
 
 def test_renaming_a_preset_names_its_effect_type(core: MagicMock) -> None:
-    core.presets.rename("rainbow", "slow", "Calm")
+    core.presets.update("rainbow", "slow", name="Calm")
 
     assert resource_changes(core) == [RAINBOW_PRESETS]
 
 
 def test_a_preset_that_keeps_its_name_did_not_change(core: MagicMock) -> None:
-    core.presets.rename("rainbow", "slow", "Slow")
+    core.presets.update("rainbow", "slow", name="Slow")
+
+    assert resource_changes(core) == []
+
+
+def test_new_settings_and_a_new_name_name_the_effect_type_once(
+    core: MagicMock,
+) -> None:
+    core.presets.update("rainbow", "slow", name="Calm", changes={"speed": 2.0})
+
+    assert resource_changes(core) == [RAINBOW_PRESETS]
+
+
+def test_a_preset_given_its_own_settings_did_not_change(core: MagicMock) -> None:
+    core.presets.update("rainbow", "slow", changes={"speed": 0.5})
 
     assert resource_changes(core) == []
 
@@ -74,7 +88,7 @@ def test_deleting_a_preset_names_its_effect_type(core: MagicMock) -> None:
 
 def test_a_refused_preset_change_names_nothing(core: MagicMock) -> None:
     with pytest.raises(Conflict):
-        core.presets.rename("rainbow", "slow", "Fast")
+        core.presets.update("rainbow", "slow", name="Fast")
     with pytest.raises(NotFound):
         core.presets.delete("rainbow", "no-such-preset")
     enter_safe_mode(core)

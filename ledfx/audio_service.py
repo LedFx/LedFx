@@ -380,13 +380,27 @@ class AudioService:
         only: the server's owner calls it after saving the change.
 
         The stream opens again only if something still wants it: an effect
-        listening, or this kind's always-on.
+        listening, or this kind's always-on. A stream that failed to open on
+        the chosen server opens with the new settings, also if something wants
+        it.
         """
         # The source checks whether the stream is on this server, in turn with
         # an open under way: until that ends, nobody knows which one it is on.
         source = self.source
         if source is not None:
             source.reopen_stream_on(network_device_name(kind, server_id))
+
+    def open_server_stream(self, kind: NetworkSourceKind, server_id: str) -> None:
+        """Open the stream on this server, which has just been added, if it is
+        the chosen input and something wants sound: an effect listening, or
+        this kind's always-on. Loop only: the server's owner calls it after
+        saving the server.
+
+        An open already under way, or asked for before, opens the stream
+        once: this finds it open. A choice of another input wins."""
+        source = self.source
+        if source is not None:
+            source.open_stream_on(network_device_name(kind, server_id))
 
     def close_server_stream(self, kind: NetworkSourceKind, server_id: str) -> None:
         """Close the stream if it uses this server, which has been removed.

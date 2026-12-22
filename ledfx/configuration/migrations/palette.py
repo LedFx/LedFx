@@ -24,7 +24,7 @@ from collections.abc import Iterator
 
 from ledfx.color import LEDFX_GRADIENT_IDS
 from ledfx.configuration.migrations.new_ids import computed_id
-from ledfx.configuration.migrations.report import MigrationReport
+from ledfx.configuration.migrations.report import Cause, MigrationReport
 from ledfx.ids import IdKind, is_id
 
 RawEntry = dict[str, object]
@@ -70,7 +70,11 @@ def _ids_by_value(raw: RawEntry, report: MigrationReport) -> dict[str, str]:
         if value in first_with:
             report.add_kept(
                 f"user_gradients.{entry.get('name')}",
-                "It equals another saved gradient, which lights refer to now",
+                Cause(
+                    "equal_gradient",
+                    "It equals another saved gradient, which lights refer to now",
+                ),
+                {"kind": "gradient", "id": entry_id},
                 str(first_with[value].get("name")),
             )
             continue

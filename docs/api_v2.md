@@ -35,7 +35,7 @@ Virtuals:
 | `POST /virtuals` | Create a virtual (`{"config": {"name": "Küche"}}`); the id comes from the name (`k-che`) and is in the `Location` header |
 | `PATCH /virtuals/{virtual_id}` | Change only what you send: `config` settings, `segments`, `active`, `dmx_paused` |
 | `DELETE /virtuals/{virtual_id}` | Delete a virtual |
-| `GET`, `PUT`, `PATCH`, `DELETE /virtuals/{virtual_id}/effect` | Read, start (`{"type": "rainbow", "config": {…}}`), adjust (`{"config": {"speed": 2}}`) or clear the effect |
+| `GET`, `PUT`, `PATCH`, `DELETE /virtuals/{virtual_id}/effect` | Read, start (`{"type": "rainbow", "config": {…}}`), adjust (`{"config": {"speed": 2}}`; with `"type": "rainbow"` a 409 if another effect runs) or clear the effect |
 | `POST /virtuals/{virtual_id}/effect/randomize`, `…/effect/reset` | Random or default settings for the running effect |
 | `GET /virtuals/{virtual_id}/effects`, `DELETE …/effects/{effect_type}` | The effect types this virtual remembers settings for |
 | `POST /virtuals/{virtual_id}/fallback` | Return now to the effect a timed effect replaced, and to the virtuals it paused |
@@ -62,8 +62,8 @@ Venues:
 | Method and path | What it does |
 |---|---|
 | `GET /venues`, `GET /venues/{venue_id}` | List venues, or read one: its virtuals, its colour pads, and which pad is on (`active_pad`) |
-| `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "cols": 4}`) with a rainbow on its pads |
-| `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list), `color_pads` (`pads` has one pad for each cell), `dmx_paused` |
+| `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "cols": 4}`) with a rainbow on its pads, and with the virtuals in `virtual_ids` |
+| `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list; with `"move": true` also those in another venue), `color_pads` (`pads` has one pad for each cell), `dmx_paused` |
 | `DELETE /venues/{venue_id}` | Delete a venue; its virtuals stay |
 | `PUT`, `DELETE /venues/{venue_id}/override` | Press a pad (`{"pad_index": 0}`), or clear its colour |
 
@@ -73,7 +73,7 @@ Presets:
 |---|---|
 | `GET /effects/{effect_type}/presets`, `GET …/presets/{preset_id}` | List the presets of an effect type, or read one: the built-in ones (`"builtin": true`), then the user's |
 | `POST /effects/{effect_type}/presets` | Create a preset (`{"name": "Slow", "config": {"speed": 0.5}}`) |
-| `PATCH …/presets/{preset_id}` | Rename a preset of the user's (`{"name": "Calm"}`) |
+| `PATCH …/presets/{preset_id}` | Change only what you send of a preset of the user's: `name` (`{"name": "Calm"}`), `config` settings. Its id and its place in the list stay |
 | `DELETE …/presets/{preset_id}` | Delete a preset of the user's |
 | `GET /virtuals/{virtual_id}/presets` | List the presets of the effect a virtual runs, each with `active` |
 | `POST /virtuals/{virtual_id}/apply-preset` | Start an effect with a preset's settings (`{"type": "rainbow", "preset_id": "cascade"}`) |
@@ -115,7 +115,7 @@ System:
 | Method and path | What it does |
 |---|---|
 | `GET /system` | The server's name, version and API versions |
-| `GET /system/migration-report` | What the last update of LedFx changed in the config: new ids by old id, new names, and references it removed or kept. `null` when it changed nothing |
+| `GET /system/migration-report` | What the last update of LedFx changed in the config: new ids by old id, new names, and references it removed or kept, each with a code, the kind of thing that is missing, and the current id and name of the thing that has it. `null` when it changed nothing |
 | `PATCH /system/migration-report` | `{"acknowledged": true}`: the user has seen it, so clients show no message about it. The report stays, for clients that store ids |
 
 LedFx's own settings:
@@ -127,6 +127,27 @@ LedFx's own settings:
 | `GET /config/export` | The whole config as a file, without passwords, tokens and keys; `?include_secrets=true` puts them in |
 | `POST /config/import` | Replace the whole config with an exported file, and restart LedFx |
 | `POST /config/reset` | Back to the defaults, without devices, virtuals or scenes, and restart LedFx |
+
+Pictures:
+
+| Method and path | What it does |
+|---|---|
+| `GET /assets` | List the user's pictures and the built-in ones, or with `?source=user` or `?source=builtin` only those |
+| `POST /assets` | Store a picture: a form (`multipart/form-data`) with the parts `path` (`icons/led.png`) and `file`, up to 10 MB. 409 when the path is taken; the part `overwrite=true` replaces that picture |
+| `DELETE /assets?path=` | Delete a picture of the user's. Effects that use it lose it |
+| `GET /images/content?src=` | The picture as it is stored |
+| `GET /images/thumbnail?src=` | A small copy, `size_px` (128) at its longer side; `dimension` and `animated` change that |
+| `GET /images/frames?src=` | The frames of an animated picture as JPEGs in base64, at most `max_frames`, made smaller than `size_px` (128) |
+| `GET /images/gradients?src=` | Gradients made of the picture's colours |
+| `GET /image-cache` | What LedFx keeps of pictures from the web, and of thumbnails |
+| `DELETE /image-cache` | Empty the cache, or with `?url=` drop one picture and its thumbnails |
+| `POST /image-cache/refresh` | Download a picture again (`{"url": "https://…"}`) |
+
+A `src` is a path in the user's assets (`icons/led.png`), a built-in picture
+(`builtin://skull.gif`) or an http(s) URL. Listed pictures have one, and the
+effect settings for pictures take the same. LedFx downloads a URL once and keeps
+the picture. It answers 503 when that, or making what was asked for, takes longer
+than 10 seconds.
 
 Discovery and jobs:
 
@@ -180,7 +201,8 @@ that is not `ws://` or `wss://` is shown as `""`. PATCH with the
 `server_url` as shown keeps the stored one. When the stored one has a login or
 a token, so does the shown URL written with the scheme in capitals, an empty
 `?`, or `/` for an empty path, as a browser may write it; without one, the
-URL sent replaces it.
+URL sent replaces it. To remove a stored login or token and keep the same
+server, delete the server and add it again.
 
 Snapcast servers:
 
@@ -208,6 +230,9 @@ Integrations:
 | `GET`, `POST /integrations/{integration_id}/listeners` | QLC+: list the event listeners, or send values to QLC+ at each event (`{"event_type": "scene_activated", "filters": [{"name": "scene_id", "value": "party"}], "values": [{"widget_id": "3", "action": "press"}, {"widget_id": "4", "value": 128}]}`) |
 | `PATCH`, `DELETE …/listeners/{listener_id}` | QLC+: change a listener's `values` or `active`, or delete it |
 | `GET …/event-types`, `GET …/widgets` | QLC+: what a listener can listen to, and the widgets it can send to |
+| `GET`, `POST /integrations/{integration_id}/mappings` | DMX input: list the mappings, or let DMX channels control lights (`{"type": "fixture", "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4}, "virtual_id": "right-wall"}`) |
+| `GET`, `PUT`, `DELETE …/mappings/{mapping_id}` | DMX input: read a mapping, put another in its place under its id, or delete it |
+| `GET …/dmx` | DMX input: the DMX it heard last, in each universe, to find a light's channels |
 
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
@@ -239,6 +264,8 @@ Settings schemas, for making forms:
   `x-ledfx-enum-source`, `readOnly` and the frame rate `examples` mean is the
   same too. `writeOnly` marks a secret, such as a password: `secrets_set` on the
   device or integration says whether it has a value.
+- A setting with `x-ledfx-picture` takes a picture: a `src` from `GET /assets`, or
+  an http(s) URL. Empty means none.
 - Beside it is what a form needs to know about the settings: `hidden` names those
   not to show, `advanced` those to show on request, and `restart` those that need
   a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the
@@ -303,6 +330,16 @@ Behaviour worth knowing:
   shows its own pause only, and LedFx keeps it when it restarts. `dmx_mapped` on
   a venue and a virtual says whether a DMX input controls it at all, so whether a
   pause does anything.
+- A DMX input's mapping has an id that stays when it is replaced; v1 names it by
+  its place in the list. A mapping that LedFx can't use, which v1 may have
+  stored, shows as `{"id": "…", "stored": {…}, "usable": false}`: put a usable
+  one in its place, or delete it. The venue or virtual that a mapping names must
+  be there, and a trigger's `pad_index` needs its `venue_id`. A mapping that v1
+  stored beyond a bound of v2's bodies is shown as it is, so a `PUT` that sends it
+  back can be a 422, which names the field. A change of the mappings tells of the
+  integration, and of each venue and virtual whose `dmx_mapped` changes. No notice
+  tells of `GET …/dmx`, which changes many times a second: read it again to follow
+  it.
 - An MQTT integration needs a `topic`: v1 also stores an empty one, which stays
   until it is changed.
 - An integration that is switched on and can't connect has a `trouble`: a `reason`
@@ -317,6 +354,10 @@ Behaviour worth knowing:
 - A moment of a song has one trigger, and an event with its filter one listener;
   a second one is a 409. The id is made from them, so neither can be changed by a
   `PATCH`: delete it, and create another.
+- `GET …/event-types` lists the events that a QLC+ listener can wait for, with
+  each filter's values and a `label` to show for each. An effect is filtered by
+  its type (`{"name": "effect_type", "value": "rainbow"}`), and a scene by its id:
+  neither changes with the name. Without a filter, every effect or scene counts.
 - A listener sends a `value` from 0 to 255 to a QLC+ slider, and an `action` to any
   other widget. `GET …/widgets` lists the `actions` of each: `press` for a button,
   and `release` too for one that flashes; `on` and `off` for audio triggers. A
@@ -339,6 +380,14 @@ Behaviour worth knowing:
   and `reason` is the latest one. A failure with new settings starts a new
   `since`. The trouble can be old: a device keeps it while nothing uses it, until
   LedFx reaches the device again or restarts.
+- A device whose LEDs form a grid says so in `rows` and `columns`, as the
+  device itself reports it: a WLED set up as a matrix, a LIFX tile, Twinkly
+  Squares. Both are null when it reports none, or until LedFx has read it. LedFx
+  reads a WLED's when LedFx starts, when the WLED is added, and every half minute
+  while it streams. The grid of a WLED with several panels spans all of them,
+  with any gaps between them, and its `pixel_count` counts the gaps too. The rows
+  of the device's own virtual are the user's setting, and LedFx doesn't change
+  them when a WLED reports a matrix.
 - Adding a device whose address or name another one has is a 409 that names the
   other device. One that does not answer is a 503. A Hue bridge or a Nanoleaf
   added without credentials is paired first: until its button is pressed, that
@@ -382,8 +431,9 @@ Behaviour worth knowing:
   and a negative or reversed range is a 422 at `body.start`. Only then, on a
   virtual that is not calibrating, is it a 409.
 - `copy-effect` with an unknown target is a 404 and nothing is copied, even if
-  the source runs nothing. A target that refuses the effect is passed over; if
-  none takes it, or the source runs nothing, that is a 409.
+  the source runs nothing. A source that runs nothing is a 409. A target that
+  refuses the effect is passed over: `not_set` names it, and why, as it does when
+  a scene is activated. That is a 200 even if no target takes the effect.
 - Activating a virtual that cannot run (no segments, no effect to restore, a
   stored setting that no longer passes) is a 409, on `PATCH` and on starting an
   effect alike. Starting an effect makes the virtual active. A restart of the
@@ -397,8 +447,13 @@ Behaviour worth knowing:
   plain booleans.
 - A preset shows every setting of its effect, those it does not store with their
   defaults. Every effect type has a built-in preset `reset`, its defaults, so
-  `apply-preset` takes the type too. A built-in preset cannot be renamed or
+  `apply-preset` takes the type too. A built-in preset cannot be changed or
   deleted: that is a 409.
+- `save-preset` under the name a preset had before a rename is a 409, as it
+  would make a second preset at its id. `PATCH` the preset by its id instead.
+- `PATCH` on a preset merges `config` into its settings: one you leave out keeps
+  its value. To replace them all, send every setting, for example the whole
+  `config` of the effect a virtual runs.
 - A preset is `active` when the running effect has all its settings, so several
   can be, or none. `diag` and `advanced` do not count: only the UI uses them.
 - Applying a preset with a stored setting that its effect type no longer takes
@@ -550,19 +605,6 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
-| `GET /api/integrations/dmx_input/{integration_id}` | `GET /integrations/{integration_id}/mappings`, `GET /integrations/{integration_id}/dmx` |
-| `POST /api/integrations/dmx_input/{integration_id}` | `POST /integrations/{integration_id}/mappings`, `PATCH /integrations/{integration_id}/mappings/{mapping_id}` |
-| `DELETE /api/integrations/dmx_input/{integration_id}` | `DELETE /integrations/{integration_id}/mappings/{mapping_id}` |
-| `GET /api/assets` | `GET /assets` |
-| `POST /api/assets` | `POST /assets` |
-| `DELETE /api/assets` | `DELETE /assets` |
-| `GET /api/assets_fixed` | `GET /assets` |
-| `GET /api/assets/download` | `GET /images/content` |
-| `GET /api/assets/thumbnail` | `GET /images/thumbnail` |
-| `POST /api/get_gif_frames` | `GET /images/frames` |
-| `GET /api/cache/images` | `GET /image-cache` |
-| `DELETE /api/cache/images` | `DELETE /image-cache` |
-| `POST /api/cache/images/refresh` | `POST /image-cache/refresh` |
 | `GET /api/find_lifx` | `POST /discovery/lifx`, `POST /devices` |
 | `POST /api/find_lifx` | `POST /discovery/lifx` |
 | `GET /api/find_openrgb` | `POST /discovery/openrgb` |
@@ -647,7 +689,20 @@ than one call. The options of a call can differ.
 | `PUT /api/integrations/qlc/{integration_id}` | `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
 | `POST /api/integrations/qlc/{integration_id}` | `POST /integrations/{integration_id}/listeners`, `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
 | `DELETE /api/integrations/qlc/{integration_id}` | `DELETE /integrations/{integration_id}/listeners/{listener_id}` |
+| `GET /api/integrations/dmx_input/{integration_id}` | `GET /integrations/{integration_id}/mappings`, `GET /integrations/{integration_id}/dmx` |
+| `POST /api/integrations/dmx_input/{integration_id}` | `POST /integrations/{integration_id}/mappings`, `PUT /integrations/{integration_id}/mappings/{mapping_id}` |
+| `DELETE /api/integrations/dmx_input/{integration_id}` | `DELETE /integrations/{integration_id}/mappings/{mapping_id}` |
 | `PUT /api/integrations/dmx_input/{integration_id}/pause` | `PATCH /integrations/{integration_id}` |
+| `GET /api/assets` | `GET /assets` |
+| `POST /api/assets` | `POST /assets` |
+| `DELETE /api/assets` | `DELETE /assets` |
+| `GET /api/assets_fixed` | `GET /assets` |
+| `GET /api/assets/download` | `GET /images/content` |
+| `GET /api/assets/thumbnail` | `GET /images/thumbnail` |
+| `POST /api/get_gif_frames` | `GET /images/frames` |
+| `GET /api/cache/images` | `GET /image-cache` |
+| `DELETE /api/cache/images` | `DELETE /image-cache` |
+| `POST /api/cache/images/refresh` | `POST /image-cache/refresh` |
 | `GET /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `GET /api/info` | `GET /system` |

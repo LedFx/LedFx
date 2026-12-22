@@ -755,18 +755,16 @@ class MQTT_HASS(Integration):
 
         # React to Global-PlayPause
         if virtualid == "ledfxplay":
-            # _LOGGER.info("Paused: %s%s", self._ledfx.virtuals.paused, payload)
-            self._ledfx.virtuals.pause_all()
-            paused_state = "OFF"
-            if self._ledfx.virtuals.paused:
-                paused_state = "OFF"
-            else:
-                paused_state = "ON"
-            self._publish_state(
-                client,
-                f"switch/{virtualid}/state",
-                paused_state,
-            )
+            if payload not in ("ON", "OFF"):
+                _LOGGER.warning(
+                    "The Play / Pause switch takes ON or OFF, not %s", payload
+                )
+                return
+            pause = payload == "OFF"
+            if self._ledfx.virtuals.paused != pause:
+                self._ledfx.virtuals.set_paused(pause)
+            # Also when nothing changed: Home Assistant waits for the state.
+            self._publish_state(client, f"switch/{virtualid}/state", payload)
             return
 
         # React to Transition-Type

@@ -53,6 +53,7 @@
     "ledfx": [
       "request_save()",
       "load_sendspin_servers()",
+      "audio_service.open_server_stream('Sendspin', 'office')",
       "request_save()",
       "load_sendspin_servers()",
       "audio_service.restart_server_stream('Sendspin', 'kitchen')",

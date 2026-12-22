@@ -16,8 +16,9 @@ from pydantic import (
 )
 
 from ledfx.api.v2.models.ids import VirtualIdParam
+from ledfx.api.v2.models.palette import drawable_gradient
 from ledfx.api.v2.models.virtuals import MAX_TARGETS, ColorStr
-from ledfx.color import RGB, parse_gradient, validate_color_or_gradient
+from ledfx.color import RGB, parse_gradient
 from ledfx.configuration.models import VENUE_GRID_MAX
 from ledfx.configuration.models import Venue as StoredVenue
 from ledfx.configuration.models import VenueColorPads as StoredColorPads
@@ -32,7 +33,7 @@ def _is_color(color_or_gradient: str) -> bool:
 
 
 def _validate_gradient(value: str) -> str:
-    validate_color_or_gradient(value)
+    drawable_gradient(value)
     if _is_color(value):
         raise ValueError("This is a colour: send it as color")
     return value
@@ -43,6 +44,14 @@ VenueName = Annotated[
     str, StringConstraints(min_length=1, max_length=128, pattern=r"\S")
 ]
 GridSide = Annotated[int, Field(ge=1, le=VENUE_GRID_MAX)]
+VenueVirtualIds = Annotated[list[VirtualIdParam], Field(max_length=MAX_TARGETS)]
+Move = Annotated[
+    bool,
+    Field(
+        description="Take the virtuals in virtual_ids that are in another venue "
+        "out of it. Without it, such a virtual is a 409"
+    ),
+]
 GradientStr = Annotated[
     str, Field(min_length=1, max_length=4096), AfterValidator(_validate_gradient)
 ]
@@ -115,6 +124,8 @@ class VenueCreate(BaseModel):
     name: VenueName
     rows: GridSide = 4
     cols: GridSide = 4
+    virtual_ids: VenueVirtualIds = []
+    move: Move = False
 
 
 class VenueUpdate(BaseModel):
@@ -123,19 +134,22 @@ class VenueUpdate(BaseModel):
     model_config = _CLOSED
 
     name: VenueName
-    virtual_ids: Annotated[list[VirtualIdParam], Field(max_length=MAX_TARGETS)]
+    virtual_ids: VenueVirtualIds
+    move: Move
     color_pads: VenueColorPadsPut
     dmx_paused: bool
 
 
 class VenueUpdateView(BaseModel):
     """What a PATCH is applied to, and checked against for what it does not
-    change: VenueUpdate without the request bounds."""
+    change: VenueUpdate without the request bounds. A venue has no move: it
+    is off unless the request turns it on."""
 
     model_config = _CLOSED
 
     name: str
     virtual_ids: list[str]
+    move: bool
     color_pads: VenueColorPads
     dmx_paused: bool
 
@@ -144,6 +158,7 @@ class VenueUpdateView(BaseModel):
         return cls.model_construct(
             name=venue.name,
             virtual_ids=list(venue.virtual_ids),
+            move=False,
             color_pads=VenueColorPads.of(venue.color_pads),
             dmx_paused=venue.paused,
         )

@@ -33,7 +33,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_LEGACY, X_OMIT_DEFAULT, X_READONLY, Fps
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice, Preparation, SubVirtual
+from ledfx.devices import MatrixShape, NetworkedDevice, Preparation, SubVirtual
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
     FrameDropped,
@@ -454,6 +454,8 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
     """
 
     NAME = "LIFX"
+    # A UDP send never waits.
+    SENDS_CAN_WAIT = False
 
     class Config(NetworkedDevice.Config):
         pixel_count: int = Field(
@@ -659,6 +661,21 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
     @property
     def is_matrix(self):
         return self.running_type == "matrix"
+
+    @property
+    @override
+    def matrix_shape(self) -> MatrixShape | None:
+        """A LIFX matrix's tiles, once detected, and while the device is at
+        the address it was detected at."""
+        with self.device_lock:
+            detection = self._detection
+            detected_here = self._detected_at == self.destination
+        if detection is None or not detected_here or detection.lifx_type != "matrix":
+            return None
+        size = detection.size
+        if size.matrix_height < 1 or size.matrix_width < 1:
+            return None
+        return MatrixShape(rows=size.matrix_height, columns=size.matrix_width)
 
     @property
     def matrix_width(self):

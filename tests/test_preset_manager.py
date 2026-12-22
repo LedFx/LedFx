@@ -229,7 +229,7 @@ def test_create_or_replace_replaces_the_preset_with_that_id(
 def test_rename_keeps_the_id_and_settings(
     ledfx: MagicMock, presets: PresetManager
 ) -> None:
-    presets.rename("rainbow", "slow", "Very Slow")
+    presets.update("rainbow", "slow", name="Very Slow")
 
     assert user_presets(ledfx)["rainbow"] == {
         "slow": Preset(name="Very Slow", config={"speed": 0.5})
@@ -254,7 +254,7 @@ def test_rename_and_delete_raise_not_found_for_a_missing_preset(
     ledfx: MagicMock, presets: PresetManager, effect_type: str, preset_id: str
 ) -> None:
     with pytest.raises(NotFound):
-        presets.rename(effect_type, preset_id, "X")
+        presets.update(effect_type, preset_id, name="X")
     with pytest.raises(NotFound):
         presets.delete(effect_type, preset_id)
 
@@ -269,7 +269,7 @@ def test_safe_mode_refuses_every_change_and_changes_nothing(
     with pytest.raises(SafeMode):
         presets.create_or_replace("rainbow", "New", {})
     with pytest.raises(SafeMode):
-        presets.rename("rainbow", "slow", "Renamed")
+        presets.update("rainbow", "slow", name="Renamed")
     with pytest.raises(SafeMode):
         presets.delete("rainbow", "slow")
 

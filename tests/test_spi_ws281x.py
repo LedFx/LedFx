@@ -18,7 +18,7 @@ from numpy.typing import NDArray
 
 from ledfx.devices.spi_ws281x import SPI_WS281X
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle, use_fast_retries
+from tests.test_utilities.device_output import flush_and_wait, settle, use_fast_retries
 
 # The clocks the kernel divides for the SPI bus: a Pi 5's, and a Pi core's at
 # the speeds the models before it run at.
@@ -193,7 +193,7 @@ async def wire_for(
         device = strip(pixel_count=len(frame), **changes)
         device.activate()
         await settle(device)
-        device.flush(frame)
+        flush_and_wait(device, frame)
         await device.async_shutdown()
     [sent] = record.frames
     return sent, record.asked_hz
@@ -389,14 +389,14 @@ async def test_a_bus_that_stops_taking_frames_is_opened_again(
         device.activate()
         await settle(device)
         record.write_error = error
-        device.flush(np.zeros((2, 3)))
+        flush_and_wait(device, np.zeros((2, 3)))
         assert device.trouble is not None
         assert device.trouble.reason == "The connection to /dev/spidev0.0 was lost"
         record.write_error = None
         record.events.clear()
         await wait_for_event(record, "open 0.0")
         await settle(device)
-        device.flush(np.zeros((2, 3)))
+        flush_and_wait(device, np.zeros((2, 3)))
         assert record.events == ["close", "open 0.0"] and device.online
         await device.async_shutdown()
 

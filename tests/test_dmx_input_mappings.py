@@ -80,6 +80,12 @@ def core(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> Iterator[MagicMock]:
         yield core
 
 
+def without_ids(mappings: object) -> list[Stored]:
+    """Mappings as they are sent: each gets an id."""
+    assert isinstance(mappings, list)
+    return [{k: v for k, v in m.items() if k != "id"} for m in mappings]
+
+
 def dmx_input(core: MagicMock, *mappings: Stored) -> DMXInput:
     return DMXInput(core, DMXInput.Config(), False, list(mappings))
 
@@ -238,7 +244,7 @@ def test_a_stored_mapping_that_is_not_valid_stays_and_does_nothing(
     integration = listening(core, broken, WASH)
     send(integration, RED)
     assert wash_of(bird(core)) == [255, 0, 0]
-    assert integration.stored_data == {"mappings": [broken, WASH], "paused": False}
+    assert without_ids(integration.get_mappings()) == [broken, WASH]
     warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
     assert len(warnings) == 1
     assert "Broken" in warnings[0]
@@ -260,7 +266,7 @@ def test_a_mapping_that_can_not_work_is_refused(core: MagicMock, wrong: Stored) 
         integration.add_mapping({**BUTTON, **wrong})
     with pytest.raises(ValidationError):
         integration.replace_mapping(0, {**BUTTON, **wrong})
-    assert integration.get_mappings() == [BUTTON]
+    assert without_ids(integration.get_mappings()) == [BUTTON]
 
 
 def test_fixture_channels_may_be_a_list(core: MagicMock) -> None:
@@ -395,8 +401,8 @@ def test_a_mapping_that_keeps_failing_is_logged_once(
 
 def test_a_bare_list_of_mappings_still_loads(core: MagicMock) -> None:
     from_the_list = DMXInput(core, DMXInput.Config(), False, [WASH])
-    kept = {"mappings": [WASH], "paused": False}
-    assert from_the_list.stored_data == kept
+    kept = from_the_list.stored_data
+    assert without_ids(kept["mappings"]) == [WASH]
     from_the_list.set_paused(True)
     loaded = DMXInput(core, DMXInput.Config(), False, from_the_list.stored_data)
     assert loaded.stored_data == {**kept, "paused": True}
@@ -435,8 +441,12 @@ def answer(response: web.Response) -> dict[str, object]:
     return json.loads(response.text)
 
 
-def stored(core: MagicMock) -> object:
-    return core.config.integrations[0].data["mappings"]
+def stored(core: MagicMock) -> list[Stored]:
+    return without_ids(core.config.integrations[0].data["mappings"])
+
+
+def stored_ids(core: MagicMock) -> list[object]:
+    return [m["id"] for m in core.config.integrations[0].data["mappings"]]
 
 
 async def test_the_api_adds_changes_and_deletes_a_mapping(
@@ -445,13 +455,28 @@ async def test_the_api_adds_changes_and_deletes_a_mapping(
     added = answer(await api.post("dmx", request({"mapping": WASH})))
     assert added["status"] == "success"
     assert stored(core) == [BUTTON, WASH]
-    await api.post("dmx", request({"mapping": COLOR, "index": 0}))
+    ids = stored_ids(core)
+    await api.post("dmx", request({"mapping": {**COLOR, "id": "mine"}, "index": 0}))
     assert stored(core) == [COLOR, WASH]
+    assert stored_ids(core) == ids  # a mapping keeps its id
     await api.delete("dmx", request({"index": 1}))
     assert stored(core) == [COLOR]
     shown = answer(await api.get("dmx"))
-    assert shown["mappings"] == [COLOR]
+    assert shown["mappings"] == [{**COLOR, "id": ids[0]}]
     assert set(shown) == {"mappings", "live_dmx", "venues", "virtuals"}
+
+
+async def test_an_added_mapping_gets_an_id_of_its_own(
+    core: MagicMock, api: DMXInputEndpoint
+) -> None:
+    shown = answer(await api.get("dmx"))["mappings"]
+    assert isinstance(shown, list)
+    (first,) = shown
+    taken = first["id"]
+    await api.post("dmx", request({"mapping": {**WASH, "id": taken}}))
+    first, added = stored_ids(core)
+    assert first == taken
+    assert added != taken
 
 
 async def test_the_api_says_what_is_wrong_with_a_mapping(
@@ -462,7 +487,7 @@ async def test_the_api_says_what_is_wrong_with_a_mapping(
     )
     assert refused["status"] == "failed"
     assert "fixture.universe" in str(refused["payload"])
-    assert core.integrations.get("dmx").get_mappings() == [BUTTON]
+    assert without_ids(core.integrations.get("dmx").get_mappings()) == [BUTTON]
 
 
 async def test_safe_mode_refuses_a_change_before_it_is_made(
@@ -473,7 +498,7 @@ async def test_safe_mode_refuses_a_change_before_it_is_made(
         await api.post("dmx", request({"mapping": WASH}))
     with pytest.raises(SafeMode):
         await api.delete("dmx", request({"index": 0}))
-    assert core.integrations.get("dmx").get_mappings() == [BUTTON]
+    assert without_ids(core.integrations.get("dmx").get_mappings()) == [BUTTON]
 
 
 async def test_the_api_pauses_and_stores_it(

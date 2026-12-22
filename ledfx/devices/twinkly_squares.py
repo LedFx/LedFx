@@ -19,7 +19,7 @@ from xled.auth import AUTH_HEADER_NAME
 
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice, Preparation
+from ledfx.devices import MatrixShape, NetworkedDevice, Preparation
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import (
@@ -260,6 +260,8 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
     (SessionWatch)."""
 
     NAME = "Twinkly Squares"
+    # A UDP send never waits.
+    SENDS_CAN_WAIT = False
 
     class Config(NetworkedDevice.Config):
         panel_count: int = Field(
@@ -274,13 +276,27 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
         self._device_type = "TwinklySquares"
-        # What the device reported, once it has been probed.
+        # What the device reported, once it has been probed, and the address
+        # it answered at.
         self._layout: TwinklyLayout | None = None
+        self._layout_read_at: IPv4Address | None = None
         # Watches the device of the output, while there is one; loop only.
         self._watch: SessionWatch | None = None
         self.matrix_width = 0
         self.matrix_height = 0
         self._set_config_values(pixel_count=self._expected_pixel_count())
+
+    @property
+    @override
+    def matrix_shape(self) -> MatrixShape | None:
+        """The grid of squares the device reported, once probed, and while it
+        is at the address it was probed at."""
+        with self.device_lock:
+            layout = self._layout
+            read_here = self._layout_read_at == self.destination
+        if layout is None or not read_here:
+            return None
+        return MatrixShape(rows=layout.height, columns=layout.width)
 
     def _expected_pixel_count(self) -> int:
         """The LED count the device reported, or 64 a panel until then."""
@@ -310,6 +326,7 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
             old_pixel_count = self.pixel_count
             old_layout = self._layout
             self._layout = layout
+            self._layout_read_at = destination
             self.matrix_width = layout.width
             self.matrix_height = layout.height
             self._set_config_values(pixel_count=self._expected_pixel_count())

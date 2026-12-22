@@ -6,7 +6,12 @@ from aiohttp import web
 from ledfx.api import RestEndpoint
 from ledfx.errors import NotFound, ensure_writable
 from ledfx.events import Event
-from ledfx.integrations.qlc import QLC, with_id_of_named_scene
+from ledfx.integrations.qlc import (
+    QLC,
+    with_effect_name,
+    with_effect_type,
+    with_id_of_named_scene,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -118,7 +123,7 @@ class QLCEndpoint(RestEndpoint):
         event = integration.find_event(event_type, event_filter)
         if event is None:
             return await self.invalid_request(
-                f"Could not find event with type {event_type} and filter {event_filter}"
+                f"Could not find event with type {event_type} and filter {with_effect_name(event_filter)}"
             )
         integration.save_event(
             event_type, event_filter, active=not event.active, payload=event.payload
@@ -172,6 +177,8 @@ class QLCEndpoint(RestEndpoint):
 
         # Create a link between ledfx event and sending the payload
         event_filter = with_id_of_named_scene(event_filter, self._ledfx.scenes)
+        if integration.find_event(event_type, event_filter) is None:
+            event_filter = with_effect_type(event_filter)
         integration.save_event(
             event_type, event_filter, active=True, payload=qlc_payload
         )
@@ -217,7 +224,7 @@ class QLCEndpoint(RestEndpoint):
         event_filter = integration.filter_of_event(event_type, event_filter)
         if integration.find_event(event_type, event_filter) is None:
             return await self.invalid_request(
-                f"Could not find event with type {event_type} and filter {event_filter}"
+                f"Could not find event with type {event_type} and filter {with_effect_name(event_filter)}"
             )
         # Delete the listener and event from data
         integration.remove_event(event_type, event_filter)

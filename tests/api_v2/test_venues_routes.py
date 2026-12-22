@@ -86,6 +86,8 @@ async def test_create(v2_client: Client) -> None:
         ({"name": "A", "cols": 17}, "cols"),
         ({"name": "A", "rows": "2"}, "rows"),
         ({"name": "A", "id": "a"}, "id"),
+        ({"name": "A", "move": "yes"}, "move"),
+        ({"name": "A", "virtual_ids": ["a"] * 1025}, "virtual_ids"),
     ],
 )
 async def test_create_refuses_a_bad_body(
@@ -171,6 +173,17 @@ async def test_what_a_patch_leaves_alone_can_break_a_bound(v2_client: Client) ->
             ["color_pads", "pads", 0, "gradient"],
         ),
         (
+            {
+                "color_pads": {
+                    "pads": [
+                        {"gradient": "linear-gradient(90deg, red -1e309%, blue 100%)"},
+                        RED,
+                    ]
+                }
+            },
+            ["color_pads", "pads", 0, "gradient"],
+        ),
+        (
             {"color_pads": {"pads": [{"gradient": "red"}, RED]}},
             ["color_pads", "pads", 0, "gradient"],
         ),
@@ -211,6 +224,49 @@ async def test_a_virtual_is_in_one_venue(v2_client: Client) -> None:
     problem = await expect_problem(resp, 404, "not-found")
     assert problem["detail"] == "Virtual 'ghost' not found"
     assert await venue(v2_client) == before
+
+
+async def test_a_patch_can_move_a_virtual_from_another_venue(
+    v2_client: Client,
+) -> None:
+    body = {"virtual_ids": ["dj bird", "mirror"], "move": True}
+    resp = await v2_client.patch(STAGE, json=body)
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["virtual_ids"] == ["dj bird", "mirror"]
+    assert (await venue(v2_client, f"{A}/the-bar"))["virtual_ids"] == []
+
+    # Without move, or with it off, it stays where it is.
+    for stays in (
+        {"virtual_ids": ["mirror"]},
+        {"virtual_ids": ["mirror"], "move": False},
+    ):
+        resp = await v2_client.patch(f"{A}/the-bar", json=stays)
+        await expect_problem(resp, 409, "conflict")
+    assert (await venue(v2_client))["virtual_ids"] == ["dj bird", "mirror"]
+
+
+async def test_a_move_works_beside_a_stored_value_that_breaks_a_bound(
+    v2_client: Client,
+) -> None:
+    core_of(v2_client).venues.update("stage", name="a" * 200)
+    resp = await v2_client.patch(STAGE, json={"virtual_ids": ["mirror"], "move": True})
+    assert resp.status == 200, await resp.text()
+    assert (await venue(v2_client, f"{A}/the-bar"))["virtual_ids"] == []
+
+
+async def test_create_with_virtuals(v2_client: Client) -> None:
+    body = {"name": "Hall", "virtual_ids": ["matrix", "mirror"]}
+    problem = await expect_problem(await v2_client.post(A, json=body), 409, "conflict")
+    assert problem["in_use_by"] == {"kind": "venue", "id": "the-bar"}
+    ghost = {**body, "virtual_ids": ["matrix", "ghost"]}
+    await expect_problem(await v2_client.post(A, json=ghost), 404, "not-found")
+    listed = await (await v2_client.get(A)).json()
+    assert [v["id"] for v in listed] == ["stage", "the-bar"]
+
+    resp = await v2_client.post(A, json={**body, "move": True})
+    assert resp.status == 201, await resp.text()
+    assert (await resp.json())["virtual_ids"] == ["matrix", "mirror"]
+    assert (await venue(v2_client, f"{A}/the-bar"))["virtual_ids"] == []
 
 
 async def test_press_and_clear(v2_client: Client) -> None:

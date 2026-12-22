@@ -622,7 +622,7 @@
           },
           {
             "gifplayer": {
-              "schema": "00937b1809673bcb7e1e3d5fb3834e6a8e550b88ad1f4f0b91e3983f06b70446",
+              "schema": "25b2ac9447c7544b3bb630187e326e8839f799b6ea62824088a938b8026482b2",
               "id": "gifplayer",
               "name": "GIF Player",
               "category": "Matrix",
@@ -697,7 +697,7 @@
           },
           {
             "imagespin": {
-              "schema": "4e83efa50c7009d4586b899b4a65ad47fbc71768e6629232927be70f6f43e0b9",
+              "schema": "3e6b6f3b89696a602e0a290786435188336f39f3419bec604c72737f03e74e27",
               "id": "imagespin",
               "name": "Image",
               "category": "Matrix",
@@ -723,7 +723,7 @@
           },
           {
             "keybeat2d": {
-              "schema": "5037fa2acce02b262e6195b5eb275c851d60f70f168a9ebc0fcba6141e456227",
+              "schema": "d638256270d0b2b3b22d025f02135cc2f6dfd940870657689357f3bc1e586acb",
               "id": "keybeat2d",
               "name": "Keybeat2d",
               "category": "Matrix",

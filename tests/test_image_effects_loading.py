@@ -1,6 +1,7 @@
 """Matrix effects load their image in the executor, never on the render
 thread or the loop, and draw nothing (or their previous image) until it
-arrives (#2185)."""
+arrives (#2185). What they then draw keeps to the matrix, whatever the audio
+did and however the matrix changed."""
 
 import os
 import sys
@@ -8,6 +9,7 @@ import threading
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -143,6 +145,13 @@ class Rendering:
         effect.activate(MatrixVirtual(rows=8, columns=8))
         self.started.append(effect)
         return effect
+
+    def change_matrix(self, effect: ImageEffect, **changes: int) -> None:
+        """Change the virtual's rows or rotation, as its settings do."""
+        matrix = effect._virtual
+        assert isinstance(matrix, MatrixVirtual)
+        matrix.config = matrix.config.model_copy(update=changes)
+        effect.set_init()
 
     def stop(self) -> None:
         """Deactivate the effects started, while the loop still runs, as
@@ -511,3 +520,65 @@ def test_keybeat2d_shows_its_frames_at_the_configured_brightness(
     effect.update_config({"image_brightness": 0.25})
 
     rendering.frame_once_it_shows(effect, RED_AT_QUARTER_BRIGHTNESS)
+
+
+def _hear_lows(effect: ImageEffect, power: float) -> None:
+    effect.audio_data_updated(SimpleNamespace(lows_power=lambda: power))
+
+
+def test_image_comes_back_to_full_size_after_a_quiet_spell(
+    rendering: Rendering, config_dir: Path
+) -> None:
+    Image.new("RGB", (32, 32), RED).save(config_dir / "assets" / "large.png")
+
+    def make(ledfx: MagicMock) -> ImageEffect:
+        return Imagespin(ledfx, {"image_source": "large.png"})
+
+    effect = rendering.start(make)
+    rendering.frame_once_it_shows(effect, RED)
+    _hear_lows(effect, 0.7)  # with the smallest size of 0.3: the whole matrix
+    loud = rendering.frame(effect)
+    assert np.all(loud == RED)
+
+    _hear_lows(effect, 0.0)
+    quiet = rendering.frame(effect)
+    assert np.count_nonzero(quiet[:, 0]) < np.count_nonzero(loud[:, 0])
+
+    _hear_lows(effect, 0.7)
+    np.testing.assert_array_equal(rendering.frame(effect), loud)
+
+
+def test_keybeat2d_fits_its_frames_to_a_matrix_with_new_rows(
+    rendering: Rendering, config_dir: Path
+) -> None:
+    _three_frame_gif(config_dir / "assets" / "frames.gif")
+    effect = rendering.start(_keybeat2d("frames.gif"))
+    assert isinstance(effect, Keybeat2d)
+    rendering.frame_once_it_shows(effect, RED)
+
+    rendering.change_matrix(effect, rows=4)
+
+    assert np.all(rendering.frame(effect) == RED)  # 16 columns of 4 rows, filled
+    assert [frame.size for frame in effect.frames] == [(16, 4)] * 3
+
+
+def test_keybeat2d_keeps_its_stretch_on_a_turned_matrix(
+    rendering: Rendering,
+) -> None:
+    """Each new layout works the stretch out again; it does not turn it back."""
+
+    def make(ledfx: MagicMock) -> ImageEffect:
+        settings = {
+            "image_location": "red.gif",
+            "stretch_horizontal": 200,
+            "center_vertical": 25,
+        }
+        return Keybeat2d(ledfx, settings)
+
+    effect = rendering.start(make)
+    rendering.change_matrix(effect, rotate=1)
+    turned = rendering.frame_once_it_shows(effect, RED)
+
+    effect.set_init()
+
+    np.testing.assert_array_equal(rendering.frame(effect), turned)

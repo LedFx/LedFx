@@ -294,7 +294,7 @@ def test_oversized_grid_is_rejected_before_building_pads(
         patch("ledfx.venues.VenuePad") as pad,
         pytest.raises(ValidationError),
     ):
-        mgr.create(name="Huge", **huge)
+        mgr.create(name="Huge", rows=huge["rows"], cols=huge["cols"])
     pad.assert_not_called()
     assert mgr.list_venues() == {}
     assert mgr.create(name="Max", rows=VENUE_GRID_MAX, cols=VENUE_GRID_MAX)
@@ -468,6 +468,94 @@ def test_replacing_the_virtuals_is_all_or_nothing(
 
     assert mgr.update("stage", virtual_ids=[free, free]).virtual_ids == [free]
     left_light.clear_color_override.assert_called_once()
+
+
+def _stage_and_bar(mgr: VenueManager, ledfx: MagicMock) -> dict[str, MagicMock]:
+    """The venue "stage" with the light "left", and "bar" with "right" and
+    "far". Answers the lights, and one that is in no venue, by id."""
+    lights = {v: _add_virtual(ledfx, v) for v in ("left", "right", "far", "free")}
+    mgr.create(name="Stage", rows=1, cols=2)
+    mgr.create(name="Bar", rows=1, cols=2)
+    mgr.update("stage", virtual_ids=[VirtualIdStr("left")])
+    mgr.update("bar", virtual_ids=[VirtualIdStr("right"), VirtualIdStr("far")])
+    return lights
+
+
+def test_a_move_takes_a_virtual_out_of_its_venue(
+    mgr: VenueManager, ledfx: MagicMock
+) -> None:
+    _stage_and_bar(mgr, ledfx)
+    _venue_events(ledfx)
+    ledfx.config_store.request_save.reset_mock()
+
+    ids = [VirtualIdStr(v) for v in ("left", "right", "free")]
+    assert mgr.update("stage", virtual_ids=ids, move=True).virtual_ids == ids
+
+    assert mgr.get_or_raise("bar").virtual_ids == ["far"]
+    assert _venue_events(ledfx) == [("bar", "changed"), ("stage", "changed")]
+    ledfx.config_store.request_save.assert_called_once_with()
+
+
+def test_a_moved_virtual_gets_the_colour_of_its_new_venue(
+    mgr: VenueManager, ledfx: MagicMock
+) -> None:
+    lights = _stage_and_bar(mgr, ledfx)
+    mgr.activate_override("bar", 0)
+    mgr.update("stage", virtual_ids=[VirtualIdStr("right")], move=True)
+    lights["right"].clear_color_override.assert_called_once_with()
+    lights["far"].clear_color_override.assert_not_called()
+    assert mgr.active_pad("bar") == 0
+
+    # Straight from one colour to the other, with no frame in between.
+    mgr.activate_override("stage", 1)
+    lights["far"].set_color_override.reset_mock()
+    mgr.update("stage", virtual_ids=[VirtualIdStr("far")], move=True)
+    lights["far"].clear_color_override.assert_not_called()
+    lights["far"].set_color_override.assert_called_once_with("#00feff")
+
+
+def test_a_refused_move_changes_nothing(mgr: VenueManager, ledfx: MagicMock) -> None:
+    lights = _stage_and_bar(mgr, ledfx)
+    before = ledfx.config.model_dump()["venues"]
+    _venue_events(ledfx)
+    ledfx.config_store.request_save.reset_mock()
+    right = VirtualIdStr("right")
+
+    with pytest.raises(NotFound):
+        mgr.update("stage", virtual_ids=[right, VirtualIdStr("ghost")], move=True)
+    with pytest.raises(Invalid):
+        too_few = VenueColorPads(rows=1, cols=2)
+        mgr.update("stage", virtual_ids=[right], color_pads=too_few, move=True)
+    with pytest.raises(NotFound):
+        mgr.create("New", virtual_ids=[right, VirtualIdStr("ghost")], move=True)
+    with pytest.raises(ValidationError):
+        mgr.create("New", rows=VENUE_GRID_MAX + 1, virtual_ids=[right], move=True)
+    with pytest.raises(InUse) as caught:
+        mgr.create("New", virtual_ids=[VirtualIdStr("free"), right])
+    assert (caught.value.kind, caught.value.holder_id) == ("venue", "bar")
+
+    assert ledfx.config.model_dump()["venues"] == before
+    assert _venue_events(ledfx) == []
+    ledfx.config_store.request_save.assert_not_called()
+    lights["right"].clear_color_override.assert_not_called()
+
+
+def test_a_venue_is_made_with_its_virtuals(mgr: VenueManager, ledfx: MagicMock) -> None:
+    lights = _stage_and_bar(mgr, ledfx)
+    mgr.activate_override("bar", 0)
+    _venue_events(ledfx)
+    ledfx.config_store.request_save.reset_mock()
+
+    ids = [VirtualIdStr(v) for v in ("free", "right", "free")]
+    venue_id, venue = mgr.create("New", virtual_ids=ids, move=True)
+
+    assert venue.virtual_ids == ["free", "right"]
+    assert mgr.get_or_raise(venue_id) == venue
+    assert mgr.get_or_raise("bar").virtual_ids == ["far"]
+    assert _venue_events(ledfx) == [("bar", "changed"), ("new", "changed")]
+    ledfx.config_store.request_save.assert_called_once_with()
+    lights["right"].clear_color_override.assert_called_once_with()
+    lights["free"].clear_color_override.assert_not_called()
 
 
 def _venue_events(ledfx: MagicMock) -> list[tuple[str | None, str]]:

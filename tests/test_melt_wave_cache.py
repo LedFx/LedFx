@@ -3,18 +3,12 @@
 from unittest.mock import MagicMock
 
 import numpy as np
-import pytest
 
 from ledfx.effects.hsv_effect import HSVEffect
 from ledfx.effects.melt_and_sparkle import MeltSparkle
 
 
-def test_melt_initial_wave_survives_render_and_reactivation(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        "ledfx.effects.melt_and_sparkle.time.time_ns", lambda: 1_000_000
-    )
+def test_melt_initial_wave_survives_render_and_reactivation() -> None:
     effect = MeltSparkle(MagicMock(), MeltSparkle.config_model().model_validate({}))
     for count in (1, 17, 1024, 31):
         effect.pixels = np.zeros((count, 3))

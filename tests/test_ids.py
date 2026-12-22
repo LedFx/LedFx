@@ -39,6 +39,7 @@ def test_the_prefixes_never_change() -> None:
         "VENUE": "ven",
         "COLOR": "col",
         "GRADIENT": "grd",
+        "DMX_MAPPING": "dmx",
     }
 
 

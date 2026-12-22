@@ -19,7 +19,9 @@ import numpy as np
 import pytest
 import requests
 from ledfx_senders import DDPSender
+from pydantic import JsonValue
 
+from ledfx.devices import MatrixShape
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.wled import (
     PROBE_PERIOD_VARIABLE,
@@ -27,7 +29,7 @@ from ledfx.devices.wled import (
     WLEDDevice,
     wled_probe_period,
 )
-from ledfx.events import DeviceGeometryChangedEvent, Event
+from ledfx.events import DeviceGeometryChangedEvent, DevicesUpdatedEvent, Event
 from ledfx.utils import WLED, WLEDNoAnswer
 from tests.native_sender_helpers import (
     NativeSender,
@@ -574,6 +576,107 @@ async def test_a_wled_that_reports_no_leds_is_not_ready(
     assert warning.exc_info is None
     # Still never probed: it streams nothing, rather than to one LED.
     assert not device.online and wled_sender(device) is None
+    await device.async_shutdown()
+
+
+class MatrixWLED:
+    """Stands in for ledfx.utils.WLED at a device whose json/info reply
+    has these leds, one reply after the other: the last one stays."""
+
+    def __init__(self, *leds: dict[str, JsonValue]) -> None:
+        self.leds = list(leds)
+
+    def __call__(self, address: str) -> MagicMock:
+        wled = fake_wled(1)
+        leds = self.leds.pop(0) if len(self.leds) > 1 else self.leds[0]
+        wled.get_config = AsyncMock(return_value={"name": "WLED", "leds": leds})
+        return wled
+
+
+ONE_LED: dict[str, JsonValue] = {"count": 1, "rgbw": False}
+
+
+@pytest.mark.parametrize(
+    ("matrix", "shape"),
+    [
+        ({"w": 16, "h": 8}, MatrixShape(rows=8, columns=16)),
+        (None, None),
+        ({"w": 16}, None),
+        ({"w": 0, "h": 8}, None),
+        ({"w": 16, "h": 0}, None),
+        ({"w": True, "h": 8}, None),
+        ("16x8", None),
+    ],
+)
+async def test_a_wled_has_the_shape_of_the_matrix_it_reports(
+    matrix: JsonValue, shape: MatrixShape | None
+) -> None:
+    leds = ONE_LED if matrix is None else {**ONE_LED, "matrix": matrix}
+    device = never_probed_wled()
+    with patch("ledfx.devices.wled.WLED", side_effect=MatrixWLED(leds)):
+        device.activate()
+        await settle(device)
+        assert device.online
+        assert device.matrix_shape == shape
+    await device.async_shutdown()
+
+
+async def test_a_matrix_is_not_shown_at_another_address() -> None:
+    # A WLED at 127.0.0.1, and nothing that answers at 127.0.0.2, then the
+    # same matrix there.
+    parts = device_context_parts()
+    device = wled("DDP", context=parts.context)
+    leds: dict[str, JsonValue] = {**ONE_LED, "matrix": {"w": 16, "h": 8}}
+    with patch("ledfx.devices.wled.WLED", side_effect=MatrixWLED(leds)):
+        await device.async_initialize()
+    assert device.matrix_shape == MatrixShape(rows=8, columns=16)
+
+    silent = fake_wled(1)
+    silent.get_config = AsyncMock(side_effect=WLEDNoAnswer("no answer"))
+    with patch("ledfx.devices.wled.WLED", return_value=silent):
+        device.update_config({"ip_address": "127.0.0.2"})
+        assert device.matrix_shape is None
+        await device.async_initialize()
+        assert device.matrix_shape is None
+
+    parts.events.fired.clear()
+    with patch("ledfx.devices.wled.WLED", side_effect=MatrixWLED(leds)):
+        await device.async_initialize()
+    assert device.matrix_shape == MatrixShape(rows=8, columns=16)
+    assert any(isinstance(event, DevicesUpdatedEvent) for event in parts.events.fired)
+    await device.async_shutdown()
+
+
+async def test_a_wleds_matrix_leaves_its_own_virtuals_rows_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # They are the user's to change. A new matrix is announced, once.
+    monkeypatch.setattr("ledfx.devices.wled.WLED_PROBE_PERIOD_S", 0.05)
+    parts = device_context_parts()
+    device = wled("DDP", context=parts.context)
+    small: dict[str, JsonValue] = {**ONE_LED, "matrix": {"w": 16, "h": 8}}
+    large: dict[str, JsonValue] = {**ONE_LED, "matrix": {"w": 16, "h": 16}}
+    json_api = MatrixWLED(small, small, large)
+
+    def announced() -> int:
+        return sum(
+            isinstance(event, DevicesUpdatedEvent) for event in parts.events.fired
+        )
+
+    with patch("ledfx.devices.wled.WLED", side_effect=json_api):
+        device.activate()
+        await settle(device)
+        assert device.matrix_shape == MatrixShape(rows=8, columns=16)
+        before = announced()
+        async with asyncio.timeout(2):
+            while device.matrix_shape != MatrixShape(rows=16, columns=16):
+                await asyncio.sleep(0.01)
+    # The same matrix again said nothing; the new one, once.
+    assert announced() == before + 1
+    assert not any(
+        isinstance(event, DeviceGeometryChangedEvent) and event.rows is not None
+        for event in parts.events.fired
+    )
     await device.async_shutdown()
 
 

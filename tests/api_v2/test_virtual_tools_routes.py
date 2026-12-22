@@ -429,7 +429,8 @@ async def test_copy_effect(v2_client: Client) -> None:
     await expect_problem(resp, 409, "conflict")
     await _start(v2_client, "dj bird")
     resp = await v2_client.post(f"{BIRD}/copy-effect", json={"targets": ["mirror"]})
-    assert resp.status == 204
+    assert resp.status == 200
+    assert await resp.json() == {"not_set": []}
     assert _running(v2_client, "mirror") == "rainbow"
     # An unknown target is a 404 and nothing is copied, even to the known ones.
     resp = await v2_client.post(
@@ -437,10 +438,6 @@ async def test_copy_effect(v2_client: Client) -> None:
     )
     await expect_problem(resp, 404, "not-found")
     assert _running(v2_client, "matrix") == ""
-    # A target that refuses is a state conflict; one that takes it is enough.
-    resp = await v2_client.post(f"{BIRD}/copy-effect", json={"targets": ["empty"]})
-    body = await expect_problem(resp, 409, "conflict")
-    assert "errors" not in body
     # mirror already runs the copy from before: stop it, so that only a new
     # copy can bring the effect back.
     assert (await v2_client.delete(f"{V}/mirror/effect")).status == 204
@@ -448,8 +445,15 @@ async def test_copy_effect(v2_client: Client) -> None:
     resp = await v2_client.post(
         f"{BIRD}/copy-effect", json={"targets": ["empty", "mirror"]}
     )
-    assert resp.status == 204
+    assert resp.status == 200
+    [refused] = (await resp.json())["not_set"]
+    assert refused["virtual_id"] == "empty"
+    assert "segments" in refused["reason"]
     assert _running(v2_client, "mirror") == "rainbow"
+    # The answer says why too when no target takes it.
+    resp = await v2_client.post(f"{BIRD}/copy-effect", json={"targets": ["empty"]})
+    assert resp.status == 200
+    assert await resp.json() == {"not_set": [refused]}
 
 
 async def test_safe_mode(v2_client: Client) -> None:

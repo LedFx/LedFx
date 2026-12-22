@@ -261,6 +261,124 @@
         "title": "ArtworkGradients",
         "type": "object"
       },
+      "Asset": {
+        "description": "A picture of the user's or a built-in one. One that LedFx can't read has no\nwidth, height and format.",
+        "properties": {
+          "animated": {
+            "title": "Animated",
+            "type": "boolean"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Such as `PNG` or `GIF`.",
+            "title": "Format"
+          },
+          "frame_count": {
+            "title": "Frame Count",
+            "type": "integer"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "modified_at": {
+            "format": "date-time",
+            "title": "Modified At",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "user",
+              "builtin"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "src": {
+            "description": "What the other routes and effect settings take.",
+            "title": "Src",
+            "type": "string"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "src",
+          "source",
+          "path",
+          "size_bytes",
+          "modified_at",
+          "width",
+          "height",
+          "format",
+          "frame_count",
+          "animated"
+        ],
+        "title": "Asset",
+        "type": "object"
+      },
+      "AssetUpload": {
+        "additionalProperties": false,
+        "description": "POST /assets: a form with a picture.",
+        "properties": {
+          "file": {
+            "description": "The picture, up to 10 MB.",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "Replace the picture that has this path.",
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "path": {
+            "description": "Where it is in the user's assets, for example `icons/led.png`.",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "file"
+        ],
+        "title": "AssetUpload",
+        "type": "object"
+      },
       "AudioDevice": {
         "description": "An audio input. host_api is the system's audio interface that lists it,\nsuch as \"ALSA\" or \"Windows WASAPI\", and null for the other kinds: a browser\nthat sends its audio (web), a Sendspin server and a Snapcast server.",
         "properties": {
@@ -806,6 +924,93 @@
         "title": "AudioSettingsUpdate",
         "type": "object"
       },
+      "CachedPicture": {
+        "description": "A picture from the web, as LedFx keeps it.",
+        "properties": {
+          "animated": {
+            "title": "Animated",
+            "type": "boolean"
+          },
+          "cached_at": {
+            "format": "date-time",
+            "title": "Cached At",
+            "type": "string"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          },
+          "frame_count": {
+            "title": "Frame Count",
+            "type": "integer"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "last_used_at": {
+            "format": "date-time",
+            "title": "Last Used At",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "use_count": {
+            "title": "Use Count",
+            "type": "integer"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "url",
+          "cached_at",
+          "last_used_at",
+          "use_count",
+          "size_bytes",
+          "content_type",
+          "width",
+          "height",
+          "format",
+          "frame_count",
+          "animated"
+        ],
+        "title": "CachedPicture",
+        "type": "object"
+      },
       "Calibration": {
         "additionalProperties": false,
         "description": "PUT /virtuals/{virtual_id}/calibration: turn calibration mode on, for\nduration_s seconds, or off.",
@@ -978,6 +1183,173 @@
           "value"
         ],
         "title": "ColorCreate",
+        "type": "object"
+      },
+      "ColorMapping": {
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channels": {
+            "default": [
+              1,
+              2,
+              3
+            ],
+            "items": {
+              "maximum": 512,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "minItems": 3,
+            "title": "Channels",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "type": {
+            "const": "color",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "default": 0,
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          },
+          "venue_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Venue Id"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Virtual Id"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "ColorMapping",
+        "type": "object"
+      },
+      "ColorMappingBody": {
+        "additionalProperties": false,
+        "description": "Three channels (red, green, blue) that colour a virtual, or every\nvirtual of a venue.",
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channels": {
+            "default": [
+              1,
+              2,
+              3
+            ],
+            "items": {
+              "maximum": 512,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 512,
+            "minItems": 3,
+            "title": "Channels",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "type": {
+            "const": "color",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "default": 0,
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          },
+          "venue_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Venue Id"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Virtual Id"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ColorMappingBody",
         "type": "object"
       },
       "ColorUpdate": {
@@ -1755,6 +2127,23 @@
           "targets"
         ],
         "title": "CopyEffect",
+        "type": "object"
+      },
+      "CopyEffectResult": {
+        "description": "What copying an effect did not manage; the other targets run it.",
+        "properties": {
+          "not_set": {
+            "items": {
+              "$ref": "#/components/schemas/VirtualNotSet"
+            },
+            "title": "Not Set",
+            "type": "array"
+          }
+        },
+        "required": [
+          "not_set"
+        ],
+        "title": "CopyEffectResult",
         "type": "object"
       },
       "DeviceConfigView_adalight": {
@@ -6640,6 +7029,18 @@
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
           },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
+          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_adalight"
           },
@@ -6679,6 +7080,18 @@
             ],
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
           },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
@@ -6720,6 +7133,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -6751,6 +7166,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_artnet"
@@ -6792,6 +7219,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -6832,6 +7271,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -6863,6 +7304,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_ddp"
@@ -6904,6 +7357,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -6944,6 +7409,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -6975,6 +7442,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_dummy"
@@ -7016,6 +7495,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7056,6 +7547,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7087,6 +7580,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_e131"
@@ -7128,6 +7633,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7168,6 +7685,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7199,6 +7718,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_govee"
@@ -7240,6 +7771,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7280,6 +7823,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7311,6 +7856,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_hue"
@@ -7352,6 +7909,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7392,6 +7961,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7423,6 +7994,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_launchpad"
@@ -7464,6 +8047,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7504,6 +8099,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7535,6 +8132,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_lifx"
@@ -7576,6 +8185,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7616,6 +8237,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7647,6 +8270,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_nanoleaf"
@@ -7688,6 +8323,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7728,6 +8375,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7759,6 +8408,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_open_pixel_control"
@@ -7800,6 +8461,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7840,6 +8513,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7871,6 +8546,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_openrgb"
@@ -7912,6 +8599,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7952,6 +8651,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7983,6 +8684,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_osc"
@@ -8024,6 +8737,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8064,6 +8789,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -8095,6 +8822,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_rpi_ws281x"
@@ -8136,6 +8875,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8176,6 +8927,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -8207,6 +8960,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_spi_ws281x"
@@ -8248,6 +9013,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8288,6 +9065,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -8319,6 +9098,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_twinkly_squares"
@@ -8360,6 +9151,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8400,6 +9203,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -8431,6 +9236,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_udp"
@@ -8472,6 +9289,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8512,6 +9341,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -8543,6 +9374,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_wled"
@@ -8584,6 +9427,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8624,6 +9479,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -8655,6 +9512,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_zengee"
@@ -8696,6 +9565,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8736,6 +9617,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -12181,7 +13064,8 @@
             "description": "Load GIF from URL/local file",
             "maxLength": 8192,
             "title": "Image Location",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-picture": true
           },
           "mirror": {
             "default": false,
@@ -12723,7 +13607,8 @@
             "description": "Load image from",
             "maxLength": 8192,
             "title": "Image Source",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-picture": true
           },
           "min_size": {
             "default": 0.3,
@@ -12921,7 +13806,8 @@
             "description": "Load gif from url or path",
             "maxLength": 8192,
             "title": "Image Location",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-picture": true
           },
           "keep_aspect_ratio": {
             "default": false,
@@ -18769,6 +19655,21 @@
               }
             ],
             "title": "Config"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The effect type the change is for: when another one runs, or none, it is a 409 and nothing changes",
+            "title": "Type"
           }
         },
         "required": [
@@ -20660,6 +21561,244 @@
         "title": "FilterChoice",
         "type": "object"
       },
+      "FixtureChannels": {
+        "properties": {
+          "b": {
+            "default": 4,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "B",
+            "type": "integer"
+          },
+          "dimmer": {
+            "default": 1,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "Dimmer",
+            "type": "integer"
+          },
+          "g": {
+            "default": 3,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "G",
+            "type": "integer"
+          },
+          "r": {
+            "default": 2,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "R",
+            "type": "integer"
+          }
+        },
+        "title": "FixtureChannels",
+        "type": "object"
+      },
+      "FixtureChannelsBody": {
+        "additionalProperties": false,
+        "description": "The channel of the dimmer, and of red, green and blue.",
+        "properties": {
+          "b": {
+            "default": 4,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "B",
+            "type": "integer"
+          },
+          "dimmer": {
+            "default": 1,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "Dimmer",
+            "type": "integer"
+          },
+          "g": {
+            "default": 3,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "G",
+            "type": "integer"
+          },
+          "r": {
+            "default": 2,
+            "maximum": 512,
+            "minimum": 0,
+            "title": "R",
+            "type": "integer"
+          }
+        },
+        "title": "FixtureChannelsBody",
+        "type": "object"
+      },
+      "FixtureMapping": {
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channels": {
+            "$ref": "#/components/schemas/FixtureChannels",
+            "default": {
+              "b": 4,
+              "dimmer": 1,
+              "g": 3,
+              "r": 2
+            }
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "strobe_probability": {
+            "default": 1.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Strobe Probability",
+            "type": "number"
+          },
+          "type": {
+            "const": "fixture",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "default": 0,
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          },
+          "venue_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Venue Id"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Virtual Id"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "FixtureMapping",
+        "type": "object"
+      },
+      "FixtureMappingBody": {
+        "additionalProperties": false,
+        "description": "A virtual, or every virtual of a venue, as a wash light: a dimmer and\nred, green and blue channels. FixtureSettings, closed: its channels are\nan object of their own.",
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channels": {
+            "$ref": "#/components/schemas/FixtureChannelsBody",
+            "default": {
+              "b": 4,
+              "dimmer": 1,
+              "g": 3,
+              "r": 2
+            }
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "strobe_probability": {
+            "default": 1.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Strobe Probability",
+            "type": "number"
+          },
+          "type": {
+            "const": "fixture",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "default": 0,
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          },
+          "venue_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Venue Id"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Virtual Id"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "FixtureMappingBody",
+        "type": "object"
+      },
       "ForceColor": {
         "additionalProperties": false,
         "properties": {
@@ -20851,6 +21990,46 @@
           "end"
         ],
         "title": "Highlight",
+        "type": "object"
+      },
+      "ImageCacheState": {
+        "description": "What LedFx keeps of pictures: those from the web, and thumbnails. Over a\nlimit, those that were not used for longest go.",
+        "properties": {
+          "count": {
+            "description": "Of the pictures and all thumbnails.",
+            "title": "Count",
+            "type": "integer"
+          },
+          "max_count": {
+            "title": "Max Count",
+            "type": "integer"
+          },
+          "max_size_bytes": {
+            "title": "Max Size Bytes",
+            "type": "integer"
+          },
+          "pictures": {
+            "description": "Those from the web, the most used first.",
+            "items": {
+              "$ref": "#/components/schemas/CachedPicture"
+            },
+            "title": "Pictures",
+            "type": "array"
+          },
+          "size_bytes": {
+            "description": "Of the pictures and all thumbnails.",
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size_bytes",
+          "max_size_bytes",
+          "count",
+          "max_count",
+          "pictures"
+        ],
+        "title": "ImageCacheState",
         "type": "object"
       },
       "InUseBy": {
@@ -22074,14 +23253,59 @@
       "KeptReference": {
         "description": "A reference that names nothing, and stays.",
         "properties": {
+          "code": {
+            "description": "Why. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
+            "enum": [
+              "missing_reference",
+              "became_gap",
+              "gap_device",
+              "second_own_virtual",
+              "too_many_segments",
+              "equal_gradient"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "device",
+                  "virtual",
+                  "scene",
+                  "user_preset",
+                  "playlist",
+                  "integration"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For missing_reference: the kind of the thing that isn't there.",
+            "title": "Missing"
+          },
           "path": {
             "description": "Where it was in the old config.json.",
             "title": "Path",
             "type": "string"
           },
           "reason": {
+            "description": "The same in words, for people.",
             "title": "Reason",
             "type": "string"
+          },
+          "thing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportedThing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the path is in, such as the scene that had the reference. Null for a setting of LedFx itself, and when it can't be told."
           },
           "value": {
             "anyOf": [
@@ -22099,7 +23323,10 @@
         },
         "required": [
           "path",
-          "reason"
+          "code",
+          "reason",
+          "missing",
+          "thing"
         ],
         "title": "KeptReference",
         "type": "object"
@@ -22269,7 +23496,7 @@
         "properties": {
           "name": {
             "enum": [
-              "effect_name",
+              "effect_type",
               "scene_id"
             ],
             "title": "Name",
@@ -22301,7 +23528,7 @@
           },
           "name": {
             "enum": [
-              "effect_name",
+              "effect_type",
               "scene_id"
             ],
             "title": "Name",
@@ -22359,6 +23586,24 @@
           }
         },
         "title": "ListenerUpdate",
+        "type": "object"
+      },
+      "LiveDmx": {
+        "description": "GET /integrations/{integration_id}/dmx.",
+        "properties": {
+          "universes": {
+            "description": "Each universe that LedFx has heard since the DMX input was switched on, by number",
+            "items": {
+              "$ref": "#/components/schemas/Universe"
+            },
+            "title": "Universes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "universes"
+        ],
+        "title": "LiveDmx",
         "type": "object"
       },
       "LogLine": {
@@ -23367,6 +24612,70 @@
         "title": "Oneshot",
         "type": "object"
       },
+      "PictureColors": {
+        "description": "Gradients made of a picture's colours, as CSS linear-gradients, which is\nwhat gradient settings take.",
+        "properties": {
+          "background_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour that most of the picture has, as `#rrggbb`.",
+            "title": "Background Color"
+          },
+          "led_max": {
+            "description": "The strongest and brightest colours.",
+            "title": "Led Max",
+            "type": "string"
+          },
+          "led_punchy": {
+            "description": "Stronger colours.",
+            "title": "Led Punchy",
+            "type": "string"
+          },
+          "led_safe": {
+            "description": "The colours as they are in the picture.",
+            "title": "Led Safe",
+            "type": "string"
+          }
+        },
+        "required": [
+          "led_safe",
+          "led_punchy",
+          "led_max",
+          "background_color"
+        ],
+        "title": "PictureColors",
+        "type": "object"
+      },
+      "PictureFrames": {
+        "description": "The first frames of a picture.",
+        "properties": {
+          "frame_count": {
+            "description": "How many the picture has in all.",
+            "title": "Frame Count",
+            "type": "integer"
+          },
+          "frames": {
+            "description": "Each a JPEG, in base64.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Frames",
+            "type": "array"
+          }
+        },
+        "required": [
+          "frame_count",
+          "frames"
+        ],
+        "title": "PictureFrames",
+        "type": "object"
+      },
       "Ping": {
         "description": "How a device answered a few pings. The times are null when it answered\nnone.",
         "properties": {
@@ -24026,8 +25335,273 @@
       },
       "PresetUpdate": {
         "additionalProperties": false,
-        "description": "PATCH /effects/{effect_type}/presets/{preset_id}: a new name.",
+        "description": "PATCH /effects/{effect_type}/presets/{preset_id} (as\nPartial[PresetUpdate]): any of these. config merges into the preset's\nsettings.",
         "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectConfig_bands",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bands_matrix",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bar",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blade_power_plus",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bleep",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blender",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_block_reflections",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blocks",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_clone",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_concentric",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_crawler",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_digitalrain2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_drop_pulse",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_energy",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_energy2",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_equalizer",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_equalizer2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_fade",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_filter",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_fire",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_flame2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_frontend",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_game_of_life",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_gifplayer",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_glitch",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_gradient",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_hierarchy",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_imagespin",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_keybeat2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_lava_lamp",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_magnitude",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_marching",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_melt",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_melt_and_sparkle",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_metro",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_multiBar",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_noise2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_number",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_pitchSpectrum",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_pixels",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_plasma2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_plasmawled",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_power",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_radial",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_rain",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_rainbow",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_random_flash",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_real_strobe",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan_and_flare",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan_multi",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scroll",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scroll_plus",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_singleColor",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_smoke2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_soap2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_spectrum",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_spotlight",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_strobe",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_texter2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_twinklefox",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_vumeter",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_water",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_waterfall2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_wavelength",
+                "unevaluatedProperties": false
+              }
+            ],
+            "title": "Config"
+          },
           "name": {
             "maxLength": 128,
             "minLength": 1,
@@ -24036,8 +25610,288 @@
           }
         },
         "required": [
-          "name"
+          "name",
+          "config"
         ],
+        "title": "PresetUpdate",
+        "type": "object"
+      },
+      "PresetUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /effects/{effect_type}/presets/{preset_id} (as\nPartial[PresetUpdate]): any of these. config merges into the preset's\nsettings.",
+        "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectConfig_bands",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bands_matrix",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bar",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blade_power_plus",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bleep",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blender",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_block_reflections",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blocks",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_clone",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_concentric",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_crawler",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_digitalrain2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_drop_pulse",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_energy",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_energy2",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_equalizer",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_equalizer2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_fade",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_filter",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_fire",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_flame2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_frontend",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_game_of_life",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_gifplayer",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_glitch",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_gradient",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_hierarchy",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_imagespin",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_keybeat2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_lava_lamp",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_magnitude",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_marching",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_melt",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_melt_and_sparkle",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_metro",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_multiBar",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_noise2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_number",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_pitchSpectrum",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_pixels",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_plasma2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_plasmawled",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_power",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_radial",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_rain",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_rainbow",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_random_flash",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_real_strobe",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan_and_flare",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan_multi",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scroll",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scroll_plus",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_singleColor",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_smoke2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_soap2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_spectrum",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_spotlight",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_strobe",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_texter2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_twinklefox",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_vumeter",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_water",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_waterfall2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_wavelength",
+                "unevaluatedProperties": false
+              }
+            ],
+            "title": "Config"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
         "title": "PresetUpdate",
         "type": "object"
       },
@@ -24134,6 +25988,24 @@
         "title": "ProblemDetailError",
         "type": "object"
       },
+      "RefreshPicture": {
+        "additionalProperties": false,
+        "description": "POST /image-cache/refresh: the picture to download again.",
+        "properties": {
+          "url": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "pattern": "^https?://",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "RefreshPicture",
+        "type": "object"
+      },
       "Release": {
         "properties": {
           "age_days": {
@@ -24158,21 +26030,69 @@
         "type": "object"
       },
       "RemovedReference": {
-        "description": "An entry or a reference that is gone.",
+        "description": "An entry, a reference or a value that is gone.",
         "properties": {
+          "code": {
+            "description": "Why. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. A later version can have more codes: show the reason for one you don't know.",
+            "enum": [
+              "missing_reference",
+              "became_gap",
+              "gap_device",
+              "second_own_virtual",
+              "too_many_segments",
+              "equal_gradient"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "device",
+                  "virtual",
+                  "scene",
+                  "user_preset",
+                  "playlist",
+                  "integration"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For missing_reference: the kind of the thing that isn't there.",
+            "title": "Missing"
+          },
           "path": {
             "description": "Where it was in the old config.json.",
             "title": "Path",
             "type": "string"
           },
           "reason": {
+            "description": "The same in words, for people.",
             "title": "Reason",
             "type": "string"
+          },
+          "thing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportedThing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the path is in, such as the scene that had the reference. Null for a setting of LedFx itself, and when it can't be told."
           }
         },
         "required": [
           "path",
-          "reason"
+          "code",
+          "reason",
+          "missing",
+          "thing"
         ],
         "title": "RemovedReference",
         "type": "object"
@@ -24213,6 +26133,69 @@
           "to"
         ],
         "title": "RenamedThing",
+        "type": "object"
+      },
+      "ReportedThing": {
+        "description": "What an entry of the report is about, as it is now.",
+        "properties": {
+          "effect_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "A user preset's: its id is unique in this type.",
+            "title": "Effect Type"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it is gone.",
+            "title": "Id"
+          },
+          "kind": {
+            "enum": [
+              "device",
+              "virtual",
+              "scene",
+              "user_preset",
+              "playlist",
+              "integration",
+              "venue",
+              "gradient"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Null when it is gone, or has no name.",
+            "title": "Name"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "ReportedThing",
         "type": "object"
       },
       "SavePreset": {
@@ -24305,7 +26288,7 @@
         "properties": {
           "not_set": {
             "items": {
-              "$ref": "#/components/schemas/SceneNotSet"
+              "$ref": "#/components/schemas/VirtualNotSet"
             },
             "title": "Not Set",
             "type": "array"
@@ -24797,25 +26780,6 @@
         "title": "SceneEffectBody",
         "type": "object"
       },
-      "SceneNotSet": {
-        "description": "A virtual that a scene could not set.",
-        "properties": {
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
-          "virtual_id": {
-            "title": "Virtual Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "virtual_id",
-          "reason"
-        ],
-        "title": "SceneNotSet",
-        "type": "object"
-      },
       "SceneSnapshot": {
         "additionalProperties": false,
         "description": "POST /scenes/{scene_id}/snapshot: the virtuals the scene is to have\n(default: those it has).",
@@ -25118,6 +27082,11 @@
             "description": "The value is the id of one of these: audio_devices, com_ports, devices, playlists, scenes or virtuals.",
             "title": "X-Ledfx-Enum-Source",
             "type": "string"
+          },
+          "x-ledfx-picture": {
+            "description": "The value names a picture, as the src of /images does. Empty: none.",
+            "title": "X-Ledfx-Picture",
+            "type": "boolean"
           }
         },
         "title": "SchemaNode",
@@ -26292,6 +28261,197 @@
         "title": "TriggerCreate",
         "type": "object"
       },
+      "TriggerMapping": {
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channels": {
+            "default": [
+              1
+            ],
+            "items": {
+              "maximum": 512,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "minItems": 1,
+            "title": "Channels",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "off_threshold": {
+            "default": 96,
+            "maximum": 255,
+            "minimum": 0,
+            "title": "Off Threshold",
+            "type": "integer"
+          },
+          "on_threshold": {
+            "default": 128,
+            "maximum": 255,
+            "minimum": 0,
+            "title": "On Threshold",
+            "type": "integer"
+          },
+          "pad_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pad Index"
+          },
+          "type": {
+            "const": "trigger",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "default": 0,
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          },
+          "venue_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Venue Id"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "TriggerMapping",
+        "type": "object"
+      },
+      "TriggerMappingBody": {
+        "additionalProperties": false,
+        "description": "A channel that presses a venue's colour pad when it reaches on_threshold,\nand releases it at off_threshold or below. Only the first of channels counts.",
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "channels": {
+            "default": [
+              1
+            ],
+            "items": {
+              "maximum": 512,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 512,
+            "minItems": 1,
+            "title": "Channels",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "off_threshold": {
+            "default": 96,
+            "maximum": 255,
+            "minimum": 0,
+            "title": "Off Threshold",
+            "type": "integer"
+          },
+          "on_threshold": {
+            "default": 128,
+            "maximum": 255,
+            "minimum": 0,
+            "title": "On Threshold",
+            "type": "integer"
+          },
+          "pad_index": {
+            "anyOf": [
+              {
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pad Index"
+          },
+          "type": {
+            "const": "trigger",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "default": 0,
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          },
+          "venue_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Venue Id"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "TriggerMappingBody",
+        "type": "object"
+      },
       "TriggerUpdate": {
         "additionalProperties": false,
         "description": "PATCH /integrations/{integration_id}/triggers/{trigger_id}: any of these.\nThe song and the moment stay: another moment is another trigger.",
@@ -26389,6 +28549,30 @@
         "title": "TroubleCode",
         "type": "string"
       },
+      "Universe": {
+        "description": "The DMX that LedFx heard last in one universe.",
+        "properties": {
+          "universe": {
+            "title": "Universe",
+            "type": "integer"
+          },
+          "values": {
+            "description": "The channels that the sender sent, from channel 1",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 512,
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "universe",
+          "values"
+        ],
+        "title": "Universe",
+        "type": "object"
+      },
       "UnknownPlugin": {
         "description": "A stored plugin whose type is not registered (its module is gone or\nfailed to load). Shown as stored; it cannot run.",
         "properties": {
@@ -26415,6 +28599,32 @@
         "title": "UnknownPlugin",
         "type": "object"
       },
+      "UnusableMapping": {
+        "description": "A stored mapping that LedFx can't use, as v1 stored it. It does\nnothing; PUT a usable one in its place, or delete it.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "stored": {
+            "additionalProperties": true,
+            "title": "Stored",
+            "type": "object"
+          },
+          "usable": {
+            "const": false,
+            "default": false,
+            "title": "Usable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "stored"
+        ],
+        "title": "UnusableMapping",
+        "type": "object"
+      },
       "Updates": {
         "description": "Whether there is a newer LedFx.",
         "properties": {
@@ -26435,6 +28645,7 @@
           },
           "status": {
             "enum": [
+              "offline",
               "not_a_release",
               "check_failed",
               "up_to_date",
@@ -26607,6 +28818,12 @@
             "title": "Cols",
             "type": "integer"
           },
+          "move": {
+            "default": false,
+            "description": "Take the virtuals in virtual_ids that are in another venue out of it. Without it, such a virtual is a 409",
+            "title": "Move",
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 128,
             "minLength": 1,
@@ -26620,6 +28837,18 @@
             "minimum": 1,
             "title": "Rows",
             "type": "integer"
+          },
+          "virtual_ids": {
+            "default": [],
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            },
+            "maxItems": 1024,
+            "title": "Virtual Ids",
+            "type": "array"
           }
         },
         "required": [
@@ -26724,6 +28953,11 @@
             "title": "Dmx Paused",
             "type": "boolean"
           },
+          "move": {
+            "description": "Take the virtuals in virtual_ids that are in another venue out of it. Without it, such a virtual is a 409",
+            "title": "Move",
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 128,
             "minLength": 1,
@@ -26746,6 +28980,7 @@
         "required": [
           "name",
           "virtual_ids",
+          "move",
           "color_pads",
           "dmx_paused"
         ],
@@ -26761,6 +28996,11 @@
           },
           "dmx_paused": {
             "title": "Dmx Paused",
+            "type": "boolean"
+          },
+          "move": {
+            "description": "Take the virtuals in virtual_ids that are in another venue out of it. Without it, such a virtual is a 409",
+            "title": "Move",
             "type": "boolean"
           },
           "name": {
@@ -27594,6 +29834,25 @@
         "title": "VirtualCreate",
         "type": "object"
       },
+      "VirtualNotSet": {
+        "description": "A virtual that an action could not set, and why.",
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "virtual_id": {
+            "title": "Virtual Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "virtual_id",
+          "reason"
+        ],
+        "title": "VirtualNotSet",
+        "type": "object"
+      },
       "VirtualPreset": {
         "description": "A preset of the effect that a virtual runs.",
         "properties": {
@@ -28112,6 +30371,278 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v2/assets": {
+      "delete": {
+        "description": "LedFx doesn't check whether something uses it: effects that show the picture\nlose it, and so do presets and scenes with such an effect. A folder that this\nleaves empty goes too. The built-in pictures can't be deleted.",
+        "operationId": "delete_asset",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Delete a picture of the user's.",
+        "tags": [
+          "images"
+        ]
+      },
+      "get": {
+        "description": "With source only those. A picture's colours are not in the list: read them\nwith /images/gradients.",
+        "operationId": "list_assets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "user",
+                    "builtin"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Asset"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the pictures LedFx has: the user's, then the built-in ones.",
+        "tags": [
+          "images"
+        ]
+      },
+      "post": {
+        "description": "It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in\nthe path are made. Names that mean something else to Windows are refused, such\nas `CON.png` and `a:b.png`. 409 when there is a picture with this path: send\n`overwrite=true` to replace it. Effects that use it show the new one when they\nstart again.",
+        "operationId": "upload_asset",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Store a picture in the user's assets.",
+        "tags": [
+          "images"
+        ]
+      }
+    },
     "/api/v2/asyncapi.json": {
       "get": {
         "description": "The ETag is the sha256 of the body. Send it back in If-None-Match to get\na 304 while the API is unchanged.",
@@ -30911,8 +33442,8 @@
         ]
       },
       "patch": {
-        "description": "409 for a built-in preset, and for a name that another of the user's\npresets for this type has. To change a preset's settings, save a virtual's\neffect under its name.",
-        "operationId": "rename_preset",
+        "description": "Its id and its place in the list stay the same. Only what is sent changes,\nall or nothing. A config object merges into the preset's settings: one that\nis left out keeps its value. To replace them all, send every setting, for\nexample the whole config of the effect a virtual runs. The settings are\nchecked against the type's; one the change leaves alone is kept even if it\nlies outside the bounds v2 accepts in a request.\n409 for a built-in preset, and for a name that another of the user's\npresets for this type has.",
+        "operationId": "update_preset",
         "parameters": [
           {
             "in": "path",
@@ -30939,7 +33470,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PresetUpdate"
+                "$ref": "#/components/schemas/PresetUpdatePartial"
               }
             }
           },
@@ -31037,7 +33568,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Rename a preset. Its id stays the same.",
+        "summary": "Rename a preset, change its settings, or both.",
         "tags": [
           "presets"
         ]
@@ -31467,6 +33998,646 @@
         "summary": "Change the name or the value of a saved gradient.",
         "tags": [
           "palette"
+        ]
+      }
+    },
+    "/api/v2/image-cache": {
+      "delete": {
+        "description": "204 whether or not it was cached. LedFx downloads a picture again when\nsomething needs it.",
+        "operationId": "clear_image_cache",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "url",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "minLength": 1,
+                  "pattern": "^https?://",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Empty the cache, or with url drop that picture and its thumbnails.",
+        "tags": [
+          "images"
+        ]
+      },
+      "get": {
+        "operationId": "get_image_cache",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageCacheState"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get what LedFx keeps of pictures from the web, and of thumbnails.",
+        "tags": [
+          "images"
+        ]
+      }
+    },
+    "/api/v2/image-cache/refresh": {
+      "post": {
+        "description": "Its thumbnails are made again when they are asked for. 503 when the download\nfails; the picture that LedFx had stays then.",
+        "operationId": "refresh_cached_image",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshPicture"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CachedPicture"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Download a picture again, because it has changed on the web.",
+        "tags": [
+          "images"
+        ]
+      }
+    },
+    "/api/v2/images/content": {
+      "get": {
+        "description": "503 when it is on the web and isn't there within 10 seconds.",
+        "operationId": "get_image",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "src",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {}
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get a picture as it is stored.",
+        "tags": [
+          "images"
+        ]
+      }
+    },
+    "/api/v2/images/frames": {
+      "get": {
+        "description": "Frames that are larger than size_px are made smaller. 503 when it takes longer\nthan 10 seconds: ask for fewer or smaller ones.",
+        "operationId": "list_image_frames",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "src",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size_px",
+            "required": false,
+            "schema": {
+              "default": 128,
+              "maximum": 512,
+              "minimum": 16,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_frames",
+            "required": false,
+            "schema": {
+              "default": 1000,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureFrames"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List the frames of an animated picture, from the first.",
+        "tags": [
+          "images"
+        ]
+      }
+    },
+    "/api/v2/images/gradients": {
+      "get": {
+        "operationId": "get_image_gradients",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "src",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PictureColors"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get gradients made of a picture's colours.",
+        "tags": [
+          "images"
+        ]
+      }
+    },
+    "/api/v2/images/thumbnail": {
+      "get": {
+        "description": "size_px is its width, its height, or the longer of the two (`max`). It is a\nPNG, or a WebP when the picture is animated; with animated=false a PNG of the\nfirst frame.",
+        "operationId": "get_image_thumbnail",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "src",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size_px",
+            "required": false,
+            "schema": {
+              "default": 128,
+              "maximum": 512,
+              "minimum": 16,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dimension",
+            "required": false,
+            "schema": {
+              "default": "max",
+              "enum": [
+                "max",
+                "width",
+                "height"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "animated",
+            "required": false,
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {}
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get a small copy of a picture.",
+        "tags": [
+          "images"
         ]
       }
     },
@@ -32027,6 +35198,80 @@
         ]
       }
     },
+    "/api/v2/integrations/{integration_id}/dmx": {
+      "get": {
+        "description": "It shows the channels of a light while it is set up. Read it again to\nfollow it; no notice tells of it, as it changes many times a second.",
+        "operationId": "get_live_dmx",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveDmx"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read the DMX that a DMX input heard last, in each universe.",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
     "/api/v2/integrations/{integration_id}/event-types": {
       "get": {
         "description": "Each comes with the filters that a listener to it can have, and their values.",
@@ -32524,6 +35769,647 @@
           }
         },
         "summary": "Change the values that a listener sends, or switch it on or off.",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v2/integrations/{integration_id}/mappings": {
+      "get": {
+        "description": "A mapping that LedFx can't use, which v1 may have stored, is shown as\nstored, with usable false. An integration of another type has none: a 404.",
+        "operationId": "list_mappings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "discriminator": {
+                          "mapping": {
+                            "color": "#/components/schemas/ColorMapping",
+                            "fixture": "#/components/schemas/FixtureMapping",
+                            "trigger": "#/components/schemas/TriggerMapping"
+                          },
+                          "propertyName": "type"
+                        },
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/TriggerMapping"
+                          },
+                          {
+                            "$ref": "#/components/schemas/ColorMapping"
+                          },
+                          {
+                            "$ref": "#/components/schemas/FixtureMapping"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/components/schemas/UnusableMapping"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the mappings of a DMX input.",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "post": {
+        "description": "A trigger presses a venue's colour pad, a color mapping colours lights, and\na fixture makes them a wash light. A venue_id or virtual_id names the\nlights, and must be there.",
+        "operationId": "create_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "color": "#/components/schemas/ColorMappingBody",
+                    "fixture": "#/components/schemas/FixtureMappingBody",
+                    "trigger": "#/components/schemas/TriggerMappingBody"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/TriggerMappingBody"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ColorMappingBody"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FixtureMappingBody"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "discriminator": {
+                        "mapping": {
+                          "color": "#/components/schemas/ColorMapping",
+                          "fixture": "#/components/schemas/FixtureMapping",
+                          "trigger": "#/components/schemas/TriggerMapping"
+                        },
+                        "propertyName": "type"
+                      },
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/TriggerMapping"
+                        },
+                        {
+                          "$ref": "#/components/schemas/ColorMapping"
+                        },
+                        {
+                          "$ref": "#/components/schemas/FixtureMapping"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnusableMapping"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Let DMX channels control lights.",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v2/integrations/{integration_id}/mappings/{mapping_id}": {
+      "delete": {
+        "operationId": "delete_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^dmx_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete a mapping. Its lights go back to their effects.",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "get": {
+        "operationId": "get_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^dmx_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "discriminator": {
+                        "mapping": {
+                          "color": "#/components/schemas/ColorMapping",
+                          "fixture": "#/components/schemas/FixtureMapping",
+                          "trigger": "#/components/schemas/TriggerMapping"
+                        },
+                        "propertyName": "type"
+                      },
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/TriggerMapping"
+                        },
+                        {
+                          "$ref": "#/components/schemas/ColorMapping"
+                        },
+                        {
+                          "$ref": "#/components/schemas/FixtureMapping"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnusableMapping"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read one mapping of a DMX input.",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "put": {
+        "description": "The lights that the old one held go back to their effects.",
+        "operationId": "replace_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^dmx_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "color": "#/components/schemas/ColorMappingBody",
+                    "fixture": "#/components/schemas/FixtureMappingBody",
+                    "trigger": "#/components/schemas/TriggerMappingBody"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/TriggerMappingBody"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ColorMappingBody"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FixtureMappingBody"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "discriminator": {
+                        "mapping": {
+                          "color": "#/components/schemas/ColorMapping",
+                          "fixture": "#/components/schemas/FixtureMapping",
+                          "trigger": "#/components/schemas/TriggerMapping"
+                        },
+                        "propertyName": "type"
+                      },
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/TriggerMapping"
+                        },
+                        {
+                          "$ref": "#/components/schemas/ColorMapping"
+                        },
+                        {
+                          "$ref": "#/components/schemas/FixtureMapping"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnusableMapping"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Put another mapping in the place of one, under its id.",
         "tags": [
           "integrations"
         ]
@@ -35615,7 +39501,7 @@
     },
     "/api/v2/system/migration-report": {
       "get": {
-        "description": "It has the new id of each thing by its old one, the names that changed,\nand the references that were removed, or kept although they name nothing.\nA client that stores ids, such as a browser with its own order of the\nvirtuals, changes them to the new ones once per report.",
+        "description": "It has the new id of each thing by its old one, the names that changed,\nand the references that were removed, or kept although they name nothing,\neach with the thing that has it by its id and name of today.\nA client that stores ids, such as a browser with its own order of the\nvirtuals, changes them to the new ones once per report.",
         "operationId": "get_migration_report",
         "responses": {
           "200": {
@@ -35972,7 +39858,7 @@
     },
     "/api/v2/system/updates": {
       "get": {
-        "description": "LedFx asks GitHub each time, unless it is not a release itself.",
+        "description": "LedFx asks GitHub each time, unless it runs with --offline or is not a\nrelease itself.",
         "operationId": "get_updates",
         "responses": {
           "200": {
@@ -36056,7 +39942,7 @@
         ]
       },
       "post": {
-        "description": "It has no virtuals yet, and the hues of a rainbow on its pads. Its id is\nmade from the name, with a numeric suffix if another venue has it.",
+        "description": "It has the virtuals sent, or none, and the hues of a rainbow on its pads.\nIts id is made from the name, with a numeric suffix if another venue has it.\nA virtual in another venue is a 409 that names that venue; with move, it\nleaves that venue. All or nothing: a 4xx means no venue was made and no\nvirtual moved.",
         "operationId": "create_venue",
         "requestBody": {
           "content": {
@@ -36098,6 +39984,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "409": {
             "content": {
@@ -36314,7 +40210,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A virtual in another venue is a\n409 that names that venue. While a pad is on, a virtual that joins gets\nits colour at once, and one that leaves loses it. A pads list that does\nnot have one pad for each cell is a 422, so new rows or cols need new pads\nwith them. Changed pads count from the next press.\n\ndmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears\nthe pad that is on.",
+        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A virtual in another venue is a\n409 that names that venue; with move, it leaves that venue in the same\nstep. While a pad is on, a virtual that joins gets its colour at once, and\none that leaves loses it. A pads list that does not have one pad for each\ncell is a 422, so new rows or cols need new pads with them. Changed pads\ncount from the next press.\n\ndmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears\nthe pad that is on.",
         "operationId": "update_venue",
         "parameters": [
           {
@@ -38160,7 +42056,7 @@
     },
     "/api/v2/virtuals/{virtual_id}/copy-effect": {
       "post": {
-        "description": "404 if a target does not exist (nothing is copied). Targets that refuse\nthe effect are passed over; 409 if none takes it, or if this virtual runs\nnothing.",
+        "description": "Answers the targets that refused it, and why: one without segments, say.\nThe others run it. 404 if a target does not exist, and 409 if this virtual\nruns nothing; nothing is copied then.",
         "operationId": "copy_effect",
         "parameters": [
           {
@@ -38186,8 +42082,15 @@
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyEffectResult"
+                }
+              }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -38712,7 +42615,7 @@
         ]
       },
       "patch": {
-        "description": "The settings are checked against the running effect's type. A setting\nthe change leaves alone is kept even if it lies outside the bounds v2\naccepts in a request. A colour\nchange on an effect that blends colours restarts it, so it fades in.\nA restart keeps the virtual's pause state.",
+        "description": "With type, it is a 409 and nothing changes when another effect runs, or\nnone: a client that edits the effect it last read can't change one that\nstarted meanwhile. While a temporary effect runs, that is the one changed.\nThe settings are checked against the running effect's type. A setting\nthe change leaves alone is kept even if it lies outside the bounds v2\naccepts in a request. A colour\nchange on an effect that blends colours restarts it, so it fades in.\nA restart keeps the virtual's pause state.",
         "operationId": "update_effect",
         "parameters": [
           {
@@ -41513,6 +45416,9 @@
     },
     {
       "name": "discovery"
+    },
+    {
+      "name": "images"
     },
     {
       "name": "integrations"

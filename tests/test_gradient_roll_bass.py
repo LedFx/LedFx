@@ -11,6 +11,7 @@ from ledfx.api.v2.models.plugins import variants
 from ledfx.effects import Effect
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.lows_clock import LowsClock
 from ledfx.effects.magnitude import MagnitudeAudioEffect
 from ledfx.effects.melt import Melt
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -26,7 +27,10 @@ def playing(
 ) -> tuple[MagnitudeAudioEffect | Melt, MagicMock]:
     """An effect running on a strip, and the audio it hears: its lows, and
     nothing else."""
-    audio = MagicMock(lows_power=MagicMock(return_value=lows))
+    audio = MagicMock(
+        lows_power=MagicMock(return_value=lows),
+        slow_lows_clock=MagicMock(return_value=LowsClock()),
+    )
     core = fake_ledfx()
     core.audio_service = MagicMock(subscribe=MagicMock(return_value=audio))
     effect = effect_type(core, config)

@@ -29,7 +29,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Assets directory error: no access\"}}"
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Write failed: no access\"}}"
   },
   {
     "request": [
@@ -37,8 +37,8 @@
       "/api/assets?path=flag.png",
       null
     ],
-    "status": 500,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Failed to delete asset: no access\"}}"
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Delete failed: no access\"}}"
   },
   {
     "request": [

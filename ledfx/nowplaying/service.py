@@ -19,7 +19,6 @@ from pydantic import ValidationError
 from ledfx.assets import (
     STAGED_PREFIX,
     STAGED_SUFFIX,
-    AssetRefused,
     StagedAsset,
     get_assets_directory,
     invalidate_thumbnails,
@@ -30,7 +29,7 @@ from ledfx.assets import (
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import GlobalEffectUpdate, NowPlayingConfig
 from ledfx.configuration.presets import resolve_preset
-from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
+from ledfx.errors import Conflict, Invalid, LedFxError, NotFound, SafeMode
 from ledfx.events import (
     NowPlayingArtworkChangedEvent,
     NowPlayingClearedEvent,
@@ -453,7 +452,7 @@ class NowPlayingService:
             _LOGGER.warning("Could not read image dimensions: %s", exc)
         gradients = None
         try:
-            gradients = extract_gradient_metadata(staged.private_path)
+            gradients = dict(extract_gradient_metadata(staged.private_path))
         except Exception as exc:  # noqa: BLE001
             _LOGGER.warning("Gradient extraction failed: %s", exc)
         reference = ArtworkReference(
@@ -475,8 +474,8 @@ class NowPlayingService:
     ) -> StagedAsset | None:
         try:
             return stage_asset(config_dir, relative_path, data, allow_overwrite=True)
-        except AssetRefused as refusal:
-            _LOGGER.error("Failed to save artwork via asset system: %s", refusal)
+        except (LedFxError, OSError) as exc:
+            _LOGGER.error("Failed to save artwork via asset system: %s", exc)
             return None
 
     def publish_artwork(

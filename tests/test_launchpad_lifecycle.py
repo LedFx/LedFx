@@ -22,7 +22,7 @@ from ledfx.devices.launchpad import (
 )
 from ledfx.devices.output_supervisor import OutputNotReady, OutputUnsupported
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import reason_offline, settle
+from tests.test_utilities.device_output import flush_and_wait, reason_offline, settle
 
 
 class PadRecord:
@@ -116,7 +116,7 @@ async def test_a_launchpad_opens_off_the_loop_and_gets_each_frame() -> None:
         device = launchpad_device()
         device.activate()
         await settle(device)
-        device.flush(np.ones((4, 3)))
+        flush_and_wait(device, np.ones((4, 3)))
         assert device.online
         assert PAD.calls == ["open"]
         assert PAD.opened_on != [threading.current_thread()]
@@ -182,7 +182,7 @@ async def test_a_failed_frame_closes_the_launchpad() -> None:
         device.activate()
         await settle(device)
         PAD.flush_works = False
-        device.flush(np.ones((4, 3)))
+        flush_and_wait(device, np.ones((4, 3)))
         await settle(device)
         assert PAD.calls == ["open", "close"]
         assert reason_offline(device) == "The connection to the Launchpad was lost"

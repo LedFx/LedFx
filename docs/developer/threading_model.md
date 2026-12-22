@@ -11,6 +11,7 @@ it names are in `ledfx/loop_thread.py`.
 | --- | --- | --- |
 | Main loop | `LedFxCore.loop` (`ledfx/core.py`): the API, WebSocket clients, integrations' handlers, timers | The registries (virtuals, devices, effects, scenes, integrations), `ConfigStore.data`, the Virtual and Device lifecycle (create, activate, update, delete), every asyncio object, and the now-playing state. |
 | Render threads | One per active virtual: `Virtual.thread_function` in `ledfx/virtuals.py`, started by `Virtual.activate` as thread `Virtual: <id>` | Produce frames only: assemble the effect, flush it to the devices, submit previews. |
+| Sender threads | One per active device whose sends can wait (`Device.SENDS_CAN_WAIT`): `FrameSender` in `ledfx/devices/frame_sender.py`, thread `Sender: <device name>` | Send the newest frame through the device's output, so that a serial line, a TCP connection or a DTLS stream doesn't hold up the drawing. |
 | Audio producers | The PortAudio callback, `AudioInputSource._audio_sample_callback` in `ledfx/effects/audio.py`; or the Sendspin stream's own thread and loop in `ledfx/sendspin/stream.py` | Analyse audio and notify subscribers (`_invoke_callbacks`). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
 | Foreign library threads | paho (`MqttClient` in `ledfx/integrations/mqtt.py`, used by the MQTT and MQTT_HASS integrations), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
 | Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, DNS, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check): see [Blocking I/O off the loop](#blocking-io-off-the-loop). |
@@ -156,8 +157,8 @@ on the loop. The device never opens or closes it itself.
   supervisor calls the device, so reading the state never waits for a
   frame being sent or a config change.
 - **Sends are counted, not locked against.** `Device.flush` sends
-  through `supervisor.sending()`, which hands out the published output
-  and counts the sends in flight under that lock. An output taken out of
+  through the output `supervisor.start_send()` hands out, which counts
+  the sends in flight under that lock until `finish_send`. An output taken out of
   service is unpublished at once, so no new send starts on it, and it
   closes only after the sends already using it finish: the last one sets
   an `asyncio.Event` on the loop (through `call_on_loop`) that the
@@ -167,6 +168,16 @@ on the loop. The device never opens or closes it itself.
   is opened from, and `flush` holds it for each send, so a frame never
   goes out under a half-applied config. Hooks the supervisor calls take
   it briefly to read the config; none holds it across an `await`.
+- **A send that can wait has a thread of its own.** A device whose
+  sends can wait (`SENDS_CAN_WAIT`: serial, TCP, DTLS, a strip's driver)
+  has a `FrameSender` while output is wanted. `flush` hands it a copy
+  of the frame and returns at once, without taking `device_lock`; a
+  newer frame replaces one not sent yet. The send counts as in flight
+  from the hand-over, so the output stays open until the last frame,
+  usually the black one, has gone out, also once output is no longer
+  wanted. The sender sends under `device_lock`, and drops a frame drawn
+  for an older config. Every device class says whether its sends can
+  wait: `tests/test_frame_sender.py` checks.
 - **An open is current or it is dropped.** Each open gets an
   `OpenAttempt` for the config generation it started in. It goes stale
   when output stops being wanted, the config changes or shutdown starts.
@@ -233,7 +244,11 @@ on the loop. The device never opens or closes it itself.
   loss, of any kind, is published offline, and the device shows online
   once a frame goes through it (a frame the output drops, raising
   `FrameDropped`, does not count): one still out of reach does not go
-  online and offline again at every reopen. A
+  online and offline again at every reopen. An output that connected
+  without asking the device (a WLED with a stored LED count), while the
+  device was offline, stays offline until the background prepare or the
+  probe at once after a loss finds that it answers: a UDP frame goes
+  through to a device that is off. A
   connected output that fails reports itself lost
   (`supervisor.report_lost`), and the supervisor closes and reopens it.
 
@@ -288,7 +303,7 @@ Take locks in this order, and never the other way round:
 3. `Device.lock` (`ledfx/devices/__init__.py`)
 4. a device's `device_lock`
 5. leaf locks, which call nothing that takes another lock: a device's
-   `OutputSupervisor` lock, `Events._lock`, `PreviewSampler._lock`,
+   `OutputSupervisor` lock, its `FrameSender`'s condition, `Events._lock`, `PreviewSampler._lock`,
    `ConfigStore._write_lock` and the like.
 
 The render thread holds `Virtual.lock` while it assembles and flushes a

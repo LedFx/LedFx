@@ -1,12 +1,13 @@
 import asyncio
-import io
 import logging
+import os
 from json import JSONDecodeError
 
 import pybase64
 from aiohttp import web
-from PIL import ImageSequence
+from PIL import Image
 
+from ledfx import assets, images
 from ledfx.api import RestEndpoint
 from ledfx.utils import open_gif
 
@@ -37,25 +38,16 @@ class GetGifFramesEndpoint(RestEndpoint):
                 'Required string attribute "path_url" was not provided'
             )
 
-        gif_image = await asyncio.to_thread(
-            open_gif, path_url, config_dir=self._ledfx.config_dir
+        # Not on the threads of asset_work: this may download the picture, and
+        # the other pictures would wait for a server that doesn't answer.
+        picture = await asyncio.to_thread(
+            _open_in_memory, path_url, self._ledfx.config_dir
         )
-
-        if not gif_image:
+        if not picture:
             return await self.invalid_request(
                 f"Failed to open GIF image from: {path_url}"
             )
-
-        frames = []
-        for frame in ImageSequence.Iterator(gif_image):
-            with io.BytesIO() as output:
-                # we don't care about a bit of loss, so encode to JPEG
-                # in example test 5x+ data saving 600kb - > 112 kb
-                frame.convert("RGB").save(
-                    output, format="JPEG"
-                )  # Convert frame to JPEG
-                encoded_frame = pybase64.b64encode(output.getvalue()).decode("utf-8")
-                frames.append(encoded_frame)
+        frames = await self._ledfx.asset_work.decode(_base64_frames, picture)
 
         response = {
             "status": "success",
@@ -64,3 +56,19 @@ class GetGifFramesEndpoint(RestEndpoint):
         }
 
         return await self.bare_request_success(response)
+
+
+def _open_in_memory(path_url: str, config_dir: str) -> Image.Image | None:
+    """The GIF, read into memory: while its file is open, Windows can't replace
+    or delete it, and the frames take a while."""
+    picture = open_gif(path_url, config_dir=config_dir)
+    if picture is None or not picture.filename:
+        return picture
+    with picture:
+        return Image.open(assets.read_picture(os.fsdecode(picture.filename)))
+
+
+def _base64_frames(picture: Image.Image) -> list[str]:
+    """Every frame as a base64 JPEG. Closes the picture."""
+    with picture:
+        return [pybase64.b64encode_as_string(f) for f in images.jpeg_frames(picture)]

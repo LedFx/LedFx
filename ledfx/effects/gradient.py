@@ -1,5 +1,6 @@
 import itertools
 import logging
+import math
 import time
 from typing import TYPE_CHECKING, ClassVar, Literal
 
@@ -7,7 +8,8 @@ import numpy as np
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.color import RGB, parse_gradient
+from ledfx.color import RGB, parse_color, parse_gradient
+from ledfx.color import Gradient as ParsedGradient
 from ledfx.configuration.fields import CoercedFloat, Gradient
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Effect
@@ -18,6 +20,26 @@ if TYPE_CHECKING:
     from ledfx.effects.audio import AudioAnalysisSource
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def stops_from_0_to_1(gradient: ParsedGradient) -> list[tuple[RGB, float]]:
+    """The gradient's colour stops from 0 to 1, where the curve is drawn: one at
+    each end, and those between.
+    CSS allows stops outside 0-100%: they shape the part that shows, so one
+    outside gives way to the colour the gradient has at that end. Of several
+    stops at one end, only the innermost shows."""
+    stops = list(gradient.colors)
+    if not all(math.isfinite(position) for _, position in stops):
+        # Nowhere to place it, and nothing to sample: drawn as before. The
+        # settings of an effect can hold one.
+        return stops
+    at_start = [color for color, position in stops if position == 0.0]
+    at_end = [color for color, position in stops if position == 1.0]
+    start = at_start[-1] if at_start else parse_color(gradient.sample(0.0))
+    end = at_end[0] if at_end else parse_color(gradient.sample(1.0))
+    inside = [(color, position) for color, position in stops if 0.0 < position < 1.0]
+    return [(start, 0.0), *inside, (end, 1.0)]
+
 
 # After this long without a block of audio, the last bass level says nothing
 # about now.
@@ -104,7 +126,7 @@ class GradientEffect(Effect):
             )
             return
 
-        gradient_colors = gradient.colors
+        gradient_colors = stops_from_0_to_1(gradient)
 
         # fill in start and end colors if not explicitly given
         if gradient_colors[0][1] != 0.0:

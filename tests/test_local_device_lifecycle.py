@@ -16,7 +16,7 @@ from ledfx.devices.adalight import AdalightDevice
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.output_supervisor import OpenAttempt
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import flush_and_wait, settle
 
 # Seconds a test waits for the first retry, which comes after 1 s.
 RETRY_WAIT_S = 3
@@ -55,7 +55,7 @@ async def test_dummy_is_online_and_swallows_frames_once_active() -> None:
     device.activate()
     await settle(device)
     assert device.is_active() and device.online
-    device.flush(np.ones((2, 3)))
+    flush_and_wait(device, np.ones((2, 3)))
     device.deactivate()
     await settle(device)
     assert not device.is_active()
@@ -68,7 +68,7 @@ async def test_adalight_opens_its_port_and_sends_frames() -> None:
         device.activate()
         await settle(device)
     port = ports.opened[0]
-    device.flush(np.array([[1, 2, 3]]))
+    flush_and_wait(device, np.array([[1, 2, 3]]))
     frame = b"Ada\0\0\x55\1\2\3"
     assert port.read(len(frame)) == frame
     await device.async_shutdown()
@@ -115,7 +115,7 @@ async def test_a_new_colour_order_applies_without_reopening_the_port() -> None:
         device.update_config({"color_order": "BGR"})
         await settle(device)
     port = ports.opened[0]
-    device.flush(np.array([[1, 2, 3]]))
+    flush_and_wait(device, np.array([[1, 2, 3]]))
     assert len(ports.opened) == 1
     frame_in_bgr = b"Ada\0\0\x55\3\2\1"
     assert port.read(len(frame_in_bgr)) == frame_in_bgr
@@ -148,7 +148,7 @@ async def test_a_lost_serial_port_is_reopened() -> None:
         await settle(device)
         lost = ports.opened[0]
         lost.close()  # unplugged: the next write fails
-        device.flush(np.array([[1, 2, 3]]))
+        flush_and_wait(device, np.array([[1, 2, 3]]))
         assert not device.online
         # Reopened after the first retry delay.
         async with asyncio.timeout(RETRY_WAIT_S):
@@ -157,7 +157,7 @@ async def test_a_lost_serial_port_is_reopened() -> None:
         await settle(device)
         # Online again once a frame goes through the reopened port.
         assert not device.online
-        device.flush(np.array([[1, 2, 3]]))
+        flush_and_wait(device, np.array([[1, 2, 3]]))
         assert device.online
     assert device.is_active() and len(ports.opened) == 2
     assert ports.opened[1].is_open

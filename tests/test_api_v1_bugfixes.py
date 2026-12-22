@@ -35,6 +35,7 @@ from ledfx.color import (
     LEDFX_COLORS,
 )
 from ledfx.configuration.models import SavedColor
+from ledfx.errors import NotReady
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.spotify import Spotify
 from ledfx.playlists import PlaylistManager
@@ -533,6 +534,8 @@ def _record_thread(result: object) -> tuple[MagicMock, list[int]]:
 
     def blocking(*_args, **_kwargs):
         threads.append(threading.get_ident())
+        if isinstance(result, Exception):
+            raise result
         return result
 
     return MagicMock(side_effect=blocking), threads
@@ -553,16 +556,16 @@ _URL = "https://example.com/a.gif"
             f"Failed to open GIF image from: {_URL}",
         ),
         (
-            "ledfx.api.assets_download.open_image",
-            None,
+            "ledfx.images.image_from_url",
+            NotReady("no answer"),
             AssetsDownloadEndpoint,
             "POST",
             {"path": _URL},
             f"Failed to download or validate URL: {_URL}",
         ),
         (
-            "ledfx.utils.open_image",
-            None,
+            "ledfx.images.image_from_url",
+            NotReady("no answer"),
             AssetsThumbnailEndpoint,
             "POST",
             {"path": _URL, "force_refresh": True},
@@ -598,10 +601,25 @@ async def test_blocking_calls_run_off_the_loop(
     with (
         patch(target, blocking),
         patch("ledfx.api.cache_images_refresh.get_image_cache"),
+        patch("ledfx.images.get_image_cache"),
     ):
         _, reply = await _call(endpoint(fake_ledfx()), method, body)
     assert _reason(reply) == reason
     assert threads and threading.get_ident() not in threads
+
+
+async def test_with_offline_a_client_that_looks_for_updates_asks_nobody(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The UI asks when it opens (#1738)."""
+    monkeypatch.setenv("IS_RELEASE", "true")
+    get = MagicMock()
+    monkeypatch.setattr("ledfx.updates.requests.get", get)
+    core = fake_ledfx()
+    core.offline_mode = True
+    _, reply = await _call(CheckLedFxUpdatesEndPoint(core), "GET", None)
+    assert _reason(reply) == "LedFx runs with --offline: it doesn't check for updates"
+    get.assert_not_called()
 
 
 @pytest.mark.parametrize("method", ["GET", "POST"])

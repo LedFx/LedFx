@@ -4,6 +4,7 @@ from functools import partial
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.client_log import ClientLog
 from ledfx.configuration.migration_report import MigrationReports
@@ -23,6 +24,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     # ledfx/loop_thread.py) do nothing, and nothing scheduled on it runs.
     ledfx.loop.is_running.return_value = False
     ledfx.stopping = False
+    ledfx.offline_mode = False
     ledfx.http.base_url = "http://127.0.0.1:8888"
     ledfx.hosts = ["127.0.0.1"]
     ledfx.silence_scene = None
@@ -72,6 +74,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.client_log = ClientLog()
     ledfx.sendspin_servers = SendspinServers(ledfx)
     ledfx.snapcast_servers = SnapcastServers(ledfx)
+    ledfx.asset_work = AssetWork()
     return ledfx
 
 

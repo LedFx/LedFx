@@ -24,7 +24,7 @@ END = "<!-- v1 coverage: end -->"
 # decided by the project owner, are operations of contributors' pull requests
 # that their web interface uses: the 7 of the venues (#1838), the 3 of the
 # DMX input (#1839) and the 3 that pause it (#1840).
-MISSING = 29
+MISSING = 16
 
 
 @dataclass(frozen=True)
@@ -252,7 +252,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     ),
     "POST /api/integrations/dmx_input/{integration_id}": by(
         "POST /integrations/{integration_id}/mappings",
-        "PATCH /integrations/{integration_id}/mappings/{mapping_id}",
+        "PUT /integrations/{integration_id}/mappings/{mapping_id}",
     ),
     "DELETE /api/integrations/dmx_input/{integration_id}": by(
         "DELETE /integrations/{integration_id}/mappings/{mapping_id}"

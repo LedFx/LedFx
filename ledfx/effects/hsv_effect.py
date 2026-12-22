@@ -1,4 +1,5 @@
-import time
+import timeit
+from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -7,6 +8,7 @@ from pydantic import Field
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Effect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.lows_clock import LowsClock
 
 """
 # Example plots of the wavefunctions
@@ -29,6 +31,23 @@ plt.plot(_triangle)
 """
 
 
+# How long a phase takes to go around once at a pace of 1, in seconds.
+LOOP_SECONDS = 65.536
+
+# How long a light takes to get back in step with others after a change of speed.
+CATCH_UP_SECONDS = 2.0
+
+
+class _Sawtooth(NamedTuple):
+    position: float
+    pace: float
+    bass_push: float
+    # When the pace last changed, and how far ahead of all other lights with this
+    # pace the sawtooth was then, in loops.
+    changed_at: float
+    ahead: float
+
+
 @Effect.no_registration
 class HSVEffect(GradientEffect):
     class Config(GradientEffect.Config):
@@ -38,14 +57,18 @@ class HSVEffect(GradientEffect):
 
     config = TypedConfig(Config)
 
-    _start_time = time.time_ns()
-    # 65.536 s expressed in ns
-    _conversion_factor = 65.536 * 1e9
-    _hsv_roll_counter = 0
-
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
-        self._dt = 0
+        # Where each sawtooth of the effect was in the last frame, by its name.
+        self._sawtooths: dict[str, _Sawtooth] = {}
+        # For an effect that follows the bass: set it in audio_data_updated.
+        self.lows_clock: LowsClock | None = None
+        # The time and the lows clock at this frame, and how far each has moved
+        # since the last one.
+        self._drawn_at = self.now
+        self._lows_at = 0.0
+        self._time_passed = 0.0
+        self._lows_passed = 0.0
         self.hsv_array = None
         # Pre-allocated working buffers for performance
         self._h_indices: NDArray[np.intp] = np.empty(0, dtype=int)
@@ -54,6 +77,8 @@ class HSVEffect(GradientEffect):
         self._inverse_saturation: NDArray[np.float64] = np.empty(0)
 
     def on_activate(self, pixel_count):
+        self._sawtooths = {}
+        self._drawn_at = timeit.default_timer()
         self.hsv_array = np.zeros((pixel_count, 3))
         # Pre-allocate working buffers to avoid repeated allocations
         self._h_indices = np.zeros(pixel_count, dtype=int)
@@ -67,8 +92,11 @@ class HSVEffect(GradientEffect):
         self._gradient_curve = None
 
     def render(self):
-        # update the timestep, converting ns to s
-        self._dt = time.time_ns() - self._start_time
+        lows_now = self.lows_clock.read(self.now) if self.lows_clock else 0.0
+        self._time_passed = self.now - self._drawn_at
+        self._lows_passed = lows_now - self._lows_at
+        self._drawn_at = self.now
+        self._lows_at = lows_now
         self.render_hsv()
 
         # No copy needed - hsv_array is fully overwritten each frame by child classes
@@ -84,15 +112,19 @@ class HSVEffect(GradientEffect):
         pixels = self.pixels
         assert pixels is not None
 
+        # Look the hues up in the whole gradient, not in one sampled to the
+        # pixel count: a light of one pixel shows every hue in turn.
+        self._assert_gradient()
+        gradient = self._gradient_curve
+        assert gradient is not None
+
         # Convert hues to gradient indexes using pre-allocated buffer
         np.mod(h, 1, out=h)
-        np.multiply(h, self.pixel_count - 1, out=h)
+        np.multiply(h, gradient.shape[1] - 1, out=h)
         np.floor(h, out=h)
         self._h_indices[:] = h.astype(int, copy=False)
 
         # Grab the colors from the gradient
-        gradient = self.get_gradient()
-        assert gradient is not None
         np.take(gradient.T, self._h_indices, axis=0, out=pixels)
 
         # Three explicit channels avoid the costly short-axis reduction and
@@ -121,16 +153,36 @@ class HSVEffect(GradientEffect):
         Be sure to update self.hsv_array
         """
 
-    def time(self, modifier=1.0, timestep=None):
+    def sawtooth(self, name: str, pace: float, bass_push: float = 0.0) -> float:
         """
-        sawtooth 0->1, looping every 65.536/modifier seconds
-        lower modifier, slower looping
-        you can consider modifier = 1 / sawtooth period
+        sawtooth 0->1, looping every 65.536/pace seconds, and faster with the bass:
+        at the loudest bass it runs 1 + bass_push times as fast. Call it once a
+        frame for each name. An effect with a bass_push sets lows_clock.
+
+        It follows two clocks that all effects share, the time and lows_clock:
+        lights with the same settings show the same, whenever each was started
+        and whatever its frame rate. When the pace changes with a setting, the
+        sawtooth goes on from where it is, and is back in step with those of other
+        lights after CATCH_UP_SECONDS.
         """
-        period = self._conversion_factor / modifier
-        if timestep is None:
-            timestep = self._dt
-        return (timestep % period) / period
+        now = self._drawn_at
+        in_step = (now + bass_push * self._lows_at) * pace / LOOP_SECONDS
+        last = self._sawtooths.get(name)
+        if last is None:
+            changed_at, ahead = now, 0.0
+        elif (last.pace, last.bass_push) == (pace, bass_push):
+            changed_at, ahead = last.changed_at, last.ahead
+        else:
+            seconds = self._time_passed + bass_push * self._lows_passed
+            position = last.position + seconds * pace / LOOP_SECONDS
+            # The short way around: from half a loop behind to half a loop ahead.
+            changed_at, ahead = now, (position - in_step + 0.5) % 1.0 - 0.5
+        caught_up = min((now - changed_at) / CATCH_UP_SECONDS, 1.0)
+        # A smooth step: it starts and ends gently.
+        still_ahead = ahead * (1.0 - caught_up**2 * (3.0 - 2.0 * caught_up))
+        position = (in_step + still_ahead) % 1.0
+        self._sawtooths[name] = _Sawtooth(position, pace, bass_push, changed_at, ahead)
+        return position
 
     def triangle(self, x=1.0):
         """

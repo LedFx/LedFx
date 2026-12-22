@@ -27,7 +27,11 @@ own sends (report_unreachable) and the background prepare: the device
 shows online only while neither finds it unreachable (PeerCheck). An
 output opened after one was lost is published offline, and shown
 online once a frame goes through it: a device still out of reach would
-otherwise go online and offline again at every reopen. An address lookup made outside an open (a
+otherwise go online and offline again at every reopen. An output that
+connected without asking the device while the device was offline (one
+that prepares after publishing, or a reopen after a loss of a device
+with a probe) stays offline until the background prepare or probe finds
+that it answers: a frame can go through to a device that is off. An address lookup made outside an open (a
 refresh) counts only while no output is published (report_lookup):
 while one is, the frames it sends are the better evidence.
 
@@ -402,22 +406,36 @@ class OutputSupervisor(Generic[OutputT]):
         the block. An output that drops the frame raises FrameDropped,
         which ends the block there and goes no further: the frame does
         not count as one that went through. Safe from any thread."""
-        with self._lock:
-            output = self._published_output()
-            if output is not None:
-                self._sends_in_flight += 1
-        if output is None:
+        opened = self.start_send()
+        if opened is None:
             yield None
             return
         completed = False
         try:
-            yield output
+            yield opened.output
             completed = True
         except FrameDropped:
             # Nothing was sent, and nothing failed.
             pass
         finally:
-            self._send_finished(output, completed)
+            self.finish_send(opened.output, completed)
+
+    def start_send(self) -> OpenedOutput[OutputT] | None:
+        """The published output, and the config it was opened for, kept
+        open for one frame that another thread sends later; or None. Each
+        one returned is ended with finish_send, sent or not: until then the
+        output is not closed, also once output is no longer wanted. Safe
+        from any thread."""
+        with self._lock:
+            opened = self._published()
+            if opened is not None:
+                self._sends_in_flight += 1
+        return opened
+
+    def finish_send(self, output: OutputT, completed: bool) -> None:
+        """The frame start_send kept output open for has been sent
+        (completed), or dropped. Safe from any thread."""
+        self._send_finished(output, completed)
 
     def want(self) -> None:
         """Open the output, now or once it can. Does nothing once the
@@ -635,13 +653,19 @@ class OutputSupervisor(Generic[OutputT]):
     def _published_output(self) -> OutputT | None:
         """The output frames go to (see output). The caller holds the
         lock."""
+        opened = self._published()
+        return None if opened is None else opened.output
+
+    def _published(self) -> OpenedOutput[OutputT] | None:
+        """The output frames go to, with the config it was opened for. The
+        caller holds the lock."""
         if not self._wanted or self._shutting_down:
             # The close is queued on the loop: no new send may start.
             return None
         opened = self._opened
         if opened is None or not opened.ticket.is_current():
             return None
-        return opened.output
+        return opened
 
     def _send_finished(self, output: OutputT, completed: bool) -> None:
         """One send through output has finished, completed or not: wake
@@ -838,6 +862,8 @@ class OutputSupervisor(Generic[OutputT]):
             trouble_changed = False
             published_online = False
             after_a_loss = False
+            # Read before the lock: the hook is the device's.
+            probed = self._hooks.probe_period() is not None
             with self._lock:
                 self._opening = None
                 current = attempt.is_current()
@@ -846,8 +872,18 @@ class OutputSupervisor(Generic[OutputT]):
                     # Each check reports afresh about the new output.
                     self._unreachable_by.clear()
                     after_a_loss = self._lost_because is not None
-                    # After a loss, online once a frame goes through.
+                    # After a loss, online once a frame goes through, or
+                    # once the probe answers if the device has one.
                     before = self._trouble
+                    asks_in_the_background = attempt.prepares_after_publishing or (
+                        after_a_loss and probed
+                    )
+                    if before is not None and asks_in_the_background:
+                        # Connected without asking the device, which did not
+                        # answer: a frame can go through to a device that is
+                        # off. Offline until the prepare or the probe at once
+                        # finds that it answers.
+                        self._unreachable_by[PeerCheck.PROBE] = before.reason
                     self._show_published_state()
                     published_online = self._trouble is None
                     trouble_changed = self._trouble != before
@@ -913,9 +949,9 @@ class OutputSupervisor(Generic[OutputT]):
                 what = "preparing it failed"
                 told = self._told(error)
             else:
-                if failures > 0:
-                    # It answers again.
-                    self._set_reachable(PeerCheck.PROBE, unreachable_because=None)
+                # It answers: again, or for the first time since it was
+                # published offline.
+                self._set_reachable(PeerCheck.PROBE, unreachable_because=None)
                 if probe_period is None:
                     return
                 failures = 0

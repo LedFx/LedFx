@@ -27,6 +27,7 @@ from ledfx.fsutil import escape_half_an_emoji
 from ledfx.ids import IdKind, is_id
 
 X_ENUM_SOURCE = "x-ledfx-enum-source"
+X_PICTURE = "x-ledfx-picture"  # the value names a picture
 X_REQUIRED = "x-ledfx-required"  # legacy: key listed as required although defaulted
 X_OMIT_DEFAULT = "x-ledfx-omit-default"  # legacy: optional key without a default
 X_LEGACY = "x-ledfx-legacy"  # legacy: overrides for the legacy property
@@ -331,6 +332,8 @@ Gradient = Annotated[
     JsonExtra({"format": "gradient"}),
 ]
 IPv4 = Annotated[str, AfterValidator(validate_ipv4), JsonExtra({"format": "ipv4"})]
+# As ledfx.images finds it: in the user's assets, "builtin://…" or a URL
+PictureSrc = Annotated[str, Field(json_schema_extra={X_PICTURE: True})]
 # A platform constant, not an instance: any int is accepted and clamped up, so
 # the rates are examples (slider marks), not an enum.
 Fps = Annotated[

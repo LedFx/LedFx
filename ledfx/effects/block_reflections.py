@@ -29,14 +29,12 @@ class BlockReflections(AudioReactiveEffect, HSVEffect):
         self._lows_power = self._lows_filter.update(data.lows_power(filtered=False))
 
     def render_hsv(self):
-        t2 = self.time(1 * self.config.speed) * (np.pi**2) + (
-            0.8 * self.config.reactivity * self._lows_power
-        )
-        t1 = self.time(1 * self.config.speed)
-        t3 = self.time(5 * self.config.speed) + (
+        t1 = self.sawtooth("t1", self.config.speed)
+        t2 = t1 * (np.pi**2) + (0.8 * self.config.reactivity * self._lows_power)
+        t3 = self.sawtooth("t3", 5 * self.config.speed) + (
             self.config.reactivity * self._lows_power
         )
-        t4 = self.time(2 * self.config.speed) * (np.pi**2)
+        t4 = self.sawtooth("t4", 2 * self.config.speed) * (np.pi**2)
 
         m = 0.3 + self.triangle(t1) * 0.2
         c = self.triangle(t3) * 10 + 4 * self.sin(t4)
