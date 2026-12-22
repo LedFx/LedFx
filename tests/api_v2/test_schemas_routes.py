@@ -22,13 +22,14 @@ from ledfx.api.schemas_kind import SchemasKindEndpoint
 from ledfx.api.v2.core.registry import build_standalone_spec, load_plugin_registries
 from ledfx.api.v2.core.router import discover_routers
 from ledfx.api.v2.models.schemas import ConfigSchema, DeviceSchema, SchemaKind
-from ledfx.configuration.fields import X_REQUIRED_WHEN
+from ledfx.configuration.fields import X_LEADS, X_REQUIRED_WHEN, in_forms
 from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.models import RESTART_FIELDS, MelbankConfig
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.configuration.schema import CONFIG_SECTIONS, export_schema, registered
 from ledfx.devices import Device
 from ledfx.effects import Effect
+from ledfx.effects.scan_multi import ScanMultiAudioEffect
 from ledfx.integrations import Integration
 from tests.api_v2.virtuals_client import Client, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -124,6 +125,20 @@ def _sorted_text(schema: object) -> str:
     return json.dumps(schema, sort_keys=True)
 
 
+def _model(kind: str, type_id: str) -> type[BaseModel]:
+    base = {"effect": Effect, "device": Device, "integration": Integration}[kind]
+    return registered(base)[type_id].config_model()
+
+
+def _as_v2_says(v1_schema: object, model: type[BaseModel]) -> dict[str, object]:
+    """v1's schema, with what InForms adds to it for v2."""
+    settings = dict(as_dict(as_dict(v1_schema)["properties"]))
+    for name, shown in in_forms(model).items():
+        if shown.leads:
+            settings[name] = {**as_dict(settings[name]), X_LEADS: True}
+    return {**as_dict(v1_schema), "properties": settings}
+
+
 async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
     """But for MQTT's topic (test_mqtt_needs_a_topic), and the audio servers, which
     v1 has no schemas for. A keyword that SchemaNode doesn't have is a 500 here: add
@@ -135,7 +150,7 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
         if item["kind"] != "audio_server"
     ]
     expected = {
-        (kind, type_id): as_dict(entry)["schema"]
+        (kind, type_id): _as_v2_says(as_dict(entry)["schema"], _model(kind, type_id))
         for kind, v1_kind in V1_KIND.items()
         for type_id, entry in v1[v1_kind].items()
     } | {
@@ -278,6 +293,60 @@ async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
     }
     assert effects["rainbow"]["hidden"] == ["advanced"]
     assert effects["rainbow"]["uses_rows"] is False
+    # Those of the class, then those that a setting itself says are.
+    assert effects["scan_multi"]["advanced"] == [
+        *ScanMultiAudioEffect.ADVANCED_KEYS,
+        "gradient_source",
+        "gradient_roll_bass",
+    ]
+
+
+async def test_every_kind_names_what_to_show_on_request_and_what_to_hide(
+    v2_client: Client,
+) -> None:
+    for item in await _get(v2_client, SCHEMAS):
+        told = [*as_list(item["advanced"]), *as_list(item.get("hidden"))]
+        if item["kind"] == "effect":
+            assert "diag" in told
+            continue  # its lists may name settings it doesn't have
+        settings = as_dict(as_dict(item["schema"])["properties"])
+        assert set(told) <= set(settings), item["type"]
+        assert len(set(told)) == len(told), item["type"]
+        if item["kind"] == "device":  # also one with a refresh_rate of its own
+            assert as_list(item["advanced"]) == ["center_offset", "refresh_rate"]
+        if item["kind"] == "integration" and "description" in settings:
+            assert item["hidden"] == ["description"]
+
+
+async def test_the_config_shows_the_everyday_settings_first(v2_client: Client) -> None:
+    listed = await _get(v2_client, f"{SCHEMAS}/config")
+    everyday = {
+        item["type"]: set(as_list(item["changeable"])) - set(as_list(item["advanced"]))
+        for item in listed
+    }
+    assert everyday["audio"] == {"audio_device_id", "delay_ms", "min_volume"}
+    assert everyday["melbanks"] == {"samples", "min_frequency", "max_frequencies"}
+    assert {"scan_on_startup", "startup_scene_id", "global_brightness"} <= everyday[
+        "core"
+    ]
+    assert everyday["core"].isdisjoint({"host", "port", "allowed_origins"})
+
+
+async def test_the_switch_of_the_silence_scene_leads_its_settings(
+    v2_client: Client,
+) -> None:
+    [core] = [
+        item
+        for item in await _get(v2_client, f"{SCHEMAS}/config")
+        if item["type"] == "core"
+    ]
+    silence = as_dict(as_dict(as_dict(core["schema"])["$defs"])["SilenceSceneConfig"])
+    leading = [
+        name
+        for name, setting in as_dict(silence["properties"]).items()
+        if as_dict(setting).get(X_LEADS)
+    ]
+    assert leading == ["enabled"]
 
 
 async def test_a_setting_says_when_it_is_required(v2_client: Client) -> None:
@@ -407,6 +476,8 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "kind": "device",
         "type": "e131",
         "name": "E1.31 (sACN)",
+        "advanced": ["center_offset", "refresh_rate"],
+        "hidden": [],
         "secret": [],
         "discoverable": False,
     }
@@ -420,6 +491,8 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "message.",
         "can_add": True,
         "beta": True,
+        "advanced": ["name", "port"],
+        "hidden": [],
         "secret": ["password"],
     }
     others = {item["type"]: (item["name"], item["can_add"]) for item in integrations}

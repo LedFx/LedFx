@@ -7,13 +7,13 @@ import hashlib
 import json
 import logging
 from collections.abc import Awaitable, Callable
-from typing import TYPE_CHECKING, ClassVar, Literal, NamedTuple
+from typing import TYPE_CHECKING, Annotated, ClassVar, Literal, NamedTuple
 
 import aiohttp
 from pydantic import Field, JsonValue
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, CoercedInt
+from ledfx.configuration.fields import ADVANCED, HIDDEN, X_REQUIRED, CoercedInt
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.devices.addresses import address_text, look_up
 from ledfx.devices.output_supervisor import OutputNotReady
@@ -186,12 +186,12 @@ class QLC(Integration):
     SUMMARY = "Scenes and effects of LedFx press buttons and move sliders in QLC+."
 
     class Config(PluginConfig):
-        name: str = Field(
+        name: Annotated[str, ADVANCED] = Field(
             "QLC+",
             description="Name of this integration instance and associated settings",
             json_schema_extra={X_REQUIRED: True},
         )
-        description: str = Field(
+        description: Annotated[str, HIDDEN] = Field(
             "Web Api Integration for Q Light Controller Plus",
             description="Description of this integration",
             json_schema_extra={X_REQUIRED: True},
@@ -201,7 +201,7 @@ class QLC(Integration):
             description="QLC+ ip address",
             json_schema_extra={X_REQUIRED: True},
         )
-        port: CoercedInt = Field(
+        port: Annotated[CoercedInt, ADVANCED] = Field(
             9999,
             description="QLC+ port",
             ge=1,

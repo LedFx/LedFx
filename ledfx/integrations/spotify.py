@@ -2,14 +2,14 @@
 # import importlib
 # import pkgutil
 import logging
-from typing import NamedTuple
+from typing import Annotated, NamedTuple
 
 # import aiohttp
 # import asyncio
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED
+from ledfx.configuration.fields import ADVANCED, HIDDEN, X_REQUIRED
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.integrations import Integration
@@ -63,12 +63,12 @@ class Spotify(Integration):
     WORKS_BY_ITSELF = False
 
     class Config(PluginConfig):
-        name: str = Field(
+        name: Annotated[str, ADVANCED] = Field(
             "Spotify",
             description="Name of this integration instance and associated settings",
             json_schema_extra={X_REQUIRED: True},
         )
-        description: str = Field(
+        description: Annotated[str, HIDDEN] = Field(
             "Activate scenes with Spotify",
             description="Description of this integration",
             json_schema_extra={X_REQUIRED: True},

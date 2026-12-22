@@ -29,6 +29,7 @@ from pydantic import Field, TypeAdapter, ValidationError
 from typing_extensions import override
 
 from ledfx.configuration.fields import (
+    ADVANCED,
     RUNTIME_CONTEXT,
     X_REQUIRED,
     DeviceIdStr,
@@ -240,10 +241,10 @@ class Device(BaseRegistry, Generic[OutputT]):
             "mdi:led-strip",
             description="https://material-ui.com/components/material-icons/",
         )
-        center_offset: int = Field(
+        center_offset: Annotated[int, ADVANCED] = Field(
             0, description="Number of pixels from the perceived center of the device"
         )
-        refresh_rate: Fps = Field(
+        refresh_rate: Annotated[Fps, ADVANCED] = Field(
             next(
                 (f for f in AVAILABLE_FPS if f >= 60),
                 list(AVAILABLE_FPS)[-1],

@@ -39,6 +39,7 @@ X_WRITEONLY = "writeOnly"  # JSON Schema 2020-12: a secret; v2 takes it, never s
 X_RESTART = "x-ledfx-restart"  # changing this core field requires a restart
 X_LEGACY_SOURCE = "x-ledfx-legacy-source"  # legacy: list this EnumSource's options
 X_REQUIRED_WHEN = "x-ledfx-required-when"  # the settings that make this one required
+X_LEADS = "x-ledfx-leads"  # a switch: the others only matter while it is on
 X_V2 = "x-ledfx-v2"  # keywords that v2's schemas have beside or in place of v1's
 BACKEND_ONLY_KEYS = (
     X_REQUIRED,
@@ -101,6 +102,40 @@ class RequiredWhen:
         self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
     ) -> JsonSchemaValue:
         return {**handler(schema), X_REQUIRED_WHEN: {self.setting: self.value}}
+
+
+@dataclass(frozen=True, kw_only=True)
+class InForms:
+    """Annotated metadata: how a client that makes a form shows the setting, as in
+    ``diag: Annotated[bool, InForms(advanced=True)]``. Only v2's schemas say it;
+    v1's stay as they are.
+
+    advanced: show it on request only. hidden: don't show it.
+    leads: the other settings only matter while this one is on."""
+
+    advanced: bool = False
+    hidden: bool = False
+    leads: bool = False
+
+    def __get_pydantic_json_schema__(
+        self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        json_schema = handler(schema)
+        return {**json_schema, X_V2: {X_LEADS: True}} if self.leads else json_schema
+
+
+ADVANCED = InForms(advanced=True)
+HIDDEN = InForms(hidden=True)
+
+
+def in_forms(model: type[BaseModel]) -> dict[str, InForms]:
+    """The fields of model that say how forms show them, by name."""
+    return {
+        name: item
+        for name, field in model.model_fields.items()
+        for item in field.metadata
+        if isinstance(item, InForms)
+    }
 
 
 @dataclass(frozen=True)

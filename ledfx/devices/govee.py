@@ -12,7 +12,7 @@ from numpy.typing import NDArray
 from pydantic import Field, TypeAdapter
 from typing_extensions import TypedDict, override
 
-from ledfx.configuration.fields import X_REQUIRED, Fps, OutputSetting
+from ledfx.configuration.fields import ADVANCED, X_REQUIRED, Fps, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
 from ledfx.devices.addresses import Host
@@ -264,7 +264,7 @@ class Govee(NetworkedDevice[GoveeOutput]):
             le=MAX_SEGMENTS,
             json_schema_extra={X_REQUIRED: True},
         )
-        refresh_rate: Fps = Field(
+        refresh_rate: Annotated[Fps, ADVANCED] = Field(
             next(
                 (f for f in AVAILABLE_FPS if f >= 30),
                 list(AVAILABLE_FPS)[-1],

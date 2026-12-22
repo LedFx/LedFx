@@ -3,7 +3,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from ipaddress import IPv4Address
-from typing import Protocol
+from typing import Annotated, Protocol
 
 import numpy as np
 from lifx import (
@@ -31,7 +31,13 @@ from pydantic import Field
 from pydantic.json_schema import JsonDict
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_LEGACY, X_OMIT_DEFAULT, X_READONLY, Fps
+from ledfx.configuration.fields import (
+    ADVANCED,
+    X_LEGACY,
+    X_OMIT_DEFAULT,
+    X_READONLY,
+    Fps,
+)
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import MatrixShape, NetworkedDevice, Preparation, SubVirtual
 from ledfx.devices.context import DeviceContext
@@ -461,7 +467,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         pixel_count: int = Field(
             1, description="Number of pixels (auto-detected on connect)", ge=1
         )
-        refresh_rate: Fps = Field(
+        refresh_rate: Annotated[Fps, ADVANCED] = Field(
             next(
                 (f for f in AVAILABLE_FPS if f >= 30),
                 list(AVAILABLE_FPS)[-1],
