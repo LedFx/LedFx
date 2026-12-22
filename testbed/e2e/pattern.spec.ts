@@ -7,7 +7,7 @@ const show = (ledfx: LedFx, device: string, parts: object[], duration_s = 60) =>
 	ledfx.call('PUT', `/api/v2/devices/${device}/test-pattern`, { parts, duration_s });
 const end = (ledfx: LedFx, device: string) =>
 	ledfx.call('DELETE', `/api/v2/devices/${device}/test-pattern`);
-const deviceOf = async (ledfx: LedFx, light: string) => (await ledfx.light(light)).is_device;
+const deviceOf = async (ledfx: LedFx, light: string) => (await ledfx.light(light)).device_id;
 
 for (const { light, type, config, how, count = COUNT, saysCount } of DEVICES) {
 	test(`${type}${how ? `, ${how}` : ''}: shines without a light that is on`, async ({

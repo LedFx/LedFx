@@ -39,6 +39,16 @@ test('a Hue bridge is found, paired by its button, and shows colours; it is pair
 		await expect(page.getByRole('list', { name: 'Found' })).toContainText('Testbed');
 		await ledfx.setEffect(light, 'single_color', { ...COLOUR, color: '#0000ff' });
 		await wall.becomes('hue', 3, '#0000ff');
+
+		await ledfx.addScene('Evening', light, '#0000ff');
+		await page.getByRole('button', { name: 'Remove', exact: true }).click();
+		await expect(dialog(page)).toContainText('Testbed');
+		await expect(dialog(page)).toContainText('Evening');
+		await dialog(page).getByRole('button', { name: 'Remove' }).click();
+		await expect(dialog(page)).toBeHidden();
+		await expect.poll(() => ledfx.call('GET', '/api/v2/hubs')).toEqual([]);
+		expect(await ledfx.call('GET', '/api/v2/devices')).toEqual([]);
+		await wall.goesSilent('hue');
 	} finally {
 		await wall.bridge('open');
 	}

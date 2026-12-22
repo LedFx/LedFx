@@ -127,8 +127,8 @@ test('a device says why it is offline, and no more once it is back', async ({
 	});
 	await ledfx.setEffect(id, 'rainbow', {});
 	await expect.poll(async () => (await wall.pixels('nanoleaf')).length).toBe(9);
-	const { is_device } = await ledfx.light(id);
-	await page.goto(`/#/devices/${is_device}`);
+	const { device_id } = await ledfx.light(id);
+	await page.goto(`/#/devices/${device_id}`);
 	const why = page.getByText('LedFx tries again while one of its lights is on.');
 	await expect(why).toBeHidden();
 	const plugIn = unplug('wall');

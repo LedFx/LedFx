@@ -120,7 +120,7 @@ export class LedFx {
 
 	/** Covers a device with two lights: red from its first pixel on, and blue from the one at "at" on. */
 	async addHalves(ownLight: string, at: number, count: number) {
-		const { is_device: device_id } = await this.light(ownLight);
+		const { device_id } = await this.light(ownLight);
 		for (const [name, start, end, color] of [
 			['First', 0, at - 1, '#ff0000'],
 			['Rest', at, count - 1, '#0000ff']
@@ -142,7 +142,7 @@ export class LedFx {
 		return this.call('POST', `/api/v2/scenes/${id}/activate`);
 	}
 
-	async light(id: string): Promise<{ active: boolean; pixel_count: number; is_device: string }> {
+	async light(id: string): Promise<{ active: boolean; pixel_count: number; device_id: string }> {
 		return this.call('GET', `/api/v2/virtuals/${id}`);
 	}
 
