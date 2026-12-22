@@ -60,12 +60,6 @@ def test_repaired_config_zeroes_rotate_on_one_row_only() -> None:
     assert repaired_config(five_rows).rotate == 2
 
 
-def test_rows_setter_keeps_at_least_one_row(ledfx: MagicMock) -> None:
-    virtual = _bird(ledfx)
-    virtual.rows = 0
-    assert virtual.config.rows == 1
-
-
 def test_global_transitions_are_shared_and_stored(ledfx: MagicMock) -> None:
     ledfx.config.global_transitions = True
     bird = _bird(ledfx)
@@ -95,14 +89,6 @@ def test_set_config_keeps_the_entry_in_sync(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_config(BIRD, replace_model(virtual.config, max_brightness=0.5))
     entry = virtual.entry
     assert entry is not None and entry.config is virtual.config
-
-
-def test_rows_setter_keeps_the_entry_in_sync(ledfx: MagicMock) -> None:
-    virtual = _bird(ledfx)
-    virtual.rows = 4
-    entry = virtual.entry
-    assert entry is not None and entry.config is virtual.config
-    assert entry.config.rows == 4
 
 
 @pytest.mark.parametrize(

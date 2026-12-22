@@ -31,8 +31,6 @@ An AST walk over ledfx/** counts, per file:
   as ``_segments``, ``_active_effect`` or ``_config``) for a virtual receiver;
 - effect-config: ``.update_config(`` on a receiver whose last name is
   ``active_effect``: it changes the running effect with no history and no save;
-- virtual-rows: ``<virtual>.rows = ...``: the setter rewrites the virtual's
-  config and its entry;
 - virtual-setattr: ``setattr(<virtual>, ...)`` or
   ``object.__setattr__(<virtual>, ...)``: any of the writes above, by name.
 
@@ -211,8 +209,6 @@ def _rule(node: ast.AST, aliases: frozenset[str]) -> str | None:
             return "active-write"
         if _through_active_effect(node.value):
             return "effect-config"
-        if node.attr == "rows" and _is_virtual_or_alias(node.value, aliases):
-            return "virtual-rows"
         if is_private(node.attr) and _is_virtual_or_alias(node.value, aliases):
             return "private-write"
     return None
@@ -375,11 +371,6 @@ def scan() -> dict[str, int]:
         ),
         ("effect.update_config(c)\nself.update_config(c)", {}),
         ("virtual.active_effect.config.speed", {}),
-        # virtual-rows: the setter rewrites the config and the entry
-        ("virtual.rows = 3", {"virtual-rows": 1}),
-        ("self._virtual.rows += 1", {"virtual-rows": 1}),
-        ("self.rows = 3\nself.rows = virtual.config.rows", {}),
-        ("x = virtual.rows\nmatrix.rows = 2", {}),
         # a name bound in the same function to a virtual the manager handed out
         ("def f():\n v = virtuals.get(i)\n v.deactivate()", {"virtual-call": 1}),
         (
@@ -394,7 +385,10 @@ def scan() -> dict[str, int]:
             "def f():\n for v in self._ledfx.virtuals.values():\n  v._segments = s",
             {"private-write": 1},
         ),
-        ("def f():\n v = virtuals.get(i)\n w = v\n w.rows = 2", {"virtual-rows": 1}),
+        (
+            "def f():\n v = virtuals.get(i)\n w = v\n w._segments = s",
+            {"private-write": 1},
+        ),
         # ... but not in another function, or from another manager
         ("def f():\n v = virtuals.get(i)\ndef g():\n v.deactivate()", {}),
         # a nested function reads its outer function's alias, unless it rebinds it
@@ -450,7 +444,7 @@ def scan() -> dict[str, int]:
         (
             (
                 "def f():\n v = virtuals.get(i)\n def g():\n  class v:\n   pass\n"
-                "  v.rows = 2"
+                "  v._segments = 2"
             ),
             {},
         ),

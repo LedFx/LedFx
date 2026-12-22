@@ -104,6 +104,7 @@ from ledfx.utils import (
 )
 
 if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
     from ledfx.effect_builder.saved_type import EffectChange
 
 _LOGGER = logging.getLogger(__name__)
@@ -1694,10 +1695,6 @@ class Virtual:
         return name_and_id(self.name, self.id)
 
     @property
-    def max_brightness(self):
-        return self._config.max_brightness * 256
-
-    @property
     def active(self):
         return self._active
 
@@ -2013,20 +2010,6 @@ class Virtual:
         """
         return self._config.rows
 
-    @rows.setter
-    def rows(self, rows: int) -> None:
-        """
-        Sets the number of rows in the configuration.
-
-        If the number of rows passed is less than 1, it will be set to 1.
-
-        Args:
-            rows (int): The number of rows to set in the configuration.
-        """
-        assert_loop_thread(self._ledfx.loop)
-        self._config = replace_model(self._config, rows=max(1, rows))
-        self._sync_entry()
-
 
 class _ShrinkingVirtual:
     """A virtual that keeps its segments on the devices that stay, when a
@@ -2337,32 +2320,31 @@ class VirtualManager:
                 slot,
             )
 
-    def create(self, id: str, *args, **kwargs):
+    def create(
+        self,
+        id: str,
+        *,
+        ledfx: "LedFxCore",
+        config: VirtualConfig | Mapping[str, object],
+        is_device: str | Literal[False] = False,
+        auto_generated: bool = False,
+        part_of: DevicePart | None = None,
+    ) -> Virtual:
         """Creates a virtual. Raises ValueError when there is one with this
         id."""
         assert_loop_thread(self._ledfx.loop)
         if id in self._virtuals:
             raise ValueError(f"There is a virtual {id} already")
 
-        # Create the new virtual and validate the schema.
-        _config = kwargs.pop("config", None)
-        _is_device = kwargs.pop("is_device", False)
-        _auto_generated = kwargs.pop("auto_generated", False)
-        _part_of = kwargs.pop("part_of", None)
-
-        if _config is not None:
-            _config = VirtualConfig.model_validate(_config)
-            obj = Virtual(
-                *args, config=_config, device_frames=self._device_frames, **kwargs
-            )
-        else:
-            obj = Virtual(*args, device_frames=self._device_frames, **kwargs)
-
-        # Attach some common properties
+        obj = Virtual(
+            ledfx=ledfx,
+            config=VirtualConfig.model_validate(config),
+            device_frames=self._device_frames,
+        )
         obj._id = id
-        obj.is_device = _is_device
-        obj.auto_generated = _auto_generated
-        obj.part_of = _part_of
+        obj.is_device = is_device
+        obj.auto_generated = auto_generated
+        obj.part_of = part_of
         obj._paused = self._paused
         if self._retired:
             obj.retire()
