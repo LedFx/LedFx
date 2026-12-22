@@ -385,8 +385,9 @@ Settings schemas, for making forms:
   get from it. `can_add` is false for a type that does nothing until a client does
   its part, so a client that doesn't should not offer it. The `summary` gives the
   reason.
-- A device type's `discoverable` is true when LedFx can search for such devices,
-  with `POST /discovery/{type}`.
+- A device type's `discoverable` is true when a search built into LedFx finds such
+  devices, with `POST /discovery/{type}`. An extension can bring a search of its
+  own, which doesn't count here.
 - An `audio_server` is a type of server that LedFx can take its audio from:
   `sendspin` or `snapcast`. Its `schema` is what `POST /sendspin-servers` or
   `POST /snapcast-servers` takes, and `changeable` names what `PATCH` takes.

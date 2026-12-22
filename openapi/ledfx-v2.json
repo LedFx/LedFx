@@ -7433,7 +7433,7 @@
             "type": "array"
           },
           "discoverable": {
-            "description": "Whether LedFx can search for these devices, with POST /discovery/{type}.",
+            "description": "Whether a search built into LedFx finds these devices, with POST /discovery/{type}. The search of an extension doesn't count.",
             "title": "Discoverable",
             "type": "boolean"
           },
