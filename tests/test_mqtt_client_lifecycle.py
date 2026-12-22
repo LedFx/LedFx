@@ -882,6 +882,20 @@ async def test_deleting_does_not_wait_for_a_stuck_client_to_stop(
     await _wait_until_stopped(cleanup_client)
 
 
+def test_a_stop_in_the_background_outlives_the_loop() -> None:
+    """Else the client goes on for ever, and looks up its broker again and
+    again."""
+
+    async def connect_and_stop() -> None:
+        owner, _ = _owner()
+        await owner.connect("192.0.2.1", 1883, "", "")
+        owner.stop_in_background()
+
+    asyncio.run(connect_and_stop())
+
+    assert _the_only_client().stopped.wait(5)
+
+
 async def test_a_stop_that_fails_counts_as_stopped(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:

@@ -30,8 +30,7 @@ from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
     call_on_loop,
-    on_a_daemon_thread,
-    start_on_loop,
+    start_on_a_daemon_thread,
 )
 from ledfx.trouble import TroubleCode
 from ledfx.utilities.security_utils import host_for_people
@@ -388,15 +387,15 @@ class MqttClient:
         stopping = self._let_go_of_the_client()
         this_stop = self._clients.current()
         if stopping is not None:
-            await _stop_on_a_thread_of_its_own(stopping)
+            await _start_stopping(self._loop, stopping)
         return this_stop.is_current()
 
     def stop_in_background(self) -> None:
-        """Loop only: stop as stop() does, without waiting; a task keeps
-        the stop until it ends."""
+        """Loop only: stop as stop() does, without waiting. It goes on also when
+        the loop ends right after this."""
         stopping = self._let_go_of_the_client()
         if stopping is not None:
-            start_on_loop(self._loop, _stop_on_a_thread_of_its_own(stopping))
+            _start_stopping(self._loop, stopping)
 
     def _let_go_of_the_client(self) -> mqtt.Client | None:
         """Loop only: start a new generation with no client, and return the
@@ -542,16 +541,23 @@ def _keep_tls_failure(client: mqtt.Client, started: StartedClient) -> None:
     client.reconnect = reconnect_keeping_tls_failure  # type: ignore[method-assign]
 
 
-async def _stop_on_a_thread_of_its_own(client: mqtt.Client) -> None:
-    """Loop only: run _disconnect_and_stop, and wait for it to finish.
+def _start_stopping(
+    loop: asyncio.AbstractEventLoop, client: mqtt.Client
+) -> asyncio.Future[None]:
+    """Loop only: start _disconnect_and_stop on a thread of its own. What it
+    returns is done when that has ended.
 
     Not in the executor: LedFx's exit waits for the executor's work, and a
     client still inside a connection attempt (a DNS lookup, an unreachable
     broker) would hold the exit up for as long as that attempt takes."""
-    try:
-        await on_a_daemon_thread(lambda: _disconnect_and_stop(client), "mqtt-stop")
-    except Exception:  # it counts as stopped all the same
-        _LOGGER.exception("The MQTT client did not stop cleanly")
+
+    def stop() -> None:
+        try:
+            _disconnect_and_stop(client)
+        except Exception:  # it counts as stopped all the same
+            _LOGGER.exception("The MQTT client did not stop cleanly")
+
+    return start_on_a_daemon_thread(loop, stop, "mqtt-stop")
 
 
 def _disconnect_and_stop(client: mqtt.Client) -> None:
