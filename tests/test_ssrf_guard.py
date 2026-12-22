@@ -9,6 +9,7 @@ import urllib.error
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from functools import partial
+from http.client import IncompleteRead
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -19,9 +20,10 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
-from ledfx.errors import NotReady
+from ledfx.errors import Invalid, NotReady
 from ledfx.utilities import security_utils
 from ledfx.utilities.security_utils import (
+    DownloadTooLarge,
     is_blocked_ip,
     safe_urlopen,
     safe_urlopen_within,
@@ -195,13 +197,65 @@ def test_safe_urlopen_within_says_the_limit_when_the_socket_notices_first(
     first: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The clock is coarse on Windows: it can show a moment left."""
-    monkeypatch.setattr(security_utils._Deadline, "passed", False)
+    monkeypatch.setattr(security_utils._DownloadLimits, "time_is_up", False)
     with (
         slow_server(first, b"") as port,
         pytest.raises(TimeoutError, match=r"0\.3 s"),
         safe_urlopen_within(0.3, f"http://127.0.0.1:{port}/a.png") as resp,
     ):
         resp.read()
+
+
+# Newer versions of Python refuse this answer themselves.
+NEGATIVE_CHUNK = (
+    b"HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n"
+    b"Transfer-Encoding: chunked\r\n\r\n-1\r\n"
+)
+ENDLESS_REDIRECT = b"HTTP/1.1 302 Found\r\nLocation: /b.png\r\n\r\n"
+FLOOD = bytes(4 * 1024 * 1024)  # every 50 ms
+
+
+@pytest.mark.parametrize("over_tls", [False, True], ids=["http", "https"])
+@pytest.mark.parametrize(
+    "first",
+    [
+        pytest.param(HEADERS, id="endless body"),
+        pytest.param(NEGATIVE_CHUNK, id="negative chunk"),
+        pytest.param(ENDLESS_REDIRECT, id="endless redirect"),
+    ],
+)
+@pytest.mark.usefixtures("public_port")
+def test_safe_urlopen_within_limits_what_is_read(
+    server_tls: ssl.SSLContext, first: bytes, over_tls: bool
+) -> None:
+    scheme = "https" if over_tls else "http"
+    with (
+        slow_server(first, FLOOD, server_tls if over_tls else None) as port,
+        pytest.raises((DownloadTooLarge, IncompleteRead)) as raised,
+        safe_urlopen_within(
+            5, f"{scheme}://127.0.0.1:{port}/a.png", max_bytes=1000
+        ) as resp,
+    ):
+        resp.read()
+    if isinstance(raised.value, IncompleteRead):
+        assert first is NEGATIVE_CHUNK
+        assert raised.value.partial == b""
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        pytest.param(HEADERS, id="endless body"),
+        pytest.param(ENDLESS_REDIRECT, id="endless redirect"),
+    ],
+)
+@pytest.mark.usefixtures("public_port")
+def test_a_picture_without_end_is_too_large(first: bytes) -> None:
+    with (
+        slow_server(first, FLOOD) as port,
+        pytest.raises(Invalid, match="larger than 10 MB"),
+    ):
+        image_from_url(f"http://127.0.0.1:{port}/a.png", timeout=5)
 
 
 @pytest.mark.usefixtures("public_port")

@@ -289,6 +289,9 @@ MAX_IMAGE_PIXELS = 4096 * 4096  # Prevent decompression bombs
 MAX_IMAGE_FRAMES = 1000
 MAX_ANIMATION_PIXELS = 16 * MAX_IMAGE_PIXELS  # ~268M: 1000 x 512x512, 128 x 1080p
 DOWNLOAD_TIMEOUT = 30  # seconds
+# What a download may read besides the file: headers, the framing of its chunks
+# and the bodies of redirects.
+DOWNLOAD_OVERHEAD_BYTES = 1024 * 1024
 
 # =============================================================================
 # SSRF Protection
@@ -609,16 +612,29 @@ def validate_url_safety(url: str, allow_private: bool = False) -> tuple[bool, st
         return False, f"URL validation error: {type(e).__name__}"
 
 
-class _Deadline:
-    """When a whole download must be done. A socket's own timeout does not
-    limit the whole: it starts again with every byte."""
+class DownloadTooLarge(OSError):
+    """A server sent more than the download may be."""
 
-    def __init__(self, seconds: float) -> None:
+
+class _DownloadLimits:
+    """When a whole download must be done, and how much it may read. The socket
+    keeps both, so they hold for headers and redirects as well. Its own timeout
+    does not limit the whole: it starts again with every byte."""
+
+    def __init__(self, seconds: float, max_bytes: int) -> None:
         self._end = monotonic() + seconds
+        self._max_bytes = max_bytes
+        self._bytes_left = max_bytes + DOWNLOAD_OVERHEAD_BYTES
 
     @property
-    def passed(self) -> bool:
+    def time_is_up(self) -> bool:
         return monotonic() >= self._end
+
+    def count(self, received: int) -> None:
+        """Take off what a read got. DownloadTooLarge if it was too much."""
+        self._bytes_left -= received
+        if self._bytes_left < 0:
+            raise DownloadTooLarge(f"The answer is larger than {self._max_bytes} bytes")
 
     def time_left(self) -> float:
         """Seconds left, for a socket's timeout. TimeoutError if there are none."""
@@ -633,25 +649,31 @@ class _Deadline:
 
 
 class _DeadlineSocket(socket.socket):
-    deadline: _Deadline | None = None
+    limits: _DownloadLimits | None = None
 
     @override
     def recv_into(self, buffer: Buffer, nbytes: int = 0, flags: int = 0) -> int:
-        if self.deadline is not None:
-            self.settimeout(self.deadline.time_left())
-        return super().recv_into(buffer, nbytes, flags)
+        if self.limits is None:
+            return super().recv_into(buffer, nbytes, flags)
+        self.settimeout(self.limits.time_left())
+        received = super().recv_into(buffer, nbytes, flags)
+        self.limits.count(received)
+        return received
 
 
 class _DeadlineTLSSocket(ssl.SSLSocket):
-    deadline: _Deadline | None = None
+    limits: _DownloadLimits | None = None
 
     @override
     def recv_into(
         self, buffer: Buffer, nbytes: int | None = None, flags: int = 0
     ) -> int:
-        if self.deadline is not None:
-            self.settimeout(self.deadline.time_left())
-        return super().recv_into(buffer, nbytes, flags)
+        if self.limits is None:
+            return super().recv_into(buffer, nbytes, flags)
+        self.settimeout(self.limits.time_left())
+        received = super().recv_into(buffer, nbytes, flags)
+        self.limits.count(received)
+        return received
 
 
 def _create_validated_connection(
@@ -660,7 +682,7 @@ def _create_validated_connection(
     source_address: tuple[str, int] | None = None,
     *,
     allow_private: bool = False,
-    deadline: _Deadline | None = None,
+    limits: _DownloadLimits | None = None,
 ) -> socket.socket:
     """socket.create_connection that connects only to addresses it validated.
 
@@ -682,17 +704,17 @@ def _create_validated_connection(
     error: OSError | None = None
     for family, socktype, proto, _, sockaddr in addr_info:
         sock = _DeadlineSocket(family, socktype, proto)
-        sock.deadline = deadline
+        sock.limits = limits
         try:
-            if deadline is not None:
-                timeout = deadline.time_left()
+            if limits is not None:
+                timeout = limits.time_left()
             if timeout is not None:
                 sock.settimeout(timeout)
             if source_address:
                 sock.bind(source_address)
             sock.connect(sockaddr)
-            if deadline is not None:  # for a TLS handshake
-                sock.settimeout(deadline.time_left())
+            if limits is not None:  # for a TLS handshake
+                sock.settimeout(limits.time_left())
             return sock
         except OSError as exc:
             error = exc
@@ -710,11 +732,11 @@ class _ValidatedHTTPConnection(http.client.HTTPConnection):
         blocksize: int = 8192,
         *,
         allow_private: bool = False,
-        deadline: _Deadline | None = None,
+        limits: _DownloadLimits | None = None,
     ) -> None:
         super().__init__(host, port, timeout, source_address, blocksize)
         self._create_connection = partial(
-            _create_validated_connection, allow_private=allow_private, deadline=deadline
+            _create_validated_connection, allow_private=allow_private, limits=limits
         )
 
 
@@ -740,7 +762,7 @@ class _ValidatedHTTPSConnection(http.client.HTTPSConnection):
         blocksize: int = 8192,
         *,
         allow_private: bool = False,
-        deadline: _Deadline | None = None,
+        limits: _DownloadLimits | None = None,
     ) -> None:
         super().__init__(
             host,
@@ -751,29 +773,29 @@ class _ValidatedHTTPSConnection(http.client.HTTPSConnection):
             blocksize=blocksize,
         )
         self._create_connection = partial(
-            _create_validated_connection, allow_private=allow_private, deadline=deadline
+            _create_validated_connection, allow_private=allow_private, limits=limits
         )
-        self._deadline = deadline
+        self._limits = limits
 
     @override
     def connect(self) -> None:
         super().connect()
         if isinstance(self.sock, _DeadlineTLSSocket):
-            self.sock.deadline = self._deadline
+            self.sock.limits = self._limits
 
 
 class _ValidatedHTTPHandler(urllib.request.HTTPHandler):
-    def __init__(self, allow_private: bool, deadline: _Deadline | None) -> None:
+    def __init__(self, allow_private: bool, limits: _DownloadLimits | None) -> None:
         super().__init__()
         self._allow_private = allow_private
-        self._deadline = deadline
+        self._limits = limits
 
     def http_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
         return self.do_open(
             partial(
                 _ValidatedHTTPConnection,
                 allow_private=self._allow_private,
-                deadline=self._deadline,
+                limits=self._limits,
             ),
             req,
         )
@@ -784,17 +806,17 @@ class _ValidatedHTTPHandler(urllib.request.HTTPHandler):
 class _ValidatedHTTPSHandler(urllib.request.AbstractHTTPHandler):
     https_request = urllib.request.AbstractHTTPHandler.do_request_
 
-    def __init__(self, allow_private: bool, deadline: _Deadline | None) -> None:
+    def __init__(self, allow_private: bool, limits: _DownloadLimits | None) -> None:
         super().__init__()
         self._allow_private = allow_private
-        self._deadline = deadline
+        self._limits = limits
 
     def https_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
         return self.do_open(
             partial(
                 _ValidatedHTTPSConnection,
                 allow_private=self._allow_private,
-                deadline=self._deadline,
+                limits=self._limits,
             ),
             req,
         )
@@ -804,7 +826,7 @@ def safe_urlopen(
     request: urllib.request.Request | str,
     timeout: float,
     allow_private: bool = False,
-    deadline: _Deadline | None = None,
+    limits: _DownloadLimits | None = None,
 ) -> http.client.HTTPResponse:
     """urlopen that re-validates every connection, including redirects.
 
@@ -817,8 +839,8 @@ def safe_urlopen(
     for handler in (
         urllib.request.ProxyHandler({}),
         urllib.request.UnknownHandler(),
-        _ValidatedHTTPHandler(allow_private, deadline),
-        _ValidatedHTTPSHandler(allow_private, deadline),
+        _ValidatedHTTPHandler(allow_private, limits),
+        _ValidatedHTTPSHandler(allow_private, limits),
         urllib.request.HTTPDefaultErrorHandler(),
         urllib.request.HTTPRedirectHandler(),
         urllib.request.HTTPErrorProcessor(),
@@ -832,9 +854,12 @@ def safe_urlopen_within(
     seconds: float,
     request: urllib.request.Request | str,
     allow_private: bool = False,
+    max_bytes: int = MAX_IMAGE_SIZE_BYTES,
 ) -> Iterator[http.client.HTTPResponse]:
     """safe_urlopen for a response that must be read within seconds in all,
     however slowly the server sends. TimeoutError when it is not.
+    DownloadTooLarge when the server sends more than max_bytes and
+    DOWNLOAD_OVERHEAD_BYTES, redirects included.
 
     Two steps are not under the limit, for nothing can interrupt them: the look-up
     of the address, for which the system can wait for a DNS server for ten seconds
@@ -842,13 +867,13 @@ def safe_urlopen_within(
     The time they take counts, so the download ends after them when none is left."""
     # Each read waits for the time that is left, so the socket's own timeout means
     # the same, even if the clock, which is coarse on Windows, shows time left.
-    deadline = _Deadline(seconds)
+    limits = _DownloadLimits(seconds, max_bytes)
     try:
-        with safe_urlopen(request, seconds, allow_private, deadline) as response:
+        with safe_urlopen(request, seconds, allow_private, limits) as response:
             yield response
     except Exception as exc:
         cause = exc.reason if isinstance(exc, urllib.error.URLError) else exc
-        if deadline.passed or isinstance(cause, TimeoutError):
+        if limits.time_is_up or isinstance(cause, TimeoutError):
             raise TimeoutError(f"Not done within {seconds} s") from exc
         raise
 

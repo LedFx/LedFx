@@ -10,6 +10,8 @@ import pytest
 
 from ledfx.api import get_nanoleaf_token
 from ledfx.api.get_nanoleaf_token import GetNanoleadTokenEndpoint
+from ledfx.utilities import security_utils
+from tests.test_utilities.slow_server import HEADERS, slow_server
 
 
 class _Request:
@@ -22,7 +24,7 @@ class _Request:
 
 async def _post(ip, port):
     endpoint = GetNanoleadTokenEndpoint(SimpleNamespace(thread_executor=None))
-    with patch.object(get_nanoleaf_token, "safe_urlopen") as urlopen:
+    with patch.object(get_nanoleaf_token, "safe_urlopen_within") as urlopen:
         urlopen.return_value = io.BytesIO(b'{"auth_token": "abc"}')
         resp = await endpoint.post(_Request({"ip_address": ip, "port": port}))
     return json.loads(resp.body), urlopen
@@ -77,10 +79,21 @@ async def test_loopback_and_link_local_are_rejected(ip):
 async def test_lan_device_is_contacted(ip, port, url):
     body, urlopen = await _post(ip, port)
     assert body == {"auth_token": "abc"}
-    request = urlopen.call_args.args[0]
+    _seconds, request = urlopen.call_args.args
     assert request.full_url == url
     assert request.get_method() == "POST"
     assert urlopen.call_args.kwargs["allow_private"] is True
+
+
+async def test_an_answer_without_end_is_given_up(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(security_utils, "ALWAYS_BLOCKED_IP_NETWORKS", [])
+    monkeypatch.setattr(security_utils, "BLOCKED_HOSTNAMES", set())
+    endpoint = GetNanoleadTokenEndpoint(SimpleNamespace(thread_executor=None))
+    with slow_server(HEADERS, bytes(1024 * 1024)) as port:
+        resp = await endpoint.post(_Request({"ip_address": "127.0.0.1", "port": port}))
+    assert isinstance(resp.body, bytes)
+    reason = json.loads(resp.body)["payload"]["reason"]
+    assert "The answer is larger than" in reason
 
 
 @pytest.mark.parametrize(
@@ -94,7 +107,7 @@ def test_hostnames_are_accepted(host):
 async def test_not_in_pairing_mode_reports_pairing_hint():
     endpoint = GetNanoleadTokenEndpoint(SimpleNamespace(thread_executor=None))
     err = urllib.error.HTTPError("u", 403, "Forbidden", None, None)  # type: ignore[arg-type]
-    with patch.object(get_nanoleaf_token, "safe_urlopen", side_effect=err):
+    with patch.object(get_nanoleaf_token, "safe_urlopen_within", side_effect=err):
         resp = await endpoint.post(
             _Request({"ip_address": "192.168.1.5", "port": 16021})
         )

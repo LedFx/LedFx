@@ -10,9 +10,13 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.utilities.security_utils import safe_urlopen, validate_url_safety
+from ledfx.utilities.security_utils import safe_urlopen_within, validate_url_safety
 
 _LOGGER = logging.getLogger(__name__)
+
+# To connect and to answer, together.
+TOKEN_SECONDS = 6.0
+MAX_TOKEN_BYTES = 64 * 1024
 
 # One DNS label; underscores are tolerated because some LAN names use them.
 _LABEL = re.compile(r"^[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?$")
@@ -104,7 +108,9 @@ class GetNanoleadTokenEndpoint(RestEndpoint):
 
         def fetch() -> bytes:
             req = urllib.request.Request(url, data=b"", method="POST")
-            with safe_urlopen(req, timeout=3, allow_private=True) as response:
+            with safe_urlopen_within(
+                TOKEN_SECONDS, req, allow_private=True, max_bytes=MAX_TOKEN_BYTES
+            ) as response:
                 return response.read()
 
         pairing_hint = "Nanoleaf did not return a token: is it in pairing mode?"
