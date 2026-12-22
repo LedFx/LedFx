@@ -12,7 +12,7 @@ type Config = Answer['config'];
 type Lights<Ids> = VirtualId[] | (null extends Ids ? null : never);
 /**
  * What it does, by the names that LedFx has for it. Where null can stand for the lights it means
- * all of them, also those to come. A duration of 0: until something else starts.
+ * all of them, also those to come. A duration_s of 0: until something else starts.
  */
 export type NowPlayingUses = {
 	[Use in keyof Config]: Omit<Config[Use], 'virtual_ids'> & {

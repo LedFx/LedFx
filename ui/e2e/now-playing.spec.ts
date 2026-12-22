@@ -59,7 +59,7 @@ test('choose what the lights do with the track that plays', async ({ page, reque
 	await cover.getByRole('spinbutton', { name: 'Seconds' }).press('Enter');
 	await expect
 		.poll(async () => (await uses()).album_art)
-		.toEqual({ enabled: true, duration: 5, virtual_ids: [PANEL] });
+		.toEqual({ enabled: true, duration_s: 5, virtual_ids: [PANEL] });
 
 	const title = page.getByRole('region', { name: 'Artist and title' });
 	await title.getByRole('switch').click();

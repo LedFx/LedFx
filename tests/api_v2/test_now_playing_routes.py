@@ -29,11 +29,11 @@ DEFAULTS: dict[str, dict[str, object]] = {
     "gradient": {"enabled": False, "variant": "led_punchy", "virtual_ids": None},
     "track_text": {
         "enabled": False,
-        "duration": 60,
+        "duration_s": 60,
         "virtual_ids": [],
         "preset_id": None,
     },
-    "album_art": {"enabled": False, "duration": 10, "virtual_ids": []},
+    "album_art": {"enabled": False, "duration_s": 10, "virtual_ids": []},
 }
 
 
@@ -115,7 +115,7 @@ async def test_read_a_track_and_its_cover(v2_client: Client) -> None:
             "gradients": {"led_safe": SAFE, "led_punchy": PUNCHY, "led_max": None},
         },
         "gradient": PUNCHY,
-        "updated_at": 1001.5,
+        "updated_at": "1970-01-01T00:16:41.500000Z",
         "local_players": False,
         "config": DEFAULTS,
     }
@@ -235,9 +235,9 @@ async def test_the_switch_and_the_settings_change_together_or_not_at_all(
     core = core_of(v2_client)
     refused: list[dict[str, object]] = [
         {"local_players": True, "config": {"track_text": {"preset_id": "no-such"}}},
-        {"local_players": True, "config": {"album_art": {"duration": 61}}},
-        {"local_players": "yes", "config": {"album_art": {"duration": 5}}},
-        {"local_players": None, "config": {"album_art": {"duration": 5}}},
+        {"local_players": True, "config": {"album_art": {"duration_s": 61}}},
+        {"local_players": "yes", "config": {"album_art": {"duration_s": 5}}},
+        {"local_players": None, "config": {"album_art": {"duration_s": 5}}},
     ]
     for body in refused:
         resp = await v2_client.patch(NOW_PLAYING, json=body)
@@ -246,7 +246,7 @@ async def test_the_switch_and_the_settings_change_together_or_not_at_all(
         assert await config_of(v2_client) == DEFAULTS
     core.config_store.request_save.assert_not_called()
 
-    both = {"local_players": True, "config": {"album_art": {"duration": 5}}}
+    both = {"local_players": True, "config": {"album_art": {"duration_s": 5}}}
     assert (await v2_client.patch(NOW_PLAYING, json=both)).status == 200
     assert core.config.now_playing_enabled is True
     assert core.config.now_playing.album_art.duration == 5
@@ -257,7 +257,7 @@ async def test_other_changes_leave_the_players_alone(v2_client: Client) -> None:
     fired = core_of(v2_client).events.fire_event
     changes: list[dict[str, object]] = [
         {"local_players": False},
-        {"config": {"album_art": {"duration": 5}}},
+        {"config": {"album_art": {"duration_s": 5}}},
     ]
     for change in changes:
         assert (await v2_client.patch(NOW_PLAYING, json=change)).status == 200
@@ -295,7 +295,7 @@ async def test_a_change_to_the_same_value_tells_nobody(v2_client: Client) -> Non
     same: list[dict[str, dict[str, object]]] = [
         {},
         {"gradient": {}},
-        {"album_art": {"duration": 10}},
+        {"album_art": {"duration_s": 10}},
     ]
     for config in same:
         resp = await v2_client.patch(NOW_PLAYING, json={"config": config})
@@ -315,13 +315,13 @@ async def test_a_change_to_the_same_value_tells_nobody(v2_client: Client) -> Non
         ("track_text", {"virtual_ids": None}, ["virtual_ids"]),
         ("album_art", {"virtual_ids": None}, ["virtual_ids"]),
         ("track_text", {"virtual_ids": ["ghost"]}, ["virtual_ids", 0]),
-        ("track_text", {"duration": 61}, ["duration"]),
-        ("track_text", {"duration": "7"}, ["duration"]),
+        ("track_text", {"duration_s": 61}, ["duration_s"]),
+        ("track_text", {"duration_s": "7"}, ["duration_s"]),
         ("track_text", {"preset_id": "no-such-preset"}, ["preset_id"]),
         ("track_text", {"preset_id": ""}, ["preset_id"]),
         ("track_text", {"preset": "reset"}, ["preset"]),
         ("album_art", {"virtual_ids": ["ghost"]}, ["virtual_ids", 0]),
-        ("album_art", {"duration": -1}, ["duration"]),
+        ("album_art", {"duration_s": -1}, ["duration_s"]),
         ("album_art", {"no_such_setting": 1}, ["no_such_setting"]),
     ],
 )
@@ -360,7 +360,7 @@ async def test_a_list_may_keep_a_virtual_that_is_gone(v2_client: Client) -> None
         {"gradient": {"virtual_ids": ["ghost"]}, "track_text": {"preset": "gone"}}
     )
     for change in (
-        {"album_art": {"duration": 5}},
+        {"album_art": {"duration_s": 5}},
         {"gradient": {"virtual_ids": ["ghost", IDS.mirror]}},
         {"track_text": {"preset_id": "gone"}},
     ):
@@ -385,11 +385,11 @@ async def test_what_v1_stored_beyond_a_limit_blocks_no_other_change(
     too_long = "x" * 300
     core_of(v2_client).now_playing.update_config({"track_text": {"preset": too_long}})
     resp = await v2_client.patch(
-        NOW_PLAYING, json={"config": {"track_text": {"duration": 5}}}
+        NOW_PLAYING, json={"config": {"track_text": {"duration_s": 5}}}
     )
     assert resp.status == 200, await resp.text()
     track_text = (await resp.json())["config"]["track_text"]
-    assert (track_text["duration"], track_text["preset_id"]) == (5, too_long)
+    assert (track_text["duration_s"], track_text["preset_id"]) == (5, too_long)
     await expect_problem(
         await v2_client.patch(
             NOW_PLAYING, json={"config": {"track_text": {"preset_id": too_long}}}
@@ -413,8 +413,8 @@ async def test_deleting_a_virtual_tells_that_the_settings_changed(
 async def test_safe_mode_refuses_a_change(v2_client: Client) -> None:
     enter_safe_mode(core_of(v2_client))
     changes: list[dict[str, object]] = [
-        {"config": {"album_art": {"duration": 5}}},
-        {"config": {"album_art": {"duration": 99}}},
+        {"config": {"album_art": {"duration_s": 5}}},
+        {"config": {"album_art": {"duration_s": 99}}},
         {"local_players": True},
     ]
     for change in changes:
@@ -435,7 +435,10 @@ def test_v2_has_every_stored_setting() -> None:
             sections[name] = set(section.model_fields)
         return sections
 
-    stored = names(NowPlayingConfig)
-    stored["track_text"] = {*stored["track_text"], "preset_id"} - {"preset"}
+    v2_names = {"duration": "duration_s", "preset": "preset_id"}
+    stored = {
+        section: {v2_names.get(name, name) for name in settings}
+        for section, settings in names(NowPlayingConfig).items()
+    }
     assert names(NowPlayingSettings) == stored
     assert names(NowPlayingSettingsUpdate) == stored

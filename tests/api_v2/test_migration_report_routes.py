@@ -1,6 +1,7 @@
 """/api/v2/system/migration-report: what the last update of the config changed."""
 
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 from unittest.mock import MagicMock
@@ -65,10 +66,14 @@ def report_file(core: MagicMock) -> Path:
 async def test_the_report_is_served(v2_client: Client, v2_ledfx: MagicMock) -> None:
     resp = await v2_client.get(REPORT)
     assert resp.status == 200
-    assert await resp.json() == {
+    body = await resp.json()
+    created = v2_ledfx.config.migration_report.created  # "+00:00" where v2 has "Z"
+    assert datetime.fromisoformat(body.pop("created_at")) == (
+        datetime.fromisoformat(created)
+    )
+    assert body == {
         "from": 0,
         "to": CURRENT_SCHEMA_VERSION,
-        "created": v2_ledfx.config.migration_report.created,
         "backup": "config_backup_VERSION_0.json",
         "acknowledged": False,
         "ids": {

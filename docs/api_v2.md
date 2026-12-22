@@ -770,8 +770,8 @@ LedFx   {"type": "ok", "id": 1, "fps": null}
   all of them, or a resource that exists once. For a `preset` the id is the
   effect type. A scene has a notice too when it becomes `active` or no longer is,
   a preset when a light begins or ceases to show it, and a device when its
-  `virtuals` or `active_virtuals` change. LedFx looks for these at most four
-  times a second, so they come up to a quarter of a second after the virtual's.
+  `virtual_ids` or `active_virtual_ids` change. LedFx looks for these at most
+  four times a second, so they come up to a quarter of a second after the virtual's.
   What a scene or a virtual shows of a preset follows that preset and has no
   notice of its own, and neither has the time left of a playlist's scene.
 - **To miss nothing,** subscribe, wait for the `ok`, then read over REST. After

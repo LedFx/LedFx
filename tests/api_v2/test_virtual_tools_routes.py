@@ -279,6 +279,10 @@ async def test_calibration_and_highlight(v2_client: Client) -> None:
         await v2_client.put(f"{BIRD}/calibration", json={"enabled": True})
     ).status == 204
     assert (await v2_client.put(f"{BIRD}/highlight", json=HIGHLIGHT)).status == 204
+    assert bird._hl_step == 1
+    resp = await v2_client.put(f"{BIRD}/highlight", json={**HIGHLIGHT, "invert": True})
+    assert resp.status == 204
+    assert bird._hl_step == -1
     resp = await v2_client.put(
         f"{BIRD}/highlight", json={**HIGHLIGHT, "device_id": NO_DEVICE}
     )

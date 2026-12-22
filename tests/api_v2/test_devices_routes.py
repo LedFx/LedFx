@@ -168,8 +168,8 @@ class DeviceJson(TypedDict):
     pixel_count: NotRequired[int]
     rows: NotRequired[int | None]
     columns: NotRequired[int | None]
-    virtuals: NotRequired[list[str]]
-    active_virtuals: NotRequired[list[str]]
+    virtual_ids: NotRequired[list[str]]
+    active_virtual_ids: NotRequired[list[str]]
     own_virtual_id: NotRequired[str | None]
     secrets_set: NotRequired[list[str]]
     available: bool
@@ -235,8 +235,8 @@ async def test_a_device(v2_client: Client) -> None:
         "rows": None,
         "columns": None,
         # Once, though it has two segments there.
-        "virtuals": [DESK_LIGHT, SHELF],
-        "active_virtuals": [DESK_LIGHT],
+        "virtual_ids": [DESK_LIGHT, SHELF],
+        "active_virtual_ids": [DESK_LIGHT],
         "own_virtual_id": DESK_LIGHT,
         "secrets_set": [],
     }
@@ -628,8 +628,8 @@ async def test_a_new_device_has_its_own_virtual(v2_client: Client) -> None:
     """It is listed at once, though it isn't active yet."""
     resp = await v2_client.post(D, json={"type": "dummy", "config": {"name": "Lamp"}})
     device: DeviceJson = await resp.json()
-    assert device["virtuals"] == [device["own_virtual_id"]]
-    assert device["active_virtuals"] == []
+    assert device["virtual_ids"] == [device["own_virtual_id"]]
+    assert device["active_virtual_ids"] == []
 
 
 async def test_a_nanoleaf_is_paired_when_it_is_added(v2_client: Client) -> None:

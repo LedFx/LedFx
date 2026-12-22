@@ -3936,10 +3936,10 @@ export interface components {
          */
         DeviceBase: {
             /**
-             * Active Virtuals
-             * @description The ids of the active virtuals on the device
+             * Active Virtual Ids
+             * @description The active virtuals on the device
              */
-            active_virtuals: string[];
+            active_virtual_ids: string[];
             /**
              * Address
              * @description Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.
@@ -3988,10 +3988,10 @@ export interface components {
             /** @description Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is. */
             trouble: components["schemas"]["Trouble"] | null;
             /**
-             * Virtuals
-             * @description The ids of the virtuals with pixels on the device
+             * Virtual Ids
+             * @description The virtuals with pixels on the device
              */
-            virtuals: string[];
+            virtual_ids: string[];
         };
         /** DeviceConfigView_adalight */
         DeviceConfigView_adalight: {
@@ -16668,8 +16668,8 @@ export interface components {
             device_id: string;
             /** End */
             end: number;
-            /** Flip */
-            flip?: boolean;
+            /** Invert */
+            invert?: boolean;
             /** Start */
             start: number;
         };
@@ -17966,10 +17966,11 @@ export interface components {
              */
             backup: string | null;
             /**
-             * Created
-             * @description When, in ISO 8601. It tells one report from another.
+             * Created At
+             * Format: date-time
+             * @description It tells one report from another.
              */
-            created: string;
+            created_at: string;
             /**
              * From
              * @description The old schema version.
@@ -18050,9 +18051,9 @@ export interface components {
             track: components["schemas"]["Track"] | null;
             /**
              * Updated At
-             * @description When the source last sent something, in seconds since 1970
+             * @description When the source last sent something
              */
-            updated_at: number | null;
+            updated_at: string | null;
         };
         /**
          * NowPlayingAlbumArtSettings
@@ -18060,10 +18061,10 @@ export interface components {
          */
         NowPlayingAlbumArtSettings: {
             /**
-             * Duration
-             * @description In seconds; 0 leaves the cover on
+             * Duration S
+             * @description 0 leaves the cover on
              */
-            duration: number;
+            duration_s: number;
             /** Enabled */
             enabled: boolean;
             /**
@@ -18078,7 +18079,7 @@ export interface components {
              * Seconds
              * @description How long the cover stays. 0: until another effect starts.
              */
-            duration: number;
+            duration_s: number;
             /**
              * Show the cover
              * @description It shows on the lights each time it changes.
@@ -18096,7 +18097,7 @@ export interface components {
              * Seconds
              * @description How long the cover stays. 0: until another effect starts.
              */
-            duration?: number;
+            duration_s?: number;
             /**
              * Show the cover
              * @description It shows on the lights each time it changes.
@@ -18233,10 +18234,10 @@ export interface components {
          */
         NowPlayingTrackTextSettings: {
             /**
-             * Duration
-             * @description In seconds; 0 leaves the text on
+             * Duration S
+             * @description 0 leaves the text on
              */
-            duration: number;
+            duration_s: number;
             /** Enabled */
             enabled: boolean;
             /**
@@ -18256,7 +18257,7 @@ export interface components {
              * Seconds
              * @description How long the text stays. 0: until another effect starts.
              */
-            duration: number;
+            duration_s: number;
             /**
              * Show the name of a new track
              * @description Artist, album and title run over the lights when a track starts.
@@ -18279,7 +18280,7 @@ export interface components {
              * Seconds
              * @description How long the text stays. 0: until another effect starts.
              */
-            duration?: number;
+            duration_s?: number;
             /**
              * Show the name of a new track
              * @description Artist, album and title run over the lights when a track starts.

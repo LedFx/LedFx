@@ -1077,7 +1077,7 @@ async def test_the_now_playing_forms_have_the_limits_and_defaults(
         assert all("description" in as_dict(setting) for setting in part.values())
 
     for name in ("track_text", "album_art"):
-        duration = as_dict(settings[name]["duration"])
+        duration = as_dict(settings[name]["duration_s"])
         assert (duration["minimum"], duration["maximum"]) == (0, 60)
         lights = as_dict(settings[name]["virtual_ids"])
         assert (lights["type"], lights["maxItems"]) == ("array", 1024)

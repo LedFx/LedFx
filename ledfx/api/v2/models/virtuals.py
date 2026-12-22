@@ -516,7 +516,7 @@ class Highlight(BaseModel):
     device_id: DeviceIdParam
     start: Pixel
     end: Pixel
-    flip: bool = False
+    invert: bool = False
 
     @model_validator(mode="after")
     def _ordered(self) -> Self:
