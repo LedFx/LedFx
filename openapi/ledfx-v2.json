@@ -31656,6 +31656,14 @@
       "UnusableMapping": {
         "description": "A stored mapping that LedFx can't use, as v1 stored it. It does\nnothing; PUT a usable one in its place, or delete it.",
         "properties": {
+          "errors": {
+            "description": "Why LedFx can't use it, as a 422 says it. Each loc begins with stored. At most the first 100.",
+            "items": {
+              "$ref": "#/components/schemas/ProblemDetailError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -31674,7 +31682,8 @@
         },
         "required": [
           "id",
-          "stored"
+          "stored",
+          "errors"
         ],
         "title": "UnusableMapping",
         "type": "object"

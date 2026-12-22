@@ -414,7 +414,8 @@ Behaviour worth knowing:
   pause does anything.
 - A DMX input's mapping has an id that stays when it is replaced; v1 names it by
   its place in the list. A mapping that LedFx can't use, which v1 may have
-  stored, shows as `{"id": "…", "stored": {…}, "usable": false}`: put a usable
+  stored, shows as `{"id": "…", "stored": {…}, "usable": false, "errors": […]}`,
+  with the refused fields as in a 422, their `loc` from `stored` on: put a usable
   one in its place, or delete it. The venue or virtual that a mapping names must
   be there, and a trigger's `pad_index` needs its `venue_id`. A mapping that v1
   stored beyond a bound of v2's bodies is shown as it is, so a `PUT` that sends it
