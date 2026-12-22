@@ -75,3 +75,20 @@ async def test_the_work_is_done_off_the_loop_and_told_on_it(
         await assets.delete("a.png")
     assert calls == []
     assert threads == [threading.current_thread()] * 2
+
+
+async def test_an_upload_is_checked_and_turned_on_the_threads_for_pictures(
+    ledfx: MagicMock, png: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Which are two, for a decoded photo can take 100 MB."""
+    threads: list[str] = []
+
+    def upright(data: bytes, _max_size: int) -> bytes:
+        threads.append(threading.current_thread().name)
+        return data
+
+    monkeypatch.setattr("ledfx.assets._upright", upright)
+    assets = Assets(ledfx)
+    await assets.save("a.png", png)
+    await assets.store("b.png", png)
+    assert [name.startswith("pictures") for name in threads] == [True, True]

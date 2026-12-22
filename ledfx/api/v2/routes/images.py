@@ -68,6 +68,9 @@ async def upload_asset(body: AssetUpload, ledfx: LedFxDep) -> Asset:
     the path are made. Names that mean something else to Windows are refused, such
     as `CON.png` and `a:b.png`.
 
+    A JPEG or WebP photo that a camera took on its side is stored upright, without
+    what else the camera noted in it.
+
     When something has this path, the picture gets a free one beside it, such as
     `icons/led (2).png`: use the `src` of the answer. With `overwrite=true` it
     replaces the picture that is there. Effects that use that one show the new one

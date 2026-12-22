@@ -8,9 +8,11 @@ size limits, atomic writes, and listing behavior.
 import errno
 import io
 import os
+from unittest.mock import MagicMock
 
 import pytest
-from PIL import Image
+from PIL import ExifTags, Image, ImageColor, ImageOps
+from PIL.JpegImagePlugin import JpegImageFile, get_sampling
 
 from ledfx.assets import (
     DEFAULT_MAX_ASSET_SIZE_BYTES,
@@ -73,6 +75,115 @@ def sample_webp_data():
     img_bytes = io.BytesIO()
     img.save(img_bytes, "WEBP")
     return img_bytes.getvalue()
+
+
+# How a camera has to store a picture for each note (EXIF orientation) on how to
+# turn it, so that it is shown the right way up
+AS_STORED = {
+    2: Image.Transpose.FLIP_LEFT_RIGHT,
+    3: Image.Transpose.ROTATE_180,
+    4: Image.Transpose.FLIP_TOP_BOTTOM,
+    5: Image.Transpose.TRANSPOSE,
+    6: Image.Transpose.ROTATE_90,
+    7: Image.Transpose.TRANSVERSE,
+    8: Image.Transpose.ROTATE_270,
+}
+CORNERS = {(0, 0): "red", (1, 0): "lime", (0, 1): "blue", (1, 1): "white"}
+
+
+def photo(orientation: int, picture_format: str = "JPEG", **options: object) -> bytes:
+    """64 x 32 with a colour in each corner when it is shown the right way up."""
+    shown = Image.new("RGB", (64, 32))
+    for (column, row), color in CORNERS.items():
+        shown.paste(color, (32 * column, 16 * row, 32 * column + 32, 16 * row + 16))
+    note = Image.Exif()
+    note[ExifTags.Base.Orientation] = orientation
+    data = io.BytesIO()
+    stored = shown.transpose(AS_STORED[orientation]) if orientation != 1 else shown
+    stored.save(data, picture_format, exif=note, **options)
+    return data.getvalue()
+
+
+def stored_photo(config_dir: str, data: bytes, name: str = "photo.jpg") -> bytes:
+    with open(store_asset(config_dir, name, data).path, "rb") as file:
+        return file.read()
+
+
+class TestPhotosAreStoredUpright:
+    """Nothing that draws a picture reads the note on how to turn it."""
+
+    @pytest.mark.parametrize("orientation", AS_STORED)
+    @pytest.mark.parametrize(
+        ("picture_format", "name"), [("JPEG", "photo.jpg"), ("WEBP", "photo.webp")]
+    )
+    def test_a_photo_is_turned(
+        self, temp_config_dir: str, orientation: int, picture_format: str, name: str
+    ) -> None:
+        stored = store_asset(temp_config_dir, name, photo(orientation, picture_format))
+        assert (stored.listed.width, stored.listed.height) == (64, 32)
+        with Image.open(stored.path) as image:
+            assert image.format == picture_format
+            assert ExifTags.Base.Orientation not in image.getexif()
+            for (column, row), color in CORNERS.items():
+                pixel = image.convert("RGB").getpixel((32 * column + 16, 16 * row + 8))
+                assert pixel == pytest.approx(ImageColor.getrgb(color), abs=6)
+
+    def test_a_turned_photo_is_as_good_as_it_was(self, temp_config_dir: str) -> None:
+        data = photo(6, quality=93, subsampling=0, icc_profile=b"a colour profile")
+        before = Image.open(io.BytesIO(data))
+        after = Image.open(io.BytesIO(stored_photo(temp_config_dir, data)))
+        assert isinstance(before, JpegImageFile)
+        assert isinstance(after, JpegImageFile)
+        assert after.quantization == before.quantization
+        assert get_sampling(after) == get_sampling(before)
+        assert after.info["icc_profile"] == b"a colour profile"
+
+    def test_v1_stores_it_upright_too(self, temp_config_dir: str) -> None:
+        assert save_asset(temp_config_dir, "photo.jpg", photo(6))[0]
+        [listed] = list_assets(temp_config_dir)
+        assert (listed["width"], listed["height"]) == (64, 32)
+
+    def test_a_picture_that_is_upright_is_stored_as_it_came(
+        self, temp_config_dir: str, sample_jpeg_data: bytes
+    ) -> None:
+        for data in (sample_jpeg_data, photo(1)):
+            assert stored_photo(temp_config_dir, data) == data
+
+    def test_an_animation_keeps_its_frames(self, temp_config_dir: str) -> None:
+        others = [Image.new("RGB", (32, 64), color) for color in ("red", "blue")]
+        data = photo(6, "WEBP", save_all=True, append_images=others)
+        assert stored_photo(temp_config_dir, data, "moving.webp") == data
+
+    def test_a_photo_that_breaks_off_is_stored_as_it_came(
+        self, temp_config_dir: str
+    ) -> None:
+        data = photo(6)[:-20]
+        assert stored_photo(temp_config_dir, data) == data
+
+    def test_a_photo_never_gets_too_large_by_turning_it(
+        self, temp_config_dir: str
+    ) -> None:
+        data = photo(6, optimize=True)
+        stored = store_asset(temp_config_dir, "a.jpg", data, max_size=len(data))
+        assert stored.listed.size == len(data)
+
+    def test_a_photo_with_too_many_pixels_is_not_decoded(
+        self, temp_config_dir: str, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr("ledfx.utilities.security_utils.MAX_IMAGE_PIXELS", 100)
+        turn = MagicMock()
+        monkeypatch.setattr(ImageOps, "exif_transpose", turn)
+        with pytest.raises(Invalid, match="dimensions"):
+            store_asset(temp_config_dir, "photo.jpg", photo(6))
+        turn.assert_not_called()
+
+    def test_the_cover_of_the_track_is_staged_as_it_came(
+        self, temp_config_dir: str
+    ) -> None:
+        """LedFx compares its file with the one that a player sends."""
+        staged = stage_asset(temp_config_dir, "now_playing.jpg", photo(6))
+        with open(staged.private_path, "rb") as file:
+            assert file.read() == photo(6)
 
 
 class TestAssetsDirectory:
