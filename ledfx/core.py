@@ -738,7 +738,7 @@ class LedFxCore:
         if self._stopping:
             # A stop began while recovery read its journal. Its shutdown
             # listeners have already blanked the LEDs; starting a scene now
-            # would light them again and leave a render thread running.
+            # would light them again.
             _LOGGER.debug("LedFx is stopping: not starting the startup output.")
             return
         if recovery_outcome == StartupRecoveryOutcome.NO_RECOVERY:
@@ -911,8 +911,8 @@ class LedFxCore:
                 if devices is not None:
                     await devices.async_shutdown_devices()
                 # The lights are dark and the devices closed: nothing draws
-                # from now on. A light whose frame hangs holds a stop up
-                # before this: _blank_for_shutdown waits for its lock.
+                # from now on. Its threads are daemons, so a frame that
+                # hangs can't keep LedFx running.
                 drawing = getattr(self, "drawing", None)
                 if drawing is not None and not await asyncio.to_thread(
                     drawing.stop, DRAWING_STOP_SECONDS

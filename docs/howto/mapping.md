@@ -14,9 +14,9 @@ Add your devices to LedFx first. Then, on the **Devices** page:
 
 1.  Click the large **+** at the bottom and select **Add Virtual**.
 2.  Give the virtual a name.
-3.  Turn on **Complex Segments**. A hand-made map has many small segments, and
-    [Complex Segments](complex_segments.md) draws those faster. Without it, the
-    matrix editor closes each time you save.
+3.  Turn on **Complex Segments**. Without it, the matrix editor closes each time you
+    save. It no longer changes how the lights are drawn: see
+    [Complex Segments](complex_segments.md).
 4.  Set **Rows** to 2 or more. This is what makes the virtual a matrix; you set the
     real size in the next step.
 5.  Click **Add & Setup Segments**.

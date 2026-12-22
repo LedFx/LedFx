@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
-from ledfx.configuration.models import Segment, VirtualConfig
+from ledfx.configuration.models import Segment
 from ledfx.devices import Device
 from ledfx.errors import Invalid
 from ledfx.virtuals import MAX_GAP_PIXELS, Virtual
@@ -19,6 +19,7 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
+    draw_segments,
     install_virtuals,
     no_render,
     stop_virtuals,
@@ -51,18 +52,16 @@ def add_device(core: MagicMock, device_id: str, config: dict[str, object]) -> De
     return device
 
 
-@pytest.mark.parametrize("complex_segments", [False, True])
+@pytest.mark.parametrize("at_once", [False, True])
 @pytest.mark.parametrize("gap", ["gap", "gap-sign", "gap-with-a-device"])
 def test_a_gap_takes_pixels_and_lights_nothing(
-    ledfx: MagicMock, gap: str, complex_segments: bool
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, gap: str, at_once: bool
 ) -> None:
     """Both forms, with and without the dummy device that the frontends
     make, put the same pixels on the strip."""
+    draw_segments(monkeypatch, at_once=at_once)
     if gap == "gap-with-a-device":
         add_device(ledfx, gap, {"pixel_count": 4096})
-    ledfx.virtuals.set_config(
-        SIGN, VirtualConfig(name="Sign", complex_segments=complex_segments)
-    )
     ledfx.virtuals.set_segments(
         SIGN,
         [

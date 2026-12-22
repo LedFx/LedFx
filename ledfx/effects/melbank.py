@@ -160,6 +160,9 @@ class Melbank:
             self.melbank_frequencies = np.array(
                 [aubio.meltohz(mel) for mel in melbank_mel]
             ).astype(np.float32)
+            # To mel and back, MAX_FREQ comes out as 15000.02: aubio warns of an
+            # edge above half the sample rate.
+            np.minimum(self.melbank_frequencies, MAX_FREQ, out=self.melbank_frequencies)
 
             self.filterbank = aubio.filterbank(self._config.samples, FFT_SIZE)
             self.filterbank.set_triangle_bands(self.melbank_frequencies, MIC_RATE)

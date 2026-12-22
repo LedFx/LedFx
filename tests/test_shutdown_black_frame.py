@@ -6,6 +6,8 @@ shutdown listener of its own would run before the virtuals' black frame.
 """
 
 import asyncio
+import threading
+import time
 from collections.abc import Iterator
 from unittest.mock import MagicMock
 
@@ -46,12 +48,12 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 
 def recording_device(
-    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, device_id: str = "strip"
 ) -> tuple[Device, list[NDArray[np.float64]]]:
     device = core.devices.create(
-        id="strip",
+        id=device_id,
         type="dummy",
-        config={"name": "strip", "pixel_count": 10},
+        config={"name": device_id, "pixel_count": 10},
         context=context_of_core(core),
     )
     assert isinstance(device, Device)
@@ -122,6 +124,154 @@ def red_strip(core: MagicMock) -> Virtual:
         is_device="strip",
         effect={"type": "singleColor", "config": {"color": "#ff0000"}},
     )
+
+
+async def test_a_light_whose_frame_hangs_does_not_hold_up_the_stop(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The frame holds the virtual's lock. Its device goes dark all the same,
+    and stays dark when the frame ends after all."""
+    monkeypatch.setattr("ledfx.virtuals.FRAME_STOP_SECONDS", 0.05)
+    core.loop = asyncio.get_running_loop()
+    device, frames = recording_device(core, monkeypatch)
+    began, let_go = threading.Event(), threading.Event()
+    red = np.full((10, 3), 255.0)
+
+    def hangs(self: Virtual) -> None:
+        with self.lock:
+            self.flush(red)
+            began.set()
+            let_go.wait(10)
+            self.flush(red)
+
+    monkeypatch.setattr(Virtual, "draw_frame", hangs)
+    # A stop that waits for the frame gets it after a while, and fails below.
+    threading.Timer(3, let_go.set).start()
+    virtual = red_strip(core)
+    assert began.wait(5)
+
+    asked_at = time.perf_counter()
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    assert time.perf_counter() - asked_at < 2
+    assert "did not end" in caplog.text
+    assert not virtual.active
+    assert not device.is_active()
+    assert not frames[-1].any()
+    let_go.set()
+    assert core.drawing.stop(5)
+    assert not frames[-1].any()
+
+
+async def hanging_strip(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, let_go: threading.Event
+) -> Virtual:
+    """A red strip whose frame hangs, and holds the virtual's lock, until let_go."""
+    monkeypatch.setattr("ledfx.virtuals.FRAME_STOP_SECONDS", 0.05)
+    began = threading.Event()
+
+    def hangs(self: Virtual) -> None:
+        with self.lock:
+            began.set()
+            let_go.wait(10)
+
+    monkeypatch.setattr(Virtual, "draw_frame", hangs)
+    # A stop that waits for the frame gets it after a while, and fails.
+    threading.Timer(3, let_go.set).start()
+    virtual = red_strip(core)
+    assert began.wait(5)
+    return virtual
+
+
+@pytest.mark.parametrize("over_the_black", ["flash", "calibration"])
+async def test_the_last_frame_of_a_light_that_hangs_is_black(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, over_the_black: str
+) -> None:
+    core.loop = asyncio.get_running_loop()
+    _, frames = recording_device(core, monkeypatch)
+    let_go = threading.Event()
+    virtual = await hanging_strip(core, monkeypatch, let_go)
+    if over_the_black == "flash":
+        flash = Flash([255, 255, 255], 0, 60_000, 0, 1)
+        flash.pixel_count = virtual.pixel_count
+        virtual.oneshots.append(flash)
+    else:
+        virtual.set_calibration(True)
+
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    assert not let_go.is_set()
+    assert frames and not frames[-1].any()
+    let_go.set()
+
+
+async def test_a_light_that_hangs_and_cannot_send_leaves_the_others_black(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core.loop = asyncio.get_running_loop()
+    device, _ = recording_device(core, monkeypatch)
+    let_go = threading.Event()
+    virtual = await hanging_strip(core, monkeypatch, let_go)
+    other, frames = recording_device(core, monkeypatch, "other")
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
+    after = add_virtual(
+        core,
+        "other",
+        "other",
+        [["other", 0, 9, False]],
+        is_device="other",
+        effect={"type": "singleColor", "config": {"color": "#ff0000"}},
+    )
+    monkeypatch.setattr(device, "flush", MagicMock(side_effect=OSError("gone")))
+
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    assert not let_go.is_set()
+    assert frames and not frames[-1].any()
+    assert not virtual.active and not after.active
+    assert not device.is_active() and not other.is_active()
+    let_go.set()
+
+
+async def test_lights_that_hang_are_waited_for_at_the_same_time(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """docker stop kills LedFx after 10 s, however many lights hang."""
+    monkeypatch.setattr("ledfx.virtuals.FRAME_STOP_SECONDS", 0.3)
+    core.loop = asyncio.get_running_loop()
+    recording_device(core, monkeypatch)
+    began, let_go = threading.Semaphore(0), threading.Event()
+
+    def hangs(self: Virtual) -> None:
+        with self.lock:
+            began.release()
+            let_go.wait(10)
+
+    monkeypatch.setattr(Virtual, "draw_frame", hangs)
+    virtuals = [
+        add_virtual(
+            core,
+            f"part-{n}",
+            f"part-{n}",
+            [["strip", n, n, False]],
+            effect={"type": "singleColor", "config": {"color": "#ff0000"}},
+        )
+        for n in range(8)
+    ]
+    for _ in virtuals:
+        assert began.acquire(timeout=5)
+
+    asked_at = time.perf_counter()
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    # Once 0.3 s for all, not once or twice for each.
+    assert time.perf_counter() - asked_at < 1
+    assert not any(virtual.active for virtual in virtuals)
+    let_go.set()
 
 
 async def test_the_last_frame_is_black_while_calibrating(

@@ -60,6 +60,7 @@ dev = [
     "pytest-asyncio>=1.5.0,<1.6.0",
     "pytest-order<2.0.0,>=1.2.0",
     "pytest-timeout>=2.3.0,<3.0.0",
+    "pytest-xdist>=3.8.0,<4.0.0",
     "lifx-emulator-core>=3.12.4",
     "prek>=0.5.3",
     "ruff==0.17.6",
@@ -112,7 +113,11 @@ ledfx-loopback-install = "loopback.__main__:copy_lib"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 norecursedirs = ["dist", "build", ".tox"]
-filterwarnings = "ignore::DeprecationWarning"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    # A thread that dies of an exception fails the test that runs then.
+    "error::pytest.PytestUnhandledThreadExceptionWarning",
+]
 asyncio_default_fixture_loop_scope = "function"
 asyncio_mode = "auto"
 timeout = 30

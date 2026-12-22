@@ -37,9 +37,10 @@ jobs:
   # (workflow_dispatch) so macOS is proven on the release tree.
   #
   # Runners are few for the other jobs too. A PR runs its Linux tests on the
-  # oldest and newest Python, and builds Docker images, installers and packages
-  # only when it changes what they are made from. Main runs all of it after
-  # every merge.
+  # oldest and newest Python and its Windows tests on the newest, and builds
+  # Docker images, installers and packages only when it changes what they are
+  # made from. One that changes pyproject.toml, uv.lock or this workflow tests
+  # every Python on both. Main runs all of it after every merge.
   plan:
     name: Plan
     runs-on: ubuntu-latest
@@ -54,6 +55,7 @@ jobs:
       build: ${{ steps.plan.outputs.build }} # package, frozen builds, Docker
       macos: ${{ steps.plan.outputs.macos }} # macOS smoke and frozen builds too
       pythons: ${{ steps.plan.outputs.pythons }} # Linux test matrix
+      windows_pythons: ${{ steps.plan.outputs.windows_pythons }} # Windows test matrix
       version: ${{ steps.plan.outputs.version }}
       release: ${{ steps.plan.outputs.release }}
     steps:
@@ -98,6 +100,7 @@ jobs:
           fi
           code=true tests=true platform=true build=true macos=true
           pythons='["3.11", "3.12", "3.13", "3.14"]'
+          windows_pythons='["3.11", "3.14"]' # oldest and newest supported
           # previous_filename: moving code out of ledfx/ into docs/ is still a code change
           if [ -n "$PR" ] && ! files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)'); then
             echo "::warning::Could not read the pull request's changed files: running every job"
@@ -130,7 +133,11 @@ jobs:
               packaging="$deps"'|^(hiddenimports\.py|[^/]+\.spec|\.dockerignore|ledfx/__main__\.py)$|^(installer|ledfx_docker)/'
               if [ -n "$all_files" ] && [[ "$BASE_REF" != release/* ]]; then
                 grep -qE "$packaging" <<< "$all_files" || build=false
-                grep -qE "$deps" <<< "$all_files" || pythons='["3.11", "3.14"]'
+                if ! grep -qE "$deps" <<< "$all_files"; then
+                  # 3.14 on Windows: 3.11 leaves out the Sendspin tests, and
+                  # what fails on 3.11 alone fails on Linux too.
+                  pythons='["3.11", "3.14"]' windows_pythons='["3.14"]'
+                fi
               fi
               # Mid-stack (another open PR here builds on this branch): lint
               # and Linux tests on the oldest and newest Python. The top of a
@@ -189,6 +196,7 @@ jobs:
             echo "build=$build"
             echo "macos=$macos"
             echo "pythons=$pythons"
+            echo "windows_pythons=$windows_pythons"
           } >> "$GITHUB_OUTPUT"
 
   # Fast lint gate before any build/test spend. Runs the same prek hook set
@@ -330,7 +338,9 @@ jobs:
         env:
           LEDFX_CI_AUDIO_INPUT: "PulseAudio: LedFx_Test_Source.monitor"
       - name: Run tests
-        run: uv run pytest -v --timeout=120
+        # A process for each of the runner's cores, with a LedFx of its own.
+        # loadfile: the tests of a file run in their order, in one process.
+        run: uv run pytest -v --timeout=120 -n 4 --dist loadfile --durations=25
         timeout-minutes: 20
         env:
           LEDFX_TEST_CONFIG_DIR: ${{ runner.temp }}/ledfx-test
@@ -338,7 +348,7 @@ jobs:
         if: always()
         with:
           name: ledfx-log-linux-py${{ matrix.python }}
-          path: ${{ runner.temp }}/ledfx-test/*.log
+          path: ${{ runner.temp }}/ledfx-test/**/*.log
 
   test-windows:
     name: Test (Windows, py${{ matrix.python }})
@@ -349,7 +359,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.14"] # oldest and newest supported
+        python: ${{ fromJSON(needs.plan.outputs.windows_pythons) }}
     env:
       UV_PYTHON: ${{ matrix.python }}
     steps:
@@ -365,7 +375,9 @@ jobs:
         run: uv sync --all-extras --dev
       - uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a # v1.0.5
       - name: Run tests
-        run: uv run pytest -v --timeout=120
+        # A process for each of the runner's cores, with a LedFx of its own.
+        # loadfile: the tests of a file run in their order, in one process.
+        run: uv run pytest -v --timeout=120 -n 4 --dist loadfile --durations=25
         timeout-minutes: 20
         env:
           LEDFX_TEST_CONFIG_DIR: ${{ runner.temp }}/ledfx-test
@@ -373,7 +385,7 @@ jobs:
         if: always()
         with:
           name: ledfx-log-windows-py${{ matrix.python }}
-          path: ${{ runner.temp }}/ledfx-test/*.log
+          path: ${{ runner.temp }}/ledfx-test/**/*.log
 
   test-macos:
     name: Smoke test (macOS arm64, py${{ matrix.python }})

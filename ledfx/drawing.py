@@ -25,7 +25,7 @@ import sys
 import threading
 import time
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,7 +44,8 @@ QUICK_DRAW_S = 0.025
 # each draw on the main lane is this much of it, and one longer than
 # HANG_AFTER_S counts as that long. So one draw alone never makes a quick light
 # late work, nor do a few slow ones in a row, and a light at 80 ms is late work
-# with its fourth.
+# with its fourth. The price: a light that hangs now and then, but less often than
+# about every sixth draw, stays here and holds up the others each time.
 SHARE_OF_ONE_DRAW = 0.1
 # Late work goes back to the main lane after this long, however slow it is: two
 # threads that draw wait for each other's interpreter lock, and a frame of 7 ms
@@ -68,6 +69,16 @@ LONGEST_SLEEP_S = 0.02
 SWITCH_INTERVAL_S = 0.001
 # How long after a draw that raised it is due again.
 AFTER_AN_ERROR_S = 0.1
+# A lane is behind when, for this long, nothing on it was on time...
+BEHIND_FOR_S = 10.0
+# ...which means that it never had longer than this to wait (a light that
+# takes longer than its frame rate allows is due again 1 ms after a frame)...
+LONGEST_PAUSE_BEHIND_S = 0.0015
+# ...and that it spent at least this share of the time drawing: an effect may
+# ask for a step every ms.
+SHARE_DRAWING_BEHIND = 0.8
+# Seconds between two warnings about it.
+BEHIND_LOG_INTERVAL_S = 600.0
 # Seconds between two log lines about the same Drawn raising.
 ERROR_LOG_INTERVAL_S = 5.0
 # The same for one that hangs: each has a whole stack, and a light may hang with
@@ -86,7 +97,8 @@ def _stack_of(thread: threading.Thread) -> str:
 class WhenItHangs(enum.Enum):
     """What happens to a Drawn whose draw hangs."""
 
-    # It moves to the lane for late work, and is tried again later.
+    # The others go on without it. Its next draw waits until this one has ended,
+    # and it counts as a slow one.
     MOVES = "moves"
     # It is dropped: it isn't drawn again, and its on_dropped is called.
     IS_DROPPED = "is dropped"
@@ -153,6 +165,11 @@ class _Lane:
     thread: threading.Thread | None = None
     # How many threads this lane has had, to name the next one.
     threads_started: int = 0
+    # Since when it has been behind, and how long it has drawn since.
+    behind_since: float | None = None
+    drew_for: float = 0.0
+    # When it last warned about that.
+    behind_logged_at: float = float("-inf")
 
 
 class Drawing:
@@ -199,18 +216,27 @@ class Drawing:
         """Draw drawn no more. When its draw runs at that moment, wait for it
         to end, at most timeout seconds. Returns whether no draw of it runs
         any more: one that hangs ends unseen, and drawn isn't drawn again."""
+        return not self.remove_all([drawn], timeout)
+
+    def remove_all(self, all_drawn: Iterable[Drawn], timeout: float) -> list[Drawn]:
+        """remove for several, which are waited for at the same time: at most
+        timeout seconds, however many hang. Returns those whose draw still runs."""
         with self._changed:
-            entry = self._entries.get(drawn)
-            if entry is None:
-                return True
-            entry.wanted = False
-            if entry.drawing_since is None:
-                del self._entries[drawn]
-                return True
-            if entry.drawing_on is threading.current_thread():
-                # drawn takes itself off while it draws: it ends with this draw.
-                return True
-            return self._changed.wait_for(lambda: entry.drawing_since is None, timeout)
+            running: list[_Entry] = []
+            for drawn in all_drawn:
+                entry = self._entries.get(drawn)
+                if entry is None:
+                    continue
+                entry.wanted = False
+                if entry.drawing_since is None:
+                    del self._entries[drawn]
+                elif entry.drawing_on is not threading.current_thread():
+                    running.append(entry)
+                # Else drawn takes itself off while it draws: it ends with this draw.
+            self._changed.wait_for(
+                lambda: all(entry.drawing_since is None for entry in running), timeout
+            )
+            return [e.drawn for e in running if e.drawing_since is not None]
 
     def is_drawn(self, drawn: Drawn) -> bool:
         """Whether drawn is on the list (or its last draw still runs)."""
@@ -257,6 +283,7 @@ class Drawing:
     def _start_thread(self, lane: _Lane) -> None:
         """Give lane a new thread. The caller holds the lock."""
         lane.threads_started += 1
+        lane.behind_since = None
         name = lane.name.value
         if lane.threads_started > 1:
             name = f"{name} {lane.threads_started}"
@@ -300,11 +327,15 @@ class Drawing:
                 if wait <= 0:
                     heapq.heappop(lane.heap)
                     entry.drawing_since, entry.drawing_on = now, me
+                elif wait > LONGEST_PAUSE_BEHIND_S:
+                    lane.behind_since = None
             if wait > 0:
                 self._sleep(min(wait, LONGEST_SLEEP_S))
                 continue
             due_in = self._draw(entry, now)
             with self._changed:
+                if lane.thread is me:
+                    self._warn_if_behind(lane, now, self._clock())
                 self._drawn(entry, now, due_in)
 
     def _draw(self, entry: _Entry, began: float) -> float | None:
@@ -356,6 +387,36 @@ class Drawing:
             min(2 * entry.late_for, LATE_FOR_AT_MOST_S) if still_slow else LATE_FOR_S
         )
         entry.lane, entry.late_since = _LaneName.LATE, ended
+
+    def _warn_if_behind(self, lane: _Lane, began: float, ended: float) -> None:
+        """Warn once lane has been behind for BEHIND_FOR_S; a draw on it went
+        from began to ended. The caller holds the lock."""
+        if lane.behind_since is None:
+            lane.behind_since, lane.drew_for = began, 0.0
+        lane.drew_for += ended - began
+        behind_for = ended - lane.behind_since
+        if (
+            behind_for < BEHIND_FOR_S
+            or lane.drew_for < SHARE_DRAWING_BEHIND * behind_for
+            or ended - lane.behind_logged_at < BEHIND_LOG_INTERVAL_S
+        ):
+            return
+        lane.behind_logged_at = ended
+        if lane.name is _LaneName.LATE:
+            late = [e.drawn.name for e in self._entries.values() if e.lane is lane.name]
+            _LOGGER.warning(
+                "Too slow to draw for their frame rates, for %.0f s now: %s. A simpler "
+                "effect, fewer pixels or a lower frame rate help.",
+                behind_for,
+                ", ".join(sorted(late)),
+            )
+            return
+        _LOGGER.warning(
+            "This computer can't draw the lights as fast as their frame rates ask: "
+            "for %.0f s, all of them have been slower. Fewer lights at once, lower "
+            "frame rates or simpler effects on the largest lights help.",
+            behind_for,
+        )
 
     # On the watch's thread.
 

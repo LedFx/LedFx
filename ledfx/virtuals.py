@@ -2,7 +2,7 @@ import asyncio
 import logging
 import threading
 import time
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from functools import cached_property
@@ -113,6 +113,8 @@ MAX_GAP_PIXELS = 512 * 512
 # How long Virtual.deactivate waits for a frame that is drawn at that moment.
 # Only a frame that hangs takes this long.
 FRAME_STOP_SECONDS = 1.0
+# How often a pause looks whether the frames that were being drawn have ended.
+LOOK_AT_FRAMES_S = 0.02
 
 # How long the drawing thread waits before it tries a frame again whose
 # virtual's lock the loop holds: it never waits for the lock.
@@ -122,8 +124,15 @@ LOCK_RETRY_S = 0.001
 # otherwise hold its last frame), until a frame works again.
 FAILED_FRAMES_BEFORE_DARK = 10
 
+# A frame goes to the devices segment by segment, or all pixels of a device at
+# once through index arrays (_compile_device_remap). A segment costs about as
+# much as 40 pixels through the arrays, and with few segments either way is
+# quick. Measured on Python 3.11 and 3.14 with 64 to 65,536 pixels.
+AT_ONCE_FROM_SEGMENTS = 16
+AT_ONCE_BELOW_PIXELS_A_SEGMENT = 40
+
 # The most one-shots (flashes) a virtual runs at once. Each runs on every
-# frame inside the virtual's lock, so a flood of them slows the render thread
+# frame inside the virtual's lock, so a flood of them slows the drawing thread
 # and then the API, which takes the same lock to add one (#2040).
 MAX_ONESHOTS_PER_VIRTUAL = 64
 
@@ -350,7 +359,6 @@ class Virtual:
         self.lock = threading.Lock()
         self.clear_handle = None
         self._streaming = False
-        self.complex_segments = config.complex_segments
 
         # Precompiled device remap structure for fast pixel mapping
         # Maps virtual indices to device indices per device
@@ -596,27 +604,32 @@ class Virtual:
             and (start_pixel, end_pixel) == (0, device.pixel_count - 1)
         )
 
+    def _is_quicker_at_once(self) -> bool:
+        """Whether a frame reaches the devices quicker through index arrays
+        than segment by segment: with many short segments."""
+        widths = [
+            end - start + 1
+            for device_id, start, end, _ in self._segments
+            if not is_gap(self._ledfx.devices, device_id)
+        ]
+        return len(widths) >= AT_ONCE_FROM_SEGMENTS and sum(
+            widths
+        ) < AT_ONCE_BELOW_PIXELS_A_SEGMENT * len(widths)
+
     def _compile_device_remap(self):
         """
-        Precompile device remap structure for fast pixel mapping in flush().
-        Only active when complex_segments is enabled.
+        Precompile device remap structure for fast pixel mapping in flush(),
+        when it is the quicker way (_is_quicker_at_once).
         Builds src (virtual indices) and dst (device indices) arrays per device.
         """
         device_remap = {}
 
-        if not self.complex_segments:
-            # Complex segments disabled - skip compilation
+        # Only compile for span mode - copy mode needs different handling
+        if self._config.mapping != "span" or not self._is_quicker_at_once():
             self._device_remap = {}
             return
 
-        if self._config.mapping != "span":
-            # Only compile for span mode - copy mode needs different handling
-            self._device_remap = {}
-            return
-
-        _LOGGER.info(
-            "Virtual %s: compiling device remap for complex segments", self.log_name
-        )
+        _LOGGER.debug("Virtual %s: compiling device remap", self.log_name)
 
         # Group segments by device and build index arrays
         device_buffers = {}  # {device_id: {"src": list, "dst": list}}
@@ -887,11 +900,17 @@ class Virtual:
             self.deactivate()
 
     def show_black_while_paused(self) -> None:
-        """Wait for a frame that was being drawn as the pause came, and show
-        black in the previews. The devices get theirs from the manager."""
+        """Show black in the previews. The devices get theirs from the manager."""
         assert_loop_thread(self._ledfx.loop)
-        with self.lock:
-            self._fire_update_event(np.zeros((self.effective_pixel_count, 3)))
+        self._fire_update_event(np.zeros((self.effective_pixel_count, 3)))
+
+    def is_drawing_a_frame(self) -> bool:
+        """Whether a frame is being drawn at this moment. Never waits."""
+        assert_loop_thread(self._ledfx.loop)
+        if not self.lock.acquire(blocking=False):
+            return True
+        self.lock.release()
+        return False
 
     def force_frame(self, color):
         """
@@ -899,7 +918,7 @@ class Virtual:
         Use for pre-clearing in calibration scenarios
         """
         assert_loop_thread(self._ledfx.loop)
-        with self.lock:  # as the render thread draws its own frames
+        with self.lock:  # as the drawing thread draws its frames
             self.assembled_frame = np.full((self.effective_pixel_count, 3), color)
             self.flush(self.assembled_frame)
             self._fire_update_event()
@@ -1059,7 +1078,7 @@ class Virtual:
     def set_dmx_wash(self, rgb: Sequence[float], dimmer: float = 1.0) -> None:
         """Take the virtual over as a solid DMX wash fixture.
 
-        While active, the render thread replaces the assembled frame with a
+        While active, the drawing thread replaces the assembled frame with a
         solid ``rgb * dimmer`` colour, suppressing (but not removing) the
         running effect. Intended for external DMX control (e.g. SoundSwitch via
         the DMX input integration), so an LED run can be programmed alongside
@@ -1147,7 +1166,7 @@ class Virtual:
                 f"Cannot set highlight when {self.name} is not in calibration mode"
             )
 
-        # The render thread reads the range once _hl_state is on: set it last.
+        # The drawing thread reads the range once _hl_state is on: set it last.
         self._hl_device = device_id
         self._hl_start = h.start
         self._hl_end = h.end
@@ -1324,7 +1343,7 @@ class Virtual:
                         self.transitions, frame, transition_frame, weight
                     )
                 if self.transition_frame_counter == self.transition_frame_total:
-                    # This is the render thread: the loop stops the effect that
+                    # This is the drawing thread: the loop stops the effect that
                     # faded out, and takes it out of its registry.
                     finished, self._transition_effect = self._transition_effect, None
                     call_on_loop(self._ledfx.loop, self._discard_effect, finished)
@@ -1379,23 +1398,29 @@ class Virtual:
         self._ledfx.drawing.add(self._frames)
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
 
-    def deactivate(self):
+    def deactivate(self, *, frame_hangs: bool = False) -> None:
+        """Draw no more frames until the next activate. frame_hangs: one is
+        known to hang, so don't wait for it (again)."""
         assert_loop_thread(self._ledfx.loop)
         self._active = False
         self._os_active = False
         # Waits for a frame that is drawn at this moment, not for the time
         # between two frames.
-        if self._frames is not None and not self._ledfx.drawing.remove(
-            self._frames, FRAME_STOP_SECONDS
+        if (
+            not frame_hangs
+            and self._frames is not None
+            and not self._ledfx.drawing.remove(self._frames, FRAME_STOP_SECONDS)
         ):
-            _LOGGER.warning(
-                "Virtual %s: its frame did not end within %.1f s; "
-                "deactivating without it",
-                self.log_name,
-                FRAME_STOP_SECONDS,
-            )
+            self._log_frame_hangs()
         self.deactivate_segments()
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
+
+    def _log_frame_hangs(self) -> None:
+        _LOGGER.warning(
+            "Virtual %s: its frame did not end within %.1f s; going on without it",
+            self.log_name,
+            FRAME_STOP_SECONDS,
+        )
 
     # @lru_cache(maxsize=32)
     # def _normalized_linspace(self, size):
@@ -1424,6 +1449,8 @@ class Virtual:
         """
         if pixels is None:
             pixels = self.assembled_frame
+        if pixels is None:  # no frame yet
+            return
 
         self._advance_oneshots()
 
@@ -1440,17 +1467,14 @@ class Virtual:
         if debug_track:
             flush_start = time.perf_counter()
 
-        # Choose flush path based on complex_segments configuration
-
         if (
-            self.complex_segments
-            and self._config.mapping == "span"
+            self._config.mapping == "span"
             and self._device_remap
             and not self._calibration
         ):
-            self._flush_complex_segments(pixels)
+            self._flush_at_once(pixels)
         else:
-            self._flush_simple_segments(pixels)
+            self._flush_by_segment(pixels)
 
         if debug_track:
             flush_time = time.perf_counter() - flush_start
@@ -1467,9 +1491,9 @@ class Virtual:
                 self._debug_flush_total = 0.0
                 self._debug_flush_frames = 0
 
-    def _flush_simple_segments(self, pixels):
+    def _flush_by_segment(self, pixels):
         """
-        Simple flush using segment-by-segment processing.
+        Flush segment by segment.
         Handles calibration, span mode, and copy mode.
         """
         for device_id, segments in self._segments_by_device.items():
@@ -1517,10 +1541,11 @@ class Virtual:
                         data.append((seg, device_start, device_end))
                 self._send_to_device(device, data)
 
-    def _flush_complex_segments(self, pixels):
+    def _flush_at_once(self, pixels: NDArray[np.floating]) -> None:
         """
-        Optimized flush using precompiled device remap for complex virtuals.
-        Uses scatter-mode with numpy fancy indexing for 13x performance gain.
+        Flush all pixels of a device at once, through the precompiled device
+        remap: the same pixels as _flush_by_segment, quicker with many short
+        segments (span mode only).
         """
         for device_id, remap in self._device_remap.items():
             device = self._ledfx.devices.get(device_id)
@@ -1539,6 +1564,10 @@ class Virtual:
                         virtual_start = int(src_indices.min())
                         virtual_end = int(src_indices.max())
                         oneshot.apply(seg, virtual_start, virtual_end)
+                    if self._oneshots:
+                        # Segment by segment, a one-shot draws into the frame
+                        # itself, which the preview shows afterwards.
+                        pixels[src_indices] = seg
 
                     # Use new scatter mode: send pixels with dst indices
                     data = [(seg, dst_indices)]
@@ -1548,7 +1577,7 @@ class Virtual:
     def _send_to_device(self, device: Device, data: Sequence[SegmentPixels]) -> None:
         """Hand this virtual's segments to the device. When the device sends
         its frame (this is its priority virtual), publish that frame: the
-        device preview and DeviceUpdateEvent, on this render thread."""
+        device preview and DeviceUpdateEvent, on the drawing thread."""
         sent_frame = device.update_pixels(
             self.id, data, copy_sent_frame=self._device_frames.wanted(device.id)
         )
@@ -1569,46 +1598,32 @@ class Virtual:
             )
         )
 
-        # For complex_segments, use simple solid color fill for better performance
-        # Otherwise use optimized batch pattern generation (shared timer call)
-        if self.complex_segments:
-            for _, _, step, device_start, device_end in segments:
-                color = self._calibration_cache.get_next_color()
-                segment_length = device_end - device_start + 1
-                pattern = np.tile(color, (segment_length, 1))
-                data.append((pattern, device_start, device_end))
-        else:
-            # Collect all segment data for batch processing
-            batch_data = []
-            device_positions = []
-            for _, _, step, device_start, device_end in segments:
-                color = self._calibration_cache.get_next_color()
-                segment_length = device_end - device_start + 1
-                batch_data.append((color, segment_length, step))
-                device_positions.append((device_start, device_end))
+        # Collect all segment data for batch processing
+        batch_data = []
+        device_positions = []
+        for _, _, step, device_start, device_end in segments:
+            color = self._calibration_cache.get_next_color()
+            segment_length = device_end - device_start + 1
+            batch_data.append((color, segment_length, step))
+            device_positions.append((device_start, device_end))
 
-            # Generate all patterns with one shared timer call
-            patterns = self._calibration_cache.get_pattern_batch(batch_data)
+        # Generate all patterns with one shared timer call
+        patterns = self._calibration_cache.get_pattern_batch(batch_data)
 
-            # Append patterns to data
-            for pattern, (device_start, device_end) in zip(patterns, device_positions):
-                data.append((pattern, device_start, device_end))
+        # Append patterns to data
+        for pattern, (device_start, device_end) in zip(patterns, device_positions):
+            data.append((pattern, device_start, device_end))
 
         # render the highlight
         if self._hl_state and device_id == self._hl_device:
             color = self._calibration_cache.white_color
             hl_length = self._hl_end - self._hl_start + 1
 
-            # For complex_segments, use simple solid color fill for better performance
-            # Otherwise use optimized cached pattern generation
-            if self.complex_segments:
-                pattern = np.tile(color, (hl_length, 1))
-            else:
-                pattern = self._calibration_cache.get_pattern(
-                    color,
-                    hl_length,
-                    self._hl_step,
-                )
+            pattern = self._calibration_cache.get_pattern(
+                color,
+                hl_length,
+                self._hl_step,
+            )
 
             data.append((pattern, self._hl_start, self._hl_end))
 
@@ -1855,7 +1870,7 @@ class Virtual:
     def replace_config(self, new: VirtualConfig) -> None:
         """Make new the config, as it is (no repair), and apply what changed."""
         assert_loop_thread(self._ledfx.loop)
-        # The render thread draws each frame under this lock: it sees all of the
+        # The drawing thread draws each frame under this lock: it sees all of the
         # change or none of it. A frame halfway would work out the sizes again,
         # and keep them, from a config that is only half applied.
         with self.lock:
@@ -1898,13 +1913,7 @@ class Virtual:
                     reactivate_effect = True
                     self.invalidate_cached_props()
 
-            old_complex_segments = self.complex_segments
-            self.complex_segments = new.complex_segments
-
-            # Recompile remap if complex_segments changed OR if mapping changed while complex_segments is True
-            if old_complex_segments != self.complex_segments or (
-                self.complex_segments and mapping_changed
-            ):
+            if mapping_changed:
                 self._compile_device_remap()
 
             self._ledfx.events.fire_event(
@@ -2118,9 +2127,12 @@ class VirtualManager:
             self._end_what_is_temporary_for_shutdown()
             # Bringing an effect back, above, was the last start.
             self._retired = True
-            for virtual in list(self.values()):
+            virtuals = list(self.values())
+            for virtual in virtuals:
                 virtual.retire()
-                self._blank_for_shutdown(virtual)
+            hanging = self._stop_drawing(virtuals)
+            for virtual in virtuals:
+                self._blank_for_shutdown(virtual, frame_hangs=virtual in hanging)
             # Devices whose cleared segments were not flushed send black.
             self.check_and_deactivate_devices()
         finally:
@@ -2136,25 +2148,45 @@ class VirtualManager:
             except Exception:  # the lights must go dark all the same
                 _LOGGER.exception("Could not end what is temporary at shutdown")
 
+    def _stop_drawing(self, virtuals: Sequence[Virtual]) -> list[Virtual]:
+        """Draw no more frames of virtuals. Returns those whose frame hangs, and
+        logs them. All are waited for at the same time, as docker stop kills
+        LedFx after 10 s."""
+        frames = {v._frames: v for v in virtuals if v._frames is not None}
+        running = self._ledfx.drawing.remove_all(frames, FRAME_STOP_SECONDS)
+        hanging = [frames[drawn] for drawn in running]
+        for virtual in hanging:
+            virtual._log_frame_hangs()
+        return hanging
+
     @staticmethod
-    def _blank_for_shutdown(virtual: Virtual) -> None:
-        """Send one virtual's last, black frame and stop drawing it."""
+    def _blank_for_shutdown(virtual: Virtual, *, frame_hangs: bool) -> None:
+        """Send one virtual's last, black frame and stop drawing it.
+
+        A frame that hangs holds virtual.lock: do without. What it still sends
+        once it ends goes nowhere, as its devices are closed."""
         # A flash or a calibration pattern would be applied over the black
         # frame, and nothing is sent after it.
-        with virtual.lock:
+        if frame_hangs:
             virtual.oneshots.clear()
+        else:
+            with virtual.lock:
+                virtual.oneshots.clear()
         virtual.set_calibration(False)
         try:
-            virtual.clear_frame()
+            if frame_hangs:
+                virtual.flush(np.zeros((virtual.effective_pixel_count, 3)))
+            else:
+                virtual.clear_frame()
         except Exception:
             _LOGGER.warning(
                 "Could not blank virtual %s at shutdown",
                 virtual.log_name,
                 exc_info=True,
             )
-            if virtual.active:
-                # Its frames would light it again: stop them anyway.
-                virtual.deactivate()
+        if virtual.active:
+            # clear_frame did it, unless it failed.
+            virtual.deactivate(frame_hangs=frame_hangs)
 
     def create_from_config(
         self, config: list[VirtualEntry], pause_all: bool = False
@@ -2339,7 +2371,7 @@ class VirtualManager:
         """The virtual with this id, or None.
 
         Safe from any thread: one dict lookup, which the loop's adds and
-        removals cannot tear. Render threads use it to read a source virtual
+        removals cannot tear. The drawing thread uses it to read a source virtual
         (Blender, Radial)."""
         return self._virtuals.get(virtual_id)
 
@@ -2373,13 +2405,38 @@ class VirtualManager:
         return paused
 
     def _turn_lights_black(self) -> None:
-        """Send black to every device in use, after everything was paused."""
-        for virtual in self.values():
-            if virtual.active:
+        """Send black to every device in use, after everything was paused.
+
+        Waits for no frame, as one may hang. One that is being drawn may still
+        put its picture back: its devices get black again once it ends."""
+        virtuals = [virtual for virtual in self.values() if virtual.active]
+        # Before the black, as a frame may end while that is sent.
+        drawing = [virtual for virtual in virtuals if virtual.is_drawing_a_frame()]
+        for virtual in virtuals:
+            virtual.show_black_while_paused()
+        self._send_black(self._ledfx.devices.values())
+        if drawing:
+            self._black_after(drawing)
+
+    def _black_after(self, drawing: Sequence[Virtual]) -> None:
+        """Turn what each of drawing lights black once its frame has ended,
+        unless LedFx goes on before."""
+        if not self._paused or self._retired:
+            return
+        still_drawing: list[Virtual] = []
+        for virtual in drawing:
+            if virtual.is_drawing_a_frame():
+                still_drawing.append(virtual)
+            elif virtual.active:
                 virtual.show_black_while_paused()
-        # Only now: no virtual draws any more, so none puts its picture back
-        # on a device that several share.
-        for device in self._ledfx.devices.values():
+                self._send_black(virtual._devices)
+        if still_drawing:
+            self._ledfx.loop.call_later(
+                LOOK_AT_FRAMES_S, self._black_after, still_drawing
+            )
+
+    def _send_black(self, devices: Iterable[Device]) -> None:
+        for device in devices:
             sent_frame = device.send_black()
             if sent_frame is not None:
                 self._device_frames.publish(device.id, sent_frame)

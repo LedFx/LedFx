@@ -10,7 +10,7 @@ it names are in `ledfx/loop_thread.py`.
 | Context | Where it runs | What it owns or does |
 | --- | --- | --- |
 | Main loop | `LedFxCore.loop` (`ledfx/core.py`): the API, WebSocket clients, integrations' handlers, timers | The registries (virtuals, devices, effects, scenes, integrations), `ConfigStore.data`, the Virtual and Device lifecycle (create, activate, update, delete), every asyncio object, and the now-playing state. |
-| Render threads | One per active virtual: `Virtual.thread_function` in `ledfx/virtuals.py`, started by `Virtual.activate` as thread `Virtual: <id>` | Produce frames only: assemble the effect, flush it to the devices, submit previews. |
+| Drawing thread | One for each core: `LedFxCore.drawing` (`ledfx/drawing.py`), thread `Drawing`. It runs while something is drawn: see [Drawing](#drawing) | Produces frames only: runs the steps of time-based effects, assembles each virtual's frame, flushes it to the devices, submits previews. |
 | Sender threads | One per active device whose sends can wait (`Device.SENDS_CAN_WAIT`): `FrameSender` in `ledfx/devices/frame_sender.py`, thread `Sender: <device name>` | Send the newest frame through the device's output, so that a serial line, a TCP connection or a DTLS stream doesn't hold up the drawing. |
 | Audio producers | The PortAudio callback, `AudioInputSource._audio_sample_callback` in `ledfx/effects/audio.py`; or the Sendspin stream's own thread and loop in `ledfx/sendspin/stream.py` | Analyse audio and notify subscribers (`_invoke_callbacks`). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
 | Foreign library threads | paho (`MqttClient` in `ledfx/integrations/mqtt.py`, used by the MQTT and MQTT_HASS integrations), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
@@ -120,7 +120,7 @@ result does.
 
 - **The work** is an awaitable already off the loop: a
   `loop.run_in_executor(executor, blocking_call)` future, or a coroutine
-  that awaits one. It runs without the lock, so a render thread is never
+  that awaits one. It runs without the lock, so the drawing thread is never
   kept waiting on the network.
 - **The check and the change** happen together under the owner's lock:
   `is_current()` and then `apply(result)`, or `on_failure(error)` when
@@ -136,6 +136,42 @@ result does.
 - To start the work from another thread, hand it to the loop first (see
   [Crossing to the loop](#crossing-to-the-loop)), with the ticket read
   under the lock at that moment.
+
+## Drawing
+
+`Drawing` (`ledfx/drawing.py`) keeps a list of what draws, each a
+`Drawn`: a virtual's frames (`Virtual.draw_frame`), a time-based effect's
+steps (`TemporalEffect.step`), or anything else with a function that draws
+once and returns the seconds until it is due again. One thread draws the
+most overdue first. Many threads would queue for Python's interpreter lock,
+and with many lights that costs more than the drawing.
+
+- **A late frame is drawn once**, not made up for. When there is more to
+  draw than the computer can, all lights slow down together. After 10 s
+  of that, LedFx logs a warning, at most every 10 minutes.
+- **One slow light doesn't slow down the others.** What takes 25 ms or
+  longer to draw on average goes to a second thread for late work,
+  `Drawing late work`. A slow frame now and then moves nothing, as a computer
+  has something else to do at times. Late work is tried on the first thread
+  again after 2 s, then after twice as long each time it is still slow there,
+  at most 10 minutes. It may have been slow only because two threads were
+  drawing. A light that stays too slow for its frame rate is named in a
+  warning.
+- **A draw must not wait.** `Virtual.draw_frame` takes `Virtual.lock` only
+  if it is free, and is due again 1 ms later if not. A device whose sends
+  can wait sends from a thread of its own ([Device output](#device-output)).
+- **A draw that hangs** (100 ms) keeps its thread, and the others go on, on
+  a new one. Its stack is logged, at most every 10 minutes. A draw
+  that hangs counts as a slow one; or it is dropped, if it asks for that
+  (`WhenItHangs.IS_DROPPED`). A thread `Drawing watch` looks for hangs.
+- **Threads give way after 1 ms**, not Python's 5 (`SWITCH_INTERVAL_S`), in
+  the whole process: the lights wait that long for the interpreter lock each
+  time they send while late work computes.
+- **A draw that raises** is logged, and due again. After 10 failing frames
+  in a row a virtual sends black until a frame works again.
+- **Taking something off the list** (`Drawing.remove`) waits for a draw of
+  it that is running, for as long as the caller says, and never for the
+  pause between two draws.
 
 ## Device output
 
@@ -259,8 +295,9 @@ on the loop. The device never opens or closes it itself.
 effects, sends every virtual a last black frame and retires it
 (`Virtual.retire`). The loop runs on for seconds after that, so a request, a
 message or a timer can still ask for an effect: a retired virtual refuses it
-with a RuntimeError, and starts no render thread. The process would wait for
-such a thread for ever.
+with a RuntimeError, so nothing lights the devices again. Once the devices
+are shut down, `async_stop` stops the drawing, and waits at most
+`DRAWING_STOP_SECONDS` for a frame that is drawn at that moment.
 
 Once `LedFxCore.start` has returned, the entry point (`ledfx/__main__.py`)
 closes the loop. After an in-place restart (exit code 4) it makes a new core
@@ -303,12 +340,14 @@ Take locks in this order, and never the other way round:
 3. `Device.lock` (`ledfx/devices/__init__.py`)
 4. a device's `device_lock`
 5. leaf locks, which call nothing that takes another lock: a device's
-   `OutputSupervisor` lock, its `FrameSender`'s condition, `Events._lock`, `PreviewSampler._lock`,
+   `OutputSupervisor` lock, its `FrameSender`'s condition, `Drawing`'s
+   condition, `Events._lock`, `PreviewSampler._lock`,
    `ConfigStore._write_lock` and the like.
 
-The render thread holds `Virtual.lock` while it assembles and flushes a
+The drawing thread holds `Virtual.lock` while it assembles and flushes a
 frame, so code holding a device or effect lock must not call into a
-virtual.
+virtual. It never waits for that lock: the loop may hold it while it waits
+for a step of an effect to end.
 
 ## Rules for contributors
 
@@ -316,15 +355,15 @@ virtual.
   else meanwhile, including code that wants the same lock.
 - **`Effect.lock` is not reentrant** (a plain `threading.Lock`): a method
   that holds it must not call another that takes it.
-- **No blocking I/O on the loop or under the render locks.** Files, DNS,
+- **No blocking I/O on the loop or on the drawing thread.** Files, DNS,
   sockets and HTTP go to the executor (ruff's ASYNC rules refuse the plain
-  cases inside a coroutine, but not in a function it calls); a render thread holding
-  `Virtual.lock` must not wait on the network or the disk.
+  cases inside a coroutine, but not in a function it calls). What the drawing
+  thread waits for, every light waits for.
 - **A thread that another one joins waits on a `threading.Event`**, which
   the stop sets, not in a long `time.sleep`: whoever stops it, often the
-  loop or a render thread, would wait out the sleep. `TemporalEffect`
-  (`ledfx/effects/temporal.py`) sleeps only the last 20 ms of its pause,
-  to keep its pace on Windows.
+  loop, would wait out the sleep.
+- **What draws again and again goes on the drawing thread** as a `Drawn`,
+  not on a thread of its own.
 - **Timers that change state use `loop.call_later`**, armed on the loop,
   not `threading.Timer`: the callback then runs on the loop, and
   cancelling it is a plain `TimerHandle.cancel` there.
@@ -340,10 +379,10 @@ virtual.
 
 - `Events.fire_event` (`ledfx/events.py`): filters on the calling thread,
   then each listener runs on the loop through `call_on_loop`.
-- `Virtual.assemble_frame` (`ledfx/virtuals.py`): the render thread takes
+- `Virtual.assemble_frame` (`ledfx/virtuals.py`): the drawing thread takes
   the effect that has faded out of its slot, and `call_on_loop` hands it to
   the loop, which stops it and removes it from the effect registry.
-- `PreviewSampler` (`ledfx/preview.py`): render threads submit copies
+- `PreviewSampler` (`ledfx/preview.py`): the drawing thread submits copies
   under a leaf lock; only the loop's `_tick` creates timers.
 - Hue (`ledfx/devices/hue.py`): `_connect_to` starts the entertainment
   zone in the executor, then connects only while its `OpenAttempt` is

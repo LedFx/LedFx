@@ -336,6 +336,144 @@ def test_slow_ones_are_not_tried_again_at_the_same_time(
     assert min(after - before for before, after in pairwise(times)) >= BACK_APART_S
 
 
+BEHIND = "can't draw the lights as fast as their frame rates ask"
+
+
+def light_that_takes(
+    clock: FakeClock, seconds: float, *, due_in: float, until: float
+) -> tuple[Drawn, threading.Event]:
+    """A light whose every frame takes seconds and is due again due_in after
+    it, drawn until the clock shows until; the event says that it is over."""
+    over = threading.Event()
+
+    def draw() -> float | None:
+        clock.move(seconds)
+        if clock() >= until:
+            over.set()
+            return None
+        return due_in
+
+    return Drawn("light", draw), over
+
+
+@pytest.mark.parametrize(
+    ("seconds", "due_in", "until", "warnings"),
+    [
+        # A frame of 20 ms at 60 fps: due again after the shortest pause.
+        pytest.param(0.02, 0.001, 30.0, 1, id="too slow for its frame rate"),
+        pytest.param(0.02, 0.001, 620.0, 2, id="again after ten minutes"),
+        pytest.param(0.02, 0.001, 9.0, 0, id="not for long"),
+        pytest.param(0.01, 0.006, 30.0, 0, id="on time"),
+        # An effect may ask for a step every ms.
+        pytest.param(0.0001, 0.001, 30.0, 0, id="quick steps"),
+    ],
+)
+def test_lights_that_are_behind_for_long_are_warned_about(
+    clock: FakeClock,
+    faked: Drawing,
+    caplog: pytest.LogCaptureFixture,
+    seconds: float,
+    due_in: float,
+    until: float,
+    warnings: int,
+) -> None:
+    light, over = light_that_takes(clock, seconds, due_in=due_in, until=until)
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        faked.add(light)
+        clock.start()
+        assert over.wait(WAIT_S)
+        assert faked.remove(light, WAIT_S)
+
+    assert caplog.text.count(BEHIND) == warnings
+
+
+def test_one_light_that_is_too_slow_is_named(
+    clock: FakeClock, faked: Drawing, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The others go on without it, so it is not all of them that are behind."""
+    slow, over = light_that_takes(clock, 0.06, due_in=0.001, until=30.0)
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        faked.add(slow)
+        clock.start()
+        assert over.wait(WAIT_S)
+        assert faked.remove(slow, WAIT_S)
+
+    assert caplog.text.count("Too slow to draw for their frame rates") == 1
+    assert "10 s now: light." in caplog.text
+    assert BEHIND not in caplog.text
+
+
+def test_lights_that_catch_up_in_between_are_not_warned_about(
+    clock: FakeClock, faked: Drawing, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Behind for 8 s, on time for a moment, and behind for 8 s again."""
+    light, over = light_that_takes(clock, 0.02, due_in=0.001, until=16.0)
+    behind = light.draw
+    pauses = iter([0.05])
+
+    def draw() -> float | None:
+        due_in = behind()
+        return due_in if due_in is None or clock() < 8.0 else next(pauses, due_in)
+
+    light.draw = draw
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        faked.add(light)
+        clock.start()
+        assert over.wait(WAIT_S)
+        assert faked.remove(light, WAIT_S)
+
+    assert caplog.text.count(BEHIND) == 0
+
+
+def test_quick_steps_after_a_busy_time_are_not_warned_about(
+    clock: FakeClock, faked: Drawing, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The time that went into drawing counts from the last pause on."""
+    over = threading.Event()
+    paused = False
+
+    def draw() -> float | None:
+        nonlocal paused
+        if clock() < 9.0:
+            clock.move(0.02)
+            return 0.001
+        if not paused:
+            paused = True
+            return 0.05
+        clock.move(0.0001)
+        if clock() >= 21.0:
+            over.set()
+            return None
+        return 0.001
+
+    light = Drawn("light", draw)
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        faked.add(light)
+        clock.start()
+        assert over.wait(WAIT_S)
+        assert faked.remove(light, WAIT_S)
+
+    assert caplog.text.count(BEHIND) == 0
+
+
+def test_many_lights_that_leave_no_pause_are_warned_about(
+    clock: FakeClock, faked: Drawing, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Ten lights of 2 ms each at 60 fps: 20 ms of work every 17 ms.
+    lights = [
+        light_that_takes(clock, 0.002, due_in=0.015, until=12.0) for _ in range(10)
+    ]
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        for light, _ in lights:
+            faked.add(light)
+        clock.start()
+        for light, over in lights:
+            assert over.wait(WAIT_S)
+            assert faked.remove(light, WAIT_S)
+
+    assert caplog.text.count(BEHIND) == 1
+
+
 class Hang:
     """A draw that hangs until it is let go, the first time, and is slow the
     next four times."""
@@ -549,6 +687,31 @@ def test_one_that_takes_itself_off_does_not_wait_for_its_own_draw(
 
     assert real.remove(light, WAIT_S)
     assert removed == [True]
+
+
+def test_several_are_taken_off_together(real: Drawing) -> None:
+    """Both draws hang, so each has a thread. The wait is for the last to end."""
+    began = {name: threading.Event() for name in ("first", "last")}
+    let_go = {name: threading.Event() for name in ("first", "last")}
+
+    def light(name: str) -> Drawn:
+        def draw() -> float:
+            began[name].set()
+            let_go[name].wait(WAIT_S)
+            return 0.0
+
+        return Drawn(name, draw)
+
+    first, last = lights = [light("first"), light("last")]
+    for one in lights:
+        real.add(one)
+    assert all(event.wait(WAIT_S) for event in began.values())
+
+    assert real.remove_all(lights, 0.01) == [first, last]
+    threading.Timer(0.1, let_go["first"].set).start()
+    threading.Timer(0.3, let_go["last"].set).start()
+    assert real.remove_all(lights, WAIT_S) == []
+    assert let_go["last"].is_set()
 
 
 def wait_for_the_threads_to_end(real: Drawing) -> None:

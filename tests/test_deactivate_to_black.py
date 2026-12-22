@@ -2,6 +2,7 @@
 the device sends one black frame before it deactivates. When everything is
 paused, each device in use sends one."""
 
+import asyncio
 import threading
 from collections.abc import Iterator, Mapping
 from unittest.mock import MagicMock
@@ -218,28 +219,96 @@ def test_a_device_in_no_use_sends_nothing_when_everything_pauses(
     assert frames == []
 
 
-def test_black_comes_after_a_frame_that_was_being_drawn(
+async def test_a_pause_does_not_wait_for_a_frame_that_is_being_drawn(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """It may hang. What it still sends when it ends is followed by black."""
+    ledfx.loop = asyncio.get_running_loop()
     frames = lamp(ledfx, monkeypatch)
     strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
-    drawing, paused = threading.Event(), threading.Event()
+    drawing, let_go = threading.Event(), threading.Event()
 
     def draw_a_frame() -> None:
         with strip.lock:
             drawing.set()
-            assert paused.wait(5)
+            let_go.wait(5)
             strip.flush(lit(4))
 
     renderer = threading.Thread(target=draw_a_frame)
     renderer.start()
     assert drawing.wait(5)
-    # The loop waits for the frame: let it end once the pause has begun.
-    threading.Timer(0.05, paused.set).start()
-    ledfx.virtuals.set_paused(True)
-    renderer.join(5)
 
-    assert len(frames) == 2 and frames[0].any() and is_black(frames[1])
+    ledfx.virtuals.set_paused(True)
+    assert not let_go.is_set() and renderer.is_alive()
+    assert len(frames) == 1 and is_black(frames[0])
+
+    let_go.set()
+    async with asyncio.timeout(5):
+        while len(frames) < 3:
+            await asyncio.sleep(0.01)
+    assert frames[1].any() and is_black(frames[2])
+    # Once is enough.
+    await asyncio.sleep(0.2)
+    assert len(frames) == 3
+
+
+async def test_black_follows_a_frame_that_ends_while_the_black_is_sent(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledfx.loop = asyncio.get_running_loop()
+    frames = lamp(ledfx, monkeypatch)
+    strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
+    drawing, black_is_sent = threading.Event(), threading.Event()
+
+    def draw_a_frame() -> None:
+        with strip.lock:
+            drawing.set()
+            black_is_sent.wait(5)
+            strip.flush(lit(4))
+
+    renderer = threading.Thread(target=draw_a_frame)
+
+    def record(data: NDArray[np.float64]) -> None:
+        frames.append(data.copy())
+        if threading.current_thread() is not renderer and not black_is_sent.is_set():
+            black_is_sent.set()
+            renderer.join(5)
+
+    monkeypatch.setattr(ledfx.devices.get("lamp"), "flush", record)
+    renderer.start()
+    assert drawing.wait(5)
+
+    ledfx.virtuals.set_paused(True)
+    await asyncio.sleep(0.2)
+
+    assert len(frames) == 3 and frames[1].any() and is_black(frames[2])
+
+
+async def test_no_black_comes_late_once_ledfx_goes_on(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledfx.loop = asyncio.get_running_loop()
+    frames = lamp(ledfx, monkeypatch)
+    strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
+    held, let_go = threading.Event(), threading.Event()
+
+    def hold_the_lock() -> None:
+        with strip.lock:
+            held.set()
+            let_go.wait(5)
+
+    renderer = threading.Thread(target=hold_the_lock)
+    renderer.start()
+    assert held.wait(5)
+    ledfx.virtuals.set_paused(True)
+
+    ledfx.virtuals.set_paused(False)
+    let_go.set()
+    renderer.join(5)
+    strip.flush(lit(4))
+    await asyncio.sleep(0.2)
+
+    assert frames[-1].any()
 
 
 def test_a_test_pattern_stays_when_everything_pauses(

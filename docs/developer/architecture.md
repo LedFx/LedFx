@@ -48,7 +48,7 @@ the core-owned `PreviewSampler` (`ledfx/preview.py`):
 - After rendering a frame, a virtual (in `_fire_update_event`) and a device
   (in `update_pixels`, before `flush`) ask the sampler whether a
   `visualisation_update` subscriber could match that source. Only then do
-  they copy the frame and submit the copy, from the render thread.
+  they copy the frame and submit the copy, from the drawing thread.
 - The sampler keeps only the newest frame per source, keyed by what it is (a
   virtual or a device) and its id. Older frames that were not yet sent are
   dropped.
