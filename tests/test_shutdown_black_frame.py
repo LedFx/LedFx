@@ -18,6 +18,7 @@ from numpy.typing import NDArray
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.configuration.models import PatternPart
 from ledfx.devices import Device, DeviceManager
+from ledfx.effect_builder.effect import BuiltEffect
 from ledfx.effects import EffectRegistry
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.events import Event, Events, LedFxShutdownEvent
@@ -205,6 +206,38 @@ async def test_the_last_frame_of_a_light_that_hangs_is_black(
     assert not let_go.is_set()
     assert frames and not frames[-1].any()
     let_go.set()
+
+
+async def test_a_light_whose_draft_hangs_goes_black_too(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core.loop = asyncio.get_running_loop()
+    _, frames = recording_device(core, monkeypatch)
+    let_go = threading.Event()
+    virtual = await hanging_strip(core, monkeypatch, let_go)
+    virtual._active = False  # it runs only for its draft
+    virtual._draft = MagicMock(spec=BuiltEffect)
+
+    core.events.fire_event(LedFxShutdownEvent())
+    await run_listeners()
+
+    assert not let_go.is_set()
+    assert frames and not frames[-1].any()
+    assert not virtual.runs
+    let_go.set()
+
+
+async def test_a_light_that_ran_for_its_draft_only_goes_black_after_it(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, frames = recording_device(core, monkeypatch)
+    virtual = red_strip(core)
+    virtual.clear_frame()
+    draft = MagicMock(spec=BuiltEffect)
+    core.virtuals.show_draft("strip", draft, MagicMock())
+    frames.clear()
+    core.virtuals.end_draft("strip", draft)
+    assert frames and not frames[0].any()
 
 
 async def test_a_light_that_hangs_and_cannot_send_leaves_the_others_black(

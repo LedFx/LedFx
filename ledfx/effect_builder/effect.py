@@ -44,7 +44,7 @@ _START_AFRESH_AFTER_S = 10.0
 _WORKS_AFTER_S = 10.0
 
 _NO_SPECTRUM: Floats = np.zeros(0, np.float32)
-_SILENCE = Signals({}, {}, _NO_SPECTRUM)
+SILENCE = Signals({}, {}, _NO_SPECTRUM)
 
 
 @dataclass(frozen=True)
@@ -102,7 +102,7 @@ class BuiltEffect(AudioReactiveEffect):
         self._undrawn_s = 0.0
         self._skipped_last = False
         self._listener = Listener()
-        self._signals = _SILENCE
+        self._signals = SILENCE
         self._heard_at = float("-inf")
         super().__init__(ledfx, config)
 
@@ -162,6 +162,18 @@ class BuiltEffect(AudioReactiveEffect):
         self._failure = None
         self._dark = False
         self._started_afresh_at = float("-inf")
+
+    def go_on_from(self, other: "BuiltEffect") -> None:
+        """Draw on from where other is, so that nothing jumps when this one takes
+        its place: its time, what its nodes remember and what it hears."""
+        with other.lock:
+            memory, pace = other._memory.copy(), other._pace.pace
+            listener, signals = other._listener.copy(), other._signals
+            heard_at = other._heard_at
+        with self.lock:
+            self._memory, self._pace = memory, PaceKeeper(pace)
+            self._listener, self._signals = listener, signals
+            self._heard_at = heard_at
 
     # ---- the sound
 

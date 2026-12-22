@@ -696,6 +696,44 @@ def test_a_trial_finds_the_pace(
     assert effect.try_out(_square(core)) is pace
 
 
+def test_a_slow_first_frame_does_not_count_in_a_trial(
+    core: MagicMock,
+    strip: Virtual,
+    slow_shapes: list[float],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It makes the tables of colours."""
+    effect = _run(core, strip, _light(core, 1))
+    slow = DRAWERS["shape"].draw
+
+    def slow_once(
+        drawer: Drawer, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        image = slow(drawer, params, moment, images)
+        slow_shapes[0] = 0.0
+        return image
+
+    monkeypatch.setattr(DRAWERS["shape"], "draw", slow_once)
+    slow_shapes[0] = 10 * budget_of(strip)
+    assert effect.try_out(_square(core)) is Pace.FULL
+
+
+def test_one_that_goes_on_from_another_leaves_that_as_it_is(
+    core: MagicMock, strip: Virtual, clock: _Clock
+) -> None:
+    waves = _version(core, _node("a", "waves", params=WAVES))
+    covered = _run(core, strip, waves)
+    _frame(strip, clock)
+    before = covered._memory.copy()
+    draft = BuiltEffect(core, {}, _version(core, _node("a", "waves", params=WAVES)))
+    draft.go_on_from(covered)
+    assert draft._memory == before
+    core.virtuals.show_draft(strip.id, draft, MagicMock())
+    _frame(strip, clock)
+    assert draft._memory != before
+    assert covered._memory == before
+
+
 def test_a_trial_does_not_count_what_other_threads_do(
     core: MagicMock,
     strip: Virtual,

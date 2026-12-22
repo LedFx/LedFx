@@ -1086,11 +1086,11 @@ class Device(BaseRegistry, Generic[OutputT]):
         Returns the first virtual that has the highest refresh rate of all virtuals
         associated with this device
         """
-        if not any(virtual.active for virtual in self._virtuals_objs):
+        if not any(virtual.runs for virtual in self._virtuals_objs):
             return None
 
         refresh_rate = max(
-            virtual.refresh_rate for virtual in self._virtuals_objs if virtual.active
+            virtual.refresh_rate for virtual in self._virtuals_objs if virtual.runs
         )
         return next(
             virtual

@@ -21,6 +21,12 @@ _LOGGER = logging.getLogger(__name__)
 _EVENT_AUTOMATED: ContextVar[bool] = ContextVar("ledfx_event_automated", default=False)
 
 
+def is_automated() -> bool:
+    """Whether LedFx itself does what happens now (Events.automated), not a
+    person."""
+    return _EVENT_AUTOMATED.get()
+
+
 class Event:
     """Base for events"""
 
