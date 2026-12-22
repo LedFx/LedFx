@@ -482,7 +482,9 @@ class AudioInputSource:
 
         if not preferred_name:
             # None was chosen, and none has been open: LedFx had no input until
-            # now, say. An open takes the default one.
+            # now, say. An open takes the default one: an index without a name
+            # may belong to another input by now.
+            self._update_device_config(None)
             return True
 
         _LOGGER.info(

@@ -235,6 +235,28 @@ def test_an_input_that_comes_after_ledfx_started_is_opened_for_an_effect(
     assert core.audio_service.input_status().reason is None
 
 
+def test_an_input_that_never_opened_is_not_mistaken_for_the_one_with_its_index(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx took the default input as it started, but that was busy, so only
+    its index is known. By then another input has that index."""
+    portaudio.plugged_in = ["wanted"]
+    core = a_core(always_on=False, audio=AudioConfig())
+    assert AudioInputSource.restart_portaudio(core)
+    portaudio.busy["wanted"] = 3  # each of LedFx's tries
+    listen(core)
+    assert portaudio.streams == []
+    assert core.config.audio.audio_device_name == ""
+
+    portaudio.plugged_in = ["other", "wanted"]
+    monkeypatch.setitem(portaudio.default.device, "input", 1)
+    core.audio_service.handle_device_list_change()
+
+    assert open_devices(portaudio) == ["wanted"]
+    assert core.config.audio.audio_device_name == "ALSA: wanted"
+    assert core.config.audio.audio_device == 1
+
+
 def test_an_input_that_comes_stays_closed_while_nobody_listens(
     portaudio: FakePortAudio,
 ) -> None:
