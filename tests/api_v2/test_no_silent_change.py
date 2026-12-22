@@ -55,6 +55,7 @@ SHOWS: Mapping[str, Resource] = {
     "/integrations/{integration_id}/listeners": Resource.INTEGRATION,
     "/integrations/{integration_id}/mappings": Resource.INTEGRATION,
     "/integrations/{integration_id}/triggers": Resource.INTEGRATION,
+    "/jobs/{job_id}": Resource.JOB,
     "/now-playing": Resource.NOW_PLAYING,
     "/playlist-player": Resource.PLAYLIST_PLAYER,
     "/playlists": Resource.PLAYLIST,
@@ -110,7 +111,6 @@ NO_NOTICE = frozenset(
         "/integrations/{integration_id}/event-types",  # it follows the scenes
         "/integrations/{integration_id}/mappings/{mapping_id}",  # the list has it
         "/integrations/{integration_id}/widgets",  # LedFx asks QLC+ each time
-        "/jobs/{job_id}",  # who started a job asks until it has ended
         "/scenes/{scene_id}/removal",  # it follows what uses the scene
         "/serial-ports",  # LedFx looks when it is asked
         "/system/updates",  # LedFx asks GitHub each time
@@ -586,6 +586,7 @@ async def _shown(client: Client) -> Shown:
         Resource.SNAPCAST_SERVER: ("{server_id}", list(core.snapcast_servers.all())),
         Resource.INTEGRATION: ("{integration_id}", list(core.integrations)),
         Resource.VENUE: ("{venue_id}", list(core.venues.list_venues())),
+        Resource.JOB: ("{job_id}", []),  # test_jobs.py has its notices
         Resource.COLOR: ("{color_id}", core.palette.colors.ids()),
         Resource.GRADIENT: ("{gradient_id}", core.palette.gradients.ids()),
         Resource.EFFECT_DEFINITION: (

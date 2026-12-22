@@ -63,7 +63,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.migrations.dmx_mapping_ids import data_with_mapping_ids
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import LedFxError, NotFound, ensure_writable
-from ledfx.events import Resource, ResourceChangedEvent
+from ledfx.events import DmxHeardEvent, Event, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.integrations import Integration, StoredData
 from ledfx.loop_thread import assert_loop_thread
@@ -816,6 +816,7 @@ class DMXInput(Integration):
                 self._protocol = None
             self._release_all()
             self._streams.clear()
+            self._tell_what_it_hears()
             await super().disconnect(f"{self.name} stopped")
 
     # ------------------------------------------------------------------
@@ -867,6 +868,11 @@ class DMXInput(Integration):
         while True:
             await asyncio.sleep(1.0 / self.config.update_fps)
             self._process()
+            self._tell_what_it_hears()
+
+    def _tell_what_it_hears(self) -> None:
+        if self._ledfx.events.has_listeners(Event.DMX_HEARD):
+            self._ledfx.events.fire_event(DmxHeardEvent(self.id, self.get_live_dmx()))
 
     def _process(self) -> None:
         """Apply the latest DMX with every mapping."""

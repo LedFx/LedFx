@@ -1,30 +1,48 @@
 """The jobs that v2 routes started: running, or finished lately."""
 
 import asyncio
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from functools import partial
-from typing import Annotated
+from typing import Annotated, TypeVar
 from uuid import uuid4
 
 from aiohttp import web
+from typing_extensions import override
 
 from ledfx.api.v2.core.binding import Depends
 from ledfx.api.v2.core.problem import logged_problem
 from ledfx.api.v2.models.jobs import Found, Job, JobKind
 from ledfx.configuration.fields import JobId
 from ledfx.errors import NotFound
+from ledfx.events import Events, Resource, ResourceChange, ResourceChangedEvent
+
+T = TypeVar("T")
 
 # How many finished jobs can still be read. The oldest is forgotten first.
 FINISHED_JOBS_KEPT = 100
 
 
+class GrowingList(list[T]):
+    """What a search has found so far. It says when something is appended."""
+
+    on_growth: Callable[[], None] | None = None
+
+    @override
+    def append(self, item: T) -> None:
+        super().append(item)
+        if self.on_growth is not None:
+            self.on_growth()
+
+
 class Jobs:
-    """Runs jobs and remembers them, in memory only. Loop only.
+    """Runs jobs and remembers them, in memory only. Loop only. Tells events
+    when one starts, finds something, ends or is forgotten.
 
     The number of running jobs has no limit of its own: a route whose work is
     not worth doing twice at once hands out the job already running()."""
 
-    def __init__(self) -> None:
+    def __init__(self, events: Events | None = None) -> None:
+        self._events = events
         self._jobs: dict[JobId, Job] = {}  # the finished ones in finishing order
         self._tasks: dict[JobId, asyncio.Task[None]] = {}  # of the running ones
         self._targets: dict[JobId, str | None] = {}  # of the running ones
@@ -36,13 +54,17 @@ class Jobs:
         result: Found | None = None,
         target: str | None = None,
     ) -> Job:
-        """Run work as a job. result is the list that work appends to. target
-        says what it works on, for a kind that can run on several at once."""
+        """Run work as a job. result is the list that work appends to, and a
+        GrowingList for a notice each time. target says what it works on, for a
+        kind that can run on several at once."""
         job = Job(JobId(str(uuid4())), kind, "running", result, problem=None)
         self._jobs[job.id] = job
         self._targets[job.id] = target
         self._tasks[job.id] = task = asyncio.create_task(work)
         task.add_done_callback(partial(self._finish, job))
+        if isinstance(result, GrowingList):
+            result.on_growth = partial(self._tell, job.id)
+        self._tell(job.id)
         return job
 
     def running(self, kind: JobKind, target: str | None = None) -> Job | None:
@@ -76,9 +98,15 @@ class Jobs:
             job.status = "succeeded"
         del self._tasks[job.id], self._targets[job.id]
         self._jobs[job.id] = self._jobs.pop(job.id)  # now the latest to finish
+        self._tell(job.id)
         finished = [j.id for j in self._jobs.values() if j.status != "running"]
         for job_id in finished[:-FINISHED_JOBS_KEPT]:
             del self._jobs[job_id]
+            self._tell(job_id, "removed")
+
+    def _tell(self, job_id: JobId, change: ResourceChange = "changed") -> None:
+        if self._events is not None:
+            self._events.fire_event(ResourceChangedEvent(Resource.JOB, job_id, change))
 
 
 JOBS_KEY: web.AppKey[Jobs] = web.AppKey("v2_jobs")
@@ -91,9 +119,9 @@ def _get_jobs(request: web.Request) -> Jobs:
 JobsDep = Annotated[Jobs, Depends(_get_jobs)]
 
 
-def add_jobs(app: web.Application) -> None:
+def add_jobs(app: web.Application, events: Events | None = None) -> None:
     """Give app its jobs; they end when it shuts down."""
-    jobs = Jobs()
+    jobs = Jobs(events)
     app[JOBS_KEY] = jobs
 
     async def cancel_jobs(app: web.Application) -> None:

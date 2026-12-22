@@ -63,6 +63,30 @@ async def test_a_virtuals_frames_come_as_binary_messages(
     assert rgb == bytes([9]) * 150
 
 
+async def test_the_bytes_of_kind_1_never_change(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    """If this fails, don't change what it expects: clients read these bytes.
+    Another layout needs a kind of its own."""
+    await live.ask("subscribe_virtual_preview", 0x01020304, virtual_id=IDS.bird)
+    pixels = np.arange(10.0, 28.0).reshape(6, 3)
+    v2_ledfx.preview_sampler.submit(PreviewKind.VIRTUAL, IDS.bird, pixels, 2)
+
+    message = await live.socket.receive(timeout=5)
+
+    assert message.data == bytes(
+        [
+            *(1, 0),  # the kind, and a reserved byte
+            *(2, 0),  # rows
+            *(3, 0),  # columns
+            *(0, 0),  # reserved
+            *(4, 3, 2, 1),  # the id
+            *(10, 11, 12, 13, 14, 15, 16, 17, 18),  # a row: red, green, blue, red ...
+            *(19, 20, 21, 22, 23, 24, 25, 26, 27),
+        ]
+    )
+
+
 async def test_a_device_shows_what_it_sent(
     live: LiveClient, v2_ledfx: MagicMock
 ) -> None:

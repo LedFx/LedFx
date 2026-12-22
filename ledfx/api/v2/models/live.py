@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.core.problem import Problem
+from ledfx.api.v2.models.dmx_input import Universe
 from ledfx.events import Resource, ResourceChange
 
 LogLevel = Literal["info", "warning", "error", "critical"]
@@ -23,8 +24,9 @@ _STRUCT_CODES: dict[BinaryType, str] = {
     "uint32": "I",
     "float32": "f",
 }
-# What each binary message begins with. None: always 0. The data starts at byte
-# 12, where a Float32Array can begin.
+# What each binary message begins with. None: reserved, sent as 0. The data
+# starts at byte 12, where a Float32Array can begin. There is no version: the
+# layout of a kind never changes, and another layout gets a kind of its own.
 _HEADER_FIELDS: tuple[tuple[str | None, BinaryType], ...] = (
     ("kind", "uint8"),
     (None, "uint8"),
@@ -37,8 +39,9 @@ _BINARY_HEADER = struct.Struct(
     "<" + "".join(_STRUCT_CODES[type] for _, type in _HEADER_FIELDS)
 )
 _HEADER_LAYOUT = (
-    "Little-endian. Byte 0: {kind}, the kind. 1: 0. 2-3: rows. 4-5: columns."
-    " 6-7: 0. 8-11: the id of the message that opened it. From 12: "
+    "Little-endian. Byte 0: {kind}, the kind, whose layout never changes. 1:"
+    " reserved. 2-3: rows. 4-5: columns. 6-7: reserved. 8-11: the id of the"
+    " message that opened it. From 12: "
 )
 
 
@@ -198,6 +201,17 @@ class VirtualDiagnostics(ServerMessage):
     devices: list[DeviceDiagnostics] = Field(
         description="Each WLED that it has a segment on. Other devices say nothing"
         " of themselves and are not in the list."
+    )
+
+
+class Dmx(ServerMessage):
+    """The DMX that a DMX input hears."""
+
+    type: Literal["dmx"] = "dmx"
+    id: StreamId
+    universes: list[Universe] = Field(
+        description="Each universe that LedFx has heard since the DMX input was"
+        " switched on, by number. Empty once it is off"
     )
 
 

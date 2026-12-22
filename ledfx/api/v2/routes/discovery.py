@@ -1,7 +1,7 @@
 """v2 discovery: search for devices and Sendspin servers, and add none."""
 
 from ledfx.api.v2.core.binding import LedFxDep
-from ledfx.api.v2.core.jobs import JobsDep
+from ledfx.api.v2.core.jobs import GrowingList, JobsDep
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.discovery import OpenRGBServer
 from ledfx.api.v2.models.jobs import Job
@@ -33,7 +33,7 @@ async def discover_wleds(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     when it was found, or is null. While a search runs, another request gets the
     same job.
     """
-    found: list[FoundWLED] = []
+    found = GrowingList[FoundWLED]()
     return jobs.running("discover-wled") or jobs.start(
         "discover-wled", ledfx.zeroconf.find_wleds(found), result=found
     )
@@ -52,7 +52,7 @@ async def discover_lifx(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     an old address, or is null. While a search runs, another request gets the
     same job.
     """
-    found: list[FoundLIFX] = []
+    found = GrowingList[FoundLIFX]()
     return jobs.running("discover-lifx") or jobs.start(
         "discover-lifx", find_lifx_devices(ledfx, found), result=found
     )
@@ -70,7 +70,7 @@ async def discover_launchpad(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     Launchpad device that LedFx already had, or is null. While a search runs,
     another request gets the same job.
     """
-    found: list[FoundLaunchpad] = []
+    found = GrowingList[FoundLaunchpad]()
     return jobs.running("discover-launchpad") or jobs.start(
         "discover-launchpad", find_launchpad(ledfx, found), result=found
     )
@@ -91,7 +91,7 @@ async def discover_openrgb(body: OpenRGBServer, ledfx: LedFxDep, jobs: JobsDep) 
     server is asked, another request for it gets the same job.
     """
     server = f"{body.ip_address}:{body.port}"
-    found: list[FoundOpenRGB] = []
+    found = GrowingList[FoundOpenRGB]()
     return jobs.running("discover-openrgb", server) or jobs.start(
         "discover-openrgb",
         find_openrgb_devices(ledfx, body.ip_address, body.port, found),
@@ -114,7 +114,7 @@ async def discover_sendspin_servers(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     this LedFx can't use Sendspin.
     """
     ensure_sendspin_available()
-    found: list[FoundSendspinServer] = []
+    found = GrowingList[FoundSendspinServer]()
     return jobs.running("discover-sendspin") or jobs.start(
         "discover-sendspin",
         find_sendspin_servers(ledfx.sendspin_servers, found, SENDSPIN_SEARCH_S),

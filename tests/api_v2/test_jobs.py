@@ -3,16 +3,18 @@ is forgotten."""
 
 import asyncio
 import logging
+from unittest.mock import MagicMock
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 from ledfx.api.v2.core import jobs as jobs_module
-from ledfx.api.v2.core.jobs import JOBS_KEY, Jobs, add_jobs
+from ledfx.api.v2.core.jobs import JOBS_KEY, GrowingList, Jobs, add_jobs
 from ledfx.api.v2.models.jobs import Job
 from ledfx.configuration.fields import JobId
 from ledfx.errors import NotFound, Unavailable
+from ledfx.events import Events, Resource
 from ledfx.mdns_manager import FoundWLED
 from tests.api_v2.virtuals_client import expect_problem
 
@@ -59,6 +61,42 @@ async def test_a_job_shows_its_result_while_it_runs_and_after() -> None:
     assert (job.status, job.result, job.problem) == ("succeeded", [KITCHEN], None)
     assert jobs.running("discover-wled") is None
     assert jobs.get_or_raise(job.id) is job
+
+
+async def test_who_listens_hears_of_each_change_of_a_job(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(jobs_module, "FINISHED_JOBS_KEPT", 1)
+    events = MagicMock(spec=Events)
+    jobs = Jobs(events)
+
+    def heard() -> list[tuple[object, str]]:
+        told = [call.args[0] for call in events.fire_event.call_args_list]
+        assert {event.resource for event in told} == {Resource.JOB}
+        events.fire_event.reset_mock()
+        return [(event.id, event.change) for event in told]
+
+    found = GrowingList[FoundWLED]()
+    go_on = asyncio.Event()
+
+    async def search() -> None:
+        await go_on.wait()
+        found.append(KITCHEN)
+
+    job = jobs.start("discover-wled", search(), result=found)
+    assert heard() == [(job.id, "changed")]
+    await asyncio.sleep(0)
+    go_on.set()
+    await has_ended(job)
+    assert heard() == [(job.id, "changed"), (job.id, "changed")]
+
+    second = jobs.start("discover-wled", nothing())
+    await has_ended(second)
+    assert heard() == [
+        (second.id, "changed"),
+        (second.id, "changed"),
+        (job.id, "removed"),
+    ]
 
 
 async def test_a_failed_job_says_why() -> None:

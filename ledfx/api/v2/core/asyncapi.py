@@ -87,7 +87,11 @@ def build_asyncapi(messages: LiveMessages, *, version: str) -> dict[str, object]
             "description": "What changes in LedFx while it happens, over one"
             " websocket. Clients must ignore message types, resources and fields"
             " they do not know: new ones are additive. LedFx answers a message it"
-            " does not know with an error.",
+            " does not know with an error. The first byte of a binary message is"
+            " its kind. The layout of a kind never changes: another layout gets a"
+            " kind of its own, which comes only to a client that asks for it when"
+            " it subscribes. Bytes that no field of the header has are reserved:"
+            " LedFx sends 0, and clients must ignore what they hold.",
         },
         "defaultContentType": "application/json",
         "channels": {

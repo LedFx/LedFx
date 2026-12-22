@@ -44888,7 +44888,7 @@
     },
     "/api/v2/integrations/{integration_id}/dmx": {
       "get": {
-        "description": "It shows the channels of a light while it is set up. Read it again to\nfollow it; no notice tells of it, as it changes many times a second.",
+        "description": "It shows the channels of a light while it is set up. It changes many times a\nsecond: to follow it, send subscribe_dmx over the websocket.",
         "operationId": "get_live_dmx",
         "parameters": [
           {
@@ -46743,7 +46743,7 @@
     },
     "/api/v2/jobs/{job_id}": {
       "get": {
-        "description": "Ask again until its status is no longer running. The last 100 jobs that\nfinished are kept, until LedFx stops; an older one is a 404.",
+        "description": "Its status is running until it has ended. To follow it, ask again, or\nsubscribe to the changes of job over the websocket. The last 100 jobs that\nfinished are kept, until LedFx stops; an older one is a 404.",
         "operationId": "get_job",
         "parameters": [
           {

@@ -7,6 +7,7 @@ device write fails it). A new GET route whose path has a parameter fails here
 until its id is added to PATH_PARAM_FIXTURES and the resource is seeded.
 """
 
+import asyncio
 import inspect
 import re
 import urllib.request
@@ -142,7 +143,7 @@ def _fill_path(path: str) -> str:
     )
 
 
-def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
+async def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     """Create the resources PATH_PARAM_FIXTURES names."""
     # A real VirtualManager over the fake core. Its virtual has an effect
     # history and a stored effect whose plugin is gone, so nothing runs.
@@ -213,6 +214,7 @@ def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     job_id = UUID(PATH_PARAM_FIXTURES["job_id"])
     with patch("ledfx.api.v2.core.jobs.uuid4", return_value=job_id):
         app[JOBS_KEY].start("discover-wled", nothing())
+    await asyncio.gather(*app[JOBS_KEY]._tasks.values())  # it tells that it ended
 
 
 def _block_outbound(
@@ -329,7 +331,7 @@ async def test_get_is_safe(
         for name, value in QUERY_PARAM_FIXTURES.items()
         if name in inspect.signature(spec.handler).parameters
     }
-    _seed(v2_client.app, monkeypatch)
+    await _seed(v2_client.app, monkeypatch)
     v2_client.app[LEDFX_KEY].config_dir = str(tmp_path)
     init_image_cache(str(tmp_path))
     blocked = _block_outbound(monkeypatch, v2_client)

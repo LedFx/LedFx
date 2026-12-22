@@ -10,6 +10,9 @@
         "Close": {
           "$ref": "#/components/messages/Close"
         },
+        "Dmx": {
+          "$ref": "#/components/messages/Dmx"
+        },
         "Hello": {
           "$ref": "#/components/messages/Hello"
         },
@@ -36,6 +39,9 @@
         },
         "SubscribeDevicePreview": {
           "$ref": "#/components/messages/SubscribeDevicePreview"
+        },
+        "SubscribeDmx": {
+          "$ref": "#/components/messages/SubscribeDmx"
         },
         "SubscribeLog": {
           "$ref": "#/components/messages/SubscribeLog"
@@ -72,6 +78,13 @@
         },
         "summary": "End what the message with this id opened."
       },
+      "Dmx": {
+        "name": "dmx",
+        "payload": {
+          "$ref": "#/components/schemas/Dmx"
+        },
+        "summary": "The DMX that a DMX input hears."
+      },
       "Hello": {
         "name": "hello",
         "payload": {
@@ -95,7 +108,7 @@
       },
       "PreviewFrame": {
         "contentType": "application/octet-stream",
-        "description": "Little-endian. Byte 0: 1, the kind. 1: 0. 2-3: rows. 4-5: columns. 6-7: 0. 8-11: the id of the message that opened it. From 12: the pixels, row by row, a byte each for red, green and blue.",
+        "description": "Little-endian. Byte 0: 1, the kind, whose layout never changes. 1: reserved. 2-3: rows. 4-5: columns. 6-7: reserved. 8-11: the id of the message that opened it. From 12: the pixels, row by row, a byte each for red, green and blue.",
         "name": "PreviewFrame",
         "payload": {
           "format": "binary",
@@ -150,7 +163,7 @@
       },
       "SpectrumFrame": {
         "contentType": "application/octet-stream",
-        "description": "Little-endian. Byte 0: 2, the kind. 1: 0. 2-3: rows. 4-5: columns. 6-7: 0. 8-11: the id of the message that opened it. From 12: a 32-bit float for each band, from low to high: 0 in silence, and rarely above 1. One row, with a column for each band.",
+        "description": "Little-endian. Byte 0: 2, the kind, whose layout never changes. 1: reserved. 2-3: rows. 4-5: columns. 6-7: reserved. 8-11: the id of the message that opened it. From 12: a 32-bit float for each band, from low to high: 0 in silence, and rarely above 1. One row, with a column for each band.",
         "name": "SpectrumFrame",
         "payload": {
           "format": "binary",
@@ -204,6 +217,14 @@
           "$ref": "#/components/schemas/SubscribeDevicePreview"
         },
         "summary": "Watch what a device is sent."
+      },
+      "SubscribeDmx": {
+        "description": "What it heard last comes at once, and then all its universes again whenever\na value changes, at most as often as its setting update_fps says.",
+        "name": "subscribe_dmx",
+        "payload": {
+          "$ref": "#/components/schemas/SubscribeDmx"
+        },
+        "summary": "Follow the DMX that a DMX input hears."
       },
       "SubscribeLog": {
         "description": "The latest lines from before come first. Lines that wait for a slow client\ncome together, and the oldest are left out when there are too many.",
@@ -401,6 +422,38 @@
           "signal_percent"
         ],
         "title": "DeviceDiagnostics",
+        "type": "object"
+      },
+      "Dmx": {
+        "description": "The DMX that a DMX input hears.",
+        "properties": {
+          "id": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "type": {
+            "const": "dmx",
+            "default": "dmx",
+            "title": "Type",
+            "type": "string"
+          },
+          "universes": {
+            "description": "Each universe that LedFx has heard since the DMX input was switched on, by number. Empty once it is off",
+            "items": {
+              "$ref": "#/components/schemas/Universe"
+            },
+            "title": "Universes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "universes"
+        ],
+        "title": "Dmx",
         "type": "object"
       },
       "Hello": {
@@ -712,7 +765,8 @@
           "sendspin_server",
           "snapcast_server",
           "venue",
-          "migration_report"
+          "migration_report",
+          "job"
         ],
         "title": "Resource",
         "type": "string"
@@ -810,7 +864,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Resource"
                 },
-                "maxItems": 21,
+                "maxItems": 22,
                 "minItems": 1,
                 "type": "array"
               },
@@ -887,6 +941,36 @@
           "device_id"
         ],
         "title": "SubscribeDevicePreview",
+        "type": "object"
+      },
+      "SubscribeDmx": {
+        "additionalProperties": false,
+        "description": "Follow the DMX that a DMX input hears.\n\nWhat it heard last comes at once, and then all its universes again whenever\na value changes, at most as often as its setting update_fps says.",
+        "properties": {
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "integration_id": {
+            "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "title": "Integration Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "subscribe_dmx",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "integration_id"
+        ],
+        "title": "SubscribeDmx",
         "type": "object"
       },
       "SubscribeLog": {
@@ -1030,6 +1114,30 @@
         "title": "SubscribeVirtualPreview",
         "type": "object"
       },
+      "Universe": {
+        "description": "The DMX that LedFx heard last in one universe.",
+        "properties": {
+          "universe": {
+            "title": "Universe",
+            "type": "integer"
+          },
+          "values": {
+            "description": "The channels that the sender sent, from channel 1",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 512,
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "universe",
+          "values"
+        ],
+        "title": "Universe",
+        "type": "object"
+      },
       "VirtualDiagnostics": {
         "description": "How fast a virtual was drawn in the last second.",
         "properties": {
@@ -1123,7 +1231,7 @@
   },
   "defaultContentType": "application/json",
   "info": {
-    "description": "What changes in LedFx while it happens, over one websocket. Clients must ignore message types, resources and fields they do not know: new ones are additive. LedFx answers a message it does not know with an error.",
+    "description": "What changes in LedFx while it happens, over one websocket. Clients must ignore message types, resources and fields they do not know: new ones are additive. LedFx answers a message it does not know with an error. The first byte of a binary message is its kind. The layout of a kind never changes: another layout gets a kind of its own, which comes only to a client that asks for it when it subscribes. Bytes that no field of the header has are reserved: LedFx sends 0, and clients must ignore what they hold.",
     "title": "LedFx live API",
     "version": "2.0.0"
   },
@@ -1261,6 +1369,53 @@
       "tags": [
         {
           "name": "previews"
+        }
+      ]
+    },
+    "subscribe_dmx": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SubscribeDmx"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Follow the DMX that a DMX input hears.",
+      "tags": [
+        {
+          "name": "dmx"
+        }
+      ]
+    },
+    "subscribe_dmx.sends": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/Dmx"
+        }
+      ],
+      "summary": "What subscribe_dmx opens.",
+      "tags": [
+        {
+          "name": "dmx"
         }
       ]
     },
