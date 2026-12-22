@@ -50,10 +50,11 @@ class EffectsEndpoint(RestEndpoint):
         """
         response = {"status": "success", "effects": {}}
         for virtual in self._ledfx.virtuals.values():
-            if virtual.active_effect:
+            effect = virtual.running_effect
+            if effect is not None:
                 response["effects"][virtual.id] = {
-                    "effect_type": virtual.active_effect.type,
-                    "effect_config": virtual.active_effect.config,
+                    "effect_type": effect.type,
+                    "effect_config": effect.config,
                 }
         return await self.bare_request_success(response)
 
@@ -175,7 +176,7 @@ class EffectsEndpoint(RestEndpoint):
             ensure_writable(self._ledfx)
             counts = ApplyConfigResult(0, 0, 0)
             for virtual in list(self._ledfx.virtuals.values()):
-                effect = virtual.active_effect
+                effect = virtual.running_effect
                 if virtuals_filter is not None and virtual.id not in virtuals_filter:
                     continue
                 if effect is None:
