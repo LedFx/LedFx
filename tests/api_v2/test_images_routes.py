@@ -232,6 +232,31 @@ async def test_an_upload_replaces_a_picture_only_when_told(
     assert (pictures / "icons" / "led.png").read_bytes() == png("blue")
 
 
+async def test_the_cover_of_the_track_is_not_one_of_the_users_pictures(
+    v2_client: Client, v2_ledfx: MagicMock, pictures: Path
+) -> None:
+    """LedFx replaces and deletes it, so nobody can put a picture there either.
+    What effects show is still found by its path."""
+    (pictures / "now_playing").mkdir()
+    cover = pictures / "now_playing" / "now_playing.png"
+    cover.write_bytes(png())
+    (pictures / "now_playing" / "mine.png").write_bytes(png())
+
+    listed_paths = [asset.path for asset in await listed(v2_client, source="user")]
+    assert listed_paths == ["icons/led.png", "moving.gif", "now_playing/mine.png"]
+    await picture_of(v2_client, "/images/content", src="now_playing/now_playing.png")
+
+    for path in ("now_playing/now_playing.png", "./Now_Playing\\now_playing.JPG"):
+        for overwrite in ("false", "true"):
+            form = upload(path, png("lime"), overwrite=overwrite)
+            response = await v2_client.post(f"{V}/assets", data=form)
+            assert response.status == 422, await response.text()
+            [error] = (await response.json())["errors"]
+            assert error["loc"] == ["body", "path"]
+    assert cover.read_bytes() == png()
+    assert resource_changes(v2_ledfx) == []
+
+
 @pytest.mark.parametrize("uploaded_as", ["icons/led.png", "./icons//led.png"])
 async def test_a_replaced_picture_has_a_new_thumbnail_and_new_colours(
     v2_client: Client, uploaded_as: str

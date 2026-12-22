@@ -79,6 +79,10 @@ ASSET_METADATA_CACHE_FILE = ".asset_metadata_cache.json"
 STAGED_PREFIX = ".asset_"
 STAGED_SUFFIX = ".tmp"
 
+# Where LedFx keeps the cover of the track that plays, with the ending of its type
+NOW_PLAYING_FOLDER = "now_playing"
+NOW_PLAYING_COVER = "now_playing"
+
 # Files to ignore when listing assets
 IGNORED_FILES = {
     ".DS_Store",
@@ -895,10 +899,20 @@ def _asset_folder(config_dir: str, source: AssetSource) -> _AssetFolder:
     return _AssetFolder(BUILTIN_ASSETS_DIRECTORY, os.path.join(config_dir, "cache"))
 
 
+def is_now_playing_cover(path: str) -> bool:
+    """Whether LedFx keeps the cover of the track that plays at this path in the
+    user's folder. Windows and macOS don't tell capitals apart."""
+    without_ending, _ = os.path.splitext(listed_path(path))
+    return without_ending.casefold() == f"{NOW_PLAYING_FOLDER}/{NOW_PLAYING_COVER}"
+
+
 def describe_assets(config_dir: str, source: AssetSource) -> list[ListedAsset]:
-    """The pictures of a source, sorted by path."""
+    """The pictures of a source, sorted by path. The cover of the track that plays
+    is not one of the user's."""
     described = []
     for abs_path, path in _picture_files(_asset_folder(config_dir, source).pictures):
+        if source == "user" and is_now_playing_cover(path):
+            continue
         try:
             with asset_files_lock:
                 described.append(_describe_asset(abs_path, path))
@@ -1033,7 +1047,13 @@ class Assets:
         self, path: str, data: bytes, *, allow_overwrite: bool = False
     ) -> ListedAsset:
         """store_asset() in LedFx's folder, off the loop. Returns the picture as
-        the list shows it."""
+        the list shows it. Raises Invalid for the place of the cover of the track
+        that plays, too: LedFx replaces and deletes what is there."""
+        if is_now_playing_cover(path):
+            raise Invalid(
+                "This path is for the cover of the track that plays",
+                loc=("body", "path"),
+            )
         stored = await asyncio.to_thread(
             store_asset,
             self._ledfx.config_dir,

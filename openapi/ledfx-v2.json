@@ -32267,7 +32267,7 @@
         ]
       },
       "get": {
-        "description": "With source only those. A picture's colours are not in the list: read them\nwith /images/gradients.",
+        "description": "With source only those. A picture's colours are not in the list: read them\nwith /images/gradients. Nor is the cover of the track that plays, which GET\n/now-playing has.",
         "operationId": "list_assets",
         "parameters": [
           {

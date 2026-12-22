@@ -36,7 +36,8 @@ async def list_assets(
     """List the pictures LedFx has: the user's, then the built-in ones.
 
     With source only those. A picture's colours are not in the list: read them
-    with /images/gradients.
+    with /images/gradients. Nor is the cover of the track that plays, which GET
+    /now-playing has.
     """
     sources: tuple[assets.AssetSource, ...] = ("user", "builtin")
     return [

@@ -149,9 +149,10 @@ Pictures:
 
 A `src` is a path in the user's assets (`icons/led.png`), a built-in picture
 (`builtin://skull.gif`) or an http(s) URL. Listed pictures have one, and the
-effect settings for pictures take the same. LedFx downloads a URL once and keeps
-the picture. It answers 503 when that, or making what was asked for, takes longer
-than 10 seconds.
+effect settings for pictures take the same. The cover of the track that plays is
+not in the list: `GET /now-playing` has its `src`. LedFx downloads a URL once and
+keeps the picture. It answers 503 when that, or making what was asked for, takes
+longer than 10 seconds.
 
 Discovery and jobs:
 
