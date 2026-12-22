@@ -26,6 +26,9 @@ class _Analysis:
         for accessor in TRIGGER_ACCESSORS.values():
             setattr(self, accessor, self._accessor(accessor))
 
+    def block_time(self) -> float:
+        return 0.0
+
     def _accessor(self, name: str):
         def read() -> bool:
             self.read.append(name)
@@ -43,7 +46,7 @@ def _strobe(**config: object) -> Strobe:
 
 def _fired(effect: Strobe) -> tuple[bool, bool]:
     """(bass strobe lit, percussive strobe queued)."""
-    return bool(effect.bass_strobe_overlay.any()), not effect.onsets_queue.empty()
+    return bool(effect.bass_strobe_overlay.any()), len(effect.hits) > 0
 
 
 def test_every_trigger_choice_has_an_accessor() -> None:
@@ -155,10 +158,10 @@ def test_percussive_strobe_fires_on_its_trigger_only(
     effect.audio_data_updated(
         _Analysis(*(set(TRIGGER_ACCESSORS.values()) - {accessor}))
     )
-    assert effect.onsets_queue.empty()
+    assert len(effect.hits) == 0
 
     effect.audio_data_updated(_Analysis(accessor))
-    assert effect.onsets_queue.qsize() == 1
+    assert len(effect.hits) == 1
 
 
 def test_both_triggers_are_read_every_frame() -> None:

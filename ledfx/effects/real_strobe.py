@@ -1,4 +1,3 @@
-import queue
 import time
 from typing import ClassVar, Literal
 
@@ -16,6 +15,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.waiting import WaitingHits
 
 # What can fire a strobe, and the audio accessor that reports it.
 Trigger = Literal[
@@ -94,12 +94,12 @@ class Strobe(AudioReactiveEffect, GradientEffect):
 
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
-        self.onsets_queue = queue.Queue()
+        self.hits = WaitingHits()
 
     def on_activate(self, pixel_count):
         self.strobe_overlay = np.zeros(np.shape(self.pixels))
         self.bass_strobe_overlay = np.zeros(np.shape(self.pixels))
-        self.onsets_queue = queue.Queue()
+        self.hits = WaitingHits()
 
     def config_updated(self, config):
         self.color_shift_step = self.config.color_step
@@ -124,12 +124,7 @@ class Strobe(AudioReactiveEffect, GradientEffect):
     def render(self):
         pixels = np.copy(self.bass_strobe_overlay)
 
-        # Sometimes we lose the queue? No idea why. This should ensure it doesn't happen
-        if self.onsets_queue is None:
-            self.onsets_queue = queue.Queue()
-
-        if not self.onsets_queue.empty():
-            self.onsets_queue.get()
+        if self.hits.take(self.now):
             strobe_width = min(self.strobe_width, self.pixel_count)
             length_diff = self.pixel_count - strobe_width
             position = (
@@ -170,5 +165,5 @@ class Strobe(AudioReactiveEffect, GradientEffect):
             self.last_bass_strobe_time = currentTime
 
         if strobe_fired and currentTime - self.last_strobe_time > self.strobe_wait_time:
-            self.onsets_queue.put(True)
+            self.hits.add(data.block_time())
             self.last_strobe_time = currentTime

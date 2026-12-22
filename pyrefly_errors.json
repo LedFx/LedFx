@@ -7498,13 +7498,6 @@
       "severity": "error"
     },
     {
-      "column": 33,
-      "path": "ledfx/effects/real_strobe.py",
-      "name": "bad-assignment",
-      "concise_description": "`Queue[@_]` is not assignable to attribute `onsets_queue` with type `Never`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/real_strobe.py",
       "name": "missing-override-decorator",

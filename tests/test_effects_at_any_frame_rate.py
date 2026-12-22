@@ -20,7 +20,8 @@ from ledfx.effects.rain import RainAudioEffect
 from ledfx.effects.real_strobe import Strobe
 from ledfx.effects.scan_and_flare import ScanAndFlareAudioEffect, Sparkle
 from ledfx.effects.scroll import ScrollAudioEffect
-from ledfx.effects.water import MOST_BLOCKS_WAITING, Water
+from ledfx.effects.waiting import MOST_BLOCKS_WAITING
+from ledfx.effects.water import Water
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 EffectT = TypeVar("EffectT", bound=Effect)
@@ -272,8 +273,8 @@ def test_water_takes_the_drops_of_one_block_a_step(
 ) -> None:
     """Drops of two blocks made at once fell into each other."""
     effect = running(Water)
-    effect.drops_queue.put([(20, 1.0)])
-    effect.drops_queue.put([(60, 1.0)])
+    effect.drops_queue.append([(20, 1.0)])
+    effect.drops_queue.append([(60, 1.0)])
     created: list[tuple[int, float, int]] = []
     ripples = 0
     ripple = effect._do_ripple
@@ -302,7 +303,7 @@ def test_water_takes_the_newest_blocks_and_leaves_none_waiting(
 ) -> None:
     effect = running(Water)
     for block in range(waiting):
-        effect.drops_queue.put([(50, float(block))])
+        effect.drops_queue.append([(50, float(block))])
     created: list[int] = []
 
     def note_drop(position: int, height: float) -> None:
@@ -311,4 +312,4 @@ def test_water_takes_the_newest_blocks_and_leaves_none_waiting(
     monkeypatch.setattr(effect, "_create_drop", note_drop)
     draw(effect, 1, USUAL_FRAME_RATE)
     assert created == taken
-    assert effect.drops_queue.empty()
+    assert not effect.drops_queue
