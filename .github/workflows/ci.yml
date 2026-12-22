@@ -327,10 +327,23 @@ jobs:
         with:
           persist-credentials: false
       - name: Install system dependencies
-        run: |
+        timeout-minutes: 10
+        env:
+          PACKAGES: gcc libatlas3-base portaudio19-dev
+          FETCH: dbus-x11 libasound-dev libportaudio2 pulseaudio # for sound-ci-helpers
+        run: &ubuntu-packages |
           # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
           sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
-          sudo apt-get update && sudo apt-get install -y gcc libatlas3-base portaudio19-dev
+          # Ubuntu's mirror at Azure crawls at times: 9 MB in 7 minutes on 2026-12-22.
+          # A second try keeps what the first one got, and asks Ubuntu's own server
+          # for the rest. FETCH is what a later step installs, which tries only once.
+          # shellcheck disable=SC2086 # lists of names
+          fetch() {
+            sudo timeout -k 10 "$1" sh -c 'apt-get update && apt-get install -y --download-only "$@"' sh $PACKAGES $FETCH
+          }
+          fetch 120 || { sudo sed -i /azure/d /etc/apt/apt-mirrors.txt; fetch 300; }
+          # shellcheck disable=SC2086
+          sudo apt-get install -y $PACKAGES
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: ${{ needs.plan.outputs.release != 'true' }} # zizmor: ignore[cache-poisoning] off on release runs
@@ -341,6 +354,7 @@ jobs:
       # Ubuntu 26.04's PortAudio fails Pa_Initialize, and so `import sounddevice`,
       # when no PulseAudio server is running: start one, as the test job does.
       - uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a # v1.0.5
+        timeout-minutes: 5
       # --noconftest: these tests need no running LedFx or LIFX emulator.
       - name: Committed spec is current and passes the lint
         run: |
@@ -406,10 +420,11 @@ jobs:
       - run: npm ci
       - run: npm run verify
       - name: Install system dependencies
-        run: |
-          # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
-          sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
-          sudo apt-get update && sudo apt-get install -y gcc libatlas3-base portaudio19-dev
+        timeout-minutes: 10
+        env:
+          PACKAGES: gcc libatlas3-base portaudio19-dev
+          FETCH: fonts-freefont-ttf fonts-ipafont-gothic fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei # the big ones of Playwright
+        run: *ubuntu-packages
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: ${{ needs.plan.outputs.release != 'true' }} # zizmor: ignore[cache-poisoning] off on release runs
@@ -417,6 +432,7 @@ jobs:
         working-directory: .
         run: uv sync --frozen --group dev
       - run: npx playwright install --with-deps chromium
+        timeout-minutes: 10
       - name: Browser tests
         run: |
           # They run without a network, in a user namespace, which Ubuntu's AppArmor refuses by default.
@@ -478,10 +494,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Install system dependencies
-        run: |
-          # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
-          sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
-          sudo apt-get update && sudo apt-get install -y gcc libatlas3-base portaudio19-dev
+        timeout-minutes: 10
+        env:
+          PACKAGES: gcc libatlas3-base portaudio19-dev
+          FETCH: dbus-x11 libasound-dev libportaudio2 pulseaudio # for sound-ci-helpers
+        run: *ubuntu-packages
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: ${{ needs.plan.outputs.release != 'true' }} # zizmor: ignore[cache-poisoning] off on release runs
@@ -490,6 +507,7 @@ jobs:
           CFLAGS: -Wno-incompatible-function-pointer-types
         run: uv sync --all-extras --dev
       - uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a # v1.0.5
+        timeout-minutes: 5
       - name: Create audio input
         run: pactl load-module module-null-sink sink_name=LedFx_Test_Source sink_properties=device.description=LedFx_Test_Source
       - name: Hear a real audio input # the tests hear fake ones
@@ -534,6 +552,7 @@ jobs:
       - name: Install LedFx
         run: uv sync --all-extras --dev
       - uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a # v1.0.5
+        timeout-minutes: 5
       - name: Run tests
         # A process for each of the runner's cores, with a LedFx of its own.
         # loadfile: the tests of a file run in their order, in one process.
@@ -779,6 +798,7 @@ jobs:
           New-Item $key -Force | Out-Null
           New-ItemProperty $key VBAudioCableWDM_LoopBack -Value 1 -PropertyType DWord | Out-Null
       - uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a # v1.0.5
+        timeout-minutes: 5
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-win-x64
@@ -915,10 +935,11 @@ jobs:
       KIND: ${{ matrix.kind }}
     steps:
       - name: Install system dependencies
-        run: |
-          # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
-          sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
-          sudo apt-get update && sudo apt-get install -y portaudio19-dev
+        timeout-minutes: 10
+        env:
+          PACKAGES: portaudio19-dev
+          FETCH: dbus-x11 libasound-dev libportaudio2 pulseaudio # for sound-ci-helpers
+        run: *ubuntu-packages
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: python-dist
@@ -928,6 +949,7 @@ jobs:
       # Ubuntu 26.04's PortAudio fails Pa_Initialize, and so `import sounddevice`,
       # when no PulseAudio server is running: start one, as the test job does.
       - uses: LABSN/sound-ci-helpers@8d23f568d34e481a2ce2bc94445795476d29b53a # v1.0.5
+        timeout-minutes: 5
       - name: Install and run LedFx
         run: |
           uv venv

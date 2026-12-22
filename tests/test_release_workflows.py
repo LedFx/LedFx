@@ -540,6 +540,66 @@ def test_a_push_that_the_registry_fails_is_tried_again(
         ]
 
 
+def test_a_step_that_waits_for_ubuntus_mirror_has_a_limit() -> None:
+    """It held a runner for 24 minutes."""
+    installs = ("apt-get", "sound-ci-helpers@", "--with-deps")
+    limited = 0
+    for job in mapping(workflow("ci.yml")["jobs"]).values():
+        for step in steps_for(job):
+            does = f"{step.get('uses', '')} {step.get('run', '')}"
+            if any(install in does for install in installs):
+                assert step.get("timeout-minutes"), step
+                limited += 1
+    assert limited == 10
+
+
+@on_linux
+@pytest.mark.parametrize(
+    ("too_slow", "passes"), [((), True), (("120",), True), (("120", "300"), False)]
+)
+def test_packages_come_from_another_server_when_the_first_is_slow(
+    tmp_path: Path, too_slow: tuple[str, ...], passes: bool
+) -> None:
+    log = tmp_path / "commands"
+    programs = {
+        "sudo": 'exec "$@"',
+        "find": "",
+        "sed": f'echo "sed $*" >> {log}',
+        "apt-get": f'echo "apt-get $*" >> {log}',
+        # timeout -k 10 SECONDS COMMAND...
+        "timeout": f'case " {" ".join(too_slow)} " in *" $3 "*) exit 124;; esac\n'
+        'shift 3; exec "$@"',
+    }
+    for name, script in programs.items():
+        program = tmp_path / name
+        program.write_text(f"#!/bin/sh\n{script}\n")
+        program.chmod(0o755)
+    [step] = [
+        step
+        for step in steps_for(path(workflow("ci.yml"), "jobs", "test-linux"))
+        if step.get("name") == "Install system dependencies"
+    ]
+    result = subprocess.run(
+        ["bash", "-e", "-c", text(step["run"])],
+        env=os.environ
+        | {
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "PACKAGES": "gcc portaudio19-dev",
+            "FETCH": "pulseaudio",
+        },
+        check=False,
+    )
+    assert (result.returncode == 0) is passes
+    commands = log.read_text().splitlines()
+    fetched = [
+        "apt-get update",
+        "apt-get install -y --download-only gcc portaudio19-dev pulseaudio",
+        "apt-get install -y gcc portaudio19-dev",
+    ]
+    other_server = ["sed -i /azure/d /etc/apt/apt-mirrors.txt"]
+    assert commands == (other_server if too_slow else []) + (fetched if passes else [])
+
+
 @on_linux
 @pytest.mark.parametrize("edge_stays", ["", "true"])
 def test_edge_moves_unless_it_stays(tmp_path: Path, edge_stays: str) -> None:
