@@ -149,3 +149,10 @@ def find_input(
         if candidate.index == index:
             return candidate
     return next(iter(same_name or alike), None)
+
+
+def find_again(inputs: Sequence[AudioInput], before: AudioInput) -> AudioInput | None:
+    """The input that an earlier list had as before, or None."""
+    return find_same_card(inputs, before) or find_input(
+        inputs, before.full_name, before.id, before.index
+    )
