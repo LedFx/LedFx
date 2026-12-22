@@ -8,6 +8,7 @@ import pytest
 
 from ledfx.effects import Effect
 from ledfx.effects.blade_power_plus import BladePowerPlus
+from ledfx.effects.crawler import Crawler
 from ledfx.effects.fire import Fire
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -71,3 +72,19 @@ def test_fire_stays_in_range_at_any_heat() -> None:
     assert effect.pixels is not None
     assert effect.pixels.min() >= 0
     assert effect.pixels.max() <= 255
+
+
+# Crawler
+
+
+def test_crawler_chops_its_brightness_apart_from_its_hues() -> None:
+    effect = _made(Crawler)
+    assert isinstance(effect, Crawler)
+    effect.timestep = 1e9  # a second in, so that the chop has moved on
+
+    effect.render_hsv()
+
+    assert effect.hsv_array is not None
+    hue, value = effect.hsv_array[:, 0], effect.hsv_array[:, 2]
+    unchopped = effect.sin(hue) ** 2
+    assert np.abs(value - unchopped).max() > 0.1
