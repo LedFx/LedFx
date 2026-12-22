@@ -14,8 +14,8 @@ export interface Step {
 	isDone: boolean;
 	/** What its button says. */
 	action: string;
-	/** Where the button leads. Without it, the step is to save a scene. */
-	to?: Address;
+	/** Where the button leads, or which dialog it opens. */
+	to: Address | 'new light' | 'save scene';
 }
 
 export function firstSteps(ledfx: LedFx): Step[] {
@@ -39,14 +39,17 @@ export function firstSteps(ledfx: LedFx): Step[] {
 			title: m.first_steps_effect(),
 			about: m.first_steps_effect_about(),
 			isDone: hasEffect(ledfx),
-			action: m.first_steps_effect_action(),
-			to: light ? { name: 'light', id: light.id } : { name: 'lights' }
+			// Somebody may have removed the light that came with the device.
+			...(light
+				? { action: m.first_steps_effect_action(), to: { name: 'light', id: light.id } }
+				: { action: m.shared_new_light(), to: 'new light' })
 		},
 		{
 			title: m.first_steps_scene(),
 			about: m.first_steps_scene_about(),
 			isDone: ledfx.scenes.length > 0,
-			action: m.first_steps_scene_action()
+			action: m.first_steps_scene_action(),
+			to: 'save scene'
 		}
 	];
 }

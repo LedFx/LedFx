@@ -6,7 +6,8 @@ test('Explore shows what LedFx can do, what is in use, and the way there', async
 	request
 }) => {
 	await page.goto('/#/');
-	await page.getByRole('link', { name: 'Explore' }).click();
+	// The first steps have a link with this name too.
+	await page.getByRole('navigation').getByRole('link', { name: 'Explore' }).click();
 	await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toBeVisible();
 	const feature = (name: string) =>
 		page.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });

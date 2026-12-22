@@ -12,7 +12,12 @@
 	import { preferences } from '$lib/state/preferences.svelte';
 	import IconButton from './icon-button.svelte';
 
-	let { save }: { save: () => void } = $props();
+	interface Props {
+		/** They open the dialogs, which stay when the steps are done. */
+		save: () => void;
+		make: () => void;
+	}
+	let { save, make }: Props = $props();
 	const ledfx = useLedFx();
 
 	const steps = $derived(firstSteps(ledfx));
@@ -52,10 +57,10 @@
 							{#if !isDone}<p class="text-muted-foreground">{about}</p>{/if}
 						</div>
 						{#if i === next}
-							{#if to}
+							{#if typeof to === 'object'}
 								<Button size="lg" href={href(to)}>{action}</Button>
 							{:else}
-								<Button size="lg" onclick={save}>{action}</Button>
+								<Button size="lg" onclick={to === 'new light' ? make : save}>{action}</Button>
 							{/if}
 						{/if}
 					</div>

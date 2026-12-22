@@ -41,7 +41,7 @@
 	{/if}
 </PageHeader>
 
-<FirstSteps save={() => (saving = true)} />
+<FirstSteps save={() => (saving = true)} make={() => (making = true)} />
 
 {#if ledfx.virtuals.length > 0}
 	<Player />

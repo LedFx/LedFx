@@ -15,6 +15,12 @@ test('each step is done by what LedFx has', () => {
 	expect(done({ scenes: [{}] })).toEqual([false, false, false, true]);
 });
 
+test('without a light, the effect needs a new one first', () => {
+	const next = (has: object) => firstSteps({ ...nothing, ...has } as unknown as LedFx)[2]!.to;
+	expect(next({ devices: [{}] })).toBe('new light');
+	expect(next({ devices: [{}], virtuals: [light] })).toEqual({ name: 'light', id: 'vrt_1' });
+});
+
 test('an input that LedFx can’t listen to is not chosen yet', () => {
 	expect(done({ audio: { chosen: {}, state: 'failed' } })[1]).toBe(false);
 });
