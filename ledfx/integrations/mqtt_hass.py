@@ -112,6 +112,8 @@ class MQTT_HASS(Integration):
 
     NAME = "Home Assistant MQTT"
     DESCRIPTION = "MQTT Integration for Home Assistant"
+    TITLE = "Home Assistant"
+    SUMMARY = "Your lights and scenes appear in Home Assistant."
 
     class Config(PluginConfig):
         name: str = Field(

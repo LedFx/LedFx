@@ -457,6 +457,8 @@ class DMXInput(Integration):
         "Control LedFx from a DMX source (e.g. SoundSwitch via Art-Net): "
         "venue color overrides, live color passthrough, and DMX wash fixtures."
     )
+    TITLE = "Lighting desk (DMX)"
+    SUMMARY = "Buttons and faders of a lighting desk color your lights."
 
     class Config(PluginConfig):
         name: str = Field(

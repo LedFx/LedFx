@@ -182,6 +182,8 @@ class QLC(Integration):
     _flash_button = 1
     NAME = "QLC+"
     DESCRIPTION = "Web Api Integration for Q Light Controller Plus"
+    TITLE = "QLC+"
+    SUMMARY = "Scenes and effects of LedFx press buttons and move sliders in QLC+."
 
     class Config(PluginConfig):
         name: str = Field(

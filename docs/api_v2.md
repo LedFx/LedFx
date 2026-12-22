@@ -270,11 +270,14 @@ Settings schemas, for making forms:
 
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
   shows them. It is the schema v1 has at `/api/schemas`, but for the audio input,
-  which has `audio_device_id` in place of `audio_device`, and a clearer
-  `description` of a few settings. What `x-ledfx-enum-source`, `readOnly` and
-  the frame rate `examples` mean is the same too. `writeOnly` marks a secret,
-  such as a password: `secrets_set` on the device or integration says whether it
-  has a value.
+  which has `audio_device_id` in place of `audio_device`, a clearer
+  `description` of a few settings, and MQTT's `topic`. What
+  `x-ledfx-enum-source`, `readOnly` and the frame rate `examples` mean is the same
+  too. `writeOnly` marks a secret, such as a password: `secrets_set` on the device
+  or integration says whether it has a value.
+- MQTT's `topic` is required, and has no default. Its `examples` has a topic for a
+  form to start with. Two LedFx on one broker need two topics: with the same one,
+  each overwrites what the other publishes.
 - A setting with `x-ledfx-picture` takes a picture: a `src` from `GET /assets`, or
   an http(s) URL. Empty means none.
 - `x-ledfx-required-when` on a setting names another setting and a value: while
@@ -290,6 +293,11 @@ Settings schemas, for making forms:
   effect doesn't have.
 - For LedFx's own config, `changeable` names the settings that `PATCH /config`
   takes. For a device or integration, `secret` names its passwords and tokens.
+- An integration's `name` is what people call it (v1 has `Home Assistant MQTT`
+  where v2 has `Home Assistant`), and its `summary` says in one sentence what they
+  get from it. `can_add` is false for a type that does nothing until a client does
+  its part, so a client that doesn't should not offer it. The `summary` gives the
+  reason.
 - An effect's `uses_rows` is true when it draws on the virtual's rows, so is made
   for a matrix. The `category` doesn't say that.
 - Plugin schemas say `additionalProperties: true`, because a stored config may

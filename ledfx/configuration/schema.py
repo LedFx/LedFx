@@ -15,6 +15,7 @@ from ledfx.configuration.fields import (
     X_OMIT_DEFAULT,
     X_REQUIRED,
     X_V1_DESCRIPTION,
+    X_V2,
     get_enum_source,
 )
 from ledfx.configuration.jsonshape import as_dict as _obj
@@ -97,9 +98,19 @@ def _with_v1_descriptions(node: object) -> object:
     return node
 
 
+def _with_v2_keywords(node: object) -> object:
+    """node with the keywords under X_V2 in their place, at any depth."""
+    if isinstance(node, dict):
+        own = {k: _with_v2_keywords(v) for k, v in node.items() if k != X_V2}
+        return {**own, **_obj(node.get(X_V2))}
+    if isinstance(node, list):
+        return [_with_v2_keywords(v) for v in node]
+    return node
+
+
 def strip_backend_keys(node: object) -> object:
-    """node with every BACKEND_ONLY_KEYS key removed, at any depth."""
-    return _without_keys(node, BACKEND_ONLY_KEYS)
+    """A document of v2 with every BACKEND_ONLY_KEYS key removed, at any depth."""
+    return _without_keys(_with_v2_keywords(node), BACKEND_ONLY_KEYS)
 
 
 @cache
@@ -133,7 +144,7 @@ def export_schema(
     model: type[BaseModel], *, api: Literal["v1", "v2"] = "v1"
 ) -> JsonSchemaValue:
     """model.model_json_schema() as draft 2020-12, minus the legacy-only markers
-    and the settings that only the other api shows.
+    and the settings and keywords that only the other api shows.
 
     Shape only: no runtime lookups, so the dump and the live response match, and
     each model is exported once. Callers must not change the result.
@@ -145,6 +156,8 @@ def export_schema(
     schema: object = _generated_schema(model)
     if api == "v1":
         schema = _with_v1_descriptions(schema)
+    else:
+        schema = _with_v2_keywords(schema)
     return {"$schema": DRAFT, **_obj(_without_keys(schema, hidden))}
 
 
