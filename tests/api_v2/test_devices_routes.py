@@ -11,7 +11,7 @@ import pytest
 import serial
 from icmplib import Host
 
-from ledfx.devices import Device, DeviceManager, NetworkedDevice
+from ledfx.devices import Device, DeviceManager, MatrixShape, NetworkedDevice
 from ledfx.devices.addresses import LOOKUP_TIMEOUT_S
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.hue import HueDevice
@@ -163,6 +163,8 @@ class DeviceJson(TypedDict):
     trouble: NotRequired[TroubleJson | None]
     address: NotRequired[str | None]
     pixel_count: NotRequired[int]
+    rows: NotRequired[int | None]
+    columns: NotRequired[int | None]
     virtuals: NotRequired[list[str]]
     active_virtuals: NotRequired[list[str]]
     own_virtual_id: NotRequired[str | None]
@@ -226,6 +228,8 @@ async def test_a_device(v2_client: Client) -> None:
         "trouble": None,
         "address": None,
         "pixel_count": 10,
+        "rows": None,
+        "columns": None,
         # Once, though it has two segments there.
         "virtuals": [DESK_LIGHT, SHELF],
         "active_virtuals": [DESK_LIGHT],
@@ -289,6 +293,15 @@ async def test_a_device_never_shows_trouble_and_online_together(
         device = await get(v2_client, SERIAL)
     assert device["trouble"] is not None
     assert device["online"] is False
+
+
+async def test_a_device_shows_the_matrix_it_reports(v2_client: Client) -> None:
+    assert (await get(v2_client, SERIAL))["rows"] is None
+    assert (await get(v2_client, SERIAL))["columns"] is None
+    matrix = PropertyMock(return_value=MatrixShape(rows=8, columns=32))
+    with patch.object(Device, "matrix_shape", matrix):
+        device = await get(v2_client, SERIAL)
+    assert (device["rows"], device["columns"]) == (8, 32)
 
 
 async def test_a_stored_name_that_is_no_text_is_not_shown(v2_client: Client) -> None:
