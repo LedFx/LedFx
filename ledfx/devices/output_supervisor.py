@@ -406,22 +406,36 @@ class OutputSupervisor(Generic[OutputT]):
         the block. An output that drops the frame raises FrameDropped,
         which ends the block there and goes no further: the frame does
         not count as one that went through. Safe from any thread."""
-        with self._lock:
-            output = self._published_output()
-            if output is not None:
-                self._sends_in_flight += 1
-        if output is None:
+        opened = self.start_send()
+        if opened is None:
             yield None
             return
         completed = False
         try:
-            yield output
+            yield opened.output
             completed = True
         except FrameDropped:
             # Nothing was sent, and nothing failed.
             pass
         finally:
-            self._send_finished(output, completed)
+            self.finish_send(opened.output, completed)
+
+    def start_send(self) -> OpenedOutput[OutputT] | None:
+        """The published output, and the config it was opened for, kept
+        open for one frame that another thread sends later; or None. Each
+        one returned is ended with finish_send, sent or not: until then the
+        output is not closed, also once output is no longer wanted. Safe
+        from any thread."""
+        with self._lock:
+            opened = self._published()
+            if opened is not None:
+                self._sends_in_flight += 1
+        return opened
+
+    def finish_send(self, output: OutputT, completed: bool) -> None:
+        """The frame start_send kept output open for has been sent
+        (completed), or dropped. Safe from any thread."""
+        self._send_finished(output, completed)
 
     def want(self) -> None:
         """Open the output, now or once it can. Does nothing once the
@@ -639,13 +653,19 @@ class OutputSupervisor(Generic[OutputT]):
     def _published_output(self) -> OutputT | None:
         """The output frames go to (see output). The caller holds the
         lock."""
+        opened = self._published()
+        return None if opened is None else opened.output
+
+    def _published(self) -> OpenedOutput[OutputT] | None:
+        """The output frames go to, with the config it was opened for. The
+        caller holds the lock."""
         if not self._wanted or self._shutting_down:
             # The close is queued on the loop: no new send may start.
             return None
         opened = self._opened
         if opened is None or not opened.ticket.is_current():
             return None
-        return opened.output
+        return opened
 
     def _send_finished(self, output: OutputT, completed: bool) -> None:
         """One send through output has finished, completed or not: wake
