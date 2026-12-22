@@ -103,6 +103,23 @@ async def test_a_filter_it_cannot_translate_stays(
     assert await shown_in_v1(core) == [event]
 
 
+async def test_v1_changes_the_same_one_of_two_listeners_to_an_effect() -> None:
+    """The config step keeps both, when one has the name and one the type. v1 shows
+    both by the name, and a request by the name means the one that has it."""
+    by_name = ["effect_set", BY_NAME, True, {"1": 1}]
+    by_type = ["effect_set", BY_TYPE, True, {"2": 2}]
+    core, qlc = await qlc_core([by_name, by_type])
+    body = {**RAINBOW_SET, "qlc_payload": {"3": 3}}
+    assert await request(core, "POST", body) == "success"
+    assert qlc.stored_data == [["effect_set", BY_NAME, True, {"3": 3}], by_type]
+
+
+async def test_v1_shows_a_filter_whose_type_is_no_text() -> None:
+    event = ["effect_set", {"effect_type": ["rainbow"]}, True, BLACKOUT]
+    core, _qlc = await qlc_core([event])
+    assert await shown_in_v1(core) == [event]
+
+
 async def test_the_other_settings_of_a_filter_stay_in_their_order() -> None:
     event_filter = {"virtual_id": "strip", **BY_NAME, "active": True}
     core, qlc = await qlc_core([])

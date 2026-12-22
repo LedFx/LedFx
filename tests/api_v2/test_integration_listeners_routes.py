@@ -362,6 +362,11 @@ async def test_event_types(v2_client: Client) -> None:
         event["type"]: {item["name"]: item["choices"] for item in event["filters"]}
         for event in event_types
     }
+    assert {event["type"]: event.get("name") for event in event_types} == {
+        "effect_set": "Effect starts",
+        "effect_cleared": "Light loses its effect",
+        "scene_activated": "Scene starts",
+    }
     assert list(choices) == ["effect_set", "effect_cleared", "scene_activated"]
     effects = choices["effect_set"]["effect_type"]
     assert {"value": "rainbow", "label": "Rainbow"} in effects
