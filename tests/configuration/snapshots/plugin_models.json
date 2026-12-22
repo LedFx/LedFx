@@ -11008,7 +11008,10 @@
     "description": "Hostname or IP address of the device",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "minLength": 1
+    }
    },
    "pixel_count": {
     "default": 1,
@@ -11138,7 +11141,10 @@
     "description": "Hostname or IP address of the device",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "minLength": 1
+    }
    },
    "pixel_count": {
     "default": 1,
@@ -11344,7 +11350,10 @@
     "description": "Hostname or IP address of the device",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "minLength": 1
+    }
    },
    "pixel_count": {
     "default": 1,
@@ -11415,7 +11424,10 @@
     "description": "Hostname or IP address of the Hue bridge",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "minLength": 1
+    }
    },
    "group_name": {
     "description": "Entertainment zone group name",
@@ -11547,7 +11559,10 @@
     "description": "Hostname or IP address of the device",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "minLength": 1
+    }
    },
    "pixel_count": {
     "default": 1,
@@ -11694,7 +11709,10 @@
     "description": "Hostname or IP address of the device",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "minLength": 1
+    }
    },
    "port": {
     "default": 16021,
@@ -11773,7 +11791,10 @@
     "description": "Hostname or IP address of the device",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "minLength": 1
+    }
    },
    "pixel_count": {
     "default": 1,
@@ -11826,7 +11847,10 @@
     "description": "Hostname or IP address of the device",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "minLength": 1
+    }
    },
    "name": {
     "description": "Friendly name for the device",
@@ -11905,7 +11929,10 @@
     "description": "Hostname or IP address of the device",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "minLength": 1
+    }
    },
    "port": {
     "default": 9000,
@@ -12155,7 +12182,10 @@
     "description": "Hostname or IP address of the device",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "minLength": 1
+    }
    },
    "panel_count": {
     "default": 1,
@@ -12205,7 +12235,10 @@
     "description": "Hostname or IP address of the device",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "minLength": 1
+    }
    },
    "pixel_count": {
     "default": 1,
@@ -12287,7 +12320,10 @@
     "description": "Hostname or IP address of the device",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "minLength": 1
+    }
    },
    "sync_mode": {
     "default": "DDP",
@@ -12360,7 +12396,10 @@
     "description": "Hostname or IP address of the device",
     "title": "Ip Address",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "minLength": 1
+    }
    },
    "pixel_count": {
     "default": 1,

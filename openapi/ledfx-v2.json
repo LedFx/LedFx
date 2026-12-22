@@ -2524,6 +2524,7 @@
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -2691,6 +2692,7 @@
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -3031,6 +3033,7 @@
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -3136,6 +3139,7 @@
           },
           "ip_address": {
             "description": "Hostname or IP address of the Hue bridge",
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -3355,6 +3359,7 @@
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -3513,6 +3518,7 @@
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -3629,6 +3635,7 @@
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -3728,6 +3735,7 @@
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -3836,6 +3844,7 @@
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -4211,6 +4220,7 @@
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -4304,6 +4314,7 @@
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -4439,6 +4450,7 @@
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -4544,6 +4556,7 @@
           },
           "ip_address": {
             "description": "Hostname or IP address of the device",
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -4768,6 +4781,7 @@
           "ip_address": {
             "description": "Hostname or IP address of the device",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -4934,6 +4948,7 @@
           "ip_address": {
             "description": "Hostname or IP address of the device",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -5276,6 +5291,7 @@
           "ip_address": {
             "description": "Hostname or IP address of the device",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -5395,6 +5411,7 @@
           "ip_address": {
             "description": "Hostname or IP address of the Hue bridge",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -5627,6 +5644,7 @@
           "ip_address": {
             "description": "Hostname or IP address of the device",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -5808,6 +5826,7 @@
           "ip_address": {
             "description": "Hostname or IP address of the device",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -5926,6 +5945,7 @@
           "ip_address": {
             "description": "Hostname or IP address of the device",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -6026,6 +6046,7 @@
           "ip_address": {
             "description": "Hostname or IP address of the device",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -6135,6 +6156,7 @@
           "ip_address": {
             "description": "Hostname or IP address of the device",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -6508,6 +6530,7 @@
           "ip_address": {
             "description": "Hostname or IP address of the device",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -6603,6 +6626,7 @@
           "ip_address": {
             "description": "Hostname or IP address of the device",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -6735,6 +6759,7 @@
           "ip_address": {
             "description": "Hostname or IP address of the device",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -6840,6 +6865,7 @@
           "ip_address": {
             "description": "Hostname or IP address of the device",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -22774,6 +22800,7 @@
         "description": "A LIFX device on the network. To add it, create a device with this type\nand config.",
         "properties": {
           "address": {
+            "minLength": 1,
             "title": "Address",
             "type": "string"
           },
@@ -22851,6 +22878,7 @@
         "description": "A device of an OpenRGB server. To add it, create a device with this\ntype and config.",
         "properties": {
           "address": {
+            "minLength": 1,
             "title": "Address",
             "type": "string"
           },
@@ -22933,6 +22961,7 @@
         "description": "A WLED on the network. To add it, create a device with this type and\nconfig.",
         "properties": {
           "address": {
+            "minLength": 1,
             "title": "Address",
             "type": "string"
           },
@@ -24582,6 +24611,7 @@
         "description": "All that adding a LIFX device takes: LedFx asks it for the rest.",
         "properties": {
           "ip_address": {
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -25853,9 +25883,20 @@
             "title": "Additionalproperties",
             "type": "boolean"
           },
+          "allOf": {
+            "items": {
+              "$ref": "#/components/schemas/SchemaNode"
+            },
+            "title": "Allof",
+            "type": "array"
+          },
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "if": {
+            "$ref": "#/components/schemas/SchemaNode",
+            "description": "Settings and their values. While they have them, then holds too: it names the settings that need a value. allOf has one such pair for each, when there are several."
           },
           "properties": {
             "additionalProperties": {
@@ -25871,6 +25912,9 @@
             },
             "title": "Required",
             "type": "array"
+          },
+          "then": {
+            "$ref": "#/components/schemas/SchemaNode"
           },
           "title": {
             "title": "Title",
@@ -25933,6 +25977,7 @@
         "description": "All that adding a device of an OpenRGB server takes.",
         "properties": {
           "ip_address": {
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -25970,6 +26015,7 @@
           "ip_address": {
             "description": "Its IPv4 address or host name",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           },
@@ -30732,6 +30778,13 @@
             ],
             "title": "Additionalproperties"
           },
+          "allOf": {
+            "items": {
+              "$ref": "#/components/schemas/SchemaNode"
+            },
+            "title": "Allof",
+            "type": "array"
+          },
           "anyOf": {
             "items": {
               "$ref": "#/components/schemas/SchemaNode"
@@ -30767,6 +30820,9 @@
             "description": "How to edit a string: color, gradient or ipv4.",
             "title": "Format",
             "type": "string"
+          },
+          "if": {
+            "$ref": "#/components/schemas/SchemaNode"
           },
           "items": {
             "$ref": "#/components/schemas/SchemaNode"
@@ -30829,6 +30885,9 @@
             },
             "title": "Required",
             "type": "array"
+          },
+          "then": {
+            "$ref": "#/components/schemas/SchemaNode"
           },
           "title": {
             "title": "Title",
@@ -34181,6 +34240,7 @@
         "description": "All that adding a WLED takes: it fills in the rest itself.",
         "properties": {
           "ip_address": {
+            "minLength": 1,
             "title": "Ip Address",
             "type": "string"
           }

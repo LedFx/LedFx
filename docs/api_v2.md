@@ -313,11 +313,13 @@ Settings schemas, for making forms:
   each overwrites what the other publishes.
 - A setting with `x-ledfx-picture` takes a picture: a `src` from `GET /assets`, or
   an http(s) URL. Empty means none.
-- `x-ledfx-required-when` on a setting names another setting and a value: while
-  that one has the value, this one needs a value too. An E1.31 device's
-  `ip_address` has `{"transmission": "unicast"}`. If the other setting has no
-  value, its default counts; `null` and `""` here are no value. A config without
-  it is a 422 at `body.config.<setting>`, together with whatever else is wrong.
+- A setting can be required only while another has some value: an E1.31 device
+  needs its `ip_address` while `transmission` is `unicast`. The schema says so
+  with `if` and `then`, so a validator for JSON Schema 2020-12 checks it; with
+  several, `allOf` has one pair for each. A config without the setting is a 422
+  at `body.config.<setting>`, together with whatever else is wrong.
+  `x-ledfx-required-when` on the setting says the same, as
+  `{"transmission": "unicast"}`. Don't build on it: it will go from v2.
 - `x-ledfx-labels` says what people call the values of a choice, by value:
   `{"span": "Across all segments", "copy": "The same on each segment"}`.
   `x-ledfx-choice-help` has a line of help for the values that need one.

@@ -17,6 +17,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BeforeValidator
 
+from ledfx.configuration.fields import X_V2, JsonExtra
 from ledfx.devices.output_supervisor import OutputNotReady
 
 # Seconds a lookup may take before the device counts as not ready.
@@ -62,8 +63,11 @@ def is_ipv6_address(text: str) -> bool:
 
 
 # A host as the user configures it, normalised by normalise_host. In the
-# stored config and the JSON schema it is a plain string.
-Host = Annotated[str, AfterValidator(normalise_host)]
+# stored config and the JSON schema it is a plain string, which in v2's schema
+# is not empty.
+Host = Annotated[
+    str, AfterValidator(normalise_host), JsonExtra({X_V2: {"minLength": 1}})
+]
 
 
 def empty_text_as_no_host(value: object) -> object:
@@ -72,7 +76,10 @@ def empty_text_as_no_host(value: object) -> object:
 
 
 # A host that may be left out. An empty field means none.
-OptionalHost = Annotated[Host | None, BeforeValidator(empty_text_as_no_host)]
+OptionalHost = Annotated[
+    Annotated[str, AfterValidator(normalise_host)] | None,
+    BeforeValidator(empty_text_as_no_host),
+]
 
 
 async def look_up(

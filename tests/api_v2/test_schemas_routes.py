@@ -173,6 +173,28 @@ def _as_v2_says(v1_schema: object, model: type[BaseModel]) -> dict[str, object]:
     return schema
 
 
+# While transmission is unicast, ip_address needs a value.
+_E131_CONDITION = {
+    "if": {"properties": {"transmission": {"const": "unicast"}}},
+    "then": {
+        "required": ["ip_address"],
+        "properties": {"ip_address": {"type": "string", "minLength": 1}},
+    },
+}
+
+
+def _with_the_address_required(type_id: str, schema: dict[str, object]) -> object:
+    """A device's schema, with what only v2 says about its address: it is not
+    empty, always or on a condition."""
+    if type_id == "e131":
+        return {**schema, **_E131_CONDITION}
+    settings = as_dict(schema["properties"])
+    if "ip_address" not in settings:
+        return schema
+    address = {**as_dict(settings["ip_address"]), "minLength": 1}
+    return {**schema, "properties": {**settings, "ip_address": address}}
+
+
 async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
     """But for MQTT's topic (test_mqtt_needs_a_topic), and the audio servers, which
     v1 has no schemas for. A keyword that SchemaNode doesn't have is a 500 here: add
@@ -201,6 +223,8 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
         sent = as_dict(item["schema"])
         if key in DESCRIBED_ANEW:
             schema = _with_v2_description(schema, DESCRIBED_ANEW[key], sent)
+        if key[0] == "device":
+            schema = _with_the_address_required(key[1], as_dict(schema))
         assert _sorted_text(sent) == _sorted_text(schema), key
         # Forms show the settings in this order.
         settings = as_dict(as_dict(schema)["properties"])
