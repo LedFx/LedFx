@@ -1059,6 +1059,33 @@ class Device(BaseRegistry, Generic[OutputT]):
                 exc_info=True,
             )
 
+    def send_black(self) -> NDArray[np.float64] | None:
+        """Turn every pixel black and send that, once: everything was just
+        paused, so no renderer sends another frame. The segments stay. A test
+        pattern goes on in place of the black, which shows once it ends.
+
+        Returns a black frame for the previews: also when the light is offline,
+        as after any other frame, and under a test pattern, as nothing gives
+        them another when it ends. None for a device in no use, or when the
+        send raised."""
+        if not self.is_active() or self._pixels is None:
+            return None
+        self._pixels[:] = 0
+        frame = self.assemble_frame()
+        if frame is None:
+            return None
+        try:
+            # A copy: some senders convert the frame in place.
+            self.flush(frame.copy())
+        except Exception:
+            _LOGGER.warning(
+                "Device %s: could not send black when paused",
+                self.log_name,
+                exc_info=True,
+            )
+            return None
+        return np.zeros((len(frame), 3))
+
     def clear_segments(self):
         self._segments = []
         self.invalidate_cached_props()
