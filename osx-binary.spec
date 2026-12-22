@@ -39,8 +39,9 @@ github_sha_value = os.getenv('GITHUB_SHA')
 variables = [f"GITHUB_SHA = {github_sha_value}"]
 SHOW_CONSOLE = True
 
-# Check if this is a release
-if github_ref and 'refs/tags/' in github_ref:
+# Check if this is a release: only a pushed tag is, as in ci.yml's Plan job
+is_release = bool(github_ref and 'refs/tags/' in github_ref) and os.getenv('GITHUB_EVENT_NAME') == 'push'
+if is_release:
     # cleanup github_ref to remove /refs/tags/v and leave just the version
     github_ref_cleaned = github_ref.replace('refs/tags/v', '')
     assert PROJECT_VERSION == github_ref_cleaned, "Version and Tag do not match - aborting release."
@@ -75,7 +76,7 @@ exe = EXE(pyz,
           debug=False,
           bootloader_ignore_signals=False,
           strip=False,
-          upx=True,
+          upx=False,
           console=SHOW_CONSOLE,
           icon=f'{spec_root}/ledfx_assets/discord.ico')
 

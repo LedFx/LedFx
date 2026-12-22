@@ -10,6 +10,7 @@ import tomllib
 from pathlib import Path
 from typing import cast
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).parents[1]
@@ -224,6 +225,7 @@ def test_shared_policy_and_same_run_inputs_are_explicit() -> None:
         "LedFx-{tag_version}-win-x64-setup.zip",
         "LedFx-{tag_version}-osx-arm64.tar.gz",
         "LedFx-{tag_version}-osx-intel.tar.gz",
+        "LedFx-{tag_version}-SHA256SUMS.txt",
     ]
     images = settings["oci"]
     assert isinstance(images, list)
@@ -254,6 +256,83 @@ def test_shared_policy_and_same_run_inputs_are_explicit() -> None:
         path(retained, "with", "path")
     )
     assert text(path(retained, "with", "path")).count("outputs.bundle-path") == 3
+
+
+on_linux = pytest.mark.skipif(sys.platform != "linux", reason="runs on Linux in CI")
+
+
+@on_linux
+@pytest.mark.parametrize(
+    ("tag", "version", "passes"),
+    [
+        ("v3.0.0", "3.0.0", True),
+        ("v3.0.0rc1", "3.0.0rc1", True),
+        ("v3.0.0", "3.0.0rc1", False),
+        ("v3.0.0rc1", "3.0.0", False),
+    ],
+)
+def test_a_release_build_needs_the_version_that_its_tag_names(
+    tmp_path: Path, tag: str, version: str, passes: bool
+) -> None:
+    """A final release can't be built from a pre-release's version."""
+    plan = steps_for(path(workflow("ci.yml"), "jobs", "plan"))
+    script = text(next(step for step in plan if step.get("id") == "plan")["run"])
+    (tmp_path / "pyproject.toml").write_text(f'[project]\nversion = "{version}"\n')
+    output = tmp_path / "output"
+    env = os.environ | {
+        "REF": f"refs/tags/{tag}",
+        "EVENT": "push",
+        "PR": "",
+        "GITHUB_OUTPUT": str(output),
+    }
+
+    result = subprocess.run(
+        ["bash", "-e", "-c", script],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert (result.returncode == 0) is passes, result.stdout + result.stderr
+    assert ("release=true" in output.read_text().splitlines()) is passes
+
+
+@on_linux
+def test_the_release_gets_checksums_of_every_archive_before_it_is_frozen(
+    tmp_path: Path,
+) -> None:
+    steps = steps_for(path(workflow("ci.yml"), "jobs", "publish-release"))
+    step = next(step for step in steps if "SHA256SUMS" in str(step.get("env")))
+    prepare = next(step for step in steps if step.get("id") == "prepare")
+    assert steps.index(step) < steps.index(prepare)
+    config = mapping(tomllib.loads((ROOT / "pyproject.toml").read_text()))
+    assets = path(config, "tool", "release-ci", "assets")
+    assert isinstance(assets, list)
+    names = [text(name).format(tag_version="3.0.0") for name in assets]
+    checksums = text(path(step, "env", "CHECKSUMS")).replace(
+        "${{ needs.plan.outputs.version }}", "3.0.0"
+    )
+    archives = [name for name in names if name != checksums]
+    assert len(archives) == len(names) - 1
+    release = tmp_path / text(step["working-directory"])
+    release.mkdir()
+    for name in archives:
+        (release / name).write_text(name)
+
+    subprocess.run(
+        ["bash", "-e", "-c", text(step["run"])],
+        cwd=release,
+        env=os.environ | {"CHECKSUMS": checksums, "RUNNER_TEMP": str(tmp_path)},
+        check=True,
+    )
+
+    listed = [
+        line.split()[1] for line in (release / checksums).read_text().splitlines()
+    ]
+    assert sorted(listed) == sorted(archives)
+    subprocess.run(["sha256sum", "--check", checksums], cwd=release, check=True)
 
 
 def test_upload_sidecars_leave_frozen_inputs_unchanged(tmp_path: Path) -> None:

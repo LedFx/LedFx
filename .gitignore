@@ -74,6 +74,7 @@ __pycache__/
 # Setups
 /installer/*
 !/installer/ledfx.nsi
+!/installer/windows_version.py
 !/installer/icons
 !/installer/icons/**
 

@@ -1,8 +1,12 @@
 # -*- mode: python ; coding: utf-8 -*-
 import os
 from hiddenimports import hiddenimports
+from installer.windows_version import COPYRIGHT, PUBLISHER, nsis_defines, windows_version
 from ledfx.consts import PROJECT_VERSION
 from PyInstaller.utils.hooks import collect_dynamic_libs, collect_data_files, collect_submodules, copy_metadata
+from PyInstaller.utils.win32.versioninfo import (
+    FixedFileInfo, StringFileInfo, StringStruct, StringTable, VarFileInfo, VarStruct, VSVersionInfo,
+)
 
 spec_root = os.path.abspath(SPECPATH)
 
@@ -40,8 +44,9 @@ github_sha_value = os.getenv('GITHUB_SHA')
 variables = [f"GITHUB_SHA = {github_sha_value}"]
 SHOW_CONSOLE = True
 
-# Check if this is a release
-if github_ref and 'refs/tags/' in github_ref:
+# Check if this is a release: only a pushed tag is, as in ci.yml's Plan job
+is_release = bool(github_ref and 'refs/tags/' in github_ref) and os.getenv('GITHUB_EVENT_NAME') == 'push'
+if is_release:
     # cleanup github_ref to remove /refs/tags/v and leave just the version
     github_ref_cleaned = github_ref.replace('refs/tags/v', '')
     assert PROJECT_VERSION == github_ref_cleaned, "Version and Tag do not match - aborting release."
@@ -53,6 +58,26 @@ else:
 # Write to ledfx.env file
 with open('ledfx.env', 'a') as file:
     file.write('\n'.join(variables))
+
+version = windows_version(PROJECT_VERSION, github_sha_value, release=is_release)
+version_info = VSVersionInfo(
+    ffi=FixedFileInfo(filevers=version.number, prodvers=version.number),
+    kids=[
+        # 0409, 04B0: English, Unicode
+        StringFileInfo([StringTable('040904B0', [
+            StringStruct('CompanyName', PUBLISHER),
+            StringStruct('FileDescription', 'LedFx' + version.label),
+            StringStruct('FileVersion', version.dotted),
+            StringStruct('InternalName', 'LedFx'),
+            StringStruct('LegalCopyright', COPYRIGHT),
+            StringStruct('OriginalFilename', 'LedFx.exe'),
+            StringStruct('ProductName', 'LedFx'),
+            StringStruct('ProductVersion', version.shown),
+        ])]),
+        VarFileInfo([VarStruct('Translation', [0x0409, 0x04B0])]),
+    ],
+)
+
 a = Analysis([f'{spec_root}\\ledfx\\__main__.py'],
              pathex=[f'{spec_root}', f'{spec_root}\\ledfx'],
              binaries=numpy_binaries + pyflac_binaries,
@@ -75,17 +100,21 @@ exe = EXE(pyz,
           debug=False,
           bootloader_ignore_signals=False,
           strip=False,
-          upx=True,
+          upx=False,  # it breaks the signatures of the files it packs
           console=SHOW_CONSOLE,
+          version=version_info,
           icon=f'{spec_root}\\ledfx_assets\\discord.ico')
 coll = COLLECT(exe,
                a.binaries,
                a.zipfiles,
                a.datas,
                strip=False,
-               upx=True,
-               upx_exclude=[],
+               upx=False,
                name='LedFx')
+
+# ledfx.nsi gives the setup and the uninstaller the same version
+with open(os.path.join(DISTPATH, 'version.nsh'), 'w', encoding='utf-8') as file:
+    file.write(nsis_defines(version))
 
 # Cleanup ledfx.env
 os.remove("ledfx.env")

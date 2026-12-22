@@ -69,7 +69,7 @@ No new production approval is added for notification retries.
 The SHA-pinned [LedFx/release-ci](https://github.com/LedFx/release-ci) action owns
 identity, checksum, provenance, and retry verification. It derives the pure Python wheel and sdist from existing project metadata.
 The `[tool.release-ci]` settings in [`pyproject.toml`](../../pyproject.toml)
-name four frozen GitHub archives and AMD64/ARM64 indexes in two registries. The caller retains builds, approvals, artifact downloads, App
+name four frozen GitHub archives, the file with their checksums, and AMD64/ARM64 indexes in two registries. The caller retains builds, approvals, artifact downloads, App
 credentials, official PyPI upload, and attestation steps. Update the shared action
 pin deliberately with its configuration and workflow regression tests; no local copy of
 the publisher is maintained.
@@ -80,7 +80,7 @@ checksums immediately before PyPI's `skip-existing` upload. The job retains the
 snapshot and signed attestation bundles as workflow artifacts for recovery.
 
 The publisher requires the release-please draft, a remote tag resolving to the
-tested commit, nonempty release notes, the four expected frozen archives, and
+tested commit, nonempty release notes, the four expected frozen archives with their checksums, and
 a matching wheel/sdist. It never creates a replacement tag or guesses release
 notes. Missing draft assets are uploaded. Existing GitHub and PyPI files must
 match the local SHA-256 checksums; a conflicting file stops publication without
@@ -119,7 +119,7 @@ running another publisher for these Docker tags while publication is running.
 ## Verify provenance
 
 The production CI job generates signed provenance for the four frozen
-archives, the wheel/sdist, and both registries' promoted image indexes. PyPI's
+archives and their checksums, the wheel/sdist, and both registries' promoted image indexes. PyPI's
 PEP 740 attestations remain enabled as well. The GitHub draft is published only
 after provenance verification checks the repository, CI signer workflow,
 source tag and commit, and GitHub-hosted runner identity.
@@ -127,7 +127,17 @@ source tag and commit, and GitHub-hosted runner identity.
 Stable Docker latest tags move only after those checks pass. Each latest tag
 copies the exact attested image-index digest; GitHub publication follows last.
 
-For a downloaded file, substitute the tag and commit of the release:
+`LedFx-<version>-SHA256SUMS.txt` has the SHA-256 of each archive. It shows that a
+download is complete and unchanged; who built it is what the provenance shows. On
+Linux or in Git Bash, next to the downloaded file:
+
+```bash
+sha256sum --check --ignore-missing LedFx-3.0.0-SHA256SUMS.txt
+```
+
+On Windows, `Get-FileHash LedFx-3.0.0-win-x64.zip` prints the number to compare.
+
+For the provenance of a downloaded file, substitute the tag and commit of the release:
 
 ```bash
 gh attestation verify LedFx-2.2.1-win-x64.zip \

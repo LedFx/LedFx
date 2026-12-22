@@ -446,14 +446,30 @@ jobs:
           choco install nsis
           echo "C:\Program Files (x86)\NSIS\Bin" | Out-File -FilePath "$env:GITHUB_PATH" -Append
           echo "C:\Program Files (x86)\NSIS" | Out-File -FilePath "$env:GITHUB_PATH" -Append
-      - name: Install LedFx
-        run: uv sync --extra hue --group build
+      # The bootloader is the program part of LedFx.exe. PyInstaller's common one
+      # is in malware too, so virus scanners report it. Its source package has
+      # the common one as well, hence the variable.
+      - name: Install LedFx, with a bootloader compiled here
+        env:
+          PYINSTALLER_COMPILE_BOOTLOADER: "1"
+        run: uv sync --extra hue --group build --no-binary-package pyinstaller
+      - name: Check that the bootloader isn't the common one
+        run: |
+          version=$(uv pip show pyinstaller 2>/dev/null | sed -n 's/^Version: //p')
+          uv pip install --no-deps --only-binary :all: --target "$RUNNER_TEMP/common" "pyinstaller==$version"
+          file=PyInstaller/bootloader/Windows-64bit-intel/run.exe
+          test -f ".venv/Lib/site-packages/$file"
+          test -f "$RUNNER_TEMP/common/$file"
+          if cmp ".venv/Lib/site-packages/$file" "$RUNNER_TEMP/common/$file"; then
+            echo "::error::PyInstaller wasn't built from source"
+            exit 1
+          fi
       - name: Build binary
         run: uv run pyinstaller windows-binary.spec
       - name: Swap in WASAPI loopback portaudio
         run: mv -f loopback/libportaudio64bit.dll dist/LedFx/_internal/_sounddevice_data/portaudio-binaries/libportaudio64bit.dll
       - name: Build installer # ledfx.nsi packs dist\LedFx, so package after this
-        run: cd installer && makensis //DPRODUCT_VERSION="$VERSION" ledfx.nsi
+        run: cd installer && makensis ledfx.nsi
       - name: Package release archives
         run: |
           mv dist/LedFx "dist/LedFx-$VERSION"
@@ -549,6 +565,18 @@ jobs:
           kill -0 "$pid" || { echo "::error::LedFx exited before the upgrade"; cat ledfx-running.log; exit 1; }
           "./LedFx-$VERSION-setup.exe" //S
           "$dir/LedFx.exe" -vv --ci-smoke-test --offline
+      - name: Check what Windows shows about the files
+        shell: pwsh
+        env:
+          RELEASE: ${{ needs.plan.outputs.release }}
+        run: |
+          $shown = @("C:\Program Files\LedFx\LedFx.exe", "C:\Program Files\LedFx\uninst.exe", ".\LedFx-$env:VERSION-setup.exe") |
+            ForEach-Object { (Get-Item $_).VersionInfo }
+          $shown | Format-List FileName, FileDescription, ProductName, ProductVersion, FileVersion, CompanyName
+          $versions = @($shown.ProductVersion | Sort-Object -Unique)
+          $expected = if ($env:RELEASE -eq "true") { $env:VERSION } else { "$env:VERSION (test build *)" }
+          if ($versions.Count -ne 1 -or $versions[0] -notlike $expected) { throw "Wrong product version: $versions" }
+          if (@($shown | Where-Object ProductName -ne "LedFx")) { throw "Wrong product name" }
       # _?= makes the uninstaller run in place, so -Wait waits for it. It must be
       # last and unquoted, which Git Bash can't pass.
       - name: Uninstall
@@ -822,6 +850,14 @@ jobs:
             pyproject.toml
           sparse-checkout-cone-mode: false
           path: release-tools
+      # Before "prepare", which freezes the files of the release
+      - name: Write the checksums of the archives
+        working-directory: release-assets
+        env:
+          CHECKSUMS: LedFx-${{ needs.plan.outputs.version }}-SHA256SUMS.txt
+        run: |
+          sha256sum -- LedFx-*.zip LedFx-*.tar.gz > "$RUNNER_TEMP/$CHECKSUMS"
+          mv "$RUNNER_TEMP/$CHECKSUMS" .
       - name: Mint the publication token
         id: release-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
