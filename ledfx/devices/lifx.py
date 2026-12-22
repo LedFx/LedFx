@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import math
+import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from ipaddress import IPv4Address
@@ -8,9 +9,9 @@ from itertools import combinations
 from typing import Annotated, Protocol
 
 import numpy as np
+from ledfx_senders import LifxSender
 from lifx import (
     HSBK,
-    Animator,
     CeilingLight,
     HevLight,
     InfraredLight,
@@ -50,16 +51,17 @@ from ledfx.devices import (
     SubVirtual,
 )
 from ledfx.devices.context import DeviceContext
+from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import (
     FrameDropped,
     OpenAttempt,
-    OutputLost,
     OutputNotReady,
     OutputUnsupported,
 )
 from ledfx.events import DeviceGeometryChangedEvent
 from ledfx.lifx_discovery import LIFX_FINDER
 from ledfx.loop_thread import start_on_loop
+from ledfx.messages import Message
 from ledfx.utils import AVAILABLE_FPS
 
 _LOGGER = logging.getLogger(__name__)
@@ -105,51 +107,6 @@ LIFX_CLASS_BY_TYPE: dict[str, type[Light]] = {
     "matrix": MatrixLight,
     "mirror": MirrorLight,
 }
-
-
-def numpy_rgb_to_hsbk(rgb_array: np.ndarray, kelvin: int = 3500) -> list:
-    """Convert NumPy RGB array to protocol-ready HSBK list.
-
-    Args:
-        rgb_array: Shape (N, 3) with RGB values 0-255
-        kelvin: Color temperature
-
-    Returns:
-        List of (hue, sat, bright, kelvin) tuples for send_frame()
-    """
-    rgb_norm = rgb_array.astype(np.float32) / 255.0
-    r, g, b = rgb_norm[:, 0], rgb_norm[:, 1], rgb_norm[:, 2]
-
-    maxc = np.maximum(np.maximum(r, g), b)
-    minc = np.minimum(np.minimum(r, g), b)
-    delta = maxc - minc
-
-    v = maxc  # Brightness
-    s = np.zeros_like(maxc)
-    np.divide(delta, maxc, out=s, where=maxc > 0)  # Saturation
-
-    h = np.zeros_like(r)
-    mask = delta > 0
-
-    red_max = mask & (maxc == r)
-    h[red_max] = ((g[red_max] - b[red_max]) / delta[red_max]) % 6
-
-    green_max = mask & (maxc == g)
-    h[green_max] = (b[green_max] - r[green_max]) / delta[green_max] + 2
-
-    blue_max = mask & (maxc == b)
-    h[blue_max] = (r[blue_max] - g[blue_max]) / delta[blue_max] + 4
-
-    h = h / 6  # Normalize to 0-1
-
-    hue_proto = (h * 65535).astype(np.uint16)
-    sat_proto = (s * 65535).astype(np.uint16)
-    bright_proto = (v * 65535).astype(np.uint16)
-
-    return [
-        (int(hue_proto[i]), int(sat_proto[i]), int(bright_proto[i]), kelvin)
-        for i in range(len(rgb_array))
-    ]
 
 
 # LIFX chains up to 5 tiles. A picture this many tile widths wide or high has room
@@ -348,48 +305,68 @@ def class_to_connect(detection: LifxDetection) -> type[Light]:
     )
 
 
-class LifxAnimatorOutput:
-    """A matrix, strip or Mirror, streamed through a lifx-async Animator.
-    A Mirror's frame (front ring, then back ring) is scattered to the
-    buffer positions of its zones (mirror_positions)."""
+@dataclass(frozen=True)
+class LedOrder:
+    """The LEDs of a strip or matrix in the order the light takes them."""
 
-    def __init__(
-        self,
-        device: Light,
-        animator: Animator,
-        name: str,
-        mirror_positions: NDArray[np.intp] | None = None,
-    ) -> None:
+    # The width and height of each tile, or None for a strip.
+    tile_size: tuple[int, int] | None
+    # For each LED, its place on the canvas the tiles form: turned tiles and
+    # where they hang are worked in.
+    places: tuple[int, ...]
+
+    def source_pixels(self, pixel_count: int) -> tuple[int | None, ...]:
+        """For each LED, its pixel in a frame of pixel_count that starts at the
+        canvas's first place. LEDs beyond the frame stay dark."""
+        return tuple(place if place < pixel_count else None for place in self.places)
+
+    def mirror_pixels(self, layout: MirrorComponentLayout) -> tuple[int | None, ...]:
+        """For each buffer position of a Mirror, its pixel in the frame (front
+        ring, then back ring). The unused ones stay dark."""
+        positions = mirror_positions(layout).tolist()
+        pixel_at = {position: pixel for pixel, position in enumerate(positions)}
+        return tuple(pixel_at.get(place) for place in self.places)
+
+
+async def read_led_order(device: MatrixLight | MultiZoneLight) -> LedOrder:
+    """Ask a connected light for the order of its LEDs, as lifx-async has it."""
+    tile_size = None
+    if isinstance(device, MatrixLight):
+        tiles = await device.get_device_chain()
+        if not tiles:
+            raise NoTilesYet("the matrix reported no tiles")
+        put_in_a_row_unless_arranged(tiles)
+        tile_size = (tiles[0].width, tiles[0].height)
+    # Also tells lifx-async that frames go to the light without it.
+    await device.animator.prepare()
+    if isinstance(device, MultiZoneLight):
+        canvas = await FrameBuffer.for_multizone(device)
+    else:
+        canvas = await FrameBuffer.for_matrix(device)
+    # apply puts the colours of a canvas in the light's order. Each place's
+    # number, sent through it as a colour, tells that order.
+    numbered = [(place, 0, 0, 0) for place in range(canvas.canvas_size)]
+    places = tuple(place for place, _, _, _ in canvas.apply(numbered))
+    return LedOrder(tile_size, places)
+
+
+class LifxFrames:
+    """The frames of a matrix, strip or Mirror. lifx-async holds the
+    connection for everything else."""
+
+    def __init__(self, device: Light, sender: LifxSender, pixel_count: int) -> None:
         self.device = device
-        self.animator = animator
-        self.name = name
-        self.mirror_positions = mirror_positions
+        self._sender = sender
+        self._pixel_count = pixel_count
 
     def send(self, frame: NDArray[np.generic]) -> None:
-        try:
-            pixels = frame.astype(np.dtype("B")).reshape(-1, 3)
-            if self.mirror_positions is not None:
-                # Scatter zone-ordered pixels into the Mirror's buffer;
-                # unused buffer positions stay black
-                positions = self.mirror_positions[: len(pixels)]
-                canvas = np.zeros((self.animator.pixel_count, 3), dtype=np.uint8)
-                canvas[positions] = pixels[: len(positions)]
-                pixels = canvas
-            pixel_count = min(len(pixels), self.animator.pixel_count)
-            hsbk_data = numpy_rgb_to_hsbk(pixels[:pixel_count])
-
-            # Pad if needed
-            while len(hsbk_data) < self.animator.pixel_count:
-                hsbk_data.append((0, 0, 0, 3500))
-
-            stats = self.animator.send_frame(hsbk_data)
-        except (LifxError, OSError) as error:
-            raise OutputLost(f"cannot send to it: {error}") from error
-        if stats.gated:
+        if len(frame) != self._pixel_count:
+            raise FrameDropped(f"rendered for {len(frame)} pixels")
+        if not self._sender.send(frame):
             raise FrameDropped("the device is behind with its answers")
 
     def close(self) -> None:
-        self.animator.close()
+        self._sender.close()
 
 
 class LossReports(Protocol):
@@ -454,7 +431,7 @@ class LifxLightOutput:
             still_sending.cancel()
 
 
-LifxOutput = LifxAnimatorOutput | LifxLightOutput
+LifxOutput = ConnectionlessOutput[LifxFrames] | LifxLightOutput
 
 
 class LifxDevice(NetworkedDevice[LifxOutput]):
@@ -741,15 +718,16 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         self, destination: IPv4Address, attempt: OpenAttempt
     ) -> LifxOutput:
         """Connect to the device as the class it was detected as, power it
-        on, and stream to it: a colour per frame for a single bulb, or
-        through an Animator. Break-before-make: the supervisor powers the
-        old connection off first."""
+        on, and stream to it: a colour per frame for a single bulb, or the
+        whole frame through a LifxSender. Break-before-make: the supervisor
+        powers the old connection off first."""
         with self.device_lock:
             detection = self._detection
+            pixel_count = self.pixel_count
         if detection is None:
             raise OutputNotReady("the device has not been detected")
         if detection.lifx_type == "strip" and not detection.size.extended_multizone:
-            # The Animator drives only extended multizone strips, and
+            # LifxSender drives only extended multizone strips, and
             # detection read the strip's capabilities: retrying cannot help.
             raise OutputUnsupported(
                 "the strip does not support extended multizone",
@@ -764,7 +742,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             if detection.lifx_type == "light":
                 output = await self._open_light(device)
             else:
-                output = await self._open_animator(device)
+                output = await self._open_stream(device, destination, pixel_count)
         except BaseException:
             await self._close_after_failure(device)
             raise
@@ -785,10 +763,12 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             device, self._context.loop, self.name, self._fade_ms, self._supervisor
         )
 
-    async def _open_animator(self, device: Light) -> LifxAnimatorOutput:
-        """Power a matrix, Mirror or strip on, and build its Animator. A
-        device that does not answer is expected (no traceback); another
-        failure keeps its traceback."""
+    async def _open_stream(
+        self, device: Light, destination: IPv4Address, pixel_count: int
+    ) -> ConnectionlessOutput[LifxFrames]:
+        """Power a matrix, Mirror or strip on, and open its stream. A device
+        that does not answer is expected (no traceback); another failure keeps
+        its traceback."""
         try:
             if isinstance(device, CeilingLight):
                 # Usually done by entering CeilingLight as an async context
@@ -799,37 +779,48 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             # its component layout.
             await device.set_power(True)
             try:
-                output = await self._build_animator(device)
+                sender = await self._make_sender(device, destination, pixel_count)
             except BaseException:
                 # No output is published, so _disconnect won't do it.
                 await self._power_off(device)
                 raise
+        except NoTilesYet as error:
+            told = Message(
+                "lifx_tiles_not_found", "The LIFX device has not found its tiles yet."
+            )
+            raise OutputNotReady(
+                f"could not read its layout: {error}", told=told
+            ) from error
         except LifxTimeoutError as error:
-            raise OutputNotReady(f"Animator creation failed: {error}") from error
-        animator = output.animator
-        _LOGGER.info(
-            "LIFX %s: Animator ready (%dx%d, %d pixels)",
-            self.name,
-            animator.canvas_width,
-            animator.canvas_height,
-            animator.pixel_count,
-        )
-        return output
+            raise OutputNotReady(f"could not read its layout: {error}") from error
+        frames = LifxFrames(device, sender, pixel_count)
+        return ConnectionlessOutput(frames, self._supervisor, self.name)
 
-    async def _build_animator(self, device: Light) -> LifxAnimatorOutput:
+    async def _make_sender(
+        self, device: Light, destination: IPv4Address, pixel_count: int
+    ) -> LifxSender:
+        if not isinstance(device, (MatrixLight, MultiZoneLight)):
+            raise OutputUnsupported(f"{type(device).__name__} takes no frames")
+        order = await read_led_order(device)
         if isinstance(device, MirrorLight):
-            positions = mirror_positions(device.layout)
-            animator = await Animator.for_matrix(device)
-            return LifxAnimatorOutput(device, animator, self.name, positions)
-        if isinstance(device, MatrixLight):
-            put_in_a_row_unless_arranged(await device.get_device_chain())
-            animator = await Animator.for_matrix(device)
-            return LifxAnimatorOutput(device, animator, self.name)
-        if isinstance(device, MultiZoneLight):
-            animator = await Animator.for_multizone(device)
-            return LifxAnimatorOutput(device, animator, self.name)
-        raise OutputUnsupported(
-            f"{type(device).__name__} cannot be driven by an Animator"
+            source_pixels = order.mirror_pixels(device.layout)
+        else:
+            source_pixels = order.source_pixels(pixel_count)
+        _LOGGER.info(
+            "LIFX %s: streaming %d pixels to %d LEDs",
+            self.name,
+            pixel_count,
+            len(source_pixels),
+        )
+        return LifxSender(
+            destination=destination,
+            port=self._port,
+            serial=bytes.fromhex(device.serial),
+            # Names this sender in the light's answers. 0 and 1 are reserved.
+            source=secrets.randbelow(2**32 - 2) + 2,
+            tile_size=order.tile_size,
+            pixel_count=pixel_count,
+            source_pixels=source_pixels,
         )
 
     async def _power_off(self, device: Light) -> None:
@@ -852,11 +843,15 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         """Stop streaming, power the device off and close the connection,
         even if the core cancels the power off at shutdown."""
         output.close()
+        if isinstance(output, ConnectionlessOutput):
+            device = output.sender.device
+        else:
+            device = output.device
         try:
-            await self._power_off(output.device)
+            await self._power_off(device)
         finally:
             try:
-                await output.device.close()
+                await device.close()
             except (LifxError, OSError) as e:
                 _LOGGER.warning("LIFX %s: Close error: %s", self.name, e)
 

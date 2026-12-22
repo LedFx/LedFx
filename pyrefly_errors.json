@@ -2514,13 +2514,6 @@
       "severity": "error"
     },
     {
-      "column": 69,
-      "path": "ledfx/devices/lifx.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_T` for generic class `list[_T]`",
-      "severity": "error"
-    },
-    {
       "column": 30,
       "path": "ledfx/devices/nanoleaf.py",
       "name": "implicit-any-parameter",

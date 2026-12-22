@@ -11,16 +11,16 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pytest
-from lifx import Animator, Light, MultiZoneLight
-from lifx.animation import AnimatorStats
+from ledfx_senders import LifxSender
+from lifx import Light, MultiZoneLight
 from lifx.exceptions import LifxNetworkError, LifxTimeoutError
 from lifx.network.connection import DeviceConnection
 from lifx.protocol import packets
 from typing_extensions import override
 
 from ledfx.devices.addresses import Host
-from ledfx.devices.lifx import LifxAnimatorOutput, LifxDevice
-from ledfx.devices.output_supervisor import FrameDropped, OutputLost
+from ledfx.devices.lifx import LedOrder, LifxDevice, LifxFrames
+from ledfx.devices.output_supervisor import FrameDropped
 from ledfx.events import DeviceGeometryChangedEvent
 from tests.test_utilities.device_context import device_context, device_context_parts
 from tests.test_utilities.device_output import reason_offline, settle, use_fast_retries
@@ -278,15 +278,6 @@ async def test_a_colour_still_sending_when_the_bulb_stops_is_cancelled() -> None
         await device.async_shutdown()
 
 
-def test_an_animator_frame_that_cannot_be_sent_loses_the_output() -> None:
-    animator = MagicMock(spec=Animator)
-    animator.pixel_count = 1
-    animator.send_frame.side_effect = LifxNetworkError("network is unreachable")
-    output = LifxAnimatorOutput(MagicMock(spec=Light), animator, "strip")
-    with pytest.raises(OutputLost, match="network is unreachable"):
-        output.send(np.array([[255.0, 0.0, 0.0]]))
-
-
 class FakeStripWithoutExtendedMultizone(MultiZoneLight):
     """A strip of an unknown product, so without extended multizone, that
     answers without a network and records what it is asked in BULBS."""
@@ -329,7 +320,7 @@ async def find_strip(ip: str, port: int) -> FakeStripWithoutExtendedMultizone:
 async def test_a_strip_without_extended_multizone_waits_for_a_config_change(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Regression: the Animator cannot drive such a strip, so it is not
+    """Regression: LedFx cannot drive such a strip, so it is not
     powered on and retried with a traceback each time; it waits for a
     config change, as main's single failed open did."""
     use_fast_retries(monkeypatch)
@@ -356,17 +347,27 @@ async def test_a_strip_without_extended_multizone_waits_for_a_config_change(
         await device.async_shutdown()
 
 
-def test_a_frame_the_animator_holds_back_is_dropped() -> None:
-    """Its flow control sends nothing while the device is behind with its
-    answers: that frame did not go through."""
-    animator = MagicMock(spec=Animator)
-    animator.pixel_count = 1
-    animator.send_frame.return_value = AnimatorStats(
-        packets_sent=0, total_time_ms=0.0, gated=True
-    )
-    output = LifxAnimatorOutput(MagicMock(spec=Light), animator, "strip")
+@pytest.mark.parametrize("pixels", [1, 2])
+def test_a_frame_that_does_not_go_out_is_dropped(pixels: int) -> None:
+    """The sender drops a frame while the light is behind with its answers. One
+    of another size was rendered for another config."""
+    sender = MagicMock(spec=LifxSender)
+    sender.send.return_value = False
+    frames = LifxFrames(MagicMock(spec=Light), sender, pixel_count=1)
     with pytest.raises(FrameDropped):
-        output.send(np.array([[255.0, 0.0, 0.0]]))
+        frames.send(np.full((pixels, 3), 255.0))
+    assert sender.send.call_count == (pixels == 1)
+
+
+def test_a_closed_stream_closes_its_sender() -> None:
+    sender = MagicMock(spec=LifxSender)
+    LifxFrames(MagicMock(spec=Light), sender, pixel_count=1).close()
+    sender.close.assert_called_once_with()
+
+
+def test_leds_beyond_the_frame_stay_dark() -> None:
+    order = LedOrder(tile_size=None, places=(2, 0, 1))
+    assert order.source_pixels(2) == (None, 0, 1)
 
 
 class RecordedMatrix(FakeMatrix):
@@ -397,22 +398,22 @@ async def find_matrix(ip: str, port: int) -> RecordedMatrix:
 
 
 @contextmanager
-def a_recorded_matrix(animator: AsyncMock) -> Iterator[None]:
-    """find_by_ip finds a RecordedMatrix, whose Animator animator builds."""
+def a_recorded_matrix(led_order: AsyncMock) -> Iterator[None]:
+    """find_by_ip finds a RecordedMatrix, whose LedOrder led_order reads."""
     BULBS.clear()
     with (
         patch("ledfx.devices.lifx.find_by_ip", new=find_matrix),
         patch.dict(
             "ledfx.devices.lifx.LIFX_CLASS_MAP", {"RecordedMatrix": RecordedMatrix}
         ),
-        patch("ledfx.devices.lifx.Animator.for_matrix", new=animator),
+        patch("ledfx.devices.lifx.read_led_order", new=led_order),
     ):
         yield
 
 
 @pytest.mark.parametrize("power_off_fails", [False, True])
 @pytest.mark.parametrize("error", [LifxTimeoutError("no tiles"), RuntimeError("a bug")])
-async def test_a_matrix_whose_animator_fails_is_powered_off_again(
+async def test_a_matrix_whose_layout_cannot_be_read_is_powered_off_again(
     error: Exception, power_off_fails: bool
 ) -> None:
     with a_recorded_matrix(AsyncMock(side_effect=error)):
@@ -436,8 +437,8 @@ async def test_a_matrix_that_was_not_powered_on_is_not_powered_off() -> None:
 
 
 async def test_a_power_off_the_core_cancels_still_closes_the_connection() -> None:
-    animator = MagicMock(spec=Animator, canvas_width=8, canvas_height=8, pixel_count=64)
-    with a_recorded_matrix(AsyncMock(return_value=animator)):
+    order = LedOrder(tile_size=(8, 8), places=tuple(range(64)))
+    with a_recorded_matrix(AsyncMock(return_value=order)):
         device = bulb_device()
         device.activate()
         await settle(device)
