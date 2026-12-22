@@ -32,7 +32,7 @@ from typing_extensions import TypeForm
 
 from ledfx.api.v2.core.encode import (
     check_body,
-    encode,
+    encode_in_turns,
     json_with_etag,
     validate_responses_enabled,
 )
@@ -114,7 +114,7 @@ class BoundRoute:
         if self.request_param is not None:
             kwargs[self.request_param] = request
         result = await self.spec.handler(**kwargs)
-        return self._respond(request, result)
+        return await self._respond(request, result)
 
     def _check_media_type(self, request: web.Request) -> None:
         # A body on an unsafe method must be JSON, or a form where the route
@@ -203,7 +203,9 @@ class BoundRoute:
             return validation_errors(err, ("body",))
         return []
 
-    def _respond(self, request: web.Request, result: object) -> web.StreamResponse:
+    async def _respond(
+        self, request: web.Request, result: object
+    ) -> web.StreamResponse:
         check = validate_responses_enabled()
         if self.spec.status in self.spec.responses:  # Binary
             if not isinstance(result, web.StreamResponse):
@@ -219,7 +221,7 @@ class BoundRoute:
             if check and result is not None:
                 raise AssertionError(f"{self.operation_id} is -> None but returned")
             return web.Response(status=self.spec.status)
-        body = encode(self.return_adapter, result)
+        body = await encode_in_turns(self.return_adapter, result)
         if check:
             # Round-trip what we send: this also catches a model instance that
             # was built without validation.

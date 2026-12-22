@@ -11,6 +11,7 @@ import re
 from aiohttp import hdrs, web
 from pydantic import TypeAdapter
 
+from ledfx.api.v2.core.turns import in_turns
 from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON
 
 _ETAGS = re.compile(r'(?:W/)?"([^"]*)"')
@@ -26,6 +27,15 @@ def validate_responses_enabled() -> bool:
 def encode(adapter: TypeAdapter[object], value: object) -> bytes:
     """JSON bytes for value."""
     return as_json(adapter.dump_python(value, mode="json", by_alias=True))
+
+
+async def encode_in_turns(adapter: TypeAdapter[object], value: object) -> bytes:
+    """encode, with turns for the rest of LedFx while a long list is encoded: 100
+    scenes of 50 lights are 1.4 MB."""
+    if not isinstance(value, list):
+        return encode(adapter, value)
+    items = [encode(adapter, [item])[1:-1] async for item in in_turns(value)]
+    return b"[" + b",".join(items) + b"]"
 
 
 def as_json(data: object) -> bytes:
