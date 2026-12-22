@@ -24764,7 +24764,6 @@
             "type": "array"
           },
           "id": {
-            "description": "Made from the event and the filters",
             "title": "Id",
             "type": "string"
           },
@@ -24777,11 +24776,11 @@
           }
         },
         "required": [
-          "id",
           "event_type",
           "filters",
           "values",
-          "active"
+          "active",
+          "id"
         ],
         "title": "Listener",
         "type": "object"
@@ -24917,11 +24916,29 @@
       },
       "ListenerUpdate": {
         "additionalProperties": false,
-        "description": "PATCH /integrations/{integration_id}/listeners/{listener_id}: any of these.\nThe event stays: another event or filter is another listener.",
+        "description": "PATCH /integrations/{integration_id}/listeners/{listener_id}: any of these.",
         "properties": {
           "active": {
             "title": "Active",
             "type": "boolean"
+          },
+          "event_type": {
+            "enum": [
+              "effect_set",
+              "effect_cleared",
+              "scene_activated"
+            ],
+            "title": "Event Type",
+            "type": "string"
+          },
+          "filters": {
+            "description": "Without one, every event of the type counts",
+            "items": {
+              "$ref": "#/components/schemas/ListenerFilter"
+            },
+            "maxItems": 1,
+            "title": "Filters",
+            "type": "array"
           },
           "values": {
             "description": "What to send to each widget",
@@ -24944,6 +24961,8 @@
           }
         },
         "required": [
+          "event_type",
+          "filters",
           "values",
           "active"
         ],
@@ -24952,11 +24971,29 @@
       },
       "ListenerUpdatePartial": {
         "additionalProperties": false,
-        "description": "PATCH /integrations/{integration_id}/listeners/{listener_id}: any of these.\nThe event stays: another event or filter is another listener.",
+        "description": "PATCH /integrations/{integration_id}/listeners/{listener_id}: any of these.",
         "properties": {
           "active": {
             "title": "Active",
             "type": "boolean"
+          },
+          "event_type": {
+            "enum": [
+              "effect_set",
+              "effect_cleared",
+              "scene_activated"
+            ],
+            "title": "Event Type",
+            "type": "string"
+          },
+          "filters": {
+            "description": "Without one, every event of the type counts",
+            "items": {
+              "$ref": "#/components/schemas/ListenerFilter"
+            },
+            "maxItems": 1,
+            "title": "Filters",
+            "type": "array"
           },
           "values": {
             "description": "What to send to each widget",
@@ -31519,14 +31556,16 @@
         "type": "object"
       },
       "ShownWidgetValue": {
-        "description": "What a listener sends to one widget. v1 also stores values that v2 does\nnot take.",
+        "description": "What a listener sends to one widget, as it was sent to LedFx: exactly one\nof value and action, and null for the other.",
         "properties": {
           "action": {
             "anyOf": [
               {
                 "enum": [
                   "press",
-                  "release"
+                  "release",
+                  "on",
+                  "off"
                 ],
                 "type": "string"
               },
@@ -31534,25 +31573,25 @@
                 "type": "null"
               }
             ],
-            "description": "What the value means to a button. Null when it is neither.",
+            "description": "One of the widget's actions",
             "title": "Action"
           },
           "value": {
             "anyOf": [
               {
+                "maximum": 255,
+                "minimum": 0,
                 "type": "integer"
               },
               {
-                "type": "number"
-              },
-              {
-                "type": "string"
+                "type": "null"
               }
             ],
-            "description": "What QLC+ gets",
+            "description": "A slider's level. v1 stored one for every kind of widget: to a button, 255 is press and 0 is release.",
             "title": "Value"
           },
           "widget_id": {
+            "description": "The id of a widget (GET \u2026/widgets). One that v1 stored can be any text; QLC+ gets nothing for one that is no number.",
             "title": "Widget Id",
             "type": "string"
           }
@@ -34351,7 +34390,7 @@
       },
       "WidgetValue": {
         "additionalProperties": false,
-        "description": "What to send to one widget: a value to a slider, an action to any other.",
+        "description": "What to send to one widget: a value to a slider, an action to any other.\nExactly one of the two; the other is null or left out.",
         "properties": {
           "action": {
             "anyOf": [
@@ -40079,7 +40118,7 @@
             "name": "listener_id",
             "required": true,
             "schema": {
-              "pattern": "^[0-9a-f]{16}$",
+              "pattern": "^lst_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -40155,7 +40194,7 @@
         ]
       },
       "patch": {
-        "description": "values replaces the whole list. The event and its filter stay: for another\none, create another listener.",
+        "description": "filters and values each replace the whole list. Another event has other\nfilters, so send both, unless the listener has none. An event and its filter\nthat another listener has are a 409.",
         "operationId": "update_listener",
         "parameters": [
           {
@@ -40172,7 +40211,7 @@
             "name": "listener_id",
             "required": true,
             "schema": {
-              "pattern": "^[0-9a-f]{16}$",
+              "pattern": "^lst_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string"
             }
           }
@@ -40279,7 +40318,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Change the values that a listener sends, or switch it on or off.",
+        "summary": "Change a listener's event, filters or values, or switch it on or off.",
         "tags": [
           "integrations"
         ]

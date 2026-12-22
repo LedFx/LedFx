@@ -1,6 +1,7 @@
 """/api/v2/integrations/{integration_id}/listeners, /event-types and /widgets
 over the real QLC+ integration, with a stand-in for its connection."""
 
+import copy
 from collections.abc import Callable
 from typing import NotRequired, TypedDict
 from unittest.mock import AsyncMock, MagicMock
@@ -8,7 +9,9 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from pydantic import JsonValue
 
+from ledfx.api.integration_qlc import QLCEndpoint
 from ledfx.events import EffectClearedEvent, Events, SceneActivatedEvent
+from ledfx.ids import IdKind, is_id
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.qlc import QLC
 from ledfx.scenes import SceneManager
@@ -41,6 +44,9 @@ PARTY = {
     "filters": [{"name": "scene_id", "value": "scn_party00000"}],
     "values": [{"widget_id": "3", "value": 128}],
 }
+
+
+OFFERED = PARTY["filters"]
 
 
 class ListenerJson(TypedDict):
@@ -88,6 +94,12 @@ def stored(client: Client) -> object:
     return core_of(client).config.integrations[0].data
 
 
+def restart(client: Client) -> None:
+    core = core_of(client)
+    core.integrations = IntegrationManager(core)
+    core.integrations.create_from_config(core.config.integrations)
+
+
 async def listed(client: Client) -> list[ListenerJson]:
     resp = await client.get(URL)
     assert resp.status == 200, await resp.text()
@@ -113,13 +125,14 @@ async def created(client: Client, body: object) -> ListenerJson:
 
 
 async def test_the_list(v2_client: Client) -> None:
-    """What v1 stored is shown as it is, also what v2 would not take."""
+    """v1 stored a number for each widget, or anything else: what QLC+ reads in
+    it is shown."""
     rainbow, cleared = await listed(v2_client)
     assert rainbow == {
         "id": rainbow["id"],
         "event_type": "effect_set",
         "filters": [{"name": "effect_type", "value": "rainbow"}],
-        "values": [{"widget_id": "1", "value": 255, "action": "press"}],
+        "values": [{"widget_id": "1", "value": 255, "action": None}],
         "active": True,
     }
     assert cleared == {
@@ -127,9 +140,9 @@ async def test_the_list(v2_client: Client) -> None:
         "event_type": "effect_cleared",
         "filters": [],
         "values": [
-            {"widget_id": "2", "value": "on", "action": None},
-            {"widget_id": "x", "value": 300, "action": None},
-            {"widget_id": "4", "value": "nan", "action": None},
+            {"widget_id": "2", "value": 0, "action": None},
+            {"widget_id": "x", "value": 44, "action": None},
+            {"widget_id": "4", "value": 0, "action": None},
         ],
         "active": False,
     }
@@ -148,52 +161,104 @@ async def test_create(v2_client: Client) -> None:
         {"scene_id": "scn_party00000"},
         True,
         {"3": 128},
+        listener["id"],
     ]
 
 
-async def test_an_action_is_stored_as_what_qlc_gets(v2_client: Client) -> None:
-    """v1 reads and sends the same numbers."""
-    values = [
-        {"widget_id": "3", "action": "press"},
-        {"widget_id": "4", "action": "release"},
-        {"widget_id": "5", "value": 0},
-        {"widget_id": "6", "action": "on"},
-        {"widget_id": "7", "action": "off"},
+ACTIONS: list[dict[str, object]] = [
+    {"widget_id": "3", "value": None, "action": "press"},
+    {"widget_id": "4", "value": None, "action": "release"},
+    {"widget_id": "5", "value": 0, "action": None},
+    {"widget_id": "6", "value": None, "action": "on"},
+    {"widget_id": "7", "value": None, "action": "off"},
+]
+
+
+async def test_an_answer_has_the_values_and_actions_that_were_sent(
+    v2_client: Client,
+) -> None:
+    without_nulls = [
+        {name: value for name, value in item.items() if value is not None}
+        for item in ACTIONS
     ]
-    listener = await created(v2_client, {**PARTY, "values": values})
-    data = stored(v2_client)
-    assert isinstance(data, list)
-    assert data[-1][3] == {"3": 255, "4": 0, "5": 0, "6": 255, "7": 0}
-    # What is stored can't tell which kind of widget it goes to.
-    assert listener["values"] == [
-        {"widget_id": "3", "value": 255, "action": "press"},
-        {"widget_id": "4", "value": 0, "action": "release"},
-        {"widget_id": "5", "value": 0, "action": "release"},
-        {"widget_id": "6", "value": 255, "action": "press"},
-        {"widget_id": "7", "value": 0, "action": "release"},
+    listener = await created(v2_client, {**PARTY, "values": without_nulls})
+    assert listener["values"] == ACTIONS
+    restart(v2_client)
+    assert (await listed(v2_client))[-1] == listener
+
+
+async def test_v1_and_qlc_get_an_action_as_its_number(v2_client: Client) -> None:
+    await created(v2_client, {**PARTY, "values": ACTIONS})
+    shown_by_v1 = qlc_of(v2_client).data[-1]
+    numbers = {"3": 255, "4": 0, "5": 0, "6": 255, "7": 0}
+    party = {"scene_id": "scn_party00000"}
+    assert shown_by_v1 == ["scene_activated", party, True, numbers]
+
+    connection = give_connection(v2_client)
+    connection.send = AsyncMock()
+    qlc = qlc_of(v2_client)
+    await qlc._send_payload(qlc.events()[-1].payload)
+    assert [sent.args[0] for sent in connection.send.await_args_list] == [
+        "3|255",
+        "4|0",
+        "5|0",
+        "6|255",
+        "7|0",
     ]
+
+
+async def test_a_switch_in_v1_keeps_the_id_and_the_actions(v2_client: Client) -> None:
+    listener = await created(v2_client, {**PARTY, "values": ACTIONS})
+    request = MagicMock()
+    party = {"scene_id": "scn_party00000"}
+    body = {"event_type": "scene_activated", "event_filter": party}
+    request.json = AsyncMock(return_value=body)
+    await QLCEndpoint(core_of(v2_client)).put("int_desk000000", request)
+    assert (await listed(v2_client))[-1] == {**listener, "active": False}
 
 
 async def test_what_is_shown_can_be_sent_back(v2_client: Client) -> None:
-    payload: dict[str, object] = {"3": 255, "4": 0, "5": 77}
-    qlc_of(v2_client).save_event("scene_activated", {}, True, payload)
-    shown = (await listed(v2_client))[-1]
-    assert [item["action"] for item in shown["values"]] == ["press", "release", None]
-    url = f"{URL}/{shown['id']}"
-    resp = await v2_client.patch(url, json={"values": shown["values"]})
-    assert await resp.json() == shown
-    data = stored(v2_client)
-    assert isinstance(data, list)
-    assert data[-1][3] == payload
+    """Also what v1 stored and v2 would not take, which stays as it is."""
+    by_name: dict[str, object] = {"effect_name": "An effect that is gone"}
+    payload: dict[str, object] = {"3": 255, "4": "on", "5": 300}
+    qlc_of(v2_client).save_event("effect_set", by_name, True, payload)
+    await created(v2_client, {**PARTY, "values": ACTIONS})
+    core = core_of(v2_client)
+    core.config_store.request_save.reset_mock()
+    before = copy.deepcopy(stored(v2_client))
+    for shown in (await listed(v2_client))[-2:]:
+        body = {
+            name: value
+            for name, value in shown.items()
+            # v2 has no filter by an effect's name.
+            if name != "id" and (name != "filters" or shown["filters"][0] in OFFERED)
+        }
+        resp = await v2_client.patch(f"{URL}/{shown['id']}", json=body)
+        assert resp.status == 200, await resp.text()
+        assert await resp.json() == shown
+    assert stored(v2_client) == before
+    core.config_store.request_save.assert_not_called()
 
 
 async def test_ids_stay_after_a_restart(v2_client: Client) -> None:
     await created(v2_client, PARTY)
     before = await listed(v2_client)
-    core = core_of(v2_client)
-    core.integrations = IntegrationManager(core)
-    core.integrations.create_from_config(core.config.integrations)
+    restart(v2_client)
     assert await listed(v2_client) == before
+
+
+async def test_two_listeners_with_one_id_get_their_own(v2_client: Client) -> None:
+    """Someone copied a listener in config.json."""
+    copied = await created(v2_client, PARTY)
+    data = stored(v2_client)
+    assert isinstance(data, list)
+    data.append(["scene_activated", {}, True, {}, copied["id"]])
+    data.append(["scene_activated", {"scene_id": "x"}, True, {}, "not an id"])
+    restart(v2_client)
+    ids = [listener["id"] for listener in await listed(v2_client)]
+    assert ids[2] == copied["id"]
+    assert len(set(ids)) == 5
+    assert all(is_id(IdKind.QLC_LISTENER, listener_id) for listener_id in ids)
 
 
 async def test_it_listens_only_while_active(
@@ -281,8 +346,9 @@ async def test_without_a_filter_it_is_another_listener(v2_client: Client) -> Non
         ({"values": [{"widget_id": "3", "value": 1}] * 2}, ["body", "values"]),
         ({"values": [{"widget_id": "3"}]}, ["values", 0]),
         ({"values": [{"widget_id": "3", "action": "go"}]}, ["values", 0, "action"]),
+        # Not even when they mean the same.
         (
-            {"values": [{"widget_id": "3", "action": "press", "value": 0}]},
+            {"values": [{"widget_id": "3", "action": "press", "value": 255}]},
             ["values", 0],
         ),
         ({"values": None}, ["body", "values"]),
@@ -307,7 +373,77 @@ async def test_patch_replaces_the_values(v2_client: Client) -> None:
     assert (changed["values"], changed["active"]) == (values, True)
     data = stored(v2_client)
     assert isinstance(data, list)
-    assert data[0] == ["effect_set", {"effect_type": "rainbow"}, True, {"7": 9}]
+    rainbow = {"effect_type": "rainbow"}
+    assert data[0] == ["effect_set", rainbow, True, {"7": 9}, changed["id"]]
+
+
+async def test_patch_replaces_the_values_beside_a_filter_that_v2_does_not_offer(
+    v2_client: Client,
+) -> None:
+    by_name: dict[str, object] = {"effect_name": "An effect that is gone"}
+    event = qlc_of(v2_client).save_event("effect_set", by_name, True, {"3": 1})
+    values = [{"widget_id": "4", "value": None, "action": "press"}]
+    resp = await v2_client.patch(f"{URL}/{event.id}", json={"values": values})
+    assert resp.status == 200, await resp.text()
+    changed = await resp.json()
+    assert changed["values"] == values
+    assert changed["filters"] == [
+        {"name": "effect_name", "value": "An effect that is gone"}
+    ]
+
+
+async def test_patch_moves_it_to_another_event(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent = MagicMock()
+    monkeypatch.setattr(QLC, "_send_payload", sent)
+    monkeypatch.setattr("ledfx.integrations.qlc.start_on_loop", MagicMock())
+    listener = await created(v2_client, {"event_type": "effect_set", "values": []})
+    url = f"{URL}/{listener['id']}"
+    values = PARTY["values"]
+    await v2_client.patch(url, json={"values": values})
+
+    event = {"event_type": "scene_activated", "filters": PARTY["filters"]}
+    resp = await v2_client.patch(url, json=event)
+
+    assert resp.status == 200, await resp.text()
+    moved: ListenerJson = await resp.json()
+    assert moved["id"] == listener["id"]
+    assert (moved["event_type"], moved["filters"]) == tuple(event.values())
+    assert (await listed(v2_client))[-1] == moved
+    core_of(v2_client).events.fire_event(SceneActivatedEvent("scn_party00000"))
+    sent.assert_called_once_with({"3": 128})
+    restart(v2_client)
+    assert (await listed(v2_client))[-1] == moved
+
+
+async def test_patch_takes_the_filter_alone(v2_client: Client) -> None:
+    listener = await created(v2_client, PARTY)
+    url = f"{URL}/{listener['id']}"
+    resp = await v2_client.patch(url, json={"filters": []})
+    assert resp.status == 200, await resp.text()
+    assert await resp.json() == {**listener, "filters": []}
+
+
+async def test_patch_to_an_event_with_a_listener_is_a_conflict(
+    v2_client: Client,
+) -> None:
+    listener = await created(v2_client, PARTY)
+    before = await listed(v2_client)
+    body: dict[str, object] = {"event_type": "effect_cleared", "filters": []}
+    resp = await v2_client.patch(f"{URL}/{listener['id']}", json=body)
+    problem = await expect_problem(resp, 409, "conflict")
+    assert problem["in_use_by"] == {"kind": "listener", "id": before[1]["id"]}
+    assert await listed(v2_client) == before
+
+
+async def test_another_event_needs_its_own_filters(v2_client: Client) -> None:
+    listener = await created(v2_client, PARTY)
+    url = f"{URL}/{listener['id']}"
+    resp = await v2_client.patch(url, json={"event_type": "effect_cleared"})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "filters", 0, "name"]
+    assert (await listed(v2_client))[-1] == listener
 
 
 async def test_values_that_v2_would_not_take_block_no_switch(
@@ -318,7 +454,8 @@ async def test_values_that_v2_would_not_take_block_no_switch(
     assert resp.status == 200, await resp.text()
     data = stored(v2_client)
     assert isinstance(data, list)
-    assert data[1] == ["effect_cleared", None, True, {"2": "on", "x": 300, "4": NAN}]
+    odd = {"2": "on", "x": 300, "4": NAN}
+    assert data[1][:4] == ["effect_cleared", None, True, odd]
 
 
 @pytest.mark.parametrize(
@@ -327,8 +464,10 @@ async def test_values_that_v2_would_not_take_block_no_switch(
         {"active": None},
         {"values": [{"widget_id": "3", "value": -1}]},
         {"values": [{"widget_id": "3", "value": 1}] * 2, "active": False},
-        {"event_type": "effect_set"},
-        {"filters": []},
+        {"event_type": "nosuch"},
+        {"event_type": None},
+        {"filters": None},
+        {"filters": [{"name": "effect_type", "value": "nosuch"}]},
     ],
 )
 async def test_a_refused_patch_changes_nothing(v2_client: Client, body: object) -> None:
@@ -473,7 +612,12 @@ async def test_actions_the_widgets_have(v2_client: Client) -> None:
         {"widget_id": "99", "action": "press"},  # not there now
     ]
     listener = await created(v2_client, {**PARTY, "values": values})
-    assert [item["value"] for item in listener["values"]] == [255, 0, 0, 255]
+    assert [item["action"] for item in listener["values"]] == [
+        "press",
+        "release",
+        "off",
+        "press",
+    ]
 
 
 @pytest.mark.parametrize("connected", [True, False])
@@ -486,10 +630,9 @@ async def test_nothing_is_refused_while_qlc_does_not_tell(
     await created(v2_client, {**PARTY, "values": values})
 
 
-async def test_what_is_shown_is_not_asked_about(v2_client: Client) -> None:
-    """A slider at 0 shows "release", which it doesn't have."""
+async def test_values_alone_are_not_asked_about(v2_client: Client) -> None:
     connection = give_connection(v2_client)
-    values = [{"widget_id": "3", "value": 0, "action": "release"}]
+    values = [{"widget_id": "3", "value": 0, "action": None}]
     listener = await created(v2_client, {**PARTY, "values": values})
     assert listener["values"] == values
     connection.read_console.assert_not_called()
@@ -524,7 +667,7 @@ async def test_a_listener_added_while_qlc_answers(v2_client: Client) -> None:
 
 # Every route
 
-NO_LISTENER = "0123456789abcdef"
+NO_LISTENER = "lst_0123456789"
 ROUTES = [
     ("GET", "/event-types", None),
     ("GET", "/widgets", None),

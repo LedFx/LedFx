@@ -13,7 +13,7 @@ from pydantic import JsonValue
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Conflict, NotReady
 from ledfx.integrations import Status
-from ledfx.integrations.qlc import QLC, QLCWebsocketClient
+from ledfx.integrations.qlc import QLC, QLCWebsocketClient, level_of
 from ledfx.trouble import TroubleCode
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.recorded_troubles import RecordedTroubles
@@ -612,3 +612,25 @@ async def test_an_error_nobody_expected_shows(
         assert integration.trouble.reason == "LedFx could not connect to 127.0.0.1"
         assert "does not connect again" in caplog.text
         await integration.deactivate()
+
+
+@pytest.mark.parametrize(
+    ("stored", "level"),
+    [
+        (255, 255),
+        (300, 44),
+        (-1, 255),
+        (" +7 ", 7),
+        (2**31 - 1, 255),
+        # Too large for QLC+'s int, which is then 0.
+        (2**31 + 5, 0),
+        (2**40 + 5, 0),
+        (12.5, 0),
+        ("on", 0),
+        (None, 0),
+        ({"action": "press"}, 255),
+        ({"action": "off"}, 0),
+    ],
+)
+def test_the_level_that_qlc_reads_in_a_stored_value(stored: object, level: int) -> None:
+    assert level_of(stored) == level

@@ -10179,13 +10179,6 @@
       "severity": "error"
     },
     {
-      "column": 22,
-      "path": "ledfx/integrations/qlc.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
       "column": 30,
       "path": "ledfx/integrations/qlc.py",
       "name": "implicit-any-attribute",
@@ -10218,20 +10211,6 @@
       "path": "ledfx/integrations/qlc.py",
       "name": "implicit-any-parameter",
       "concise_description": "`create_event` is missing an annotation for parameter `event_filter`",
-      "severity": "error"
-    },
-    {
-      "column": 54,
-      "path": "ledfx/integrations/qlc.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`create_event` is missing an annotation for parameter `active`",
-      "severity": "error"
-    },
-    {
-      "column": 62,
-      "path": "ledfx/integrations/qlc.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`create_event` is missing an annotation for parameter `qlc_payload`",
       "severity": "error"
     },
     {

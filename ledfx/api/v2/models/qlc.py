@@ -1,18 +1,21 @@
 """v2 models of a QLC+ integration: its event listeners, the events they can
 listen to, and QLC+'s widgets. Closed and bounded."""
 
+from collections.abc import Sequence
 from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
+from typing_extensions import override
 
 from ledfx.integrations.qlc import (
     ConsoleWidget,
     StoredEvent,
     WidgetAction,
-    event_id_of,
+    action_of,
+    level_of,
+    stored_action,
 )
-from ledfx.utils import finite_number
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
@@ -27,12 +30,6 @@ _WIDGET_TYPES: dict[str, WidgetType] = {
     "Slider": "slider",
     "Audio Triggers": "audio_triggers",
 }
-
-_SENT_FOR: dict[WidgetAction, int] = {"press": 255, "release": 0, "on": 255, "off": 0}
-# What is stored can't tell which kind of widget it goes to, so an answer has
-# what the number is to a button.
-ButtonAction = Literal["press", "release"]
-_BUTTON_ACTIONS: dict[object, ButtonAction] = {255: "press", 0: "release"}
 
 MAX_WIDGETS = 1024
 
@@ -77,7 +74,8 @@ class ListenerFilter(BaseModel):
 
 
 class WidgetValue(BaseModel):
-    """What to send to one widget: a value to a slider, an action to any other."""
+    """What to send to one widget: a value to a slider, an action to any other.
+    Exactly one of the two; the other is null or left out."""
 
     model_config = _CLOSED
 
@@ -96,30 +94,13 @@ class WidgetValue(BaseModel):
 
     @model_validator(mode="after")
     def _one_meaning(self) -> Self:
-        # Both together are what an answer has, so that it can be sent back.
         if self.action is None and self.value is None:
             raise PydanticCustomError("missing", "Send a value or an action")
-        if self.action is not None and self.value not in (
-            None,
-            _SENT_FOR[self.action],
-        ):
+        if self.action is not None and self.value is not None:
             raise PydanticCustomError(
                 "inconsistent", "Send a value or an action, not both"
             )
         return self
-
-    @property
-    def only_action(self) -> WidgetAction | None:
-        """The action, when no value came with it. With both, it is what an
-        answer has, and the value counts."""
-        return self.action if self.value is None else None
-
-    def sent(self) -> int:
-        """What QLC+ gets."""
-        if self.action is not None:
-            return _SENT_FOR[self.action]
-        assert self.value is not None  # _one_meaning
-        return self.value
 
 
 def _each_widget_once(values: list[WidgetValue]) -> list[WidgetValue]:
@@ -136,26 +117,30 @@ WidgetValues = Annotated[
 ]
 
 
+ListenerFilters = Annotated[
+    list[ListenerFilter],
+    Field(max_length=1, description="Without one, every event of the type counts"),
+]
+
+
 class ListenerCreate(BaseModel):
     """POST /integrations/{integration_id}/listeners."""
 
     model_config = _CLOSED
 
     event_type: EventType
-    filters: Annotated[
-        list[ListenerFilter],
-        Field(max_length=1, description="Without one, every event of the type counts"),
-    ] = []
+    filters: ListenerFilters = []
     values: WidgetValues
     active: bool = True
 
 
 class ListenerUpdate(BaseModel):
-    """PATCH /integrations/{integration_id}/listeners/{listener_id}: any of these.
-    The event stays: another event or filter is another listener."""
+    """PATCH /integrations/{integration_id}/listeners/{listener_id}: any of these."""
 
     model_config = _CLOSED
 
+    event_type: EventType
+    filters: ListenerFilters
     values: WidgetValues
     active: bool
 
@@ -170,39 +155,50 @@ class ShownFilter(BaseModel):
 
 
 class ShownWidgetValue(BaseModel):
-    """What a listener sends to one widget. v1 also stores values that v2 does
-    not take."""
+    """What a listener sends to one widget, as it was sent to LedFx: exactly one
+    of value and action, and null for the other."""
 
     model_config = _CLOSED
 
-    widget_id: str
-    value: int | float | str = Field(description="What QLC+ gets")
-    action: ButtonAction | None = Field(
-        description="What the value means to a button. Null when it is neither."
+    widget_id: str = Field(
+        description="The id of a widget (GET …/widgets). One that v1 stored can be "
+        "any text; QLC+ gets nothing for one that is no number."
     )
+    value: int | None = Field(
+        ge=0,
+        le=255,
+        description="A slider's level. v1 stored one for every kind of widget: to a "
+        "button, 255 is press and 0 is release.",
+    )
+    action: WidgetAction | None = Field(description="One of the widget's actions")
 
     @classmethod
     def of(cls, widget_id: str, value: object) -> Self:
-        shown = _shown_value(value)
-        return cls(widget_id=widget_id, value=shown, action=_BUTTON_ACTIONS.get(shown))
+        action = action_of(value)
+        return cls(
+            widget_id=widget_id,
+            value=level_of(value) if action is None else None,
+            action=action,
+        )
 
 
-class ListenerUpdateView(BaseModel):
+def stored_payload(
+    values: Sequence[WidgetValue | ShownWidgetValue],
+) -> dict[str, object]:
+    """values as a stored event has them."""
+    return {
+        value.widget_id: value.value
+        if value.action is None
+        else stored_action(value.action)
+        for value in values
+    }
+
+
+class ListenerView(BaseModel):
     """ListenerUpdate without the request bounds: what is stored."""
 
     model_config = _CLOSED
 
-    values: list[ShownWidgetValue]
-    active: bool
-
-
-class Listener(BaseModel):
-    """Sends its values to QLC+ whenever its event happens, while it is active
-    and the integration is connected."""
-
-    model_config = _CLOSED
-
-    id: str = Field(description="Made from the event and the filters")
     event_type: str
     filters: list[ShownFilter]
     values: list[ShownWidgetValue]
@@ -211,7 +207,6 @@ class Listener(BaseModel):
     @classmethod
     def of(cls, event: StoredEvent) -> Self:
         return cls(
-            id=event_id_of(event.event_type, event.event_filter),
             event_type=event.event_type,
             filters=[
                 ShownFilter(name=name, value=str(value))
@@ -225,9 +220,17 @@ class Listener(BaseModel):
         )
 
 
-def _shown_value(value: object) -> int | float | str:
-    number = finite_number(value)
-    return str(value) if number is None else number
+class Listener(ListenerView):
+    """Sends its values to QLC+ whenever its event happens, while it is active
+    and the integration is connected."""
+
+    id: str
+
+    @classmethod
+    @override
+    def of(cls, event: StoredEvent) -> Self:
+        shown = ListenerView.of(event)
+        return cls(id=event.id, **dict(shown))
 
 
 class Widget(BaseModel):

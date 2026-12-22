@@ -3,9 +3,8 @@ import asyncio
 # import numpy as np
 # import importlib
 # import pkgutil
-import hashlib
-import json
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Annotated, ClassVar, Literal, NamedTuple
 
@@ -19,6 +18,7 @@ from ledfx.devices.addresses import address_text, look_up
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.effects import Effect
 from ledfx.errors import Conflict, NotFound, NotReady, ensure_writable
+from ledfx.ids import IdKind, id_from_place, is_id, new_id
 
 # from ledfx.events import Event
 from ledfx.integrations import Integration, StoredData, check_host_name
@@ -57,6 +57,7 @@ class NoConsole(Exception):
 # What a widget can be told to do. QLC+ gets 255 for press and on, and 0 for
 # release and off.
 WidgetAction = Literal["press", "release", "on", "off"]
+_SENT_FOR: dict[WidgetAction, int] = {"press": 255, "release": 0, "on": 255, "off": 0}
 
 
 class ConsoleWidget(NamedTuple):
@@ -136,19 +137,15 @@ def _with_setting_replaced(
 
 
 class StoredEvent(NamedTuple):
-    """An event as an integration's data holds it."""
+    """An event as an integration's data holds it: a list of these. payload has a
+    value for each widget: what v1's client sent, or what stored_action makes."""
 
     event_type: str
     event_filter: dict[str, object] | None
     active: object
     payload: dict[str, object]
-
-
-def event_id_of(event_type: str, event_filter: dict[str, object] | None) -> str:
-    """The id of the event with this type and filter: there is one at most.
-    The same after a restart, and safe in a URL."""
-    identity = json.dumps([event_type, event_filter], sort_keys=True)
-    return hashlib.sha256(identity.encode()).hexdigest()[:16]
+    id: str
+    """Empty in what older versions stored, until with_ids gives it one."""
 
 
 def stored_event(entry: object) -> StoredEvent | None:
@@ -160,10 +157,49 @@ def stored_event(entry: object) -> StoredEvent | None:
             dict() | None as event_filter,
             active,
             dict() as payload,
-        ]:
-            return StoredEvent(event_type, event_filter, active, payload)
+            *rest,
+        ] if len(rest) <= 1:
+            match rest:
+                case [str() as listener_id] if is_id(IdKind.QLC_LISTENER, listener_id):
+                    pass
+                case _:
+                    listener_id = ""
+            return StoredEvent(event_type, event_filter, active, payload, listener_id)
         case _:
             return None
+
+
+def stored_action(action: WidgetAction) -> dict[str, object]:
+    """An action in an event's payload. The number that QLC+ gets for it would
+    not tell which action it was. It is a dict, as v1's client can have sent any
+    text as a value."""
+    return {"action": action}
+
+
+def action_of(value: object) -> WidgetAction | None:
+    """The action that a payload's value is, or None for any other value."""
+    match value.get("action") if isinstance(value, dict) else None:
+        case "press" | "release" | "on" | "off" as action:
+            return action
+        case _:
+            return None
+
+
+def sent_value(value: object) -> object:
+    """What LedFx sends to QLC+ for a payload's value."""
+    action = action_of(value)
+    return value if action is None else _SENT_FOR[action]
+
+
+def level_of(value: object) -> int:
+    """The level from 0 to 255 that QLC+ reads in what LedFx sends: v1 stores
+    anything. QLC+ takes the last byte of a whole number, and 0 for what is
+    none."""
+    text = str(sent_value(value))
+    if re.fullmatch(r"\s*[+-]?[0-9]{1,10}\s*", text) is None:
+        return 0
+    number = int(text)
+    return number & 0xFF if -(2**31) <= number < 2**31 else 0
 
 
 class QLC(Integration):
@@ -224,7 +260,7 @@ class QLC(Integration):
         self._ledfx = ledfx
         self._config = config
         self._client = None
-        self._data = []
+        self._events: list[StoredEvent] = []
         self._listeners = []
         self._connect_task = None
         # Bumped by every connect and disconnect: a connect that resumes after
@@ -242,8 +278,34 @@ class QLC(Integration):
                 _LOGGER.warning("QLC+ left out a damaged stored event: %s", entry)
                 continue
             self.create_event(
-                event.event_type, event.event_filter, event.active, event.payload
+                event.event_type,
+                event.event_filter,
+                event.active,
+                event.payload,
+                listener_id=event.id,
             )
+
+    @classmethod
+    @override
+    def with_ids(cls, integration_id: str, data: StoredData) -> StoredData:
+        """A damaged event stays as it is, and a second one with the id of
+        another gets an id of its own."""
+        if not isinstance(data, list):
+            return data
+        events = [stored_event(entry) for entry in data]
+        taken = {event.id for event in events if event is not None}
+        seen: set[str] = set()
+        data_with_ids: list[object] = []
+        for place, (entry, event) in enumerate(zip(data, events, strict=True)):
+            if event is None or (event.id and event.id not in seen):
+                data_with_ids.append(entry)
+            else:
+                new = id_from_place(IdKind.QLC_LISTENER, integration_id, place, taken)
+                taken.add(new)
+                data_with_ids.append(list(event._replace(id=new)))
+            if event is not None:
+                seen.add(event.id)
+        return data_with_ids
 
     @classmethod
     @override
@@ -269,9 +331,7 @@ class QLC(Integration):
             if event_filter == event.event_filter:
                 updated_data.append(entry)
             elif (event.event_type, event_filter) not in stored_filters:
-                updated_data.append(
-                    [event.event_type, event_filter, event.active, event.payload]
-                )
+                updated_data.append(list(event._replace(event_filter=event_filter)))
         return updated_data
 
     def filter_of_event(
@@ -287,47 +347,46 @@ class QLC(Integration):
     @property
     @override
     def data(self) -> list[object]:
-        """The events as v1 shows them: an effect by its name. stored_data has
-        its type."""
+        """The events as v1 shows them: an effect by its name, an action as the
+        number that QLC+ gets, and no id. stored_data has them as they are."""
         return [
             [
-                event_type,
-                with_effect_name(event_filter) if event_filter else event_filter,
-                active,
-                payload,
+                event.event_type,
+                with_effect_name(event.event_filter)
+                if event.event_filter
+                else event.event_filter,
+                event.active,
+                {
+                    widget_id: sent_value(value)
+                    for widget_id, value in event.payload.items()
+                },
             ]
-            for event_type, event_filter, active, payload in self._data
+            for event in self._events
         ]
 
-    def get_events(self):
-        """Get all events in data:
-        [(event_type, event_filter, active, qlc_payload), ...]
-        event_type : type of event, str
-        event_filter : filter for event, dict eg. {"effect_type": "scroll"}
-        active : whether there is an active listener for this event
-        qlc_payload : the payload that is sent when this event is triggered
-        """
-        return self._data
+    @property
+    @override
+    def stored_data(self) -> list[object]:
+        return [list(event) for event in self._events]
 
     def find_event(
         self, event_type: str, event_filter: dict[str, object] | None
     ) -> StoredEvent | None:
         """The event with this type and filter, or None: there is one at most."""
-        for entry in self._data:
-            event = StoredEvent(*entry)
+        for event in self._events:
             if (event.event_type, event.event_filter) == (event_type, event_filter):
                 return event
         return None
 
     def events(self) -> list[StoredEvent]:
-        return [StoredEvent(*entry) for entry in self._data]
+        return list(self._events)
 
-    def event_with_id(self, event_id: str) -> StoredEvent:
-        """Raises NotFound when no event has this id (see event_id_of)."""
-        for event in self.events():
-            if event_id_of(event.event_type, event.event_filter) == event_id:
+    def event_with_id(self, listener_id: str) -> StoredEvent:
+        """Raises NotFound when no event has this id."""
+        for event in self._events:
+            if event.id == listener_id:
                 return event
-        raise NotFound("Listener", event_id)
+        raise NotFound("Listener", listener_id)
 
     def save_event(
         self,
@@ -335,11 +394,21 @@ class QLC(Integration):
         event_filter: dict[str, object] | None,
         active: bool,
         payload: dict[str, object],
-    ) -> None:
+    ) -> StoredEvent:
         """Send payload to QLC+ on each event of this type and filter while
-        active, and store that. It replaces the event they had before."""
+        active, and store that. It replaces the event they had before, whose id
+        stays."""
         ensure_writable(self._ledfx)
-        self.create_event(event_type, event_filter, active, payload)
+        event = self.create_event(event_type, event_filter, active, payload)
+        self._ledfx.integrations.store_data(self.id)
+        return event
+
+    def change_event(self, event: StoredEvent) -> None:
+        """Put event in the place of the one with its id, and store that. No
+        other event may have its type and filter. Raises NotFound when no event
+        has its id."""
+        ensure_writable(self._ledfx)
+        self._replace(self.event_with_id(event.id), event)
         self._ledfx.integrations.store_data(self.id)
 
     def remove_event(
@@ -350,33 +419,48 @@ class QLC(Integration):
         self.delete_event(event_type, event_filter)
         self._ledfx.integrations.store_data(self.id)
 
-    def create_event(self, event_type, event_filter, active, qlc_payload):
-        """Create or update event listener that sends a qlc payload on a specific event"""
-        # If it exists, remove the existing listener and update data
-        for idx, entry in enumerate(self._data):
-            _event_type, _event_filter, _active, _qlc_payload = entry
-            if (_event_type == event_type) and (_event_filter == event_filter):
-                self._data[idx] = [
-                    event_type,
-                    event_filter,
-                    active,
-                    qlc_payload,
-                ]
-                # if it was active, remove existing listener
-                if _active:
-                    self._remove_listener(_event_type, event_filter)
-                break
-        # If it doesn't already exist, add it as a new entry to data
-        else:
-            self._data.append([event_type, event_filter, active, qlc_payload])
-        # Finally, subscribe to the ledfx event if the listener is now active
-        if active:
-            self._add_listener(event_type, event_filter, qlc_payload)
-        _LOGGER.info(
-            "QLC+ payload linked to event '%s' with filter %s, switched %s",
+    def create_event(
+        self,
+        event_type: str,
+        event_filter: dict[str, object] | None,
+        active: object,
+        payload: dict[str, object],
+        *,
+        listener_id: str = "",
+    ) -> StoredEvent:
+        """Create or update the event with this type and filter. A new one gets
+        listener_id, or an id that LedFx makes; one that is there keeps its own."""
+        existing = self.find_event(event_type, event_filter)
+        if existing is not None:
+            event = StoredEvent(event_type, event_filter, active, payload, existing.id)
+            self._replace(existing, event)
+            return event
+        event = StoredEvent(
             event_type,
             event_filter,
-            "on" if active else "off",
+            active,
+            payload,
+            listener_id
+            or new_id(IdKind.QLC_LISTENER, [event.id for event in self._events]),
+        )
+        self._events.append(event)
+        self._listen_to(event)
+        return event
+
+    def _replace(self, existing: StoredEvent, event: StoredEvent) -> None:
+        self._remove_listener(existing.event_type, existing.event_filter)
+        self._events[self._events.index(existing)] = event
+        self._listen_to(event)
+
+    def _listen_to(self, event: StoredEvent) -> None:
+        """Send the event's payload whenever it happens, if it is active."""
+        if event.active:
+            self._add_listener(event.event_type, event.event_filter, event.payload)
+        _LOGGER.info(
+            "QLC+ payload linked to event '%s' with filter %s, switched %s",
+            event.event_type,
+            event.event_filter,
+            "on" if event.active else "off",
         )
 
     def delete_event(self, event_type, event_filter):
@@ -384,10 +468,9 @@ class QLC(Integration):
         # remove listener if it exists
         self._remove_listener(event_type, event_filter)
         # remove event and payload from data
-        for idx, entry in enumerate(self._data):
-            _event_type, _event_filter, _active, _qlc_payload = entry
-            if (_event_type == event_type) and (_event_filter == event_filter):
-                del self._data[idx]
+        event = self.find_event(event_type, event_filter)
+        if event is not None:
+            self._events.remove(event)
         _LOGGER.info(
             "QLC+ payload deleted for event '%s' with filter %s",
             event_type,
@@ -407,10 +490,7 @@ class QLC(Integration):
     @override
     def entries_for_scene(self, scene_id: str) -> list[str]:
         """The ids of the events that wait for the scene."""
-        return [
-            event_id_of(event.event_type, event.event_filter)
-            for event in self._events_of_scene(scene_id)
-        ]
+        return [event.id for event in self._events_of_scene(scene_id)]
 
     @override
     def forget_scene(self, scene_id: str) -> bool:
@@ -536,7 +616,7 @@ class QLC(Integration):
                     widget_id,
                 )
                 continue
-            await client.send(f"{widget_number}|{value}")
+            await client.send(f"{widget_number}|{sent_value(value)}")
 
     async def connect(self):
         self._connect_generation += 1

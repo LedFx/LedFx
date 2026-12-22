@@ -19,6 +19,7 @@ from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.resource_changes import resource_changes
+from tests.test_utilities.stored_listeners import without_ids
 
 CONFIG: dict[str, object] = {
     "scenes": {
@@ -221,7 +222,7 @@ async def test_a_deleted_scene_leaves_the_integrations(
     assert stored_data(core, "spotify") == {
         "party": {"song2-0": ["song2", "Song Two", 0]}
     }
-    assert stored_data(core, "qlc") == [
+    assert without_ids(stored_data(core, "qlc")) == [
         ["scene_activated", {"scene_id": "party"}, True, {"2": 255}],
         ["effect_set", {"effect_name": "Rainbow"}, True, {"3": 255}],
         ["scene_activated", None, True, {"4": 255}],

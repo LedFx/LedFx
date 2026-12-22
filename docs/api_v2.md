@@ -286,7 +286,7 @@ Integrations:
 | `GET`, `POST /integrations/{integration_id}/triggers` | Spotify: list the song triggers, or let a moment of a song activate a scene (`{"scene_id": "scn_5h2k9w7qxc", "song_id": "…", "song_name": "…", "position_ms": 43764}`) |
 | `PATCH`, `DELETE …/triggers/{trigger_id}` | Spotify: change a trigger's `scene_id` or `song_name`, or delete it |
 | `GET`, `POST /integrations/{integration_id}/listeners` | QLC+: list the event listeners, or send values to QLC+ at each event (`{"event_type": "scene_activated", "filters": [{"name": "scene_id", "value": "scn_5h2k9w7qxc"}], "values": [{"widget_id": "3", "action": "press"}, {"widget_id": "4", "value": 128}]}`) |
-| `PATCH`, `DELETE …/listeners/{listener_id}` | QLC+: change a listener's `values` or `active`, or delete it |
+| `PATCH`, `DELETE …/listeners/{listener_id}` | QLC+: change only what you send of a listener (`event_type`, `filters`, `values`, `active`), or delete it |
 | `GET …/event-types`, `GET …/widgets` | QLC+: what a listener can listen to, and the widgets it can send to |
 | `GET`, `POST /integrations/{integration_id}/mappings` | DMX input: list the mappings, or let DMX channels control lights (`{"type": "fixture", "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4}, "virtual_id": "vrt_1z6v9g5efs"}`) |
 | `GET`, `PUT`, `DELETE …/mappings/{mapping_id}` | DMX input: read a mapping, put another in its place under its id, or delete it |
@@ -473,9 +473,12 @@ Behaviour worth knowing:
   again after it `failed`, switch it off and on, or change its settings.
 - LedFx only keeps Spotify's song triggers. The client that follows Spotify's
   player activates the scene.
-- A moment of a song has one trigger, and an event with its filter one listener;
-  a second one is a 409. The id is made from them, so neither can be changed by a
-  `PATCH`: delete it, and create another.
+- A moment of a song has one trigger; a second one is a 409. Its id is made from
+  the song and the moment, so neither can be changed: delete it, and create
+  another.
+- An event with its filter has one listener; a second one is a 409, also when a
+  `PATCH` would make it. A listener keeps its id when its event changes. Send
+  `filters` with another `event_type`: an event has only its own.
 - `GET …/event-types` lists the events that a QLC+ listener can wait for, with
   each filter's values and a `label` to show for each. An effect is filtered by
   its type (`{"name": "effect_type", "value": "rainbow"}`), and a scene by its id:
@@ -487,10 +490,11 @@ Behaviour worth knowing:
   same goes for a blackout button, and QLC+ doesn't tell whether a blackout is on.
 - An action that the widget doesn't have is a 422, but only while LedFx is
   connected to QLC+: otherwise it can't tell.
-- LedFx stores the number that QLC+ gets, and not which kind of widget it goes to.
-  So an answer has both: the `value`, and the `action` it is to a button (255 is
-  `press`, 0 is `release`, any other is null). Audio triggers that were sent `on`
-  show `press` too. Both can be sent back as they are.
+- An answer has the `value` or the `action` that was sent, and null for the other.
+  It can be sent back as it is. A request with both is a 422.
+- v1 stores a number for every kind of widget, so v2 shows a `value` for what v1
+  made. To a button, 255 is `press` and 0 is `release`. v1 shows an `action` that
+  v2 stored as that number.
 - `GET …/widgets` asks QLC+ each time: a 409 when the integration is not
   connected, and a 503 when QLC+ does not answer.
 - A device's `online` is false when LedFx last failed to reach it. LedFx only

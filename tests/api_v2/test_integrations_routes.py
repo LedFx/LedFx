@@ -18,6 +18,7 @@ from ledfx.integrations.qlc import QLC
 from ledfx.trouble import TroubleCode
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.stored_listeners import without_ids
 from tests.test_utilities.virtuals_core import enter_safe_mode
 
 URL = "/api/v2/integrations"
@@ -347,7 +348,7 @@ async def test_patch_changes_only_what_is_sent(v2_client: Client) -> None:
     assert after == {**before, "config": {**before["config"], "port": 9998}}
     entry = stored(v2_client, "int_desk000000")
     assert entry.config["port"] == 9998
-    assert entry.data == [RAINBOW]
+    assert without_ids(entry.data) == [RAINBOW]
 
 
 async def test_patch_switches_it_on_and_off(v2_client: Client) -> None:
