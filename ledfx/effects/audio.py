@@ -1355,7 +1355,6 @@ class AudioInputSource:
                 elif AudioInputSource._stream is stream:
                     AudioInputSource._stream = None
             if not wanted:
-                stream.stop()
                 stream.close()
                 return
             self._problem = None
@@ -1440,9 +1439,11 @@ class AudioInputSource:
     def deactivate() -> None:
         """Close the stream, if one is open. A driver that fails to is logged:
         its device may be gone."""
-        # Stop the stream outside the lock to avoid deadlock with audio callback
-        # The audio callback thread may be waiting to complete, and if it needs
-        # any locks, holding the lock while calling stop() creates a circular wait
+        # Outside the lock, to avoid deadlock with the audio callback: its
+        # thread may be waiting to complete, and if it needs any locks, holding
+        # the lock while closing the stream creates a circular wait.
+        # Every kind of stream stops as it closes. No stop() first: PortAudio's
+        # waits for the blocks under way, for ever if PipeWire has restarted.
         stream_to_close = None
         with AudioInputSource._class_lock:
             if AudioInputSource._stream:
@@ -1450,13 +1451,8 @@ class AudioInputSource:
                 AudioInputSource._stream = None
             AudioInputSource._audio_stream_active = False
 
-        # Stop/close outside the lock
         if stream_to_close is None:
             return
-        try:
-            stream_to_close.stop()
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("The audio stream did not stop: %s", err)
         try:
             stream_to_close.close()
         except Exception as err:  # noqa: BLE001

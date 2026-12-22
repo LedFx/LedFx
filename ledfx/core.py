@@ -673,6 +673,7 @@ class LedFxCore:
         # Start audio device monitor for OS-level device change notifications
         if not SENDSPIN_ONLY:
             self._start_audio_device_monitor()
+            self.audio_service.watch_pipewire()
 
         # Only open the UI once devices and virtuals have been initialized
         if open_ui:
