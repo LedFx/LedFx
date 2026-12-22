@@ -658,8 +658,8 @@ class VirtualConfig(LedFxModel):
         int,
         InForms(
             title="Shift along the light",
-            help="By how many LEDs the effect moves along the light. Below 0 it moves "
-            "the other way.",
+            help="By how many LEDs, or groups of LEDs, the effect moves along the light. "
+            "Below 0 it moves the other way.",
             advanced=True,
         ),
     ] = Field(0, description="Number of pixels from the perceived center of the device")

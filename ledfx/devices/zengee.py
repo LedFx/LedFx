@@ -8,9 +8,9 @@ from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED
+from ledfx.configuration.fields import X_REQUIRED, InForms
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import LED_COUNT, NetworkedDevice
+from ledfx.devices import NetworkedDevice
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OpenAttempt, OutputLost, OutputNotReady
 
@@ -88,7 +88,13 @@ class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
     SENDS_CAN_WAIT = True
 
     class Config(NetworkedDevice.Config):
-        pixel_count: Annotated[int, LED_COUNT] = Field(
+        pixel_count: Annotated[
+            int,
+            InForms(
+                title="Number of LEDs",
+                help="1 is enough: the whole bulb shows one color.",
+            ),
+        ] = Field(
             1,
             description="Number of individual pixels",
             ge=1,

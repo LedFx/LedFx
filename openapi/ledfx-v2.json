@@ -4049,7 +4049,7 @@
           },
           "pixel_count": {
             "default": 1,
-            "description": "LedFx asks OpenRGB for it when it connects.",
+            "description": "LedFx asks OpenRGB for it when you add the device. If it changes in OpenRGB later, change it here, too.",
             "minimum": 1,
             "title": "Number of LEDs",
             "type": "integer"
@@ -4863,7 +4863,7 @@
           },
           "pixel_count": {
             "default": 1,
-            "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+            "description": "1 is enough: the whole bulb shows one color.",
             "minimum": 1,
             "title": "Number of LEDs",
             "type": "integer"
@@ -6358,7 +6358,7 @@
             "type": "integer"
           },
           "pixel_count": {
-            "description": "LedFx asks OpenRGB for it when it connects.",
+            "description": "LedFx asks OpenRGB for it when you add the device. If it changes in OpenRGB later, change it here, too.",
             "maximum": 1000000,
             "minimum": 1,
             "title": "Number of LEDs",
@@ -7170,7 +7170,7 @@
             "type": "string"
           },
           "pixel_count": {
-            "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+            "description": "1 is enough: the whole bulb shows one color.",
             "maximum": 1000000,
             "minimum": 1,
             "title": "Number of LEDs",
@@ -36482,7 +36482,7 @@
         "description": "A virtual's settings. frequency_min must be below frequency_max,\nand rotate needs more than one row; neither is adjusted.",
         "properties": {
           "center_offset": {
-            "description": "By how many LEDs the effect moves along the light. Below 0 it moves the other way.",
+            "description": "By how many LEDs, or groups of LEDs, the effect moves along the light. Below 0 it moves the other way.",
             "maximum": 1000000,
             "minimum": -1000000,
             "title": "Shift along the light",
@@ -36595,7 +36595,7 @@
         "description": "A virtual's settings. frequency_min must be below frequency_max,\nand rotate needs more than one row; neither is adjusted.",
         "properties": {
           "center_offset": {
-            "description": "By how many LEDs the effect moves along the light. Below 0 it moves the other way.",
+            "description": "By how many LEDs, or groups of LEDs, the effect moves along the light. Below 0 it moves the other way.",
             "maximum": 1000000,
             "minimum": -1000000,
             "title": "Shift along the light",
@@ -36704,7 +36704,7 @@
         "properties": {
           "center_offset": {
             "default": 0,
-            "description": "By how many LEDs the effect moves along the light. Below 0 it moves the other way.",
+            "description": "By how many LEDs, or groups of LEDs, the effect moves along the light. Below 0 it moves the other way.",
             "title": "Shift along the light",
             "type": "integer"
           },

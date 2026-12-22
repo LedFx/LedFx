@@ -5376,7 +5376,7 @@ export interface components {
             openrgb_id?: number;
             /**
              * Number of LEDs
-             * @description LedFx asks OpenRGB for it when it connects.
+             * @description LedFx asks OpenRGB for it when you add the device. If it changes in OpenRGB later, change it here, too.
              * @default 1
              */
             pixel_count?: number;
@@ -6058,7 +6058,7 @@ export interface components {
             name: string;
             /**
              * Number of LEDs
-             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
+             * @description 1 is enough: the whole bulb shows one color.
              * @default 1
              */
             pixel_count?: number;
@@ -7198,7 +7198,7 @@ export interface components {
             openrgb_id?: number;
             /**
              * Number of LEDs
-             * @description LedFx asks OpenRGB for it when it connects.
+             * @description LedFx asks OpenRGB for it when you add the device. If it changes in OpenRGB later, change it here, too.
              */
             pixel_count?: number;
             /**
@@ -7835,7 +7835,7 @@ export interface components {
             name?: string;
             /**
              * Number of LEDs
-             * @description How many LEDs the device has. With too low a number, the last ones stay dark.
+             * @description 1 is enough: the whole bulb shows one color.
              */
             pixel_count?: number;
             /**
@@ -20779,7 +20779,7 @@ export interface components {
         VirtualConfig: {
             /**
              * Shift along the light
-             * @description By how many LEDs the effect moves along the light. Below 0 it moves the other way.
+             * @description By how many LEDs, or groups of LEDs, the effect moves along the light. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -20853,7 +20853,7 @@ export interface components {
         VirtualConfigPartial: {
             /**
              * Shift along the light
-             * @description By how many LEDs the effect moves along the light. Below 0 it moves the other way.
+             * @description By how many LEDs, or groups of LEDs, the effect moves along the light. Below 0 it moves the other way.
              */
             center_offset?: number;
             /**
@@ -20923,7 +20923,7 @@ export interface components {
         VirtualConfigView: {
             /**
              * Shift along the light
-             * @description By how many LEDs the effect moves along the light. Below 0 it moves the other way.
+             * @description By how many LEDs, or groups of LEDs, the effect moves along the light. Below 0 it moves the other way.
              * @default 0
              */
             center_offset: number;

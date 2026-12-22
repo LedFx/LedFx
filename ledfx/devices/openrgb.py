@@ -188,7 +188,8 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
             int,
             InForms(
                 title="Number of LEDs",
-                help="LedFx asks OpenRGB for it when it connects.",
+                help="LedFx asks OpenRGB for it when you add the device. If it changes "
+                "in OpenRGB later, change it here, too.",
             ),
         ] = Field(
             1,

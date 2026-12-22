@@ -13021,7 +13021,7 @@
     "type": "integer",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "description": "LedFx asks OpenRGB for it when it connects.",
+     "description": "LedFx asks OpenRGB for it when you add the device. If it changes in OpenRGB later, change it here, too.",
      "title": "Number of LEDs"
     }
    },
@@ -13669,7 +13669,7 @@
     "type": "integer",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+     "description": "1 is enough: the whole bulb shows one color.",
      "title": "Number of LEDs"
     }
    }
