@@ -342,6 +342,18 @@
             }
           },
           {
+            "color_chord": {
+              "schema": "b4a0dffe1441f6e785897f70fafcbb6bd340cbe03ce09a31f901abeadddb2852",
+              "id": "color_chord",
+              "name": "Color Chord",
+              "category": "Classic",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
             "concentric": {
               "schema": "532f47d929909dbaab651c4438f5e1729e11ca1d8be71ebcd6101d8144a6adcc",
               "id": "concentric",

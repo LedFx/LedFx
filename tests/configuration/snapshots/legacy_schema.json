@@ -3194,6 +3194,103 @@
     "background_mode"
    ]
   },
+  "color_chord": {
+   "schema": {
+    "properties": {
+     "blur": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 10,
+      "title": "Blur",
+      "description": "Amount to blur the effect",
+      "default": 0.0
+     },
+     "flip": {
+      "type": "boolean",
+      "title": "Flip",
+      "description": "Flip the effect",
+      "default": false
+     },
+     "mirror": {
+      "type": "boolean",
+      "title": "Mirror",
+      "description": "Mirror the effect",
+      "default": false
+     },
+     "brightness": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "title": "Brightness",
+      "description": "Brightness of strip",
+      "default": 1.0
+     },
+     "background_color": {
+      "type": "color",
+      "gradient": false,
+      "title": "Background Color",
+      "description": "Apply a background color",
+      "default": "#000000"
+     },
+     "background_brightness": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "title": "Background Brightness",
+      "description": "Brightness of the background color",
+      "default": 1.0
+     },
+     "diag": {
+      "type": "boolean",
+      "title": "Diag",
+      "description": "Enable diagnostic logging",
+      "default": false
+     },
+     "advanced": {
+      "type": "boolean",
+      "title": "Advanced",
+      "description": false
+     },
+     "floor": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 0.5,
+      "title": "Floor",
+      "description": "Note strength shown as dark: below it a note lights nothing",
+      "default": 0.04
+     },
+     "level_decay_s": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 30.0,
+      "title": "Level Decay S",
+      "description": "Seconds for the levels the notes are measured against to fall by half",
+      "default": 4.0
+     },
+     "smoothing": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 0.95,
+      "title": "Smoothing",
+      "description": "How much of the last frame stays",
+      "default": 0.3
+     },
+     "gap": {
+      "type": "boolean",
+      "title": "Gap",
+      "description": "A dark LED between segments",
+      "default": true
+     }
+    }
+   },
+   "id": "color_chord",
+   "name": "Color Chord",
+   "category": "Classic",
+   "uses_melbank_range": false,
+   "advanced_keys": [
+    "diag"
+   ]
+  },
   "concentric": {
    "schema": {
     "properties": {

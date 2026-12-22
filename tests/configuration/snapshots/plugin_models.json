@@ -1294,6 +1294,107 @@
   },
   "type": "object"
  },
+ "ledfx.effects.color_chord:color_chord": {
+  "additionalProperties": true,
+  "properties": {
+   "blur": {
+    "default": 0.0,
+    "description": "Amount to blur the effect",
+    "maximum": 10,
+    "minimum": 0.0,
+    "title": "Blur",
+    "type": "number"
+   },
+   "flip": {
+    "default": false,
+    "description": "Flip the effect",
+    "title": "Flip",
+    "type": "boolean"
+   },
+   "mirror": {
+    "default": false,
+    "description": "Mirror the effect",
+    "title": "Mirror",
+    "type": "boolean"
+   },
+   "brightness": {
+    "default": 1.0,
+    "description": "Brightness of strip",
+    "maximum": 1.0,
+    "minimum": 0.0,
+    "title": "Brightness",
+    "type": "number"
+   },
+   "background_color": {
+    "default": "#000000",
+    "description": "Apply a background color",
+    "format": "color",
+    "title": "Background Color",
+    "type": "string"
+   },
+   "background_brightness": {
+    "default": 1.0,
+    "description": "Brightness of the background color",
+    "maximum": 1.0,
+    "minimum": 0.0,
+    "title": "Background Brightness",
+    "type": "number"
+   },
+   "diag": {
+    "default": false,
+    "description": "Enable diagnostic logging",
+    "title": "Diag",
+    "type": "boolean"
+   },
+   "advanced": {
+    "anyOf": [
+     {
+      "type": "boolean"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Advanced",
+    "x-ledfx-legacy": {
+     "description": false
+    },
+    "x-ledfx-omit-default": true
+   },
+   "floor": {
+    "default": 0.04,
+    "description": "Note strength shown as dark: below it a note lights nothing",
+    "maximum": 0.5,
+    "minimum": 0.0,
+    "title": "Floor",
+    "type": "number"
+   },
+   "level_decay_s": {
+    "default": 4.0,
+    "description": "Seconds for the levels the notes are measured against to fall by half",
+    "maximum": 30.0,
+    "minimum": 0.1,
+    "title": "Level Decay S",
+    "type": "number"
+   },
+   "smoothing": {
+    "default": 0.3,
+    "description": "How much of the last frame stays",
+    "maximum": 0.95,
+    "minimum": 0.0,
+    "title": "Smoothing",
+    "type": "number"
+   },
+   "gap": {
+    "default": true,
+    "description": "A dark LED between segments",
+    "title": "Gap",
+    "type": "boolean"
+   }
+  },
+  "type": "object"
+ },
  "ledfx.effects.concentric:concentric": {
   "additionalProperties": true,
   "properties": {

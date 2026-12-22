@@ -1993,6 +1993,27 @@ class SongSection:
     drop_start: bool  # a drop starts on this block
 
 
+class _NoteFinder(Protocol):
+    """The part of aubio.notefinder (aubio-ledfx with a note finder) LedFx reads."""
+
+    def __call__(self, spectrum: aubio.cvec, /) -> np.ndarray: ...
+    def get_positions(self) -> np.ndarray: ...
+    def get_amplitudes(self) -> np.ndarray: ...
+    def get_slow_amplitudes(self) -> np.ndarray: ...
+    def get_ids(self) -> np.ndarray: ...
+
+
+@dataclass(frozen=True)
+class HeldNotes:
+    """The notes aubio-ledfx's note finder holds on one audio block, one slot
+    each (aubio.notefinder.MAXNOTES slots)."""
+
+    positions: np.ndarray  # 0 (C) to 12 on the circle of pitch classes; -1: no note
+    strengths: np.ndarray  # fast strength, 0 to 1
+    slow_strengths: np.ndarray  # slow strength, 0 to 1
+    ids: np.ndarray  # kept while the note lasts; 0: no note
+
+
 @cache
 def tempo_methods() -> list[str]:
     """The tempo methods the settings page offers: beatnn only where the
@@ -2231,6 +2252,7 @@ class AudioAnalysisSource(AudioInputSource):
             self.bar_oscillator,
             self._volume_beat_tick,
             self.freq_power,
+            self._held_notes_tick,
             self._sections_tick,
             self._drums_frame,
         )
@@ -2301,6 +2323,10 @@ class AudioAnalysisSource(AudioInputSource):
         self._pitch_demand = Demand()
         self._volume_beat_demand = Demand()
         self._freq_power_demand = Demand()
+        # aubio-ledfx's note finder: built on the first read of held_notes()
+        # (for this analysis's FFT size), and only fed while read.
+        self._held_notes_demand = Demand()
+        self._note_finder: _NoteFinder | None = None
         # aubio's song-section tracker: built on the first read of sections()
         # (with this analysis's window and hop), and only fed while read.
         self._sections_demand = Demand()
@@ -2422,6 +2448,44 @@ class AudioAnalysisSource(AudioInputSource):
         self._sections_compute.cache_clear()
         self.lows_clock.cache_clear()
         self.slow_lows_clock.cache_clear()
+        self.held_notes.cache_clear()
+        self._held_notes_compute.cache_clear()
+
+    def _held_notes_tick(self) -> None:
+        """Keep the note finder fed while something reads held_notes()."""
+        if self._held_notes_demand.next_block():
+            self._held_notes_compute()
+
+    @cache  # noqa: B019
+    def _held_notes_compute(self) -> "HeldNotes | None":
+        finder = self._note_finder
+        if finder is None:
+            return None
+        try:
+            finder(self.frequency_domain())
+        except ValueError as e:
+            _LOGGER.warning("%s", e)
+            return None
+        return HeldNotes(
+            positions=np.array(finder.get_positions(), dtype=np.float32),
+            strengths=np.array(finder.get_amplitudes(), dtype=np.float32),
+            slow_strengths=np.array(finder.get_slow_amplitudes(), dtype=np.float32),
+            ids=np.array(finder.get_ids(), dtype=np.float32),
+        )
+
+    @cache  # noqa: B019
+    def held_notes(self) -> "HeldNotes | None":
+        """The notes aubio-ledfx's note finder holds on this block (several at
+        once: chords), from the spectrum this analysis already computes. None
+        when the installed aubio-ledfx has no note finder. Built on the first
+        read and only fed while something reads it."""
+        if self._note_finder is None:
+            make = getattr(aubio, "notefinder", None)
+            if make is None:
+                return None
+            self._note_finder = make(self._config.fft_size, MIC_RATE)
+        self._held_notes_demand.read()
+        return self._held_notes_compute()
 
     def _sections_tick(self) -> None:
         """Keep aubio's section tracker fed while something reads sections()."""
