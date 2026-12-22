@@ -1,6 +1,7 @@
 """The MQTT integrations over TLS: both settings, both kinds (#2658)."""
 
 import asyncio
+import ssl
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -8,6 +9,7 @@ from pathlib import Path
 import paho.mqtt.client as mqtt
 import pytest
 
+import ledfx.integrations.mqtt as mqtt_module
 import ledfx.integrations.mqtt_hass as hass_module
 from ledfx.integrations import Status
 from ledfx.integrations.mqtt import MQTT
@@ -143,6 +145,28 @@ async def test_a_certificate_signed_by_itself_is_not_accepted(
 
 
 @both_kinds
+async def test_a_broker_that_stops_is_not_blamed_on_its_certificate(
+    kind: str, tmp_path: Path
+) -> None:
+    broker = await _tls_broker(tmp_path, certificates.SELF_SIGNED)
+    integration = _integration(kind, broker.port)
+    await integration.activate()
+    await _until(lambda: integration.trouble is not None)
+    assert integration.trouble is not None
+    assert integration.trouble.reason.endswith(
+        "presented a certificate signed by itself"
+    )
+    broker.stop()
+    await _until(
+        lambda: (
+            integration.trouble is not None
+            and integration.trouble.reason == "No answer from 127.0.0.1"
+        )
+    )
+    await integration.deactivate_and_wait()
+
+
+@both_kinds
 async def test_a_certificate_from_an_authority_this_computer_does_not_trust(
     kind: str, tmp_path: Path
 ) -> None:
@@ -195,12 +219,24 @@ async def test_a_certificate_for_another_address_is_not_accepted(
     ],
 )
 async def test_an_authority_file_that_cannot_be_used_gives_up(
-    kind: str, tmp_path: Path, contents: str | None, reason: str
+    kind: str,
+    tmp_path: Path,
+    contents: str | None,
+    reason: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     broker = await _tls_broker(tmp_path)
     authority = tmp_path / "authority.pem"
     if contents is not None:
         authority.write_text(contents, encoding="ascii")
+    attempts: list[mqtt_module.TlsSettings] = []
+    context = mqtt_module._tls_context
+
+    def counting(settings: mqtt_module.TlsSettings) -> ssl.SSLContext:
+        attempts.append(settings)
+        return context(settings)
+
+    monkeypatch.setattr(mqtt_module, "_tls_context", counting)
     integration = _integration(kind, broker.port, ca_certificate=str(authority))
     await integration.activate()
     await _until(lambda: integration.trouble is not None)
@@ -208,8 +244,9 @@ async def test_an_authority_file_that_cannot_be_used_gives_up(
     assert trouble is not None
     assert trouble.reason == reason
     assert trouble.code == TroubleCode.SETTINGS
+    await asyncio.sleep(0.3)
     assert integration.status == Status.DISCONNECTED
-    await asyncio.sleep(0.05)
+    assert len(attempts) == 1
     assert broker.connections_seen == 0
     await integration.deactivate_and_wait()
     broker.stop()
@@ -228,6 +265,21 @@ async def test_home_assistant_cleans_up_over_tls(tmp_path: Path) -> None:
     await integration.deactivate_and_wait()
     await integration.on_delete()
     assert broker.connections_seen == 2
+    prefix = integration.config.topic
+    assert {
+        f"{prefix}/{name}/config"
+        for name in (
+            "light/ledfxscene",
+            "light/ledfxtransition",
+            "select/ledfxaudio",
+            "select/ledfxsceneselect",
+            "select/ledfxtransitiontype",
+            "number/ledfxtransitiontime",
+            "sensor/ledfxpixelsensor",
+            "switch/ledfxplay",
+        )
+    } <= set(broker.published_topics)
+    assert f"{prefix}/switch/ledfxplay/state" in broker.published_topics
     broker.stop()
 
 

@@ -426,6 +426,7 @@ def _keep_tls_failure(client: mqtt.Client, started: StartedClient) -> None:
     reconnect = client.reconnect
 
     def reconnect_keeping_tls_failure() -> MQTTErrorCode:
+        started.tls_failure = None
         try:
             return reconnect()
         except ssl.SSLError as error:

@@ -4,6 +4,7 @@ import asyncio
 import ssl
 
 CONNECT = 1
+PUBLISH = 3
 CONNACK = 0x20
 ACCEPTED = 0
 SERVER_UNAVAILABLE = 3
@@ -23,6 +24,8 @@ class LoopbackBroker:
         self._connections: list[asyncio.StreamWriter] = []
         # How many clients have connected, including those since dropped.
         self.connections_seen = 0
+        # The topics of the PUBLISH packets clients have sent, in order.
+        self.published_topics: list[str] = []
         # Cleared, a CONNECT waits for its answer.
         self.answers = asyncio.Event()
         self.answers.set()
@@ -55,18 +58,24 @@ class LoopbackBroker:
         self._connections.append(writer)
         try:
             while True:
-                if await _packet_type(reader) == CONNECT:
+                kind, body = await _read_packet(reader)
+                if kind == CONNECT:
                     await self.answers.wait()
                     writer.write(bytes([CONNACK, 2, 0, self._answer]))
                     await writer.drain()
+                elif kind == PUBLISH:
+                    topic_length = int.from_bytes(body[:2], "big")
+                    self.published_topics.append(
+                        body[2 : 2 + topic_length].decode("utf-8", "replace")
+                    )
         except (asyncio.IncompleteReadError, ConnectionError):
             pass  # the client or the test closed the connection
         finally:
             writer.close()
 
 
-async def _packet_type(reader: asyncio.StreamReader) -> int:
-    """Read one packet, and return its type."""
+async def _read_packet(reader: asyncio.StreamReader) -> tuple[int, bytes]:
+    """Read one packet, and return its type and what follows its length."""
     [first] = await reader.readexactly(1)
     length, shift = 0, 0
     while True:
@@ -75,5 +84,4 @@ async def _packet_type(reader: asyncio.StreamReader) -> int:
         shift += 7
         if not part & 0x80:
             break
-    await reader.readexactly(length)
-    return first >> 4
+    return first >> 4, await reader.readexactly(length)
