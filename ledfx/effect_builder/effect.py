@@ -108,6 +108,13 @@ class BuiltEffect(AudioReactiveEffect):
 
     # ---- for whoever shows it on a light
 
+    @override
+    def activate(self, channel: "Virtual") -> None:
+        with self.lock:
+            # Its pixels are new, and black: the next frame is one that it draws.
+            self._skipped_last = True
+        super().activate(channel)
+
     @property
     def running(self) -> Version:
         """The version that is drawn: the one before, if the last one failed."""

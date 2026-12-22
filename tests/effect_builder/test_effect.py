@@ -903,3 +903,28 @@ def test_an_effect_that_is_on_no_light_can_not_try_one_out(core: MagicMock) -> N
     effect = BuiltEffect(core, {}, _light(core, 1))
     with pytest.raises(RuntimeError, match="not on a light"):
         effect.try_out(_light(core, 1))
+
+
+@pytest.mark.parametrize("way", ["takes over", "new size"])
+def test_at_half_the_rate_the_first_frame_is_drawn_too(
+    core: MagicMock, strip: Virtual, way: str
+) -> None:
+    """Its pixels are new then, and black."""
+    before = _run(core, strip, _light(core, 1))
+    before.show(before.running, Pace.HALF_RATE)
+    effect = before
+    if way == "takes over":
+        effect = BuiltEffect(core, {}, _light(core, 1))
+        effect.go_on_from(before)
+        strip.set_effect(effect, transition=False)
+    else:
+        effect.render()
+        effect.render()
+        _configure(strip, grouping=2)
+    drawn: list[bool] = []
+    for _ in range(3):
+        assert effect.pixels is not None
+        effect.pixels[:] = 0
+        effect.render()
+        drawn.append(bool(effect.pixels.any()))
+    assert drawn == [True, False, True]
