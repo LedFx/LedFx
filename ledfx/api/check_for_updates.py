@@ -17,12 +17,19 @@ class CheckLedFxUpdatesEndPoint(RestEndpoint):
             web.Response: The response containing update information.
         """
         status, latest = await asyncio.to_thread(
-            check_for_update, offline=self._ledfx.offline_mode
+            check_for_update,
+            offline=self._ledfx.offline_mode,
+            turned_on=self._ledfx.settings.stored.check_for_updates,
         )
         if status == "offline":
             return await self.request_success(
                 type="info",
                 message="LedFx runs with --offline: it doesn't check for updates",
+            )
+        if status == "turned_off":
+            return await self.request_success(
+                type="info",
+                message="LedFx doesn't check for updates: it is turned off in the settings",
             )
         if status == "not_a_release":
             return await self.request_success(

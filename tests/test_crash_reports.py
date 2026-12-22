@@ -17,10 +17,16 @@ from sentry_sdk.envelope import Envelope
 from sentry_sdk.transport import HttpTransport, Transport
 from typing_extensions import override
 
+from ledfx.api.config import ConfigEndpoint
+from ledfx.api.schema import SchemaEndpoint
+from ledfx.configuration.models import LedFxConfig
+from ledfx.configuration.schema import export_schema
 from ledfx.crash_reports import (
     start_crash_reports,
     stop_crash_reports,
 )
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.v1_golden.harness import build_app
 
 _LOGGER = logging.getLogger("ledfx.test")
 
@@ -293,3 +299,25 @@ def test_what_waits_when_the_user_says_no_is_not_sent(
     worker.join(10)
     assert not worker.is_alive()
     assert len(requests) == 1
+
+
+# ---- API v1, which is frozen ----
+
+
+@pytest.mark.parametrize("name", ["check_for_updates"])
+async def test_v1_neither_shows_nor_takes_the_setting(name: str) -> None:
+    ledfx = fake_ledfx()
+    before = getattr(ledfx.config, name)
+    app = build_app(ledfx, [ConfigEndpoint, SchemaEndpoint])
+    async with TestClient(TestServer(app)) as client:
+        config = await (await client.get("/api/config")).text()
+        form = await (await client.get("/api/schema", json="core")).text()
+        answers = [
+            await (await client.put("/api/config", json={key: False})).text()
+            for key in (name, "no_such_setting")
+        ]
+    for shown in (config, form, str(export_schema(LedFxConfig))):
+        assert "visualisation_fps" in shown
+        assert name not in shown
+    assert answers[0] == answers[1].replace("no_such_setting", name)
+    assert getattr(ledfx.config, name) == before

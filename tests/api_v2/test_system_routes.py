@@ -274,6 +274,17 @@ async def test_updates_asks_nobody_with_offline(
     get.assert_not_called()
 
 
+async def test_updates_asks_nobody_with_the_check_turned_off(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    get = github_answers(monkeypatch, "99.0.0")
+    resp = await v2_client.patch("/api/v2/config", json={"check_for_updates": False})
+    assert resp.status == 200
+    body = await (await v2_client.get(f"{SYSTEM}/updates")).json()
+    assert (body["status"], body["latest"]) == ("turned_off", None)
+    get.assert_not_called()
+
+
 # --- shutdown and restart -----------------------------------------------------
 
 

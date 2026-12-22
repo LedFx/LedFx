@@ -1216,6 +1216,12 @@ class LedFxConfig(HoldsSecrets):
     now_playing: NowPlayingConfig = Field(
         NowPlayingConfig(), json_schema_extra=_legacy_type("dict", {})
     )
+    check_for_updates: bool = Field(
+        True,
+        description="Ask GitHub for the newest release of LedFx when it starts and"
+        " when a client looks for updates",
+        json_schema_extra={X_LEGACY: {"omit": True}},
+    )
     venues: dict[str, Venue] = Field(
         dict[str, Venue](), json_schema_extra=_legacy_type("dict", {})
     )

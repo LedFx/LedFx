@@ -1578,6 +1578,11 @@
           "audio": {
             "$ref": "#/components/schemas/AudioSettings"
           },
+          "check_for_updates": {
+            "description": "Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates",
+            "title": "Check For Updates",
+            "type": "boolean"
+          },
           "create_segments": {
             "description": "Adds a light for each segment of a WLED, when the WLED is added.",
             "title": "Create WLED segments",
@@ -1861,6 +1866,12 @@
           "audio": {
             "$ref": "#/components/schemas/AudioSettingsUpdate"
           },
+          "check_for_updates": {
+            "default": true,
+            "description": "Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates",
+            "title": "Check For Updates",
+            "type": "boolean"
+          },
           "create_segments": {
             "default": false,
             "description": "Adds a light for each segment of a WLED, when the WLED is added.",
@@ -2082,6 +2093,11 @@
           },
           "audio": {
             "$ref": "#/components/schemas/AudioSettingsUpdatePartial"
+          },
+          "check_for_updates": {
+            "description": "Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates",
+            "title": "Check For Updates",
+            "type": "boolean"
           },
           "create_segments": {
             "description": "Adds a light for each segment of a WLED, when the WLED is added.",
@@ -32512,6 +32528,7 @@
           "status": {
             "enum": [
               "offline",
+              "turned_off",
               "not_a_release",
               "check_failed",
               "up_to_date",
@@ -35346,6 +35363,7 @@
                       "sendspin_always_on",
                       "snapcast_always_on",
                       "now_playing_enabled",
+                      "check_for_updates",
                       "allowed_origins",
                       "allowed_hosts",
                       "allow_null_origin",
@@ -35355,7 +35373,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 29,
+                  "maxItems": 30,
                   "type": "array"
                 },
                 {
@@ -45270,7 +45288,7 @@
     },
     "/api/v2/system/updates": {
       "get": {
-        "description": "LedFx asks GitHub each time, unless it runs with --offline or is not a\nrelease itself.",
+        "description": "LedFx asks GitHub each time, unless it runs with --offline, the setting\ncheck_for_updates is off, or it is not a release itself.",
         "operationId": "get_updates",
         "responses": {
           "200": {

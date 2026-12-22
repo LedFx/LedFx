@@ -16,6 +16,7 @@ import requests
 from ledfx import __main__ as cli
 from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
+from ledfx.configuration.models import LedFxConfig
 from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
@@ -270,6 +271,8 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core.icon = icon
     core.exit_code = None
     core.offline_mode = False
+    # What core.config reads.
+    core.config_store = MagicMock(data=LedFxConfig())
     # What async_stop shuts down: nothing is running, so stand-ins will do.
     core.audio_device_monitor = None
     core._smtc_now_playing = None
@@ -281,7 +284,6 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
     core.thread_executor = MagicMock()
     core.asset_work = MagicMock(spec=AssetWork)
-    core.config_store = MagicMock()
     core.log_queue = MagicMock(spec=LogQueue)
     core.setup_icon_menu()
     return core
@@ -419,6 +421,24 @@ def test_with_offline_the_tray_asks_nobody_and_opens_nothing(
     get.assert_not_called()
     browser.open.assert_not_called()
     assert icon.notifications == ["LedFx runs with --offline: it doesn't check"]
+
+
+@pytest.mark.parametrize("from_tray", [False, True])
+def test_with_the_check_turned_off_only_the_tray_menu_checks(
+    monkeypatch: pytest.MonkeyPatch,
+    tray_without_display: FakeTrayIcon,
+    from_tray: bool,
+) -> None:
+    monkeypatch.setenv("IS_RELEASE", "true")
+    get = Mock(side_effect=requests.ConnectionError("no network"))
+    monkeypatch.setattr(requests, "get", get)
+    core = _core_with_tray_menu(tray_without_display)
+    core.config.check_for_updates = False
+    try:
+        core.check_and_notify_updates(asked_by_user=from_tray)
+    finally:
+        core.loop.close()
+    assert get.call_count == from_tray
 
 
 def test_tray_check_for_update_says_that_this_is_no_release(

@@ -493,6 +493,20 @@ async def test_with_offline_a_client_that_looks_for_updates_asks_nobody(
     get.assert_not_called()
 
 
+async def test_with_the_check_turned_off_a_client_that_looks_for_updates_asks_nobody(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("IS_RELEASE", "true")
+    get = MagicMock()
+    monkeypatch.setattr("ledfx.updates.requests.get", get)
+    core = fake_ledfx({"check_for_updates": False})
+    _, reply = await _call(CheckLedFxUpdatesEndPoint(core), "GET", None)
+    assert _reason(reply) == (
+        "LedFx doesn't check for updates: it is turned off in the settings"
+    )
+    get.assert_not_called()
+
+
 @pytest.mark.parametrize("method", ["GET", "POST"])
 async def test_openrgb_connects_off_the_loop(method: str) -> None:
     device = MagicMock(id=0, type=1, leds=[1, 2])

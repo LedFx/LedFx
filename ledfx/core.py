@@ -427,7 +427,8 @@ class LedFxCore:
         Args:
             asked_by_user (bool): Also show tray notifications that a check
                 is under way, and when it fails, and open the page of a newer
-                release. The tray menu sets it; the check at startup does not.
+                release. It checks also with check_for_updates off. The tray
+                menu sets it; the check at startup does not.
 
         Returns:
             None
@@ -443,7 +444,10 @@ class LedFxCore:
                 else "Checking for updates...",
                 "LedFx",
             )
-        status, latest = check_for_update(offline=self.offline_mode)
+        status, latest = check_for_update(
+            offline=self.offline_mode,
+            turned_on=asked_by_user or self.config.check_for_updates,
+        )
         nothing_new = {
             "check_failed": "Unable to get update information",
             "up_to_date": "LedFx is up to date",

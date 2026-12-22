@@ -208,7 +208,7 @@ LedFx itself:
 |---|---|
 | `GET /system` | The version and build, the Python version, the platform and whether LedFx runs as an app or in a container (for a report), the address, what this LedFx can do, why it is in safe mode, whether it is paused, and what the silence scene is doing |
 | `PATCH /system` | Pause every virtual, or let them go on: `{"paused": true}`. LedFx does not save it |
-| `GET /system/updates` | Whether there is a newer release |
+| `GET /system/updates` | Whether there is a newer release. `status` is `turned_off` when the setting `check_for_updates` is off |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
 | `GET /clients` | The clients with an open websocket |
 | `GET /serial-ports` | The serial ports of LedFx's computer; a device's `com_port` takes the `id` |

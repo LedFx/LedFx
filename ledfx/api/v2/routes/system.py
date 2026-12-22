@@ -71,10 +71,14 @@ async def update_system(body: Partial[SystemUpdate], ledfx: LedFxDep) -> SystemI
 async def get_updates(ledfx: LedFxDep) -> Updates:
     """Look for a newer LedFx.
 
-    LedFx asks GitHub each time, unless it runs with --offline or is not a
-    release itself.
+    LedFx asks GitHub each time, unless it runs with --offline, the setting
+    check_for_updates is off, or it is not a release itself.
     """
-    check = await asyncio.to_thread(check_for_update, offline=ledfx.offline_mode)
+    check = await asyncio.to_thread(
+        check_for_update,
+        offline=ledfx.offline_mode,
+        turned_on=ledfx.settings.stored.check_for_updates,
+    )
     return Updates.of(check)
 
 

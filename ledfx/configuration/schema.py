@@ -34,10 +34,14 @@ from ledfx.utils import RegistryObject, generate_title
 _LOGGER = logging.getLogger(__name__)
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
 # v1 chooses the audio input by its index, and v2 by its id, which stays the same
-# when the input is plugged in again. preview_max_fps is for v2's previews. Each
-# shows only its own.
+# when the input is plugged in again. preview_max_fps is for v2's previews, and v1
+# is frozen, so it gets no new settings. Each shows only its own.
 V1_ONLY_SETTINGS = ("audio_device",)
-V2_ONLY_SETTINGS = ("audio_device_id", "preview_max_fps")
+V2_ONLY_SETTINGS = (
+    "audio_device_id",
+    "preview_max_fps",
+    "check_for_updates",
+)
 
 ConfigSection = Literal[
     "audio",
