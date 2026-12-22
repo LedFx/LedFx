@@ -425,6 +425,60 @@ def test_a_real_device_called_gap_matrix_keeps_its_pixels() -> None:
     assert removed["thing"] == {"kind": "virtual", "id": "matrix"}
 
 
+@pytest.mark.parametrize("name", ["Gap", "GAP", "Gap!"])
+def test_a_light_called_gap_keeps_its_pixels(name: str) -> None:
+    """Its id was "gap", and up to 2.2.1 a segment on that is no gap."""
+    light = device("gap", name)
+    migrated = Migrated(
+        {
+            "devices": [light],
+            "virtuals": [
+                own_virtual(light),
+                virtual("shelf", "Shelf", [["gap", 0, 4, False], ["gap", 5, 9, True]]),
+                # And this is a gap.
+                virtual("matrix", "Matrix", [["gap-matrix", 0, 1, False]]),
+            ],
+        }
+    )
+    (device_entry,) = migrated.config.devices
+    assert is_id(IdKind.DEVICE, device_entry.id)
+    assert migrated.segment_devices(0) == [device_entry.id]
+    assert migrated.segment_devices(1) == [device_entry.id, device_entry.id]
+    assert migrated.segment_devices(2) == ["gap"]
+    assert migrated.report.removed == []
+    assert migrated.report.kept == []
+
+
+def test_gaps_beside_a_light_called_gap_are_its_pixels_and_reported() -> None:
+    """A file with new ids and gaps, in which an older LedFx added such a light:
+    "gap" can be either there. The older LedFx lit it, so it stays lit."""
+    light = device("gap", "Gap")
+    strip = device("dev_str1p00000", "Strip")
+    matrix: list[list[object]] = [["dev_str1p00000", 0, 3, False], ["gap", 0, 1, False]]
+    migrated = Migrated(
+        {
+            "devices": [strip, light],
+            "virtuals": [
+                own_virtual(light),
+                virtual("vrt_matr1x0000", "Matrix", matrix),
+                virtual("shelf", "Shelf", [["gap", 2, 5, False]]),
+            ],
+        }
+    )
+    light_id = migrated.config.devices[1].id
+    assert migrated.segment_devices(0) == [light_id]
+    assert migrated.segment_devices(1) == ["dev_str1p00000", light_id]
+    assert migrated.segment_devices(2) == [light_id]
+    (removed,) = migrated.report.removed
+    assert removed == {
+        "path": "virtuals.vrt_matr1x0000.segments",
+        "code": "became_device",
+        "reason": 'gaps, or pixels of the device with the id "gap": they are the device\'s now',
+        "missing": None,
+        "thing": {"kind": "virtual", "id": "vrt_matr1x0000"},
+    }
+
+
 def test_a_dummy_device_of_the_user_stays() -> None:
     dummy = device("test", "Test", "dummy")
     migrated = Migrated({"devices": [dummy], "virtuals": [own_virtual(dummy)]})

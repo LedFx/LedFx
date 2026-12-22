@@ -19,6 +19,7 @@ ThingKind = Literal[ReportedKind, "gradient"]
 ReportCode = Literal[
     "missing_reference",
     "became_gap",
+    "became_device",
     "gap_device",
     "second_own_virtual",
     "too_many_segments",

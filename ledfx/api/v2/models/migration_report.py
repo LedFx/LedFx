@@ -51,6 +51,8 @@ class RemovedReference(BaseModel):
             "Why. Null in a report that a development build wrote before there "
             "were codes: show the reason. missing_reference: it names a thing that isn't there. "
             "became_gap: pixels of a virtual are a gap now, not on a device. "
+            "became_device: pixels of a virtual that may have been a gap are on "
+            "a device now. "
             "gap_device: a device or virtual that only stood for a gap. "
             "second_own_virtual: another virtual is the device's own already. "
             "too_many_segments: a Govee light can't have as many. "
