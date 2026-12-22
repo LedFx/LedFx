@@ -1,0 +1,57 @@
+"""What --ci-smoke-test checks beyond the start: that no part of LedFx is missing.
+
+LedFx starts without a module that it can't import, and only the log says so. In a
+package, an image and above all a frozen app that is a fault in the build."""
+
+import importlib
+import pkgutil
+import sys
+from collections.abc import Iterator
+
+# LedFx imports every module in these, and goes on without those that fail.
+PLUGIN_PACKAGES = ("ledfx.api", "ledfx.devices", "ledfx.effects", "ledfx.integrations")
+
+
+def _optional_modules() -> Iterator[str]:
+    yield "psutil"
+    if sys.version_info >= (3, 12):
+        yield "pyflac"
+        yield "ledfx.sendspin.stream"
+    if sys.platform == "linux":
+        yield "dbus_fast.aio"
+    if sys.platform == "win32":
+        yield "winrt.windows.media.control"
+        yield "winrt.windows.storage.streams"
+
+
+def _plugin_modules() -> Iterator[str]:
+    for package in PLUGIN_PACKAGES:
+        path = importlib.import_module(package).__path__
+        for module in pkgutil.iter_modules(path, package + "."):
+            yield module.name
+
+
+def check_modules() -> None:
+    """Raise when a module can't be imported that LedFx would do without."""
+    missing = []
+    for name in (*_optional_modules(), *_plugin_modules()):
+        try:
+            importlib.import_module(name)
+        except (ImportError, OSError) as error:  # OSError: a library didn't load
+            missing.append(f"{name}: {error}")
+    if missing:
+        raise RuntimeError("This LedFx is incomplete. " + "; ".join(missing))
+
+
+async def check_windows_media() -> None:
+    """Ask Windows for its media players, as Now Playing does. winrt's compiled
+    code imports winrt.windows.foundation only then."""
+    from winrt.windows.media.control import (
+        GlobalSystemMediaTransportControlsSessionManager as MediaManager,
+    )
+
+    def changed(*_: object) -> None: ...
+
+    manager = await MediaManager.request_async()
+    token = manager.add_current_session_changed(changed)
+    manager.remove_current_session_changed(token)
