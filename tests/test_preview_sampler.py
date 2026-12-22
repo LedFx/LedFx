@@ -15,7 +15,7 @@ from ledfx.preview import PreviewFrame, PreviewKind, PreviewSampler, PreviewStre
 from ledfx.utils import pixels_boost, resize_pixels, shape_to_fit_len
 from tests.test_utilities.fake_loop import FakeLoop
 
-VIRTUAL, DEVICE = PreviewKind.VIRTUAL, PreviewKind.DEVICE
+VIRTUAL, DEVICE, DRAFT = PreviewKind.VIRTUAL, PreviewKind.DEVICE, PreviewKind.DRAFT
 
 
 def make_sampler(**config: object) -> tuple[PreviewSampler, SimpleNamespace]:
@@ -566,3 +566,71 @@ def test_nothing_comes_after_close() -> None:
     assert frames == []
     assert not sampler.wants_virtual("light")
     stop()
+
+
+def test_a_draft_is_wanted_only_while_it_is_watched() -> None:
+    sampler, host = make_sampler()
+    received, _ = listen(host)  # to the events of every virtual and device
+    assert not sampler.wants_draft("draft")
+
+    frames, stop = watch(sampler, "draft", kind=DRAFT)
+    assert sampler.wants_draft("draft")
+    assert not sampler.wants_draft("another")
+    sampler.submit(DRAFT, "draft", np.full((2, 3), 7.0), 1)
+    settle(host)
+
+    assert frames == [PreviewFrame(1, 2, bytes([7] * 6))]
+    assert received == []  # v1's clients know no drafts
+    stop()
+    assert not sampler.wants_draft("draft")
+
+
+def test_a_draft_and_a_virtual_with_the_same_id_are_two_sources() -> None:
+    sampler, host = make_sampler()
+    of_draft, _ = watch(sampler, "x", kind=DRAFT)
+    of_virtual, _ = watch(sampler, "x", kind=VIRTUAL)
+
+    sampler.submit(DRAFT, "x", np.full((1, 3), 1.0), 1)
+    sampler.submit(VIRTUAL, "x", np.full((1, 3), 2.0), 1)
+    settle(host)
+
+    assert [frame.rgb for frame in of_draft] == [b"\1\1\1"]
+    assert [frame.rgb for frame in of_virtual] == [b"\2\2\2"]
+
+
+def test_a_draft_that_has_ended_sends_nothing_more() -> None:
+    """The thread that draws can be in submit() while the loop ends the draft."""
+    sampler, host = make_sampler()
+    frames, stop = watch(sampler, "draft", kind=DRAFT)
+    sampler.submit(DRAFT, "draft", np.zeros((1, 3)), 1)
+    host.loop.run_ready()  # its frame is being made
+
+    sampler.forget(DRAFT, "draft")
+    sampler.submit(DRAFT, "draft", np.ones((1, 3)), 1)
+    settle(host)
+
+    assert frames == []
+    assert not sampler.wants_draft("draft")
+    assert sampler.fps_wanted(DRAFT, "draft") is None
+    assert host.loop.armed_timers == []
+    stop()  # its client leaves later
+
+
+def test_fps_wanted_is_the_highest_rate_that_a_watcher_gets() -> None:
+    sampler, host = make_sampler(preview_max_fps=50)
+    assert sampler.fps_wanted(DRAFT, "draft") is None
+
+    _, stop_slow = watch(sampler, "draft", kind=DRAFT, fps=10)
+    _, stop_fast = watch(sampler, "draft", kind=DRAFT, fps=30)
+    _, stop_faster = watch(sampler, "draft", kind=DRAFT, fps=60, max_pixels=5)
+    watch(sampler, "another", kind=DRAFT, fps=60)
+
+    assert sampler.fps_wanted(DRAFT, "draft") == 50  # no more than the setting
+    host.config.preview_max_fps = 40
+    assert sampler.fps_wanted(DRAFT, "draft") == 40
+    stop_faster()
+    assert sampler.fps_wanted(DRAFT, "draft") == 30
+    stop_fast()
+    assert sampler.fps_wanted(DRAFT, "draft") == 10
+    stop_slow()
+    assert sampler.fps_wanted(DRAFT, "draft") is None

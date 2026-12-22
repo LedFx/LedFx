@@ -63,5 +63,8 @@ the core-owned `PreviewSampler` (`ledfx/preview.py`):
   read when encoding, so changing them needs no restart.
 - When the last matching subscriber leaves, the pending frame is dropped at
   the next tick. Deleting a virtual or device drops its pending frame.
+- A draft, an effect that is being made before it is on a light, is a third
+  kind of source. Only a `PreviewStream` shows it, never an event. Its id is
+  not used again, so `forget` also ends its watchers.
 - The raw `virtual_update` and `device_update` events are built only when an
   in-process listener has subscribed to them.

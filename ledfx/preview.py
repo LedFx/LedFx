@@ -42,11 +42,13 @@ class PreviewKind(Enum):
 
     VIRTUAL = auto()
     DEVICE = auto()  # the frames that it sent
+    DRAFT = auto()  # an effect that is being made, before it is on a light
 
 
 @dataclass(frozen=True)
 class PreviewStream:
-    """The frames of a virtual, or those a device sent, at one size and rate."""
+    """The frames of a virtual or a draft, or those a device sent, at one size
+    and rate."""
 
     kind: PreviewKind
     source_id: str
@@ -93,8 +95,8 @@ class PreviewSampler:
     """Turn producer frames into previews: ``visualisation_update`` events, and
     the frames of each PreviewStream that is watched.
 
-    Producers ask ``wants_virtual`` or ``wants_device`` before copying a
-    frame and hand the copy to ``submit`` from any thread. Only the newest
+    Producers ask ``wants_virtual``, ``wants_device`` or ``wants_draft``
+    before copying a frame and hand the copy to ``submit`` from any thread. Only the newest
     frame per stream is kept. One tick of the loop takes the due frames, each
     stream at its own rate, reading the preview config live. Timer handles are
     created only on the loop.
@@ -166,6 +168,17 @@ class PreviewSampler:
         """Whether a preview could want the frames this device sends."""
         return self._wants((PreviewKind.DEVICE, device_id))
 
+    def wants_draft(self, draft_id: str) -> bool:
+        """Whether anyone watches this draft."""
+        return self._wants((PreviewKind.DRAFT, draft_id))
+
+    def fps_wanted(self, kind: PreviewKind, source_id: str) -> int | None:
+        """The most frames a second that any PreviewStream of this source gets,
+        so that a draft is not drawn more often. None when nobody watches."""
+        with self._lock:
+            streams = [*self._watched.get((kind, source_id), ())]
+        return max((self.fps_of(stream) for stream in streams), default=None)
+
     def _wants(self, source: _Source) -> bool:
         return not self._closed and (
             source in self._watched or self._wants_events(source)
@@ -174,6 +187,8 @@ class PreviewSampler:
     def _wants_events(self, source: _Source) -> bool:
         """Whether a ``visualisation_update`` subscriber could match this source."""
         kind, source_id = source
+        if kind is PreviewKind.DRAFT:  # the event can only name a virtual or a device
+            return False
         return self._ledfx.events.may_have_listeners(
             Event.VISUALISATION_UPDATE,
             {"is_device": kind is PreviewKind.DEVICE, "vis_id": source_id},
@@ -217,12 +232,17 @@ class PreviewSampler:
         self.submit(PreviewKind.DEVICE, device_id, pixels, rows)
 
     def forget(self, kind: PreviewKind, source_id: str) -> None:
-        """Drop a deleted source's pending frames and schedule."""
+        """Drop a deleted source's pending frames and schedule.
+
+        A virtual or device can come back with its id, so its watchers stay. A
+        draft never does: they go, and a frame that comes late goes nowhere."""
         source = (kind, source_id)
         with self._lock:
             for stream in (*self._watched.get(source, ()), _EventStream(*source)):
                 self._pending.pop(stream, None)
                 self._due.pop(stream, None)
+            if kind is PreviewKind.DRAFT:
+                self._watched.pop(source, None)
 
     def close(self) -> None:
         with self._lock:
