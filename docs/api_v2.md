@@ -38,6 +38,7 @@ Virtuals:
 | `GET /virtuals`, `GET /virtuals/{virtual_id}` | List virtuals, or read one: settings, segments, state, the running effect, and the preset it matches (`matching_preset_id`) |
 | `POST /virtuals` | Create a virtual (`{"config": {"name": "Küche"}}`); the id comes from the name (`k-che`) and is in the `Location` header |
 | `PATCH /virtuals/{virtual_id}` | Change only what you send: `config` settings, `segments`, `active`, `dmx_paused` |
+| `POST /virtuals/{virtual_id}/duplicate` | Make a copy, off, under a new name (`{"name": "Shelf 2"}`) |
 | `DELETE /virtuals/{virtual_id}` | Delete a virtual |
 | `GET`, `PUT`, `PATCH`, `DELETE /virtuals/{virtual_id}/effect` | Read, start (`{"type": "rainbow", "config": {…}}`), adjust (`{"config": {"speed": 2}}`; with `"type": "rainbow"` a 409 if another effect runs) or clear the effect |
 | `POST /virtuals/{virtual_id}/effect/randomize`, `…/effect/reset` | Random or default settings for the running effect |
@@ -330,6 +331,10 @@ Behaviour worth knowing:
   gets a non-JSON body answers 415.
 - `POST /virtuals` takes `segments` beside `config`, so one request makes a
   complete virtual. If any part is refused, no virtual is made.
+- `duplicate` copies a virtual's settings, segments (also those on a device that
+  is gone), stored effect and what it remembers for other effects. The copy is
+  off and changes no light until you switch it on. It is a virtual of its own,
+  also when the original is a device's, and in no scene or venue.
 - `PATCH` is all-or-nothing: if any part is refused, nothing changes. Arrays in
   a `PATCH` replace the stored array wholesale, so send every item complete.
 - v2 never adjusts a value it was sent. A segment must name a known device and

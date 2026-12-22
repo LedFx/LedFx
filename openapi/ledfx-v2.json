@@ -31917,6 +31917,23 @@
         "title": "VirtualCreate",
         "type": "object"
       },
+      "VirtualDuplicate": {
+        "additionalProperties": false,
+        "description": "POST /virtuals/{virtual_id}/duplicate: the name of the copy. Its id\ncomes from the name (made unique).",
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "VirtualDuplicate",
+        "type": "object"
+      },
       "VirtualNotSet": {
         "description": "A virtual that an action could not set, and why.",
         "properties": {
@@ -44478,6 +44495,131 @@
           }
         },
         "summary": "Start this virtual's effect, with its settings, on the targets.",
+        "tags": [
+          "virtuals"
+        ]
+      }
+    },
+    "/api/v2/virtuals/{virtual_id}/duplicate": {
+      "post": {
+        "description": "The copy has the settings, the segments and the stored effect of the\noriginal, and what it remembers for other effects. It is off, so the lights\ndon't change until it is switched on. A temporary effect is not copied, but\nthe one it replaced. The copy is a virtual of its own, also when the\noriginal is a device's; it is in no scene and no venue, and a DMX pause is\nnot copied.\n\nIts id is made from the name, as for a new virtual. A name another virtual\nor a device has, ignoring case and surrounding spaces, is a 409.",
+        "operationId": "duplicate_virtual",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "virtual_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VirtualDuplicate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Virtual"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Make a copy of a virtual under a new name.",
         "tags": [
           "virtuals"
         ]

@@ -70,6 +70,8 @@ from ledfx.events import (
 from ledfx.ids import IdKind, is_id
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
 from ledfx.names import (
+    NAME_IN_BODY,
+    NAME_IN_CONFIG,
     ensure_unique_name,
     first_free_name,
     keeps_its_name,
@@ -2205,14 +2207,7 @@ class VirtualManager:
         """Creates a virtual"""
         assert_loop_thread(self._ledfx.loop)
 
-        # Find the first valid id based on what is already in the registry;
-        # a suffixed id stays within MAX_ID_LENGTH, so it can be addressed.
-        dupe_id = str(id)
-        dupe_index = 1
-        while id in self._virtuals:
-            suffix = f"-{dupe_index}"
-            id = f"{dupe_id[: MAX_ID_LENGTH - len(suffix)]}{suffix}"
-            dupe_index = dupe_index + 1
+        id = self._free_id(str(id))
 
         # Create the new virtual and validate the schema.
         _config = kwargs.pop("config", None)
@@ -2364,15 +2359,10 @@ class VirtualManager:
         ensure_writable(self._ledfx)
         self._check_config(config, None)
         self._check_segments(segments)
-        virtual_id = generate_id(config.name)[:MAX_ID_LENGTH]
-        if virtual_id in RESERVED_IDS:
-            raise Invalid(
-                f"The id '{virtual_id}' is reserved; give the virtual another name",
-                loc=("body", "config", "name"),
-            )
+        wanted_id = self._id_from_name(config.name)
         self.check_name(config.name)
         virtual = self.create(
-            id=virtual_id,
+            id=wanted_id,
             config=config,
             is_device=False,
             ledfx=self._ledfx,
@@ -2395,6 +2385,61 @@ class VirtualManager:
             VirtualConfigUpdateEvent(virtual.id, virtual.config)
         )
         return virtual
+
+    def duplicate(self, virtual_id: VirtualIdStr, name: str) -> Virtual:
+        """Make a copy of a virtual, called name, and store it: with its
+        settings, its segments (also those on a device that is missing), its
+        stored effect, and the settings it remembers for other effects.
+
+        The copy is off, so what runs on those pixels runs on. It is a virtual
+        of the user's: it does not go with a device, as the original may. It is
+        in no scene and no venue, and its DMX input is not paused.
+
+        Raises NotFound, Invalid (loc body.name) when the name is blank or
+        gives a reserved id, and Conflict (loc body.name) when it is taken
+        (check_name). Nothing is created then."""
+        assert_loop_thread(self._ledfx.loop)
+        ensure_writable(self._ledfx)
+        original = self.get_or_raise(virtual_id)
+        wanted_id = self._id_from_name(name, loc=NAME_IN_BODY)
+        self.check_name(name, loc=NAME_IN_BODY)
+        stored = original.entry
+        assert stored is not None
+        entry = VirtualEntry(
+            id=self._free_id(wanted_id),
+            config=replace_model(stored.config, name=name),
+            segments=stored.segments,
+            active=False,
+            effect=stored.effect,
+            effects=stored.effects,
+            last_effect=stored.last_effect,
+        ).model_copy(deep=True)
+        self._ledfx.config_store.add_virtual(entry)
+        self.create_from_config([entry], pause_all=self._paused)
+        return self.get_or_raise(VirtualIdStr(entry.id))
+
+    def _id_from_name(
+        self, name: str, *, loc: tuple[str | int, ...] = NAME_IN_CONFIG
+    ) -> str:
+        """The id a new virtual called name wants. Invalid when it is reserved."""
+        wanted_id = generate_id(name)[:MAX_ID_LENGTH]
+        if wanted_id in RESERVED_IDS:
+            raise Invalid(
+                f"The id '{wanted_id}' is reserved; give the virtual another name",
+                loc=loc,
+            )
+        return wanted_id
+
+    def _free_id(self, wanted_id: str) -> str:
+        """wanted_id, with a number after it if a virtual has it. It stays
+        within MAX_ID_LENGTH, so it can be addressed."""
+        free_id = wanted_id
+        number = 1
+        while free_id in self._virtuals:
+            suffix = f"-{number}"
+            free_id = f"{wanted_id[: MAX_ID_LENGTH - len(suffix)]}{suffix}"
+            number += 1
+        return free_id
 
     def add_missing_own_virtuals(self) -> None:
         """Give each device that has no own virtual one, as an add does, with
@@ -3168,20 +3213,31 @@ class VirtualManager:
                 ResourceChangedEvent(Resource.VIRTUAL, entry.id)
             )
 
-    def check_name(self, name: str, renamed: Virtual | None = None) -> None:
-        """Conflict (loc body.config.name) when another virtual, or a device
+    def check_name(
+        self,
+        name: str,
+        renamed: Virtual | None = None,
+        *,
+        loc: tuple[str | int, ...] = NAME_IN_CONFIG,
+    ) -> None:
+        """Conflict (at loc) when another virtual, or a device
         other than the virtual's own, is called name, ignoring case and
         surrounding spaces: a device holds its name even once its own
         virtual is renamed. renamed is the virtual being renamed, or None
         for a new one: it may keep its name or change its case, even when a
         config stored before names were unique gives another the same."""
         if renamed is None:
-            ensure_unique_name("virtual", name, self._names())
-            ensure_unique_name("device", name, self._device_names())
+            ensure_unique_name("virtual", name, self._names(), loc=loc)
+            ensure_unique_name("device", name, self._device_names(), loc=loc)
         elif not keeps_its_name(renamed.name, name):
-            ensure_unique_name("virtual", name, self._names(), exclude_id=renamed.id)
             ensure_unique_name(
-                "device", name, self._device_names(leaving_out=renamed.is_device)
+                "virtual", name, self._names(), exclude_id=renamed.id, loc=loc
+            )
+            ensure_unique_name(
+                "device",
+                name,
+                self._device_names(leaving_out=renamed.is_device),
+                loc=loc,
             )
 
     def check_name_for_device(self, name: str, own_virtual: Virtual | None) -> None:

@@ -12,6 +12,7 @@ from ledfx.api.virtuals import VirtualsEndpoint
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import EffectEntry, Scene, replace_model
 from ledfx.scenes import SceneManager
+from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
 from tests.api_v2.virtuals_client import BIRD, Client, V, core_of, expect_problem
 from tests.test_utilities.virtuals_core import (
@@ -722,6 +723,171 @@ async def test_a_segment_on_a_missing_device_is_shown_and_kept(
     assert problem["errors"][0]["loc"] == ["body", "segments", 0, "device_id"]
     resp = await v2_client.patch(room, json={"segments": [strip]})
     assert (await resp.json())["segments"] == [strip]
+
+
+async def _duplicate(client: Client, path: str, name: str) -> dict[str, object]:
+    resp = await client.post(f"{path}/duplicate", json={"name": name})
+    assert resp.status == 201, await resp.text()
+    copy: dict[str, object] = await resp.json()
+    assert await (await client.get(f"{V}/{copy['id']}")).json() == copy
+    return copy
+
+
+async def _all_shown(client: Client) -> dict[str, object]:
+    return {v["id"]: v for v in await (await client.get(V)).json()}
+
+
+async def test_a_duplicate_has_what_the_original_has_and_is_off(
+    v2_client: Client,
+) -> None:
+    core = core_of(v2_client)
+    await v2_client.patch(BIRD, json={"config": {"rows": 5, "max_brightness": 0.5}})
+    for effect in ("singleColor", "rainbow"):
+        await v2_client.put(f"{BIRD}/effect", json={"type": effect})
+    await v2_client.patch(f"{BIRD}/effect", json={"config": {"speed": 3.0}})
+    before = await _all_shown(v2_client)
+    lit = {device.id: list(device.segments) for device in core.devices.values()}
+
+    copy = await _duplicate(v2_client, BIRD, "Bird 2")
+
+    original = before["dj bird"]
+    assert isinstance(original, dict)
+    assert copy == {
+        **original,
+        "id": "bird-2",
+        "name": "Bird 2",
+        "config": {**original["config"], "name": "Bird 2"},
+        "active": False,
+    }
+    assert original["active"] is True
+    # The settings remembered for the other effect too.
+    remembered = [
+        await (await v2_client.get(f"{path}/effects")).json()
+        for path in (BIRD, f"{V}/bird-2")
+    ]
+    assert remembered[0] == remembered[1]
+    assert {effect["type"] for effect in remembered[1]} == {"singleColor", "rainbow"}
+    # Nothing else changed, and no LED: the devices draw the same virtuals.
+    assert await _all_shown(v2_client) == {**before, "bird-2": copy}
+    assert {d.id: list(d.segments) for d in core.devices.values()} == lit
+
+    # It runs when it is switched on.
+    resp = await v2_client.patch(f"{V}/bird-2", json={"active": True})
+    assert (await resp.json())["active"] is True
+
+
+async def test_a_duplicate_shares_nothing_with_the_original(v2_client: Client) -> None:
+    await v2_client.put(f"{BIRD}/effect", json={"type": "rainbow"})
+    await _duplicate(v2_client, BIRD, "Bird 2")
+    before = (await _all_shown(v2_client))["dj bird"]
+    # A colour that is deleted is replaced inside these.
+    stored = {entry.id: entry for entry in core_of(v2_client).config.virtuals}
+    original, copy = stored["dj bird"], stored["bird-2"]
+    assert original.effect == copy.effect and original.effect is not copy.effect
+    assert original.effects["rainbow"] is not copy.effects["rainbow"]
+
+    await v2_client.patch(f"{V}/bird-2/effect", json={"config": {"speed": 7.0}})
+    await v2_client.patch(f"{V}/bird-2", json={"segments": [], "active": False})
+
+    assert (await _all_shown(v2_client))["dj bird"] == before
+    assert original.segments == [["strip", 0, 49, False]]
+    assert original.effects["rainbow"].config["speed"] != 7.0
+
+
+async def test_a_duplicate_keeps_a_segment_on_a_missing_device(
+    v2_client: Client,
+) -> None:
+    stored: list[list[object]] = [["strip", 0, 4, False], ["ghost", 0, 9, True]]
+    add_virtual(core_of(v2_client), "room", "Room", stored)
+    copy = await _duplicate(v2_client, f"{V}/room", "Room 2")
+    assert copy["segments"] == [
+        {**_segment("strip", 0, 4), "invert": False},
+        {**_segment("ghost", 0, 9), "invert": True},
+    ]
+
+
+async def test_a_duplicate_of_a_devices_virtual_is_the_users(
+    v2_client: Client,
+) -> None:
+    """Deleting it leaves the device alone."""
+    core = core_of(v2_client)
+    core.venues = VenueManager(core)
+    core.scenes = SceneManager(core)
+    core.config.scenes["s"] = Scene.model_validate(
+        {"name": "S", "virtuals": {"matrix": {}}}
+    )
+    core.venues.create("Stage")
+    core.venues.add_virtual("stage", VirtualIdStr("matrix"))
+    core.virtuals.set_dmx_paused(VirtualIdStr("matrix"), True)
+
+    copy = await _duplicate(v2_client, f"{V}/matrix", "Matrix 2")
+
+    assert (copy["is_device"], copy["part_of"]) == (None, None)
+    assert (copy["auto_generated"], copy["dmx_paused"]) == (False, False)
+    assert list(core.config.scenes["s"].virtuals) == ["matrix"]
+    assert core.venues.get_or_raise("stage").virtual_ids == ["matrix"]
+    assert (await v2_client.delete(f"{V}/matrix-2")).status == 204
+    assert core.devices.get("matrix") is not None
+
+
+async def test_a_duplicate_has_the_effect_that_a_temporary_one_replaced(
+    v2_client: Client,
+) -> None:
+    await v2_client.put(f"{BIRD}/effect", json={"type": "rainbow"})
+    flash = {"type": "singleColor", "fallback_s": 60}
+    await v2_client.put(f"{BIRD}/effect", json=flash)
+    effect = (await _duplicate(v2_client, BIRD, "Bird 2"))["effect"]
+    assert isinstance(effect, dict) and effect["type"] == "rainbow"
+
+
+async def test_a_duplicate_keeps_an_effect_whose_type_is_gone(
+    v2_client: Client,
+) -> None:
+    gone = {"type": "gone", "config": {"x": 1}}
+    add_virtual(core_of(v2_client), "old", "Old", [], effect=gone)
+    copy = await _duplicate(v2_client, f"{V}/old", "Old 2")
+    assert copy["effect"] == {**gone, "available": False}
+
+
+async def test_a_duplicate_made_while_all_is_paused_is_paused(
+    v2_client: Client,
+) -> None:
+    virtuals = core_of(v2_client).virtuals
+    virtuals.set_paused(True)
+    await _duplicate(v2_client, BIRD, "Bird 2")
+    assert virtuals.get("bird-2")._paused is True
+
+
+@pytest.mark.parametrize(
+    ("path", "name", "status", "suffix"),
+    [
+        (BIRD, "Mirror", 409, "conflict"),
+        (BIRD, " DJ Bird ", 409, "conflict"),
+        (BIRD, "oneshot", 422, "validation"),
+        (BIRD, "  ", 422, "validation"),
+        (BIRD, "a" * 129, 422, "validation"),
+        (f"{V}/nope", "Mirror", 404, "not-found"),
+    ],
+)
+async def test_a_refused_duplicate_makes_nothing(
+    v2_client: Client, path: str, name: str, status: int, suffix: str
+) -> None:
+    core = core_of(v2_client)
+    before = core.config.model_dump()
+    resp = await v2_client.post(f"{path}/duplicate", json={"name": name})
+    problem = await expect_problem(resp, status, suffix)
+    if status == 422:
+        assert problem["errors"][0]["loc"] == ["body", "name"]
+    assert core.config.model_dump() == before
+    assert core.virtuals.ids() == ["dj bird", "mirror", "empty", "matrix"]
+
+
+async def test_safe_mode_refuses_a_duplicate(v2_client: Client) -> None:
+    core = core_of(v2_client)
+    enter_safe_mode(core)
+    resp = await v2_client.post(f"{V}/nope/duplicate", json={"name": "A"})
+    await expect_problem(resp, 409, "safe-mode")
+    assert core.virtuals.ids() == ["dj bird", "mirror", "empty", "matrix"]
 
 
 async def test_the_patch_schema_requires_whole_segments(v2_client: Client) -> None:
