@@ -37,7 +37,7 @@ LedFx crashes while it starts, and the report goes to Sentry. Without a `yes` it
 Check these in Sentry before a release that changes what is sent, and once a year. They hold for both projects.
 
 - **Where:** the address that LedFx sends to belongs to an organization in Sentry's United States region. Sentry [can't move an organization](https://docs.sentry.io/organization/data-storage-location/) to another region.
-- **How long:** Sentry deletes errors after [30 or 90 days](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/), depending on the plan. Look up which plan LedFx has.
+- **How long:** Sentry keeps errors for [at most 30 days](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/) on LedFx's plan, the free Developer one, and [backups](https://sentry.io/security/) of them for at most 14 days more. LedFx sends nothing but errors. If the plan has changed, correct the time here and in [Privacy](../privacy.md). A report keeps the time of the plan it came in under, so after a change to a shorter time, the pages keep the longer one until the reports from before are gone.
 - **IP addresses:** Sentry sees the address a report comes from, as every server does. "Prevent Storing of IP Addresses" is on in Settings > Security & Privacy.
 - **Places:** Sentry can derive a place from an address [also with that switch on](https://docs.sentry.io/security-legal-pii/scrubbing/server-side-scrubbing/#geographic-information). The rule `[Remove] [Anything] from [$user.geo.**]` under Advanced Data Scrubbing removes it.
 - **Who:** only people who work on LedFx's errors are members.
