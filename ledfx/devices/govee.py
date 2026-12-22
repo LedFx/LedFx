@@ -23,6 +23,7 @@ from ledfx.devices.utils.shared_udp_socket import (
     receive_in_time,
     send_when_there_is_room,
 )
+from ledfx.govee_discovery import GOVEE_FINDER, REPLY_PORT
 from ledfx.utils import AVAILABLE_FPS
 
 _LOGGER = logging.getLogger(__name__)
@@ -33,8 +34,6 @@ _LOGGER = logging.getLogger(__name__)
 
 # The device takes commands and frames on this port.
 CONTROL_PORT = 4003
-# Every Govee device answers on this port, so they share its socket.
-REPLY_PORT = 4002
 # Seconds the device has to answer the status enquiry.
 STATUS_TIMEOUT_S = 1.0
 # Seconds between the commands that start streaming: found by trial and
@@ -274,6 +273,7 @@ class Govee(NetworkedDevice[GoveeOutput]):
 
     NAME = "Govee"
     SUMMARY = "Govee lights that have LAN control turned on in the Govee app."
+    FINDER = GOVEE_FINDER
     # A UDP send never waits.
     SENDS_CAN_WAIT = False
 

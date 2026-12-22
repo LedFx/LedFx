@@ -251,6 +251,22 @@ def _with_the_address_required(type_id: str, schema: dict[str, object]) -> objec
     return {**schema, "properties": {**settings, "ip_address": address}}
 
 
+def _with_what_is_not_told_required(type_id: str, schema: dict[str, object]) -> object:
+    """A device's schema as v2 has it: without a default for what such a device
+    can't tell."""
+    not_told = registered(Device)[type_id].not_told()
+    if not not_told:
+        return schema
+    settings = {
+        name: {k: v for k, v in as_dict(setting).items() if k != "default"}
+        if name in not_told
+        else setting
+        for name, setting in as_dict(schema["properties"]).items()
+    }
+    required = [*as_list(schema["required"]), *not_told]
+    return {**schema, "properties": settings, "required": required}
+
+
 async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
     """But for MQTT's topic (test_mqtt_needs_a_topic), and hubs, audio servers and now
     playing, which v1 has no schemas for. A keyword that SchemaNode doesn't have is a
@@ -281,6 +297,7 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
             schema = _with_v2_description(schema, DESCRIBED_ANEW[key], sent)
         if key[0] == "device":
             schema = _with_the_address_required(key[1], as_dict(schema))
+            schema = _with_what_is_not_told_required(key[1], as_dict(schema))
         if key == ("config", "core"):
             sent, schema = _without_silence_scene(sent), _without_silence_scene(schema)
         assert _sorted_text(sent) == _sorted_text(schema), key
@@ -834,10 +851,28 @@ async def test_a_device_type_says_what_to_ask_when_adding_one(
     devices = await _get(v2_client, f"{SCHEMAS}/device")
     asks = {d["type"]: d["ask_when_adding"] for d in devices if d["ask_when_adding"]}
     assert asks == {
+        "govee": ["pixel_count"],
         "launchpad": ["create_segments"],
         "openrgb": ["create_segments"],
         "wled": ["create_segments"],
     }
+
+
+async def test_what_a_device_does_not_tell_has_to_be_filled_in(
+    v2_client: Client,
+) -> None:
+    """With a default beside it, a form would be sent with a number that nobody
+    looked at."""
+    asked: dict[str, tuple[str, ...]] = {}
+    for item in await _get(v2_client, f"{SCHEMAS}/device"):
+        type_id = str(item["type"])
+        schema = as_dict(item["schema"])
+        for name in registered(Device)[type_id].not_told():
+            asked[type_id] = (*asked.get(type_id, ()), name)
+            assert name in as_list(schema["required"]), type_id
+            assert "default" not in as_dict(as_dict(schema["properties"])[name])
+            assert name in as_list(item["ask_when_adding"]), type_id
+    assert asked == {"govee": ("pixel_count",)}
 
 
 def test_what_only_counts_when_a_device_is_added_is_a_setting_it_has() -> None:
@@ -875,6 +910,7 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "openrgb": "openrgb",
     }
     assert {type for type, item in devices.items() if item["found_by_itself"]} == {
+        "govee",
         "hue",
         "launchpad",
         "lifx",

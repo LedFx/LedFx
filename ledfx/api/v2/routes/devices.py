@@ -1,8 +1,16 @@
 """v2 devices: list, add, read, change, delete, activate and ping."""
 
+from collections.abc import Mapping
+
 from icmplib import SocketPermissionError
+from pydantic import ValidationError
 
 from ledfx.api.v2.core.binding import LedFxDep
+from ledfx.api.v2.core.problem import (
+    ProblemDetailError,
+    validation_errors,
+    validation_problem,
+)
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.devices import (
     Device,
@@ -81,6 +89,29 @@ def _not_loaded(ledfx: LedFxCore, entry: DeviceEntry) -> Device:
     return DeviceNotLoaded.because(entry, ledfx.devices.why_not_loaded(entry))
 
 
+def _refuse_what_is_not_filled_in(
+    device_type: type[DeviceObject], config: Mapping[str, object]
+) -> None:
+    """A device that is added without what it can't tell would get a default that
+    is hardly ever right. The answer names what else is wrong too."""
+    errors = [
+        ProblemDetailError(
+            loc=["body", "config", name],
+            msg="Field required: the device doesn't tell it",
+            type="missing",
+        )
+        for name in device_type.not_told()
+        if name not in config
+    ]
+    if not errors:
+        return
+    try:
+        device_type.config_model().model_validate(config)
+    except ValidationError as err:
+        errors += validation_errors(err, prefix=("body", "config"))
+    raise validation_problem(errors)
+
+
 @router.get("/devices")
 async def list_devices(ledfx: LedFxDep) -> list[Device]:
     """List the devices.
@@ -110,6 +141,9 @@ async def create_device(body: DeviceCreate, ledfx: LedFxDep) -> Device:
     that is a 409 of the type needs-pairing, whose detail says what to do before
     trying again.
 
+    A Govee doesn't tell how many segments it has, so without its pixel_count the
+    answer is a 422, not a device with one segment.
+
     A device behind a bridge or a server needs its hub_id, and has no address of
     its own: add in GET /hubs/{hub_id}/behind is the body to send. A Hue bridge
     has to be paired with LedFx first, see POST /pairing.
@@ -119,6 +153,7 @@ async def create_device(body: DeviceCreate, ledfx: LedFxDep) -> Device:
     refuse_settings_of_hub(body.type, body.config)
     hub = _hub_to_add_behind(ledfx, body)
     config = checked_config(variant, body.config, body.config)
+    _refuse_what_is_not_filled_in(ledfx.devices.get_class(body.type), config)
     try:
         with plugin_checks_config():
             device = await ledfx.devices.add(body.type, config, hub)

@@ -260,6 +260,12 @@ class Device(BaseRegistry, Generic[OutputT]):
     # How LedFx finds such devices by itself, if it can.
     FINDER: ClassVar[Finder | None] = None
 
+    @classmethod
+    def not_told(cls) -> tuple[str, ...]:
+        """The settings that such a device can't tell, so that whoever adds one has
+        to fill them in, whatever their default is."""
+        return () if cls.FINDER is None else cls.FINDER.ask_for
+
     class Config(PluginConfig):
         name: Annotated[str, InForms(help="What you want to call it.")] = Field(
             description="Friendly name for the device",

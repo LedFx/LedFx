@@ -106,6 +106,7 @@ async def test_what_else_answers_is_left_out(
 ) -> None:
     network.answers[:] = [(answer, "127.0.0.5")]
     assert await searched(core) == []
+    assert network.counted == [False]
 
 
 async def test_it_asks_from_another_port_when_that_one_is_taken(

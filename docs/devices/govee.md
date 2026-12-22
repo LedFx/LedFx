@@ -117,7 +117,9 @@ which you will use in the pixel count field in ledfx is 10.
 
 ## Ledfx Device Configuration
 
-Ledfx does not currently support auto discovery for Govee.
+LedFx [finds Govee lights](finding_devices.md) by itself once LAN Control is on. It
+can't tell how many segments a light has, nor whether it takes LedFx's effects: enter
+the segments as below. If your light isn't found, add it by its IP address.
 
 Devices should be on a fixed IP addess through DHCP reservation against
 the Govee device MAC address via your router configuration.

@@ -18,6 +18,7 @@ from zeroconf.asyncio import AsyncServiceInfo
 import ledfx.mdns
 from ledfx import found as found_module
 from ledfx import (
+    govee_discovery,
     launchpad_discovery,
     lifx_discovery,
     openrgb_discovery,
@@ -72,6 +73,10 @@ BRIDGE = Advertised(
 THE_BRIDGE = "hue_001788fffe123456"
 LAMP = Light("d073d5000001", "127.0.0.4", "Desk lamp")
 THE_LAMP = "lifx_d073d5000001"
+GOVEE_ANSWER = (
+    b'{"msg": {"cmd": "scan", "data": '
+    b'{"device": "1F:80:C5:32:32:36:72:4E", "sku": "H6047"}}}'
+)
 HAS_MIDI = launchpad_discovery._has_midi  # which the network fixture replaces
 
 
@@ -91,7 +96,7 @@ def network(monkeypatch: pytest.MonkeyPatch) -> Network:
     openrgb = FakeOpenRGB("127.0.0.1", 6742)
     openrgb.install(monkeypatch, openrgb_discovery)
     udp = FakeUdpNetwork()
-    udp.install(monkeypatch, zengge_discovery)
+    udp.install(monkeypatch, govee_discovery, zengge_discovery)
     midi_ports(monkeypatch, [])
     resolve_only(monkeypatch, {"wled-kitchen.local": "127.0.0.2"})
     monkeypatch.setattr(WLED, "get_config", AsyncMock(side_effect=AssertionError))
@@ -739,7 +744,11 @@ async def test_a_twin_of_a_light_that_ledfx_followed_is_not_offered(
 
 @pytest.mark.parametrize(
     ("type", "id", "answer"),
-    [("zengee", "dc4f22e6462e", b"127.0.0.7,DC4F22E6462E,AK001-ZJ200")],
+    [
+        ("zengee", "dc4f22e6462e", b"127.0.0.7,DC4F22E6462E,AK001-ZJ200"),
+        ("govee", "1f80c5323236724e", GOVEE_ANSWER),
+    ],
+    ids=["zengee", "govee"],
 )
 async def test_it_only_offers_the_new_address_of_a_light_that_it_asks_for(
     core: MagicMock,
