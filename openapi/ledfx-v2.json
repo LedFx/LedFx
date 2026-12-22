@@ -11075,8 +11075,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
