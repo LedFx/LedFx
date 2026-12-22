@@ -1165,6 +1165,28 @@ export interface paths {
         patch: operations["update_hub"];
         trace?: never;
     };
+    "/api/v2/hubs/{hub_id}/pairing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pair with the bridge at a hub's address again.
+         * @description For a hub whose needs_pairing is true: the bridge forgot LedFx, or another
+         *     one has taken its place. All devices behind it get the new login. The job is
+         *     as for POST /pairing. An OpenRGB server needs no pairing: that is a 409.
+         */
+        post: operations["pair_hub_again"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/image-cache": {
         parameters: {
             query?: never;
@@ -1702,6 +1724,32 @@ export interface paths {
         get: operations["get_openapi"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pairing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pair with a Hue bridge or a Nanoleaf.
+         * @description Answers at once with a job; read it with GET /jobs/{job_id}. While its progress
+         *     has what_to_do, show that to people: LedFx waits a minute for the button.
+         *     Then result has the hub_id of the bridge, or the device_id of the Nanoleaf,
+         *     which the job adds. One that LedFx had keeps its id, and all of its devices
+         *     get the new login. No answer has the login. A job that failed says why in
+         *     problem: of the type needs-pairing when nobody pressed the button. While a
+         *     job runs, another request for the same type, address and port gets that one.
+         */
+        post: operations["start_pairing"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17364,6 +17412,28 @@ export interface components {
             port?: number;
         };
         /**
+         * HuePairing
+         * @description A Philips Hue bridge.
+         */
+        HuePairing: {
+            /**
+             * Address
+             * @description Its IPv4 address or host name, without a port
+             * @example 192.0.2.20
+             */
+            address: string;
+            /**
+             * Name
+             * @description Left out, a new one is called what the bridge says
+             */
+            name?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "hue";
+        };
+        /**
          * ImageCacheState
          * @description What LedFx keeps of pictures: those from the web, and thumbnails. Over a
          *     limit, those that were not used for longest go.
@@ -18041,8 +18111,9 @@ export interface components {
         /**
          * Job
          * @description Work that goes on after the request that started it. result holds what
-         *     a search has found so far; it is null for a job that finds nothing by
-         *     design. can_cancel says whether POST /jobs/{job_id}/cancel can end it before
+         *     a search has found so far, or what a pairing that has succeeded paired with:
+         *     hub_id for a Hue bridge, device_id for a device. progress says what somebody has
+         *     to do before the job goes on, or is null. can_cancel says whether POST /jobs/{job_id}/cancel can end it before
          *     its time. problem says why a failed job failed.
          */
         Job: {
@@ -18054,10 +18125,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "discover-wled" | "discover-lifx" | "discover-launchpad" | "discover-openrgb" | "discover-sendspin" | "discover-mqtt" | "refresh-audio-devices";
+            kind: "discover-wled" | "discover-lifx" | "discover-launchpad" | "discover-openrgb" | "discover-sendspin" | "discover-mqtt" | "refresh-audio-devices" | "pair";
             problem: components["schemas"]["Problem"] | null;
+            /** @default null */
+            progress?: components["schemas"]["WaitingFor"] | null;
             /** Result */
-            result: (components["schemas"]["FoundWLED"] | components["schemas"]["FoundLIFX"] | components["schemas"]["FoundLaunchpad"] | components["schemas"]["FoundOpenRGB"])[] | components["schemas"]["FoundSendspinServer"][] | (components["schemas"]["FoundBroker"] | components["schemas"]["FoundHomeAssistant"])[] | null;
+            result: (components["schemas"]["FoundWLED"] | components["schemas"]["FoundLIFX"] | components["schemas"]["FoundLaunchpad"] | components["schemas"]["FoundOpenRGB"])[] | components["schemas"]["FoundSendspinServer"][] | (components["schemas"]["FoundBroker"] | components["schemas"]["FoundHomeAssistant"])[] | components["schemas"]["Paired"] | null;
             /**
              * Status
              * @enum {string}
@@ -18696,6 +18769,30 @@ export interface components {
              */
             acknowledged: true;
         };
+        /**
+         * NanoleafPairing
+         * @description A Nanoleaf, which becomes a device.
+         */
+        NanoleafPairing: {
+            /**
+             * Address
+             * @description Its IPv4 address or host name, without a port
+             * @example 192.0.2.20
+             */
+            address: string;
+            /**
+             * Name
+             * @description Left out, LedFx picks one
+             */
+            name?: string | null;
+            /** Port */
+            port?: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "nanoleaf";
+        };
         /** NoInputs */
         NoInputs: Record<string, never>;
         /**
@@ -19095,6 +19192,22 @@ export interface components {
             ip_address?: string;
             /** Port */
             port?: number;
+        };
+        /**
+         * Paired
+         * @description What LedFx paired with: a hub, or a device that has no hub.
+         */
+        Paired: {
+            /**
+             * Device Id
+             * @default null
+             */
+            device_id?: string | null;
+            /**
+             * Hub Id
+             * @default null
+             */
+            hub_id?: string | null;
         };
         /**
          * PictureColors
@@ -21437,6 +21550,19 @@ export interface components {
         WLEDConfigToAdd: {
             /** Ip Address */
             ip_address: string;
+        };
+        /**
+         * WaitingFor
+         * @description What somebody has to do before the work goes on.
+         */
+        WaitingFor: {
+            /**
+             * Waiting For
+             * @constant
+             */
+            waiting_for: "button";
+            /** What To Do */
+            what_to_do: string;
         };
         /**
          * Widget
@@ -26308,6 +26434,82 @@ export interface operations {
             };
         };
     };
+    pair_hub_again: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hub_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_image_cache: {
         parameters: {
             query?: never;
@@ -28949,6 +29151,93 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_pairing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HuePairing"] | components["schemas"]["NanoleafPairing"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

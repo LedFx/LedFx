@@ -25995,6 +25995,48 @@
         "title": "HubUpdate",
         "type": "object"
       },
+      "HuePairing": {
+        "additionalProperties": false,
+        "description": "A Philips Hue bridge.",
+        "properties": {
+          "address": {
+            "description": "Its IPv4 address or host name, without a port",
+            "examples": [
+              "192.0.2.20"
+            ],
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "title": "Name",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out, a new one is called what the bridge says",
+            "title": "Name"
+          },
+          "type": {
+            "const": "hue",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "address"
+        ],
+        "title": "HuePairing",
+        "type": "object"
+      },
       "ImageCacheState": {
         "description": "What LedFx keeps of pictures: those from the web, and thumbnails. Over a\nlimit, those that were not used for longest go.",
         "properties": {
@@ -27105,7 +27147,7 @@
         "type": "object"
       },
       "Job": {
-        "description": "Work that goes on after the request that started it. result holds what\na search has found so far; it is null for a job that finds nothing by\ndesign. can_cancel says whether POST /jobs/{job_id}/cancel can end it before\nits time. problem says why a failed job failed.",
+        "description": "Work that goes on after the request that started it. result holds what\na search has found so far, or what a pairing that has succeeded paired with:\nhub_id for a Hue bridge, device_id for a device. progress says what somebody has\nto do before the job goes on, or is null. can_cancel says whether POST /jobs/{job_id}/cancel can end it before\nits time. problem says why a failed job failed.",
         "properties": {
           "can_cancel": {
             "title": "Can Cancel",
@@ -27123,7 +27165,8 @@
               "discover-openrgb",
               "discover-sendspin",
               "discover-mqtt",
-              "refresh-audio-devices"
+              "refresh-audio-devices",
+              "pair"
             ],
             "title": "Kind",
             "type": "string"
@@ -27137,6 +27180,17 @@
                 "type": "null"
               }
             ]
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingFor"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "result": {
             "anyOf": [
@@ -27193,6 +27247,9 @@
                   ]
                 },
                 "type": "array"
+              },
+              {
+                "$ref": "#/components/schemas/Paired"
               },
               {
                 "type": "null"
@@ -28550,6 +28607,54 @@
         "title": "MigrationReportUpdate",
         "type": "object"
       },
+      "NanoleafPairing": {
+        "additionalProperties": false,
+        "description": "A Nanoleaf, which becomes a device.",
+        "properties": {
+          "address": {
+            "description": "Its IPv4 address or host name, without a port",
+            "examples": [
+              "192.0.2.20"
+            ],
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "title": "Name",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out, LedFx picks one",
+            "title": "Name"
+          },
+          "port": {
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "type": {
+            "const": "nanoleaf",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "address"
+        ],
+        "title": "NanoleafPairing",
+        "type": "object"
+      },
       "NoInputs": {
         "properties": {},
         "title": "NoInputs",
@@ -29395,6 +29500,37 @@
           }
         },
         "title": "OpenRGBServer",
+        "type": "object"
+      },
+      "Paired": {
+        "description": "What LedFx paired with: a hub, or a device that has no hub.",
+        "properties": {
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Device Id"
+          },
+          "hub_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hub Id"
+          }
+        },
+        "title": "Paired",
         "type": "object"
       },
       "PictureColors": {
@@ -38469,6 +38605,26 @@
         "title": "WLEDConfigToAdd",
         "type": "object"
       },
+      "WaitingFor": {
+        "description": "What somebody has to do before the work goes on.",
+        "properties": {
+          "waiting_for": {
+            "const": "button",
+            "title": "Waiting For",
+            "type": "string"
+          },
+          "what_to_do": {
+            "title": "What To Do",
+            "type": "string"
+          }
+        },
+        "required": [
+          "waiting_for",
+          "what_to_do"
+        ],
+        "title": "WaitingFor",
+        "type": "object"
+      },
       "Widget": {
         "description": "A widget on QLC+'s virtual console that LedFx can send a value to.",
         "properties": {
@@ -44873,6 +45029,99 @@
         ]
       }
     },
+    "/api/v2/hubs/{hub_id}/pairing": {
+      "post": {
+        "description": "For a hub whose needs_pairing is true: the bridge forgot LedFx, or another\none has taken its place. All devices behind it get the new login. The job is\nas for POST /pairing. An OpenRGB server needs no pairing: that is a 409.",
+        "operationId": "pair_hub_again",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hub_id",
+            "required": true,
+            "schema": {
+              "pattern": "^hub_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Pair with the bridge at a hub's address again.",
+        "tags": [
+          "pairing"
+        ]
+      }
+    },
     "/api/v2/image-cache": {
       "delete": {
         "description": "204 whether or not it was cached. LedFx downloads a picture again when an\neffect shows it.",
@@ -48468,6 +48717,122 @@
         "summary": "The OpenAPI 3.2 document for this API.",
         "tags": [
           "meta"
+        ]
+      }
+    },
+    "/api/v2/pairing": {
+      "post": {
+        "description": "Answers at once with a job; read it with GET /jobs/{job_id}. While its progress\nhas what_to_do, show that to people: LedFx waits a minute for the button.\nThen result has the hub_id of the bridge, or the device_id of the Nanoleaf,\nwhich the job adds. One that LedFx had keeps its id, and all of its devices\nget the new login. No answer has the login. A job that failed says why in\nproblem: of the type needs-pairing when nobody pressed the button. While a\njob runs, another request for the same type, address and port gets that one.",
+        "operationId": "start_pairing",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "hue": "#/components/schemas/HuePairing",
+                    "nanoleaf": "#/components/schemas/NanoleafPairing"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/HuePairing"
+                  },
+                  {
+                    "$ref": "#/components/schemas/NanoleafPairing"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Pair with a Hue bridge or a Nanoleaf.",
+        "tags": [
+          "pairing"
         ]
       }
     },
@@ -57207,6 +57572,9 @@
     },
     {
       "name": "now-playing"
+    },
+    {
+      "name": "pairing"
     },
     {
       "name": "palette"

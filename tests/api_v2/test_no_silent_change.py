@@ -427,6 +427,8 @@ NOT_CALLED = frozenset(
         "POST /image-cache/refresh",  # the same
         "POST /jobs/{job_id}/cancel",  # test_jobs.py has its notices
         "POST /notifications",  # it shows on LedFx's computer
+        "POST /pairing",  # test_pairing_routes.py has the notices of what it adds
+        "POST /hubs/{hub_id}/pairing",  # the same
         "POST /system/restart",  # every websocket ends
         "POST /system/shutdown",  # the same
     }

@@ -22,10 +22,11 @@ from ledfx_senders.frames import Frame
 from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.models import HubLogin
 from ledfx.core import LedFxCore
 from ledfx.devices import DeviceManager
 from ledfx.devices.hue import HueDevice
-from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
 from ledfx.log_queue import LogQueue
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core, device_context
@@ -123,6 +124,10 @@ class FakeBridge:
         self.reads: list[tuple[str, str | None]] = []
         self.link_button_pressed = True
         self.revoked_usernames: set[str] = set()
+        # The login that came with each request for a new one: none should.
+        self.asked_to_pair_with: list[str | None] = []
+        # Of the logins that it makes, in this order; then each is "paired".
+        self.next_usernames: list[str] = []
         self.zone_names = ["Room"]
         self.firmware = "1948086000"
         # The application id /auth/v1 reports, by username.
@@ -176,6 +181,7 @@ class FakeBridge:
 
     def hold_stop(self) -> None:
         """Make the next zone stop wait until release_stop."""
+        self.stop_entered.clear()
         self._stop_released.clear()
 
     def release_stop(self) -> None:
@@ -214,6 +220,7 @@ class FakeBridge:
             assert json is not None
             return self._zone_action(host, key, path, str(json["action"]))
         if method == "POST":
+            self.asked_to_pair_with.append(key)
             return self._pair()
         self.reads.append((path, key))
         if path == self.held_path:
@@ -243,7 +250,7 @@ class FakeBridge:
             assert self._stop_released.wait(3), "the test did not release the stop"
         if self.zone_actions_answer_a_list:
             return reply([])
-        if self.refuse_zone_actions:
+        if self.refuse_zone_actions or key in self.revoked_usernames:
             return reply({}, status=403)
         if self.reject_zone_actions or (action == "start" and self.busy_zone):
             return reply({"errors": [{"description": "refused"}]})
@@ -255,7 +262,8 @@ class FakeBridge:
     def _pair(self) -> requests.Response:
         if not self.link_button_pressed:
             return reply([{"error": {"description": "link button not pressed"}}])
-        return reply([{"success": {"username": "paired", "clientkey": "22" * 16}}])
+        username = self.next_usernames.pop(0) if self.next_usernames else "paired"
+        return reply([{"success": {"username": username, "clientkey": "22" * 16}}])
 
     def _read(self, path: str, key: str | None) -> requests.Response:
         if path == "api/config":
@@ -961,6 +969,7 @@ async def test_revoked_credentials_pair_again(bridge: FakeBridge) -> None:
     assert stored["hue_application_id"] == "opaque-discovered"
     assert ("auth/v1", "paired") in bridge.reads
     await device.async_shutdown()
+    assert bridge.asked_to_pair_with == [None]
 
 
 async def test_an_unpaired_hue_says_so(bridge: FakeBridge) -> None:
@@ -1134,7 +1143,6 @@ async def test_a_zone_is_stopped_where_its_bridge_has_moved_to(
     device.activate()
     await settle(device)
     # Nobody is at the old address any more. It moves twice before it is asked.
-    bridge.failing_stops = 1
     bridge.insisted.clear()
     device.bridge_moved("127.0.0.2", "first")
     device.bridge_moved("127.0.0.3", "second")
@@ -1142,12 +1150,209 @@ async def test_a_zone_is_stopped_where_its_bridge_has_moved_to(
 
     assert [(action.action, action.bridge) for action in bridge.zone_actions] == [
         ("start", "127.0.0.1"),
-        ("stop", "127.0.0.1"),
         ("stop", "127.0.0.3"),
         ("start", "127.0.0.3"),
     ]
     # An announcement led there, so only the bridge may get a request.
-    assert set(bridge.insisted) == {("127.0.0.1", None), ("127.0.0.3", "second")}
+    assert set(bridge.insisted) == {("127.0.0.3", "second")}
+
+
+async def test_a_shutdown_stops_a_zone_of_an_unused_device_where_its_bridge_moved_to(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    """Nothing looks its address up any more."""
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 1
+    device.deactivate()
+    await settle(device)
+    bridge.insisted.clear()
+    device.bridge_moved("127.0.0.3", "its-own")
+    await device.async_shutdown()
+
+    last = bridge.zone_actions[-1]
+    assert (last.action, last.bridge) == ("stop", "127.0.0.3")
+    assert set(bridge.insisted) == {("127.0.0.3", "its-own")}
+
+
+@pytest.mark.parametrize("has_moved_before", [False, True])
+async def test_a_zone_that_did_not_stop_is_stopped_where_the_bridge_was_paired_with(
+    device: HueDevice, bridge: FakeBridge, has_moved_before: bool
+) -> None:
+    """Whoever is at its old address by now gets neither login."""
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 1
+    device.deactivate()
+    await settle(device)
+    assert len(device._failed_leases) == 1
+    if has_moved_before:
+        device.bridge_moved("127.0.0.2", "its-own")
+    bridge.insisted.clear()
+    bridge.zone_actions.clear()
+    login = HubLogin(username="new-user", clientkey="22" * 16)
+    device.bridge_paired("127.0.0.3", "its-own", login, is_another=False)
+    device.activate()
+    await settle(device)
+    await device.async_shutdown()
+
+    assert set(bridge.insisted) == {("127.0.0.3", "its-own")}
+    actions = [(a.action, a.application_key) for a in bridge.zone_actions]
+    assert actions == [
+        ("stop", "new-user"),
+        ("start", "new-user"),
+        ("stop", "new-user"),
+    ]
+
+
+@pytest.mark.parametrize("is_in_use", [False, True])
+@pytest.mark.parametrize("is_found_later", [False, True])
+async def test_a_zone_waits_until_ledfx_knows_where_its_bridge_is(
+    device: HueDevice,
+    bridge: FakeBridge,
+    monkeypatch: pytest.MonkeyPatch,
+    is_in_use: bool,
+    is_found_later: bool,
+) -> None:
+    """Its new address is a name that leads nowhere yet."""
+    device.activate()
+    await settle(device)
+    if not is_in_use:
+        bridge.failing_stops = 1
+        device.deactivate()
+        await settle(device)
+        assert len(device._failed_leases) == 1
+    is_found = False
+
+    async def look_up(host: str) -> IPv4Address:
+        assert host == "bridge.local"
+        if not is_found:
+            raise OutputNotReady("not found")
+        return IPv4Address("127.0.0.3")
+
+    monkeypatch.setattr("ledfx.devices.context.look_up", look_up)
+    bridge.insisted.clear()
+    bridge.zone_actions.clear()
+    login = HubLogin(username="new-user", clientkey="22" * 16)
+    device.bridge_paired("bridge.local", "its-own", login, is_another=False)
+    await settle(device)
+    device.deactivate()
+    await settle(device)
+    assert len(device._failed_leases) == 1
+    is_found = is_found_later
+    if is_found_later:
+        device.activate()
+        await settle(device)
+    await device.async_shutdown()
+
+    actions = [(a.action, a.application_key) for a in bridge.zone_actions]
+    if is_found_later:
+        assert set(bridge.insisted) == {("127.0.0.3", "its-own")}
+        assert actions == [
+            ("stop", "new-user"),
+            ("start", "new-user"),
+            ("stop", "new-user"),
+        ]
+    else:
+        assert bridge.insisted == []
+
+
+async def test_nothing_asks_a_bridge_while_ledfx_does_not_know_where_it_is(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    """Neither an open that is on its way, nor a close that ends late at the exit."""
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 1
+    device.deactivate()
+    await settle(device)
+    device.bridge_moved("bridge.local", "its-own")
+    bridge.insisted.clear()
+    attempt = MagicMock(spec=OpenAttempt)
+    attempt.is_current.return_value = True
+    assert not await device._stop_failed_zones(attempt)
+    (lease,) = device._failed_leases
+    device._draining = True
+    await device._stop_zone_later(lease)
+    assert bridge.insisted == []
+    await device.async_shutdown()
+
+
+async def test_no_more_tries_to_stop_a_zone_of_a_bridge_that_was_replaced(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    """The device gets another bridge while the first try runs."""
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 1
+    device.deactivate()
+    await settle(device)
+    (lease,) = device._failed_leases
+    bridge.zone_actions.clear()
+    bridge.failing_stops = 3
+    bridge.hold_stop()
+    stopping = asyncio.create_task(
+        asyncio.to_thread(device._stop_zone_sync, lease, None)
+    )
+    await asyncio.to_thread(bridge.stop_entered.wait, 3)
+    login = HubLogin(username="new-user", clientkey="22" * 16)
+    device._leases.add(lease)
+    device.bridge_paired("127.0.0.1", "another", login, is_another=True)
+    bridge.release_stop()
+    await stopping
+    assert bridge.actions() == ["stop"]
+    await device.async_shutdown()
+
+
+async def test_a_zone_is_stopped_with_the_login_it_has_when_there_is_no_other(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    device.activate()
+    await settle(device)
+    device.update_config({"username": None})
+    await settle(device)
+    await device.async_shutdown()
+    actions = [(a.action, a.application_key) for a in bridge.zone_actions]
+    assert actions == [("start", "user"), ("stop", "user")]
+
+
+async def test_a_zone_that_waits_for_its_stop_is_let_go_with_its_bridge(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 1
+    device.deactivate()
+    await settle(device)
+    bridge.zone_actions.clear()
+    login = HubLogin(username="new-user", clientkey="22" * 16)
+    device.bridge_paired("127.0.0.1", "another", login, is_another=True)
+    await device.async_shutdown()
+    assert bridge.zone_actions == []
+
+
+@pytest.mark.parametrize("is_another", [False, True])
+async def test_a_stream_goes_on_after_a_new_pairing(
+    device: HueDevice, bridge: FakeBridge, is_another: bool
+) -> None:
+    """The bridge may have forgotten the login that the zone was started with, so it is
+    stopped with the new one. Another bridge has no such zone, and never gets that
+    login."""
+    device.activate()
+    await settle(device)
+    bridge.revoked_usernames = {"user"}
+    bridge.insisted.clear()
+    login = HubLogin(username="new-user", clientkey="22" * 16)
+    device.bridge_paired("127.0.0.1", "its-own", login, is_another=is_another)
+    await settle(device)
+
+    actions = [(a.action, a.application_key) for a in bridge.zone_actions]
+    assert actions == [
+        ("start", "user"),
+        *([("stop", "new-user")] if not is_another else ()),
+        ("start", "new-user"),
+    ]
+    assert bridge.insisted[-1] == ("127.0.0.1", "its-own")
 
 
 async def test_an_address_set_by_hand_is_used_whoever_is_there(

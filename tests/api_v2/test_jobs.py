@@ -10,11 +10,12 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 from ledfx.api.v2.core import jobs as jobs_module
-from ledfx.api.v2.core.jobs import JOBS_KEY, GrowingList, Jobs, add_jobs
+from ledfx.api.v2.core.jobs import JOBS_KEY, GrowingList, Jobs, Progress, add_jobs
 from ledfx.api.v2.models.jobs import Job
 from ledfx.configuration.fields import JobId
 from ledfx.errors import NotFound, Unavailable
 from ledfx.events import Events, Resource
+from ledfx.pairing import Paired, WaitingFor
 from ledfx.wled_discovery import FoundWLED
 from tests.api_v2.virtuals_client import expect_problem
 
@@ -63,6 +64,29 @@ async def test_a_job_shows_its_result_while_it_runs_and_after() -> None:
     assert (job.status, job.result, job.problem) == ("succeeded", [KITCHEN], None)
     assert jobs.running("discover-wled") is None
     assert jobs.get_or_raise(job.id) is job
+
+
+async def test_a_pairing_says_what_to_do_and_then_with_what_it_paired() -> None:
+    events = MagicMock(spec=Events)
+    jobs = Jobs(events)
+    progress = Progress()
+    pressed = asyncio.Event()
+
+    async def pair() -> Paired:
+        for _ in range(3):
+            progress.tell(WaitingFor("button", "Press it"))
+        await pressed.wait()
+        return Paired(hub_id="hub_1")
+
+    job = jobs.start("pair", pair(), progress=progress)
+    assert (job.progress, job.result) == (None, None)
+    await asyncio.sleep(0)
+    assert job.progress == WaitingFor("button", "Press it")
+    assert events.fire_event.call_count == 2  # it began, and one step
+    pressed.set()
+    await has_ended(job)
+    assert (job.status, job.progress) == ("succeeded", None)
+    assert job.result == Paired(hub_id="hub_1")
 
 
 async def test_who_listens_hears_of_each_change_of_a_job(
@@ -303,6 +327,7 @@ async def test_get_a_job(v2_client: Client) -> None:
             }
         ],
         "problem": None,
+        "progress": None,
     }
 
 

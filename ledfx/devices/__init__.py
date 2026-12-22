@@ -1964,10 +1964,30 @@ class DeviceManager(RegistryLoader[Device]):
             await set_up
         finally:
             if device.config is not config and self.get(device.id) is device:
+                self._ledfx.hubs.share_login_of(device)
                 self._ledfx.config_store.store_device_settings(
                     device.id, device.config.as_dict()
                 )
                 self._ledfx.hubs.check_changed()
+
+    async def _set_up_together(
+        self, behind_one: list[Device]
+    ) -> list[tuple[Device, BaseException | None]]:
+        """Set up the devices behind one Hue bridge, or one other device: each with
+        what failed. The first goes alone: its bridge may make a new login, which is
+        then that of all."""
+        first, *others = behind_one
+        failure = await self._set_up(first)
+        failures = await asyncio.gather(*(self._set_up(other) for other in others))
+        return list(zip(behind_one, [failure, *failures], strict=True))
+
+    async def _set_up(self, device: Device) -> BaseException | None:
+        """What failed, if anything did."""
+        if not hasattr(device, "async_initialize"):
+            return None
+        set_up = self._store_login_from(device, device.async_initialize())
+        [failure] = await asyncio.gather(set_up, return_exceptions=True)
+        return failure
 
     async def async_initialize_devices(self):
         """Set up the loaded devices, all at once. One that fails is kept,
@@ -1975,14 +1995,17 @@ class DeviceManager(RegistryLoader[Device]):
         devices = [
             device for device in self.values() if hasattr(device, "async_initialize")
         ]
+        bridges = {hub.id for hub in self._ledfx.config.hubs if hub.type == "hue"}
+        behind_one: dict[str, list[Device]] = {}
+        for device in devices:
+            entry = self._ledfx.config_store.device_entry(device.id)
+            hub_id = None if entry is None else entry.hub_id
+            together = hub_id if hub_id in bridges else None
+            behind_one.setdefault(together or device.id, []).append(device)
         results = await asyncio.gather(
-            *(
-                self._store_login_from(device, device.async_initialize())
-                for device in devices
-            ),
-            return_exceptions=True,
+            *(self._set_up_together(group) for group in behind_one.values())
         )
-        for device, result in zip(devices, results, strict=True):
+        for device, result in (each for group in results for each in group):
             if isinstance(result, ValidationError):
                 # Its text quotes what the device answered: maybe a token.
                 _LOGGER.warning(

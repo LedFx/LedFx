@@ -8,6 +8,7 @@ import ssl
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from ipaddress import IPv4Address
 from pathlib import Path
 
 import pytest
@@ -19,11 +20,14 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
 from ledfx import hue_bridge
+from ledfx.configuration.models import HubLogin
 from ledfx.hue_bridge import (
+    BridgeAccess,
     BridgeIdentity,
     HubTrouble,
     connected_only_to,
     identity_at,
+    new_login,
     takes_login,
 )
 from ledfx.trouble import TroubleCode
@@ -98,7 +102,7 @@ async def bridge(tmp_path: Path) -> AsyncIterator[Bridge]:
         return response
 
     app = web.Application()
-    app.router.add_get("/{path:.*}", answer)
+    app.router.add_route("*", "/{path:.*}", answer)
     runner = web.AppRunner(app)
     await runner.setup()
     listening = socket.create_server((HERE, 0))
@@ -108,10 +112,76 @@ async def bridge(tmp_path: Path) -> AsyncIterator[Bridge]:
     await runner.cleanup()
 
 
+@pytest.mark.parametrize(
+    ("answer", "login"),
+    [
+        (
+            [{"success": {"username": "me", "clientkey": "00ff"}}],
+            HubLogin(username="me", clientkey="00ff"),
+        ),
+        ([{"error": {"type": 101, "description": "link button not pressed"}}], None),
+    ],
+)
+async def test_a_bridge_makes_a_login_once_its_button_is_pressed(
+    bridge: Bridge, answer: object, login: HubLogin | None
+) -> None:
+    bridge.config = json.dumps(answer)
+    made = await new_login(HERE, bridge.port, certificate=bridge.certificate)
+    assert made == login
+    assert bridge.requests == [("/api", None)]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        '[{"error": {"type": 7, "description": "invalid value"}}]',
+        '[{"success": {"username": "s3cret"}}]',
+        '[{"success": {"username": "", "clientkey": "00"}}]',
+        "[]",
+        "{}",
+        "<html>A router</html>",
+    ],
+)
+async def test_a_bridge_that_makes_no_login(bridge: Bridge, answer: str) -> None:
+    bridge.config = answer
+    with pytest.raises(HubTrouble) as trouble:
+        await new_login(HERE, bridge.port, certificate=bridge.certificate)
+    assert trouble.value.code is TroubleCode.REFUSED
+    assert "s3cret" not in str(trouble.value)
+
+
+async def test_only_the_bridge_that_was_asked_first_is_paired_with(
+    bridge: Bridge,
+) -> None:
+    with pytest.raises(HubTrouble):
+        await new_login(HERE, bridge.port, certificate=OTHER_CERTIFICATE)
+    assert bridge.requests == []
+
+
 async def test_a_bridge_says_its_id_and_shows_its_certificate(bridge: Bridge) -> None:
     identity = await identity_at(HERE, bridge.port)
     assert identity == BridgeIdentity(BRIDGE_ID, bridge.certificate)
     assert bridge.requests == [("/api/config", None)]
+
+
+@pytest.mark.parametrize(
+    ("said", "name"),
+    [
+        ("Hue Bridge", "Hue Bridge"),
+        (" Küche 💡\n", "Küche 💡"),
+        ("Hall\x1b[31m\u202e\x00", "Hall[31m"),
+        ("\u200b \t", ""),
+        ("x" * 500, "x" * 64),
+        ("\ud83d", ""),
+        (["Hall"], ""),
+        (None, ""),
+    ],
+)
+async def test_the_name_of_a_bridge_is_fit_to_show(
+    bridge: Bridge, said: object, name: str
+) -> None:
+    bridge.config = json.dumps({"name": said, "bridgeid": BRIDGE_ID})
+    assert (await identity_at(HERE, bridge.port)).name == name
 
 
 async def test_an_answer_can_come_in_pieces(bridge: Bridge) -> None:
@@ -155,11 +225,46 @@ async def test_a_blocking_request_goes_to_the_certificate_alone(
         assert bridge.requests == []
 
 
+def access_with(certificate: str | None) -> BridgeAccess:
+    return BridgeAccess(
+        host=HERE,
+        address=IPv4Address(HERE),
+        certificate=certificate,
+        username="me",
+        clientkey="k3y",
+        application_id=None,
+    )
+
+
+def test_an_access_is_made_in_two_places() -> None:
+    """Each takes it from what is stored together. See BridgeAccess before you add
+    another."""
+    package = Path(hue_bridge.__file__).parent
+    makers = [
+        path.relative_to(package).as_posix()
+        for path in sorted(package.rglob("*.py"))
+        for _ in range(path.read_text(encoding="utf-8").count(" BridgeAccess("))
+    ]
+    assert makers == ["devices/hue.py", "hubs.py"]
+
+
+async def test_an_unknown_bridge_gets_no_login(bridge: Bridge) -> None:
+    with pytest.raises(ValueError, match="known bridge"):
+        await takes_login(access_with(None), bridge.port)
+    assert bridge.requests == []
+
+
+def test_no_login_is_in_the_text_of_an_access() -> None:
+    access = access_with(None)
+    assert "me" not in repr(access).replace("name", "")
+    assert "k3y" not in repr(access)
+    without = access.without_login()
+    assert (without.username, without.clientkey) == (None, None)
+
+
 async def test_a_bridge_with_another_certificate_gets_no_login(bridge: Bridge) -> None:
     with pytest.raises(HubTrouble) as trouble:
-        await takes_login(
-            HERE, bridge.port, username="me", certificate=OTHER_CERTIFICATE
-        )
+        await takes_login(access_with(OTHER_CERTIFICATE), bridge.port)
     assert trouble.value.code is TroubleCode.NOT_THIS_SERVICE
     assert bridge.requests == []
 
@@ -187,9 +292,7 @@ async def test_whether_a_login_is_taken(
     bridge: Bridge, status: int, taken: bool
 ) -> None:
     bridge.login_status = status
-    answer = await takes_login(
-        HERE, bridge.port, username="me", certificate=bridge.certificate
-    )
+    answer = await takes_login(access_with(bridge.certificate), bridge.port)
     assert answer is taken
     assert bridge.requests == [("/auth/v1", "me")]
 
@@ -200,9 +303,7 @@ async def test_an_error_says_nothing_about_the_login(
 ) -> None:
     bridge.login_status = status
     with pytest.raises(HubTrouble) as trouble:
-        await takes_login(
-            HERE, bridge.port, username="me", certificate=bridge.certificate
-        )
+        await takes_login(access_with(bridge.certificate), bridge.port)
     assert trouble.value.code is TroubleCode.OTHER
 
 

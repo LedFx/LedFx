@@ -19,7 +19,7 @@ from ledfx.configuration.models import HubEntry
 from ledfx.core import LedFxCore
 from ledfx.devices.hue import HueDevice
 from ledfx.hubs import HubManager
-from ledfx.hue_bridge import BridgeIdentity, HubTrouble
+from ledfx.hue_bridge import BridgeAccess, BridgeIdentity, HubTrouble
 from ledfx.log_queue import LogQueue
 from ledfx.trouble import TroubleCode
 from tests.test_utilities.device_core import core_on_a_fake_network
@@ -34,6 +34,7 @@ class Bridge:
     bridge_id: str = BRIDGE_ID
     certificate: str = CERTIFICATE
     knows_login: bool = True
+    name: str = ""
 
 
 @dataclass
@@ -59,13 +60,13 @@ class Network:
     async def identity_at(self, address: str, port: int) -> BridgeIdentity:
         assert port == 443
         bridge = await self.bridge_at(address)
-        return BridgeIdentity(bridge.bridge_id, bridge.certificate)
+        return BridgeIdentity(bridge.bridge_id, bridge.certificate, bridge.name)
 
-    async def takes_login(
-        self, address: str, port: int, *, username: str, certificate: str
-    ) -> bool:
+    async def takes_login(self, access: BridgeAccess, port: int) -> bool:
+        address = str(access.address)
         bridge = await self.bridge_at(address)
-        assert (port, username, certificate) == (443, "me", bridge.certificate)
+        assert (port, access.username) == (443, "me")
+        assert access.certificate == bridge.certificate
         self.got_login.append(address)
         return bridge.knows_login
 
@@ -187,7 +188,7 @@ async def test_another_bridge_at_the_address_gets_no_login(
     network.got_login.clear()
     network.bridges[OLD] = Bridge(bridge_id="001788fffe000000", certificate="b" * 64)
     await hubs.check_all()
-    assert code_of(hubs) is TroubleCode.NOT_THIS_SERVICE
+    assert code_of(hubs) is TroubleCode.WRONG_LOGIN
     assert network.got_login == []
 
 
@@ -218,7 +219,7 @@ async def test_another_certificate_where_ledfx_followed_the_bridge_is_trouble(
     network.got_login.clear()
     network.bridges[OLD].certificate = "b" * 64
     await hubs.check_all()
-    assert code_of(hubs) is TroubleCode.NOT_THIS_SERVICE
+    assert code_of(hubs) is TroubleCode.WRONG_LOGIN
     assert network.got_login == []
 
 

@@ -762,9 +762,10 @@ class HubEntry(HoldsSecrets):
     certificate: str | None = Field(
         None, pattern="^[0-9a-f]{64}$", json_schema_extra={X_OMIT_DEFAULT: True}
     )
-    # An address that LedFx found itself, by an announcement that anybody can
-    # make, or where it looked for the bridge when a client moved the hub. While it
-    # is the hub's, every request there is only for the one with the certificate.
+    # The address where LedFx found the bridge itself, by an announcement that
+    # anybody can make, or where it paired with it or looked for it when a client
+    # asked. While it is the hub's, every request there is only for the one with the
+    # certificate.
     found_at: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
 
     @property

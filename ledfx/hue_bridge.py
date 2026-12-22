@@ -5,15 +5,22 @@ import hashlib
 import json
 import re
 import ssl
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterator, Mapping
 from contextlib import asynccontextmanager, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
+from ipaddress import IPv4Address
+from typing import Literal
 
 import aiohttp
 import requests
+from pydantic import BaseModel, Field, TypeAdapter
 from requests.adapters import HTTPAdapter
 from typing_extensions import override
 
+from ledfx.configuration.models import HubLogin
+from ledfx.devices.addresses import Host, address_text, look_up
+from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.names import reported_name
 from ledfx.trouble import TroubleCode
 
 # Seconds for one question, with its connection.
@@ -21,6 +28,25 @@ TIMEOUT_S = 5.0
 _BRIDGE_ID = re.compile(r"[0-9a-f]{16}")
 # The answer that is read has some hundred bytes.
 _MOST_BYTES = 64 * 1024
+# The type of error that a bridge answers until somebody presses its button.
+_BUTTON_NOT_PRESSED = 101
+
+
+class _NewLogin(BaseModel):
+    username: str = Field(min_length=1)
+    clientkey: str = Field(min_length=1)
+
+
+class _BridgeError(BaseModel):
+    type: int
+
+
+class _PairingReply(BaseModel):
+    success: _NewLogin | None = None
+    error: _BridgeError | None = None
+
+
+_PAIRING_REPLIES = TypeAdapter(list[_PairingReply])
 
 
 class _OnlyTo(HTTPAdapter):
@@ -72,6 +98,19 @@ class BridgeIdentity:
     bridge_id: str
     # The SHA-256 of its certificate, in hexadecimal digits.
     certificate: str
+    # What people called it in the Hue app, fit to show, or "". It says nothing about
+    # which bridge it is: another one can have the same.
+    name: str = field(default="", compare=False)
+
+
+async def looked_up(host: str) -> str:
+    """The address of a host. Raises HubTrouble. Loop only."""
+    try:
+        return address_text(await look_up(host))
+    except OutputNotReady as error:
+        raise HubTrouble(
+            "Its address could not be found", TroubleCode.UNKNOWN_HOST
+        ) from error
 
 
 async def identity_at(address: str, port: int) -> BridgeIdentity:
@@ -79,24 +118,80 @@ async def identity_at(address: str, port: int) -> BridgeIdentity:
     with _told_as_trouble():
         async with asyncio.timeout(TIMEOUT_S):
             certificate = await _certificate_at(address, port)
-            async with _ask(address, port, "/api/config", certificate) as answer:
+            async with _ask(address, port, certificate, "GET", "/api/config") as answer:
                 text = await _read(answer)
-    return BridgeIdentity(_bridge_id_in(text), certificate)
+    return _identity_in(text, certificate)
 
 
-async def takes_login(
-    address: str, port: int, *, username: str, certificate: str
-) -> bool:
-    """Whether the bridge with this certificate accepts username, which nobody
-    else gets to see. Raises HubTrouble."""
+@dataclass(frozen=True)
+class BridgeAccess:
+    """Where a bridge is, how it is known again, and the login that it made.
+
+    These belong together: a login that goes to another address, or to whoever is
+    there now, is in the wrong hands. So every request with a login takes one of
+    these, whole. Only two places make one, each from what is stored together:
+    HueDevice._access for the bridge that a device is behind, and HubManager._ask for
+    a hub that it checks. Nothing takes one apart, and nothing changes a part of one:
+    where the bridge has moved, or made another login, take the access of now."""
+
+    # What was entered or found: a name, or an address.
+    host: Host
+    # What host was looked up as. Requests go to this, never to a name: it would be
+    # looked up again, in a thread that LedFx's exit waits for.
+    address: IPv4Address
+    # Of the bridge, which alone gets the requests. None while LedFx doesn't know
+    # which bridge it is: then whoever is at address gets them.
+    certificate: str | None
+    username: str | None = field(repr=False)
+    clientkey: str | None = field(repr=False)
+    # Whom the bridge takes the login for: the identity of a stream.
+    application_id: str | None = field(repr=False)
+
+    def without_login(self) -> "BridgeAccess":
+        """To ask the same bridge for a new one."""
+        return replace(self, username=None, clientkey=None, application_id=None)
+
+
+async def takes_login(access: BridgeAccess, port: int) -> bool:
+    """Whether the bridge accepts the login, which nobody else gets to see. Raises
+    HubTrouble."""
+    if access.certificate is None or access.username is None:
+        raise ValueError("Only a known bridge is asked about a login")
+    address, certificate = address_text(access.address), access.certificate
     with _told_as_trouble():
         async with (
             asyncio.timeout(TIMEOUT_S),
-            _ask(address, port, "/auth/v1", certificate, username) as answer,
+            _ask(
+                address, port, certificate, "GET", "/auth/v1", username=access.username
+            ) as answer,
         ):
             if answer.status in (200, 401, 403):
                 return answer.status == 200
     raise HubTrouble("It answers, but with an error", TroubleCode.OTHER)
+
+
+async def new_login(address: str, port: int, *, certificate: str) -> HubLogin | None:
+    """The login that the bridge with this certificate makes for LedFx, or None as
+    long as nobody has pressed its button. Raises HubTrouble."""
+    body = {"devicetype": "LedFx#LedFx", "generateclientkey": True}
+    with _told_as_trouble():
+        async with (
+            asyncio.timeout(TIMEOUT_S),
+            _ask(address, port, certificate, "POST", "/api", body=body) as answer,
+        ):
+            text = await _read(answer)
+    try:
+        (reply,) = _PAIRING_REPLIES.validate_json(text)
+    except ValueError:  # its text can hold the login
+        reply = None
+    if reply is not None and reply.success is not None:
+        return HubLogin(
+            username=reply.success.username, clientkey=reply.success.clientkey
+        )
+    error = None if reply is None else reply.error
+    if error is not None and error.type == _BUTTON_NOT_PRESSED:
+        return None
+    raise HubTrouble("It refused to pair with LedFx", TroubleCode.REFUSED)
 
 
 @contextmanager
@@ -115,7 +210,14 @@ def _told_as_trouble() -> Iterator[None]:
 
 @asynccontextmanager
 async def _ask(
-    address: str, port: int, path: str, certificate: str, username: str | None = None
+    address: str,
+    port: int,
+    certificate: str,
+    method: Literal["GET", "POST"],
+    path: str,
+    *,
+    username: str | None = None,
+    body: Mapping[str, object] | None = None,
 ) -> AsyncIterator[aiohttp.ClientResponse]:
     """The answer of whoever has the certificate. Anybody else gets no request."""
     headers: dict[str, str] = (
@@ -123,9 +225,11 @@ async def _ask(
     )
     async with (
         aiohttp.ClientSession() as session,
-        session.get(
+        session.request(
+            method,
             f"https://{address}:{port}{path}",
             headers=headers,
+            json=body,
             ssl=aiohttp.Fingerprint(bytes.fromhex(certificate)),
             allow_redirects=False,
         ) as answer,
@@ -160,12 +264,17 @@ async def _certificate_at(address: str, port: int) -> str:
     return hashlib.sha256(certificate).hexdigest()
 
 
-def _bridge_id_in(text: bytes) -> str:
+def _identity_in(text: bytes, certificate: str) -> BridgeIdentity:
     try:
-        config: object = json.loads(text)
+        answer: object = json.loads(text)
     except ValueError:
-        config = None
-    bridge_id = config.get("bridgeid") if isinstance(config, dict) else None
+        answer = None
+    config = answer if isinstance(answer, dict) else {}
+    bridge_id, name = config.get("bridgeid"), config.get("name")
     if not isinstance(bridge_id, str) or not _BRIDGE_ID.fullmatch(bridge_id.lower()):
         raise HubTrouble("It is not a Hue bridge", TroubleCode.NOT_THIS_SERVICE)
-    return bridge_id.lower()
+    # Without what can't be seen, or turns the text around it.
+    seen = "".join(filter(str.isprintable, name)) if isinstance(name, str) else ""
+    return BridgeIdentity(
+        bridge_id.lower(), certificate, reported_name(seen, otherwise="")
+    )

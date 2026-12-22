@@ -37,9 +37,9 @@ STOPPING = ["shut_down", "restart"]
 # has them, with a stand-in for the web.
 DOWNLOADING = ["refresh_cached_image"]
 
-# This connects to any address that schemathesis makes up. test_hubs_routes.py has
-# it, with servers of its own.
-CONNECTING = ["add_hub"]
+# These connect to any address that schemathesis makes up. test_hubs_routes.py and
+# test_pairing_routes.py have them, with servers of their own.
+CONNECTING = ["add_hub", "start_pairing"]
 
 # aiohttp refuses a longer URL before any route sees it. A src may have 2048
 # characters, for the long URLs there are; those are ASCII, and schemathesis
