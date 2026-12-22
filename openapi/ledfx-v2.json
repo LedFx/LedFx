@@ -1924,6 +1924,23 @@
         "title": "CopyEffect",
         "type": "object"
       },
+      "CopyEffectResult": {
+        "description": "What copying an effect did not manage; the other targets run it.",
+        "properties": {
+          "not_set": {
+            "items": {
+              "$ref": "#/components/schemas/VirtualNotSet"
+            },
+            "title": "Not Set",
+            "type": "array"
+          }
+        },
+        "required": [
+          "not_set"
+        ],
+        "title": "CopyEffectResult",
+        "type": "object"
+      },
       "DeviceConfigView_adalight": {
         "properties": {
           "baudrate": {
@@ -24599,7 +24616,7 @@
         "properties": {
           "not_set": {
             "items": {
-              "$ref": "#/components/schemas/SceneNotSet"
+              "$ref": "#/components/schemas/VirtualNotSet"
             },
             "title": "Not Set",
             "type": "array"
@@ -25085,25 +25102,6 @@
           "action"
         ],
         "title": "SceneEffectBody",
-        "type": "object"
-      },
-      "SceneNotSet": {
-        "description": "A virtual that a scene could not set.",
-        "properties": {
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
-          "virtual_id": {
-            "title": "Virtual Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "virtual_id",
-          "reason"
-        ],
-        "title": "SceneNotSet",
         "type": "object"
       },
       "SceneSnapshot": {
@@ -28144,6 +28142,25 @@
           "config"
         ],
         "title": "VirtualCreate",
+        "type": "object"
+      },
+      "VirtualNotSet": {
+        "description": "A virtual that an action could not set, and why.",
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "virtual_id": {
+            "title": "Virtual Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "virtual_id",
+          "reason"
+        ],
+        "title": "VirtualNotSet",
         "type": "object"
       },
       "VirtualPreset": {
@@ -39429,7 +39446,7 @@
     },
     "/api/v2/virtuals/{virtual_id}/copy-effect": {
       "post": {
-        "description": "404 if a target does not exist (nothing is copied). Targets that refuse\nthe effect are passed over; 409 if none takes it, or if this virtual runs\nnothing.",
+        "description": "Answers the targets that refused it, and why: one without segments, say.\nThe others run it. 404 if a target does not exist, and 409 if this virtual\nruns nothing; nothing is copied then.",
         "operationId": "copy_effect",
         "parameters": [
           {
@@ -39455,8 +39472,15 @@
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyEffectResult"
+                }
+              }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {

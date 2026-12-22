@@ -18,11 +18,13 @@ from ledfx.api.v2.models.virtuals import (
     Calibration,
     ClearEffects,
     CopyEffect,
+    CopyEffectResult,
     ForceColor,
     Highlight,
     Oneshot,
     SetEffectAll,
     SetEffectAllCounts,
+    VirtualNotSet,
 )
 from ledfx.configuration.models import GlobalEffectUpdate, OneshotParams
 from ledfx.configuration.models import Highlight as HighlightParams
@@ -174,14 +176,15 @@ async def clear_highlight(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
     ledfx.virtuals.set_highlight(virtual_id, None)
 
 
-@router.post("/virtuals/{virtual_id}/copy-effect", status=204, errors=[NotFound])
+@router.post("/virtuals/{virtual_id}/copy-effect", errors=[NotFound])
 async def copy_effect(
     virtual_id: VirtualIdParam, body: CopyEffect, ledfx: LedFxDep
-) -> None:
+) -> CopyEffectResult:
     """Start this virtual's effect, with its settings, on the targets.
 
-    404 if a target does not exist (nothing is copied). Targets that refuse
-    the effect are passed over; 409 if none takes it, or if this virtual runs
-    nothing.
+    Answers the targets that refused it, and why: one without segments, say.
+    The others run it. 404 if a target does not exist, and 409 if this virtual
+    runs nothing; nothing is copied then.
     """
-    ledfx.virtuals.copy_effect(virtual_id, body.targets)
+    not_set = ledfx.virtuals.copy_effect(virtual_id, body.targets)
+    return CopyEffectResult(not_set=VirtualNotSet.each(not_set))

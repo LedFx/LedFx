@@ -1023,11 +1023,9 @@ def test_copy_effect(ledfx: MagicMock) -> None:
         ledfx.virtuals.copy_effect(BIRD, [VirtualIdStr("ghost")] * 2)
     assert twice.value.ids == ("ghost",)
     assert ledfx.virtuals.get_or_raise(MIRROR).active_effect is None
-    ledfx.virtuals.copy_effect(BIRD, [MIRROR])
+    assert ledfx.virtuals.copy_effect(BIRD, [MIRROR]) == {}
     copied = ledfx.virtuals.get_or_raise(MIRROR).active_effect
     assert copied.type == "rainbow" and copied.config.speed == 3.0
-    with pytest.raises(Conflict, match="No target could run the effect"):
-        ledfx.virtuals.copy_effect(BIRD, [VirtualIdStr("empty")])
 
 
 def test_copy_effect_reaches_each_target(ledfx: MagicMock) -> None:
@@ -1035,7 +1033,9 @@ def test_copy_effect_reaches_each_target(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({"speed": 3.0}))
     ledfx.virtuals.set_effect(MIRROR, "singleColor", cfg({}))
     stale = _effect(ledfx, "mirror")
-    ledfx.virtuals.copy_effect(BIRD, [MIRROR, VirtualIdStr("empty")])
+    empty = VirtualIdStr("empty")
+    not_set = ledfx.virtuals.copy_effect(BIRD, [MIRROR, empty, empty])
+    assert list(not_set) == ["empty"] and "segments" in not_set["empty"]
     copied = _effect(ledfx, "mirror")
     assert copied is not stale
     assert (copied.type, copied.config.as_dict()["speed"]) == ("rainbow", 3.0)
@@ -1197,9 +1197,10 @@ def test_bulk_refusals_leave_nothing_in_the_registry(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     before = set(ledfx.effects)
     ledfx.virtuals.set_effect_all("rainbow", cfg({}), ["empty"])  # no segments
-    with pytest.raises(Conflict):
-        ledfx.virtuals.copy_effect(BIRD, [VirtualIdStr("empty")])
+    ledfx.config_store.request_save.reset_mock()
+    assert list(ledfx.virtuals.copy_effect(BIRD, [VirtualIdStr("empty")])) == ["empty"]
     assert set(ledfx.effects) == before
+    ledfx.config_store.request_save.assert_not_called()  # nothing changed
 
 
 def test_set_effect_all_mixed_outcomes_leave_only_the_running_effects(

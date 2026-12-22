@@ -226,8 +226,8 @@ class VirtualsToolsEndpoint(RestEndpoint):
                 return await self.invalid_request(
                     "Required attribute for copy, target must be a list"
                 )
-            # v1-compat: v1 skips unknown targets and lumps "every target
-            # refused" with "none known"; the manager raises NotFound / Conflict.
+            # v1-compat: v1 skips unknown targets, where the manager raises
+            # NotFound, and fails when no target takes the effect or none is known.
             # It also answers safe mode, then a source with no effect, before
             # it looks at the targets, so those checks run first here.
             ensure_writable(self._ledfx)
@@ -237,9 +237,8 @@ class VirtualsToolsEndpoint(RestEndpoint):
                     "Virtual copy failed, no active effect on source virtual"
                 )
             known = [VirtualIdStr(t) for t in target if virtuals.get(t) is not None]
-            try:
-                virtuals.copy_effect(vid, known)
-            except Conflict:
+            not_set = virtuals.copy_effect(vid, known)
+            if not_set.keys() == set(known):
                 return await self.invalid_request(
                     "Virtual copy failed, no valid targets"
                 )
