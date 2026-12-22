@@ -1,0 +1,149 @@
+"""How fast a virtual is drawn is measured while someone watches."""
+
+import asyncio
+from collections.abc import Iterator
+from typing import cast
+from unittest.mock import MagicMock
+
+import pytest
+
+from ledfx import frame_times
+from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.models import VirtualConfig
+from ledfx.frame_times import FrameTimer, FrameTimes
+from ledfx.virtuals import Virtual
+from tests.test_utilities.fake_loop import FakeLoop
+from tests.test_utilities.virtuals_core import cfg, running_core
+
+# Times that a float holds exactly.
+QUICK, SLOW = 1 / 512, 1 / 256
+
+
+class Drawing:
+    """Draws the virtual "strip", with a clock of its own."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.now = 100.0
+        monkeypatch.setattr(frame_times.time, "perf_counter", lambda: self.now)
+        self.loop = FakeLoop()
+        self.timer = FrameTimer(cast(asyncio.AbstractEventLoop, self.loop))
+
+    def frames(self, count: int, *, every: float, taking: float) -> None:
+        for _ in range(count):
+            began = self.now
+            self.now += taking
+            self.timer.drew("strip", began, target_fps=60, sends_frames=True)
+            self.now = began + every
+        self.loop.run_ready()
+
+
+@pytest.fixture
+def drawing(monkeypatch: pytest.MonkeyPatch) -> Drawing:
+    return Drawing(monkeypatch)
+
+
+def test_a_second_of_frames(drawing: Drawing) -> None:
+    told: list[FrameTimes] = []
+    drawing.timer.watch("strip", told.append)
+
+    drawing.frames(5, every=0.125, taking=QUICK)
+    drawing.frames(4, every=0.125, taking=SLOW)
+
+    assert told == [
+        FrameTimes(
+            fps=8,
+            target_fps=60,
+            sends_frames=True,
+            draw_s_average=(5 * QUICK + 3 * SLOW) / 8,
+            draw_s_min=QUICK,
+            draw_s_max=SLOW,
+            longest_gap_s=0.125,
+        )
+    ]
+
+
+def test_each_second_is_measured_afresh(drawing: Drawing) -> None:
+    told: list[FrameTimes] = []
+    drawing.timer.watch("strip", told.append)
+    drawing.frames(8, every=0.125, taking=SLOW)
+    drawing.frames(17, every=0.0625, taking=QUICK)
+    assert [times.fps for times in told] == [8, 16]
+    assert told[1].draw_s_max == QUICK
+    assert told[1].longest_gap_s == 0.0625
+
+
+def test_a_light_that_takes_seconds_for_a_frame_is_measured(drawing: Drawing) -> None:
+    """Such a light is the one that somebody looks at."""
+    told: list[FrameTimes] = []
+    drawing.timer.watch("strip", told.append)
+    drawing.frames(3, every=4, taking=3.9)
+    assert [times.fps for times in told] == [0.25, 0.25]
+
+
+def test_a_pause_is_not_a_slow_frame(drawing: Drawing) -> None:
+    told: list[FrameTimes] = []
+    drawing.timer.watch("strip", told.append)
+    drawing.frames(4, every=0.125, taking=QUICK)
+    drawing.now += 60  # off, and on again
+    drawing.frames(9, every=0.125, taking=QUICK)
+    assert [times.fps for times in told] == [8]
+
+
+def test_nobody_hears_of_it_after_the_end(drawing: Drawing) -> None:
+    first: list[FrameTimes] = []
+    second: list[FrameTimes] = []
+    stop = drawing.timer.watch("strip", first.append)
+    drawing.timer.watch("strip", second.append)
+    stop()
+    stop()  # a second time does nothing
+    drawing.frames(9, every=0.125, taking=QUICK)
+    assert (len(first), len(second)) == (0, 1)
+
+
+def test_one_who_fails_does_not_cost_the_others_theirs(
+    drawing: Drawing, caplog: pytest.LogCaptureFixture
+) -> None:
+    def fail(times: FrameTimes) -> None:
+        raise RuntimeError("broken")
+
+    told: list[FrameTimes] = []
+    drawing.timer.watch("strip", fail)
+    drawing.timer.watch("strip", told.append)
+    drawing.frames(9, every=0.125, taking=QUICK)
+    assert len(told) == 1
+    assert "Could not say how fast strip is drawn" in caplog.text
+
+
+def test_the_last_who_ends_ends_the_measuring(drawing: Drawing) -> None:
+    stops = [drawing.timer.watch("strip", lambda times: None) for _ in range(2)]
+    stops[0]()
+    assert drawing.timer.is_watched("strip")
+    stops[1]()
+    assert not drawing.timer.is_watched("strip")
+
+
+@pytest.fixture
+def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+    yield from running_core(monkeypatch)
+
+
+def drawn(ledfx: MagicMock, virtual: Virtual) -> dict[str, object]:
+    """What a virtual says of one frame."""
+    ledfx.frame_timer = MagicMock(spec=FrameTimer)
+    virtual.assemble_frame()
+    ledfx.frame_timer.drew.assert_called_once()
+    call = ledfx.frame_timer.drew.call_args
+    assert call.args[0] == virtual.id
+    return dict(call.kwargs)
+
+
+def test_a_virtual_says_when_its_frames_go_nowhere(ledfx: MagicMock) -> None:
+    bird = ledfx.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    ledfx.virtuals.set_effect(bird.id, "singleColor", cfg({}))
+    target = bird.refresh_rate
+    assert drawn(ledfx, bird) == {"target_fps": target, "sends_frames": True}
+    bird._paused = True
+    assert drawn(ledfx, bird) == {"target_fps": target, "sends_frames": False}
+    bird._paused = False
+    ledfx.virtuals.set_config(bird.id, VirtualConfig(name="Bird", preview_only=True))
+    assert drawn(ledfx, bird) == {"target_fps": target, "sends_frames": False}

@@ -91,6 +91,8 @@ def test_transition_follows_effective_pixel_count() -> None:
     virtual._ledfx = MagicMock()
     virtual._ledfx.config.global_brightness = 1
     virtual._config = VirtualConfig.model_validate({"name": "v"})
+    virtual._segments = []
+    virtual._paused = False
     virtual._active_effect = MagicMock()
     virtual._active_effect.get_pixels.return_value = np.zeros((1, 3))
     virtual._transition_effect = MagicMock(is_active=True)
