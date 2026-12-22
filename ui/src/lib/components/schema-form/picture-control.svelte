@@ -1,7 +1,7 @@
 <!-- Shows a picture that an effect uses, and opens the others. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
-	import { nameOfPicture } from '$lib/api/v2/pictures';
+	import { isFromWeb, nameOfPicture } from '$lib/api/v2/pictures';
 	import type { ControlProps } from './control-props';
 	import PictureDialog from './picture-dialog.svelte';
 	import Thumbnail from './thumbnail.svelte';
@@ -26,8 +26,12 @@
 	onclick={() => (open = true)}
 >
 	<Thumbnail {path} class="size-12 shrink-0 rounded-sm" />
-	<span id="{id}-name" class="truncate" title={path}>
-		{path ? nameOfPicture(path) : m.shared_effects_own()}
+	<span id="{id}-name" class="min-w-0" title={path}>
+		<span class="block truncate">{path ? nameOfPicture(path) : m.shared_effects_own()}</span>
+		<!-- An older page or another client gave it. It stays until another is chosen. -->
+		{#if isFromWeb(path)}
+			<span class="block text-muted-foreground">{m.picture_control_from_web()}</span>
+		{/if}
 	</span>
 </button>
 <PictureDialog bind:open {path} {onchange} />

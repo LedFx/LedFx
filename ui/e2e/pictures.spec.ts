@@ -60,3 +60,34 @@ test('choose a picture for an effect, add your own, and remove it', async ({ pag
 	await request.delete('/api/v2/assets?path=my_dot.gif');
 	await request.put(effect, { data: { type: before.type, config: before.config } });
 });
+
+test('a picture from the web stays until another is chosen, and none can be typed', async ({
+	page,
+	request
+}) => {
+	const effect = `/api/v2/virtuals/${PANEL}/effect`;
+	const before = await (await request.get(effect)).json();
+	const address = 'https://pictures.invalid/party_cat.gif';
+	await request.put(effect, { data: { type: 'imagespin', config: { image_source: address } } });
+	const source = async () => (await read(request, effect)).config.image_source;
+	expect(await source()).toBe(address);
+
+	await page.goto(`/#/lights/${PANEL}`);
+	const field = page.getByRole('button', { name: /^Picture/ });
+	await expect(field).toContainText('party cat');
+	await expect(field).toContainText('From the web');
+	await field.click();
+	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
+	await expect(dialog.getByRole('button', { name: 'skull' })).toBeVisible();
+	await expect(dialog.getByRole('textbox')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	expect(await source()).toBe(address);
+
+	await field.click();
+	await dialog.getByRole('button', { name: 'skull' }).click();
+	await expect.poll(source).toBe('builtin://skull.gif');
+	await page.keyboard.press('Escape');
+	await expect(field).not.toContainText('From the web');
+	await request.put(effect, { data: { type: before.type, config: before.config } });
+});
