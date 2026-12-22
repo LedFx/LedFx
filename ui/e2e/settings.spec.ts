@@ -104,9 +104,8 @@ test('export everything, start over, and get it back from the file', async ({ pa
 		mimeType: 'application/json',
 		buffer: Buffer.from('not json')
 	});
-	await page.getByRole('dialog').getByRole('button', { name: 'Import' }).click();
-	await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(/not a LedFx config/);
-	await page.getByRole('button', { name: 'Cancel' }).click();
+	// It says so, and asks nothing.
+	await expect(page.getByText('This file is not a LedFx config.')).toBeVisible();
 	await expect(page.getByRole('dialog')).toBeHidden();
 
 	await picker.setInputFiles(file);

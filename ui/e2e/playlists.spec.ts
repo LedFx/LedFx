@@ -68,6 +68,7 @@ test('make a playlist, set its times, play it, skip, pause and remove it', async
 	await expect(player).toContainText('Calm');
 	await player.getByRole('button', { name: 'Pause the playlist' }).click();
 	await expect(player.getByRole('button', { name: 'Go on with the playlist' })).toBeVisible();
+	await expect(player).toContainText('Paused');
 	await card.click(); // goes on, instead of starting again
 	await expect(player.getByRole('button', { name: 'Pause the playlist' })).toBeVisible();
 	await expect(player).toContainText('2 of 2');

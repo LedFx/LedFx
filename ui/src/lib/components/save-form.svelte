@@ -69,7 +69,14 @@
 	class="panel outline-none"
 >
 	<div bind:this={content} inert={submission.busy} class="p-4 md:p-5">{@render children()}</div>
-	<div class="flex flex-wrap items-center gap-2 border-t p-4 md:px-5">
+	<!-- In sight while there is something to save, however long the form is. On a phone, above the menu. -->
+	<div
+		class={[
+			'flex flex-wrap items-center gap-2 border-t p-4 md:px-5',
+			(isUnsaved || isTyping) &&
+				'sticky bottom-0 z-10 rounded-b-xl bg-card max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))]'
+		]}
+	>
 		<p role="status" class="w-full text-sm empty:hidden">
 			{#if isStale}{m.save_form_changed_elsewhere()}{/if}
 		</p>

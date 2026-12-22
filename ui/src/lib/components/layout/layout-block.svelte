@@ -38,6 +38,8 @@
 	const lit = $derived(leds.filter((led) => led !== undefined).length);
 	const beyond = $derived(block.drawn ? 0 : leds.length - lit - Object.keys(block.marks).length);
 
+	/** With a side longer than all its LEDs in a row, most of it would be empty. */
+	const side = (length: number, now: number) => Math.min(length, Math.max(count ?? Infinity, now));
 	const whole = (value: number | null, least: number) =>
 		Math.max(least, Math.round(value ?? least));
 	const FIELDS = $derived([
@@ -45,13 +47,14 @@
 			key: 'across',
 			label: m.layout_block_across(),
 			value: block.across,
-			set: (across: number) => onchange(resize(block, { across }, count))
+			set: (across: number) =>
+				onchange(resize(block, { across: side(across, block.across) }, count))
 		},
 		{
 			key: 'down',
 			label: m.layout_block_down(),
 			value: block.down,
-			set: (down: number) => onchange(resize(block, { down }, count))
+			set: (down: number) => onchange(resize(block, { down: side(down, block.down) }, count))
 		},
 		{
 			key: 'column',

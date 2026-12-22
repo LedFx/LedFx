@@ -74,7 +74,7 @@
 						variant="ghost"
 						size="icon-lg"
 						class="relative text-muted-foreground"
-						aria-label={m.start_card_more({ name })}
+						aria-label={m.shared_more_for({ name })}
 					>
 						<EllipsisIcon />
 					</Button>

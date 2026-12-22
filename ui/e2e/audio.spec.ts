@@ -55,7 +55,7 @@ test('a scene starts when the sound stops, and goes when it is back', async ({
 	await request.put(`/api/v2/virtuals/${DESK}/effect`, { data: { type: 'energy' } });
 
 	await page.goto('/#/audio');
-	const silence = page.getByRole('region', { name: 'Silence' });
+	const silence = page.getByRole('region', { name: 'When the sound stops' });
 	const stored = async () => (await read(request, '/api/v2/config')).silence_scene;
 	const what = silence.getByRole('combobox', { name: 'What to do' });
 	await what.click();
