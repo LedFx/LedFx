@@ -72,14 +72,28 @@
       "allowedVersions": "<3.6.0"
     },
     {
-      "description": "Our own packages: released and reviewed by us, so no wait. Matches exclude-newer-package in pyproject.toml.",
+      "description": "Our own packages: released by us, so each release gets a PR at once, ahead of the others, and a person looks at it. bump: by default Renovate only acts on a version outside the range in pyproject.toml, so uv.lock kept audio-hotplug 0.1.0, which can't start on macOS, for months after 0.2.0 mended it. Keep the list the same as exclude-newer-package in pyproject.toml.",
       "matchPackageNames": [
         "aubio-ledfx",
+        "audio-hotplug",
         "ledfx-senders",
         "pyfastnoiselite-ledfx",
         "samplerate-ledfx"
       ],
-      "minimumReleaseAge": null
+      "minimumReleaseAge": null,
+      "rangeStrategy": "bump",
+      "schedule": [
+        "at any time"
+      ],
+      "prPriority": 2,
+      "automerge": false
+    },
+    {
+      "description": "ledfx-senders has an upper limit in pyproject.toml. For a version above it, bump would write a limit of one patch release (<0.8.1), where this moves on to the next minor (<0.9.0). Inside the limit it updates uv.lock.",
+      "matchPackageNames": [
+        "ledfx-senders"
+      ],
+      "rangeStrategy": "update-lockfile"
     },
     {
       "description": "A visualiser bump needs VISUALISER_SHA256 from `gh release view <tag> -R YeonV/audio-visualiser --json assets` before its build passes. Never automerge.",
