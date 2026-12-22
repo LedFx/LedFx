@@ -49,6 +49,7 @@ from ledfx.names import stored_name_and_id
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
     MAX_IMAGE_SIZE_BYTES,
+    DownloadTooLarge,
     build_browser_request,
     error_for_log,
     is_allowed_image_extension,
@@ -1204,6 +1205,9 @@ def _download(url: str, timeout: float) -> tuple[ImageFile.ImageFile, bool]:
             # Python doesn't say so itself when it is asked for a number of bytes.
             if content_length and len(data) < int(content_length):
                 raise IncompleteRead(data, int(content_length) - len(data))
+    except DownloadTooLarge as e:
+        _LOGGER.warning("Image exceeded size limit during download")
+        raise too_large from e
     except urllib.error.HTTPError as e:
         _LOGGER.warning("HTTP error fetching %s: %s %s", shown, e.code, e.reason)
         raise NotReady(f"The server answered {e.code} for {shown}") from e
