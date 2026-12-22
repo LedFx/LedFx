@@ -3,22 +3,33 @@
 LedFx starts without a module that it can't import, and only the log says so. In a
 package, an image and above all a frozen app that is a fault in the build."""
 
+import asyncio
 import importlib
+import logging
 import pkgutil
 import sys
 from collections.abc import Iterator
 
+from ledfx.effects.audio import SENDSPIN_ONLY
+
+_LOGGER = logging.getLogger(__name__)
+
 # LedFx imports every module in these, and goes on without those that fail.
 PLUGIN_PACKAGES = ("ledfx.api", "ledfx.devices", "ledfx.effects", "ledfx.integrations")
+# Seconds that Windows has to name its media players.
+MEDIA_PLAYERS_TIMEOUT_S = 20.0
 
 
 def _optional_modules() -> Iterator[str]:
     yield "psutil"
+    if not SENDSPIN_ONLY:
+        yield "sounddevice"
     if sys.version_info >= (3, 12):
         yield "pyflac"
         yield "ledfx.sendspin.stream"
     if sys.platform == "linux":
         yield "dbus_fast.aio"
+        yield "rpi_ws281x"
     if sys.platform == "win32":
         yield "winrt.windows.media.control"
         yield "winrt.windows.storage.streams"
@@ -39,19 +50,25 @@ def check_modules() -> None:
             importlib.import_module(name)
         except (ImportError, OSError) as error:  # OSError: a library didn't load
             missing.append(f"{name}: {error}")
+        except Exception as error:  # noqa: BLE001
+            # It is there. sounddevice starts PortAudio when it is imported, which
+            # fails on a computer without sound.
+            _LOGGER.info("%s doesn't work here: %s", name, error)
     if missing:
         raise RuntimeError("This LedFx is incomplete. " + "; ".join(missing))
 
 
 async def check_windows_media() -> None:
     """Ask Windows for its media players, as Now Playing does. winrt's compiled
-    code imports winrt.windows.foundation only then."""
+    code imports winrt.windows.foundation only then. Raises TimeoutError when
+    Windows doesn't answer in time."""
     from winrt.windows.media.control import (
         GlobalSystemMediaTransportControlsSessionManager as MediaManager,
     )
 
     def changed(*_: object) -> None: ...
 
-    manager = await MediaManager.request_async()
+    async with asyncio.timeout(MEDIA_PLAYERS_TIMEOUT_S):
+        manager = await MediaManager.request_async()
     token = manager.add_current_session_changed(changed)
     manager.remove_current_session_changed(token)

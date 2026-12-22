@@ -1,35 +1,113 @@
 """--ci-smoke-test fails when a part of LedFx is missing or doesn't start."""
 
+import asyncio
 import importlib
 import logging
-from types import ModuleType
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
 from ledfx import core, smoke_test
 from ledfx.core import LedFxCore
+from ledfx.log_queue import LogQueue
+
+FailImport = Callable[[str, Exception], None]
+
+
+@pytest.fixture
+def fail_import(monkeypatch: pytest.MonkeyPatch) -> FailImport:
+    """Has the import of one module raise an error, as the smoke test sees it."""
+    real_import = importlib.import_module
+
+    def fail(failing: str, error: Exception) -> None:
+        def import_module(name: str) -> ModuleType:
+            if name == failing:
+                raise error
+            return real_import(name)
+
+        monkeypatch.setattr(smoke_test.importlib, "import_module", import_module)
+
+    return fail
 
 
 def test_this_ledfx_is_complete() -> None:
     smoke_test.check_modules()
 
 
-@pytest.mark.parametrize("missing", ["psutil", "ledfx.devices.lifx"])
-def test_a_missing_module_is_named(
-    monkeypatch: pytest.MonkeyPatch, missing: str
-) -> None:
-    real_import = importlib.import_module
-
-    def import_module(name: str) -> ModuleType:
-        if name == missing:
-            raise ModuleNotFoundError("No module named 'somewhere'")
-        return real_import(name)
-
-    monkeypatch.setattr(smoke_test.importlib, "import_module", import_module)
+@pytest.mark.parametrize("missing", ["psutil", "sounddevice", "ledfx.devices.lifx"])
+def test_a_missing_module_is_named(fail_import: FailImport, missing: str) -> None:
+    fail_import(missing, ModuleNotFoundError("No module named 'somewhere'"))
 
     with pytest.raises(RuntimeError, match=f"{missing}: No module named 'somewhere'"):
         smoke_test.check_modules()
+
+
+def test_a_module_without_its_library_is_named(fail_import: FailImport) -> None:
+    fail_import("sounddevice", OSError("PortAudio library not found"))
+
+    with pytest.raises(RuntimeError, match="sounddevice: PortAudio library not found"):
+        smoke_test.check_modules()
+
+
+def test_a_computer_without_sound_is_no_fault_of_the_build(
+    fail_import: FailImport,
+) -> None:
+    class PortAudioError(Exception):
+        """sounddevice's own, which is no OSError."""
+
+    fail_import("sounddevice", PortAudioError("Error initializing PortAudio"))
+
+    smoke_test.check_modules()
+
+
+def test_a_ledfx_for_sendspin_only_needs_no_sounddevice(
+    fail_import: FailImport, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fail_import("sounddevice", OSError("PortAudio library not found"))
+    monkeypatch.setattr(smoke_test, "SENDSPIN_ONLY", True)
+
+    smoke_test.check_modules()
+
+
+async def test_windows_that_never_answers_ends_the_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def never_answers() -> None:
+        await asyncio.Event().wait()
+
+    control = SimpleNamespace(
+        GlobalSystemMediaTransportControlsSessionManager=SimpleNamespace(
+            request_async=never_answers
+        )
+    )
+    monkeypatch.setitem(sys.modules, "winrt.windows.media.control", control)
+    monkeypatch.setattr(smoke_test, "MEDIA_PLAYERS_TIMEOUT_S", 0.01)
+
+    check = asyncio.create_task(smoke_test.check_windows_media())
+    ended, _ = await asyncio.wait([check], timeout=5)
+
+    assert ended, "it still waits"
+    assert isinstance(check.exception(), TimeoutError)
+
+
+def test_the_smoke_test_of_an_incomplete_ledfx_ends_with_1(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(LogQueue, "install", Mock())
+    # Its failure would end the start with 1 too, before the check.
+    monkeypatch.setattr(core, "create_monitor", Mock())
+    check_modules = Mock(side_effect=RuntimeError("incomplete"))
+    monkeypatch.setattr(core, "check_modules", check_modules)
+    ledfx = LedFxCore(
+        str(tmp_path), host="127.0.0.1", port=0, ci_testing=True, offline_mode=True
+    )
+
+    assert ledfx.start() == 1
+    check_modules.assert_called_once_with()
 
 
 def refuses_to_start(**_: object) -> Mock:
