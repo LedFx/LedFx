@@ -1,0 +1,133 @@
+{
+	"configuration_version": "2.3.6",
+	"scan_on_startup": false,
+	"sendspin_always_on": false,
+	"integrations": [],
+	"startup_scene_id": "film-night",
+	"devices": [
+		{
+			"id": "shelf-strip",
+			"type": "dummy",
+			"config": {
+				"name": "Shelf strip",
+				"pixel_count": 60
+			}
+		},
+		{
+			"id": "desk",
+			"type": "dummy",
+			"config": {
+				"name": "Desk",
+				"pixel_count": 48
+			}
+		}
+	],
+	"virtuals": [
+		{
+			"id": "shelf-strip",
+			"is_device": "shelf-strip",
+			"auto_generated": false,
+			"config": {
+				"name": "Shelf strip"
+			},
+			"segments": [["shelf-strip", 0, 59, false]],
+			"effect": {
+				"type": "rainbow",
+				"config": {
+					"speed": 1
+				}
+			},
+			"active": true
+		},
+		{
+			"id": "desk",
+			"is_device": "desk",
+			"auto_generated": false,
+			"config": {
+				"name": "Desk"
+			},
+			"segments": [["desk", 0, 47, false]]
+		},
+		{
+			"id": "whole-room",
+			"auto_generated": false,
+			"config": {
+				"name": "Whole room"
+			},
+			"segments": [
+				["shelf-strip", 0, 59, false],
+				["desk", 0, 47, true],
+				["old-lamp", 0, 9, false]
+			]
+		}
+	],
+	"scenes": {
+		"film-night": {
+			"name": "Film night",
+			"virtuals": {
+				"shelf-strip": {
+					"type": "rainbow",
+					"config": {
+						"speed": 1
+					}
+				},
+				"old-lamp": {
+					"type": "rainbow",
+					"config": {}
+				}
+			}
+		},
+		"party": {
+			"name": "Party",
+			"virtuals": {
+				"desk": {
+					"type": "rainbow",
+					"config": {
+						"speed": 3
+					}
+				}
+			}
+		},
+		"party-1": {
+			"name": "Party",
+			"virtuals": {
+				"desk": {
+					"type": "rainbow",
+					"config": {
+						"speed": 5
+					}
+				}
+			}
+		}
+	},
+	"user_presets": {
+		"rainbow": {
+			"my-calm": {
+				"name": "My calm",
+				"config": {
+					"speed": 0.2
+				}
+			}
+		}
+	},
+	"playlists": {
+		"evening": {
+			"id": "evening",
+			"name": "Evening",
+			"items": [
+				{
+					"scene_id": "film-night"
+				},
+				{
+					"scene_id": "gone-scene"
+				}
+			]
+		}
+	},
+	"venues": {
+		"stage": {
+			"name": "Stage",
+			"virtual_ids": ["desk", "old-lamp"]
+		}
+	}
+}

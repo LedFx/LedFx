@@ -1,0 +1,121 @@
+import { DESK, expect, PANEL, SHELF, test } from './fixtures/ledfx';
+import { addScene, removeScene } from './fixtures/scenes';
+
+test('save the lights as a scene, get them back, change it, remove it', async ({
+	page,
+	request
+}) => {
+	const effect = `/api/v2/virtuals/${PANEL}/effect`;
+	const { type, config } = await (await request.get(effect)).json();
+	const change = (next: string) => request.put(effect, { data: { type: next } });
+
+	await page.goto('/#/');
+	await page.getByRole('button', { name: 'Save as scene' }).click();
+	const dialog = page.getByRole('dialog');
+	// What was picked is forgotten with the dialog.
+	await dialog.getByRole('checkbox', { name: 'Shelf strip' }).click();
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toBeHidden();
+	await page.getByRole('button', { name: 'Save as scene' }).click();
+	await expect(dialog.getByRole('checkbox', { name: 'Shelf strip' })).toBeChecked();
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('Evening');
+	await dialog.getByRole('checkbox', { name: 'Whole room' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+
+	await page.getByRole('link', { name: 'Scenes' }).click();
+	const evening = page.getByRole('button', { name: 'Evening', exact: true });
+	await expect(evening).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByRole('article')).toContainText('Shelf strip');
+	await expect(page.getByRole('article')).not.toContainText('Whole room');
+
+	// Something else happens to a light, and the scene brings it back.
+	await change('single_color');
+	await expect(evening).toHaveAttribute('aria-pressed', 'false');
+	await evening.click();
+	await expect(evening).toHaveAttribute('aria-pressed', 'true');
+
+	// Put the lights as they are now in it.
+	await change('energy');
+	await expect(evening).toHaveAttribute('aria-pressed', 'false');
+	await page.getByRole('button', { name: 'More for Evening' }).click();
+	await page.getByRole('menuitem', { name: 'Change to' }).click();
+	await expect(dialog.getByRole('checkbox', { name: 'Whole room' })).not.toBeChecked();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(evening).toHaveAttribute('aria-pressed', 'true');
+
+	await page.getByRole('button', { name: 'More for Evening' }).click();
+	await page.getByRole('menuitem', { name: 'Rename' }).click();
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('Night');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('button', { name: 'Night', exact: true })).toBeVisible();
+
+	// A second one can't have the same name.
+	await page.getByRole('button', { name: 'Save as scene' }).click();
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('night');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog.getByRole('status')).toContainText('already exists');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+	await page.getByRole('button', { name: 'More for Night' }).click();
+	await page.getByRole('menuitem', { name: 'Remove' }).click();
+	await dialog.getByRole('button', { name: 'Remove' }).click();
+	await expect(page.getByRole('heading', { name: 'No scenes yet' })).toBeVisible();
+	await request.put(effect, { data: { type, config } });
+});
+
+test('says which lights a scene missed, and what goes when it is removed', async ({
+	page,
+	request
+}) => {
+	await page.goto('/#/scenes');
+	// It shows without the page being loaded again.
+	const id = await addScene(request, 'Late', DESK, 'rainbow');
+	const late = page.getByRole('button', { name: 'Late', exact: true });
+	await expect(late).toBeVisible();
+
+	const other = await addScene(request, 'Early', SHELF, 'rain');
+	const items = [{ scene_id: id }];
+	await request.post('/api/v2/playlists', { data: { name: 'Encore', items } });
+	const both = { name: 'Friday', items: [...items, { scene_id: other }] };
+	const friday = await (await request.post('/api/v2/playlists', { data: both })).json();
+	await expect(page.getByRole('button', { name: 'Encore', exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'More for Late' }).click();
+	await page.getByRole('menuitem', { name: 'Remove' }).click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByRole('listitem')).toHaveText([
+		'The playlist “Encore” has no other scene, and is removed with it.',
+		'The playlist “Friday” stays, without this scene.'
+	]);
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+	const not_set = [{ virtual_id: DESK, reason: 'Its effect is gone.' }];
+	await page.route('**/activate', (route) => route.fulfill({ json: { not_set } }));
+	await late.click();
+	await expect(page.getByText('Late started, but not everywhere')).toBeVisible();
+	await expect(page.getByText('Desk: Its effect is gone.')).toBeVisible();
+	await request.delete(`/api/v2/playlists/${friday.id}`);
+	await removeScene(request, id);
+	await removeScene(request, other);
+	await expect(page.getByRole('heading', { name: 'No scenes yet' })).toBeVisible();
+});
+
+test('the picture of a scene has a stripe for a light that goes dark', async ({
+	page,
+	request
+}) => {
+	const effect = { type: 'single_color', config: { color: '#ff0000' } };
+	const virtuals = [
+		{ virtual_id: SHELF, action: 'activate', effect },
+		{ virtual_id: DESK, action: 'stop' }
+	];
+	const made = await request.post('/api/v2/scenes', { data: { name: 'Half', virtuals } });
+	expect(made).toBeOK();
+	await page.goto('/#/scenes');
+	const card = page.getByRole('article').filter({ hasText: 'Half' });
+	const lit = card.locator('[style*=background]');
+	const heightOf = async (part: typeof card) => (await part.boundingBox())!.height;
+	const whole = await heightOf(lit.locator('..'));
+	expect((await heightOf(lit)) / whole).toBeLessThan(0.55);
+	await removeScene(request, (await made.json()).id);
+});

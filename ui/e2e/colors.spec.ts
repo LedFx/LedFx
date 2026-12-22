@@ -1,0 +1,229 @@
+import { DESK, expect, SHELF, test, read } from './fixtures/ledfx';
+import { isGreen } from './fixtures/pixels';
+
+test('make a gradient of your own, keep it, and forget it', async ({ page, request }) => {
+	const effect = `/api/v2/virtuals/${SHELF}/effect`;
+	await request.put(effect, { data: { type: 'gradient' } });
+	const stored = async () => (await read(request, effect)).config.gradient;
+	const own = async () =>
+		(await read(request, '/api/v2/gradients'))
+			.filter(({ builtin }: { builtin: boolean }) => !builtin)
+			.map(({ name }: { name: string }) => name);
+
+	await page.goto(`/#/lights/${SHELF}`);
+	const field = page.locator('[data-field=gradient]');
+	const trigger = field.getByRole('button', { name: /^Gradient / });
+	await trigger.click();
+	await page.getByRole('button', { name: 'Ocean' }).click();
+	await expect(trigger).toHaveText('Ocean');
+	await trigger.click();
+	await page.getByRole('button', { name: 'Edit “Ocean”' }).click();
+	const editor = page.getByRole('group', { name: 'Gradient' });
+	await editor.getByRole('button', { name: 'Add a colour', exact: true }).click();
+	await expect(editor.getByRole('slider')).toHaveCount(3);
+	await editor.getByLabel('Colour 2', { exact: true }).fill('#ff8000');
+	const middle = editor.getByRole('slider', { name: 'Place of colour #ff8000' });
+	await middle.focus();
+	await middle.press('ArrowRight');
+	await expect
+		.poll(stored)
+		.toBe('linear-gradient(90deg, rgb(0, 255, 255) 0%, rgb(255, 128, 0) 51%, rgb(0, 0, 255) 100%)');
+
+	const name = page.getByRole('textbox', { name: 'Name for this gradient' });
+	const keep = page.getByRole('button', { name: 'Keep' });
+	await name.fill('rainbow');
+	await expect(page.getByText('This name is taken.')).toBeVisible();
+	await expect(keep).toBeDisabled();
+	await name.fill('Harbour');
+	await keep.click();
+	await expect(trigger).toHaveText('Harbour');
+	expect(await own()).toContain('Harbour');
+	expect(await stored()).toMatch(/^grd_/);
+
+	await page.getByRole('button', { name: 'Forget “Harbour”' }).click();
+	await expect(trigger).toHaveText('Custom');
+	expect(await own()).not.toContain('Harbour');
+	expect(await stored()).toContain('rgb(255, 128, 0) 51%');
+	await request.put(effect, { data: { type: 'rainbow' } });
+});
+
+test('a light follows a saved colour when another light changes it', async ({ page, request }) => {
+	const effectOf = (light: string) => `/api/v2/virtuals/${light}/effect`;
+	const colorOf = async (light: string) => (await read(request, effectOf(light))).config.color;
+	const saved = { name: 'Dusk', value: '#4b0082' };
+	const dusk = await (await request.post('/api/v2/colors', { data: saved })).json();
+	for (const light of [SHELF, DESK]) {
+		await request.put(effectOf(light), { data: { type: 'single_color' } });
+	}
+
+	const color = page
+		.locator('[data-field=color]')
+		.getByRole('button', { name: 'Color', exact: true });
+	for (const light of [DESK, SHELF]) {
+		await page.goto(`/#/lights/${light}`);
+		await color.click();
+		await page.getByRole('button', { name: 'Dusk', exact: true }).click();
+		await expect.poll(() => colorOf(light)).toBe(dusk.id);
+	}
+
+	// Mixing another only changes this light, until it takes the place of the saved one.
+	await page.getByLabel('Any colour').fill('#6a1b9a');
+	await expect.poll(() => colorOf(SHELF)).toBe('#6a1b9a');
+	await expect(page.getByLabel('Name for this colour')).toHaveValue('Dusk');
+	await expect(page.getByText('“Dusk” changes everywhere it is used.')).toBeVisible();
+	await page.getByRole('button', { name: 'Replace' }).click();
+	await expect.poll(() => colorOf(SHELF)).toBe(dusk.id);
+	expect(await colorOf(DESK)).toBe(dusk.id);
+
+	// The desk still uses it, so LedFx keeps it, and this light keeps its look.
+	await page.getByRole('button', { name: 'Forget “Dusk”' }).click();
+	await expect(page.getByText(/“?"?Dusk"?”? is used by/)).toBeVisible();
+	expect(await colorOf(SHELF)).toBe('#6a1b9a');
+	await page.goto(`/#/lights/${DESK}`);
+	await expect(color).toHaveText('#6a1b9a');
+	await color.click();
+	await page.getByRole('button', { name: 'Forget “Dusk”' }).click();
+	await expect
+		.poll(() => read(request, '/api/v2/colors').then((all) => JSON.stringify(all)))
+		.not.toContain('Dusk');
+	// As they were, for the tests after this one.
+	await request.put(effectOf(SHELF), { data: { type: 'rainbow' } });
+	expect((await request.delete(effectOf(DESK))).ok()).toBe(true);
+});
+
+test('your own colours have a page, where a light that has one follows it', async ({
+	page,
+	request
+}) => {
+	const effect = `/api/v2/virtuals/${SHELF}/effect`;
+	const colorOfShelf = async () => (await read(request, effect)).config.color;
+	const own = async (): Promise<{ id: string; name: string; value: string }[]> =>
+		(await read(request, '/api/v2/colors')).filter(({ builtin }: { builtin: boolean }) => !builtin);
+	await request.put(effect, { data: { type: 'single_color' } });
+
+	await page.goto('/#/');
+	await page.getByRole('link', { name: 'Colours' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Colours' })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'LedFx’s colours' })).toContainText('red');
+
+	await page.getByRole('button', { name: 'New colour' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByLabel('Name').fill('red');
+	await expect(dialog.getByText('This name is taken.')).toBeVisible();
+	await dialog.getByLabel('Name').fill('Lagoon');
+	await dialog.getByLabel('Colour', { exact: true }).fill('#00ff00');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	const id = (await own()).find(({ name }) => name === 'Lagoon')!.id;
+	const reef = async () => (await own()).find((each) => each.id === id);
+
+	await page.getByRole('button', { name: 'More for Lagoon' }).click();
+	await page.getByRole('menuitem', { name: 'Rename…' }).click();
+	await dialog.getByLabel('Name').fill('Reef');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('button', { name: 'Reef', exact: true })).toBeVisible();
+	expect((await reef())?.name).toBe('Reef');
+
+	// The popover at a light leads here, and back there the light takes it.
+	await page.goto(`/#/lights/${SHELF}`);
+	const trigger = page
+		.locator('[data-field=color]')
+		.getByRole('button', { name: 'Color', exact: true });
+	await trigger.click();
+	await page.getByRole('button', { name: 'Reef', exact: true }).click();
+	await expect.poll(colorOfShelf).toBe(id);
+	await page.getByRole('link', { name: 'All your colours' }).click();
+	await expect(page.getByText('On Shelf strip')).toBeVisible();
+
+	await page.getByRole('button', { name: 'Reef', exact: true }).click();
+	await expect(dialog.getByText('changes at once')).toBeVisible();
+	const preview = dialog.getByLabel('Live preview of Shelf strip');
+	await expect.poll(() => isGreen(preview)).toBe(true);
+	await dialog.getByLabel('Colour', { exact: true }).fill('#0000ff');
+	await expect.poll(async () => (await reef())?.value).toBe('#0000ff');
+	await expect.poll(() => isGreen(preview)).toBe(false);
+	expect(await colorOfShelf()).toBe(id);
+	await dialog.getByRole('button', { name: 'Done' }).click();
+
+	// What follows it is named, and it stays for as long as anything does.
+	const scene = await request.post('/api/v2/scenes', {
+		data: {
+			name: 'Sea',
+			virtuals: [
+				{
+					virtual_id: SHELF,
+					action: 'activate',
+					effect: { type: 'single_color', config: { color: id } }
+				}
+			]
+		}
+	});
+	const { id: sceneId } = await scene.json();
+	const presets = '/api/v2/effects/single_color/presets';
+	expect(
+		(await request.post(`/api/v2/virtuals/${SHELF}/save-preset`, { data: { name: 'Deep' } })).ok()
+	).toBe(true);
+	const presetId = (await read(request, presets)).find(
+		({ name }: { name: string }) => name === 'Deep'
+	).id;
+	await page.getByRole('button', { name: 'Reef', exact: true }).click();
+	const uses = dialog.getByRole('list', { name: 'What uses it' }).getByRole('listitem');
+	await expect(uses).toHaveText([/^Sea\s+a scene$/, /^Deep\s+a preset of Single Color$/i]);
+	await dialog.getByRole('button', { name: 'Done' }).click();
+
+	await page.getByRole('button', { name: 'More for Reef' }).click();
+	await page.getByRole('menuitem', { name: 'Remove…' }).click();
+	await expect(uses).toHaveText(['Shelf strip', /^Sea/, /^Deep/]);
+	await expect(dialog.getByRole('button', { name: 'Remove' })).toBeDisabled();
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+	expect((await request.delete(`/api/v2/scenes/${sceneId}`)).ok()).toBe(true);
+	expect((await request.delete(`${presets}/${presetId}`)).ok()).toBe(true);
+	await request.put(effect, { data: { type: 'rainbow' } });
+	// The effect it had is in the light's history, which keeps the look and not the id.
+	await page.getByRole('button', { name: 'More for Reef' }).click();
+	await page.getByRole('menuitem', { name: 'Remove…' }).click();
+	await dialog.getByRole('button', { name: 'Remove' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Reef', exact: true })).toBeHidden();
+	expect(await reef()).toBeUndefined();
+});
+
+test('make a gradient on the page, change it and remove it', async ({ page, request }) => {
+	const own = async (): Promise<{ name: string; value: string }[]> =>
+		(await read(request, '/api/v2/gradients')).filter(
+			({ builtin }: { builtin: boolean }) => !builtin
+		);
+	const harbour = async () => (await own()).find(({ name }) => name === 'Harbour');
+	await page.goto('/#/colors');
+	await page.getByRole('button', { name: 'New gradient' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByLabel('Name').fill('Harbour');
+	await dialog.getByLabel('Colour 1', { exact: true }).fill('#00ff00');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+
+	await page.getByRole('button', { name: 'Harbour', exact: true }).click();
+	await expect(dialog.getByText('No light has it now.')).toBeVisible();
+	await dialog.getByRole('button', { name: 'Add a colour', exact: true }).click();
+	await expect.poll(async () => (await harbour())?.value).toContain('50%');
+	await dialog.getByRole('button', { name: 'Done' }).click();
+
+	await page.getByRole('button', { name: 'More for Harbour' }).click();
+	await page.getByRole('menuitem', { name: 'Remove…' }).click();
+	await dialog.getByRole('button', { name: 'Remove' }).click();
+	await expect(page.getByRole('button', { name: 'Harbour', exact: true })).toBeHidden();
+	expect(await harbour()).toBeUndefined();
+});
+
+test('the page says what to do when you have none yet', async ({ page }) => {
+	// The shared LedFx has some of its own, which other tests need.
+	await page.route(/\/api\/v2\/(colors|gradients)$/, async (route) => {
+		const answer = await route.fetch();
+		const all: { builtin: boolean }[] = await answer.json();
+		await route.fulfill({ response: answer, json: all.filter(({ builtin }) => builtin) });
+	});
+	await page.goto('/#/colors');
+	await expect(page.getByText('No colours of your own yet')).toBeVisible();
+	await expect(page.getByText('No gradients of your own yet')).toBeVisible();
+});

@@ -1,0 +1,135 @@
+import type { APIRequestContext } from '@playwright/test';
+import { chooseInput, playBeat } from '../scripts/sound.ts';
+import { DESK, expect, test, read } from './fixtures/ledfx';
+import { addScene, removeScene } from './fixtures/scenes';
+
+/** What LedFx has in a section of its config. */
+const sectionOf = async (request: APIRequestContext, section: string) =>
+	(await read(request, '/api/config'))[section];
+
+test('choose an input, see that LedFx hears it, set what counts as silence', async ({
+	page,
+	request,
+	ledfx
+}) => {
+	const beat = await playBeat(ledfx.url, 'Kitchen radio');
+	await page.goto('/#/');
+	await page.getByRole('link', { name: 'Audio' }).click();
+	const status = page.getByRole('region', { name: 'What LedFx hears' }).getByRole('status');
+	await expect(page.getByText("LedFx can't hear anything.")).toBeVisible();
+	await page.getByRole('radio', { name: 'Kitchen radio' }).check();
+	await expect(page.getByRole('radio', { name: 'Kitchen radio' })).toBeChecked();
+	await request.put(`/api/v2/virtuals/${DESK}/effect`, { data: { type: 'energy' } });
+	await expect(status).toContainText('hears sound');
+
+	const minimum = page.getByRole('spinbutton', { name: 'Silence up to' });
+	await minimum.fill('1');
+	await minimum.press('Enter');
+	await expect(status).toContainText('Silence');
+	await minimum.fill('0.2');
+	await minimum.press('Enter');
+	await expect(status).toContainText('hears sound');
+
+	await minimum.fill('7');
+	await minimum.press('Enter');
+	await expect(page.locator('[data-field=min_volume]').getByRole('alert')).toBeVisible();
+	beat.stop();
+	// The tests of a worker share one LedFx, and others start with a light that shows nothing.
+	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
+});
+
+test('a scene starts when the sound stops, and goes when it is back', async ({
+	page,
+	request,
+	ledfx
+}) => {
+	const scene = await addScene(request, 'Quiet', DESK, 'single_color');
+	const beat = await playBeat(ledfx.url, 'Kitchen radio');
+	await chooseInput(ledfx.url, 'Kitchen radio');
+	await request.put(`/api/v2/virtuals/${DESK}/effect`, { data: { type: 'energy' } });
+
+	await page.goto('/#/audio');
+	const silence = page.getByRole('region', { name: 'Silence' });
+	const stored = async () => (await read(request, '/api/v2/config')).silence_scene;
+	const what = silence.getByRole('combobox', { name: 'What to do' });
+	await what.click();
+	await page.getByRole('option', { name: 'Let go of the lights' }).click();
+	await expect.poll(async () => (await stored()).action).toEqual({ type: 'let_go' });
+	await what.click();
+	await page.getByRole('option', { name: 'Start a scene' }).click();
+	await expect(silence).toContainText('Nothing has changed yet.');
+	expect((await stored()).action).toEqual({ type: 'let_go' });
+	await silence.getByRole('combobox', { name: 'Scene', exact: true }).click();
+	await page.getByRole('option', { name: 'Quiet' }).click();
+	await expect(silence).not.toContainText('Nothing has changed yet.');
+	const seconds = silence.getByRole('spinbutton', { name: 'Seconds of silence' });
+	await seconds.fill('0.5');
+	await seconds.press('Enter');
+	await silence.getByRole('switch', { name: 'Change the lights when the sound stops' }).click();
+	await expect
+		.poll(stored)
+		.toEqual({ enabled: true, action: { type: 'scene', scene_id: scene }, timeout_seconds: 0.5 });
+
+	const patience = { timeout: 15_000 };
+	const desk = page.getByRole('article').filter({ hasText: 'Desk' });
+	const setMinimum = (min_volume: number) =>
+		request.put('/api/config', { data: { audio: { min_volume } } });
+	await page.goto('/#/');
+	await expect(desk).toContainText('Energy');
+	await setMinimum(1);
+	await expect(desk).toContainText('Single Color', { ...patience, ignoreCase: true });
+	await setMinimum(0.2);
+	await expect(desk).toContainText('Energy', patience);
+
+	await page.request.patch('/api/v2/config', {
+		data: { silence_scene: { action: { type: 'dark' } } }
+	});
+	await setMinimum(1);
+	await expect(desk.getByRole('switch')).not.toBeChecked(patience);
+	await setMinimum(0.2);
+	await expect(desk.getByRole('switch')).toBeChecked(patience);
+	await expect(desk).toContainText('Energy');
+
+	beat.stop();
+	await request.put('/api/config', { data: { silence_scene: { enabled: false } } });
+	await removeScene(request, scene);
+	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
+});
+
+test('change how the sound is split', async ({ page, request }) => {
+	await page.goto('/#/audio');
+	const form = page.getByRole('region', { name: 'How the sound is split' });
+	const highest = form.getByRole('textbox', { name: 'Highest frequencies (Hz)' });
+	await expect(highest).toHaveValue('350, 2000, 15000');
+	await highest.fill('400 2000, 12000');
+	await highest.press('Enter');
+	const frequencies = async () => (await sectionOf(request, 'melbanks')).max_frequencies;
+	await expect.poll(frequencies).toEqual([400, 2000, 12000]);
+	await highest.fill('400, high');
+	await highest.press('Enter');
+	await expect(form.getByRole('alert')).toBeVisible();
+	await expect(highest).toHaveValue('400, 2000, 12000');
+	await form.getByRole('button', { name: 'Reset Highest frequencies (Hz)' }).click();
+	await expect.poll(frequencies).toEqual([350, 2000, 15000]);
+});
+
+test('an input that LedFx refuses isn’t chosen', async ({ page, ledfx }) => {
+	const beats = [];
+	for (const name of ['Kitchen radio', 'Bedroom radio'])
+		beats.push(await playBeat(ledfx.url, name));
+	await chooseInput(ledfx.url, 'Bedroom radio');
+	await page.goto('/#/audio');
+	const kitchen = page.getByRole('radio', { name: 'Kitchen radio' });
+	const bedroom = page.getByRole('radio', { name: 'Bedroom radio' });
+	await expect(bedroom).toBeChecked();
+	await page.route('**/api/v2/config', (route) =>
+		route.request().method() === 'PATCH'
+			? route.fulfill({ status: 500, json: {} })
+			: route.continue()
+	);
+	await kitchen.click();
+	await expect(page.getByText("LedFx can't listen to Kitchen radio")).toBeVisible();
+	await expect(kitchen).not.toBeChecked();
+	await expect(bedroom).toBeChecked();
+	for (const beat of beats) beat.stop();
+});

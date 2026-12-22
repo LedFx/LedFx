@@ -1,0 +1,102 @@
+import { DESK, expect, PANEL, SHELF, test, removeAndConfirm } from './fixtures/ledfx';
+import { isGreen } from './fixtures/pixels';
+
+test('make a venue, colour its lights, change its pads, size and lights, and remove it', async ({
+	page,
+	request
+}) => {
+	const stored = async () => (await request.get('/api/v2/venues')).json();
+
+	await page.goto('/#/scenes');
+	await page.getByRole('button', { name: 'New venue' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('Stage');
+	await dialog.getByRole('checkbox', { name: 'Shelf strip' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('heading', { name: 'Stage', level: 1 })).toBeVisible();
+
+	// Smaller: the pads that fit stay.
+	const [before] = await stored();
+	const settings = page.getByRole('form', { name: 'Venue settings' });
+	for (const name of ['Rows of pads', 'Pads in a row']) {
+		const field = settings.getByRole('spinbutton', { name });
+		await field.fill('2');
+		await field.press('Tab');
+	}
+	await settings.getByRole('button', { name: 'Save' }).click();
+	const pads = page.getByRole('group', { name: 'Pads' });
+	await expect(pads.getByRole('button')).toHaveCount(4);
+	const { pads: old } = before.color_pads;
+	expect((await stored())[0].color_pads).toMatchObject({
+		rows: 2,
+		cols: 2,
+		pads: [0, 1, 4, 5].map((i) => old[i])
+	});
+
+	// A pad of our own colour, and one with a gradient.
+	await page.getByRole('button', { name: 'Change', exact: true }).click();
+	await pads.getByRole('button', { name: 'Pad 2' }).click();
+	const editor = page.getByRole('region', { name: 'Pad 2' });
+	await editor.getByRole('button', { name: 'Colour', exact: true }).click();
+	await page.getByLabel('Any colour').fill('#00ff00');
+	await expect.poll(async () => (await stored())[0].color_pads.pads[1].color).toBe('#00ff00');
+	await page.keyboard.press('Escape');
+	await pads.getByRole('button', { name: 'Pad 3' }).click();
+	const third = page.getByRole('region', { name: 'Pad 3' });
+	await third.getByRole('button', { name: 'Gradient', exact: true }).click();
+	await third.getByRole('button', { name: /^Gradient / }).click();
+	await page.getByRole('button', { name: 'Rainbow', exact: true }).click();
+	await expect
+		.poll(async () => (await stored())[0].color_pads.pads[2])
+		.toMatchObject({ gradient: expect.stringContaining('linear-gradient') });
+	expect((await stored())[0].color_pads.pads[1].color).toBe('#00ff00');
+
+	// The effect goes on in the colour of the pad, until it gets its own back.
+	const preview = page.getByLabel('Live preview of Shelf strip');
+	await expect.poll(() => isGreen(preview)).toBe(false);
+	await page.getByRole('button', { name: 'Use', exact: true }).click();
+	await pads.getByRole('button', { name: 'Pad 2' }).click();
+	await expect.poll(() => isGreen(preview)).toBe(true);
+	const pad = pads.getByRole('button', { name: 'Pad 2' });
+	await expect(pad).toHaveAttribute('aria-pressed', 'true');
+	const back = page.getByRole('button', { name: 'Back to their own colours' });
+	await back.click();
+	await expect.poll(() => isGreen(preview)).toBe(false);
+	await expect(pad).toHaveAttribute('aria-pressed', 'false');
+	await expect(back).toBeDisabled();
+
+	// Pressed elsewhere.
+	const override = `/api/v2/venues/${before.id}/override`;
+	await request.put(override, { data: { pad_index: 1 } });
+	await expect(pad).toHaveAttribute('aria-pressed', 'true');
+	await request.delete(override);
+	await expect(pad).toHaveAttribute('aria-pressed', 'false');
+
+	// A light that is in another venue moves.
+	const bar = await (await request.post('/api/v2/venues', { data: { name: 'Bar' } })).json();
+	await request.patch(`/api/v2/venues/${bar.id}`, { data: { virtual_ids: [DESK] } });
+	await page.getByRole('button', { name: 'Choose lights…' }).click();
+	await dialog.getByRole('checkbox', { name: /Desk.*Bar/ }).click();
+	await dialog.getByRole('checkbox', { name: 'Panel' }).click();
+	await dialog.getByRole('checkbox', { name: 'Shelf strip' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	const lightsOf = async () =>
+		Object.fromEntries(
+			(await stored()).map(({ name, virtual_ids }: { name: string; virtual_ids: string[] }) => [
+				name,
+				virtual_ids.toSorted()
+			])
+		);
+	expect(await lightsOf()).toEqual({ Bar: [], Stage: [DESK, PANEL].toSorted() });
+	expect(JSON.stringify(await lightsOf())).not.toContain(SHELF);
+
+	await removeAndConfirm(page);
+	const venues = page.getByRole('region', { name: 'Venues' });
+	await expect(venues.getByRole('link', { name: 'Bar' })).toBeVisible();
+	await expect(venues.getByRole('link', { name: 'Stage' })).toBeHidden();
+	await venues.getByRole('button', { name: 'More for Bar' }).click();
+	await page.getByRole('menuitem', { name: 'Remove…' }).click();
+	await dialog.getByRole('button', { name: 'Remove' }).click();
+	await expect(page.getByText('No venues yet')).toBeVisible();
+});
