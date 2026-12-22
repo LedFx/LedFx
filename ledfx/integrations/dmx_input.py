@@ -674,6 +674,17 @@ class DMXInput(Integration):
                     venue_ids.add(venue_id)
         return virtual_ids, venue_ids
 
+    @override
+    def entries_for_virtual(self, virtual_id: str) -> list[str]:
+        """The ids of the mappings on the virtual itself, not on its venue. When
+        it is deleted they stay, and do nothing."""
+        return [
+            mapping.id
+            for mapping in self._mappings
+            if isinstance(mapping.settings, ColorSettings | FixtureSettings)
+            and mapping.settings.virtual_id == virtual_id
+        ]
+
     def get_live_dmx(self) -> dict[str, list[int]]:
         """Return the latest DMX values per universe (for monitor / learn UI)."""
         return {str(u): list(stream.dmx) for u, stream in self._streams.items()}

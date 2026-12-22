@@ -6,6 +6,7 @@ from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.ids import VirtualIdParam
+from ledfx.api.v2.models.removal import Removal
 from ledfx.api.v2.models.virtuals import (
     Virtual,
     VirtualCreate,
@@ -131,6 +132,18 @@ async def duplicate_virtual(
 async def delete_virtual(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
     """Delete a virtual.
 
-    A device's own virtual takes its device with it. Scenes forget it.
+    A device's own virtual takes its device with it. Scenes and venues forget it;
+    see GET /virtuals/{virtual_id}/removal.
     """
     ledfx.virtuals.remove(virtual_id)
+
+
+@router.get("/virtuals/{virtual_id}/removal")
+async def get_virtual_removal(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> Removal:
+    """Get what deleting the virtual would take with it, and what it would change.
+
+    It changes nothing, and is worked out as the delete itself does. A device's
+    own virtual takes its device with it, so it answers as the device does.
+    """
+    removal = ledfx.virtuals.plan_removal(virtual_id)
+    return Removal.of(removal, ledfx.virtuals.references_to(removal.virtuals_to_remove))

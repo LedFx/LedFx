@@ -6858,42 +6858,6 @@
         "title": "DevicePatternPart",
         "type": "object"
       },
-      "DeviceRemoval": {
-        "description": "What goes when a device is deleted.",
-        "properties": {
-          "device_ids": {
-            "description": "The device, and each other device that goes with it: one whose own virtual would be left without pixels",
-            "items": {
-              "type": "string"
-            },
-            "title": "Device Ids",
-            "type": "array"
-          },
-          "shortened_virtual_ids": {
-            "description": "The virtuals that stay, without their pixels on those devices",
-            "items": {
-              "type": "string"
-            },
-            "title": "Shortened Virtual Ids",
-            "type": "array"
-          },
-          "virtual_ids": {
-            "description": "The virtuals that are deleted",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtual Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "device_ids",
-          "virtual_ids",
-          "shortened_virtual_ids"
-        ],
-        "title": "DeviceRemoval",
-        "type": "object"
-      },
       "DeviceSchema": {
         "properties": {
           "discoverable": {
@@ -23098,6 +23062,29 @@
         "title": "IntegrationCreate",
         "type": "object"
       },
+      "IntegrationEntries": {
+        "description": "What one integration keeps for a scene or a virtual.",
+        "properties": {
+          "entry_ids": {
+            "description": "The ids of its song triggers (Spotify), listeners (QLC+) or mappings (DMX input)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Entry Ids",
+            "type": "array"
+          },
+          "integration_id": {
+            "title": "Integration Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "integration_id",
+          "entry_ids"
+        ],
+        "title": "IntegrationEntries",
+        "type": "object"
+      },
       "IntegrationNotLoaded": {
         "description": "A stored integration that LedFx could not load: its type is not there any\nmore, or its settings are unusable. LedFx can't tell which of its settings\nare secret, so it shows none. It can only be shown and deleted.",
         "properties": {
@@ -28946,6 +28933,92 @@
         "title": "Release",
         "type": "object"
       },
+      "Removal": {
+        "description": "What goes and what changes when a device or a virtual is deleted.",
+        "properties": {
+          "changed_virtual_ids": {
+            "description": "The virtuals that stay, whose effect has a setting that names a deleted one: it goes back to its default",
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Virtual Ids",
+            "type": "array"
+          },
+          "device_ids": {
+            "description": "The devices that are deleted. A device takes each other device with it whose own virtual would be left without pixels, and a device's own virtual takes the device",
+            "items": {
+              "type": "string"
+            },
+            "title": "Device Ids",
+            "type": "array"
+          },
+          "dmx_mappings": {
+            "description": "The DMX mappings on a deleted virtual. They stay, and do nothing until they get another one",
+            "items": {
+              "$ref": "#/components/schemas/IntegrationEntries"
+            },
+            "title": "Dmx Mappings",
+            "type": "array"
+          },
+          "now_playing": {
+            "description": "The parts of now playing that lose a virtual to show on. A gradient left with none is switched off",
+            "items": {
+              "enum": [
+                "gradient",
+                "track_text",
+                "album_art"
+              ],
+              "type": "string"
+            },
+            "title": "Now Playing",
+            "type": "array"
+          },
+          "scene_ids": {
+            "description": "The scenes that change: they set a deleted virtual, or start an effect with a setting that names one",
+            "items": {
+              "type": "string"
+            },
+            "title": "Scene Ids",
+            "type": "array"
+          },
+          "shortened_virtual_ids": {
+            "description": "The virtuals that stay, without their pixels on those devices",
+            "items": {
+              "type": "string"
+            },
+            "title": "Shortened Virtual Ids",
+            "type": "array"
+          },
+          "venue_ids": {
+            "description": "The venues that lose a virtual",
+            "items": {
+              "type": "string"
+            },
+            "title": "Venue Ids",
+            "type": "array"
+          },
+          "virtual_ids": {
+            "description": "The virtuals that are deleted",
+            "items": {
+              "type": "string"
+            },
+            "title": "Virtual Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "device_ids",
+          "virtual_ids",
+          "shortened_virtual_ids",
+          "changed_virtual_ids",
+          "scene_ids",
+          "venue_ids",
+          "now_playing",
+          "dmx_mappings"
+        ],
+        "title": "Removal",
+        "type": "object"
+      },
       "RemovedReference": {
         "description": "An entry, a reference or a value that is gone.",
         "properties": {
@@ -29695,6 +29768,60 @@
           "action"
         ],
         "title": "SceneEffectBody",
+        "type": "object"
+      },
+      "SceneRemoval": {
+        "description": "What goes and what changes when a scene is deleted.",
+        "properties": {
+          "integrations": {
+            "description": "The triggers and listeners that are deleted",
+            "items": {
+              "$ref": "#/components/schemas/IntegrationEntries"
+            },
+            "title": "Integrations",
+            "type": "array"
+          },
+          "playlist_ids": {
+            "description": "The playlists that are deleted: they have no other scene",
+            "items": {
+              "type": "string"
+            },
+            "title": "Playlist Ids",
+            "type": "array"
+          },
+          "shortened_playlist_ids": {
+            "description": "The playlists that stay, without the scene",
+            "items": {
+              "type": "string"
+            },
+            "title": "Shortened Playlist Ids",
+            "type": "array"
+          },
+          "silence_scene": {
+            "description": "Whether this is the silence scene, which is then switched off",
+            "title": "Silence Scene",
+            "type": "boolean"
+          },
+          "startup_playlist": {
+            "description": "Whether LedFx starts with one of the deleted playlists. It then starts with none",
+            "title": "Startup Playlist",
+            "type": "boolean"
+          },
+          "startup_scene": {
+            "description": "Whether LedFx starts with this scene. It then starts with none",
+            "title": "Startup Scene",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "playlist_ids",
+          "shortened_playlist_ids",
+          "integrations",
+          "startup_scene",
+          "startup_playlist",
+          "silence_scene"
+        ],
+        "title": "SceneRemoval",
         "type": "object"
       },
       "SceneSnapshot": {
@@ -35873,7 +36000,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeviceRemoval"
+                  "$ref": "#/components/schemas/Removal"
                 }
               }
             },
@@ -35920,7 +36047,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Get what deleting the device would take with it.",
+        "summary": "Get what deleting the device would take with it, and what it would change.",
         "tags": [
           "devices"
         ]
@@ -41925,7 +42052,7 @@
     },
     "/api/v2/scenes/{scene_id}": {
       "delete": {
-        "description": "Playlists lose it (one left with no scene is deleted), and so do the startup\nand silence scenes and the integrations' triggers.",
+        "description": "Playlists lose it (one left with no scene is deleted), and so do the startup\nand silence scenes and the integrations' triggers; see GET\n/scenes/{scene_id}/removal.",
         "operationId": "delete_scene",
         "parameters": [
           {
@@ -42384,6 +42511,81 @@
           }
         },
         "summary": "Clear the effects of the virtuals that the scene sets.",
+        "tags": [
+          "scenes"
+        ]
+      }
+    },
+    "/api/v2/scenes/{scene_id}/removal": {
+      "get": {
+        "description": "It changes nothing, and is worked out as the delete itself does. The lights\nstay as they are.",
+        "operationId": "get_scene_removal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "scenes"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneRemoval"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get what deleting the scene would take with it, and what it would change.",
         "tags": [
           "scenes"
         ]
@@ -45641,7 +45843,7 @@
     },
     "/api/v2/virtuals/{virtual_id}": {
       "delete": {
-        "description": "A device's own virtual takes its device with it. Scenes forget it.",
+        "description": "A device's own virtual takes its device with it. Scenes and venues forget it;\nsee GET /virtuals/{virtual_id}/removal.",
         "operationId": "delete_virtual",
         "parameters": [
           {
@@ -49784,6 +49986,81 @@
         "summary": "List the presets of the effect the virtual runs, and which is active.",
         "tags": [
           "presets"
+        ]
+      }
+    },
+    "/api/v2/virtuals/{virtual_id}/removal": {
+      "get": {
+        "description": "It changes nothing, and is worked out as the delete itself does. A device's\nown virtual takes its device with it, so it answers as the device does.",
+        "operationId": "get_virtual_removal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "virtual_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Removal"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get what deleting the virtual would take with it, and what it would change.",
+        "tags": [
+          "virtuals"
         ]
       }
     },

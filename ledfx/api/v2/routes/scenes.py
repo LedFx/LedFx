@@ -6,6 +6,7 @@ from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.ids import SceneIdParam
+from ledfx.api.v2.models.removal import SceneRemoval
 from ledfx.api.v2.models.scenes import (
     Scene,
     SceneActivation,
@@ -117,11 +118,22 @@ async def delete_scene(scene_id: SceneIdParam, ledfx: LedFxDep) -> None:
     """Delete a scene, and what refers to it.
 
     Playlists lose it (one left with no scene is deleted), and so do the startup
-    and silence scenes and the integrations' triggers.
+    and silence scenes and the integrations' triggers; see GET
+    /scenes/{scene_id}/removal.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404
     ledfx.scenes.get_or_raise(scene_id)
     await ledfx.scenes.destroy(scene_id)
+
+
+@router.get("/scenes/{scene_id}/removal")
+async def get_scene_removal(scene_id: SceneIdParam, ledfx: LedFxDep) -> SceneRemoval:
+    """Get what deleting the scene would take with it, and what it would change.
+
+    It changes nothing, and is worked out as the delete itself does. The lights
+    stay as they are.
+    """
+    return SceneRemoval.of(ledfx.scenes.plan_removal(scene_id))
 
 
 @router.post("/scenes/{scene_id}/snapshot")

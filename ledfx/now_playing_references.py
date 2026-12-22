@@ -2,7 +2,8 @@
 virtuals each part shows on. When one is deleted, its manager calls forget_*
 to drop it from the settings, through the NowPlayingService that owns them."""
 
-from typing import TYPE_CHECKING
+from collections.abc import Collection
+from typing import TYPE_CHECKING, Literal
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import NowPlayingConfig
@@ -13,6 +14,9 @@ if TYPE_CHECKING:
 
 TRACK_TEXT_EFFECT_TYPE = "texter2d"
 """The effect that shows the track text, so whose presets it can use."""
+
+NowPlayingPart = Literal["gradient", "track_text", "album_art"]
+"""A part of the now-playing settings that lists virtuals to show on."""
 
 
 def ensure_references_exist(
@@ -56,6 +60,23 @@ def forget_preset(ledfx: "LedFxCore", effect_type: str, preset_id: str) -> None:
     if ledfx.presets.resolve(effect_type, preset_id) is not None:
         return
     ledfx.now_playing.update_config({"track_text": {"preset": ""}})
+
+
+def parts_showing_on(
+    ledfx: "LedFxCore", virtual_ids: Collection[VirtualIdStr]
+) -> list[NowPlayingPart]:
+    """The parts that list one of these virtuals: what forget_virtual changes."""
+    now_playing = ledfx.config.now_playing
+    listed: dict[NowPlayingPart, list[VirtualIdStr]] = {
+        "gradient": now_playing.gradient.virtual_ids,
+        "track_text": now_playing.track_text.virtual_ids,
+        "album_art": now_playing.album_art.virtual_ids,
+    }
+    return [
+        part
+        for part, listed_ids in listed.items()
+        if any(virtual_id in listed_ids for virtual_id in virtual_ids)
+    ]
 
 
 def forget_virtual(ledfx: "LedFxCore", virtual_id: VirtualIdStr) -> None:

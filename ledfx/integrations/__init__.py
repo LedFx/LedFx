@@ -4,7 +4,7 @@
 import asyncio
 import copy
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from enum import IntEnum
 from typing import TYPE_CHECKING, ClassVar, TypeVar
 
@@ -222,6 +222,16 @@ class Integration(BaseRegistry):
         For a type whose older versions stored names. Every other type's data
         is as it should be."""
         return data
+
+    def entries_for_scene(self, scene_id: str) -> list[str]:
+        """The ids of what forget_scene drops: a song trigger's, an event
+        listener's. None by default."""
+        return []
+
+    def entries_for_virtual(self, virtual_id: str) -> list[str]:
+        """The ids of what the integration keeps for a virtual, and goes on
+        keeping once that is deleted: a DMX mapping's. None by default."""
+        return []
 
     def forget_scene(self, scene_id: str) -> bool:
         """Drop what the integration's data keeps for a deleted scene.
@@ -508,6 +518,28 @@ class IntegrationManager(RegistryLoader[Integration]):
         if integration.active:
             await integration.deactivate_and_wait()
         await integration.on_delete()
+
+    def entries_for_scene(self, scene_id: str) -> dict[str, list[str]]:
+        """The ids of what each integration drops when the scene is deleted, by
+        the integration's id. Those that keep nothing for it are left out."""
+        entries = {
+            integration.id: integration.entries_for_scene(scene_id)
+            for integration in self.values()
+        }
+        return {integration_id: ids for integration_id, ids in entries.items() if ids}
+
+    def entries_for_virtuals(self, virtual_ids: Sequence[str]) -> dict[str, list[str]]:
+        """The ids of what each integration keeps for these virtuals, by the
+        integration's id. Those that keep nothing for them are left out."""
+        entries = {
+            integration.id: [
+                entry_id
+                for virtual_id in virtual_ids
+                for entry_id in integration.entries_for_virtual(virtual_id)
+            ]
+            for integration in self.values()
+        }
+        return {integration_id: ids for integration_id, ids in entries.items() if ids}
 
     def forget_scene(self, scene_id: str) -> None:
         """Drop what each integration keeps for a deleted scene (Spotify's

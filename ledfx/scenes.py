@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass
 from functools import cache
 from typing import TYPE_CHECKING
 
@@ -92,6 +93,21 @@ def shows_an_effect(virtual: "Virtual") -> bool:
     if effect is None or isinstance(effect, DummyEffect):
         return False
     return virtual.active
+
+
+@dataclass(frozen=True)
+class SceneRemoval:
+    """What deleting a scene deletes and changes beside it, worked out before
+    anything changes (see SceneManager.destroy)."""
+
+    playlist_ids: list[str]  # those deleted: it is their only scene
+    shortened_playlist_ids: list[str]
+    # The ids of what each integration drops, by the integration's id.
+    integration_entries: dict[str, list[str]]
+    is_startup_scene: bool
+    is_silence_scene: bool
+    # Whether one of the deleted playlists is the startup playlist.
+    takes_startup_playlist: bool
 
 
 class SceneManager:
@@ -476,6 +492,26 @@ class SceneManager:
 
         return True
 
+    def plan_removal(self, scene_id: str) -> SceneRemoval:
+        """What goes and changes when a scene is deleted. Changes nothing.
+        NotFound when there is no such scene."""
+        self.get_or_raise(scene_id)
+        config = self._ledfx.config
+        items_left = self._ledfx.playlists.items_without_scene(scene_id)
+        emptied = [
+            playlist_id for playlist_id, items in items_left.items() if not items
+        ]
+        return SceneRemoval(
+            playlist_ids=emptied,
+            shortened_playlist_ids=[
+                playlist_id for playlist_id, items in items_left.items() if items
+            ],
+            integration_entries=self._ledfx.integrations.entries_for_scene(scene_id),
+            is_startup_scene=config.startup_scene_id == scene_id,
+            is_silence_scene=config.silence_scene.scene_id == scene_id,
+            takes_startup_playlist=config.startup_playlist_id in emptied,
+        )
+
     async def destroy(self, scene_id: str) -> None:
         """Delete a scene and every stored reference to it, in one save:
         playlist items (a playlist left with none is deleted, and stopped
@@ -487,14 +523,13 @@ class SceneManager:
             _LOGGER.warning("Cannot delete non-existent scene id: %s", scene_id)
             return
         config = self._ledfx.config
-        was_startup_scene = config.startup_scene_id == scene_id
-        was_silence_scene = config.silence_scene.scene_id == scene_id
+        removal = self.plan_removal(scene_id)
         with self._ledfx.config_store.transaction(virtuals=()):
             self._ledfx.integrations.forget_scene(scene_id)
             self._ledfx.playlists.forget_scene(scene_id)
-            if was_startup_scene:
+            if removal.is_startup_scene:
                 config.startup_scene_id = SceneIdStr("")
-            if was_silence_scene:
+            if removal.is_silence_scene:
                 # Enabled with no scene, it would clear every virtual on
                 # silence, which the user never chose.
                 config.silence_scene = replace_model(
@@ -507,9 +542,9 @@ class SceneManager:
             self._last_activated_id = None
         self._ledfx.events.fire_event(SceneDeletedEvent(scene_id))
         self._ledfx.events.fire_event(SceneNamesChangedEvent())
-        if was_startup_scene:
+        if removal.is_startup_scene:
             self._ledfx.events.fire_event(ResourceChangedEvent(Resource.CONFIG, None))
-        if was_silence_scene:
+        if removal.is_silence_scene:
             # The silence scene controller hears this, and ends a silence
             # scene that is active or about to be.
             self._ledfx.events.fire_event(
@@ -518,6 +553,33 @@ class SceneManager:
                 )
             )
         await self._ledfx.playlists.follow_deletion()
+
+    def _settings_without(
+        self, entry: SceneVirtual, virtual_id: VirtualIdStr
+    ) -> dict[str, object]:
+        """What to change in entry's effect settings so that none names
+        virtual_id."""
+        if entry.type is None or entry.config is None:
+            return {}
+        return self._ledfx.effects.stored_settings_without_virtual(
+            entry.type, entry.config, virtual_id
+        )
+
+    def naming(self, virtual_ids: Collection[VirtualIdStr]) -> list[str]:
+        """The ids of the scenes that forget_virtual changes for one of these
+        virtuals: they set it, or an effect setting in them names it."""
+        return [
+            scene_id
+            for scene_id, scene in self._scenes.items()
+            if any(
+                virtual_id in scene.virtuals
+                or any(
+                    self._settings_without(entry, virtual_id)
+                    for entry in scene.virtuals.values()
+                )
+                for virtual_id in virtual_ids
+            )
+        ]
 
     def forget_virtual(self, virtual_id: VirtualIdStr) -> None:
         """Drop a deleted virtual from every scene: its own entry, and the
@@ -528,13 +590,10 @@ class SceneManager:
         for scene_id, scene in self._scenes.items():
             changed = scene.virtuals.pop(virtual_id, None) is not None
             for scene_virtual in scene.virtuals.values():
-                if scene_virtual.type is None or scene_virtual.config is None:
-                    continue
-                changes = self._ledfx.effects.stored_settings_without_virtual(
-                    scene_virtual.type, scene_virtual.config, virtual_id
-                )
-                scene_virtual.config.update(changes)
-                changed = changed or bool(changes)
+                changes = self._settings_without(scene_virtual, virtual_id)
+                if changes and scene_virtual.config is not None:
+                    scene_virtual.config.update(changes)
+                    changed = True
             if changed:
                 self._tell_changed(scene_id)
 

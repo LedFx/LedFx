@@ -277,6 +277,8 @@ def test_layer_get_routes_are_discovered() -> None:
         "/devices",
         "/devices/{device_id}",
         "/devices/{device_id}/removal",
+        "/virtuals/{virtual_id}/removal",
+        "/scenes/{scene_id}/removal",
         "/jobs/{job_id}",
         "/scenes",
         "/scenes/{scene_id}",
