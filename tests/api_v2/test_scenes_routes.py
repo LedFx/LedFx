@@ -546,6 +546,31 @@ async def test_a_snapshot_can_name_the_lights(v2_client: Client) -> None:
     await expect_problem(unknown, 404, "not-found")
 
 
+async def test_a_snapshot_can_rename_the_scene_in_the_same_step(
+    v2_client: Client,
+) -> None:
+    await _run_red_on_bird(v2_client)
+    core = core_of(v2_client)
+    core.config_store.request_save.reset_mock()
+    path = f"{S}/{PARTY}/snapshot"
+    resp = await v2_client.post(
+        path, json={"name": "After Party", "virtual_ids": [IDS.bird]}
+    )
+    assert resp.status == 200, await resp.text()
+    scene: SceneJson = await resp.json()
+    assert (scene["id"], scene["name"]) == (PARTY, "After Party")
+    assert scene["virtuals"][0]["action"] == "activate"
+    core.config_store.request_save.assert_called_once_with()
+
+    before = _stored(v2_client, PARTY).model_dump()
+    taken = await v2_client.post(path, json={"name": " every "})
+    await expect_problem(taken, 409, "conflict")
+    for name in ("", "  "):
+        blank = await v2_client.post(path, json={"name": name})
+        await expect_problem(blank, 422, "validation")
+    assert _stored(v2_client, PARTY).model_dump() == before
+
+
 async def test_a_snapshot_keeps_the_entries_it_does_not_set(
     v2_client: Client,
 ) -> None:

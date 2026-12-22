@@ -98,7 +98,7 @@ Scenes:
 | `PATCH /scenes/{scene_id}` | Change only what you send: `name`, `image`, `tags`, `virtuals` |
 | `GET /scenes/{scene_id}/removal` | What deleting the scene would delete and change |
 | `DELETE /scenes/{scene_id}` | Delete a scene, and what refers to it |
-| `POST /scenes/{scene_id}/snapshot` | Give a scene what its virtuals run now, or those of `virtual_ids` |
+| `POST /scenes/{scene_id}/snapshot` | Give a scene what its virtuals run now, or those of `virtual_ids`. With `name` it is renamed in the same step |
 | `POST /scenes/{scene_id}/activate` | Give the virtuals what the scene has for them; `not_set` names those that could not be set, and why |
 | `POST /scenes/{scene_id}/deactivate` | Clear the effects of the virtuals that the scene sets |
 

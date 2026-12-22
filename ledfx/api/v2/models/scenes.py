@@ -318,11 +318,12 @@ class SceneUpdateView(BaseModel):
 
 class SceneSnapshot(BaseModel):
     """POST /scenes/{scene_id}/snapshot: the virtuals the scene is to have
-    (default: those it has)."""
+    (default: those it has), and a new name for it (default: the one it has)."""
 
     model_config = _CLOSED
 
     virtual_ids: VirtualIds | None = None
+    name: SceneName | None = None
 
 
 class SceneActivation(BaseModel):
