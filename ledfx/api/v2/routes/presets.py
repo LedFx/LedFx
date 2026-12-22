@@ -4,10 +4,12 @@ virtual."""
 from pydantic import ValidationError
 
 from ledfx.api.v2.core.binding import LedFxDep
+from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.ids import PresetIdParam, VirtualIdParam
 from ledfx.api.v2.models.plugins import (
     TypeId,
+    checked_change,
     checked_config,
     registered_variant,
 )
@@ -20,6 +22,8 @@ from ledfx.api.v2.models.presets import (
     VirtualPreset,
 )
 from ledfx.api.v2.models.virtuals import EffectHistoryItem, shown_effect
+from ledfx.configuration.models import Preset as StoredPreset
+from ledfx.configuration.plugin import PluginConfig
 from ledfx.errors import Conflict, ensure_writable
 from ledfx.virtuals import stale_stored
 
@@ -62,21 +66,39 @@ async def get_preset(
 
 
 @router.patch("/effects/{effect_type}/presets/{preset_id}")
-async def rename_preset(
+async def update_preset(
     effect_type: TypeId,
     preset_id: PresetIdParam,
-    body: PresetUpdate,
+    body: Partial[PresetUpdate],
     ledfx: LedFxDep,
 ) -> Preset:
-    """Rename a preset. Its id stays the same.
+    """Rename a preset, change its settings, or both.
 
+    Its id and its place in the list stay the same. Only what is sent changes,
+    all or nothing. A config object merges into the preset's settings: one that
+    is left out keeps its value. To replace them all, send every setting, for
+    example the whole config of the effect a virtual runs. The settings are
+    checked against the type's; one the change leaves alone is kept even if it
+    lies outside the bounds v2 accepts in a request.
     409 for a built-in preset, and for a name that another of the user's
-    presets for this type has. To change a preset's settings, save a virtual's
-    effect under its name.
+    presets for this type has.
     """
     ensure_writable(ledfx)  # safe mode answers before a 409 or a 404
     ledfx.presets.ensure_not_builtin(effect_type, preset_id)
-    ledfx.presets.rename(effect_type, preset_id, body.name)
+    preset = ledfx.presets.get_or_raise(effect_type, preset_id)
+    update = body.apply(StoredPreset(name=preset.name, config={}), view=StoredPreset)
+    changed = {path[0] for path in body.changed}
+    changes = None
+    if "config" in changed:
+        variant = registered_variant("effect", effect_type)
+        stored = PluginConfig.model_validate(preset.config)
+        changes = checked_change(variant, stored, update.config)
+    ledfx.presets.update(
+        effect_type,
+        preset_id,
+        name=update.name if "name" in changed else None,
+        changes=changes,
+    )
     return Preset.of(ledfx.presets.get_or_raise(effect_type, preset_id))
 
 

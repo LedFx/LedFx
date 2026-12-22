@@ -18841,6 +18841,21 @@
               }
             ],
             "title": "Config"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The effect type the change is for: when another one runs, or none, it is a 409 and nothing changes",
+            "title": "Type"
           }
         },
         "required": [
@@ -24320,8 +24335,269 @@
       },
       "PresetUpdate": {
         "additionalProperties": false,
-        "description": "PATCH /effects/{effect_type}/presets/{preset_id}: a new name.",
+        "description": "PATCH /effects/{effect_type}/presets/{preset_id} (as\nPartial[PresetUpdate]): any of these. config merges into the preset's\nsettings.",
         "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectConfig_bands",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bands_matrix",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bar",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blade_power_plus",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bleep",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blender",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_block_reflections",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blocks",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_clone",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_concentric",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_crawler",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_digitalrain2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_energy",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_energy2",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_equalizer",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_equalizer2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_fade",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_filter",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_fire",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_flame2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_frontend",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_game_of_life",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_gifplayer",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_glitch",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_gradient",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_hierarchy",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_imagespin",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_keybeat2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_lava_lamp",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_magnitude",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_marching",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_melt",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_melt_and_sparkle",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_metro",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_multiBar",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_noise2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_number",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_pitchSpectrum",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_pixels",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_plasma2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_plasmawled",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_power",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_radial",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_rain",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_rainbow",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_random_flash",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_real_strobe",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan_and_flare",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan_multi",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scroll",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scroll_plus",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_singleColor",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_smoke2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_soap2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_spectrum",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_spotlight",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_strobe",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_texter2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_twinklefox",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_vumeter",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_water",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_waterfall2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_wavelength",
+                "unevaluatedProperties": false
+              }
+            ],
+            "title": "Config"
+          },
           "name": {
             "maxLength": 128,
             "minLength": 1,
@@ -24330,8 +24606,284 @@
           }
         },
         "required": [
-          "name"
+          "name",
+          "config"
         ],
+        "title": "PresetUpdate",
+        "type": "object"
+      },
+      "PresetUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /effects/{effect_type}/presets/{preset_id} (as\nPartial[PresetUpdate]): any of these. config merges into the preset's\nsettings.",
+        "properties": {
+          "config": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectConfig_bands",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bands_matrix",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bar",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blade_power_plus",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_bleep",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blender",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_block_reflections",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_blocks",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_clone",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_concentric",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_crawler",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_digitalrain2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_energy",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_energy2",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_equalizer",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_equalizer2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_fade",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_filter",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_fire",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_flame2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_frontend",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_game_of_life",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_gifplayer",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_glitch",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_gradient",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_hierarchy",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_imagespin",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_keybeat2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_lava_lamp",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_magnitude",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_marching",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_melt",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_melt_and_sparkle",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_metro",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_multiBar",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_noise2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_number",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_pitchSpectrum",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_pixels",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_plasma2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_plasmawled",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_power",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_radial",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_rain",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_rainbow",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_random_flash",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_real_strobe",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan_and_flare",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scan_multi",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scroll",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_scroll_plus",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_singleColor",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_smoke2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_soap2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_spectrum",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_spotlight",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_strobe",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_texter2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_twinklefox",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_vumeter",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_water",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_waterfall2d",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_wavelength",
+                "unevaluatedProperties": false
+              }
+            ],
+            "title": "Config"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
         "title": "PresetUpdate",
         "type": "object"
       },
@@ -31430,8 +31982,8 @@
         ]
       },
       "patch": {
-        "description": "409 for a built-in preset, and for a name that another of the user's\npresets for this type has. To change a preset's settings, save a virtual's\neffect under its name.",
-        "operationId": "rename_preset",
+        "description": "Its id and its place in the list stay the same. Only what is sent changes,\nall or nothing. A config object merges into the preset's settings: one that\nis left out keeps its value. To replace them all, send every setting, for\nexample the whole config of the effect a virtual runs. The settings are\nchecked against the type's; one the change leaves alone is kept even if it\nlies outside the bounds v2 accepts in a request.\n409 for a built-in preset, and for a name that another of the user's\npresets for this type has.",
+        "operationId": "update_preset",
         "parameters": [
           {
             "in": "path",
@@ -31458,7 +32010,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PresetUpdate"
+                "$ref": "#/components/schemas/PresetUpdatePartial"
               }
             }
           },
@@ -31556,7 +32108,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Rename a preset. Its id stays the same.",
+        "summary": "Rename a preset, change its settings, or both.",
         "tags": [
           "presets"
         ]
@@ -39938,7 +40490,7 @@
         ]
       },
       "patch": {
-        "description": "The settings are checked against the running effect's type. A setting\nthe change leaves alone is kept even if it lies outside the bounds v2\naccepts in a request. A colour\nchange on an effect that blends colours restarts it, so it fades in.\nA restart keeps the virtual's pause state.",
+        "description": "With type, it is a 409 and nothing changes when another effect runs, or\nnone: a client that edits the effect it last read can't change one that\nstarted meanwhile. While a temporary effect runs, that is the one changed.\nThe settings are checked against the running effect's type. A setting\nthe change leaves alone is kept even if it lies outside the bounds v2\naccepts in a request. A colour\nchange on an effect that blends colours restarts it, so it fades in.\nA restart keeps the virtual's pause state.",
         "operationId": "update_effect",
         "parameters": [
           {

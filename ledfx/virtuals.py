@@ -3476,9 +3476,7 @@ class VirtualManager:
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
-        effect = self._running_effect(virtual)
-        if type_id is not None and effect.type != type_id:
-            raise Conflict(f"Virtual {virtual_id} runs {effect.type}, not {type_id}")
+        effect = self._running_effect(virtual, of_type=type_id)
         if restarts_effect(effect, patch):
             try:
                 merged = effect.stored_config.with_values(**patch.as_dict())
@@ -3783,11 +3781,12 @@ class VirtualManager:
         return effect.type, effect.config
 
     def running_effect_as_stored(
-        self, virtual_id: VirtualIdStr
+        self, virtual_id: VirtualIdStr, *, of_type: str | None = None
     ) -> tuple[str, PluginConfig]:
         """As running_effect, with the settings as they are stored
-        (Effect.stored_config)."""
-        effect = self._running_effect(self.get_or_raise(virtual_id))
+        (Effect.stored_config). With of_type, also Conflict when an effect of
+        another type runs."""
+        effect = self._running_effect(self.get_or_raise(virtual_id), of_type=of_type)
         return effect.type, effect.stored_config
 
     def lasting_effect(self, virtual_id: VirtualIdStr) -> PreviousEffect | None:
@@ -3805,10 +3804,17 @@ class VirtualManager:
         they are over."""
         return self._temporary_effects.will_run(self.get_or_raise(virtual_id))
 
-    def _running_effect(self, virtual: Virtual) -> Effect:
+    def _running_effect(
+        self, virtual: Virtual, *, of_type: str | None = None
+    ) -> Effect:
+        """The effect that a change of settings changes: while a temporary
+        effect runs, that one. Raises Conflict when none runs, and with
+        of_type when one of another type runs."""
         effect = virtual.active_effect
         if not effect or isinstance(effect, DummyEffect):
             raise Conflict(f"Virtual {virtual.id} has no active effect")
+        if of_type is not None and effect.type != of_type:
+            raise Conflict(f"Virtual {virtual.id} runs {effect.type}, not {of_type}")
         return effect
 
     # ---- bulk actions and tools --------------------------------------------
