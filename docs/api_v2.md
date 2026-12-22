@@ -35,7 +35,7 @@ Virtuals:
 | `POST /virtuals` | Create a virtual (`{"config": {"name": "Küche"}}`); the id comes from the name (`k-che`) and is in the `Location` header |
 | `PATCH /virtuals/{virtual_id}` | Change only what you send: `config` settings, `segments`, `active`, `dmx_paused` |
 | `DELETE /virtuals/{virtual_id}` | Delete a virtual |
-| `GET`, `PUT`, `PATCH`, `DELETE /virtuals/{virtual_id}/effect` | Read, start (`{"type": "rainbow", "config": {…}}`), adjust (`{"config": {"speed": 2}}`) or clear the effect |
+| `GET`, `PUT`, `PATCH`, `DELETE /virtuals/{virtual_id}/effect` | Read, start (`{"type": "rainbow", "config": {…}}`), adjust (`{"config": {"speed": 2}}`; with `"type": "rainbow"` a 409 if another effect runs) or clear the effect |
 | `POST /virtuals/{virtual_id}/effect/randomize`, `…/effect/reset` | Random or default settings for the running effect |
 | `GET /virtuals/{virtual_id}/effects`, `DELETE …/effects/{effect_type}` | The effect types this virtual remembers settings for |
 | `POST /virtuals/{virtual_id}/fallback` | Return now to the effect a timed effect replaced, and to the virtuals it paused |

@@ -18674,6 +18674,21 @@
               }
             ],
             "title": "Config"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The effect type the change is for: when another one runs, or none, it is a 409 and nothing changes",
+            "title": "Type"
           }
         },
         "required": [
@@ -38559,7 +38574,7 @@
         ]
       },
       "patch": {
-        "description": "The settings are checked against the running effect's type. A setting\nthe change leaves alone is kept even if it lies outside the bounds v2\naccepts in a request. A colour\nchange on an effect that blends colours restarts it, so it fades in.\nA restart keeps the virtual's pause state.",
+        "description": "With type, it is a 409 and nothing changes when another effect runs, or\nnone: a client that edits the effect it last read can't change one that\nstarted meanwhile. While a temporary effect runs, that is the one changed.\nThe settings are checked against the running effect's type. A setting\nthe change leaves alone is kept even if it lies outside the bounds v2\naccepts in a request. A colour\nchange on an effect that blends colours restarts it, so it fades in.\nA restart keeps the virtual's pause state.",
         "operationId": "update_effect",
         "parameters": [
           {

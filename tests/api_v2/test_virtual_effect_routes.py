@@ -14,6 +14,7 @@ from ledfx.color import LEDFX_COLOR_IDS, LEDFX_GRADIENT_IDS
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import EffectEntry, Segment
 from ledfx.configuration.plugin import PluginConfig
+from ledfx.venues import VenueManager
 from tests.api_v2.virtuals_client import (
     BIRD,
     Client,
@@ -240,6 +241,79 @@ def test_a_stored_setting_of_the_wrong_type_is_a_409() -> None:
     with pytest.raises(PatchValidationError) as info:
         checked_config(variant, {"speed": "x", "brightness": 0.5}, {"brightness": 0.5})
     assert (info.value.status, info.value.stored_field) == (409, "config.speed")
+
+
+async def test_patch_for_the_running_type_changes_it(v2_client: Client) -> None:
+    await _put(v2_client, {"type": "rainbow"})
+    resp = await v2_client.patch(
+        EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
+    )
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["config"]["speed"] == 3.0
+
+
+async def test_patch_for_another_type_changes_nothing(v2_client: Client) -> None:
+    """A client that edits the effect it last read learns that another one runs
+    now, also when its settings would not fit that one."""
+    await _put(v2_client, {"type": "rainbow"})
+    core = core_of(v2_client)
+    saved = core.config.model_dump()
+    core.config_store.request_save.reset_mock()
+    resp = await v2_client.patch(
+        EFFECT, json={"type": "singleColor", "config": {"color": "#ff0000"}}
+    )
+    body = await expect_problem(resp, 409, "conflict")
+    assert body["detail"] == "Virtual dj bird runs rainbow, not singleColor"
+    assert core.config.model_dump() == saved
+    core.config_store.request_save.assert_not_called()
+
+
+async def test_patch_for_a_type_while_none_runs_is_a_conflict(
+    v2_client: Client,
+) -> None:
+    resp = await v2_client.patch(
+        EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
+    )
+    body = await expect_problem(resp, 409, "conflict")
+    assert body["detail"] == "Virtual dj bird has no active effect"
+
+
+async def test_patch_for_a_type_means_the_temporary_effect_while_it_runs(
+    v2_client: Client,
+) -> None:
+    """The temporary effect is the one a PATCH changes, not the one its end
+    brings back."""
+    await _put(v2_client, {"type": "rainbow"})
+    await _put(v2_client, {"type": "singleColor", "fallback_s": 60})
+    lasting = await v2_client.patch(
+        EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
+    )
+    await expect_problem(lasting, 409, "conflict")
+    temporary = await v2_client.patch(
+        EFFECT, json={"type": "singleColor", "config": {"color": "blue"}}
+    )
+    assert temporary.status == 200, await temporary.text()
+    assert (await temporary.json())["config"]["color"] == "#0000ff"
+
+
+async def test_patch_for_a_type_means_the_effect_under_a_pad(
+    v2_client: Client,
+) -> None:
+    """A pad gives the effect its colour; the effect runs on."""
+    await _put(v2_client, {"type": "rainbow"})
+    core = core_of(v2_client)
+    core.venues = VenueManager(core)
+    core.venues.create("Stage", rows=1, cols=1)
+    core.venues.add_virtual("stage", VirtualIdStr("dj bird"))
+    core.venues.activate_override("stage", 0)
+    resp = await v2_client.patch(
+        EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
+    )
+    assert resp.status == 200, await resp.text()
+    other = await v2_client.patch(
+        EFFECT, json={"type": "singleColor", "config": {"color": "blue"}}
+    )
+    await expect_problem(other, 409, "conflict")
 
 
 async def test_patch_without_an_effect_is_a_conflict(v2_client: Client) -> None:

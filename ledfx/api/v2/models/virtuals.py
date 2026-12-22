@@ -342,6 +342,11 @@ class EffectPatch(BaseModel):
 
     model_config = _LAZY
 
+    type: TypeId | None = Field(
+        default=None,
+        description="The effect type the change is for: when another one runs, "
+        "or none, it is a 409 and nothing changes",
+    )
     config: EffectConfigPatchBody
 
 
