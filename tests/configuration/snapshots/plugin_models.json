@@ -1464,7 +1464,11 @@
     "default": false,
     "description": "Enable diagnostic logging",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
    },
    "advanced": {
     "anyOf": [
