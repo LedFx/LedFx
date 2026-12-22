@@ -27025,16 +27025,20 @@
         "additionalProperties": false,
         "properties": {
           "duration": {
+            "description": "How long the cover stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
-            "title": "Duration",
+            "title": "Seconds",
             "type": "integer"
           },
           "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
+            "description": "It shows on the lights each time it changes.",
+            "title": "Show the cover",
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
           "virtual_ids": {
+            "description": "Where the cover shows. It is made for rows, as a matrix has.",
             "items": {
               "maxLength": 128,
               "minLength": 1,
@@ -27042,7 +27046,7 @@
               "x-ledfx-enum-source": "virtuals"
             },
             "maxItems": 1024,
-            "title": "Virtual Ids",
+            "title": "Lights",
             "type": "array"
           }
         },
@@ -27058,16 +27062,20 @@
         "additionalProperties": false,
         "properties": {
           "duration": {
+            "description": "How long the cover stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
-            "title": "Duration",
+            "title": "Seconds",
             "type": "integer"
           },
           "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
+            "description": "It shows on the lights each time it changes.",
+            "title": "Show the cover",
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
           "virtual_ids": {
+            "description": "Where the cover shows. It is made for rows, as a matrix has.",
             "items": {
               "maxLength": 128,
               "minLength": 1,
@@ -27075,7 +27083,7 @@
               "x-ledfx-enum-source": "virtuals"
             },
             "maxItems": 1024,
-            "title": "Virtual Ids",
+            "title": "Lights",
             "type": "array"
           }
         },
@@ -27126,17 +27134,28 @@
         "additionalProperties": false,
         "properties": {
           "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
+            "description": "Effects with a gradient take one made of the cover's colours.",
+            "title": "Colour the lights like the cover",
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
           "variant": {
+            "description": "How much the cover's colours are changed to suit LEDs.",
             "enum": [
               "led_safe",
               "led_punchy",
               "led_max"
             ],
-            "title": "Variant",
-            "type": "string"
+            "title": "Colours",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "led_max": "Also the brightest."
+            },
+            "x-ledfx-labels": {
+              "led_max": "Strongest",
+              "led_punchy": "Stronger",
+              "led_safe": "As on the cover"
+            }
           },
           "virtual_ids": {
             "anyOf": [
@@ -27155,7 +27174,8 @@
                 "type": "null"
               }
             ],
-            "title": "Virtual Ids"
+            "description": "Choose none to colour every light (null).",
+            "title": "Lights"
           }
         },
         "required": [
@@ -27170,17 +27190,28 @@
         "additionalProperties": false,
         "properties": {
           "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
+            "description": "Effects with a gradient take one made of the cover's colours.",
+            "title": "Colour the lights like the cover",
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
           "variant": {
+            "description": "How much the cover's colours are changed to suit LEDs.",
             "enum": [
               "led_safe",
               "led_punchy",
               "led_max"
             ],
-            "title": "Variant",
-            "type": "string"
+            "title": "Colours",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "led_max": "Also the brightest."
+            },
+            "x-ledfx-labels": {
+              "led_max": "Strongest",
+              "led_punchy": "Stronger",
+              "led_safe": "As on the cover"
+            }
           },
           "virtual_ids": {
             "anyOf": [
@@ -27199,10 +27230,74 @@
                 "type": "null"
               }
             ],
-            "title": "Virtual Ids"
+            "description": "Choose none to colour every light (null).",
+            "title": "Lights"
           }
         },
         "title": "NowPlayingGradientUpdate",
+        "type": "object"
+      },
+      "NowPlayingSchema": {
+        "description": "The settings of one part of now playing, as PATCH /now-playing takes them\nin config.{type}: any of them.",
+        "properties": {
+          "advanced": {
+            "description": "Settings to show only on request.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Advanced",
+            "type": "array"
+          },
+          "effect_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The effect that LedFx starts to show it, or null when the running effects show it.",
+            "title": "Effect Type"
+          },
+          "kind": {
+            "const": "now_playing",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/ObjectSchema",
+            "description": "The settings, as JSON Schema (draft 2020-12)."
+          },
+          "type": {
+            "enum": [
+              "gradient",
+              "track_text",
+              "album_art"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "uses_rows": {
+            "description": "Whether it draws on the virtual's rows, so is made for a matrix.",
+            "title": "Uses Rows",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "schema",
+          "kind",
+          "type",
+          "name",
+          "effect_type",
+          "uses_rows",
+          "advanced"
+        ],
+        "title": "NowPlayingSchema",
         "type": "object"
       },
       "NowPlayingSettings": {
@@ -27311,14 +27406,17 @@
         "additionalProperties": false,
         "properties": {
           "duration": {
+            "description": "How long the text stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
-            "title": "Duration",
+            "title": "Seconds",
             "type": "integer"
           },
           "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
+            "description": "Artist, album and title run over the lights when a track starts.",
+            "title": "Show the name of a new track",
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
           "preset_id": {
             "anyOf": [
@@ -27331,9 +27429,12 @@
                 "type": "null"
               }
             ],
-            "title": "Preset Id"
+            "description": "How the text looks: a preset of the Texter effect. Without one, it has that effect's default settings.",
+            "title": "Preset",
+            "x-ledfx-enum-source": "presets"
           },
           "virtual_ids": {
+            "description": "Where the text shows. It is made for rows, as a matrix has.",
             "items": {
               "maxLength": 128,
               "minLength": 1,
@@ -27341,7 +27442,7 @@
               "x-ledfx-enum-source": "virtuals"
             },
             "maxItems": 1024,
-            "title": "Virtual Ids",
+            "title": "Lights",
             "type": "array"
           }
         },
@@ -27358,14 +27459,17 @@
         "additionalProperties": false,
         "properties": {
           "duration": {
+            "description": "How long the text stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
-            "title": "Duration",
+            "title": "Seconds",
             "type": "integer"
           },
           "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
+            "description": "Artist, album and title run over the lights when a track starts.",
+            "title": "Show the name of a new track",
+            "type": "boolean",
+            "x-ledfx-leads": true
           },
           "preset_id": {
             "anyOf": [
@@ -27378,9 +27482,12 @@
                 "type": "null"
               }
             ],
-            "title": "Preset Id"
+            "description": "How the text looks: a preset of the Texter effect. Without one, it has that effect's default settings.",
+            "title": "Preset",
+            "x-ledfx-enum-source": "presets"
           },
           "virtual_ids": {
+            "description": "Where the text shows. It is made for rows, as a matrix has.",
             "items": {
               "maxLength": 128,
               "minLength": 1,
@@ -27388,7 +27495,7 @@
               "x-ledfx-enum-source": "virtuals"
             },
             "maxItems": 1024,
-            "title": "Virtual Ids",
+            "title": "Lights",
             "type": "array"
           }
         },
@@ -32455,6 +32562,10 @@
           "items": {
             "$ref": "#/components/schemas/SchemaNode"
           },
+          "maxItems": {
+            "title": "Maxitems",
+            "type": "integer"
+          },
           "maxLength": {
             "title": "Maxlength",
             "type": "integer"
@@ -32555,7 +32666,7 @@
             "type": "object"
           },
           "x-ledfx-enum-source": {
-            "description": "The value is the id of one of these: audio_devices, com_ports, devices, playlists, scenes or virtuals.",
+            "description": "The value is the id of one of these: audio_devices, com_ports, devices, playlists, presets, scenes or virtuals. presets: those of the effect_type beside the schema.",
             "title": "X-Ledfx-Enum-Source",
             "type": "string"
           },
@@ -46383,7 +46494,8 @@
                         "config": "#/components/schemas/ConfigSchema",
                         "device": "#/components/schemas/DeviceSchema",
                         "effect": "#/components/schemas/EffectSchema",
-                        "integration": "#/components/schemas/IntegrationSchema"
+                        "integration": "#/components/schemas/IntegrationSchema",
+                        "now_playing": "#/components/schemas/NowPlayingSchema"
                       },
                       "propertyName": "kind"
                     },
@@ -46399,6 +46511,9 @@
                       },
                       {
                         "$ref": "#/components/schemas/AudioServerSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/NowPlayingSchema"
                       },
                       {
                         "$ref": "#/components/schemas/ConfigSchema"
@@ -46455,6 +46570,7 @@
                 "device",
                 "integration",
                 "audio_server",
+                "now_playing",
                 "config"
               ],
               "type": "string"
@@ -46473,7 +46589,8 @@
                         "config": "#/components/schemas/ConfigSchema",
                         "device": "#/components/schemas/DeviceSchema",
                         "effect": "#/components/schemas/EffectSchema",
-                        "integration": "#/components/schemas/IntegrationSchema"
+                        "integration": "#/components/schemas/IntegrationSchema",
+                        "now_playing": "#/components/schemas/NowPlayingSchema"
                       },
                       "propertyName": "kind"
                     },
@@ -46489,6 +46606,9 @@
                       },
                       {
                         "$ref": "#/components/schemas/AudioServerSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/NowPlayingSchema"
                       },
                       {
                         "$ref": "#/components/schemas/ConfigSchema"
@@ -46565,6 +46685,7 @@
                 "device",
                 "integration",
                 "audio_server",
+                "now_playing",
                 "config"
               ],
               "type": "string"
@@ -46592,7 +46713,8 @@
                       "config": "#/components/schemas/ConfigSchema",
                       "device": "#/components/schemas/DeviceSchema",
                       "effect": "#/components/schemas/EffectSchema",
-                      "integration": "#/components/schemas/IntegrationSchema"
+                      "integration": "#/components/schemas/IntegrationSchema",
+                      "now_playing": "#/components/schemas/NowPlayingSchema"
                     },
                     "propertyName": "kind"
                   },
@@ -46608,6 +46730,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/AudioServerSchema"
+                    },
+                    {
+                      "$ref": "#/components/schemas/NowPlayingSchema"
                     },
                     {
                       "$ref": "#/components/schemas/ConfigSchema"

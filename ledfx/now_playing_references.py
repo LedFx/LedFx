@@ -15,6 +15,9 @@ if TYPE_CHECKING:
 TRACK_TEXT_EFFECT_TYPE = "texter2d"
 """The effect that shows the track text, so whose presets it can use."""
 
+ALBUM_ART_EFFECT_TYPE = "imagespin"
+"""The effect that shows the cover."""
+
 NowPlayingPart = Literal["gradient", "track_text", "album_art"]
 """A part of the now-playing settings that lists virtuals to show on."""
 

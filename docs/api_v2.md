@@ -353,8 +353,8 @@ Settings schemas, for making forms:
 
 | Method and path | What it does |
 |---|---|
-| `GET /schemas` | List every settings schema: effects, devices, integrations, audio servers and LedFx's own config |
-| `GET /schemas/{kind}` | List one kind: `effect`, `device`, `integration`, `audio_server` or `config` |
+| `GET /schemas` | List every settings schema: effects, devices, integrations, audio servers, now playing and LedFx's own config |
+| `GET /schemas/{kind}` | List one kind: `effect`, `device`, `integration`, `audio_server`, `now_playing` or `config` |
 | `GET /schemas/{kind}/{type}` | Read one, for example `/schemas/effect/rainbow` or `/schemas/config/audio` |
 
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
@@ -405,6 +405,10 @@ Settings schemas, for making forms:
   device is added, so offer them then, also beside a device that a search found:
   its `config` leaves them out. `create_segments` makes a virtual for each part
   of a WLED, an OpenRGB device or a Launchpad.
+- `now_playing` has a schema for each part of `config` in `PATCH /now-playing`:
+  `gradient`, `track_text` and `album_art`. `effect_type` is the effect that LedFx
+  starts to show the text or the cover, whose presets `preset_id` takes.
+  `uses_rows` says that it is made for a matrix, as for an effect.
 - An `audio_server` is a type of server that LedFx can take its audio from:
   `sendspin` or `snapcast`. Its `schema` is what `POST /sendspin-servers` or
   `POST /snapcast-servers` takes, and `changeable` names what `PATCH` takes.

@@ -5,7 +5,12 @@ from typing import TYPE_CHECKING, Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.models.ids import ListedVirtualIdParam
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import (
+    X_ENUM_SOURCE,
+    InForms,
+    JsonExtra,
+    VirtualIdStr,
+)
 from ledfx.configuration.models import (
     NowPlayingAlbumArt,
     NowPlayingConfig,
@@ -20,6 +25,7 @@ if TYPE_CHECKING:
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
+GradientVariant = Literal["led_safe", "led_punchy", "led_max"]
 Seconds = Annotated[int, Field(ge=0, le=60)]
 TargetIds = Annotated[list[ListedVirtualIdParam], Field(max_length=1024)]
 SomeTargetIds = Annotated[TargetIds, Field(min_length=1)]
@@ -36,7 +42,7 @@ class NowPlayingGradientSettings(BaseModel):
     model_config = _CLOSED
 
     enabled: bool
-    variant: Literal["led_safe", "led_punchy", "led_max"]
+    variant: GradientVariant
     virtual_ids: list[VirtualIdStr] | None = Field(
         description="The virtuals to colour; null for every virtual"
     )
@@ -112,18 +118,90 @@ class NowPlayingSettings(BaseModel):
 
 
 class NowPlayingGradientUpdate(NowPlayingGradientSettings):
-    virtual_ids: SomeTargetIds | None
+    enabled: Annotated[
+        bool,
+        InForms(
+            title="Colour the lights like the cover",
+            help="Effects with a gradient take one made of the cover's colours.",
+            leads=True,
+        ),
+    ]
+    variant: Annotated[
+        GradientVariant,
+        InForms(
+            title="Colours",
+            help="How much the cover's colours are changed to suit LEDs.",
+            labels={
+                "led_safe": "As on the cover",
+                "led_punchy": "Stronger",
+                "led_max": "Strongest",
+            },
+            choice_help={"led_max": "Also the brightest."},
+        ),
+    ]
+    virtual_ids: Annotated[
+        SomeTargetIds | None,
+        InForms(title="Lights", help="Choose none to colour every light (null)."),
+    ]
 
 
 class NowPlayingTrackTextUpdate(NowPlayingTrackTextSettings):
-    duration: Seconds
-    virtual_ids: TargetIds
-    preset_id: StoredPresetId | None
+    enabled: Annotated[
+        bool,
+        InForms(
+            title="Show the name of a new track",
+            help="Artist, album and title run over the lights when a track starts.",
+            leads=True,
+        ),
+    ]
+    duration: Annotated[
+        Seconds,
+        InForms(
+            title="Seconds",
+            help="How long the text stays. 0: until another effect starts.",
+        ),
+    ]
+    virtual_ids: Annotated[
+        TargetIds,
+        InForms(
+            title="Lights",
+            help="Where the text shows. It is made for rows, as a matrix has.",
+        ),
+    ]
+    preset_id: Annotated[
+        StoredPresetId | None,
+        JsonExtra({X_ENUM_SOURCE: "presets"}),
+        InForms(
+            title="Preset",
+            help="How the text looks: a preset of the Texter effect. Without one, it "
+            "has that effect's default settings.",
+        ),
+    ]
 
 
 class NowPlayingAlbumArtUpdate(NowPlayingAlbumArtSettings):
-    duration: Seconds
-    virtual_ids: TargetIds
+    enabled: Annotated[
+        bool,
+        InForms(
+            title="Show the cover",
+            help="It shows on the lights each time it changes.",
+            leads=True,
+        ),
+    ]
+    duration: Annotated[
+        Seconds,
+        InForms(
+            title="Seconds",
+            help="How long the cover stays. 0: until another effect starts.",
+        ),
+    ]
+    virtual_ids: Annotated[
+        TargetIds,
+        InForms(
+            title="Lights",
+            help="Where the cover shows. It is made for rows, as a matrix has.",
+        ),
+    ]
 
 
 class NowPlayingSettingsUpdate(BaseModel):

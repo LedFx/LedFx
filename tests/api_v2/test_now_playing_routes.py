@@ -338,6 +338,21 @@ async def test_a_bad_value_is_a_422_and_changes_nothing(
     core_of(v2_client).config_store.request_save.assert_not_called()
 
 
+async def test_patch_takes_what_the_forms_start_with(v2_client: Client) -> None:
+    """GET /schemas has a form for each part of config."""
+    forms = await (await v2_client.get("/api/v2/schemas/now_playing")).json()
+    config = {
+        form["type"]: {
+            name: setting["default"]
+            for name, setting in form["schema"]["properties"].items()
+        }
+        for form in forms
+    }
+    resp = await v2_client.patch(NOW_PLAYING, json={"config": config})
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["config"] == config == DEFAULTS
+
+
 async def test_a_list_may_keep_a_virtual_that_is_gone(v2_client: Client) -> None:
     """v1 stores any id. It blocks no other change, and a client may send the
     list back; it can't be put in another list."""

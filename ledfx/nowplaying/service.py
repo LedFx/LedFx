@@ -43,6 +43,10 @@ from ledfx.events import (
     SongDetectedEvent,
 )
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.now_playing_references import (
+    ALBUM_ART_EFFECT_TYPE,
+    TRACK_TEXT_EFFECT_TYPE,
+)
 from ledfx.nowplaying.album_art.musicbrainz import MusicBrainzArtProvider
 from ledfx.nowplaying.album_art.resolver import AlbumArtResolver
 from ledfx.nowplaying.models import (
@@ -817,7 +821,7 @@ class NowPlayingService:
         effect_config: dict[str, object] = {}
         if preset_name:
             preset_config = resolve_preset(
-                "texter2d",
+                TRACK_TEXT_EFFECT_TYPE,
                 preset_name,
                 user_presets=self._ledfx.config.user_presets,
                 effects=self._ledfx.effects,
@@ -827,7 +831,7 @@ class NowPlayingService:
 
         effect_config["text"] = text
         return self._set_effect_on_virtuals(
-            virtual_ids, "texter2d", effect_config, duration, "track text"
+            virtual_ids, TRACK_TEXT_EFFECT_TYPE, effect_config, duration, "track text"
         )
 
     def _apply_album_art_to_virtuals(self) -> int:
@@ -870,7 +874,7 @@ class NowPlayingService:
         # and test are pre-configured, then override image_source with the
         # actual artwork path.
         artwork_preset_config = resolve_preset(
-            "imagespin",
+            ALBUM_ART_EFFECT_TYPE,
             "artwork",
             user_presets=self._ledfx.config.user_presets,
             effects=self._ledfx.effects,
@@ -879,7 +883,7 @@ class NowPlayingService:
         effect_config = artwork_preset_config or {}
         effect_config["image_source"] = artwork.cache_key
         return self._set_effect_on_virtuals(
-            virtual_ids, "imagespin", effect_config, duration, "album art"
+            virtual_ids, ALBUM_ART_EFFECT_TYPE, effect_config, duration, "album art"
         )
 
     def _set_effect_on_virtuals(

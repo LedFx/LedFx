@@ -3,9 +3,10 @@ section of LedFx's own config.
 
 The schemas are v1's (ledfx/configuration/schema.py exports them for both), but
 for the audio input, which v2 chooses by its id, for the settings that only v1
-has, and for a setting that v2 needs and v1 leaves empty (MQTT's topic). They
-describe the stored settings, which may hold keys no schema names; v2 requests
-refuse such keys.
+has, for a setting that v2 needs and v1 leaves empty (MQTT's topic), and for those
+that v1 has no schema of (the audio servers and now playing). They describe the
+stored settings, which may hold keys no schema names; v2 requests refuse such
+keys.
 """
 
 import logging
@@ -32,6 +33,12 @@ from ledfx.api.v2.models.config import (
 )
 from ledfx.api.v2.models.discovery import SEARCH_BODIES
 from ledfx.api.v2.models.jobs import discoverable_types
+from ledfx.api.v2.models.now_playing import (
+    NowPlayingAlbumArtUpdate,
+    NowPlayingGradientUpdate,
+    NowPlayingSettings,
+    NowPlayingTrackTextUpdate,
+)
 from ledfx.api.v2.models.plugins import PluginKind, plugin_variant
 from ledfx.api.v2.models.sendspin_servers import (
     SendspinServerCreate,
@@ -45,6 +52,7 @@ from ledfx.configuration.fields import InForms, in_forms, secret_fields
 from ledfx.configuration.models import (
     RESTART_FIELDS,
     LedFxConfig,
+    NowPlayingConfig,
     SilenceSceneConfig,
 )
 from ledfx.configuration.plugin import PluginConfig
@@ -60,11 +68,16 @@ from ledfx.devices import Device
 from ledfx.effects import Effect, EffectRegistry
 from ledfx.errors import NotFound
 from ledfx.integrations import Integration
+from ledfx.now_playing_references import (
+    ALBUM_ART_EFFECT_TYPE,
+    TRACK_TEXT_EFFECT_TYPE,
+    NowPlayingPart,
+)
 from ledfx.utils import BaseRegistry, RegistryObject
 
 _LOGGER = logging.getLogger(__name__)
 
-SchemaKind = Literal[PluginKind, "audio_server", "config"]
+SchemaKind = Literal[PluginKind, "audio_server", "now_playing", "config"]
 
 # An effect stores in "advanced" whether the UI showed its advanced settings.
 _UI_STATE_KEYS = ("advanced",)
@@ -99,6 +112,7 @@ SchemaNode = TypedDict(
         "maximum": int | float,
         "pattern": str,
         "minItems": int,
+        "maxItems": int,
         "minLength": int,
         "maxLength": int,
         "readOnly": bool,
@@ -113,7 +127,8 @@ SchemaNode = TypedDict(
             str,
             Field(
                 description="The value is the id of one of these: audio_devices, "
-                "com_ports, devices, playlists, scenes or virtuals."
+                "com_ports, devices, playlists, presets, scenes or virtuals. "
+                "presets: those of the effect_type beside the schema."
             ),
         ],
         "x-ledfx-picture": Annotated[
@@ -433,6 +448,48 @@ class AudioServerSchema(_SettingsSchema):
     )
 
 
+class NowPlayingSchema(_SettingsSchema):
+    """The settings of one part of now playing, as PATCH /now-playing takes them
+    in config.{type}: any of them."""
+
+    kind: Literal["now_playing"]
+    type: NowPlayingPart
+    name: str
+    effect_type: str | None = Field(
+        description="The effect that LedFx starts to show it, or null when the "
+        "running effects show it."
+    )
+    uses_rows: bool = Field(
+        description="Whether it draws on the virtual's rows, so is made for a matrix."
+    )
+    advanced: _AdvancedSettings
+
+    @classmethod
+    def of(
+        cls,
+        part: NowPlayingPart,
+        name: str,
+        model: type[BaseModel],
+        defaults: BaseModel,
+        effect_type: str | None,
+    ) -> "NowPlayingSchema":
+        """model has the limits and texts of a request, and no defaults."""
+        schema = schema_of(model)
+        schema.pop("required", None)
+        for setting, default in defaults.model_dump(mode="json").items():
+            schema["properties"][setting]["default"] = default
+        effect = None if effect_type is None else registered(Effect)[effect_type]
+        return cls(
+            kind="now_playing",
+            type=part,
+            name=name,
+            effect_type=effect_type,
+            uses_rows=effect is not None and effect.USES_ROWS,
+            advanced=_advanced(model),
+            schema=schema,
+        )
+
+
 class ConfigSchema(_SettingsSchema):
     kind: Literal["config"]
     type: ConfigSection
@@ -462,7 +519,12 @@ class ConfigSchema(_SettingsSchema):
 
 
 SettingsSchema = Annotated[
-    EffectSchema | DeviceSchema | IntegrationSchema | AudioServerSchema | ConfigSchema,
+    EffectSchema
+    | DeviceSchema
+    | IntegrationSchema
+    | AudioServerSchema
+    | NowPlayingSchema
+    | ConfigSchema,
     Field(discriminator="kind"),
 ]
 
@@ -496,6 +558,29 @@ def _audio_server_schemas() -> list[SettingsSchema]:
         )
     )
     return schemas
+
+
+def _now_playing_schemas() -> list[SettingsSchema]:
+    defaults = NowPlayingSettings.of(NowPlayingConfig())
+    return [
+        NowPlayingSchema.of(
+            "gradient", "Gradient", NowPlayingGradientUpdate, defaults.gradient, None
+        ),
+        NowPlayingSchema.of(
+            "track_text",
+            "Track text",
+            NowPlayingTrackTextUpdate,
+            defaults.track_text,
+            TRACK_TEXT_EFFECT_TYPE,
+        ),
+        NowPlayingSchema.of(
+            "album_art",
+            "Album art",
+            NowPlayingAlbumArtUpdate,
+            defaults.album_art,
+            ALBUM_ART_EFFECT_TYPE,
+        ),
+    ]
 
 
 @cache  # so that each type is told once, not at every request
@@ -548,6 +633,8 @@ def schemas_of(kind: SchemaKind, effects: EffectRegistry) -> list[SettingsSchema
             return _plugin_schemas(Integration, IntegrationSchema.of)
         case "audio_server":
             return _audio_server_schemas()
+        case "now_playing":
+            return _now_playing_schemas()
         case "config":
             return [ConfigSchema.of(s, m) for s, m in CONFIG_SECTIONS.items()]
 
@@ -558,6 +645,7 @@ def all_schemas(effects: EffectRegistry) -> list[SettingsSchema]:
         *schemas_of("device", effects),
         *schemas_of("integration", effects),
         *schemas_of("audio_server", effects),
+        *schemas_of("now_playing", effects),
         *schemas_of("config", effects),
     ]
 
