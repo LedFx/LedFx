@@ -3,10 +3,12 @@
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.jobs import JobsDep
 from ledfx.api.v2.core.router import Router
+from ledfx.api.v2.models.discovery import OpenRGBServer
 from ledfx.api.v2.models.jobs import Job
 from ledfx.launchpad_discovery import FoundLaunchpad, find_launchpad
 from ledfx.lifx_discovery import FoundLIFX, find_lifx_devices
 from ledfx.mdns_manager import FoundWLED
+from ledfx.openrgb_discovery import FoundOpenRGB, find_openrgb_devices
 
 router = Router(tag="discovery")
 
@@ -64,4 +66,28 @@ async def discover_launchpad(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     found: list[FoundLaunchpad] = []
     return jobs.running("discover-launchpad") or jobs.start(
         "discover-launchpad", find_launchpad(ledfx, found), result=found
+    )
+
+
+@router.post("/discovery/openrgb", status=202)
+async def discover_openrgb(body: OpenRGBServer, ledfx: LedFxDep, jobs: JobsDep) -> Job:
+    """List the devices of an OpenRGB server.
+
+    Send {} for the server on LedFx's own machine, at OpenRGB's usual port 6742.
+    Send its ip_address, its port or both for another one.
+
+    Answers at once with a job, which usually ends within a second, and after
+    about 20 seconds at most when the server is silent; read it with
+    GET /jobs/{job_id}. Devices without LEDs are left out. It adds no device: to
+    add one, create a device with its type and config. device_id names the
+    device that LedFx already had for it when it was found, or is null. While a
+    server is asked, another request for it gets the same job.
+    """
+    server = f"{body.ip_address}:{body.port}"
+    found: list[FoundOpenRGB] = []
+    return jobs.running("discover-openrgb", server) or jobs.start(
+        "discover-openrgb",
+        find_openrgb_devices(ledfx, body.ip_address, body.port, found),
+        result=found,
+        target=server,
     )

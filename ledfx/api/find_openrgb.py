@@ -5,26 +5,22 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.openrgb_client import EndingOpenRGBClient
+from ledfx.openrgb_discovery import devices_of_server
 
 _LOGGER = logging.getLogger(__name__)
 
 
-def _list_devices(server: str, port: int) -> list[dict[str, object]]:
-    """Connect to an OpenRGB server and list its devices. Blocking."""
-    client = EndingOpenRGBClient(address=server, port=port)
-    try:
-        return [
-            {
-                "name": device.name,
-                "type": device.type,
-                "id": device.id,
-                "leds": len(device.leds),
-            }
-            for device in client.devices
-        ]
-    finally:
-        client.disconnect()
+def _describe_devices(server: str, port: int) -> list[dict[str, str | int]]:
+    """The entries for a server's devices in the answer. Blocking."""
+    return [
+        {
+            "name": device.name,
+            "type": device.type,
+            "id": device.id,
+            "leds": len(device.leds),
+        }
+        for device in devices_of_server(server, port)
+    ]
 
 
 class FindOpenRGBDevicesEndpoint(RestEndpoint):
@@ -75,7 +71,7 @@ class FindOpenRGBDevicesEndpoint(RestEndpoint):
 
     async def _find(self, server: str, port: int) -> web.Response:
         try:
-            devices = await asyncio.to_thread(_list_devices, server, port)
+            devices = await asyncio.to_thread(_describe_devices, server, port)
         except Exception as e:  # noqa: BLE001
             error_message = (
                 f"Unable to connect to OpenRGB server at {server}:{port}, {e}."

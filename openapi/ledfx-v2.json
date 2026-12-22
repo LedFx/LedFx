@@ -22260,6 +22260,47 @@
         "title": "FoundLaunchpad",
         "type": "object"
       },
+      "FoundOpenRGB": {
+        "description": "A device of an OpenRGB server. To add it, create a device with this\ntype and config.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/OpenRGBConfigToAdd"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "const": "openrgb",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "address",
+          "config",
+          "device_id"
+        ],
+        "title": "FoundOpenRGB",
+        "type": "object"
+      },
       "FoundWLED": {
         "description": "A WLED on the network. To add it, create a device with this type and\nconfig.",
         "properties": {
@@ -23647,7 +23688,8 @@
             "enum": [
               "discover-wled",
               "discover-lifx",
-              "discover-launchpad"
+              "discover-launchpad",
+              "discover-openrgb"
             ],
             "title": "Kind",
             "type": "string"
@@ -23670,6 +23712,7 @@
                     "mapping": {
                       "launchpad": "#/components/schemas/FoundLaunchpad",
                       "lifx": "#/components/schemas/FoundLIFX",
+                      "openrgb": "#/components/schemas/FoundOpenRGB",
                       "wled": "#/components/schemas/FoundWLED"
                     },
                     "propertyName": "type"
@@ -23683,6 +23726,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/FoundLaunchpad"
+                    },
+                    {
+                      "$ref": "#/components/schemas/FoundOpenRGB"
                     }
                   ]
                 },
@@ -25171,6 +25217,60 @@
           }
         },
         "title": "Oneshot",
+        "type": "object"
+      },
+      "OpenRGBConfigToAdd": {
+        "description": "All that adding a device of an OpenRGB server takes.",
+        "properties": {
+          "ip_address": {
+            "title": "Ip Address",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "openrgb_id": {
+            "title": "Openrgb Id",
+            "type": "integer"
+          },
+          "pixel_count": {
+            "title": "Pixel Count",
+            "type": "integer"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "ip_address",
+          "port",
+          "openrgb_id",
+          "pixel_count"
+        ],
+        "title": "OpenRGBConfigToAdd",
+        "type": "object"
+      },
+      "OpenRGBServer": {
+        "additionalProperties": false,
+        "description": "Where an OpenRGB server listens: on this machine unless you say so.",
+        "properties": {
+          "ip_address": {
+            "description": "Its IPv4 address or host name",
+            "maxLength": 253,
+            "title": "Ip Address",
+            "type": "string"
+          },
+          "port": {
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "title": "OpenRGBServer",
         "type": "object"
       },
       "PictureColors": {
@@ -35511,6 +35611,108 @@
           }
         },
         "summary": "Search the network for LIFX devices.",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/v2/discovery/openrgb": {
+      "post": {
+        "description": "Send {} for the server on LedFx's own machine, at OpenRGB's usual port 6742.\nSend its ip_address, its port or both for another one.\n\nAnswers at once with a job, which usually ends within a second, and after\nabout 20 seconds at most when the server is silent; read it with\nGET /jobs/{job_id}. Devices without LEDs are left out. It adds no device: to\nadd one, create a device with its type and config. device_id names the\ndevice that LedFx already had for it when it was found, or is null. While a\nserver is asked, another request for it gets the same job.",
+        "operationId": "discover_openrgb",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenRGBServer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the devices of an OpenRGB server.",
         "tags": [
           "discovery"
         ]

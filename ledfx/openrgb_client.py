@@ -5,13 +5,20 @@ closes the connection it reads nothing, again and again. A thread kept that way
 keeps LedFx from exiting.
 """
 
+import logging
 import socket
 import time
 
 from openrgb import OpenRGBClient
 from openrgb.network import NetworkClient
-from openrgb.utils import OpenRGBDisconnected, PacketType
+from openrgb.utils import (
+    ControllerParsingError,
+    OpenRGBDisconnected,
+    PacketType,
+)
 from typing_extensions import Buffer, override
+
+_LOGGER = logging.getLogger(__name__)
 
 # Seconds a server has, from the connection on, to say which devices it has.
 ANSWER_TIMEOUT_S = 15.0
@@ -77,6 +84,10 @@ class _Connection(NetworkClient):
     def read(self) -> None:
         try:
             super().read()
+        except ControllerParsingError as error:
+            # One device's description, such as a name that isn't UTF-8. It was
+            # read to its end, so the answers after it are still good.
+            _LOGGER.warning("Leaving out an OpenRGB device: %s", error)
         except Exception as error:
             # The library leaves it open for some errors.
             self.stop_connection()
@@ -90,7 +101,8 @@ class _Connection(NetworkClient):
 
 
 class EndingOpenRGBClient(OpenRGBClient):
-    """Connects to the server at address and lists its devices. Blocking, for
+    """Connects to the server at address and lists its devices, with None in
+    the place of one whose description can't be read. Blocking, for
     little more than ANSWER_TIMEOUT_S at most. With protocol version 4 (the
     library's default) up to twice as long: when the server leaves the last
     request, for its plugins, unanswered, the library connects again."""
@@ -112,9 +124,6 @@ class EndingOpenRGBClient(OpenRGBClient):
         self.name = name
         self.comms = _Connection(self._callback, address, port, name, protocol_version)
         self.update()
-        if None in self.devices:
-            self.disconnect()
-            raise OpenRGBDisconnected("the server left out one of its devices")
 
     @override
     def _callback(self, device: int, type: int, data: object) -> None:
