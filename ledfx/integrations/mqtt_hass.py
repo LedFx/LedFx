@@ -748,7 +748,8 @@ class MQTT_HASS(Integration):
             return
         try:
             payload = json.loads(text)
-        except json.decoder.JSONDecodeError:
+        except (ValueError, RecursionError):
+            # No JSON, or a number too long or lists too deep for Python.
             payload = text
 
         # React to SET commands
