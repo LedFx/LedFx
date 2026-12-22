@@ -67,7 +67,6 @@ def test_config_change_restarts_effect_under_lock() -> None:
     virtual.lock = threading.Lock()
     virtual._config = VirtualConfig.model_validate({"name": "v"})
     virtual._active_effect = MagicMock()
-    virtual.complex_segments = False
     held: list[bool] = []
 
     def reactivate(self: Virtual) -> None:

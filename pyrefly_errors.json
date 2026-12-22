@@ -13329,24 +13329,10 @@
       "severity": "error"
     },
     {
-      "column": 38,
-      "path": "ledfx/virtuals.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_flush_simple_segments` is missing an annotation for parameter `pixels`",
-      "severity": "error"
-    },
-    {
       "column": 20,
       "path": "ledfx/virtuals.py",
       "name": "implicit-any-empty-container",
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
-      "severity": "error"
-    },
-    {
-      "column": 39,
-      "path": "ledfx/virtuals.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_flush_complex_segments` is missing an annotation for parameter `pixels`",
       "severity": "error"
     },
     {
@@ -13375,13 +13361,6 @@
       "path": "ledfx/virtuals.py",
       "name": "implicit-any-parameter",
       "concise_description": "`render_calibration` is missing an annotation for parameter `device_id`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/virtuals.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `numpy.lib._shape_base_impl.tile` called with arguments: (Unknown | None, tuple[int, Literal[1]])",
       "severity": "error"
     },
     {

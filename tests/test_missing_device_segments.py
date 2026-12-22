@@ -35,6 +35,7 @@ from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
     deliver_events,
+    draw_segments,
     install_virtuals,
     no_render,
     stop_virtuals,
@@ -97,14 +98,13 @@ def test_the_other_segments_and_the_effect_start(ledfx: MagicMock) -> None:
     assert room.entry.segments == ROOM_SEGMENTS
 
 
-@pytest.mark.parametrize("complex_segments", [False, True])
+@pytest.mark.parametrize("at_once", [False, True])
 def test_the_other_segments_keep_their_place(
-    ledfx: MagicMock, complex_segments: bool
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, at_once: bool
 ) -> None:
     """The missing device's pixels are drawn and go nowhere, as a gap's."""
+    draw_segments(monkeypatch, at_once=at_once)
     room = load_room(ledfx)
-    config = VirtualConfig(name="Room", complex_segments=complex_segments)
-    ledfx.virtuals.set_config(ROOM, config)
     assert room.pixel_count == 20
     assert lit_by(room) == [1, 2, 3, 4, 5, 20, 19, 18, 17, 16]
 
@@ -145,21 +145,21 @@ def test_its_range_is_never_changed(ledfx: MagicMock) -> None:
     assert room.active is True
 
 
-@pytest.mark.parametrize("complex_segments", [False, True])
+@pytest.mark.parametrize("at_once", [False, True])
 @pytest.mark.parametrize("calibration", [False, True])
 @pytest.mark.parametrize("mapping", ["span", "copy"])
 def test_a_matrix_with_one_renders(
     ledfx: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
     mapping: Literal["span", "copy"],
     calibration: bool,
-    complex_segments: bool,
+    at_once: bool,
 ) -> None:
     """Rows, both mappings, calibration, a flash and an effect that blends in:
     each goes over the segments or the devices of the virtual."""
+    draw_segments(monkeypatch, at_once=at_once)
     room = load_room(ledfx)
-    config = VirtualConfig(
-        name="Room", mapping=mapping, rows=4, complex_segments=complex_segments
-    )
+    config = VirtualConfig(name="Room", mapping=mapping, rows=4)
     ledfx.virtuals.set_config(ROOM, config)
     ledfx.virtuals.set_calibration(ROOM, calibration)
     room.add_oneshot(Flash([255, 0, 0], 0, 1000, 0, 1))
@@ -306,16 +306,19 @@ async def add_lamp(ledfx: MagicMock, pixel_count: int) -> Device:
     return lamp
 
 
-@pytest.mark.parametrize("complex_segments", [False, True])
+@pytest.mark.parametrize("at_once", [False, True])
 @pytest.mark.parametrize(("pixel_count", "lamp_pixels"), [(4, 4), (30, 10)])
 async def test_the_device_lights_once_it_is_back(
-    ledfx: MagicMock, complex_segments: bool, pixel_count: int, lamp_pixels: int
+    ledfx: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    at_once: bool,
+    pixel_count: int,
+    lamp_pixels: int,
 ) -> None:
     """Added again while LedFx runs: the segment is fitted to it, as at a
     start, when it has fewer pixels now."""
+    draw_segments(monkeypatch, at_once=at_once)
     room = load_room(ledfx)
-    config = VirtualConfig(name="Room", complex_segments=complex_segments)
-    ledfx.virtuals.set_config(ROOM, config)
     lamp = await add_lamp(ledfx, pixel_count)
     assert room.segments[1] == ["lamp", 0, lamp_pixels - 1, False]
     assert room.active is True

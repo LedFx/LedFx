@@ -124,6 +124,13 @@ LOCK_RETRY_S = 0.001
 # otherwise hold its last frame), until a frame works again.
 FAILED_FRAMES_BEFORE_DARK = 10
 
+# A frame goes to the devices segment by segment, or all pixels of a device at
+# once through index arrays (_compile_device_remap). A segment costs about as
+# much as 40 pixels through the arrays, and with few segments either way is
+# quick. Measured on Python 3.11 and 3.14 with 64 to 65,536 pixels.
+AT_ONCE_FROM_SEGMENTS = 16
+AT_ONCE_BELOW_PIXELS_A_SEGMENT = 40
+
 # The most one-shots (flashes) a virtual runs at once. Each runs on every
 # frame inside the virtual's lock, so a flood of them slows the drawing thread
 # and then the API, which takes the same lock to add one (#2040).
@@ -352,7 +359,6 @@ class Virtual:
         self.lock = threading.Lock()
         self.clear_handle = None
         self._streaming = False
-        self.complex_segments = config.complex_segments
 
         # Precompiled device remap structure for fast pixel mapping
         # Maps virtual indices to device indices per device
@@ -598,27 +604,32 @@ class Virtual:
             and (start_pixel, end_pixel) == (0, device.pixel_count - 1)
         )
 
+    def _is_quicker_at_once(self) -> bool:
+        """Whether a frame reaches the devices quicker through index arrays
+        than segment by segment: with many short segments."""
+        widths = [
+            end - start + 1
+            for device_id, start, end, _ in self._segments
+            if not is_gap(self._ledfx.devices, device_id)
+        ]
+        return len(widths) >= AT_ONCE_FROM_SEGMENTS and sum(
+            widths
+        ) < AT_ONCE_BELOW_PIXELS_A_SEGMENT * len(widths)
+
     def _compile_device_remap(self):
         """
-        Precompile device remap structure for fast pixel mapping in flush().
-        Only active when complex_segments is enabled.
+        Precompile device remap structure for fast pixel mapping in flush(),
+        when it is the quicker way (_is_quicker_at_once).
         Builds src (virtual indices) and dst (device indices) arrays per device.
         """
         device_remap = {}
 
-        if not self.complex_segments:
-            # Complex segments disabled - skip compilation
+        # Only compile for span mode - copy mode needs different handling
+        if self._config.mapping != "span" or not self._is_quicker_at_once():
             self._device_remap = {}
             return
 
-        if self._config.mapping != "span":
-            # Only compile for span mode - copy mode needs different handling
-            self._device_remap = {}
-            return
-
-        _LOGGER.info(
-            "Virtual %s: compiling device remap for complex segments", self.log_name
-        )
+        _LOGGER.debug("Virtual %s: compiling device remap", self.log_name)
 
         # Group segments by device and build index arrays
         device_buffers = {}  # {device_id: {"src": list, "dst": list}}
@@ -1438,6 +1449,8 @@ class Virtual:
         """
         if pixels is None:
             pixels = self.assembled_frame
+        if pixels is None:  # no frame yet
+            return
 
         self._advance_oneshots()
 
@@ -1454,17 +1467,14 @@ class Virtual:
         if debug_track:
             flush_start = time.perf_counter()
 
-        # Choose flush path based on complex_segments configuration
-
         if (
-            self.complex_segments
-            and self._config.mapping == "span"
+            self._config.mapping == "span"
             and self._device_remap
             and not self._calibration
         ):
-            self._flush_complex_segments(pixels)
+            self._flush_at_once(pixels)
         else:
-            self._flush_simple_segments(pixels)
+            self._flush_by_segment(pixels)
 
         if debug_track:
             flush_time = time.perf_counter() - flush_start
@@ -1481,9 +1491,9 @@ class Virtual:
                 self._debug_flush_total = 0.0
                 self._debug_flush_frames = 0
 
-    def _flush_simple_segments(self, pixels):
+    def _flush_by_segment(self, pixels):
         """
-        Simple flush using segment-by-segment processing.
+        Flush segment by segment.
         Handles calibration, span mode, and copy mode.
         """
         for device_id, segments in self._segments_by_device.items():
@@ -1531,10 +1541,11 @@ class Virtual:
                         data.append((seg, device_start, device_end))
                 self._send_to_device(device, data)
 
-    def _flush_complex_segments(self, pixels):
+    def _flush_at_once(self, pixels: NDArray[np.floating]) -> None:
         """
-        Optimized flush using precompiled device remap for complex virtuals.
-        Uses scatter-mode with numpy fancy indexing for 13x performance gain.
+        Flush all pixels of a device at once, through the precompiled device
+        remap: the same pixels as _flush_by_segment, quicker with many short
+        segments (span mode only).
         """
         for device_id, remap in self._device_remap.items():
             device = self._ledfx.devices.get(device_id)
@@ -1553,6 +1564,10 @@ class Virtual:
                         virtual_start = int(src_indices.min())
                         virtual_end = int(src_indices.max())
                         oneshot.apply(seg, virtual_start, virtual_end)
+                    if self._oneshots:
+                        # Segment by segment, a one-shot draws into the frame
+                        # itself, which the preview shows afterwards.
+                        pixels[src_indices] = seg
 
                     # Use new scatter mode: send pixels with dst indices
                     data = [(seg, dst_indices)]
@@ -1583,46 +1598,32 @@ class Virtual:
             )
         )
 
-        # For complex_segments, use simple solid color fill for better performance
-        # Otherwise use optimized batch pattern generation (shared timer call)
-        if self.complex_segments:
-            for _, _, step, device_start, device_end in segments:
-                color = self._calibration_cache.get_next_color()
-                segment_length = device_end - device_start + 1
-                pattern = np.tile(color, (segment_length, 1))
-                data.append((pattern, device_start, device_end))
-        else:
-            # Collect all segment data for batch processing
-            batch_data = []
-            device_positions = []
-            for _, _, step, device_start, device_end in segments:
-                color = self._calibration_cache.get_next_color()
-                segment_length = device_end - device_start + 1
-                batch_data.append((color, segment_length, step))
-                device_positions.append((device_start, device_end))
+        # Collect all segment data for batch processing
+        batch_data = []
+        device_positions = []
+        for _, _, step, device_start, device_end in segments:
+            color = self._calibration_cache.get_next_color()
+            segment_length = device_end - device_start + 1
+            batch_data.append((color, segment_length, step))
+            device_positions.append((device_start, device_end))
 
-            # Generate all patterns with one shared timer call
-            patterns = self._calibration_cache.get_pattern_batch(batch_data)
+        # Generate all patterns with one shared timer call
+        patterns = self._calibration_cache.get_pattern_batch(batch_data)
 
-            # Append patterns to data
-            for pattern, (device_start, device_end) in zip(patterns, device_positions):
-                data.append((pattern, device_start, device_end))
+        # Append patterns to data
+        for pattern, (device_start, device_end) in zip(patterns, device_positions):
+            data.append((pattern, device_start, device_end))
 
         # render the highlight
         if self._hl_state and device_id == self._hl_device:
             color = self._calibration_cache.white_color
             hl_length = self._hl_end - self._hl_start + 1
 
-            # For complex_segments, use simple solid color fill for better performance
-            # Otherwise use optimized cached pattern generation
-            if self.complex_segments:
-                pattern = np.tile(color, (hl_length, 1))
-            else:
-                pattern = self._calibration_cache.get_pattern(
-                    color,
-                    hl_length,
-                    self._hl_step,
-                )
+            pattern = self._calibration_cache.get_pattern(
+                color,
+                hl_length,
+                self._hl_step,
+            )
 
             data.append((pattern, self._hl_start, self._hl_end))
 
@@ -1912,13 +1913,7 @@ class Virtual:
                     reactivate_effect = True
                     self.invalidate_cached_props()
 
-            old_complex_segments = self.complex_segments
-            self.complex_segments = new.complex_segments
-
-            # Recompile remap if complex_segments changed OR if mapping changed while complex_segments is True
-            if old_complex_segments != self.complex_segments or (
-                self.complex_segments and mapping_changed
-            ):
+            if mapping_changed:
                 self._compile_device_remap()
 
             self._ledfx.events.fire_event(
