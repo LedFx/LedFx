@@ -94,8 +94,13 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
         ensure_named(f"{self.kind} server", name, loc=NAME_IN_BODY)
         server_id = server_id_of(name)
         if server_id in self.all():
-            msg = f"{self.kind} server '{server_id}' already exists"
-            raise InUse(msg, self.resource.value, server_id)
+            raise InUse(
+                f'"{name}" gives the id "{server_id}", which another {self.kind} '
+                "server has",
+                self.resource.value,
+                server_id,
+                with_ids=f"{self.kind} server '{server_id}' already exists",
+            )
         return server_id
 
     def _store_new(self, server_id: str, server: ServerConfigT) -> None:

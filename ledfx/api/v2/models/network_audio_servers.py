@@ -2,11 +2,12 @@
 
 from typing import Annotated
 
-from pydantic import Field
+from pydantic import AfterValidator, Field
 
 from ledfx.api.v2.models.names import Name
 from ledfx.audio_inputs import input_id
 from ledfx.effects.audio import NetworkSourceKind, network_device_name
+from ledfx.snapcast.config import checked_client_name
 
 InputId = Annotated[
     str,
@@ -37,4 +38,5 @@ ClientName = Annotated[
         title="LedFx's name there",
         description="What the server calls this LedFx",
     ),
+    AfterValidator(checked_client_name),
 ]

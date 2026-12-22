@@ -41,7 +41,7 @@ class SnapcastServersEndpoint(RestEndpoint):
             _LOGGER.warning("POST /api/snapcast/servers: %s", err.detail)
             return await self.invalid_request(err.detail)
         except Conflict as err:
-            return await self.invalid_request(f"{err.detail}. Use PUT to update.")
+            return await self.invalid_request(f"{err}. Use PUT to update.")
 
         if not FLAC_AVAILABLE:
             return await self.request_success(

@@ -14,7 +14,6 @@ from ledfx.configuration.models import SnapcastServerConfig
 from ledfx.snapcast.config import (
     DEFAULT_CLIENT_NAME,
     DEFAULT_PORT,
-    checked_client_name,
     checked_host,
 )
 
@@ -35,7 +34,6 @@ Port = Annotated[
     int,
     Field(ge=1, le=65535, description="Where the snapserver listens for its clients"),
 ]
-SnapcastClientName = Annotated[ClientName, AfterValidator(checked_client_name)]
 
 
 class SnapcastServer(BaseModel):
@@ -68,7 +66,7 @@ class SnapcastServerCreate(BaseModel):
     name: ServerName
     host: Host
     port: Port = DEFAULT_PORT
-    client_name: SnapcastClientName = DEFAULT_CLIENT_NAME
+    client_name: ClientName = DEFAULT_CLIENT_NAME
 
 
 class SnapcastServerUpdate(BaseModel):
@@ -78,7 +76,7 @@ class SnapcastServerUpdate(BaseModel):
 
     host: Host
     port: Port
-    client_name: SnapcastClientName
+    client_name: ClientName
 
 
 class SnapcastServerUpdateView(SnapcastServerUpdate):

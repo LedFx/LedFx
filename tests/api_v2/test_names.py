@@ -210,6 +210,29 @@ async def test_a_saved_effect_without_a_name_can_be_changed(v2_client: Client) -
     assert resp.status == 200, await resp.text()
 
 
+@pytest.mark.parametrize("server", SERVERS, ids=_id)
+async def test_a_refused_server_name_is_the_one_that_was_typed(
+    v2_client: Client, server: Named
+) -> None:
+    kind = "Sendspin" if "sendspin" in server.path else "Snapcast"
+    status, answer = await server.send(v2_client, "寝室")
+    assert (status, answer["id"]) == (201, "default")
+    status, problem = await server.send(v2_client, "台所")
+    assert status == 409
+    assert problem["detail"] == (
+        f'"台所" gives the id "default", which another {kind} server has'
+    )
+
+
+async def test_both_kinds_of_servers_know_ledfx_by_a_name(v2_client: Client) -> None:
+    for kind in ("sendspin", "snapcast"):
+        url = f"/api/v2/{kind}-servers/kitchen"
+        resp = await v2_client.patch(url, json={"client_name": " Lights "})
+        assert (await resp.json())["client_name"] == "Lights"
+        resp = await v2_client.patch(url, json={"client_name": "  "})
+        await expect_problem(resp, 422, "validation")
+
+
 async def test_a_mapping_needs_no_name(v2_client: Client) -> None:
     url = "/api/v2/integrations/int_m1xer00000/mappings/dmx_0000000001"
     for sent, shown in ((" Wash ", "Wash"), ("  ", None), ("Wash", "Wash"), ("", None)):

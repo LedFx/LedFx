@@ -172,7 +172,9 @@ class TestListAndAdd:
             {"id": "living-room", "host": "10.0.0.9"},
         )
         assert data["status"] == "failed"
-        assert "already exists" in data["payload"]["reason"]
+        assert data["payload"]["reason"] == (
+            "Snapcast server 'living-room' already exists. Use PUT to update."
+        )
 
     async def test_add_says_when_flac_cannot_be_played(self, api: Api) -> None:
         """Before the stream fails: flac is snapserver's default."""
