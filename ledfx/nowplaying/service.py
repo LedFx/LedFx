@@ -735,17 +735,17 @@ class NowPlayingService:
 
         # Explicit picker choices override global automation. Album effects
         # sample current_gradient directly, preserving the manual fallback.
-        targets = {
-            v.id: v.active_effect
+        targets = [
+            v.id
             for v in virtuals.values()
             if (not self._gradient_virtual_ids or v.id in self._gradient_virtual_ids)
-        }
+        ]
         try:
             with self._ledfx.events.automated():
                 result = virtuals.apply_global_config(
                     GlobalEffectUpdate(gradient=gradient_str),
-                    list(targets),
-                    auto_targets=targets,
+                    targets,
+                    automatic=True,
                 )
         except SafeMode:
             _LOGGER.debug("Now Playing gradient not applied: safe mode")

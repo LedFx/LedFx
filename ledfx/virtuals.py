@@ -4215,7 +4215,7 @@ class VirtualManager:
         update: GlobalEffectUpdate,
         virtual_ids: Sequence[VirtualIdStr] | None = None,
         *,
-        auto_targets: Mapping[str, object] | None = None,
+        automatic: bool = False,
     ) -> ApplyConfigResult:
         """Write the given settings into every running effect that has them.
 
@@ -4224,8 +4224,8 @@ class VirtualManager:
         A gradient also sets the colours sampled from it, except those given.
         One given by its id or name stays linked to the lights; the sampled
         colours are values. Raises NotFound for an unknown id.
-        Loop only: auto_targets is checked and written in one step, which
-        nothing else may interleave with.
+        automatic: LedFx does it by itself, so effects whose gradient a person
+        picked are skipped.
         """
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
@@ -4264,7 +4264,7 @@ class VirtualManager:
             if saved is not None:
                 changes["gradient"] = saved.id
         result = _apply_to_running_effects(
-            self.values(), changes, target_ids=virtual_ids, auto_targets=auto_targets
+            self.values(), changes, target_ids=virtual_ids, automatic=automatic
         )
         if result.updated > 0:
             self._ledfx.config_store.request_save()
@@ -4731,7 +4731,7 @@ def _apply_to_running_effects(
     virtuals,
     config_updates: dict,
     target_ids: Collection[str] | None = None,
-    auto_targets: Mapping[str, object] | None = None,
+    automatic: bool = False,
 ) -> ApplyConfigResult:
     """Apply *config_updates* to every active effect on the given virtuals.
 
@@ -4748,6 +4748,7 @@ def _apply_to_running_effects(
         config_updates: key/value pairs to push into each compatible effect.
         target_ids: when not ``None``, only update virtuals whose ``.id``
             is in this set.
+        automatic: skip effects whose ``gradient_source`` isn't "auto".
 
     Returns:
         The ``ApplyConfigResult`` counts: skipped effects have none of the
@@ -4781,31 +4782,15 @@ def _apply_to_running_effects(
                 continue
             effect_config_update[key] = value
 
-        if not effect_config_update:
+        picked = getattr(eff.config, "gradient_source", "auto") != "auto"
+        if not effect_config_update or (automatic and picked):
             skipped += 1
             continue
 
         try:
-            if auto_targets is None:
-                eff.update_config(effect_config_update)
-                if not eff.runs_unstored:
-                    virtual.update_effect_config(eff)
-            else:
-                # Neither a replacement nor a picker edit may inherit a
-                # pending automatic gradient write. Every change of a
-                # virtual's effect or of its settings runs on the loop, as
-                # this does (apply_global_config), so nothing changes between
-                # the check and the write: no lock is needed for them.
-                if (
-                    auto_targets.get(virtual.id) is not eff
-                    or virtual.active_effect is not eff
-                    or getattr(eff.config, "gradient_source", "auto") != "auto"
-                ):
-                    skipped += 1
-                    continue
-                eff.update_config(effect_config_update)
-                if not eff.runs_unstored:
-                    virtual.update_effect_config(eff)
+            eff.update_config(effect_config_update)
+            if not eff.runs_unstored:
+                virtual.update_effect_config(eff)
             updated += 1
         except (ValueError, RuntimeError) as exc:
             _LOGGER.warning(
