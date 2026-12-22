@@ -159,6 +159,8 @@ class ZeroConfRunner:
         except OSError as error:
             raise Unavailable("Searching the network", str(error)) from error
 
+        reported: set[Host] = set()
+
         async def report(service_name: str) -> None:
             try:
                 host = await read_wled_host(zeroconf, service_name)
@@ -169,12 +171,9 @@ class ZeroConfRunner:
                 # Whatever one WLED answers, the others are still reported.
                 _LOGGER.exception("Leaving out the WLED %r", service_name)
                 return
-            # One WLED can be seen under two service names, or twice; its host
-            # name may resolve only once, or its address be lost once.
-            if all(
-                wled.config != other.config and wled.address != other.address
-                for other in found
-            ):
+            # One WLED can be seen under two service names, or twice.
+            if host.name not in reported:
+                reported.add(host.name)
                 found.append(wled)
 
         # Left in reverse: the browsing stops, the WLEDs already seen are
@@ -255,13 +254,21 @@ class ZeroConfRunner:
             return
         config = await self._config_to_add(host)
         devices = self._ledfx.devices
-        try:
-            # A device set up by the host name has the address too, though
-            # nothing says so while the name does not resolve.
-            devices.check_shared_address("wled", {"ip_address": host.name}, None)
-            await devices.add_new_device("wled", config)
-        except ValueError as reason:
-            _LOGGER.debug("Not adding the WLED device at %s: %s", host.name, reason)
+        # By its address too, if that fails by its host name: some names resolve
+        # only now and then, or to another machine.
+        for ip_address in dict.fromkeys((config["ip_address"], host.reachable_at)):
+            try:
+                # LedFx may have it by its host name, which nothing matches to an
+                # address while it does not resolve, or by another of its
+                # addresses.
+                for address in host.addresses:
+                    devices.check_shared_address(
+                        "wled", {"ip_address": host.name}, address
+                    )
+                await devices.add_new_device("wled", {"ip_address": ip_address})
+                return
+            except ValueError as reason:
+                _LOGGER.debug("Not adding the WLED at %s: %s", ip_address, reason)
 
     async def async_close(self) -> None:
         """Close the search that adds what it finds."""
