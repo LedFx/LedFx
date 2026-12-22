@@ -457,6 +457,10 @@ Settings schemas, for making forms:
   `secret_parts` names a setting with an address that may have a secret in it: v2
   answers leave out a login, a query and a fragment. Sendspin is missing where
   LedFx can't use it.
+- An effect's `summary` says in one sentence what it shows, and what in the music
+  it follows: the beat, the bass, the volume or nothing. `search_words` are other
+  English words that people may search for, such as "logo" for Image. A saved
+  effect has neither.
 - An effect's `uses_rows` is true when it draws on the virtual's rows, so is made
   for a matrix. The `category` doesn't say that.
 - Plugin schemas say `additionalProperties: true`, because a stored config may

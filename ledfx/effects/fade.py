@@ -16,6 +16,11 @@ class FadeEffect(TemporalEffect, GradientEffect):
 
     NAME = "Fade"
     CATEGORY = "Non-Reactive"
+    SUMMARY = (
+        "The whole light goes slowly from one color to the next, whatever the "
+        "music does."
+    )
+    SEARCH_WORDS = ("mood", "calm", "relax", "ambient", "transition")
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(TemporalEffect.Config, GradientEffect.Config):

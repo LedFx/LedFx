@@ -10,6 +10,11 @@ from ledfx.effects.gradient import GradientEffect
 class BlocksAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Blocks"
     CATEGORY = "2D"
+    SUMMARY = (
+        "Blocks of color, one for each range from bass to treble, that get "
+        "brighter with its volume."
+    )
+    SEARCH_WORDS = ("equalizer", "spectrum", "segments", "frequency")
     USES_MELBANK_RANGE = True
 
     class Config(GradientEffect.Config):

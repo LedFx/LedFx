@@ -49,6 +49,11 @@ class Sparkle:
 class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Scan and Flare"
     CATEGORY = "Classic"
+    SUMMARY = (
+        "A short bar that runs to and fro with the bass, and throws off sparks "
+        "when it is loud."
+    )
+    SEARCH_WORDS = ("knight rider", "laser", "chase", "comet", "sparkle")
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(GradientEffect.Config):

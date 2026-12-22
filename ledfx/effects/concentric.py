@@ -19,6 +19,8 @@ class Concentric(Twod, GradientEffect):
 
     NAME = "Concentric"
     CATEGORY = "Matrix"
+    SUMMARY = "Rings that run out from the middle, faster with the bass."
+    SEARCH_WORDS = ("circles", "ripples", "tunnel", "waves", "radar")
     HIDDEN_KEYS = (
         *Twod.HIDDEN_KEYS,  # preserves 'blur', 'mirror', etc.
         "gradient_roll",

@@ -11,6 +11,8 @@ from ledfx.effects.temporal import TemporalEffect
 class SingleColorEffect(TemporalEffect, ModulateEffect):
     NAME = "Single Color"
     CATEGORY = "Non-Reactive"
+    SUMMARY = "One color that stays on, whatever the music does."
+    SEARCH_WORDS = ("solid", "static", "plain", "white", "lamp")
 
     class Config(TemporalEffect.Config, ModulateEffect.Config):
         color: Color = Field("#FF0000", description="Color of strip")

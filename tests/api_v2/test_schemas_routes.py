@@ -39,7 +39,12 @@ from ledfx.api.v2.models.now_playing import (
     NowPlayingTrackTextUpdate,
 )
 from ledfx.api.v2.models.plugins import PluginKind, plugin_variant
-from ledfx.api.v2.models.schemas import ConfigSchema, DeviceSchema, SchemaKind
+from ledfx.api.v2.models.schemas import (
+    ConfigSchema,
+    DeviceSchema,
+    EffectSchema,
+    SchemaKind,
+)
 from ledfx.api.v2.models.sendspin_servers import SendspinServerCreate
 from ledfx.api.v2.models.snapcast_servers import SnapcastServerCreate
 from ledfx.api.v2.models.virtuals import VirtualConfig
@@ -68,6 +73,7 @@ from ledfx.configuration.schema import (
 )
 from ledfx.devices import Device
 from ledfx.effects import Effect
+from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.scan_multi import ScanMultiAudioEffect
 from ledfx.integrations import Integration
 from tests.api_v2.virtuals_client import Client, expect_problem
@@ -452,6 +458,9 @@ async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
         "kind": "effect",
         "type": "blender",
         "name": "Blender",
+        "summary": "Mixes what two other lights show, by the brightness of a third, "
+        "and follows the music only as they do.",
+        "search_words": ["mask", "overlay", "layers", "combine"],
         "category": "Matrix",
         "uses_melbank_range": False,
         "uses_rows": True,
@@ -1153,6 +1162,67 @@ def test_every_device_type_says_what_it_is_for() -> None:
         assert summary.count(".") == 1, type_id
         assert len(summary) < 80, type_id
         assert "virtual" not in summary.lower(), type_id
+
+
+def test_every_effect_type_says_what_it_shows_and_follows() -> None:
+    effects = registered(Effect)
+    summaries = {t: effect.SUMMARY for t, effect in effects.items()}
+    assert len(set(summaries.values())) == len(summaries)
+    follows_nothing = set()
+    for type_id, summary in summaries.items():
+        assert summary is not None, type_id
+        assert summary.endswith("."), type_id
+        assert summary.count(".") == 1, type_id
+        assert len(summary) <= 110, type_id
+        assert "virtual" not in summary.lower(), type_id
+        assert re.search("beat|bass|volume|loud|note|sound|music", summary), type_id
+        if summary.endswith(", whatever the music does."):
+            follows_nothing.add(type_id)
+    hear_nothing = {
+        type_id
+        for type_id, effect in effects.items()
+        if not issubclass(effect, AudioReactiveEffect)
+    }
+    assert hear_nothing == {
+        "fade",
+        "gradient",
+        "pixels",
+        "rainbow",
+        "random_flash",
+        "single_color",
+    }
+    # These are told of the sound, and do nothing with it.
+    assert follows_nothing == hear_nothing | {"clone", "gifplayer", "metro"}
+
+
+def test_every_effect_type_has_other_words_to_find_it_by() -> None:
+    for type_id, effect in registered(Effect).items():
+        words = effect.SEARCH_WORDS
+        assert len(words) >= 3, type_id
+        assert len(set(words)) == len(words), type_id
+        found_anyway = f"{effect.NAME} {effect.SUMMARY}".lower()
+        for word in words:
+            assert word == word.lower().strip(), type_id
+            assert word not in found_anyway, (type_id, word)
+
+
+@pytest.mark.parametrize(
+    ("word", "effect"),
+    [("photo", "imagespin"), ("picture", "imagespin"), ("beat", "strobe")],
+)
+def test_what_people_looked_for_is_found(word: str, effect: str) -> None:
+    schema = EffectSchema.of(effect, registered(Effect)[effect])
+    assert word in f"{schema.name} {schema.summary} {schema.search_words}"
+
+
+def test_an_effect_type_of_an_extension_needs_no_summary() -> None:
+    @Effect.no_registration
+    class Silent(Effect):
+        NAME = "Silent"
+        CATEGORY = "Classic"
+
+    schema = EffectSchema.of("silent", Silent)
+    assert (schema.summary, schema.search_words) == (None, [])
 
 
 def test_a_device_type_without_a_name_goes_by_its_type() -> None:

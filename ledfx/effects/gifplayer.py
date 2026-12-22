@@ -46,6 +46,8 @@ class FramesOfMatrixSize:
 class GifPlayer(Twod, GifBase):
     NAME = "GIF Player"
     CATEGORY = "Matrix"
+    SUMMARY = "Plays an animated picture at its own speed, whatever the music does."
+    SEARCH_WORDS = ("animation", "video", "film", "image", "photo", "clip")
     # background color makes no sense with gifs, just hide it
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [
         "gradient",

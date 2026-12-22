@@ -11,6 +11,8 @@ from ledfx.effects.hsv_effect import HSVEffect
 class Crawler(AudioReactiveEffect, HSVEffect):
     NAME = "Crawler"
     CATEGORY = "Atmospheric"
+    SUMMARY = "Stripes that crawl and sway along the light, faster with the bass."
+    SEARCH_WORDS = ("waves", "lines", "snake", "ambient")
 
     class Config(HSVEffect.Config):
         speed: CoercedFloat = Field(

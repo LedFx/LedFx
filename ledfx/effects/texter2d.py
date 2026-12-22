@@ -52,6 +52,8 @@ TEXT_EFFECT_MAPPING = {
 class Texter2d(Twod, GradientEffect):
     NAME = "Texter"
     CATEGORY = "Matrix"
+    SUMMARY = "Shows your text, which scrolls by itself or moves with the music."
+    SEARCH_WORDS = ("words", "message", "banner", "ticker", "letters", "sign")
     # add keys you want hidden or in advanced here
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + []
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + ["resize_method", "deep_diag"]

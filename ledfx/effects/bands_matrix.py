@@ -10,6 +10,11 @@ from ledfx.effects.gradient import GradientEffect
 class BandsMatrixAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Bands Matrix"
     CATEGORY = "2D"
+    SUMMARY = (
+        "Columns in the colors of a gradient, one for each range from bass to "
+        "treble, that grow with its volume."
+    )
+    SEARCH_WORDS = ("equalizer", "spectrum", "bars", "frequency")
     USES_MELBANK_RANGE = True
 
     class Config(GradientEffect.Config):

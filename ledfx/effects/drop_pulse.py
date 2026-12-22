@@ -88,6 +88,11 @@ def _reads(data: AudioAnalysisSource, name: str) -> bool:
 class DropPulse(AudioReactiveEffect):
     NAME = "Drop Pulse"
     CATEGORY = "Classic"
+    SUMMARY = (
+        "Builds up with the music, bursts from the middle on the drop, then "
+        "pulses with the kick drum."
+    )
+    SEARCH_WORDS = ("beat", "edm", "dance", "techno", "club", "explosion")
 
     class Config(AudioReactiveEffect.Config):
         riser_floor: CoercedFloat = Field(

@@ -12,6 +12,8 @@ from ledfx.effects.gradient import GradientEffect
 class MultiBarAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Multicolor Bar"
     CATEGORY = "BPM"
+    SUMMARY = "Two colors that push each other along the light in time with the beat."
+    SEARCH_WORDS = ("wipe", "sweep", "tempo", "rhythm")
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(GradientEffect.Config):

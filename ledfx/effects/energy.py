@@ -12,6 +12,11 @@ from ledfx.effects.audio import AudioReactiveEffect
 class EnergyAudioEffect(AudioReactiveEffect):
     NAME = "Energy"
     CATEGORY = "Classic"
+    SUMMARY = (
+        "Three colors, for bass, mids and highs, that each reach further the "
+        "louder it gets."
+    )
+    SEARCH_WORDS = ("volume", "level", "meter", "pulse", "bar")
     USES_MELBANK_RANGE = True
 
     class Config(AudioReactiveEffect.Config):

@@ -14,6 +14,11 @@ from ledfx.effects.droplets import DROPLET_NAMES, load_droplet
 class RainAudioEffect(AudioReactiveEffect):
     NAME = "Rain"
     CATEGORY = "Classic"
+    SUMMARY = (
+        "Drops that splash in a color each for bass, mids and highs, whenever "
+        "one gets louder."
+    )
+    SEARCH_WORDS = ("ripples", "water", "storm", "drums")
     USES_MELBANK_RANGE = True
 
     class Config(AudioReactiveEffect.Config):

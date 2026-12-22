@@ -17,6 +17,11 @@ _LOGGER = logging.getLogger(__name__)
 class Hierarchy(AudioReactiveEffect):
     NAME = "Hierarchy"
     CATEGORY = "Simple"
+    SUMMARY = (
+        "The whole light pulses with the bass, and in other colors with the "
+        "mids or highs when there is none."
+    )
+    SEARCH_WORDS = ("flash", "throb", "vocals", "solid")
     HIDDEN_KEYS: ClassVar[list[str]] = [
         "background_color",
         "background_brightness",

@@ -24,6 +24,8 @@ MOST_SMEAR_SECONDS = 1 / USUAL_FRAME_RATE
 class Soap2D(Twod, GradientEffect):
     NAME = "Soap"
     CATEGORY = "Matrix"
+    SUMMARY = "Colors that smear and swirl like a film of soap, faster with the bass."
+    SEARCH_WORDS = ("bubble", "liquid", "oil", "marble", "psychedelic")
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + []
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [
         "background_color",

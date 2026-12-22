@@ -10,6 +10,8 @@ from ledfx.effects.hsv_effect import HSVEffect
 class Marching(AudioReactiveEffect, HSVEffect):
     NAME = "Marching"
     CATEGORY = "Atmospheric"
+    SUMMARY = "Stripes that drift along the light and sway with the bass."
+    SEARCH_WORDS = ("lines", "waves", "parade", "ambient")
 
     class Config(HSVEffect.Config):
         speed: CoercedFloat = Field(

@@ -12,6 +12,10 @@ from ledfx.effects.gradient import GradientEffect
 class BarAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Bar"
     CATEGORY = "BPM"
+    SUMMARY = (
+        "A block of color that wipes or bounces along the light in time with the beat."
+    )
+    SEARCH_WORDS = ("sweep", "tempo", "rhythm", "line")
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(GradientEffect.Config):

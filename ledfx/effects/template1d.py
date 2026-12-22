@@ -30,6 +30,11 @@ class Template1d(AudioReactiveEffect):
     # "Classic" is a good default to start with, you can have anything here, but don't go
     # creating new categories without a good reason!
     CATEGORY = "Classic"
+    # SUMMARY says in one sentence what the effect shows, and what in the music it follows:
+    # the beat, the bass, the volume, or nothing
+    SUMMARY = "Two bars that grow with each beat and each four beats."
+    # SEARCH_WORDS are other words people may search for, that NAME and SUMMARY don't have
+    SEARCH_WORDS = ("tempo", "rhythm")
     # HIDDEN_KEYS are keys that are not shown in the UI, it is a way to hide settings inherited from
     # the parent class, where you don't make use of them. So it does not confuse the user.
     HIDDEN_KEYS: ClassVar[list[str]] = [

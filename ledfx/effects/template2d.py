@@ -19,6 +19,9 @@ _LOGGER = logging.getLogger(__name__)
 class Template2d(Twod):
     NAME = "Template2d"
     CATEGORY = "Matrix"
+    # what it shows and what in the music it follows, and other words to find it by
+    SUMMARY = "An example that shows nothing yet, whatever the music does."
+    SEARCH_WORDS = ("template", "start")
     # add keys you want hidden or in advanced here
     # assess if background color is relevant to the effect and hide accordingly
     # "background_color", "background_brightness", "background_mode"

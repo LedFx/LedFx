@@ -21,6 +21,8 @@ class Waterfall(Twod, GradientEffect):
 
     NAME = "Waterfall"
     CATEGORY = "Matrix"
+    SUMMARY = "The sound from bass to treble, falling down the matrix as time passes."
+    SEARCH_WORDS = ("spectrogram", "spectrum", "history", "frequency")
     USES_MELBANK_RANGE = True
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [
         "background_mode",

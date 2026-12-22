@@ -14,6 +14,19 @@ _LOGGER = logging.getLogger(__name__)
 class Clone(Twod):
     NAME = "Clone"
     CATEGORY = "Matrix"
+    SUMMARY = (
+        "Copies a part of the screen of the computer that LedFx runs on, "
+        "whatever the music does."
+    )
+    SEARCH_WORDS = (
+        "ambilight",
+        "display",
+        "monitor",
+        "video",
+        "movie",
+        "game",
+        "capture",
+    )
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [
         "test",
         "background_color",

@@ -10,6 +10,8 @@ from ledfx.effects.hsv_effect import HSVEffect
 class BlockReflections(AudioReactiveEffect, HSVEffect):
     NAME = "Block Reflections"
     CATEGORY = "Atmospheric"
+    SUMMARY = "Fine mirrored stripes that drift by themselves and jump with the bass."
+    SEARCH_WORDS = ("lines", "pattern", "kaleidoscope", "ambient")
 
     class Config(HSVEffect.Config):
         speed: CoercedFloat = Field(

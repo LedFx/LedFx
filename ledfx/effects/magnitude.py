@@ -11,6 +11,8 @@ from ledfx.effects.gradient import GradientEffect
 class MagnitudeAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Magnitude"
     CATEGORY = "Classic"
+    SUMMARY = "A gradient that lights up as a whole and dims again with the bass."
+    SEARCH_WORDS = ("pulse", "flash", "throb", "brightness")
 
     class Config(GradientEffect.Config):
         frequency_range: Annotated[

@@ -12,6 +12,11 @@ from ledfx.effects.gradient import GradientEffect
 class EQAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Equalizer"
     CATEGORY = "2D"
+    SUMMARY = (
+        "Bars across one gradient, for the ranges from bass to treble, that "
+        "grow with their volume."
+    )
+    SEARCH_WORDS = ("spectrum", "frequency", "columns", "pitch")
     USES_MELBANK_RANGE = True
 
     class Config(GradientEffect.Config):

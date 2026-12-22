@@ -22,6 +22,8 @@ class Strobe(AudioReactiveEffect, GradientEffect):
 
     NAME = "BPM Strobe"
     CATEGORY = "BPM"
+    SUMMARY = "The whole light flashes in time with the beat."
+    SEARCH_WORDS = ("tempo", "club", "disco", "party", "rave")
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(GradientEffect.Config):

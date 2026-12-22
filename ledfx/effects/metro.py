@@ -36,6 +36,11 @@ except ImportError:
 class MetroEffect(AudioReactiveEffect):
     NAME = "Metro"
     CATEGORY = "Diagnostic"
+    SUMMARY = (
+        "Flashes at a steady pace, to test how well lights run together, "
+        "whatever the music does."
+    )
+    SEARCH_WORDS = ("metronome", "sync", "delay", "latency", "diagnostic")
     HIDDEN_KEYS: ClassVar[list[str]] = ["background_brightness", "blur", "mirror"]
     if not bokeh_available or not psutil_available:
         HIDDEN_KEYS.append("capture")

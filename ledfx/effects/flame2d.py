@@ -72,6 +72,11 @@ class Flame2d(Twod):
 
     NAME = "Flame"
     CATEGORY = "Matrix"
+    SUMMARY = (
+        "Flames in three colors that rise from the bottom and sway more with "
+        "bass, mids and highs."
+    )
+    SEARCH_WORDS = ("fire", "campfire", "torch", "fireplace", "candle")
     # alpha mixing of background color with flame does not work well, just hide it
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [
         "test",

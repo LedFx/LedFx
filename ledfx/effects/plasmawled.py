@@ -27,6 +27,11 @@ def table_index(theta: NDArray[np.floating]) -> NDArray[np.int64]:
 class Plasmawled(Twod, GradientEffect):
     NAME = "PlasmaWled2d"
     CATEGORY = "Matrix"
+    SUMMARY = (
+        "Swirling waves of color that move and grow with the bass, and stand "
+        "still without it."
+    )
+    SEARCH_WORDS = ("psychedelic", "lava", "liquid", "retro")
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [
         "background_color",
         "background_brightness",

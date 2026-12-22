@@ -10,6 +10,10 @@ from ledfx.effects.hsv_effect import HSVEffect
 class Energy2(AudioReactiveEffect, HSVEffect):
     NAME = "Energy 2"
     CATEGORY = "Atmospheric"
+    SUMMARY = (
+        "A soft wave that drifts by itself, and swings and changes color with the bass."
+    )
+    SEARCH_WORDS = ("ambient", "pulse", "glow")
 
     class Config(HSVEffect.Config):
         speed: CoercedFloat = Field(

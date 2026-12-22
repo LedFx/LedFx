@@ -131,6 +131,13 @@
     "kind": "effect",
     "type": "bands",
     "name": "Bands",
+    "summary": "Bars side by side, one for each range from bass to treble, that grow with its volume.",
+    "search_words": [
+      "equalizer",
+      "spectrum",
+      "columns",
+      "frequency"
+    ],
     "category": "2D",
     "uses_melbank_range": true,
     "uses_rows": false,
@@ -275,6 +282,13 @@
     "kind": "effect",
     "type": "bands_matrix",
     "name": "Bands Matrix",
+    "summary": "Columns in the colors of a gradient, one for each range from bass to treble, that grow with its volume.",
+    "search_words": [
+      "equalizer",
+      "spectrum",
+      "bars",
+      "frequency"
+    ],
     "category": "2D",
     "uses_melbank_range": true,
     "uses_rows": false,
@@ -465,6 +479,13 @@
     "kind": "effect",
     "type": "bar",
     "name": "Bar",
+    "summary": "A block of color that wipes or bounces along the light in time with the beat.",
+    "search_words": [
+      "sweep",
+      "tempo",
+      "rhythm",
+      "line"
+    ],
     "category": "BPM",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -626,6 +647,13 @@
     "kind": "effect",
     "type": "blade_power_plus",
     "name": "Blade Power+",
+    "summary": "A bar of many colors that jumps out with the bass, then fades.",
+    "search_words": [
+      "volume",
+      "level",
+      "meter",
+      "kick"
+    ],
     "category": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -851,6 +879,13 @@
     "kind": "effect",
     "type": "bleep",
     "name": "Bleep",
+    "summary": "A graph that scrolls across the matrix and shows how loud the bass just was.",
+    "search_words": [
+      "oscilloscope",
+      "waveform",
+      "chart",
+      "heartbeat"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -1012,6 +1047,13 @@
     "kind": "effect",
     "type": "blender",
     "name": "Blender",
+    "summary": "Mixes what two other lights show, by the brightness of a third, and follows the music only as they do.",
+    "search_words": [
+      "mask",
+      "overlay",
+      "layers",
+      "combine"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -1159,6 +1201,13 @@
     "kind": "effect",
     "type": "block_reflections",
     "name": "Block Reflections",
+    "summary": "Fine mirrored stripes that drift by themselves and jump with the bass.",
+    "search_words": [
+      "lines",
+      "pattern",
+      "kaleidoscope",
+      "ambient"
+    ],
     "category": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -1291,6 +1340,13 @@
     "kind": "effect",
     "type": "blocks",
     "name": "Blocks",
+    "summary": "Blocks of color, one for each range from bass to treble, that get brighter with its volume.",
+    "search_words": [
+      "equalizer",
+      "spectrum",
+      "segments",
+      "frequency"
+    ],
     "category": "2D",
     "uses_melbank_range": true,
     "uses_rows": false,
@@ -1457,6 +1513,16 @@
     "kind": "effect",
     "type": "clone",
     "name": "Clone",
+    "summary": "Copies a part of the screen of the computer that LedFx runs on, whatever the music does.",
+    "search_words": [
+      "ambilight",
+      "display",
+      "monitor",
+      "video",
+      "movie",
+      "game",
+      "capture"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -1583,6 +1649,14 @@
     "kind": "effect",
     "type": "color_chord",
     "name": "Color Chord",
+    "summary": "Shows each note that plays as a stretch in its own color, wider and brighter as it gets stronger.",
+    "search_words": [
+      "pitch",
+      "harmony",
+      "melody",
+      "key",
+      "tone"
+    ],
     "category": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -1805,6 +1879,14 @@
     "kind": "effect",
     "type": "concentric",
     "name": "Concentric",
+    "summary": "Rings that run out from the middle, faster with the bass.",
+    "search_words": [
+      "circles",
+      "ripples",
+      "tunnel",
+      "waves",
+      "radar"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -1989,6 +2071,13 @@
     "kind": "effect",
     "type": "crawler",
     "name": "Crawler",
+    "summary": "Stripes that crawl and sway along the light, faster with the bass.",
+    "search_words": [
+      "waves",
+      "lines",
+      "snake",
+      "ambient"
+    ],
     "category": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -2218,6 +2307,14 @@
     "kind": "effect",
     "type": "digitalrain2d",
     "name": "Digital Rain",
+    "summary": "Lines of code that fall down the matrix, faster with the music.",
+    "search_words": [
+      "film",
+      "movie",
+      "letters",
+      "green",
+      "hacker"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -2340,6 +2437,15 @@
     "kind": "effect",
     "type": "drop_pulse",
     "name": "Drop Pulse",
+    "summary": "Builds up with the music, bursts from the middle on the drop, then pulses with the kick drum.",
+    "search_words": [
+      "beat",
+      "edm",
+      "dance",
+      "techno",
+      "club",
+      "explosion"
+    ],
     "category": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -2468,6 +2574,14 @@
     "kind": "effect",
     "type": "energy",
     "name": "Energy",
+    "summary": "Three colors, for bass, mids and highs, that each reach further the louder it gets.",
+    "search_words": [
+      "volume",
+      "level",
+      "meter",
+      "pulse",
+      "bar"
+    ],
     "category": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
@@ -2612,6 +2726,12 @@
     "kind": "effect",
     "type": "energy2",
     "name": "Energy 2",
+    "summary": "A soft wave that drifts by itself, and swings and changes color with the bass.",
+    "search_words": [
+      "ambient",
+      "pulse",
+      "glow"
+    ],
     "category": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -2756,6 +2876,13 @@
     "kind": "effect",
     "type": "equalizer",
     "name": "Equalizer",
+    "summary": "Bars across one gradient, for the ranges from bass to treble, that grow with their volume.",
+    "search_words": [
+      "spectrum",
+      "frequency",
+      "columns",
+      "pitch"
+    ],
     "category": "2D",
     "uses_melbank_range": true,
     "uses_rows": false,
@@ -3029,6 +3156,14 @@
     "kind": "effect",
     "type": "equalizer2d",
     "name": "Equalizer2d",
+    "summary": "Upright bars, or a ring of them, that rise with the volume of each range from bass to treble.",
+    "search_words": [
+      "spectrum",
+      "analyzer",
+      "frequency",
+      "columns",
+      "circle"
+    ],
     "category": "Matrix",
     "uses_melbank_range": true,
     "uses_rows": true,
@@ -3179,6 +3314,14 @@
     "kind": "effect",
     "type": "fade",
     "name": "Fade",
+    "summary": "The whole light goes slowly from one color to the next, whatever the music does.",
+    "search_words": [
+      "mood",
+      "calm",
+      "relax",
+      "ambient",
+      "transition"
+    ],
     "category": "Non-Reactive",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -3347,6 +3490,13 @@
     "kind": "effect",
     "type": "filter",
     "name": "Filter",
+    "summary": "The whole light in one color, which gets brighter with the bass.",
+    "search_words": [
+      "pulse",
+      "flash",
+      "throb",
+      "solid"
+    ],
     "category": "Simple",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -3512,6 +3662,13 @@
     "kind": "effect",
     "type": "fire",
     "name": "Fire",
+    "summary": "Flames that burn by themselves and flare up with the bass.",
+    "search_words": [
+      "campfire",
+      "candle",
+      "fireplace",
+      "cozy"
+    ],
     "category": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -3691,6 +3848,14 @@
     "kind": "effect",
     "type": "flame2d",
     "name": "Flame",
+    "summary": "Flames in three colors that rise from the bottom and sway more with bass, mids and highs.",
+    "search_words": [
+      "fire",
+      "campfire",
+      "torch",
+      "fireplace",
+      "candle"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -3828,6 +3993,13 @@
     "kind": "effect",
     "type": "frontend",
     "name": "Frontend",
+    "summary": "Shows what the visualizer in the browser draws, and follows the music only as that does.",
+    "search_words": [
+      "screen",
+      "video",
+      "animation",
+      "web"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -4020,6 +4192,13 @@
     "kind": "effect",
     "type": "game_of_life",
     "name": "Game of Life",
+    "summary": "Cells that live and die by simple rules, faster with the bass, with new ones on the beat.",
+    "search_words": [
+      "conway",
+      "simulation",
+      "automaton",
+      "pixels"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -4192,6 +4371,15 @@
     "kind": "effect",
     "type": "gifplayer",
     "name": "GIF Player",
+    "summary": "Plays an animated picture at its own speed, whatever the music does.",
+    "search_words": [
+      "animation",
+      "video",
+      "film",
+      "image",
+      "photo",
+      "clip"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -4359,6 +4547,13 @@
     "kind": "effect",
     "type": "glitch",
     "name": "Glitch",
+    "summary": "Stripes in hard colors that spread from the middle, faster with the bass.",
+    "search_words": [
+      "distortion",
+      "broken",
+      "psychedelic",
+      "pattern"
+    ],
     "category": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -4515,6 +4710,14 @@
     "kind": "effect",
     "type": "gradient",
     "name": "Gradient",
+    "summary": "The colors of a gradient along the light, still or moving, whatever the music does.",
+    "search_words": [
+      "blend",
+      "rainbow",
+      "static",
+      "background",
+      "mood"
+    ],
     "category": "Non-Reactive",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -4654,6 +4857,13 @@
     "kind": "effect",
     "type": "hierarchy",
     "name": "Hierarchy",
+    "summary": "The whole light pulses with the bass, and in other colors with the mids or highs when there is none.",
+    "search_words": [
+      "flash",
+      "throb",
+      "vocals",
+      "solid"
+    ],
     "category": "Simple",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -4849,6 +5059,14 @@
     "kind": "effect",
     "type": "imagespin",
     "name": "Image",
+    "summary": "Shows a picture or photo of yours that grows with the bass, and can spin.",
+    "search_words": [
+      "photograph",
+      "logo",
+      "cover",
+      "png",
+      "jpg"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -5098,6 +5316,15 @@
     "kind": "effect",
     "type": "keybeat2d",
     "name": "Keybeat2d",
+    "summary": "Plays an animated picture in time with the beat.",
+    "search_words": [
+      "gif",
+      "animation",
+      "image",
+      "video",
+      "dancing",
+      "loop"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -5267,6 +5494,15 @@
     "kind": "effect",
     "type": "lava_lamp",
     "name": "Lava lamp",
+    "summary": "Soft blobs of color that drift slowly and glow with the bass.",
+    "search_words": [
+      "retro",
+      "calm",
+      "relax",
+      "chill",
+      "ambient",
+      "liquid"
+    ],
     "category": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -5404,6 +5640,13 @@
     "kind": "effect",
     "type": "magnitude",
     "name": "Magnitude",
+    "summary": "A gradient that lights up as a whole and dims again with the bass.",
+    "search_words": [
+      "pulse",
+      "flash",
+      "throb",
+      "brightness"
+    ],
     "category": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -5550,6 +5793,13 @@
     "kind": "effect",
     "type": "marching",
     "name": "Marching",
+    "summary": "Stripes that drift along the light and sway with the bass.",
+    "search_words": [
+      "lines",
+      "waves",
+      "parade",
+      "ambient"
+    ],
     "category": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -5696,6 +5946,13 @@
     "kind": "effect",
     "type": "melt",
     "name": "Melt",
+    "summary": "Bands of color that flow into each other, faster with the bass.",
+    "search_words": [
+      "liquid",
+      "waves",
+      "psychedelic",
+      "ambient"
+    ],
     "category": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -5898,6 +6155,14 @@
     "kind": "effect",
     "type": "melt_and_sparkle",
     "name": "Melt and Sparkle",
+    "summary": "Colors that flow and swell with the bass, with flashes of white on sharp, high sounds.",
+    "search_words": [
+      "glitter",
+      "strobe",
+      "twinkle",
+      "liquid",
+      "lava"
+    ],
     "category": "Atmospheric",
     "uses_melbank_range": true,
     "uses_rows": false,
@@ -6028,6 +6293,14 @@
     "kind": "effect",
     "type": "metro",
     "name": "Metro",
+    "summary": "Flashes at a steady pace, to test how well lights run together, whatever the music does.",
+    "search_words": [
+      "metronome",
+      "sync",
+      "delay",
+      "latency",
+      "diagnostic"
+    ],
     "category": "Diagnostic",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -6183,6 +6456,13 @@
     "kind": "effect",
     "type": "multi_bar",
     "name": "Multicolor Bar",
+    "summary": "Two colors that push each other along the light in time with the beat.",
+    "search_words": [
+      "wipe",
+      "sweep",
+      "tempo",
+      "rhythm"
+    ],
     "category": "BPM",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -6398,6 +6678,13 @@
     "kind": "effect",
     "type": "noise2d",
     "name": "Noise",
+    "summary": "Soft clouds of color that drift by themselves and zoom with the bass.",
+    "search_words": [
+      "fog",
+      "marble",
+      "ambient",
+      "perlin"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -6746,6 +7033,14 @@
     "kind": "effect",
     "type": "number",
     "name": "Number",
+    "summary": "Shows the tempo of the music in beats per minute, or the time.",
+    "search_words": [
+      "bpm",
+      "clock",
+      "counter",
+      "digits",
+      "text"
+    ],
     "category": "Diagnostic",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -6918,6 +7213,13 @@
     "kind": "effect",
     "type": "pitch_spectrum",
     "name": "Pitch Spectrum",
+    "summary": "Lights up where the sound is loud, from bass to treble, in the color of the note that plays.",
+    "search_words": [
+      "melody",
+      "frequency",
+      "tone",
+      "singing"
+    ],
     "category": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
@@ -7046,6 +7348,14 @@
     "kind": "effect",
     "type": "pixels",
     "name": "Pixels",
+    "summary": "Lights a few pixels after the other, to test the wiring, whatever the music does.",
+    "search_words": [
+      "diagnostic",
+      "count",
+      "check",
+      "order",
+      "chase"
+    ],
     "category": "Diagnostic",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -7266,6 +7576,13 @@
     "kind": "effect",
     "type": "plasma2d",
     "name": "Plasma2d",
+    "summary": "Swirling waves of color that move by themselves and zoom with the bass.",
+    "search_words": [
+      "psychedelic",
+      "lava",
+      "liquid",
+      "retro"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -7498,6 +7815,13 @@
     "kind": "effect",
     "type": "plasmawled",
     "name": "PlasmaWled2d",
+    "summary": "Swirling waves of color that move and grow with the bass, and stand still without it.",
+    "search_words": [
+      "psychedelic",
+      "lava",
+      "liquid",
+      "retro"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -7659,6 +7983,14 @@
     "kind": "effect",
     "type": "power",
     "name": "Power",
+    "summary": "A bar that grows with the bass, over the glow of the other sounds, with sparks on each hit.",
+    "search_words": [
+      "volume",
+      "level",
+      "meter",
+      "glitter",
+      "drums"
+    ],
     "category": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
@@ -7867,6 +8199,14 @@
     "kind": "effect",
     "type": "radial",
     "name": "Radial",
+    "summary": "Bends what another light shows into a circle, star or polygon, which can spin with the bass.",
+    "search_words": [
+      "ring",
+      "round",
+      "spiral",
+      "mandala",
+      "kaleidoscope"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -8031,6 +8371,13 @@
     "kind": "effect",
     "type": "rain",
     "name": "Rain",
+    "summary": "Drops that splash in a color each for bass, mids and highs, whenever one gets louder.",
+    "search_words": [
+      "ripples",
+      "water",
+      "storm",
+      "drums"
+    ],
     "category": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
@@ -8130,6 +8477,14 @@
     "kind": "effect",
     "type": "rainbow",
     "name": "Rainbow",
+    "summary": "All the colors of the rainbow run along the light, whatever the music does.",
+    "search_words": [
+      "spectrum",
+      "colorful",
+      "pride",
+      "party",
+      "cycle"
+    ],
     "category": "Non-Reactive",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -8252,6 +8607,13 @@
     "kind": "effect",
     "type": "random_flash",
     "name": "Random Flash",
+    "summary": "Flashes at random places, like lightning, whatever the music does.",
+    "search_words": [
+      "storm",
+      "thunder",
+      "strobe",
+      "camera"
+    ],
     "category": "Non-Reactive",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -8454,6 +8816,15 @@
     "kind": "effect",
     "type": "real_strobe",
     "name": "Strobe",
+    "summary": "The whole light flashes on the beat, with small flashes on the other hits.",
+    "search_words": [
+      "club",
+      "disco",
+      "party",
+      "rave",
+      "lightning",
+      "drums"
+    ],
     "category": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -8680,6 +9051,13 @@
     "kind": "effect",
     "type": "scan",
     "name": "Scan",
+    "summary": "A short bar that runs to and fro, faster and brighter with the bass.",
+    "search_words": [
+      "knight rider",
+      "laser",
+      "chase",
+      "cylon"
+    ],
     "category": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -8905,6 +9283,14 @@
     "kind": "effect",
     "type": "scan_and_flare",
     "name": "Scan and Flare",
+    "summary": "A short bar that runs to and fro with the bass, and throws off sparks when it is loud.",
+    "search_words": [
+      "knight rider",
+      "laser",
+      "chase",
+      "comet",
+      "sparkle"
+    ],
     "category": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -9126,6 +9512,13 @@
     "kind": "effect",
     "type": "scan_multi",
     "name": "Scan Multi",
+    "summary": "Three short bars, for bass, mids and highs, that run to and fro, faster as each gets louder.",
+    "search_words": [
+      "knight rider",
+      "laser",
+      "chase",
+      "race"
+    ],
     "category": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
@@ -9262,6 +9655,13 @@
     "kind": "effect",
     "type": "scroll",
     "name": "Scroll",
+    "summary": "Streaks that run along the light with every sound, in a color each for bass, mids and highs.",
+    "search_words": [
+      "waves",
+      "flow",
+      "trail",
+      "stream"
+    ],
     "category": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
@@ -9390,6 +9790,13 @@
     "kind": "effect",
     "type": "scroll_plus",
     "name": "Scroll+",
+    "summary": "Streaks for bass, mids and highs that cross a light in the same time, however long it is.",
+    "search_words": [
+      "waves",
+      "flow",
+      "trail",
+      "stream"
+    ],
     "category": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
@@ -9512,6 +9919,14 @@
     "kind": "effect",
     "type": "single_color",
     "name": "Single Color",
+    "summary": "One color that stays on, whatever the music does.",
+    "search_words": [
+      "solid",
+      "static",
+      "plain",
+      "white",
+      "lamp"
+    ],
     "category": "Non-Reactive",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -9715,6 +10130,14 @@
     "kind": "effect",
     "type": "smoke2d",
     "name": "Smoke",
+    "summary": "Smoke that drifts by itself and zooms with the bass.",
+    "search_words": [
+      "fog",
+      "clouds",
+      "mist",
+      "haze",
+      "ambient"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -9932,6 +10355,14 @@
     "kind": "effect",
     "type": "soap2d",
     "name": "Soap",
+    "summary": "Colors that smear and swirl like a film of soap, faster with the bass.",
+    "search_words": [
+      "bubble",
+      "liquid",
+      "oil",
+      "marble",
+      "psychedelic"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -10040,6 +10471,14 @@
     "kind": "effect",
     "type": "spectrum",
     "name": "Spectrum",
+    "summary": "Lights up where the sound is loud, from bass to treble, in red, green and blue.",
+    "search_words": [
+      "equalizer",
+      "frequency",
+      "analyzer",
+      "rgb",
+      "pitch"
+    ],
     "category": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
@@ -10222,6 +10661,13 @@
     "kind": "effect",
     "type": "spotlight",
     "name": "Spotlight",
+    "summary": "Spots that light up at random places and fade, more of them the louder the music.",
+    "search_words": [
+      "stage",
+      "concert",
+      "flash",
+      "disco"
+    ],
     "category": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -10397,6 +10843,14 @@
     "kind": "effect",
     "type": "strobe",
     "name": "BPM Strobe",
+    "summary": "The whole light flashes in time with the beat.",
+    "search_words": [
+      "tempo",
+      "club",
+      "disco",
+      "party",
+      "rave"
+    ],
     "category": "BPM",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -10698,6 +11152,15 @@
     "kind": "effect",
     "type": "texter2d",
     "name": "Texter",
+    "summary": "Shows your text, which scrolls by itself or moves with the music.",
+    "search_words": [
+      "words",
+      "message",
+      "banner",
+      "ticker",
+      "letters",
+      "sign"
+    ],
     "category": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
@@ -10892,6 +11355,14 @@
     "kind": "effect",
     "type": "twinklefox",
     "name": "Twinklefox",
+    "summary": "Pixels that twinkle in random colors, more and faster with the bass.",
+    "search_words": [
+      "stars",
+      "christmas",
+      "fairy lights",
+      "glitter",
+      "sparkle"
+    ],
     "category": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -11029,6 +11500,12 @@
     "kind": "effect",
     "type": "vumeter",
     "name": "VuMeter",
+    "summary": "A bar that shows the volume of the music, with a warning color where it is too loud.",
+    "search_words": [
+      "level",
+      "loudness",
+      "microphone"
+    ],
     "category": "Diagnostic",
     "uses_melbank_range": false,
     "uses_rows": false,
@@ -11208,6 +11685,15 @@
     "kind": "effect",
     "type": "water",
     "name": "Water",
+    "summary": "Ripples that spread from the middle and both ends with the bass, and elsewhere with mids and highs.",
+    "search_words": [
+      "waves",
+      "pond",
+      "sea",
+      "ocean",
+      "liquid",
+      "drops"
+    ],
     "category": "Atmospheric",
     "uses_melbank_range": true,
     "uses_rows": false,
@@ -11409,6 +11895,13 @@
     "kind": "effect",
     "type": "waterfall2d",
     "name": "Waterfall",
+    "summary": "The sound from bass to treble, falling down the matrix as time passes.",
+    "search_words": [
+      "spectrogram",
+      "spectrum",
+      "history",
+      "frequency"
+    ],
     "category": "Matrix",
     "uses_melbank_range": true,
     "uses_rows": true,
@@ -11546,6 +12039,13 @@
     "kind": "effect",
     "type": "wavelength",
     "name": "Wavelength",
+    "summary": "A gradient from bass to treble that lights up where the sound is loud.",
+    "search_words": [
+      "spectrum",
+      "frequency",
+      "equalizer",
+      "pitch"
+    ],
     "category": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,

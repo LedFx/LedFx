@@ -15,6 +15,8 @@ from ledfx.effects.scan_eye import move_eye
 class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
     NAME = "Scan"
     CATEGORY = "Classic"
+    SUMMARY = "A short bar that runs to and fro, faster and brighter with the bass."
+    SEARCH_WORDS = ("knight rider", "laser", "chase", "cylon")
     ADVANCED_KEYS = AudioReactiveEffect.ADVANCED_KEYS + [
         "count",
         "gradient_roll",

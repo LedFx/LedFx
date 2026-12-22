@@ -22,6 +22,11 @@ _LOGGER = logging.getLogger(__name__)
 class PixelsEffect(TemporalEffect):
     NAME = "Pixels"
     CATEGORY = "Diagnostic"
+    SUMMARY = (
+        "Lights a few pixels after the other, to test the wiring, whatever the "
+        "music does."
+    )
+    SEARCH_WORDS = ("diagnostic", "count", "check", "order", "chase")
     HIDDEN_KEYS: ClassVar[list[str]] = [
         "speed",
         "background_brightness",

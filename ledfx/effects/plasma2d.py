@@ -17,6 +17,8 @@ _LOGGER = logging.getLogger(__name__)
 class Plasma2d(Twod, GradientEffect):
     NAME = "Plasma2d"
     CATEGORY = "Matrix"
+    SUMMARY = "Swirling waves of color that move by themselves and zoom with the bass."
+    SEARCH_WORDS = ("psychedelic", "lava", "liquid", "retro")
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [
         "background_color",
         "background_brightness",

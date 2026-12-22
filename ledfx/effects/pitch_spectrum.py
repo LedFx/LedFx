@@ -11,6 +11,11 @@ from ledfx.effects.gradient import GradientEffect
 class PitchSpectrumAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Pitch Spectrum"
     CATEGORY = "Classic"
+    SUMMARY = (
+        "Lights up where the sound is loud, from bass to treble, in the color "
+        "of the note that plays."
+    )
+    SEARCH_WORDS = ("melody", "frequency", "tone", "singing")
     USES_MELBANK_RANGE = True
 
     class Config(GradientEffect.Config):

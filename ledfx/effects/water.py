@@ -25,6 +25,11 @@ class Water(AudioReactiveEffect, HSVEffect):
 
     NAME = "Water"
     CATEGORY = "Atmospheric"
+    SUMMARY = (
+        "Ripples that spread from the middle and both ends with the bass, and "
+        "elsewhere with mids and highs."
+    )
+    SEARCH_WORDS = ("waves", "pond", "sea", "ocean", "liquid", "drops")
     USES_MELBANK_RANGE = True
 
     class Config(HSVEffect.Config):

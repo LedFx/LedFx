@@ -11,6 +11,11 @@ from ledfx.effects.gradient import GradientEffect
 class PowerAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Power"
     CATEGORY = "Classic"
+    SUMMARY = (
+        "A bar that grows with the bass, over the glow of the other sounds, "
+        "with sparks on each hit."
+    )
+    SEARCH_WORDS = ("volume", "level", "meter", "glitter", "drums")
     USES_MELBANK_RANGE = True
 
     class Config(GradientEffect.Config):
