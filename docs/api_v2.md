@@ -208,6 +208,9 @@ Integrations:
 | `GET`, `POST /integrations/{integration_id}/listeners` | QLC+: list the event listeners, or send values to QLC+ at each event (`{"event_type": "scene_activated", "filters": [{"name": "scene_id", "value": "party"}], "values": [{"widget_id": "3", "action": "press"}, {"widget_id": "4", "value": 128}]}`) |
 | `PATCH`, `DELETE …/listeners/{listener_id}` | QLC+: change a listener's `values` or `active`, or delete it |
 | `GET …/event-types`, `GET …/widgets` | QLC+: what a listener can listen to, and the widgets it can send to |
+| `GET`, `POST /integrations/{integration_id}/mappings` | DMX input: list the mappings, or let DMX channels control lights (`{"type": "fixture", "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4}, "virtual_id": "right-wall"}`) |
+| `GET`, `PUT`, `DELETE …/mappings/{mapping_id}` | DMX input: read a mapping, put another in its place under its id, or delete it |
+| `GET …/dmx` | DMX input: the DMX it heard last, in each universe, to find a light's channels |
 
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
@@ -303,6 +306,14 @@ Behaviour worth knowing:
   shows its own pause only, and LedFx keeps it when it restarts. `dmx_mapped` on
   a venue and a virtual says whether a DMX input controls it at all, so whether a
   pause does anything.
+- A DMX input's mapping has an id that stays when it is replaced; v1 names it by
+  its place in the list. A mapping that LedFx can't use, which v1 may have
+  stored, shows as `{"id": "…", "stored": {…}, "usable": false}`: put a usable
+  one in its place, or delete it. The venue or virtual that a mapping names must
+  be there, and a trigger's `pad_index` needs its `venue_id`. A mapping that v1
+  stored beyond a bound of v2's bodies is shown as it is. A change of the mappings tells of the integration, and of each venue
+  and virtual whose `dmx_mapped` changes. No notice tells of `GET …/dmx`, which
+  changes many times a second: read it again to follow it.
 - An MQTT integration needs a `topic`: v1 also stores an empty one, which stays
   until it is changed.
 - An integration that is switched on and can't connect has a `trouble`: a `reason`
@@ -550,9 +561,6 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
-| `GET /api/integrations/dmx_input/{integration_id}` | `GET /integrations/{integration_id}/mappings`, `GET /integrations/{integration_id}/dmx` |
-| `POST /api/integrations/dmx_input/{integration_id}` | `POST /integrations/{integration_id}/mappings`, `PATCH /integrations/{integration_id}/mappings/{mapping_id}` |
-| `DELETE /api/integrations/dmx_input/{integration_id}` | `DELETE /integrations/{integration_id}/mappings/{mapping_id}` |
 | `GET /api/assets` | `GET /assets` |
 | `POST /api/assets` | `POST /assets` |
 | `DELETE /api/assets` | `DELETE /assets` |
@@ -647,6 +655,9 @@ than one call. The options of a call can differ.
 | `PUT /api/integrations/qlc/{integration_id}` | `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
 | `POST /api/integrations/qlc/{integration_id}` | `POST /integrations/{integration_id}/listeners`, `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
 | `DELETE /api/integrations/qlc/{integration_id}` | `DELETE /integrations/{integration_id}/listeners/{listener_id}` |
+| `GET /api/integrations/dmx_input/{integration_id}` | `GET /integrations/{integration_id}/mappings`, `GET /integrations/{integration_id}/dmx` |
+| `POST /api/integrations/dmx_input/{integration_id}` | `POST /integrations/{integration_id}/mappings`, `PUT /integrations/{integration_id}/mappings/{mapping_id}` |
+| `DELETE /api/integrations/dmx_input/{integration_id}` | `DELETE /integrations/{integration_id}/mappings/{mapping_id}` |
 | `PUT /api/integrations/dmx_input/{integration_id}/pause` | `PATCH /integrations/{integration_id}` |
 | `GET /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
