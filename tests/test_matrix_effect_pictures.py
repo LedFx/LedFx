@@ -65,6 +65,21 @@ def test_an_equalizer_bar_is_as_tall_as_its_volume(
     assert lit.tolist() == [False] * (8 - lit_rows) + [True] * lit_rows
 
 
+@pytest.mark.parametrize(("volume", "bar"), [(0.25, 2), (0.5, 4), (1.0, 8)])
+def test_stretch_puts_the_whole_gradient_on_each_equalizer_bar(
+    effects: MatrixEffects, volume: float, bar: int
+) -> None:
+    effect = effects.start(
+        Equalizer2d, 8, 32, power_gradient="Stretch", gradient=GREY_RAMP
+    )
+    effect.r = np.full(8 * 32, volume)
+
+    from_the_bottom = drawn(effect)[::-1, 0]
+
+    whole_gradient = effect.get_gradient_color_vectorized1d(np.linspace(0, 1, bar))
+    np.testing.assert_allclose(from_the_bottom[:bar], whole_gradient, atol=1)
+
+
 # PlasmaWled2d
 
 
