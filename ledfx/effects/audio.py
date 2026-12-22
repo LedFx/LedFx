@@ -36,7 +36,7 @@ except Exception as err:  # noqa: BLE001
     # sounddevice starts PortAudio when it is imported. Without a PortAudio
     # library, or with one that cannot start (Ubuntu 26.04's fails when no
     # PulseAudio server is running), LedFx runs without local audio input
-    # rather than not at all; _load_sounddevice() tries again later.
+    # rather than not at all; _load_sounddevice() can try again later.
     sd = None
     _sounddevice_error = err
 
@@ -74,6 +74,7 @@ from ledfx.loop_thread import (
     call_on_loop,
     off_the_loop,
 )
+from ledfx.portaudio_retry import PortAudioRetry
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_always_on
 from ledfx.snapcast.config import HOSTAPI_NAME as SNAPCAST_HOSTAPI
@@ -166,24 +167,32 @@ def pre_emphasis_filter(coeffs_type: str) -> aubio.digital_filter:
 if _sounddevice_error is not None:
     _LOGGER.warning(
         "Local audio input is unavailable: PortAudio did not start (%s). "
-        "Web audio, Sendspin and Snapcast sources still work.",
+        "Web audio, Sendspin and Snapcast sources still work. LedFx tries again "
+        "from time to time, as effects start.",
         _sounddevice_error,
     )
 
 
+_portaudio_retry = PortAudioRetry()
+if _sounddevice_error is not None:
+    _portaudio_retry.failed()
+
+
 def _load_sounddevice():
     """
-    Return the sounddevice module, importing it again if PortAudio failed to
-    start before (a sound server may have come up since). None while it still
-    cannot start.
+    Return the sounddevice module, or None while PortAudio cannot start. After a
+    failed start it is imported again only when PortAudioRetry allows it.
     """
     global sd
     if SENDSPIN_ONLY:
         return None
     if sd is None:
+        if not _portaudio_retry.may_try():
+            return None
         try:
             import sounddevice
         except Exception as err:  # noqa: BLE001
+            _portaudio_retry.failed()
             _LOGGER.warning("Local audio input is still unavailable: %s", err)
             return None
         sd = sounddevice
@@ -333,6 +342,14 @@ class AudioInputSource:
     pre_emphasis: aubio.digital_filter | None
 
     @staticmethod
+    def let_portaudio_try_again() -> None:
+        """If PortAudio failed to start, the next open tries it at once, however
+        long it would have waited: a sound server may run by now. For a choice of
+        input and a change of the system's devices, not for each open. Safe from
+        any thread."""
+        _portaudio_retry.start_over()
+
+    @staticmethod
     def restart_portaudio(core: "LedFxCore") -> bool:
         """Restart PortAudio, the only way to make it look at the devices again,
         or start it if it has not started. Returns whether it runs now.
@@ -348,6 +365,7 @@ class AudioInputSource:
             if core.stopping:
                 return False
             if sd is None:
+                AudioInputSource.let_portaudio_try_again()
                 return _load_sounddevice() is not None
             try:
                 sd._terminate()
@@ -1362,9 +1380,10 @@ class AudioInputSource:
         def restart_and_list_again() -> bool:
             """Restart PortAudio (clears poisoned state from WDM-KS devices)
             and read the devices again: the indexes from before may belong to
-            other devices now. Returns whether PortAudio runs."""
+            other devices now. Returns whether PortAudio runs. One that never
+            started is not to blame, and stays as it is."""
             nonlocal portaudio, input_devices, hostapis
-            if self._ledfx.stopping:
+            if self._ledfx.stopping or sd is None:
                 return False
             self.deactivate()
             if not self.restart_portaudio(self._ledfx):

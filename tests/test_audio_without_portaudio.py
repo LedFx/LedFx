@@ -12,10 +12,12 @@ import sys
 import textwrap
 from pathlib import Path
 
-# Fails until the flag file exists, then offers one fake host API.
+# Fails until the flag file exists, then offers one fake host API. Says each time
+# it is imported.
 STUB = """
 import os
 
+print("sounddevice imported")
 if not os.path.exists(os.environ["FAKE_PORTAUDIO_FLAG"]):
     raise OSError("PortAudio failed to start (test stand-in)")
 
@@ -84,6 +86,8 @@ def test_imports_and_lists_only_non_portaudio_sources(tmp_path: Path) -> None:
         from ledfx.effects.audio import AudioInputSource
 
         assert audio.sd is None
+        # The import counts as the first failed try.
+        assert audio._portaudio_retry._not_before is not None
         names = [h["name"] for h in AudioInputSource.query_hostapis()]
         assert names[0] == "WEB AUDIO", names
         assert set(names) <= {"WEB AUDIO", "SENDSPIN", "SNAPCAST"}, names
@@ -124,8 +128,13 @@ def test_portaudio_is_tried_again_once_it_can_start(tmp_path: Path) -> None:
         from ledfx.effects import audio
         from ledfx.effects.audio import AudioInputSource
 
+        # However long the import of LedFx took, the wait begins now.
+        audio._portaudio_retry.start_over()
+        audio._portaudio_retry.failed()
         assert audio._load_sounddevice() is None
         pathlib.Path(os.environ["FAKE_PORTAUDIO_FLAG"]).touch()
+        assert audio._load_sounddevice() is None
+        AudioInputSource.let_portaudio_try_again()
         assert audio._load_sounddevice() is audio.sd is not None
         names = [h["name"] for h in AudioInputSource.query_hostapis()]
         assert names[:2] == ["Fake PortAudio", "WEB AUDIO"], names
@@ -133,3 +142,4 @@ def test_portaudio_is_tried_again_once_it_can_start(tmp_path: Path) -> None:
         """,
     )
     assert out.strip().endswith("ok")
+    assert out.count("sounddevice imported") == 2
