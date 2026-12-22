@@ -6,6 +6,12 @@ on:
 permissions:
   contents: read
 
+# For PRs from forks, and for Renovate's, whose vendored files a hook rebuilds
+# here. On other branches of this repository it had something to fix in 3 of
+# 485 PRs (October to December 2026), but took a runner for each push to run
+# prek twice, beside CI's own "Lint (prek)" job. That job still checks them all.
+# A skipped job takes no runner.
+#
 # A new push makes the running fix obsolete.
 concurrency:
   group: autofix-${{ github.ref }}
@@ -13,4 +19,7 @@ concurrency:
 
 jobs:
   autofix:
+    if: >-
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      github.event.pull_request.user.login == 'renovate[bot]'
     uses: LedFx/.github/.github/workflows/autofix.yml@3eb9a4add4179f6a7594ca06da294811a0c221d5 # main
