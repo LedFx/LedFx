@@ -707,6 +707,14 @@ answered or no longer does. `sent_fps` is what LedFx really sent to it: over UDP
 a frame that repeats the one before is left out, so a picture that is still, or
 moves in steps, has a low `sent_fps` and is no slow light.
 
+**The spectrum** (`subscribe_spectrum`) is how loud each band of the sound is, as
+the effects hear it. A `spectrum_bands` with the frequency of each band comes
+before the first frame, and again when the settings change the bands. Each
+`SpectrumFrame` is a binary message with the header above: kind 2, one row, a
+column for each band, and then a little-endian 32-bit float for each. Its data
+starts at byte 12, so JavaScript can read it as a `Float32Array`. It comes only
+while LedFx listens to sound, which it does while an effect needs it.
+
 **The log** (`subscribe_log`) starts with the latest lines from before. Each
 `log` has one line or more, oldest first. It has what LedFx logs from the level
 `info` up, without the login and query of any URL. `missed` says how many lines
@@ -725,17 +733,20 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
 | `subscribe_device_preview` | `max_pixels`, `fps`, `device_id` | Watch what a device is sent. | `PreviewFrame` |
 | `subscribe_log` | - | Hear what LedFx logs, from the level info up. | `log` |
+| `subscribe_spectrum` | `fps` | Hear how loud each band of the sound is. | `spectrum_bands`, `SpectrumFrame` |
 | `subscribe_virtual_diagnostics` | `virtual_id` | Hear about once a second how fast a virtual is drawn. | `virtual_diagnostics` |
 | `subscribe_virtual_preview` | `max_pixels`, `fps`, `virtual_id` | Watch what a virtual shows. | `PreviewFrame` |
 
 | LedFx message | Fields | What it says |
 |---|---|---|
 | `PreviewFrame` | binary | What a light shows now. |
+| `SpectrumFrame` | binary | How loud each band of the sound is now. |
 | `changes` | `changes` | What changed since the last one of these, each thing once. |
 | `error` | `problem` | A message was refused, and changed nothing. The connection stays open. |
 | `hello` | `client_id`, `api_version` | Always the first message. |
 | `log` | `lines`, `missed` | New lines of LedFx's log, oldest first. |
 | `ok` | `fps` | The message with this id was accepted. |
+| `spectrum_bands` | `frequencies_hz` | The bands of the spectrum, before its first frame and whenever they change. |
 | `virtual_diagnostics` | `fps`, `target_fps`, `sends_frames`, `render_ms_average`, `render_ms_min`, `render_ms_max`, `longest_gap_ms`, `devices` | How fast a virtual was drawn in the last second. |
 
 <!-- websocket messages: end -->
@@ -755,7 +766,7 @@ than one call. The options of a call can differ.
 
 | v1 | Planned in v2 |
 |---|---|
-| `GET /api/websocket` | `GET /websocket`. Not there yet: The spectrum, messages between clients, and sound and visualiser frames from the browser |
+| `GET /api/websocket` | `GET /websocket`. Not there yet: Messages between clients, and sound and visualiser frames from the browser |
 
 ### Covered by v2
 

@@ -117,7 +117,8 @@ class Ok(ServerMessage):
         default=None,
         description="For a preview, the most frames a second it gets: the lowest of"
         " what it asked for, the setting preview_max_fps and the light's refresh"
-        " rate. Else null",
+        " rate. For the spectrum, the lower of what it asked for and how often"
+        " LedFx reads the sound. Else null",
     )
 
 
@@ -188,6 +189,17 @@ class VirtualDiagnostics(ServerMessage):
     devices: list[DeviceDiagnostics] = Field(
         description="Each WLED that it has a segment on. Other devices say nothing"
         " of themselves and are not in the list."
+    )
+
+
+class SpectrumBands(ServerMessage):
+    """The bands of the spectrum, before its first frame and whenever they change."""
+
+    type: Literal["spectrum_bands"] = "spectrum_bands"
+    id: StreamId
+    frequencies_hz: list[int] = Field(
+        description="The middle of each band, from low to high: one for each column"
+        " of the SpectrumFrames that follow"
     )
 
 

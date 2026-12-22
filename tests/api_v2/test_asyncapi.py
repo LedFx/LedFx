@@ -144,6 +144,8 @@ def test_every_message_of_the_table_is_in_it(document: Document) -> None:
         "changes",
         "PreviewFrame",
         "virtual_diagnostics",
+        "spectrum_bands",
+        "SpectrumFrame",
         "log",
     }
     assert len(names) == len(set(names))
