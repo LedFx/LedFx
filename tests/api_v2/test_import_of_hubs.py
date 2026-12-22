@@ -19,7 +19,7 @@ from ledfx.configuration.models import HUB_SETTINGS, LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from tests.api_v2.conftest import ServeCore
 from tests.test_hue_native_lifecycle import ZONE, FakeBridge, FakeSenders
-from tests.test_utilities.devices_core import devices_core
+from tests.test_utilities.device_core import core_on_a_fake_network
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
 from tests.v1_golden.harness import build_app, replay
 
@@ -225,7 +225,9 @@ async def test_a_login_only_goes_to_the_bridge_it_is_for(
 
     stored = ConfigStore.load(core.config_store.config_dir).data
     raw = json.loads(core.config_store.serialise())
-    async for restarted in devices_core(monkeypatch, {name: raw[name] for name in OWN}):
+    async with core_on_a_fake_network(
+        monkeypatch, {name: raw[name] for name in OWN}
+    ) as restarted:
         await restarted.devices.async_initialize_devices()
     # A login that is in the file itself goes to its hub's address in the file.
     assert asked.logins <= LOGIN_AT | in_the_file
@@ -248,7 +250,9 @@ async def test_the_file_as_it_was_exported_brings_every_login_back(
     file = core.settings.export(include_secrets=False)
     await import_by_v2(core, file, serve_core)
     raw = json.loads(core.config_store.serialise())
-    async for restarted in devices_core(monkeypatch, {name: raw[name] for name in OWN}):
+    async with core_on_a_fake_network(
+        monkeypatch, {name: raw[name] for name in OWN}
+    ) as restarted:
         await restarted.devices.async_initialize_devices()
     assert asked.logins == LOGIN_AT
 

@@ -19,7 +19,7 @@ from ledfx.events import (
     Resource,
     ResourceChangedEvent,
 )
-from tests.test_missing_device_segments import core_with_devices, load_room
+from tests.test_utilities.device_core import core_with_strip_and_desk, load_room
 from tests.test_utilities.virtuals_core import add_virtual, cfg, deliver_events
 
 EVENT_TYPES = {
@@ -86,7 +86,7 @@ def test_a_resource_change_is_passed_on_as_it_is() -> None:
 @pytest.fixture
 async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     """A core with a real event bus, and the devices "strip" and "desk"."""
-    for core in core_with_devices(monkeypatch):
+    with core_with_strip_and_desk(monkeypatch) as core:
         deliver_events(core)
         core.events.add_listener(
             core.virtuals._on_device_geometry_changed, Event.DEVICE_GEOMETRY_CHANGED

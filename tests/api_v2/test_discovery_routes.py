@@ -22,7 +22,7 @@ from ledfx.mqtt_discovery import BROKER_SERVICE, HOME_ASSISTANT_SERVICE
 from ledfx.sendspin import discovery as sendspin_discovery
 from ledfx.utils import WLED
 from tests.api_v2.virtuals_client import core_of
-from tests.test_api_validation_responses import _devices
+from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_lifx_network import FakeLifxNetwork, Light
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
@@ -49,7 +49,7 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     resolve_only(monkeypatch, {"kitchen.test": "127.0.0.2"})
     core = install_virtuals(fake_ledfx())
     core.thread_executor = None  # the loop's own
-    _devices(core)
+    real_devices(core)
     core.zeroconf = ZeroConfRunner(core)
     return core
 

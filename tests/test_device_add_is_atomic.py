@@ -23,7 +23,7 @@ from ledfx.errors import Conflict, Invalid
 from ledfx.events import DeviceCreatedEvent, Event, Events
 from ledfx.ids import IdKind, id_from_number, ids_from
 from ledfx.utils import WLED, WLEDNoAnswer
-from tests.test_api_validation_responses import _devices
+from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_midi import midi_ports
 from tests.test_utilities.listed_ids import ListedIdSource
@@ -68,7 +68,7 @@ async def core(tmp_path: Path) -> AsyncIterator[MagicMock]:
     core = install_virtuals(fake_ledfx())
     core.config_store = ConfigStore(str(tmp_path), core.config)
     core.loop = asyncio.get_running_loop()
-    _devices(core)
+    real_devices(core)
     add_virtual(core, "shelf", "Shelf", [])
     yield core
     stop_virtuals(core)
@@ -365,7 +365,7 @@ async def test_a_size_reported_while_a_device_is_added(
     core.events = Events(core)
     install_virtuals(core)
     core.config_store = ConfigStore(str(tmp_path), core.config)
-    _devices(core)
+    real_devices(core)
     answers = AsyncMock(side_effect=[wled_info(30), wled_info(40)])
     if not listener_runs_before_it_is_stored:
         slow_read_of_a_wled.released.set()

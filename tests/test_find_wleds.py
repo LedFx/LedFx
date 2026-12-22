@@ -19,8 +19,8 @@ from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Unavailable
 from ledfx.mdns_manager import FoundWLED, ZeroConfRunner
 from ledfx.utils import WLED
-from tests.test_api_validation_responses import _devices
 from tests.test_utilities.device_context import context_of_core
+from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
 from tests.test_utilities.virtuals_core import install_virtuals
@@ -60,7 +60,7 @@ async def core(
     resolve_only(monkeypatch, {"wled-kitchen.local": "127.0.0.2"})
     fake = install_virtuals(fake_ledfx())
     fake.thread_executor = None  # the loop's own
-    _devices(fake)
+    real_devices(fake)
     yield fake
 
 
@@ -376,7 +376,7 @@ async def test_a_wled_that_never_finishes_its_answer_goes_by_its_host_name(
     monkeypatch.setattr("ledfx.utils.WLED_ANSWER_LIMIT_S", 0.1)
     core = install_virtuals(fake_ledfx())
     core.thread_executor = None  # the loop's own
-    _devices(core)
+    real_devices(core)
     async with asyncio.timeout(5):
         found = await search(core)
     assert [wled.name for wled in found] == ["wled-kitchen.local"]

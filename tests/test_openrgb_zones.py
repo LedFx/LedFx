@@ -14,8 +14,8 @@ import pytest
 from ledfx.configuration.models import DevicePart
 from ledfx.configuration.store import ConfigStore
 from ledfx.devices.openrgb import OpenRGB, read_layout
-from tests.test_api_validation_responses import _devices
 from tests.test_openrgb_lifecycle import FakeOpenRGBServer, openrgb_server
+from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
@@ -36,7 +36,7 @@ def core_with(config: dict[str, object], folder: Path) -> MagicMock:
     core.config_store = ConfigStore(str(folder), core.config)
     core.loop = asyncio.get_running_loop()
     core.thread_executor = None  # the loop's own
-    _devices(core)
+    real_devices(core)
     return core
 
 

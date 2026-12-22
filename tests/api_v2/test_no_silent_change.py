@@ -32,7 +32,7 @@ from tests.api_v2.live_client import Json
 from tests.api_v2.test_images_routes import png, upload
 from tests.api_v2.virtuals_client import IDS, Client, core_of
 from tests.test_audio_input_choice import list_devices
-from tests.test_utilities.devices_core import devices_core
+from tests.test_utilities.device_core import core_on_a_fake_network
 from tests.test_utilities.palette import color_id, gradient_id
 from tests.test_utilities.virtuals_core import add_venue, cfg
 
@@ -543,7 +543,7 @@ async def v2_ledfx(
     monkeypatch.setattr("ledfx.assets.BUILTIN_ASSETS_DIRECTORY", str(built_in))
     monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
     list_devices(monkeypatch, {0: "ALSA: Mic", 1: "ALSA: Line"})
-    async for core in devices_core(monkeypatch, CONFIG):
+    async with core_on_a_fake_network(monkeypatch, CONFIG) as core:
         core.config_dir = str(tmp_path)
         core.assets = Assets(core)
         core.audio_service.source.measured_volume.return_value = None

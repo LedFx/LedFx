@@ -22,10 +22,10 @@ from ledfx.api.ping import InfoEndpoint as PingEndpoint
 from ledfx.api.virtual import VirtualEndpoint
 from ledfx.devices import Device
 from tests.test_nanoleaf_answers import BROKEN_HTTP, CUT_OFF, panel_that_answers
-from tests.test_utilities.devices_core import (
+from tests.test_utilities.device_core import (
     NO_PERMISSION_ADDRESS,
     STRIP_ADDRESS,
-    devices_core,
+    core_on_a_fake_network,
 )
 from tests.test_utilities.fake_nanoleaf import TOKEN, running_nanoleaf
 from tests.test_utilities.virtuals_core import enter_safe_mode
@@ -240,7 +240,7 @@ SCENARIOS: dict[str, list[Step]] = {
 
 @pytest.fixture
 async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
-    async for core in devices_core(monkeypatch, CONFIG):
+    async with core_on_a_fake_network(monkeypatch, CONFIG) as core:
         yield core
 
 

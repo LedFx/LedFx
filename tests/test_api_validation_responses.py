@@ -51,17 +51,10 @@ from ledfx.scenes import SceneManager
 from ledfx.utils import BaseRegistry
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.device_context import context_of_core
+from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 from tests.test_utilities.palette import saved_colors
 from tests.test_utilities.v1_requests import call_v1, v1_reason, v1_request
-
-
-def _devices(ledfx: MagicMock) -> DeviceManager:
-    """A real DeviceManager over the fake core: building it imports the
-    device modules, which registers every device type, as in LedFx."""
-    devices = DeviceManager(ledfx, context_of_core(ledfx))
-    ledfx.devices = devices
-    return devices
 
 
 class _Virtual:
@@ -120,7 +113,7 @@ def _with_virtual(virtual: _Virtual | None = None) -> tuple[MagicMock, _Virtual]
 
 async def test_device_without_name_is_a_validation_error() -> None:
     ledfx = fake_ledfx()
-    _devices(ledfx)
+    real_devices(ledfx)
     body = {"type": "dummy", "config": {"pixel_count": 10}}
     status, response = await call_v1(DevicesEndpoint(ledfx), "POST", body)
     assert status == 400
@@ -139,7 +132,7 @@ async def test_creating_a_device_on_an_absent_port_is_a_400(
     no_serial_ports: None,
 ) -> None:
     ledfx = fake_ledfx()
-    _devices(ledfx)
+    real_devices(ledfx)
     config = {"name": "Strip", "pixel_count": 10, "com_port": "/dev/absent"}
     body = {"type": "adalight", "config": config}
     status, response = await call_v1(DevicesEndpoint(ledfx), "POST", body)
@@ -155,7 +148,7 @@ def _serial_device(ledfx: MagicMock, com_port: str) -> SerialDevice:
         type="adalight", id="strip", config=config, context=context_of_core(ledfx)
     )  # a load: the stored port is not checked
     assert isinstance(device, SerialDevice)
-    devices = _devices(ledfx)
+    devices = real_devices(ledfx)
     devices._objects = {"strip": device}
     return device
 
@@ -352,7 +345,7 @@ async def test_a_refused_log_websocket_does_not_break_the_next_one() -> None:
 )
 async def test_bad_device_posts_are_named(body: object, reason: str) -> None:
     ledfx = fake_ledfx()
-    _devices(ledfx)
+    real_devices(ledfx)
     status, response = await call_v1(DevicesEndpoint(ledfx), "POST", body)
     assert status == 200 and reason in v1_reason(response)
     assert not ledfx.config.devices
@@ -362,7 +355,7 @@ async def test_an_unresolvable_device_address_is_an_error_not_none(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     ledfx = fake_ledfx()
-    devices = _devices(ledfx)
+    devices = real_devices(ledfx)
     with (
         patch(
             "ledfx.devices.context.look_up",
@@ -377,8 +370,7 @@ async def test_an_unresolvable_device_address_is_an_error_not_none(
 
 async def test_a_device_that_fails_to_initialise_is_not_left_registered() -> None:
     ledfx = fake_ledfx()
-    devices = _devices(ledfx)
-    devices._objects = {}
+    devices = real_devices(ledfx)
     failing = AsyncMock(side_effect=ValueError("unreachable"))
     with (
         patch.object(DummyDevice, "async_initialize", failing, create=True),
@@ -391,7 +383,7 @@ async def test_a_device_that_fails_to_initialise_is_not_left_registered() -> Non
 
 async def test_shared_ip_checks_use_config_defaults() -> None:
     ledfx = fake_ledfx()
-    devices = _devices(ledfx)
+    devices = real_devices(ledfx)
     existing = MagicMock(type="e131")
     existing.name = "Old"
     existing.config = E131Device.Config.model_validate(
@@ -429,7 +421,7 @@ def multicast_e131(
 
 async def test_multicast_devices_on_one_universe_are_refused() -> None:
     ledfx = fake_ledfx()
-    devices = _devices(ledfx)
+    devices = real_devices(ledfx)
     devices._objects = {"old": multicast_e131("Old", 1)}
     config = {"name": "New", "transmission": "multicast", "pixel_count": 10}
     with pytest.raises(ValueError, match="with existing device Old"):
@@ -439,7 +431,7 @@ async def test_multicast_devices_on_one_universe_are_refused() -> None:
 async def test_multicast_devices_whose_universes_overlap_are_refused() -> None:
     # Old spans universes 1 and 2 (600 channels); New starts on 2.
     ledfx = fake_ledfx()
-    devices = _devices(ledfx)
+    devices = real_devices(ledfx)
     devices._objects = {"old": multicast_e131("Old", 1, pixel_count=200)}
     config = {"name": "New", "transmission": "multicast", "universe": 2}
     with pytest.raises(ValueError, match=r"universes \[2\] with existing device Old"):
@@ -448,8 +440,7 @@ async def test_multicast_devices_whose_universes_overlap_are_refused() -> None:
 
 async def test_an_old_client_posting_the_multicast_keyword_gets_the_guidance() -> None:
     ledfx = fake_ledfx()
-    devices = _devices(ledfx)
-    devices._objects = {}
+    devices = real_devices(ledfx)
     config = {"name": "New", "ip_address": "multicast"}
     with pytest.raises(ValidationError, match='set transmission "multicast"'):
         await devices.add_new_device("e131", config)
@@ -457,7 +448,7 @@ async def test_an_old_client_posting_the_multicast_keyword_gets_the_guidance() -
 
 async def test_a_multicast_update_onto_another_devices_universes_is_refused() -> None:
     ledfx = fake_ledfx()
-    devices = _devices(ledfx)
+    devices = real_devices(ledfx)
     old = multicast_e131("Old", 1, pixel_count=200)
     moving = E131Device(
         ledfx,
@@ -497,7 +488,7 @@ async def test_updates_that_add_no_shared_universe_are_applied() -> None:
     # A spans universes 1 and 2, and B starts on 2: an overlap an old
     # config can hold. Edits that give neither a new universe still apply.
     ledfx = fake_ledfx()
-    devices = _devices(ledfx)
+    devices = real_devices(ledfx)
     a = registered_multicast_e131(ledfx, "a", "A", 1, pixel_count=200)
     b = registered_multicast_e131(ledfx, "b", "B", 2)
     devices._objects = {"a": a, "b": b}
@@ -509,7 +500,7 @@ async def test_updates_that_add_no_shared_universe_are_applied() -> None:
 
 async def test_an_update_onto_a_third_devices_universe_is_refused() -> None:
     ledfx = fake_ledfx()
-    devices = _devices(ledfx)
+    devices = real_devices(ledfx)
     a = registered_multicast_e131(ledfx, "a", "A", 1, pixel_count=200)
     b = registered_multicast_e131(ledfx, "b", "B", 2)
     c = registered_multicast_e131(ledfx, "c", "C", 3)
@@ -524,7 +515,7 @@ async def test_an_update_onto_a_third_devices_universe_is_refused() -> None:
 async def test_clearing_the_address_of_a_multicast_device_stores_none() -> None:
     # The frontend's edit form sends an empty field as "".
     ledfx = fake_ledfx()
-    devices = _devices(ledfx)
+    devices = real_devices(ledfx)
     device = registered_multicast_e131(ledfx, "a", "A", 1)
     device.update_config({"ip_address": "10.0.0.5"})
     devices._objects = {"a": device}
@@ -569,7 +560,7 @@ async def test_overlapping_multicast_devices_in_a_stored_config_are_logged(
 
 async def test_multicast_devices_on_other_universes_are_checked_no_further() -> None:
     ledfx = fake_ledfx()
-    devices = _devices(ledfx)
+    devices = real_devices(ledfx)
     devices._objects = {"old": multicast_e131("Old", 1)}
     config = {"name": "New", "transmission": "multicast", "universe": 2}
     added = await devices.add_new_device("e131", config)
@@ -578,7 +569,7 @@ async def test_multicast_devices_on_other_universes_are_checked_no_further() -> 
 
 async def test_a_multicast_device_shares_no_address_with_a_unicast_one() -> None:
     ledfx = fake_ledfx()
-    devices = _devices(ledfx)
+    devices = real_devices(ledfx)
     old = multicast_e131("Old", 1, ip_address="10.0.0.5")
     devices._objects = {"old": old}
     config = {"name": "New", "ip_address": "10.0.0.5", "pixel_count": 10}

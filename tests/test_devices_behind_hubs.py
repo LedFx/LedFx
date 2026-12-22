@@ -16,7 +16,7 @@ from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.models import DeviceEntry, LedFxConfig
 from ledfx.devices.hue import HueDevice
 from tests.test_hue_native_lifecycle import ZONE, FakeBridge, FakeSenders
-from tests.test_utilities.devices_core import devices_core
+from tests.test_utilities.device_core import core_on_a_fake_network
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
 from tests.v1_golden.harness import Step, build_app, replay
 
@@ -55,7 +55,7 @@ async def core(
     """Lounge and Hall are behind one hub."""
     devices: list[object] = [hue("Lounge"), hue("Hall", group_name="Hall")]
     stored = give_devices_hubs({"devices": devices}, MigrationReport())
-    async for core in devices_core(monkeypatch, stored):
+    async with core_on_a_fake_network(monkeypatch, stored) as core:
         yield core
 
 
@@ -150,7 +150,7 @@ async def test_a_device_whose_hub_is_gone_is_not_loaded(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     stored = give_devices_hubs({"devices": [hue("Lounge")]}, MigrationReport())
-    async for core in devices_core(monkeypatch, {**stored, "hubs": []}):
+    async with core_on_a_fake_network(monkeypatch, {**stored, "hubs": []}) as core:
         assert core.devices.get("Lounge") is None
         assert [entry.id for entry in core.devices.not_loaded()] == ["Lounge"]
         assert "its bridge or server is gone" in caplog.text
@@ -161,7 +161,7 @@ async def test_a_repaired_setting_does_not_bring_the_login_into_the_device(
 ) -> None:
     broken = hue("Lounge", refresh_rate="fast")
     stored = give_devices_hubs({"devices": [broken]}, MigrationReport())
-    async for core in devices_core(monkeypatch, stored):
+    async with core_on_a_fake_network(monkeypatch, stored) as core:
         assert device_of(core, "Lounge").config.username == "user"
         (entry,) = core.config.devices
         assert not {"ip_address", "username", "clientkey"} & entry.config.keys()

@@ -8,22 +8,19 @@ import numpy as np
 import pytest
 
 from ledfx.api.virtual import VirtualEndpoint
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Segment
-from ledfx.devices import Device
 from ledfx.errors import Invalid
-from ledfx.virtuals import MAX_GAP_PIXELS, Virtual
-from tests.test_api_validation_responses import _devices
-from tests.test_utilities.device_context import context_of_core
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from ledfx.virtuals import MAX_GAP_PIXELS
+from tests.test_utilities.device_core import (
+    add_device,
+    core_without_a_loop,
+)
 from tests.test_utilities.v1_requests import call_v1
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
     draw_segments,
-    install_virtuals,
-    no_render,
-    stop_virtuals,
 )
 
 SIGN = VirtualIdStr("sign")
@@ -32,25 +29,10 @@ SIGN = VirtualIdStr("sign")
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     """A device "strip" (50 px), and the virtual "sign" on its first 10."""
-    monkeypatch.setattr(Virtual, "draw_frame", no_render)
-    core = install_virtuals(fake_ledfx())
-    _devices(core)._objects = {}
-    add_device(core, "strip", {"pixel_count": 50})
-    add_virtual(core, "sign", "Sign", [["strip", 0, 9, False]])
-    yield core
-    stop_virtuals(core)
-
-
-def add_device(core: MagicMock, device_id: str, config: dict[str, object]) -> Device:
-    """Add a UDP device when config has an address, else a dummy."""
-    device = core.devices.create(
-        id=DeviceIdStr(device_id),
-        type="udp" if "ip_address" in config else "dummy",
-        config={"name": device_id, **config},
-        context=context_of_core(core),
-    )
-    assert isinstance(device, Device)
-    return device
+    with core_without_a_loop(monkeypatch) as core:
+        add_device(core, "strip", {"pixel_count": 50})
+        add_virtual(core, "sign", "Sign", [["strip", 0, 9, False]])
+        yield core
 
 
 @pytest.mark.parametrize("at_once", [False, True])

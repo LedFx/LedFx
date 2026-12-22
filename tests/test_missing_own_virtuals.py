@@ -21,7 +21,7 @@ from ledfx.ids import IdKind, is_id
 from ledfx.log_queue import LogQueue
 from ledfx.utils import WLED
 from ledfx.virtuals import Virtual
-from tests.test_api_validation_responses import _devices
+from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
 
@@ -71,7 +71,7 @@ class Starts:
         core.config = core.config_store.data
         if safe_mode:
             core.config_store.error = "config.json could not be backed up"
-        _devices(core).create_from_config(core.config.devices)
+        real_devices(core).create_from_config(core.config.devices)
         core.virtuals.create_from_config(core.config.virtuals)
         core.virtuals.add_missing_own_virtuals()
         self._cores.append(core)

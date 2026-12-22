@@ -1,5 +1,5 @@
 """/api/v2/devices over the real DeviceManager and VirtualManager, on a fake
-network (tests/test_utilities/devices_core.py)."""
+network (tests/test_utilities/device_core.py)."""
 
 import json
 from collections.abc import AsyncIterator
@@ -25,10 +25,10 @@ from tests.api_v2.virtuals_client import (
     expect_problem,
 )
 from tests.test_nanoleaf_answers import BROKEN_HTTP, CUT_OFF, panel_that_answers
-from tests.test_utilities.devices_core import (
+from tests.test_utilities.device_core import (
     NO_PERMISSION_ADDRESS,
     STRIP_ADDRESS,
-    devices_core,
+    core_on_a_fake_network,
 )
 from tests.test_utilities.fake_nanoleaf import running_nanoleaf
 from tests.test_utilities.virtuals_core import enter_safe_mode
@@ -177,7 +177,7 @@ class DeviceJson(TypedDict):
 
 @pytest.fixture
 async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
-    async for core in devices_core(monkeypatch, CONFIG):
+    async with core_on_a_fake_network(monkeypatch, CONFIG) as core:
         yield core
 
 

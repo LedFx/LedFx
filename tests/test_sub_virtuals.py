@@ -15,8 +15,8 @@ from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.lifx import LifxDevice
 from ledfx.devices.wled import WLEDDevice
 from ledfx.errors import NotFound
-from tests.test_api_validation_responses import _devices
 from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_lifx import a_mirror_on_the_network
 from tests.test_utilities.fake_wled import fake_wled
@@ -190,8 +190,7 @@ async def test_a_new_device_gets_the_virtuals_of_its_parts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     core = install_virtuals(fake_ledfx())
-    devices = _devices(core)
-    devices._objects = {}
+    devices = real_devices(core)
     parts = [SubVirtual("top", "Top", None, [(0, 4)], rows=1)]
     try:
         with patch.object(

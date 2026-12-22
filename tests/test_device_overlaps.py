@@ -23,15 +23,13 @@ from ledfx.errors import Conflict, Invalid
 from ledfx.events import VirtualPauseEvent
 from ledfx.preview import PreviewSampler
 from ledfx.virtuals import EffectRejected, Virtual
-from tests.test_api_validation_responses import _devices
-from tests.test_utilities.device_context import context_of_core
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.device_core import (
+    add_device,
+    core_without_a_loop,
+)
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
-    install_virtuals,
-    no_render,
-    stop_virtuals,
 )
 
 KITCHEN = DeviceIdStr("kitchen")
@@ -46,26 +44,21 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     (25..49) and "middle" (20..29). On porch: a virtual "kitchen", which a
     user named before the device, so it took the id first and the device's
     own virtual became "kitchen-1"."""
-    monkeypatch.setattr(Virtual, "draw_frame", no_render)
-    core = install_virtuals(fake_ledfx())
-    devices = _devices(core)
-    devices._objects = {}
-    for device_id, pixel_count in ((KITCHEN, 50), (PORCH, 30)):
-        devices.create(
-            id=device_id,
-            type="dummy",
-            config={"name": device_id, "pixel_count": pixel_count},
-            context=context_of_core(core),
+    with core_without_a_loop(monkeypatch) as core:
+        add_device(core, KITCHEN, {"pixel_count": 50})
+        add_device(core, PORCH, {"pixel_count": 30})
+        add_virtual(
+            core,
+            "kitchen-1",
+            "Kitchen",
+            [["kitchen", 0, 49, False]],
+            is_device="kitchen",
         )
-    add_virtual(
-        core, "kitchen-1", "Kitchen", [["kitchen", 0, 49, False]], is_device="kitchen"
-    )
-    add_virtual(core, "left", "left", [["kitchen", 0, 24, False]])
-    add_virtual(core, "right", "right", [["kitchen", 25, 49, False]])
-    add_virtual(core, "middle", "middle", [["kitchen", 20, 29, False]])
-    add_virtual(core, "kitchen", "kitchen", [["porch", 0, 29, False]])
-    yield core
-    stop_virtuals(core)
+        add_virtual(core, "left", "left", [["kitchen", 0, 24, False]])
+        add_virtual(core, "right", "right", [["kitchen", 25, 49, False]])
+        add_virtual(core, "middle", "middle", [["kitchen", 20, 29, False]])
+        add_virtual(core, "kitchen", "kitchen", [["porch", 0, 29, False]])
+        yield core
 
 
 def kitchen(core: MagicMock) -> DummyDevice:
