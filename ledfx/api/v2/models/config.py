@@ -2,7 +2,8 @@
 
 The models are made from the stored ones (ledfx/configuration/models.py) and
 from PERMITTED_KEYS, so a new setting appears here by itself. wled_preferences
-is left out: LedFx stores it, and nothing reads it.
+is left out: LedFx stores it, and nothing reads it. So are the
+V1_ONLY_SETTINGS.
 """
 
 from collections.abc import Callable, Collection, Mapping, Sequence

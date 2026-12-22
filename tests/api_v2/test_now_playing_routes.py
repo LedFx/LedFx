@@ -2,6 +2,7 @@
 
 import io
 from collections.abc import Iterator
+from functools import partial
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -13,6 +14,7 @@ from ledfx.api.v2.models.now_playing import NowPlayingSettings, NowPlayingSettin
 from ledfx.assets import list_assets
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import NowPlayingConfig
+from ledfx.core import LedFxCore
 from ledfx.events import Event, Resource
 from ledfx.nowplaying.models import ArtworkReference, NowPlayingState, TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService
@@ -25,7 +27,12 @@ PUNCHY = "linear-gradient(90deg, rgb(20, 0, 0) 0%, rgb(0, 0, 20) 100%)"
 SAFE = "linear-gradient(90deg, rgb(10, 0, 0) 0%, rgb(0, 0, 10) 100%)"
 DEFAULTS: dict[str, dict[str, object]] = {
     "gradient": {"enabled": False, "variant": "led_punchy", "virtual_ids": None},
-    "track_text": {"enabled": False, "duration": 60, "virtual_ids": [], "preset_id": None},
+    "track_text": {
+        "enabled": False,
+        "duration": 60,
+        "virtual_ids": [],
+        "preset_id": None,
+    },
     "album_art": {"enabled": False, "duration": 10, "virtual_ids": []},
 }
 
@@ -60,6 +67,7 @@ async def test_read_when_nothing_plays(v2_client: Client) -> None:
         "artwork": None,
         "gradient": None,
         "updated_at": None,
+        "local_players": False,
         "config": DEFAULTS,
     }
 
@@ -108,6 +116,7 @@ async def test_read_a_track_and_its_cover(v2_client: Client) -> None:
         },
         "gradient": PUNCHY,
         "updated_at": 1001.5,
+        "local_players": False,
         "config": DEFAULTS,
     }
 
@@ -158,6 +167,102 @@ async def test_change_only_what_is_sent(v2_client: Client) -> None:
     assert stored.track_text.preset == "reset"
     core.config_store.request_save.assert_called_once()
     assert settings_told(v2_client) == 1
+
+
+async def test_switch_the_players_of_this_computer(v2_client: Client) -> None:
+    core = core_of(v2_client)
+    for on in (True, False):
+        resp = await v2_client.patch(NOW_PLAYING, json={"local_players": on})
+        assert resp.status == 200, await resp.text()
+        body = await resp.json()
+        assert (body["local_players"], body["config"]) == (on, DEFAULTS)
+        assert core.config.now_playing_enabled is on
+        assert (await (await v2_client.get(NOW_PLAYING)).json())["local_players"] is on
+
+
+@pytest.mark.parametrize(("source", "stays"), [("mpris", False), ("sendspin", True)])
+async def test_the_answer_to_off_has_no_track_of_a_player(
+    v2_client: Client, source: str, stays: bool
+) -> None:
+    """Though the listeners of the change only run after the answer."""
+    core = core_of(v2_client)
+    core.reconcile_now_playing_runtime = partial(
+        LedFxCore.reconcile_now_playing_runtime, core
+    )
+    core.config.now_playing_enabled = True
+    picture = io.BytesIO()
+    Image.new("RGB", (8, 6), "red").save(picture, "PNG")
+    core.now_playing.set_metadata(source, TrackMetadata(source_id=source, title="Song"))
+    assert core.now_playing.set_artwork_bytes(source, picture.getvalue(), "image/png")
+
+    resp = await v2_client.patch(NOW_PLAYING, json={"local_players": False})
+    body = await resp.json()
+    assert body["local_players"] is False
+    shown = [body[name] is not None for name in ("source", "track", "artwork")]
+    assert shown == [stays] * 3
+
+
+async def test_off_sent_again_deletes_a_cover_that_could_not_be_deleted(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Such as one that another program has open, on Windows."""
+    core = core_of(v2_client)
+    core.reconcile_now_playing_runtime = partial(
+        LedFxCore.reconcile_now_playing_runtime, core
+    )
+    core.config.now_playing_enabled = True
+    picture = io.BytesIO()
+    Image.new("RGB", (8, 6), "red").save(picture, "PNG")
+    core.now_playing.set_metadata("mpris", TrackMetadata(source_id="mpris", title="S"))
+    assert core.now_playing.set_artwork_bytes("mpris", picture.getvalue(), "image/png")
+    cover = tmp_path / "assets" / "now_playing" / "now_playing.png"
+
+    with monkeypatch.context() as patched:
+        patched.setattr(
+            "ledfx.nowplaying.service.withdraw_asset", MagicMock(side_effect=OSError)
+        )
+        await v2_client.patch(NOW_PLAYING, json={"local_players": False})
+        assert cover.exists()
+    await v2_client.patch(NOW_PLAYING, json={"config": {"gradient": {}}})
+    assert cover.exists()  # the switch was not sent
+    await v2_client.patch(NOW_PLAYING, json={"local_players": False})
+    assert not cover.exists()
+
+
+async def test_the_switch_and_the_settings_change_together_or_not_at_all(
+    v2_client: Client,
+) -> None:
+    core = core_of(v2_client)
+    refused: list[dict[str, object]] = [
+        {"local_players": True, "config": {"track_text": {"preset_id": "no-such"}}},
+        {"local_players": True, "config": {"album_art": {"duration": 61}}},
+        {"local_players": "yes", "config": {"album_art": {"duration": 5}}},
+        {"local_players": None, "config": {"album_art": {"duration": 5}}},
+    ]
+    for body in refused:
+        resp = await v2_client.patch(NOW_PLAYING, json=body)
+        await expect_problem(resp, 422, "validation")
+        assert core.config.now_playing_enabled is False
+        assert await config_of(v2_client) == DEFAULTS
+    core.config_store.request_save.assert_not_called()
+
+    both = {"local_players": True, "config": {"album_art": {"duration": 5}}}
+    assert (await v2_client.patch(NOW_PLAYING, json=both)).status == 200
+    assert core.config.now_playing_enabled is True
+    assert core.config.now_playing.album_art.duration == 5
+
+
+async def test_other_changes_leave_the_players_alone(v2_client: Client) -> None:
+    """The switch, sent as it is, is no change either."""
+    fired = core_of(v2_client).events.fire_event
+    changes: list[dict[str, object]] = [
+        {"local_players": False},
+        {"config": {"album_art": {"duration": 5}}},
+    ]
+    for change in changes:
+        assert (await v2_client.patch(NOW_PLAYING, json=change)).status == 200
+    event_types = [call.args[0].event_type for call in fired.call_args_list]
+    assert Event.BASE_CONFIG_UPDATE not in event_types
 
 
 async def test_null_is_every_virtual_for_the_gradient(v2_client: Client) -> None:
@@ -259,6 +364,26 @@ async def test_a_list_may_keep_a_virtual_that_is_gone(v2_client: Client) -> None
     )
 
 
+async def test_what_v1_stored_beyond_a_limit_blocks_no_other_change(
+    v2_client: Client,
+) -> None:
+    too_long = "x" * 300
+    core_of(v2_client).now_playing.update_config({"track_text": {"preset": too_long}})
+    resp = await v2_client.patch(
+        NOW_PLAYING, json={"config": {"track_text": {"duration": 5}}}
+    )
+    assert resp.status == 200, await resp.text()
+    track_text = (await resp.json())["config"]["track_text"]
+    assert (track_text["duration"], track_text["preset_id"]) == (5, too_long)
+    await expect_problem(
+        await v2_client.patch(
+            NOW_PLAYING, json={"config": {"track_text": {"preset_id": too_long}}}
+        ),
+        422,
+        "validation",
+    )
+
+
 async def test_deleting_a_virtual_tells_that_the_settings_changed(
     v2_client: Client,
 ) -> None:
@@ -272,13 +397,17 @@ async def test_deleting_a_virtual_tells_that_the_settings_changed(
 
 async def test_safe_mode_refuses_a_change(v2_client: Client) -> None:
     enter_safe_mode(core_of(v2_client))
-    for change in ({"album_art": {"duration": 5}}, {"album_art": {"duration": 99}}):
+    changes: list[dict[str, object]] = [
+        {"config": {"album_art": {"duration": 5}}},
+        {"config": {"album_art": {"duration": 99}}},
+        {"local_players": True},
+    ]
+    for change in changes:
         await expect_problem(
-            await v2_client.patch(NOW_PLAYING, json={"config": change}),
-            409,
-            "safe-mode",
+            await v2_client.patch(NOW_PLAYING, json=change), 409, "safe-mode"
         )
     assert await config_of(v2_client) == DEFAULTS
+    assert core_of(v2_client).config.now_playing_enabled is False
 
 
 def test_v2_has_every_stored_setting() -> None:

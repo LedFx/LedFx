@@ -203,9 +203,17 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     ),
     # Config and audio. An import and a reset restart LedFx by themselves, in v1
     # and v2. After a change v1 does too; v2 leaves that to the client.
-    "GET /api/config": by("GET /config", "GET /config/export", leaves_out=_V1_SETTINGS),
+    "GET /api/config": by(
+        "GET /config",
+        "GET /now-playing",
+        "GET /config/export",
+        leaves_out=_V1_SETTINGS,
+    ),
     "PUT /api/config": by(
-        "PATCH /config", "POST /system/restart", leaves_out=_V1_SETTINGS
+        "PATCH /config",
+        "PATCH /now-playing",
+        "POST /system/restart",
+        leaves_out=_V1_SETTINGS,
     ),
     "POST /api/config": by("POST /config/import"),
     "DELETE /api/config": by("POST /config/reset"),

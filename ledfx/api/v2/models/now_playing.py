@@ -1,6 +1,6 @@
 """v2 models of what plays now, and of what LedFx does with it."""
 
-from typing import Annotated, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -14,6 +14,9 @@ from ledfx.configuration.models import (
 )
 from ledfx.nowplaying.models import ArtworkReference, NowPlayingState, TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
@@ -161,24 +164,39 @@ def _settings_of(service: NowPlayingService) -> NowPlayingSettings:
     return NowPlayingSettings.of(NowPlayingConfig.model_validate(service.config))
 
 
+LocalPlayers = Annotated[
+    bool,
+    Field(
+        description="Whether LedFx asks the media players on this computer what they "
+        "play (Windows and Linux). It then sends artist and title to MusicBrainz to "
+        "find a cover. A Sendspin server sets the track also when this is off"
+    ),
+]
+
+
 class NowPlayingUpdateView(BaseModel):
     """NowPlayingUpdate without the bounds: what a PATCH is applied to, and
     checked against for the settings it does not change."""
 
     model_config = _CLOSED
 
+    local_players: bool
     config: NowPlayingSettings
 
     @classmethod
-    def of(cls, service: NowPlayingService) -> Self:
-        return cls(config=_settings_of(service))
+    def of(cls, ledfx: "LedFxCore") -> Self:
+        return cls(
+            local_players=ledfx.settings.stored.now_playing_enabled,
+            config=_settings_of(ledfx.now_playing),
+        )
 
 
 class NowPlayingUpdate(BaseModel):
-    """PATCH /now-playing: any of these settings."""
+    """PATCH /now-playing: any of these."""
 
     model_config = _CLOSED
 
+    local_players: LocalPlayers
     config: NowPlayingSettingsUpdate
 
 
@@ -268,16 +286,18 @@ class NowPlaying(BaseModel):
     updated_at: float | None = Field(
         description="When the source last sent something, in seconds since 1970"
     )
+    local_players: LocalPlayers
     config: NowPlayingSettings
 
     @classmethod
-    def of(cls, service: NowPlayingService) -> Self:
-        state: NowPlayingState = service.get_current()
+    def of(cls, ledfx: "LedFxCore") -> Self:
+        state: NowPlayingState = ledfx.now_playing.get_current()
         return cls(
             source=state.active_source_id,
             track=Track.of(state.metadata) if state.metadata else None,
             artwork=Artwork.of(state.artwork) if state.artwork else None,
             gradient=state.current_gradient,
             updated_at=state.updated_at,
-            config=_settings_of(service),
+            local_players=ledfx.settings.stored.now_playing_enabled,
+            config=_settings_of(ledfx.now_playing),
         )

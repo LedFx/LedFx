@@ -1797,11 +1797,6 @@
           "melbanks": {
             "$ref": "#/components/schemas/MelbanksSettings"
           },
-          "now_playing_enabled": {
-            "description": "Show what the media players on this computer play (Windows and Linux). Artist and title go to MusicBrainz to find a cover. A Sendspin server sets the track and its cover also when this is off",
-            "title": "Now Playing Enabled",
-            "type": "boolean"
-          },
           "openrgb_create_segments": {
             "description": "Adds a light for each zone of an OpenRGB device, when the device is added.",
             "title": "Create OpenRGB segments",
@@ -2085,12 +2080,6 @@
           "melbanks": {
             "$ref": "#/components/schemas/MelbanksSettingsUpdate"
           },
-          "now_playing_enabled": {
-            "default": false,
-            "description": "Show what the media players on this computer play (Windows and Linux). Artist and title go to MusicBrainz to find a cover. A Sendspin server sets the track and its cover also when this is off",
-            "title": "Now Playing Enabled",
-            "type": "boolean"
-          },
           "openrgb_create_segments": {
             "default": false,
             "description": "Adds a light for each zone of an OpenRGB device, when the device is added.",
@@ -2277,11 +2266,6 @@
           },
           "melbanks": {
             "$ref": "#/components/schemas/MelbanksSettingsUpdatePartial"
-          },
-          "now_playing_enabled": {
-            "description": "Show what the media players on this computer play (Windows and Linux). Artist and title go to MusicBrainz to find a cover. A Sendspin server sets the track and its cover also when this is off",
-            "title": "Now Playing Enabled",
-            "type": "boolean"
           },
           "openrgb_create_segments": {
             "description": "Adds a light for each zone of an OpenRGB device, when the device is added.",
@@ -26956,6 +26940,11 @@
             "description": "The cover's gradient of the variant in use",
             "title": "Gradient"
           },
+          "local_players": {
+            "description": "Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off",
+            "title": "Local Players",
+            "type": "boolean"
+          },
           "source": {
             "anyOf": [
               {
@@ -26997,6 +26986,7 @@
           "artwork",
           "gradient",
           "updated_at",
+          "local_players",
           "config"
         ],
         "title": "NowPlaying",
@@ -27407,13 +27397,19 @@
       },
       "NowPlayingUpdate": {
         "additionalProperties": false,
-        "description": "PATCH /now-playing: any of these settings.",
+        "description": "PATCH /now-playing: any of these.",
         "properties": {
           "config": {
             "$ref": "#/components/schemas/NowPlayingSettingsUpdate"
+          },
+          "local_players": {
+            "description": "Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off",
+            "title": "Local Players",
+            "type": "boolean"
           }
         },
         "required": [
+          "local_players",
           "config"
         ],
         "title": "NowPlayingUpdate",
@@ -27421,10 +27417,15 @@
       },
       "NowPlayingUpdatePartial": {
         "additionalProperties": false,
-        "description": "PATCH /now-playing: any of these settings.",
+        "description": "PATCH /now-playing: any of these.",
         "properties": {
           "config": {
             "$ref": "#/components/schemas/NowPlayingSettingsUpdatePartial"
+          },
+          "local_players": {
+            "description": "Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off",
+            "title": "Local Players",
+            "type": "boolean"
           }
         },
         "title": "NowPlayingUpdate",
@@ -37183,7 +37184,6 @@
                       "lifx_discovery_timeout",
                       "sendspin_always_on",
                       "snapcast_always_on",
-                      "now_playing_enabled",
                       "crash_reports",
                       "check_for_updates",
                       "allowed_origins",
@@ -37195,7 +37195,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 27,
+                  "maxItems": 26,
                   "type": "array"
                 },
                 {
@@ -44501,7 +44501,7 @@
     },
     "/api/v2/now-playing": {
       "get": {
-        "description": "A player on this computer, or the Sendspin server LedFx takes its audio\nfrom, says what plays. track and artwork are null when none does.",
+        "description": "A player on this computer, or the Sendspin server LedFx takes its audio\nfrom, says what plays. track and artwork are null when none does. LedFx\nasks the players on this computer only while local_players is true.",
         "operationId": "get_now_playing",
         "responses": {
           "200": {
@@ -44541,7 +44541,7 @@
         ]
       },
       "patch": {
-        "description": "Only the settings sent change, and a list replaces the stored one. All or\nnothing: a 4xx means nothing changed. A virtual or a preset that does not\nexist is a 422; a virtual_ids list may keep the ids it has of virtuals\nthat are gone.\n\nThe gradient colours every virtual when its virtual_ids is null. An empty\nlist is a 422 there: enabled = false stops the gradient. The track text and\nthe cover show on the virtuals that are listed, so on none by default.",
+        "description": "Only the settings sent change, and a list replaces the stored one. All or\nnothing: a 4xx means nothing changed. A virtual or a preset that does not\nexist is a 422; a virtual_ids list may keep the ids it has of virtuals\nthat are gone.\n\nThe gradient colours every virtual when its virtual_ids is null. An empty\nlist is a 422 there: enabled = false stops the gradient. The track text and\nthe cover show on the virtuals that are listed, so on none by default.\n\nTurning local_players off also clears the track of such a player, and\ndeletes its cover. Sending false again tries again, should that have failed.",
         "operationId": "update_now_playing",
         "requestBody": {
           "content": {
@@ -44635,7 +44635,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Change what LedFx does with the track and its cover.",
+        "summary": "Change where LedFx gets the track from, and what it does with it.",
         "tags": [
           "now-playing"
         ]

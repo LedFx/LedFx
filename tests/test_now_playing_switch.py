@@ -135,6 +135,24 @@ def test_the_switch_starts_and_stops_the_players_at_once(core: MagicMock) -> Non
     core._mpris_now_playing.stop.assert_called_once_with()
 
 
+def test_the_switch_changes_what_now_playing_says(core: MagicMock) -> None:
+    """v2 shows it there, so a client reads now playing again."""
+    told: list[Resource] = []
+
+    def on_change(event: ResourceChangedEvent) -> None:
+        told.append(event.resource)
+
+    core.events.add_listener(on_change, Event.RESOURCE_CHANGED)
+    for on in (True, False):
+        told.clear()
+        core.settings.update({"now_playing_enabled": on})
+        assert told == [Resource.NOW_PLAYING]
+
+    told.clear()
+    core.settings.update({"port": 8899})
+    assert told == []
+
+
 @pytest.mark.parametrize("source", ["mpris", "smtc"])
 def test_off_forgets_a_players_track_and_deletes_its_cover(
     core: MagicMock, source: str

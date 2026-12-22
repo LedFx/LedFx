@@ -978,6 +978,8 @@ async def test_changeable_names_what_patch_config_takes(v2_client: Client) -> No
         "melbanks",
         "silence_scene",
     } - set(V1_ONLY_SETTINGS)
+    core_settings = as_dict(as_dict(sections["core"]["schema"])["properties"])
+    assert "now_playing_enabled" not in core_settings  # local_players of /now-playing
     # Virtuals have routes of their own, and nothing reads the WLED preferences.
     assert changeable["virtuals"] == changeable["wled_preferences"] == set()
     for name, item in sections.items():

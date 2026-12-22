@@ -261,13 +261,18 @@ Now playing:
 
 | Method and path | What it does |
 |---|---|
-| `GET /now-playing` | The track that plays, its cover with the gradients made from it, and the settings (`config`). `track` and `artwork` are `null` when nothing plays |
+| `GET /now-playing` | The track that plays, its cover with the gradients made from it, and the settings (`local_players` and `config`). `track` and `artwork` are `null` when nothing plays |
 | `PATCH /now-playing` | Change only the settings you send, for example `{"config": {"gradient": {"enabled": true}}}` |
 
 - `artwork.src` is LedFx's own copy of the picture: its path in the user's
   assets (`now_playing/now_playing.png`), which an effect's `image_source` takes.
   It can stay the same for the next cover; `artwork.hash` changes. The address
   the picture came from is not shown: it can hold a token.
+- `local_players` says whether LedFx asks the media players on this computer what
+  they play (Windows and Linux). It is off until the user turns it on, because
+  artist and title then go to MusicBrainz to find a cover. A Sendspin server sets
+  the track also when it is off, so `false` doesn't mean that nothing plays. It
+  is v1's setting `now_playing_enabled`, which v2's `/config` doesn't have.
 - The gradient colours every virtual when its `virtual_ids` is `null`. A list
   there names at least one: to colour none, send `"enabled": false`. The track
   text and the cover show on the virtuals in their list only, so an empty one
@@ -934,8 +939,8 @@ than one call. The options of a call can differ.
 | `POST /api/colors` | `POST /colors`, `PATCH /colors/{color_id}`, `POST /gradients`, `PATCH /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `GET /api/config` | `GET /config`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost` |
-| `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost` |
+| `GET /api/config` | `GET /config`, `GET /now-playing`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost` |
+| `PUT /api/config` | `PATCH /config`, `PATCH /now-playing`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost` |
 | `POST /api/config` | `POST /config/import` |
 | `DELETE /api/config` | `POST /config/reset` |
 | `GET /api/audio/devices` | `GET /audio/devices` |
