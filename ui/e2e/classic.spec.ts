@@ -18,17 +18,18 @@ test('the classic page is a click away, and leads back', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Desk' })).toBeVisible();
 });
 
+// Not its visualiser: that draws with WebGL, which crashes WebKit on a machine without a graphics card.
 test('a link to what only the classic page has opens it there', async ({ page }) => {
-	await page.goto('/#/visualiser');
-	await expect(page).toHaveURL(/\/classic\/#\/visualiser/);
+	await page.goto('/#/User');
+	await expect(page).toHaveURL(/\/classic\/#\/User/);
 	await expect(page.locator('#root')).not.toBeEmpty();
 });
 
 test('it opens there too while the new page is open in the tab', async ({ page }) => {
 	await page.goto('/#/settings');
 	await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
-	await page.goto('/#/visualiser');
-	await expect(page).toHaveURL(/\/classic\/#\/visualiser/);
+	await page.goto('/#/User');
+	await expect(page).toHaveURL(/\/classic\/#\/User/);
 	// Not by way of the link, which would lead here again.
 	await page.goBack();
 	await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
@@ -43,10 +44,10 @@ test('it asks once about unsaved changes', async ({ page }) => {
 	await page.goto('/#/add-device/dummy');
 	const form = page.getByRole('form', { name: 'Device settings' });
 	await form.getByRole('textbox', { name: 'Name' }).fill('Shelf');
-	await page.evaluate(() => void (location.hash = '#/visualiser'));
+	await page.evaluate(() => void (location.hash = '#/User'));
 	const question = page.getByRole('dialog', { name: 'Leave without saving?' });
 	await question.getByRole('button', { name: 'Leave' }).click();
-	await expect(page).toHaveURL(/\/classic\/#\/visualiser/);
+	await expect(page).toHaveURL(/\/classic\/#\/User/);
 	expect(asked).toEqual([]);
 });
 

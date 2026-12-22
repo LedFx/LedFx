@@ -94,6 +94,7 @@ jobs:
       docker: ${{ steps.plan.outputs.docker }} # Docker images
       macos: ${{ steps.plan.outputs.macos }} # macOS smoke and frozen builds too
       ui: ${{ steps.plan.outputs.ui }} # the web UI in ui/
+      browsers: ${{ steps.plan.outputs.browsers }} # what its browser tests run in
       pythons: ${{ steps.plan.outputs.pythons }} # Linux test matrix
       windows_pythons: ${{ steps.plan.outputs.windows_pythons }} # Windows test matrix
       version: ${{ steps.plan.outputs.version }}
@@ -143,10 +144,11 @@ jobs:
           windows_checks=false
           pythons='["3.11", "3.12", "3.13", "3.14"]'
           windows_pythons='["3.11", "3.14"]' # oldest and newest supported
+          browsers='["chromium", "webkit"]' # webkit is Safari's engine
           # previous_filename: moving code out of ledfx/ into docs/ is still a code change
           if [[ "$EVENT" == merge_group || "$EVENT" == push && "$REF" == refs/heads/main ]]; then
             build=false macos=false
-            pythons='["3.11", "3.14"]' windows_pythons='["3.14"]'
+            pythons='["3.11", "3.14"]' windows_pythons='["3.14"]' browsers='["chromium"]'
             # The queue's run on this very commit. Its "CI passed", not the
             # run's conclusion: the queue merges as soon as that check is green.
             if [ "$EVENT" = push ]; then
@@ -160,8 +162,8 @@ jobs:
             fi
           elif [ "$EVENT" = schedule ]; then
             # What a merge to main leaves out.
-            docker=false ui=false
-            pythons='["3.12", "3.13"]' windows_pythons='["3.11"]'
+            docker=false
+            pythons='["3.12", "3.13"]' windows_pythons='["3.11"]' browsers='["webkit"]'
             complete=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" -f head_sha="$GITHUB_SHA" -f status=success \
               --jq '[.workflow_runs[] | select(.event | IN("schedule", "workflow_dispatch"))] | length') || complete=0
             if [ "$complete" != 0 ]; then
@@ -173,6 +175,7 @@ jobs:
           elif [ -n "$PR" ] && ! files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)'); then
             echo "::warning::Could not read the pull request's changed files: running every job"
           elif [ -n "$PR" ]; then
+            browsers='["chromium"]'
             # What the PR changes against main. For a PR on another PR's branch
             # that is the whole stack; empty means unreadable, or at compare's
             # 300-file limit.
@@ -276,6 +279,7 @@ jobs:
             echo "docker=$docker"
             echo "macos=$macos"
             echo "ui=$ui"
+            echo "browsers=$browsers"
             echo "pythons=$pythons"
             echo "windows_pythons=$windows_pythons"
           } >> "$GITHUB_OUTPUT"
@@ -399,9 +403,13 @@ jobs:
   # The web UI (ui/README.md): its types against the committed API spec, its
   # unit tests, and a browser that uses it with a real LedFx and dummy devices.
   ui:
-    name: Web UI
+    name: Web UI${{ matrix.browser == 'webkit' && ' (WebKit)' || '' }}
     needs: [plan, lint]
     if: needs.plan.outputs.ui == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON(needs.plan.outputs.browsers) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -419,6 +427,7 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run verify
+        if: matrix.browser == 'chromium'
       - name: Install system dependencies
         timeout-minutes: 10
         env:
@@ -431,9 +440,13 @@ jobs:
       - name: Install LedFx
         working-directory: .
         run: uv sync --frozen --group dev
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps "$BROWSER"
         timeout-minutes: 10
+        env:
+          BROWSER: ${{ matrix.browser }}
       - name: Browser tests
+        env:
+          E2E_BROWSER: ${{ matrix.browser == 'webkit' && 'Desktop Safari' || '' }}
         run: |
           # They run without a network, in a user namespace, which Ubuntu's AppArmor refuses by default.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -441,7 +454,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: ui-browser-tests
+          name: ui-browser-tests-${{ matrix.browser }}
           path: ui/playwright-report
 
   # The web page that LedFx serves at /, built once for every job that packs

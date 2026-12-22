@@ -36,7 +36,7 @@ out as well:
 | --- | --- |
 | [Merge queue](developer.md#the-merge-queue) | Lint, OpenAPI spec, the web UI's tests, tests on Ubuntu (Python 3.11 and 3.14) and Windows (3.14), and a Docker build that publishes nothing |
 | Merge to main | Docker, which publishes `edge`. The queue's other jobs run too if the queue hasn't tested that very commit |
-| Once a night, if main has changed | Lint, all macOS jobs, tests on Ubuntu (3.12 and 3.13) and Windows (3.11), the Windows build and the Python package |
+| Once a night, if main has changed | Lint, all macOS jobs, tests on Ubuntu (3.12 and 3.13) and Windows (3.11), the web UI's browser tests in WebKit (Safari's engine), the Windows build and the Python package |
 | Tag, manual run, release PR marked ready | Everything |
 
 If the nightly run fails, an issue named "The nightly CI run on main fails" is

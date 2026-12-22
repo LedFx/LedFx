@@ -463,7 +463,8 @@ def test_the_nightly_run_has_what_a_merge_to_main_leaves_out(tmp_path: Path) -> 
         "true",
         "true",
     )
-    for tests in ("pythons", "windows_pythons"):
+    assert nightly["ui"] == merge["ui"] == "true"
+    for tests in ("pythons", "windows_pythons", "browsers"):
         both = json.loads(merge[tests]) + json.loads(nightly[tests])
         assert sorted(both) == json.loads(everything[tests])
 

@@ -10,9 +10,9 @@ export default defineConfig({
 	fullyParallel: false,
 	workers: 2, // each has a LedFx of its own
 	reporter: [['list'], ['html', { open: 'never' }]],
-	timeout: 30_000,
+	timeout: process.env.E2E_BROWSER ? 90_000 : 30_000, // the others are slower
 	use: {
-		...devices[process.env.E2E_BROWSER ?? 'Desktop Chrome'],
+		...devices[process.env.E2E_BROWSER || 'Desktop Chrome'],
 		// The others don't know these, and copy without them.
 		permissions: process.env.E2E_BROWSER ? [] : ['clipboard-read', 'clipboard-write'],
 		viewport: { width: 1440, height: 900 },
