@@ -653,18 +653,23 @@ class _References:
         return events
 
     def _dmx_mappings(self, stored: list[object], place: _Place) -> None:
-        """The virtual a mapping controls, also in what its editor keeps for
-        the mapping's other types. No LedFx before this step had the
+        """The virtual or the venue a mapping controls, also in what is
+        stored for its other types. No LedFx before this step had the
         integration, but whoever tried the branch it came from has mappings."""
         for position, mapping in enumerate(stored):
             if not isinstance(mapping, dict):
                 continue
             at = place.at(f"[{position}].")
             self._one(mapping, "virtual_id", "", self._new.virtuals, "virtual", at)
+            self._one(mapping, "venue_id", "", self._new.venues, "venue", at)
             for target in _by_key(mapping, "_type_field_cache").values():
-                virtual_id = target.get("virtual_id")
-                if isinstance(virtual_id, str) and virtual_id:
-                    target["virtual_id"] = self._new.virtuals.get(virtual_id) or ""
+                for setting, new_ids in (
+                    ("virtual_id", self._new.virtuals),
+                    ("venue_id", self._new.venues),
+                ):
+                    old_id = target.get(setting)
+                    if isinstance(old_id, str) and old_id:
+                        target[setting] = new_ids.get(old_id) or ""
 
     def _new_id_of_scene_called(self, name: str) -> str | None:
         for scene_id, scene in _by_key(self._raw, "scenes").items():

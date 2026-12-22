@@ -24418,7 +24418,8 @@
                   "scene",
                   "user_preset",
                   "playlist",
-                  "integration"
+                  "integration",
+                  "venue"
                 ],
                 "type": "string"
               },
@@ -29633,7 +29634,8 @@
                   "scene",
                   "user_preset",
                   "playlist",
-                  "integration"
+                  "integration",
+                  "venue"
                 ],
                 "type": "string"
               },
@@ -29695,7 +29697,8 @@
               "scene",
               "user_preset",
               "playlist",
-              "integration"
+              "integration",
+              "venue"
             ],
             "title": "Kind",
             "type": "string"

@@ -11,10 +11,10 @@ from typing import Literal, NotRequired, TypedDict
 _LONGEST_ID = 100
 
 ReportedKind = Literal[
-    "device", "virtual", "scene", "user_preset", "playlist", "integration"
+    "device", "virtual", "scene", "user_preset", "playlist", "integration", "venue"
 ]
 
-ThingKind = Literal[ReportedKind, "venue", "gradient"]
+ThingKind = Literal[ReportedKind, "gradient"]
 
 ReportCode = Literal[
     "missing_reference",

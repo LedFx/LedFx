@@ -801,7 +801,7 @@ def test_dmx_mappings_follow_their_virtual() -> None:
     color: Raw = {"type": "color", "virtual_id": "desk"}
     trigger: Raw = {
         "type": "trigger",
-        "venue_id": "stage",
+        "venue_id": "",
         "_type_field_cache": {
             "color": dict(color),
             "fixture": {"virtual_id": "gone"},
@@ -827,6 +827,38 @@ def test_dmx_mappings_follow_their_virtual() -> None:
         **in_a_dict,
         "mappings": [new_color],
     }
+
+
+def test_dmx_mappings_follow_their_venue() -> None:
+    trigger: Raw = {"id": "dmx_0123456789", "type": "trigger", "venue_id": "stage"}
+    color: Raw = {
+        "type": "color",
+        "venue_id": "stage",
+        "_type_field_cache": {
+            "trigger": {"venue_id": "stage"},
+            "fixture": {"venue_id": "gone"},
+        },
+    }
+    stored: list[object] = [trigger, color, {**trigger, "venue_id": "gone"}]
+    raw = with_integration("dmx_input", copy.deepcopy(stored))
+    raw["venues"] = {"stage": {"name": "Stage", "virtual_ids": ["desk"]}}
+    migrated = Migrated(raw)
+    stage = migrated.report.ids["venues"]["stage"]
+    assert migrated.config.integrations[0].data == [
+        {**trigger, "venue_id": stage},
+        {
+            **color,
+            "venue_id": stage,
+            "_type_field_cache": {
+                "trigger": {"venue_id": stage},
+                "fixture": {"venue_id": ""},
+            },
+        },
+        {**trigger, "venue_id": ""},
+    ]
+    (removed,) = migrated.report.removed
+    assert removed["path"] == "integrations.one.data[2].venue_id"
+    assert (removed["reason"], removed["missing"]) == ("no such venue", "venue")
 
 
 def test_home_assistant_gets_the_lights_to_remove() -> None:
