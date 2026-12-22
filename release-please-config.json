@@ -3,6 +3,7 @@
   "release-type": "python",
   "include-component-in-tag": false,
   "draft": true,
+  "draft-pull-request": true,
   "force-tag-creation": true,
   "packages": {
     ".": {

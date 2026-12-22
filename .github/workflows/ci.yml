@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+    # The default ones, and ready_for_review for the release PR (see plan).
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
       - main
@@ -10,7 +12,12 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A PR other than the release PR runs nothing when it is marked ready for
+  # review (see plan): in a group of its own, that doesn't cancel its CI run.
+  group: >-
+    ${{ github.workflow }}-${{ github.ref }}${{
+    github.event.action == 'ready_for_review' &&
+    !startsWith(github.head_ref, 'release-please--') && '-ready' || '' }}
   # Never cancel main or tag runs: they publish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -41,8 +48,18 @@ jobs:
   # Docker images, installers and packages only when it changes what they are
   # made from. One that changes pyproject.toml, uv.lock or this workflow tests
   # every Python on both. Main runs all of it after every merge.
+  #
+  # release-please pushes to its release PR after every merge too. While that
+  # PR is a draft, nothing runs for it, and "CI passed" isn't reported (see
+  # ci-passed). Marking it ready for review starts the whole run. Other PRs
+  # run as drafts too, and marking one ready starts nothing.
   plan:
     name: Plan
+    if: >-
+      startsWith(github.head_ref, 'release-please--')
+      && !github.event.pull_request.draft
+      || !startsWith(github.head_ref, 'release-please--')
+      && github.event.action != 'ready_for_review'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -818,10 +835,13 @@ jobs:
           done
 
   # The one check branch protection requires. Every build/test job belongs in
-  # needs; its name must never change.
+  # needs; its name must never change. But GitHub takes a skipped check for a
+  # passed one, so where plan was skipped this has another name (GitHub then
+  # shows the expression itself): "CI passed" stays missing, and the PR can't
+  # be merged on it.
   ci-passed:
-    name: CI passed
-    if: always()
+    name: ${{ needs.plan.result == 'skipped' && 'CI not started' || 'CI passed' }}
+    if: always() && needs.plan.result != 'skipped'
     needs:
       - plan
       - lint
