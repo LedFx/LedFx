@@ -26,6 +26,7 @@ from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
 from ledfx.devices import DeviceManager
 from ledfx.devices.context import CoreSettings, DeviceContext
+from ledfx.devices.wled_reports import WledReports
 from ledfx.drawing import SWITCH_INTERVAL_S, Drawing
 from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import SENDSPIN_ONLY, SNAPCAST_SERVERS, AudioInputSource
@@ -414,6 +415,7 @@ class LedFxCore:
         what measures the frames."""
         self.preview_sampler = PreviewSampler(self)
         self.frame_timer = FrameTimer(self.loop)
+        self.wled_reports = WledReports(self.loop)
 
     def check_for_updates_from_tray(self) -> None:
         """Check for updates because the user chose it in the tray menu.
