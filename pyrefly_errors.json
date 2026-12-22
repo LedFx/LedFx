@@ -8289,20 +8289,6 @@
       "severity": "error"
     },
     {
-      "column": 13,
-      "path": "ledfx/effects/soap2d.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/effects/soap2d.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `pixels_prev` with type `ndarray` in function `Soap2D._smear_axis_signed_oob`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/soap2d.py",
       "name": "unsupported-operation",
