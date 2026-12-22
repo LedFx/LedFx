@@ -1,5 +1,3 @@
-import time
-
 import numpy as np
 from pydantic import Field
 
@@ -91,7 +89,7 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
         self.bg_bright = self.config.bg_bright
 
         self.strobe_cutoff = self.config.strobe_threshold / 10.0
-        self.last_strobe_time = 0
+        self.last_strobe_time = float("-inf")  # on the clock of block_time
         self.strobe_wait_time = 1.0 - self.config.strobe_rate
         self.strobe_decay_rate = 1.0 - self.config.strobe_decay_rate
         self.strobe_blur = self.config.strobe_blur
@@ -106,18 +104,18 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
         if self._lows_power > self.strobe_cutoff and np.random.randint(0, 200) == 0:
             self._direction *= -1.0
 
-        currentTime = time.time()
+        now = data.block_time()
 
         intensities = np.fromiter((i.max() ** 2 for i in self.melbank_thirds()), float)
         np.clip(intensities, 0, 1, out=intensities)
         self._mids_power = self._mids_filter.update(data.mids_power(filtered=True))
         if (
             data.onset()
-            and currentTime - self.last_strobe_time > self.strobe_wait_time
+            and now - self.last_strobe_time > self.strobe_wait_time
             and intensities[2] > self.strobe_cutoff
         ):
-            self.hits.add(data.block_time())
-            self.last_strobe_time = currentTime
+            self.hits.add(now)
+            self.last_strobe_time = now
 
     def render_hsv(self):
         push = USUAL_FRAME_RATE * self.config.reactivity * self.config.speed * 0.5

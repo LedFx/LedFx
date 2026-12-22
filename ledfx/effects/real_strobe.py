@@ -1,4 +1,3 @@
-import time
 from typing import ClassVar, Literal
 
 import numpy as np
@@ -105,16 +104,17 @@ class Strobe(AudioReactiveEffect, GradientEffect):
         self.color_shift_step = self.config.color_step
 
         self.strobe_color = np.array(parse_color(self.config.strobe_color), dtype=float)
-        self.last_color_shift_time = 0
+        # On the clock of block_time.
+        self.last_color_shift_time = float("-inf")
         self.strobe_width = self.config.strobe_width
         self.color_shift_delay_in_seconds = self.config.color_shift_delay
         self.color_idx = 0
 
-        self.last_strobe_time = 0
-        self.strobe_wait_time = 0
+        self.last_strobe_time = float("-inf")
+        self.strobe_wait_time = 0.0
         self.strobe_decay_rate = 1 - self.config.strobe_decay_rate
 
-        self.last_bass_strobe_time = 0
+        self.last_bass_strobe_time = float("-inf")
         self.bass_strobe_wait_time = 0.2
         self.bass_strobe_decay_rate = 1 - self.config.bass_strobe_decay_rate
 
@@ -141,13 +141,13 @@ class Strobe(AudioReactiveEffect, GradientEffect):
         self.pixels = pixels
 
     def audio_data_updated(self, data):
-        currentTime = time.time()
+        now = data.block_time()
 
-        if currentTime - self.last_color_shift_time > self.color_shift_delay_in_seconds:
+        if now - self.last_color_shift_time > self.color_shift_delay_in_seconds:
             self.color_idx += self.color_shift_step
             self.color_idx = self.color_idx % 1
             self.bass_strobe_color = self.get_gradient_color(self.color_idx)
-            self.last_color_shift_time = currentTime
+            self.last_color_shift_time = now
 
         # Read both triggers on every frame: the tempo tracker and the drums
         # detector only follow the music while they are read.
@@ -156,14 +156,14 @@ class Strobe(AudioReactiveEffect, GradientEffect):
 
         if (
             bass_fired
-            and currentTime - self.last_bass_strobe_time > self.bass_strobe_wait_time
+            and now - self.last_bass_strobe_time > self.bass_strobe_wait_time
             and self.bass_strobe_decay_rate
         ):
             self.bass_strobe_overlay = np.tile(
                 self.bass_strobe_color, (self.pixel_count, 1)
             )
-            self.last_bass_strobe_time = currentTime
+            self.last_bass_strobe_time = now
 
-        if strobe_fired and currentTime - self.last_strobe_time > self.strobe_wait_time:
-            self.hits.add(data.block_time())
-            self.last_strobe_time = currentTime
+        if strobe_fired and now - self.last_strobe_time > self.strobe_wait_time:
+            self.hits.add(now)
+            self.last_strobe_time = now

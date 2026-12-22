@@ -1,5 +1,4 @@
 import logging
-import time
 from typing import ClassVar
 
 import numpy as np
@@ -52,7 +51,7 @@ class PixelsEffect(TemporalEffect):
         self.last_cycle_time: float = 20
         self.current_pixel = 0
         self.start_time = self.now
-        self.last_memory_log_time = 0
+        self.last_memory_log_time = 0.0
 
     def on_activate(self, pixel_count):
         self.current_pixel = 0
@@ -84,16 +83,16 @@ class PixelsEffect(TemporalEffect):
         self.last_cycle_time = cycle_time
 
         # Memory tracking for diagnostic - log every 1 second for runtime analysis
-        if self.logsec.diag:
-            current_time = time.time()
-            if current_time - self.last_memory_log_time >= 1.0:
-                process = psutil.Process()
-                mem_mb = process.memory_info().rss / (1024 * 1024)
+        virtual = self._virtual
+        is_due = self.now - self.last_memory_log_time >= 1.0
+        if self.logsec.diag and is_due and virtual is not None:
+            process = psutil.Process()
+            mem_mb = process.memory_info().rss / (1024 * 1024)
 
-                _LOGGER.warning(
-                    "[MEMORY] %s render loop: %.1f MB",
-                    self._virtual.log_name,
-                    mem_mb,
-                )
-                Teleplot.send(f"{self._virtual.id}_MB:{mem_mb}")
-                self.last_memory_log_time = current_time
+            _LOGGER.warning(
+                "[MEMORY] %s render loop: %.1f MB",
+                virtual.log_name,
+                mem_mb,
+            )
+            Teleplot.send(f"{virtual.id}_MB:{mem_mb}")
+            self.last_memory_log_time = self.now
