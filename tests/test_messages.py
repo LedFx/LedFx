@@ -1,0 +1,228 @@
+"""Sentences for people: their keys, and the list of those that have none yet.
+
+The list, tests/plain_sentences_allowlist.txt, may only get shorter. After giving
+sentences a key, make it again:
+
+    uv run python -m tests.test_messages > tests/plain_sentences_allowlist.txt
+"""
+
+import pickle
+import re
+import string
+from collections import defaultdict
+from pathlib import Path
+from typing import get_args
+
+import pytest
+from pydantic_core.core_schema import ErrorType
+
+from ledfx.errors import (
+    _NOT_FOUND,
+    _UNKNOWN_ID,
+    Conflict,
+    InUse,
+    LedFxError,
+    NotFound,
+    UnknownId,
+)
+from ledfx.messages import Message, Sentence, message_in
+from ledfx.trouble import Trouble, trouble_after_failure
+from tests.test_utilities.boundary_scan import (
+    load_allowlist,
+    new_violations,
+    stale_entries,
+)
+from tests.test_utilities.sentence_scan import (
+    keyed_sentences,
+    plain_sentences,
+    scan,
+    sources,
+)
+
+ALLOWLIST = Path(__file__).with_name("plain_sentences_allowlist.txt")
+KEY = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)+")
+# LedFx's own words for things that people know by another name.
+NOT_IN_A_KEY = {"virtual": "light", "venue": "pads", "asset": "picture"}
+
+NOT_ACTIVE = Message("light_not_active", '"{name}" is not active', name="Sofa")
+
+
+def test_a_message_reads_as_its_english():
+    assert str(NOT_ACTIVE) == '"Sofa" is not active'
+    assert NOT_ACTIVE.key == "light_not_active"
+    assert NOT_ACTIVE.values == {"name": "Sofa"}
+
+
+def test_a_value_with_braces_stays_as_it_is():
+    message = Message("light_not_active", '"{name}" is not active', name="{x} {}")
+    assert str(message) == '"{x} {}" is not active'
+
+
+def test_a_sentence_makes_messages():
+    sentence = Sentence("light_not_active", '"{name}" is not active')
+    assert sentence(name="Sofa") == NOT_ACTIVE
+
+
+def test_an_error_has_the_english_and_the_message():
+    error = Conflict(NOT_ACTIVE)
+    assert (str(error), error.detail) == ('"Sofa" is not active',) * 2
+    assert error.message == NOT_ACTIVE == error.told
+    plain = Conflict("Something")
+    assert (plain.message, plain.told) == (None, "Something")
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        Conflict(NOT_ACTIVE),
+        InUse(NOT_ACTIVE, "virtual", "vrt_1"),
+        NotFound("Virtual", "vrt_1"),
+        UnknownId("venue", "x"),
+    ],
+)
+def test_a_pickled_error_keeps_its_message(error: LedFxError) -> None:
+    again = pickle.loads(pickle.dumps(error))
+    assert again.message == error.message is not None
+    assert (str(again), again.detail) == (str(error), error.detail)
+
+
+@pytest.mark.parametrize("kind", _NOT_FOUND)
+def test_not_found_has_a_key_for_each_kind(kind: str) -> None:
+    error = NotFound(kind, "x")
+    assert error.message is not None
+    assert error.message.values == {"id": "x"}
+
+
+@pytest.mark.parametrize("kind", _UNKNOWN_ID)
+def test_unknown_id_has_a_key_for_each_kind(kind: str) -> None:
+    assert UnknownId(kind, "x").message is not None
+
+
+def test_a_trouble_keeps_its_message():
+    trouble = trouble_after_failure(None, NOT_ACTIVE)
+    assert (trouble.reason, trouble.message) == ('"Sofa" is not active', NOT_ACTIVE)
+    assert Trouble("Something", trouble.since).message is None
+    assert message_in(None) is None
+
+
+def test_no_new_sentence_without_a_key():
+    new = new_violations(scan(), load_allowlist(ALLOWLIST))
+    assert not new, (
+        "Give these sentences a key, as docs/developer/messages.md says "
+        f"(found, by file): {new}"
+    )
+
+
+def test_the_list_gets_shorter_with_each_key():
+    stale = stale_entries(scan(), load_allowlist(ALLOWLIST))
+    assert not stale, f"Make the list again, see the top of this file: {stale}"
+
+
+def _all_keyed():
+    return [k for path, text in sources().items() for k in keyed_sentences(text, path)]
+
+
+def test_a_key_has_one_sentence_and_a_sentence_one_key():
+    sentences, keys = defaultdict(set), defaultdict(set)
+    for keyed in _all_keyed():
+        sentences[keyed.key].add(keyed.english)
+        keys[keyed.english].add(keyed.key)
+    assert not {key: many for key, many in sentences.items() if len(many) > 1}
+    assert not {english: many for english, many in keys.items() if len(many) > 1}
+
+
+def test_the_values_are_those_in_the_sentence():
+    wrong = {}
+    for keyed in _all_keyed():
+        fields = list(string.Formatter().parse(keyed.english))
+        names = {name for _, name, _, _ in fields if name is not None}
+        formatted = any(spec or conversion for _, _, spec, conversion in fields)
+        if formatted or not all(name.isidentifier() for name in names):
+            wrong[keyed.where] = "only {name}, without a format"
+        elif keyed.values is not None and keyed.values != names:
+            wrong[keyed.where] = f"{sorted(names)} in it, {sorted(keyed.values)} given"
+    assert not wrong
+
+
+def test_keys_are_named_by_the_rule():
+    taken = set(get_args(ErrorType))
+    wrong = {}
+    for keyed in _all_keyed():
+        words = keyed.key.split("_")
+        if not KEY.fullmatch(keyed.key):
+            wrong[keyed.where] = "words in lower case with _ between, at least two"
+        elif keyed.key in taken:
+            wrong[keyed.where] = "pydantic has an error of this name"
+        elif said := [NOT_IN_A_KEY[word] for word in words if word in NOT_IN_A_KEY]:
+            wrong[keyed.where] = f"people say {said}"
+    assert not wrong
+
+
+ERRORS = """
+class LedFxError(Exception):
+    def __init__(self, detail: Told, *, loc=()): ...
+class Conflict(LedFxError): ...
+class Named(Conflict):
+    def __init__(self, name): super().__init__(f"{name} is taken")
+"""
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ('raise Conflict("No")', {"refusal": 1}),
+        ('raise Conflict(f"No {x}", loc=("a",))', {"refusal": 1}),
+        ('raise Conflict(detail="No")', {"refusal": 1}),
+        ('raise Conflict("No" if x else other)', {"refusal": 1}),
+        ("raise Conflict(str(err))", {"refusal": 1}),
+        ("raise Conflict(err.detail)", {"refusal": 1}),
+        ('def f():\n    text = "No"\n    raise Conflict(text)', {"refusal": 1}),
+        ("def f(text: str):\n    raise Conflict(text)", {"refusal": 1}),
+        ('NO = "No"\ndef f():\n    raise Conflict(NO)', {"refusal": 1}),
+        ('raise Conflict(Message("not_so", "No"))', {}),
+        ("raise Conflict(err.told)", {}),
+        ('raise Named("Sofa")', {}),
+        ('raise ValueError("No")', {}),
+        # what a function takes or returns by its annotation
+        ('def lost(told: Told): ...\nlost("No")', {"reason": 1}),
+        ('def lost(a, *, told: Told | None): ...\nlost("a", told="No")', {"reason": 1}),
+        ('class A:\n    def lost(self, told: Told): ...\na.lost("No")', {"reason": 1}),
+        ('def why() -> Told:\n    return "No"', {"reason": 1}),
+        ('def why() -> tuple[int, Told]:\n    return 1, "No"', {"reason": 1}),
+        ('def why() -> tuple[str, Told]:\n    return "a", told', {}),
+        ('def why() -> str:\n    return "No"', {}),
+        ('@dataclass\nclass A:\n    b: int\n    c: Told\nA(1, "No")', {"reason": 1}),
+        # what a name or an attribute holds
+        ('def f():\n    why: Told = "No"\n    raise Conflict(why)', {"reason": 1}),
+        (
+            'def f():\n    why: dict[str, Told] = {}\n    why["a"] = "No"',
+            {"reason": 1},
+        ),
+        (
+            (
+                "class A:\n    def f(self):\n        self.why: Told | None = None\n"
+                '    def g(self):\n        self.why = "No"'
+            ),
+            {"reason": 1},
+        ),
+    ],
+)
+def test_what_counts_as_a_plain_sentence(source: str, expected: dict[str, int]) -> None:
+    found = plain_sentences(ERRORS + source)
+    found["refusal"] -= 1  # Named's own
+    assert +found == expected
+
+
+def test_a_key_is_written_out():
+    ours = "from ledfx.messages import Message\n"
+    with pytest.raises(ValueError, match="write out the key"):
+        list(keyed_sentences(ours + 'Message(key, "No")'))
+    with pytest.raises(ValueError, match="without"):
+        list(keyed_sentences(ours + 'Message("not_so", "No {a}", **values)'))
+    another = "from elsewhere import Message\nMessage(topic, 1)"
+    assert not list(keyed_sentences(another))
+
+
+if __name__ == "__main__":
+    print("# Sentences for people without a key, by file. See test_messages.py.")
+    print("\n".join(f"{key}:{count}" for key, count in sorted(scan().items())))
