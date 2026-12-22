@@ -325,7 +325,9 @@ A stored effect whose type is no longer installed shows as
 type is installed again. A stored device that LedFx could not load shows as
 `{"id": "…", "name": "…", "type": "…", "available": false}`, after the others in
 the list; it can be deleted, and any other use of it is a 409.
-The same goes for a stored integration.
+The same goes for a stored integration. One that did load has `"available": true`.
+In the spec, `DeviceBase` and `IntegrationBase` are what the loaded ones of every type
+have in common.
 
 In safe mode every change that would be saved answers
 409 (`urn:ledfx:problem:safe-mode`); reads keep working, and so do the runtime

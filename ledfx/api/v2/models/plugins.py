@@ -412,13 +412,42 @@ class PluginNotLoaded(BaseModel):
     id: str
     name: str
     type: str
-    available: Literal[False] = False
+    available: Literal[False]
 
     @classmethod
     def of(cls, entry: StoredPlugin) -> Self:
         name = entry.config.get("name")
         shown_name = name if isinstance(name, str) else entry.id
-        return cls(id=entry.id, name=shown_name, type=entry.type)
+        return cls(id=entry.id, name=shown_name, type=entry.type, available=False)
+
+
+def _refers_to(shared: type[BaseModel]) -> type:
+    """A base for a model that also derives from shared: the JSON Schema of an
+    answer then has a reference to shared in place of its fields, so that a
+    client has a name for what the models have in common."""
+    # handler makes a reference only of a schema inside the one it gets.
+    to_refer_to = core_schema.chain_schema([shared.__pydantic_core_schema__])
+
+    class RefersToShared:
+        @classmethod
+        def __get_pydantic_json_schema__(
+            cls, schema: CoreSchema, handler: GetJsonSchemaHandler
+        ) -> JsonSchemaValue:
+            reference = handler(schema)
+            own = handler.resolve_ref_schema(reference)
+            if own.get("additionalProperties") is False:
+                return reference  # closed: it has to name every field itself
+            theirs = shared.model_fields
+            own["allOf"] = [handler(to_refer_to)]
+            own["properties"] = {
+                name: prop
+                for name, prop in own["properties"].items()
+                if name not in theirs
+            }
+            own["required"] = [name for name in own["required"] if name not in theirs]
+            return reference
+
+    return RefersToShared
 
 
 @cache
@@ -427,9 +456,13 @@ def loaded_models(
 ) -> Mapping[str, type[BaseModel]]:
     """{type: <Kind>_<type>}: a model per plugin with its type, its config and
     the fields of shared, which every loaded one of this kind has."""
+    # create_model's overloads take no base that isn't a model
+    build = cast("Callable[..., type[BaseModel]]", create_model)
     return {
-        type_id: create_model(
-            f"{_PREFIX[kind]}_{type_id}", __base__=(state, shared), __module__=__name__
+        type_id: build(
+            f"{_PREFIX[kind]}_{type_id}",
+            __base__=(_refers_to(shared), state, shared),
+            __module__=__name__,
         )
         for type_id, state in state_models(kind).items()
     }

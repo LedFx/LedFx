@@ -7,7 +7,7 @@ DeviceNotLoaded.
 
 from collections.abc import Sequence
 from functools import partial
-from typing import TYPE_CHECKING, Annotated, Self
+from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from icmplib import Host as PingResult
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -57,13 +57,16 @@ class DeviceUpdate(BaseModel):
     config: DeviceConfigBody
 
 
-class _LoadedDevice(BaseModel):
+class DeviceBase(BaseModel):
     """What every loaded device has, besides its type and its config."""
 
     model_config = _CLOSED
 
     id: str
     name: str
+    available: Literal[True] = Field(
+        description="False for one that LedFx could not load (DeviceNotLoaded)"
+    )
     online: bool = Field(
         description="False when LedFx last failed to reach the device. LedFx "
         "only tries while something uses the device, so on an unused one true "
@@ -116,7 +119,7 @@ if TYPE_CHECKING:
     Device = BaseModel
 else:
     Device = Annotated[
-        object, Lazy(partial(loaded_or_not, "device", _LoadedDevice, DeviceNotLoaded))
+        object, Lazy(partial(loaded_or_not, "device", DeviceBase, DeviceNotLoaded))
     ]
 
 
@@ -128,9 +131,10 @@ def shown_device(
     # Read once: another thread can take the device offline meanwhile.
     trouble = device.trouble
     matrix = device.matrix_shape
-    return loaded_models("device", _LoadedDevice)[device.type].model_construct(
+    return loaded_models("device", DeviceBase)[device.type].model_construct(
         id=device.id,
         name=device.name,
+        available=True,
         type=device.type,
         config=shown_config("device", device.type, device.config.as_dict(mode="json")),
         online=trouble is None,

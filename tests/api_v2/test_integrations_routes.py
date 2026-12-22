@@ -67,7 +67,7 @@ class IntegrationJson(TypedDict):
     status: NotRequired[str]
     trouble: NotRequired[TroubleJson | None]
     secrets_set: NotRequired[list[str]]
-    available: NotRequired[bool]
+    available: bool
 
 
 @pytest.fixture
@@ -126,6 +126,7 @@ async def test_an_integration(v2_client: Client) -> None:
         "id": "int_br0ker0000",
         "name": "Broker",
         "type": "mqtt",
+        "available": True,
         "config": {
             "name": "Broker",
             "topic": "",

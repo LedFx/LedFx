@@ -2536,6 +2536,142 @@
         "title": "DefinitionToCheck",
         "type": "object"
       },
+      "DeviceBase": {
+        "description": "What every loaded device has, besides its type and its config.",
+        "properties": {
+          "active_virtuals": {
+            "description": "The ids of the active virtuals on the device",
+            "items": {
+              "type": "string"
+            },
+            "title": "Active Virtuals",
+            "type": "array"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
+            "title": "Address"
+          },
+          "available": {
+            "const": true,
+            "description": "False for one that LedFx could not load (DeviceNotLoaded)",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "online": {
+            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
+            "title": "Online",
+            "type": "boolean"
+          },
+          "own_virtual_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The id of the virtual that LedFx made for the whole device",
+            "title": "Own Virtual Id"
+          },
+          "pixel_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while LedFx has yet to read it from the device",
+            "title": "Pixel Count"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
+          "secrets_set": {
+            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets Set",
+            "type": "array"
+          },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+          },
+          "virtuals": {
+            "description": "The ids of the virtuals with pixels on the device",
+            "items": {
+              "type": "string"
+            },
+            "title": "Virtuals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "available",
+          "online",
+          "trouble",
+          "address",
+          "pixel_count",
+          "rows",
+          "columns",
+          "virtuals",
+          "active_virtuals",
+          "own_virtual_id",
+          "secrets_set"
+        ],
+        "title": "DeviceBase",
+        "type": "object"
+      },
       "DeviceConfigView_adalight": {
         "properties": {
           "baudrate": {
@@ -7178,7 +7314,6 @@
         "properties": {
           "available": {
             "const": false,
-            "default": false,
             "title": "Available",
             "type": "boolean"
           },
@@ -7198,7 +7333,8 @@
         "required": [
           "id",
           "name",
-          "type"
+          "type",
+          "available"
         ],
         "title": "DeviceNotLoaded",
         "type": "object"
@@ -7422,137 +7558,22 @@
         "type": "object"
       },
       "Device_adalight": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_adalight"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "adalight",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -7560,137 +7581,22 @@
         "type": "object"
       },
       "Device_artnet": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_artnet"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "artnet",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -7698,137 +7604,22 @@
         "type": "object"
       },
       "Device_ddp": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_ddp"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "ddp",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -7836,137 +7627,22 @@
         "type": "object"
       },
       "Device_dummy": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_dummy"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "dummy",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -7974,137 +7650,22 @@
         "type": "object"
       },
       "Device_e131": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_e131"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "e131",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -8112,137 +7673,22 @@
         "type": "object"
       },
       "Device_govee": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_govee"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "govee",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -8250,137 +7696,22 @@
         "type": "object"
       },
       "Device_hue": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_hue"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "hue",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -8388,137 +7719,22 @@
         "type": "object"
       },
       "Device_launchpad": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_launchpad"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "launchpad",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -8526,137 +7742,22 @@
         "type": "object"
       },
       "Device_lifx": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_lifx"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "lifx",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -8664,137 +7765,22 @@
         "type": "object"
       },
       "Device_nanoleaf": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_nanoleaf"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "nanoleaf",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -8802,137 +7788,22 @@
         "type": "object"
       },
       "Device_open_pixel_control": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_open_pixel_control"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "open_pixel_control",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -8940,137 +7811,22 @@
         "type": "object"
       },
       "Device_openrgb": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_openrgb"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "openrgb",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -9078,137 +7834,22 @@
         "type": "object"
       },
       "Device_osc": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_osc"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "osc",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -9216,137 +7857,22 @@
         "type": "object"
       },
       "Device_rpi_ws281x": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_rpi_ws281x"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "rpi_ws281x",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -9354,137 +7880,22 @@
         "type": "object"
       },
       "Device_spi_ws281x": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_spi_ws281x"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "spi_ws281x",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -9492,137 +7903,22 @@
         "type": "object"
       },
       "Device_twinkly_squares": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_twinkly_squares"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "twinkly_squares",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -9630,137 +7926,22 @@
         "type": "object"
       },
       "Device_udp": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_udp"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "udp",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -9768,137 +7949,22 @@
         "type": "object"
       },
       "Device_wled": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_wled"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "wled",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -9906,137 +7972,22 @@
         "type": "object"
       },
       "Device_zengee": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DeviceBase"
+          }
+        ],
         "properties": {
-          "active_virtuals": {
-            "description": "The ids of the active virtuals on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Active Virtuals",
-            "type": "array"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
-            "title": "Address"
-          },
-          "columns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The columns of that grid. Null exactly when rows is.",
-            "title": "Columns"
-          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_zengee"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
-            "title": "Online",
-            "type": "boolean"
-          },
-          "own_virtual_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The id of the virtual that LedFx made for the whole device",
-            "title": "Own Virtual Id"
-          },
-          "pixel_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null while LedFx has yet to read it from the device",
-            "title": "Pixel Count"
-          },
-          "rows": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
-            "title": "Rows"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "type": {
             "const": "zengee",
             "title": "Type",
             "type": "string"
-          },
-          "virtuals": {
-            "description": "The ids of the virtuals with pixels on the device",
-            "items": {
-              "type": "string"
-            },
-            "title": "Virtuals",
-            "type": "array"
           }
         },
         "required": [
-          "id",
-          "name",
-          "online",
-          "trouble",
-          "address",
-          "pixel_count",
-          "rows",
-          "columns",
-          "virtuals",
-          "active_virtuals",
-          "own_virtual_id",
-          "secrets_set",
           "type",
           "config"
         ],
@@ -26429,6 +24380,84 @@
         "title": "InUseBy",
         "type": "object"
       },
+      "IntegrationBase": {
+        "description": "What every loaded integration has, besides its type and its config.",
+        "properties": {
+          "active": {
+            "description": "Whether the integration is switched on",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "available": {
+            "const": true,
+            "description": "False for one that LedFx could not load (IntegrationNotLoaded)",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "dmx_paused": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether a DMX input is paused: it goes on listening, and its lights go on with their effects. Null for every other type.",
+            "title": "Dmx Paused"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "secrets_set": {
+            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets Set",
+            "type": "array"
+          },
+          "status": {
+            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
+            "enum": [
+              "off",
+              "connecting",
+              "connected",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "available",
+          "active",
+          "status",
+          "trouble",
+          "secrets_set",
+          "dmx_paused"
+        ],
+        "title": "IntegrationBase",
+        "type": "object"
+      },
       "IntegrationConfigView_dmx_input": {
         "properties": {
           "bind_address": {
@@ -26971,7 +25000,6 @@
         "properties": {
           "available": {
             "const": false,
-            "default": false,
             "title": "Available",
             "type": "boolean"
           },
@@ -26991,7 +25019,8 @@
         "required": [
           "id",
           "name",
-          "type"
+          "type",
+          "available"
         ],
         "title": "IntegrationNotLoaded",
         "type": "object"
@@ -27211,64 +25240,14 @@
         "type": "object"
       },
       "Integration_dmx_input": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IntegrationBase"
+          }
+        ],
         "properties": {
-          "active": {
-            "description": "Whether the integration is switched on",
-            "title": "Active",
-            "type": "boolean"
-          },
           "config": {
             "$ref": "#/components/schemas/IntegrationConfigView_dmx_input"
-          },
-          "dmx_paused": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Whether a DMX input is paused: it goes on listening, and its lights go on with their effects. Null for every other type.",
-            "title": "Dmx Paused"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "status": {
-            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
-            "enum": [
-              "off",
-              "connecting",
-              "connected",
-              "failed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "dmx_input",
@@ -27277,13 +25256,6 @@
           }
         },
         "required": [
-          "id",
-          "name",
-          "active",
-          "status",
-          "trouble",
-          "secrets_set",
-          "dmx_paused",
           "type",
           "config"
         ],
@@ -27291,64 +25263,14 @@
         "type": "object"
       },
       "Integration_mqtt": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IntegrationBase"
+          }
+        ],
         "properties": {
-          "active": {
-            "description": "Whether the integration is switched on",
-            "title": "Active",
-            "type": "boolean"
-          },
           "config": {
             "$ref": "#/components/schemas/IntegrationConfigView_mqtt"
-          },
-          "dmx_paused": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Whether a DMX input is paused: it goes on listening, and its lights go on with their effects. Null for every other type.",
-            "title": "Dmx Paused"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "status": {
-            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
-            "enum": [
-              "off",
-              "connecting",
-              "connected",
-              "failed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "mqtt",
@@ -27357,13 +25279,6 @@
           }
         },
         "required": [
-          "id",
-          "name",
-          "active",
-          "status",
-          "trouble",
-          "secrets_set",
-          "dmx_paused",
           "type",
           "config"
         ],
@@ -27371,64 +25286,14 @@
         "type": "object"
       },
       "Integration_mqtt_hass": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IntegrationBase"
+          }
+        ],
         "properties": {
-          "active": {
-            "description": "Whether the integration is switched on",
-            "title": "Active",
-            "type": "boolean"
-          },
           "config": {
             "$ref": "#/components/schemas/IntegrationConfigView_mqtt_hass"
-          },
-          "dmx_paused": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Whether a DMX input is paused: it goes on listening, and its lights go on with their effects. Null for every other type.",
-            "title": "Dmx Paused"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "status": {
-            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
-            "enum": [
-              "off",
-              "connecting",
-              "connected",
-              "failed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "mqtt_hass",
@@ -27437,13 +25302,6 @@
           }
         },
         "required": [
-          "id",
-          "name",
-          "active",
-          "status",
-          "trouble",
-          "secrets_set",
-          "dmx_paused",
           "type",
           "config"
         ],
@@ -27451,64 +25309,14 @@
         "type": "object"
       },
       "Integration_qlc": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IntegrationBase"
+          }
+        ],
         "properties": {
-          "active": {
-            "description": "Whether the integration is switched on",
-            "title": "Active",
-            "type": "boolean"
-          },
           "config": {
             "$ref": "#/components/schemas/IntegrationConfigView_qlc"
-          },
-          "dmx_paused": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Whether a DMX input is paused: it goes on listening, and its lights go on with their effects. Null for every other type.",
-            "title": "Dmx Paused"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "status": {
-            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
-            "enum": [
-              "off",
-              "connecting",
-              "connected",
-              "failed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "qlc",
@@ -27517,13 +25325,6 @@
           }
         },
         "required": [
-          "id",
-          "name",
-          "active",
-          "status",
-          "trouble",
-          "secrets_set",
-          "dmx_paused",
           "type",
           "config"
         ],
@@ -27531,64 +25332,14 @@
         "type": "object"
       },
       "Integration_spotify": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IntegrationBase"
+          }
+        ],
         "properties": {
-          "active": {
-            "description": "Whether the integration is switched on",
-            "title": "Active",
-            "type": "boolean"
-          },
           "config": {
             "$ref": "#/components/schemas/IntegrationConfigView_spotify"
-          },
-          "dmx_paused": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Whether a DMX input is paused: it goes on listening, and its lights go on with their effects. Null for every other type.",
-            "title": "Dmx Paused"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "secrets_set": {
-            "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Secrets Set",
-            "type": "array"
-          },
-          "status": {
-            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
-            "enum": [
-              "off",
-              "connecting",
-              "connected",
-              "failed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "trouble": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Trouble"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the integration is not connected, and since when. Always there when status is failed. Null until something has failed, while it is connected, and while it is switched off."
           },
           "type": {
             "const": "spotify",
@@ -27597,13 +25348,6 @@
           }
         },
         "required": [
-          "id",
-          "name",
-          "active",
-          "status",
-          "trouble",
-          "secrets_set",
-          "dmx_paused",
           "type",
           "config"
         ],

@@ -13,7 +13,7 @@ from aiohttp.test_utils import TestClient
 from ledfx.api.v2.core.app import OPENAPI_KEY, mount_v2
 from ledfx.api.v2.core.binding import LEDFX_KEY
 from ledfx.api.v2.core.registry import build_standalone_spec
-from ledfx.configuration.jsonshape import as_dict
+from ledfx.configuration.jsonshape import as_dict, as_list
 
 Client = TestClient[web.Request, web.Application]
 
@@ -90,6 +90,27 @@ def test_dump_openapi_cli_matches_the_in_process_build(tmp_path: Path) -> None:
     assert json.loads(text) == json.loads(json.dumps(build_standalone_spec()))
     # sorted keys, two-space indent, final newline: stable diffs when committed
     assert text == json.dumps(json.loads(text), indent=2, sort_keys=True) + "\n"
+
+
+@pytest.mark.parametrize("kind", ["Device", "Integration"])
+def test_what_every_loaded_one_has_is_a_schema_of_its_own(kind: str) -> None:
+    components = as_dict(as_dict(build_standalone_spec()["components"])["schemas"])
+    base = as_dict(components[f"{kind}Base"])
+    not_loaded = as_dict(components[f"{kind}NotLoaded"])
+    loaded = {
+        name: as_dict(schema)
+        for name, schema in components.items()
+        if name.startswith(f"{kind}_")
+    }
+
+    assert loaded
+    for name, schema in loaded.items():
+        assert schema["allOf"] == [{"$ref": f"#/components/schemas/{kind}Base"}], name
+        assert set(as_dict(schema["properties"])) == {"type", "config"}, name
+        assert schema["required"] == ["type", "config"], name
+    for one, value in ((base, True), (not_loaded, False)):
+        assert as_dict(as_dict(one["properties"])["available"])["const"] is value
+        assert "available" in as_list(one["required"])
 
 
 def test_a_failed_dump_leaves_the_target_untouched(
