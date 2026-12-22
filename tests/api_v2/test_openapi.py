@@ -13,6 +13,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient
 from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer
+from pydantic.json_schema import JsonDict
 
 from ledfx.api.v2.core import app as app_module
 from ledfx.api.v2.core.app import API_VERSION, OPENAPI_KEY, mount_v2
@@ -121,6 +122,9 @@ SPEC = build_openapi([bind(spec) for spec in router.routes], version="9.9.9")
 
 def _op(path: str, method: str) -> dict[str, object]:
     return as_dict(as_dict(as_dict(SPEC["paths"]).get("/api/v2" + path)).get(method))
+
+
+RED: JsonDict = {"default": "red"}
 
 
 def _schemas(spec: dict[str, object] = SPEC) -> dict[str, object]:
@@ -397,7 +401,57 @@ def test_a_model_split_only_by_openness_is_one_component() -> None:
         "unevaluatedProperties": False,
     }
     in_response = as_dict(as_dict(schemas["Toy"])["properties"])["config"]
-    assert in_response == {"$ref": "#/components/schemas/ToyConfig"}
+    assert as_dict(in_response)["allOf"] == [{"$ref": "#/components/schemas/ToyConfig"}]
+
+
+def test_a_request_shows_no_default_and_an_answer_says_what_it_always_has() -> None:
+    schemas = _schemas()
+    properties = as_dict(as_dict(schemas["ToyConfig"])["properties"])
+    assert properties["mode"] == {"$ref": "#/components/schemas/Mode"}
+    assert as_dict(schemas["ToyConfig"])["required"] == ["pixel_count"]
+    in_response = as_dict(as_dict(schemas["Toy"])["properties"])["config"]
+    assert as_dict(in_response)["required"] == ["pixel_count", "mode"]
+    # Only answers have this one, so it keeps its default.
+    source = as_dict(as_dict(schemas["Toy"])["properties"])["source"]
+    assert as_dict(source)["default"] == ""
+
+
+def test_defaults_inside_a_union_and_a_list_are_hidden_too() -> None:
+    class Dot(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        size: Annotated[int, Field(ge=1)] | Annotated[str, Field(max_length=9)] = 1
+        colors: list[Annotated[str, Field(max_length=9, json_schema_extra=RED)]] = []
+        name: Annotated[str, Field(json_schema_extra=RED)] | None = None
+
+    dots = Router(tag="dots")
+
+    @dots.put("/dot")
+    async def put_dot(body: Dot) -> Dot:
+        return body
+
+    spec = build_openapi([bind(route) for route in dots.routes], version="1")
+    assert "default" not in json.dumps(_schemas(spec)["Dot"])
+    # The answer is the request's own model, and has every setting.
+    put = as_dict(as_dict(as_dict(spec["paths"])["/api/v2/dot"])["put"])
+    answer = as_dict(_json_schema(as_dict(put["responses"])["200"]))
+    assert answer["required"] == ["size", "colors", "name"]
+
+
+def test_a_request_field_named_default_stays() -> None:
+    class Rule(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        default: int = Field(3, ge=0, le=9)
+
+    rules = Router(tag="rules")
+
+    @rules.put("/rule", status=204)
+    async def put_rule(body: Rule) -> None:
+        return None
+
+    spec = build_openapi([bind(route) for route in rules.routes], version="1")
+    properties = as_dict(as_dict(_schemas(spec)["Rule"])["properties"])
+    assert as_dict(properties["default"])["maximum"] == 9
+    assert "default" not in as_dict(properties["default"])
 
 
 def _dangling_refs(spec: dict[str, object]) -> list[str]:
@@ -474,11 +528,12 @@ def test_a_shared_component_keeps_requests_strict_and_responses_open() -> None:
     request = _validator(_json_schema(created["requestBody"]))
     response = _validator(_json_schema(as_dict(created["responses"])["201"]))
     config = {"pixel_count": 1}
-    extra = {"pixel_count": 1, "glow": True}
+    extra = {"pixel_count": 1, "mode": "solid", "glow": True}
 
     assert request.is_valid({"name": "a", "config": config})
     assert not request.is_valid({"name": "a", "config": extra})
     assert response.is_valid({"id": "t", "name": "a", "config": extra, "glow": 1})
+    assert not response.is_valid({"id": "t", "name": "a", "config": config})
 
 
 def test_response_schemas_are_open_and_request_schemas_closed() -> None:
@@ -546,7 +601,7 @@ def test_a_partial_rewrites_only_refs_and_each_ref_once() -> None:
         model_config = ConfigDict(extra="forbid")
         part: Part
         items: list[PartPartial] = []
-        note: str = "#/components/schemas/PartPartial"
+        note: str = Field("", examples=["#/components/schemas/PartPartial"])
 
     holders = Router(tag="holders")
 
@@ -563,7 +618,7 @@ def test_a_partial_rewrites_only_refs_and_each_ref_once() -> None:
     assert items["items"] == {"$ref": "#/components/schemas/PartPartial-Input"}
     # A string that looks like a ref is a value, not a ref.
     note = as_dict(properties["note"])
-    assert note["default"] == "#/components/schemas/PartPartial"
+    assert note["examples"] == ["#/components/schemas/PartPartial"]
 
 
 def test_a_partial_renames_discriminator_mapping_targets() -> None:

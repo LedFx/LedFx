@@ -191,6 +191,11 @@ def lint(spec: dict[str, object], allow: frozenset[str]) -> list[str]:
     for pointer, node, closed_by_ref in _inputs(spec):
         if pointer in allow:
             continue
+        if "default" in node and "/parameters/" not in pointer:
+            found.add(
+                f"{pointer}: default in a request body (openapi-typescript's "
+                "client would have to send it)"
+            )
         closed = closed_by_ref or node.get("additionalProperties") is False
         if ("object" in _types(node) or "properties" in node) and not closed:
             found.add(f"{pointer}: open object (additionalProperties is not false)")
@@ -285,6 +290,13 @@ BODY = "/paths/~1t/post/requestBody/content/application~1json/schema"
         (
             {"type": "array", "items": {"type": "boolean"}},
             f"{BODY}: array without maxItems",
+        ),
+        (
+            {"type": "boolean", "default": True},
+            (
+                f"{BODY}: default in a request body (openapi-typescript's client "
+                "would have to send it)"
+            ),
         ),
     ],
 )
