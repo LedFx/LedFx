@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 import numpy as np
+import pybase64
 import pytest
 
 from ledfx.api import websocket
@@ -141,6 +142,84 @@ def test_a_message_of_more_than_a_second_is_dropped(blocks: Blocks) -> None:
 
     send("audio_stream_data", [0.5] * 8000)
     assert len(blocks.received) == 8000 // 133
+
+
+def test_without_a_sample_rate_a_message_has_a_limit_too(blocks: Blocks) -> None:
+    send("audio_stream_data", [0.5] * 96001)
+    assert blocks.received == []
+
+    send("audio_stream_data", [0.5] * 96000)
+    assert [len(block) for block in blocks.received] == [96000]
+
+
+@pytest.mark.parametrize("config", [None, {"sampleRate": 8000}])
+def test_messages_that_are_too_long_are_logged_once(
+    blocks: Blocks, config: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A client can send them without end. After a good one, the next is news."""
+    send("audio_stream_config", config)
+    for _ in range(3):
+        send("audio_stream_data", [0.5] * 96001)
+    assert len(caplog.messages) == 1
+    assert "Dropped web audio from browser-tab: 96001 samples" in caplog.text
+
+    send("audio_stream_data", [0.5] * 1024)
+    send("audio_stream_data", [0.5] * 96001)
+    assert len(caplog.messages) == 2
+
+
+@pytest.mark.parametrize("too_short", [[], [0.5]], ids=["no samples", "one sample"])
+def test_without_a_sample_rate_a_message_can_be_too_short(
+    blocks: Blocks, too_short: list[float], caplog: pytest.LogCaptureFixture
+) -> None:
+    """LedFx takes it as a sixtieth of a second, and can't stretch it that far."""
+    for _ in range(3):
+        send("audio_stream_data", too_short)
+    assert blocks.received == []
+    assert len(caplog.messages) == 1
+
+    send("audio_stream_data", [0.5, 0.5])
+    assert [len(block) for block in blocks.received] == [2]
+
+
+@pytest.mark.parametrize("config", [None, {"sampleRate": 8000}])
+def test_a_message_without_samples_is_no_good_one(
+    blocks: Blocks, config: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Else each long message after one is news."""
+    send("audio_stream_config", config)
+    for _ in range(3):
+        send("audio_stream_data", [0.5] * 96001)
+        send("audio_stream_data", [])
+    assert len(caplog.messages) == 1
+
+
+@pytest.mark.parametrize(
+    ("message_type", "bad"),
+    [
+        ("audio_stream_data", "123"),
+        ("audio_stream_data", ["0.5"]),
+        ("audio_stream_data_v2", None),
+        ("audio_stream_data_v2", 7),
+        ("audio_stream_data_v2", "abc"),
+        ("audio_stream_data_v2", "\u00e9"),
+        ("audio_stream_data_v2", pybase64.b64encode(b"\x01\x00\x02").decode()),
+    ],
+)
+def test_text_messages_that_are_no_audio_are_logged_once(
+    blocks: Blocks, message_type: str, bad: object, caplog: pytest.LogCaptureFixture
+) -> None:
+    for _ in range(3):
+        send(message_type, bad)
+        send("audio_stream_data", [0.5] * 96001)  # still the same run
+    assert blocks.received == []
+    [line] = caplog.records
+    assert "Dropped web audio from browser-tab" in line.getMessage()
+    assert line.exc_info is None
+
+    send("audio_stream_data", [0.5] * 1024)
+    send(message_type, bad)
+    assert len(caplog.records) == 2
 
 
 def test_a_stopped_client_is_not_listed() -> None:
