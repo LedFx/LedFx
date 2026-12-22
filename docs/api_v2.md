@@ -260,10 +260,11 @@ Settings schemas, for making forms:
 
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
   shows them. It is the schema v1 has at `/api/schemas`, but for the audio input,
-  which has `audio_device_id` in place of `audio_device`. What
-  `x-ledfx-enum-source`, `readOnly` and the frame rate `examples` mean is the
-  same too. `writeOnly` marks a secret, such as a password: `secrets_set` on the
-  device or integration says whether it has a value.
+  which has `audio_device_id` in place of `audio_device`, and a clearer
+  `description` of a few settings. What `x-ledfx-enum-source`, `readOnly` and
+  the frame rate `examples` mean is the same too. `writeOnly` marks a secret,
+  such as a password: `secrets_set` on the device or integration says whether it
+  has a value.
 - A setting with `x-ledfx-picture` takes a picture: a `src` from `GET /assets`, or
   an http(s) URL. Empty means none.
 - Beside it is what a form needs to know about the settings: `hidden` names those

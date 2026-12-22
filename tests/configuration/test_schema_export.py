@@ -14,6 +14,7 @@ from ledfx.configuration.fields import (
     X_OMIT_DEFAULT,
     X_REQUIRED,
     X_RESTART,
+    X_V1_DESCRIPTION,
     CoercedFloat,
     Color,
     EnumSource,
@@ -23,6 +24,7 @@ from ledfx.configuration.fields import (
     IPv4,
     coerce,
 )
+from ledfx.configuration.jsonshape import as_dict
 from ledfx.configuration.models import LedFxConfig, LedFxModel
 from ledfx.configuration.schema import export_schema, legacy_schema
 
@@ -600,3 +602,22 @@ def test_a_second_legacy_schema_leaves_no_reference_cycles() -> None:
         assert gc.collect() == 0
     finally:
         gc.enable()
+
+
+def test_v1_keeps_its_description_of_a_setting_v2_describes_anew() -> None:
+    class Described(BaseModel):
+        amount: int = Field(
+            1,
+            description="How much, and what it does",
+            json_schema_extra={X_V1_DESCRIPTION: "amount"},
+        )
+
+    v1 = export_schema(Described)["properties"]["amount"]
+    v2 = export_schema(Described, api="v2")["properties"]["amount"]
+    legacy = legacy_schema(Described)["properties"]
+
+    assert v1 == {**v2, "description": "amount"}
+    assert list(v1) == list(v2)
+    assert v2["description"] == "How much, and what it does"
+    assert X_V1_DESCRIPTION not in v2
+    assert as_dict(as_dict(legacy)["amount"])["description"] == "amount"
