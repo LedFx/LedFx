@@ -7,6 +7,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, OneOf
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 
@@ -19,7 +20,7 @@ def is_alive(thing):
 
 class Sparkle:
     def __init__(self, now, pos, width, speed, die_off):
-        self.pos = int(pos)
+        self.pos = float(pos)
         self.width = int(width)
         self.speed = speed
         self.die_off = die_off
@@ -34,12 +35,12 @@ class Sparkle:
         self.health = 1 - ((now - self.born) / self.die_off)
         self.pos += self.speed * frame_time * self.health
         self.pos = self.pos % pixel_count
-        self.pos = int(self.pos)
 
     def render(self, pixels, pixel_count):
         color = self.white * self.health
-        pixels[self.pos : min(self.pos + self.width, pixel_count)] += color
-        overflow = (self.pos + self.width) - pixel_count
+        start = int(self.pos)
+        pixels[start : min(start + self.width, pixel_count)] += color
+        overflow = (start + self.width) - pixel_count
         if overflow > 0:
             pixels[:overflow] += color
 
@@ -151,13 +152,11 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
 
         pixel_pos = max(0, min(int(self.scan_pos), self.pixel_count))
 
-        # add any new sparkles
-        if (
-            len(self.sparkles) < self.config.sparkles_max
-            and self.power > self.config.sparkles_threshold * 2
-        ):
-            # cannot convince myself to limit sparkles per second
-            # if now - self.last_sparkle > (1 / self.config.sparkles_max):
+        # add any new sparkles: one for each usual frame, while it is loud
+        is_loud = self.power > self.config.sparkles_threshold * 2
+        for earlier in range(self.whole_steps()):
+            if not is_loud or len(self.sparkles) >= self.config.sparkles_max:
+                break
             sparkle_width = scan_width_pixels * self.config.sparkles_size
             if not self.returning:
                 sparkle_pos = (pixel_pos - sparkle_width) % self.pixel_count
@@ -171,6 +170,9 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
                 (0 - step_per_sec) if self.returning else step_per_sec,
                 self.config.sparkles_time,
             )
+            # A light that draws fewer frames gets several at once: move them
+            # apart, as if each had started in a frame of its own.
+            sparkle.age(self.now, earlier / USUAL_FRAME_RATE, self.pixel_count)
             self.sparkles.append(sparkle)
             self.last_sparkle = self.now
 

@@ -18,6 +18,7 @@ from ledfx.effects.melt_and_sparkle import MeltSparkle
 from ledfx.effects.pitchSpectrum import PitchSpectrumAudioEffect
 from ledfx.effects.rain import RainAudioEffect
 from ledfx.effects.real_strobe import Strobe
+from ledfx.effects.scan_and_flare import ScanAndFlareAudioEffect, Sparkle
 from ledfx.effects.scroll import ScrollAudioEffect
 from ledfx.effects.water import Water
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -191,6 +192,32 @@ def test_scroll_moves_as_far() -> None:
         np.count_nonzero(pixels_of(effect)[:, 0]) for effect in after_slow_frames(start)
     ]
     assert lit == pytest.approx([64, 64, 64], abs=2)
+
+
+@pytest.mark.parametrize("speed", [-150.0, -30.0, 30.0, 150.0])
+@pytest.mark.parametrize("frame_rate", [31, 62, 124])
+def test_a_flare_moves_as_far_both_ways(frame_rate: int, speed: float) -> None:
+    """A fraction of a pixel per frame was lost: a slow flare stood still."""
+    flare = Sparkle(now=0.0, pos=500, width=5, speed=speed, die_off=1.0)
+    for frame in range(1, frame_rate + 1):
+        flare.age(frame / frame_rate, 1 / frame_rate, pixel_count=1000)
+    # It slows down evenly to a stop.
+    assert flare.pos - 500 == pytest.approx(speed / 2, rel=0.05)
+
+
+def test_flares_start_as_often() -> None:
+    def start() -> ScanAndFlareAudioEffect:
+        effect = running(ScanAndFlareAudioEffect, sparkles_max=20, sparkles_time=1.0)
+        effect.power = 2.0
+        return effect
+
+    def flares_after(seconds: float, frame_rate: int) -> list[float]:
+        effect = start()
+        draw(effect, round(seconds * frame_rate), frame_rate)
+        return sorted(flare.pos for flare in effect.sparkles)
+
+    slow, usual, fast = (flares_after(4 / 31, rate) for rate in (31, 62, 124))
+    assert len(slow) == len(usual) == len(fast) == 8
 
 
 def test_the_waves_of_water_run_as_far() -> None:
