@@ -75,6 +75,11 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
         # Without a timeout, the receiver never goes back to its own.
         return self.config.timeout == NO_TIMEOUT
 
+    @property
+    @override
+    def stays_black(self) -> bool:
+        return self.keeps_last_frame
+
     @override
     def _output_setting_names(self) -> frozenset[str]:
         # The keepalive interval is worked out from the refresh rate.

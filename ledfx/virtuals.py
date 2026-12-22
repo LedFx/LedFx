@@ -77,6 +77,7 @@ from ledfx.events import (
     VirtualUpdateEvent,
 )
 from ledfx.ids import IdKind, is_id, new_id
+from ledfx.keep_sending import Repeater
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
 from ledfx.names import (
     NAME_IN_BODY,
@@ -2148,6 +2149,8 @@ class VirtualManager:
         self._device_frames = device_frames
         self._virtuals = {}
         self._paused = False
+        # Runs while a pause keeps the lights black.
+        self._frames_while_paused = Repeater(ledfx.loop, self._repeat_frames)
         # Set at shutdown: no virtual may run an effect again (Virtual.retire).
         self._retired = False
         # Set while pixels change hands (turning_devices_off_afterwards).
@@ -2182,6 +2185,7 @@ class VirtualManager:
             self._end_what_is_temporary_for_shutdown()
             # Bringing an effect back, above, was the last start.
             self._retired = True
+            self._frames_while_paused.stop()
             virtuals = list(self.values())
             for virtual in virtuals:
                 virtual.retire()
@@ -2451,8 +2455,9 @@ class VirtualManager:
     def set_paused(self, paused: bool) -> bool:
         """Pause or resume every virtual. Runtime only, so allowed in safe mode.
 
-        A pause leaves the lights as they are, or turns them black when the
-        setting "Deactivate to black" (flush_on_deactivate) is on."""
+        A pause leaves the lights as they are, or turns them black and keeps
+        them so when the setting "Deactivate to black" (flush_on_deactivate) is
+        on."""
         assert_loop_thread(self._ledfx.loop)
         pauses_now = paused and not self._paused
         self._paused = paused
@@ -2460,6 +2465,9 @@ class VirtualManager:
             virtual._paused = paused
         if pauses_now and self._ledfx.config.flush_on_deactivate:
             self._turn_lights_black()
+            self._frames_while_paused.start()
+        elif not paused:
+            self._frames_while_paused.stop()
         self._ledfx.events.fire_event(GlobalPauseEvent(paused))
         return paused
 
@@ -2478,6 +2486,13 @@ class VirtualManager:
             virtual.black_is_due = True
         if drawing:
             self._black_after(drawing)
+
+    def _repeat_frames(self) -> None:
+        """Send what the lights show again: black, or the colour that one was
+        given since. Some go back to a picture of their own when no frame comes."""
+        for device in self._ledfx.devices.values():
+            if not device.stays_black:
+                device.repeat_frame()
 
     def _black_after(self, drawing: Sequence[Virtual]) -> None:
         """Turn what each of drawing lights black once its frame has ended,
@@ -4680,7 +4695,11 @@ class VirtualManager:
                         active_devices.add(device_id)
 
         for device in self._ledfx.devices.values():
-            in_use = device.id in active_devices or device.shows_pattern
+            in_use = (
+                device.id in active_devices
+                or device.shows_pattern
+                or self._ledfx.devices.is_kept_dark(device)
+            )
             if not in_use and device.is_active():
                 _LOGGER.info(
                     "Deactivating device %s as it is not in use by any active virtuals",

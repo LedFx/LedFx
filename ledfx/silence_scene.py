@@ -440,7 +440,8 @@ class SilenceSceneController:
                         # active; deactivation first would suppress its update.
                         virtual.flush_pending_clear_frame()
                         virtual.clear_frame()
-                    # Then turn off the devices the paused virtuals left unused.
+                    self._ledfx.devices.keep_dark()
+                    # Then turn off the other devices that nothing uses now.
                     self._ledfx.virtuals.check_and_deactivate_devices()
             await asyncio.sleep(0)
             self._set_state("silence_active")
@@ -533,6 +534,7 @@ class SilenceSceneController:
     ) -> bool:
         self._set_state("restoring")
         complete = self._restore_virtuals(snapshot.get("virtuals", {}))
+        self._ledfx.devices.end_dark()
 
         playlist = snapshot.get("playlist", {"active": False})
         playlist_id = playlist.get("playlist_id")
@@ -845,8 +847,12 @@ class SilenceSceneController:
                 with self._ledfx.events.automated():
                     await self._ledfx.playlists.resume()
             if given_up is not None:
-                if skip is not None:
-                    await self._go_on_from(skip.scene_id, given_up)
+                try:
+                    if skip is not None:
+                        await self._go_on_from(skip.scene_id, given_up)
+                finally:
+                    # Not before: what came back lights its devices already.
+                    self._ledfx.devices.end_dark()
                 if not await self._drop_journal():
                     self._journal = given_up
                     _LOGGER.critical(

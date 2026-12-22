@@ -16,7 +16,7 @@ Silence-scene handling is backend-only and disabled by default. Configure it in
 `scene_id` is a scene key from `scenes`; it may be `null` while the feature is
 disabled or when no silence scene is selected. With the feature enabled and no
 scene selected, the timeout still applies: all virtual effects are cleared and
-the virtuals are deactivated. `timeout_seconds` must be finite and non-negative.
+the virtuals are deactivated, and the lights stay dark (see below). `timeout_seconds` must be finite and non-negative.
 The existing filtered audio volume and `audio.min_volume` are the only acoustic
 threshold: values strictly greater than the threshold are active, and values at
 or below it are silent. Missing measurements remain unknown until a sample or
@@ -79,6 +79,21 @@ whole. Switching `enabled` off keeps it, but deleting the chosen scene switches
 `config.json` keeps `scene_id`, with `let_go` beside it for v2 alone. While
 LedFx is to let go of the lights, v1 shows `scene_id: null`, as for dark. Sending
 that back changes nothing; a scene chosen in v1 replaces `let_go`.
+
+## Staying Dark
+
+With the action `dark`, the lights stay black until the sound is back or somebody
+starts something. Many go back to something of their own when no frame comes: a WLED
+after 2.5 s, unless its owner set another timeout. LedFx keeps these on and sends
+them black every 0.25 s (`ledfx/keep_sending.py`), which beats any timeout of 0.3 s
+or more: WLED, UDP Realtime with a timeout, DDP, E1.31, Art-Net, Open Pixel Control,
+OSC, Adalight, Hue, Govee and Twinkly. The other kinds stay black by themselves
+(`Device.stays_black`), so LedFx closes them. A light that was off before the silence
+stays off.
+
+LedFx's pause does the same while "Deactivate to black" is on. A scene's black light
+(`forceblack`) runs a black effect, which sends frames anyway. A light whose effect is
+cleared (`stop`) or that is switched off is given up, for something else to light it.
 
 ## Letting Go of the Lights
 

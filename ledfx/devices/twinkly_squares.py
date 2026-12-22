@@ -281,6 +281,12 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
         # LedFx doesn't ask.
         return False
 
+    @property
+    @override
+    def stays_black(self) -> bool:
+        # Closing brings its own effects back, as above.
+        return False
+
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
         self._device_type = "TwinklySquares"

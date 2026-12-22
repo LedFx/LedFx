@@ -288,6 +288,12 @@ class Govee(NetworkedDevice[GoveeOutput]):
         # It goes back to its own scene once LedFx lets go of its control.
         return False
 
+    @property
+    @override
+    def stays_black(self) -> bool:
+        # It goes back to its own scene, as above.
+        return False
+
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
         self._device_type = "Govee"

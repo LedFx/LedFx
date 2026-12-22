@@ -73,6 +73,7 @@ from ledfx.events import (
     DevicesUpdatedEvent,
 )
 from ledfx.ids import IdKind, new_id
+from ledfx.keep_sending import Repeater
 from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
@@ -688,6 +689,13 @@ class Device(BaseRegistry, Generic[OutputT]):
         does by itself, or that closing the output turns off."""
         return True
 
+    @property
+    def stays_black(self) -> bool:
+        """Whether the light stays black after a black frame, when no other
+        comes or its output closes. False for one that then goes back to what it
+        does by itself, or may, as LedFx can't tell what receives the frames."""
+        return True
+
     @final
     def let_go(self) -> None:
         """Close the output, for something else to light the device, until
@@ -1207,23 +1215,47 @@ class Device(BaseRegistry, Generic[OutputT]):
         as after any other frame, and under a test pattern, as nothing gives
         them another when it ends. None for a device in no use, or when the
         send raised."""
+        self._turn_pixels_black()
+        frame = self._send_pixels(on_error=logging.WARNING)
+        return None if frame is None else np.zeros((len(frame), 3))
+
+    def keep_black(self) -> None:
+        """Send black again, as send_black did, to a light that nothing draws
+        for."""
+        self._turn_pixels_black()
+        self._send_pixels(on_error=logging.DEBUG)
+
+    def repeat_frame(self) -> None:
+        """Send again what the light shows, while nothing draws for it."""
+        self._send_pixels(on_error=logging.DEBUG)
+
+    def _turn_pixels_black(self) -> None:
+        if self._pixels is not None:
+            self._pixels[:] = 0
+
+    def _send_pixels(self, *, on_error: int) -> NDArray[np.float64] | None:
+        """Send the pixels as they are, or the test pattern in their place, and
+        return the frame. None for a device in no use, or when the send raised:
+        that is logged at the level on_error. Waits for no send that hangs."""
         if not self.is_active() or self._pixels is None:
             return None
-        self._pixels[:] = 0
         frame = self.assemble_frame()
         if frame is None:
             return None
         try:
-            # A copy: some senders convert the frame in place.
-            self.flush(frame.copy())
+            # A light that is let go may be open, for a test pattern alone.
+            if not self._is_let_go or self.shows_pattern:
+                # A copy: some senders convert the frame in place.
+                self.flush(frame.copy())
         except Exception:
-            _LOGGER.warning(
-                "Device %s: could not send black when paused",
+            _LOGGER.log(
+                on_error,
+                "Device %s: could not send to it while nothing draws",
                 self.log_name,
                 exc_info=True,
             )
             return None
-        return np.zeros((len(frame), 3))
+        return frame
 
     def clear_segments(self):
         self._segments = []
@@ -1710,6 +1742,9 @@ class DeviceManager(RegistryLoader[Device]):
         self._being_added: dict[str, _DeviceBeingAdded] = {}
         self._patterns = DevicePatterns(ledfx)
         self._lights_let_go = False
+        # The devices that get black frames until end_dark.
+        self._kept_dark: list[DeviceIdStr] = []
+        self._black_frames = Repeater(ledfx.loop, self._keep_black)
         # The VirtualManager deactivates the devices on shutdown, after the
         # virtuals' black frame: a listener here would run first and drop it.
 
@@ -1758,6 +1793,43 @@ class DeviceManager(RegistryLoader[Device]):
         for device in self._known_devices():
             device.take_back()
 
+    def keep_dark(self) -> None:
+        """Keep the lights that are in use now black until end_dark, also when
+        nothing uses them any more. One that stays black by itself needs nothing
+        for that. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        self._kept_dark = [
+            DeviceIdStr(device.id)
+            for device in self.values()
+            if device.is_active() and not device.stays_black
+        ]
+        if self._kept_dark:
+            self._black_frames.start()
+
+    def end_dark(self) -> None:
+        """Send no more black frames after keep_dark, and turn off the devices
+        that nothing uses. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        if not self._kept_dark:
+            return
+        self._forget_dark()
+        self._ledfx.virtuals.check_and_deactivate_devices()
+
+    def is_kept_dark(self, device: Device) -> bool:
+        """Whether it stays on for black frames, although nothing uses it."""
+        return device.id in self._kept_dark
+
+    def _forget_dark(self) -> None:
+        self._kept_dark = []
+        self._black_frames.stop()
+
+    def _keep_black(self) -> None:
+        for device_id in self._kept_dark:
+            device = self.get(device_id)
+            # One that a virtual uses again gets its frames.
+            if isinstance(device, Device) and device.priority_virtual is None:
+                device.keep_black()
+
     @override
     def destroy(self, id: str) -> None:
         """Remove the device, and shut it down: once it leaves the
@@ -1792,6 +1864,7 @@ class DeviceManager(RegistryLoader[Device]):
 
     def deactivate_devices(self):
         assert_loop_thread(self._ledfx.loop)
+        self._forget_dark()
         for device in self.values():
             device.deactivate()
 

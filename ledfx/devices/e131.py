@@ -114,6 +114,12 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
     # A UDP send never waits.
     SENDS_CAN_WAIT = False
 
+    @property
+    @override
+    def stays_black(self) -> bool:
+        # As for the other packets (NativePacketDevice): it may be a WLED.
+        return False
+
     class Config(Device.Config):
         transmission: Annotated[
             Literal["unicast", "multicast"],

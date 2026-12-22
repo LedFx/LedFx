@@ -54,6 +54,12 @@ class AdalightDevice(SerialDevice[AdalightOutput]):
 
     NAME = "Adalight"
 
+    @property
+    @override
+    def stays_black(self) -> bool:
+        # A WLED on a USB port takes Adalight too, and has its timeout there.
+        return False
+
     class Config(SerialDevice.Config):
         pixel_count: int = Field(
             1,

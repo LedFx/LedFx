@@ -222,6 +222,12 @@ class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[NativeSenderT]]):
     # A UDP send never waits.
     SENDS_CAN_WAIT = False
 
+    @property
+    @override
+    def stays_black(self) -> bool:
+        # What receives the packets may be a WLED, or anything else with a timeout.
+        return False
+
     def _validate_configuration(self) -> None:
         """Raise ValueError if the config cannot build a sender. Called
         with device_lock held."""

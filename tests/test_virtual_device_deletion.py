@@ -166,6 +166,9 @@ class _DummyDeviceManager:
     def destroy(self, device_id):
         del self._objects[device_id]
 
+    def is_kept_dark(self, device: _DummyDevice) -> bool:
+        return False
+
     def create(self, *args, **kwargs):
         pass
 
