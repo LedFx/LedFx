@@ -11,6 +11,7 @@ export type Route =
 	| { name: 'light-layout'; id: VirtualId }
 	| { name: 'scenes' }
 	| { name: 'playlist'; id: PlaylistId }
+	| { name: 'venues' }
 	| { name: 'venue'; id: VenueId }
 	| { name: 'audio' }
 	| { name: 'now-playing' }
@@ -19,13 +20,14 @@ export type Route =
 	| { name: 'devices' }
 	| { name: 'device'; id: DeviceId }
 	| { name: 'add-device'; type?: string }
+	| { name: 'explore' }
 	| { name: 'settings' }
 	| { name: 'log' }
 	| { name: 'about' }
 	| { name: 'integration'; id: IntegrationId }
 	| { name: 'add-integration'; type?: string }
 	| { name: 'not-found' };
-type Address = Exclude<Route, { name: 'not-found' }>;
+export type Address = Exclude<Route, { name: 'not-found' }>;
 
 /**
  * #/section or #/section/param. An id can be any text, so what isn't an id never shares a section
@@ -39,12 +41,14 @@ const ROUTES: { name: Address['name']; section: string; param?: 'id' | 'type' }[
 	{ name: 'light-layout', section: 'light-layout', param: 'id' },
 	{ name: 'scenes', section: 'scenes' },
 	{ name: 'playlist', section: 'playlists', param: 'id' },
-	{ name: 'venue', section: 'venues', param: 'id' },
+	{ name: 'venues', section: 'pads' },
+	{ name: 'venue', section: 'pads', param: 'id' },
 	{ name: 'audio', section: 'audio' },
 	{ name: 'now-playing', section: 'now-playing' },
 	{ name: 'sound-server', section: 'sound-servers', param: 'id' },
 	{ name: 'add-sound-server', section: 'add-sound-server' },
 	{ name: 'add-sound-server', section: 'add-sound-server', param: 'type' },
+	{ name: 'explore', section: 'explore' },
 	{ name: 'settings', section: 'settings' },
 	{ name: 'log', section: 'log' },
 	{ name: 'about', section: 'about' },
@@ -100,6 +104,9 @@ export function href(address: Address): string {
 	const value = param && values[param];
 	return `#/${section}${value ? `/${encodeURIComponent(value)}` : ''}`;
 }
+
+/** The pages that need nothing to be named. */
+export const PLAIN_PAGES = ROUTES.filter(({ param }) => !param).map(({ name }) => name);
 
 /** Goes to a page. replace: the one before it is no use to come back to, so nothing is asked. */
 export function goTo(address: Address, { replace = false } = {}): void {

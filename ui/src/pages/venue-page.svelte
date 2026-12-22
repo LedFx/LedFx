@@ -52,7 +52,7 @@
 
 {#if venue}
 	<PageHeader
-		back={{ to: href({ name: 'scenes' }), label: m.page_scenes() }}
+		back={{ to: href({ name: 'venues' }), label: m.page_venues() }}
 		title={venue.name}
 		summary={m.venue_page_summary()}
 	>
@@ -67,7 +67,7 @@
 			name={venue.name}
 			description={m.shared_venue_remove_about()}
 			remove={() => ledfx.api.removeVenue(id)}
-			next={{ name: 'scenes' }}
+			next={{ name: 'venues' }}
 		/>
 	</PageHeader>
 

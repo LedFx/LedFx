@@ -3,15 +3,18 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import AllLights from '$lib/components/all-lights.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import FirstSteps from '$lib/components/first-steps.svelte';
 	import LightCard from '$lib/components/light-card.svelte';
 	import NewLight from '$lib/components/new-light.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import Player from '$lib/components/player.svelte';
 	import SaveScene from '$lib/components/save-scene.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { preferences } from '$lib/state/preferences.svelte';
 
 	const ledfx = useLedFx();
 	let saving = $state(false);
@@ -19,7 +22,12 @@
 	const on = $derived(ledfx.virtuals.filter((light) => light.active).length);
 </script>
 
-<PageHeader title={m.page_lights()} summary={m.lights_on({ on, total: ledfx.virtuals.length })}>
+<PageHeader
+	title={m.page_lights()}
+	summary={ledfx.virtuals.length > 0
+		? m.lights_on({ on, total: ledfx.virtuals.length })
+		: undefined}
+>
 	<Button variant="ghost" size="lg" class="text-muted-foreground" href={href({ name: 'colors' })}>
 		<PaletteIcon />{m.page_colors()}
 	</Button>
@@ -33,6 +41,8 @@
 	{/if}
 </PageHeader>
 
+<FirstSteps save={() => (saving = true)} make={() => (making = true)} />
+
 {#if ledfx.virtuals.length > 0}
 	<Player />
 	{#if ledfx.system?.silence_scene?.lights_let_go}
@@ -45,12 +55,13 @@
 			<li><LightCard {light} /></li>
 		{/each}
 	</ul>
-{:else}
+{:else if preferences.firstStepsClosed}
 	<EmptyState title={m.lights_none()}>
 		{m.lights_none_about()}
 		<a href={href({ name: 'add-device' })} class="text-link">{m.page_add_device()}</a>
 	</EmptyState>
 {/if}
 
-<SaveScene bind:open={saving} />
+<!-- The first steps may be gone with the button that opened it. -->
+<SaveScene bind:open={saving} onclosed={keepFocus} />
 <NewLight bind:open={making} />

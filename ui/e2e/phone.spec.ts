@@ -4,6 +4,23 @@ import { everyPage, wider } from './fixtures/pages';
 
 test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
 
+test('every entry of the menu fits, with its name in full', async ({ page }) => {
+	await page.goto('/#/');
+	const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
+	await expect(links).toHaveCount(6);
+	let right = 0;
+	for (const link of await links.all()) {
+		const box = (await link.boundingBox())!;
+		expect(box.x, await link.innerText()).toBeGreaterThanOrEqual(right);
+		right = box.x + box.width;
+		expect(
+			await link.evaluate((each) => each.scrollWidth - each.clientWidth),
+			await link.innerText()
+		).toBeLessThanOrEqual(0);
+	}
+	expect(right).toBeLessThanOrEqual(320);
+});
+
 test('no page is wider than a phone, whatever things are called', async ({ page, request }) => {
 	test.setTimeout(120_000);
 	// Words, and one that can't be broken.

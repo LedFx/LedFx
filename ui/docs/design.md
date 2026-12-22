@@ -28,8 +28,9 @@ LedFx's repository, so that both change together.
 | **Lights** (home) | Every light with its live picture, effect and on/off | virtuals |
 | **Light** | Large preview, effect, presets, settings, and where its LEDs are | virtual, segments |
 | **Devices** | Hardware: type, address, online, which lights use it. Add and remove | devices |
-| **Scenes** | Saved looks, and playlists of them | scenes, playlists |
+| **Scenes** | Saved looks, playlists of them, and colour pads | scenes, playlists, venues |
 | **Audio** | Input device, level, frequency range, and what LedFx hears | audio, melbanks |
+| **Explore** | Everything LedFx can do, by what people want, each with the way there | — |
 | **Settings** | LedFx's own settings and integrations | core, integrations |
 
 "Light" is the word for a virtual. A section enters the navigation when it works: there are no empty pages.
@@ -37,6 +38,8 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
 
 ### Main flows
 
+- **First steps:** on top of *Lights*, four steps: add a device, choose the sound, choose an effect, save it as a scene. Each ticks itself off from what LedFx has (`src/lib/first-steps.ts`), each that can be done now has a button, and they go once all are done or somebody closes them, which this browser remembers. Without a sound input the others are enough.
+- **Find out what there is:** *Explore* lists each feature with a sentence on what you get, and *You use this* when LedFx has one. While there is no light, it says on top that most of it needs one. The list is `src/lib/features.ts`; the integrations are LedFx's, with its summaries. A test fails for a page that neither the menu (`src/lib/sections.ts`) nor Explore reaches.
 - **Set an effect:** Lights → a light → choose an effect by its picture (search, or filter by category). It starts at once, with the settings this light
   last used for that effect. The settings appear beside the preview and apply as they change.
 - **Add a device:** Devices → Add. *Search* comes first, and nothing searches until it is pressed: it looks for every type that needs nothing typed (WLED and LIFX on the network, a Launchpad on LedFx's computer) and shows each as a row with its type and *Add* while the others still run. A type whose search fails is named in one line. A type whose search takes something, such as OpenRGB's server address, has its own search on its page. Which types can be searched for, what a search takes (`search_schema`) and which settings are offered beside a result (`ask_when_adding`) are in LedFx's schemas, so a new searchable type needs no change here. Below that,
@@ -65,13 +68,13 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
 - **Your colours:** *Colours* on Lights, or *All your colours* in a picker → yours first, then LedFx's, which stay as they are. Press one of yours to change its look: it goes to LedFx at once, and the lights
   that have it show below. A new name is saved on a button. *Remove* there and in a picker asks in one dialog. LedFx removes none that a light, a scene, a preset or a saved effect uses, and the dialog shows them by name; the setting that a picker removes it from keeps the look.
 - **Scenes:** *Save as scene* (on Lights and Scenes) → name it and pick its lights; one that is off goes dark in the scene → a card with a stripe per light → press
-  to start. The one the lights show now is marked, as LedFx says it (`active`). When a light didn't get its part, a message says which and why. Removing a scene, a light or a device first says by name what goes or changes with it, as LedFx works it out. Playlists put scenes in order, with times.
+  to start. Playlists show before there is a scene, and say that they need one. The one the lights show now is marked, as LedFx says it (`active`). When a light didn't get its part, a message says which and why. Removing a scene, a light or a device first says by name what goes or changes with it, as LedFx works it out. Playlists put scenes in order, with times.
 - **Audio input:** Audio → choose the input → a live spectrum beside it, and in words whether LedFx hears sound, silence, or isn't listening because no light
   needs sound → the minimum volume and the delay below, the analysis under *Advanced*. LedFx doesn't send its volume, so there is no level to draw the minimum
   on. When LedFx can't listen, a banner on every page says why and links here.
   *Add a sound server* searches for Sendspin, or takes the address of a Sendspin server or a Snapserver, and LedFx listens to it at once. A server's settings are behind its input.
-- **Venues:** a section on *Scenes* → name it and pick its lights → its page: the grid of pads, and beside it the lights, live. The pad that is on is marked, wherever it was pressed,
-  and *Back to their own colours* can be used while there is one. A light can be in one venue, so choosing it moves it.
+- **Colour pads:** a page of its own (`#/pads`), reached from the header of *Scenes* and from the lighting desk's dialog. *New set of pads* → name it and pick its lights → its page: the grid of pads, and beside it the lights, live. The pad that is on is marked, wherever it was pressed,
+  and *Back to their own colours* can be used while there is one. A light can be in one set, so choosing it moves it. LedFx's word for a set is a venue; the code and the API keep it, and no text shows it.
 - **What plays:** Audio names the track with its cover, when its source tells LedFx. Behind it is what the lights do with it: take the colours of the cover, run artist and title across a matrix, show the cover.
 - **Silence and bands:** on *Audio*, below the input: a scene for when the sound stops, and how LedFx splits the sound.
 - **Log:** from *Settings*. The newest line is at the bottom and stays in sight. It connects again by itself after LedFx was gone.

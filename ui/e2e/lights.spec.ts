@@ -8,7 +8,7 @@ const effectOf = async (request: APIRequestContext, id: string) =>
 
 test('the start page shows every light, live', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+	await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText([
 		'Shelf strip',
 		'Desk',
 		'Panel',
@@ -85,7 +85,7 @@ test('a preview that is opened while LedFx is paused has the picture that the li
 		await page.goto(`/#/lights/${SHELF}`);
 		const picture = page.getByTestId('preview');
 		await expect(picture).toBeVisible();
-		expect(await isLit(picture)).toBe(true);
+		await expect.poll(() => isLit(picture)).toBe(true);
 	} finally {
 		await request.patch('/api/v2/system', { data: { paused: false } });
 	}

@@ -23,7 +23,7 @@ test('an old setup is all there after the update, which says what it changed', a
 		/^The light “Whole room” uses a device that doesn’t exist\. +Open its settings$/,
 		'The scene “Film night” used a light that doesn’t exist. LedFx took it out.',
 		'The playlist “Evening” used a scene that doesn’t exist. LedFx took it out.',
-		'The venue “Stage” used a light that doesn’t exist. LedFx took it out.'
+		'The set of pads “Stage” used a light that doesn’t exist. LedFx took it out.'
 	]);
 
 	await dialog.getByRole('link', { name: 'Open its settings' }).click();

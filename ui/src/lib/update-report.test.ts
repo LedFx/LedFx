@@ -65,7 +65,7 @@ test('says what LedFx took out, with the name it has in the report', () => {
 		textsOf({
 			removed: [entry('missing_reference', thing('venue', 'ven_1', 'Stage'), 'virtual')]
 		})
-	).toEqual(['The venue “Stage” used a light that doesn’t exist. LedFx took it out.']);
+	).toEqual(['The set of pads “Stage” used a light that doesn’t exist. LedFx took it out.']);
 });
 
 test('says which light has empty pixels now, and leads to it', () => {
