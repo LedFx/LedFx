@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Annotated, Literal, Self, cast
 
 from annotated_types import Ge, Le, MaxLen, MinLen
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -33,6 +34,7 @@ from ledfx.configuration.models import (
 )
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.configuration.schema import ConfigSection
+from ledfx.effects.audio import known_tempo_method
 from ledfx.left_out_secrets import SecretsToEnter, Section
 from ledfx.settings import AccessSetting
 
@@ -131,7 +133,13 @@ else:
         AudioConfig,
         "AudioSettingsUpdate",
         _AUDIO,
-        limits={"tempo_method": (MinLen(1), MaxLen(64))},
+        limits={
+            "tempo_method": (
+                MinLen(1),
+                MaxLen(64),
+                AfterValidator(known_tempo_method),
+            )
+        },
         instead={"audio_device_id": _AudioDeviceId},
     )
     MelbanksSettingsUpdate = _update(

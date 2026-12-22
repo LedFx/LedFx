@@ -157,6 +157,7 @@ async def test_new_melbank_settings_bring_the_stored_melbanks_into_use(
         ({"audio": {"sample_rate": 30}}, ["audio", "sample_rate"]),
         ({"audio": {"min_volume": "0.4"}}, ["audio", "min_volume"]),
         ({"audio": {"tempo_method": "x" * 65}}, ["audio", "tempo_method"]),
+        ({"audio": {"tempo_method": "nonsense"}}, ["audio", "tempo_method"]),
         # No input has it. LedFx would run on the default one instead.
         (
             {"audio": {"audio_device_id": input_id("ALSA: gone")}},
@@ -211,6 +212,24 @@ async def test_patch_refuses_a_bad_change_whole(
     body = await expect_problem(resp, 422, "validation")
     assert [error["loc"] for error in body["errors"]] == [["body", *loc]]
     assert core_of(v2_client).config.model_dump() == before
+
+
+async def test_a_tempo_method_that_aubio_does_not_know(v2_client: Client) -> None:
+    """A stored one stays, and is in no way of another change. Sent, it is refused
+    with the ones to choose from."""
+    core_of(v2_client).settings.update({"audio": {"tempo_method": "gone"}})
+
+    other = await v2_client.patch(CONFIG, json={"audio": {"delay_ms": 20}})
+    again = await v2_client.patch(CONFIG, json={"audio": {"tempo_method": "gone"}})
+    # aubio takes the names of its onset methods too.
+    known = await v2_client.patch(CONFIG, json={"audio": {"tempo_method": "hfc"}})
+
+    assert other.status == 200, await other.text()
+    assert (await other.json())["config"]["audio"]["tempo_method"] == "gone"
+    [error] = (await expect_problem(again, 422, "validation"))["errors"]
+    assert "Use default" in error["msg"]
+    assert known.status == 200, await known.text()
+    assert stored(v2_client).audio.tempo_method == "hfc"
 
 
 async def test_patch_chooses_an_audio_input(v2_client: Client) -> None:

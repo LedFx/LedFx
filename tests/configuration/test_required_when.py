@@ -103,14 +103,15 @@ def _values(setting: Body) -> Iterator[object]:
                 yield from (limit, limit + beyond)
 
 
-def _bodies(form: Body) -> Iterator[Body]:
+def _bodies(model: type[BaseModel], form: Body) -> Iterator[Body]:
     """A good body, and what one setting makes of it, or a setting and the one
     that makes it required: with each of their values, and left out."""
     settings = {name: as_dict(s) for name, s in as_dict(form["properties"]).items()}
     pairs = [
-        (other, name)
-        for name, setting in settings.items()
-        for other in as_dict(setting.get(X_REQUIRED_WHEN))
+        (item.setting, name)
+        for name, field in model.model_fields.items()
+        for item in field.metadata
+        if isinstance(item, RequiredWhen)
     ]
     needed = {*as_list(form.get("required")), *(name for _, name in pairs)}
     good = {name: GOOD[name] for name in settings if name in needed & set(GOOD)}
@@ -142,7 +143,7 @@ def test_a_form_and_the_check_agree(model: type[BaseModel]) -> None:
     can be refused for more: v2 has a few bounds that no form shows.)"""
     form = _form(model)
     validator = Draft202012Validator(form)
-    bodies = list(_bodies(form))
+    bodies = list(_bodies(model, form))
     assert _checked(model, bodies[0]), bodies[0]
     results = [(validator.is_valid(body), _checked(model, body)) for body in bodies]
     differ = [

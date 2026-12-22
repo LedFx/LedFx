@@ -111,14 +111,6 @@ SchemaNode = TypedDict(
                 "Empty: none."
             ),
         ],
-        "x-ledfx-required-when": Annotated[
-            dict[str, bool | int | str],
-            Field(
-                description="The setting needs a value while the setting named here "
-                "has the value given here, or has no value and that is its default. "
-                'null and "" are no value.'
-            ),
-        ],
         "x-ledfx-labels": Annotated[
             dict[str, str],
             Field(description="What people call the values of a choice, by value."),

@@ -589,8 +589,8 @@
               }
             ],
             "default": null,
-            "description": "The id of an audio input in GET /audio/devices, or null for the default one",
-            "title": "Audio Device Id",
+            "description": "Where LedFx hears the music. Without one, it takes the computer's default input.",
+            "title": "Audio input",
             "x-ledfx-enum-source": "audio_devices"
           },
           "audio_device_name": {
@@ -601,10 +601,10 @@
           },
           "beat_advance_ms": {
             "default": 0,
-            "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 0: off, beats show when they are found. LedFx and a 16x16 WLED matrix were measured at about 26 ms on a test rig without a camera. The time your audio takes to reach LedFx was not measured, so tune it by eye: raise it while beat effects light late.",
+            "description": "Makes up for the time that LedFx and your lights take. Raise it while beat effects light late. 0: off.",
             "maximum": 200,
             "minimum": 0,
-            "title": "Beat Advance Ms",
+            "title": "Show beats early (ms)",
             "type": "integer"
           },
           "beat_oscillator_source": {
@@ -635,14 +635,16 @@
           },
           "fft_size": {
             "default": 4096,
+            "description": "How many samples of the sound each analysis looks at.",
             "readOnly": true,
-            "title": "Fft Size",
+            "title": "FFT size",
             "type": "integer"
           },
           "mic_rate": {
             "default": 44100,
+            "description": "LedFx doesn't use this setting.",
             "readOnly": true,
-            "title": "Mic Rate",
+            "title": "Microphone rate (Hz)",
             "type": "integer"
           },
           "min_volume": {
@@ -661,7 +663,7 @@
               "on",
               "off"
             ],
-            "title": "Onset Low Latency",
+            "title": "Faster onsets",
             "type": "string",
             "x-ledfx-choice-help": {
               "auto": "For each method that gains from it."
@@ -712,8 +714,9 @@
           },
           "sample_rate": {
             "default": 60,
+            "description": "How many times a second LedFx analyses the sound.",
             "readOnly": true,
-            "title": "Sample Rate",
+            "title": "Analyses per second",
             "type": "integer"
           },
           "tempo_bpm": {
@@ -726,7 +729,7 @@
           },
           "tempo_method": {
             "default": "default",
-            "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs. It needs an aubio-ledfx that has it; LedFx uses default otherwise.",
+            "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs.",
             "examples": [
               "default",
               "beatnn"
@@ -779,16 +782,16 @@
                 "type": "null"
               }
             ],
-            "description": "The id of an audio input in GET /audio/devices, or null for the default one",
+            "description": "Where LedFx hears the music. Without one, it takes the computer's default input.",
             "title": "Audio Device Id",
             "x-ledfx-enum-source": "audio_devices"
           },
           "beat_advance_ms": {
             "default": 0,
-            "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 0: off, beats show when they are found. LedFx and a 16x16 WLED matrix were measured at about 26 ms on a test rig without a camera. The time your audio takes to reach LedFx was not measured, so tune it by eye: raise it while beat effects light late.",
+            "description": "Makes up for the time that LedFx and your lights take. Raise it while beat effects light late. 0: off.",
             "maximum": 200,
             "minimum": 0,
-            "title": "Beat Advance Ms",
+            "title": "Show beats early (ms)",
             "type": "integer"
           },
           "beat_oscillator_source": {
@@ -833,7 +836,7 @@
               "on",
               "off"
             ],
-            "title": "Onset Low Latency",
+            "title": "Faster onsets",
             "type": "string",
             "x-ledfx-choice-help": {
               "auto": "For each method that gains from it."
@@ -892,7 +895,7 @@
           },
           "tempo_method": {
             "default": "default",
-            "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs. It needs an aubio-ledfx that has it; LedFx uses default otherwise.",
+            "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs.",
             "examples": [
               "default",
               "beatnn"
@@ -950,15 +953,15 @@
                 "type": "null"
               }
             ],
-            "description": "The id of an audio input in GET /audio/devices, or null for the default one",
+            "description": "Where LedFx hears the music. Without one, it takes the computer's default input.",
             "title": "Audio Device Id",
             "x-ledfx-enum-source": "audio_devices"
           },
           "beat_advance_ms": {
-            "description": "Show beats this many milliseconds early, to make up for the time LedFx and your LEDs take to light them. 0: off, beats show when they are found. LedFx and a 16x16 WLED matrix were measured at about 26 ms on a test rig without a camera. The time your audio takes to reach LedFx was not measured, so tune it by eye: raise it while beat effects light late.",
+            "description": "Makes up for the time that LedFx and your lights take. Raise it while beat effects light late. 0: off.",
             "maximum": 200,
             "minimum": 0,
-            "title": "Beat Advance Ms",
+            "title": "Show beats early (ms)",
             "type": "integer"
           },
           "beat_oscillator_source": {
@@ -999,7 +1002,7 @@
               "on",
               "off"
             ],
-            "title": "Onset Low Latency",
+            "title": "Faster onsets",
             "type": "string",
             "x-ledfx-choice-help": {
               "auto": "For each method that gains from it."
@@ -1053,7 +1056,7 @@
             "type": "integer"
           },
           "tempo_method": {
-            "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs. It needs an aubio-ledfx that has it; LedFx uses default otherwise.",
+            "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs.",
             "examples": [
               "default",
               "beatnn"
@@ -2954,10 +2957,7 @@
             ],
             "default": null,
             "description": "Hostname or IP address of the device (unicast only)",
-            "title": "Ip Address",
-            "x-ledfx-required-when": {
-              "transmission": "unicast"
-            }
+            "title": "Ip Address"
           },
           "name": {
             "description": "Friendly name for the device",
@@ -3803,9 +3803,9 @@
           },
           "openrgb_id": {
             "default": 0,
-            "description": "ID of OpenRGB device (within OpenRGB).",
+            "description": "Which of the OpenRGB server's devices this is. The first is 0.",
             "minimum": 0,
-            "title": "Openrgb Id",
+            "title": "Device number in OpenRGB",
             "type": "integer"
           },
           "pixel_count": {
@@ -5212,10 +5212,7 @@
               }
             ],
             "description": "Hostname or IP address of the device (unicast only)",
-            "title": "Ip Address",
-            "x-ledfx-required-when": {
-              "transmission": "unicast"
-            }
+            "title": "Ip Address"
           },
           "name": {
             "description": "Friendly name for the device",
@@ -6115,10 +6112,10 @@
             "type": "string"
           },
           "openrgb_id": {
-            "description": "ID of OpenRGB device (within OpenRGB).",
+            "description": "Which of the OpenRGB server's devices this is. The first is 0.",
             "maximum": 65535,
             "minimum": 0,
-            "title": "Openrgb Id",
+            "title": "Device number in OpenRGB",
             "type": "integer"
           },
           "pixel_count": {
@@ -31013,24 +31010,6 @@
             "description": "The value names a picture, as the src of /images does. Empty: none.",
             "title": "X-Ledfx-Picture",
             "type": "boolean"
-          },
-          "x-ledfx-required-when": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "string"
-                }
-              ]
-            },
-            "description": "The setting needs a value while the setting named here has the value given here, or has no value and that is its default. null and \"\" are no value.",
-            "title": "X-Ledfx-Required-When",
-            "type": "object"
           }
         },
         "title": "SchemaNode",
@@ -31083,14 +31062,14 @@
             "type": "string"
           },
           "name": {
-            "description": "What you call the server. Its id is made from it and stays the same.",
+            "description": "What you call the server. It can't be changed later.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
             "type": "string"
           },
           "server_url": {
-            "description": "Where the server listens, as ws:// or wss://. v2 answers leave out a login, a query and a fragment.",
+            "description": "Where the server listens, as ws:// or wss://",
             "examples": [
               "ws://music.local:8927/sendspin"
             ],
@@ -31799,7 +31778,7 @@
             "type": "string"
           },
           "name": {
-            "description": "What you call the server. Its id is made from it and stays the same.",
+            "description": "What you call the server. It can't be changed later.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",

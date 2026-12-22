@@ -186,9 +186,12 @@ _E131_CONDITION = {
 def _with_the_address_required(type_id: str, schema: dict[str, object]) -> object:
     """A device's schema, with what only v2 says about its address: it is not
     empty, always or on a condition."""
-    if type_id == "e131":
-        return {**schema, **_E131_CONDITION}
     settings = as_dict(schema["properties"])
+    if type_id == "e131":  # v1 says it in a keyword of its own
+        address = dict(as_dict(settings["ip_address"]))
+        assert address.pop(X_REQUIRED_WHEN) == {"transmission": "unicast"}
+        settings = {**settings, "ip_address": address}
+        return {**schema, "properties": settings, **_E131_CONDITION}
     if "ip_address" not in settings:
         return schema
     address = {**as_dict(settings["ip_address"]), "minLength": 1}
@@ -460,10 +463,10 @@ async def test_a_setting_says_when_it_is_required(v2_client: Client) -> None:
     [e131] = [
         d for d in await _get(v2_client, f"{SCHEMAS}/device") if d["type"] == "e131"
     ]
-    settings = as_dict(as_dict(e131["schema"])["properties"])
-    marked = {k: v for k, v in settings.items() if X_REQUIRED_WHEN in as_dict(v)}
-    assert list(marked) == ["ip_address"]
-    assert as_dict(marked["ip_address"])[X_REQUIRED_WHEN] == {"transmission": "unicast"}
+    schema = as_dict(e131["schema"])
+    assert {key: schema[key] for key in _E131_CONDITION} == _E131_CONDITION
+    # In JSON Schema's own words only.
+    assert X_REQUIRED_WHEN not in json.dumps([schema, build_standalone_spec()])
 
 
 async def test_uses_melbank_range_is_what_v1_says(v2_client: Client) -> None:

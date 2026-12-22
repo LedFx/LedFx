@@ -43,6 +43,8 @@ V2_ONLY_SETTINGS = (
     "crash_reports",
     "check_for_updates",
 )
+# v2 has if and then in place of X_REQUIRED_WHEN (_with_conditions).
+_NOT_IN_V2 = (*BACKEND_ONLY_KEYS, X_REQUIRED_WHEN)
 
 ConfigSection = Literal[
     "audio",
@@ -115,13 +117,13 @@ def _with_v2_keywords(node: object) -> object:
 
 
 def strip_backend_keys(node: object) -> object:
-    """A document of v2 with every BACKEND_ONLY_KEYS key removed, at any depth."""
-    return _without_keys(_with_v2_keywords(node), BACKEND_ONLY_KEYS)
+    """A document of v2 with every key removed that it doesn't show, at any depth."""
+    return _without_keys(_with_v2_keywords(node), _NOT_IN_V2)
 
 
 def _with_conditions(node: object) -> object:
-    """node with each RequiredWhen in it said in JSON Schema's own words too: an
-    if/then beside the settings, or one for each in allOf."""
+    """node with each RequiredWhen in it said in JSON Schema's own words: an if/then
+    beside the settings, or one for each in allOf."""
     if isinstance(node, list):
         return [_with_conditions(value) for value in node]
     if not isinstance(node, dict):
@@ -204,12 +206,12 @@ def export_schema(
     Fields holding a live instance carry x-ledfx-enum-source, and the frontend
     reads their options from that instance's endpoint.
     """
-    others = V2_ONLY_SETTINGS if api == "v1" else V1_ONLY_SETTINGS
-    hidden = (*BACKEND_ONLY_KEYS, *others)
     schema: object = _generated_schema(model)
     if api == "v1":
+        hidden = (*BACKEND_ONLY_KEYS, *V2_ONLY_SETTINGS)
         schema = _with_v1_descriptions(schema)
     else:
+        hidden = (*_NOT_IN_V2, *V1_ONLY_SETTINGS)
         schema = _with_conditions(_with_v2_keywords(schema))
     return {"$schema": DRAFT, **_obj(_without_keys(schema, hidden))}
 

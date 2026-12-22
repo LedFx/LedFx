@@ -22,8 +22,7 @@ ServerUrl = Annotated[
         max_length=2048,
         pattern=r"^\S+$",
         title="Address",
-        description="Where the server listens, as ws:// or wss://. v2 answers leave "
-        "out a login, a query and a fragment.",
+        description="Where the server listens, as ws:// or wss://",
         examples=["ws://music.local:8927/sendspin"],
         # For forms. LedFx's own check refuses the rest too, and says why.
         json_schema_extra={"pattern": r"^[Ww][Ss][Ss]?://\S+$"},
