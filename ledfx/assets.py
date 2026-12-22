@@ -35,7 +35,8 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Literal, NamedTuple, ParamSpec, TypedDict, TypeVar
 from uuid import uuid4
 
-from PIL import Image, UnidentifiedImageError
+from PIL import ExifTags, Image, ImageOps, UnidentifiedImageError
+from PIL.JpegImagePlugin import JpegImageFile, get_sampling
 
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import Invalid, LedFxError, NotFound
@@ -74,6 +75,10 @@ DEFAULT_MAX_ASSET_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
 # Asset metadata cache filename (hidden file in assets directory)
 # Stores extracted image metadata (gradients, etc.) to avoid re-processing
 ASSET_METADATA_CACHE_FILE = ".asset_metadata_cache.json"
+
+# What a camera notes (EXIF orientation) about a photo that has to be turned or
+# mirrored. 1 is upright.
+_TURNED = range(2, 9)
 
 # The private file an asset is written to before it gets its name
 STAGED_PREFIX = ".asset_"
@@ -582,6 +587,61 @@ def stage_asset(
     return staged
 
 
+def _has_to_be_turned(photo: Image.Image) -> bool:
+    return photo.getexif().get(ExifTags.Base.Orientation) in _TURNED
+
+
+def _upright(data: bytes, max_size: int) -> bytes:
+    """A photo with its pixels turned the way it is to be shown. Cameras store it as
+    the sensor saw it, with a note (EXIF) on how to turn it. A browser follows the
+    note, but nothing in LedFx that draws, measures or shrinks a picture does.
+
+    Phones also write JPEGs that hold more than the photo, such as its depth or what
+    a bright screen adds (MPO). LedFx takes no such file, so this is the photo alone.
+
+    What else the camera noted, such as the place, is not kept. Any other picture
+    comes back as it is, and so does a photo that can't be read, or that would get
+    larger than max_size, unless it is the first of several: that is refused.
+    Pillow turns a TIFF itself, whenever it opens one.
+    """
+    try:
+        photo = Image.open(io.BytesIO(data))
+        has_several = photo.format == "MPO"
+        if has_several:
+            photo = JpegImageFile(io.BytesIO(data))  # reads the first one alone
+        with photo:
+            if (
+                photo.format not in ("JPEG", "WEBP")
+                or not (has_several or _has_to_be_turned(photo))
+                or getattr(photo, "n_frames", 1) > 1
+                or not validate_pil_image(photo)  # before it is decoded
+            ):
+                return data
+            turned = io.BytesIO()
+            upright = ImageOps.exif_transpose(photo)
+            profile = photo.info.get("icc_profile")
+            upright.info.clear()  # save() would write the comment again
+            if isinstance(photo, JpegImageFile):
+                # As much detail as it had, and so about the same size
+                upright.save(
+                    turned,
+                    "JPEG",
+                    qtables=photo.quantization,
+                    subsampling=get_sampling(photo),
+                    icc_profile=profile,
+                )
+            else:
+                upright.save(turned, "WEBP", quality=95, icc_profile=profile)
+    except UnidentifiedImageError:  # stage_asset() says so
+        return data
+    except Exception as e:  # noqa: BLE001
+        _LOGGER.warning("Can't read an uploaded photo to store it upright: %s", e)
+        return data
+    if turned.tell() > max_size and not has_several:
+        return data
+    return turned.getvalue()
+
+
 class StoredAsset(NamedTuple):
     path: str  # absolute
     listed: "ListedAsset"
@@ -594,10 +654,11 @@ def store_asset(
     max_size: int = DEFAULT_MAX_ASSET_SIZE_BYTES,
     allow_overwrite: bool = False,
 ) -> StoredAsset:
-    """Store a picture in the user's asset folder. When its name is taken and
-    allow_overwrite is False, it gets another. Nobody reads half a picture, and the
+    """Store a picture in the user's asset folder, a photo the right way up. When its
+    name is taken and allow_overwrite is False, it gets another. Nobody reads half a picture, and the
     cached thumbnails of one that it replaces go. Raises as stage_asset() and
     publish() do."""
+    data = _upright(data, max_size)
     try:
         staged = stage_asset(config_dir, relative_path, data, max_size, allow_overwrite)
         try:
@@ -1045,7 +1106,7 @@ class Assets:
     async def save(self, path: str, data: bytes) -> tuple[bool, str | None, str | None]:
         """save_asset() in LedFx's folder, off the loop. As in v1, it replaces the
         picture that has this path."""
-        saved = await asyncio.to_thread(
+        saved = await self._ledfx.asset_work.decode(  # it may have to turn a photo
             save_asset, self._ledfx.config_dir, path, data, allow_overwrite=True
         )
         if saved[0]:
@@ -1063,7 +1124,7 @@ class Assets:
                 "This path is for the cover of the track that plays",
                 loc=("body", "path"),
             )
-        stored = await asyncio.to_thread(
+        stored = await self._ledfx.asset_work.decode(  # it may have to turn a photo
             store_asset,
             self._ledfx.config_dir,
             path,

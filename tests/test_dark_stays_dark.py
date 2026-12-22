@@ -238,7 +238,6 @@ async def test_what_ran_before_comes_back_after_a_temporary_effect(
 ) -> None:
     lamp, _, controller = await two_dark_lights(ledfx, lamps)
     ledfx.virtuals.set_effect(STRIP, "single_color", cfg({}), fallback=0.05)
-    await settle()
     assert effect_on(ledfx, STRIP) == "single_color"
     async with asyncio.timeout(5):
         while effect_on(ledfx, STRIP) is not None:
