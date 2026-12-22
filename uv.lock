@@ -343,17 +343,18 @@ wheels = [
 
 [[package]]
 name = "audio-hotplug"
-version = "0.1.0"
+version = "0.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "comtypes", marker = "sys_platform == 'win32'" },
     { name = "pycaw", marker = "sys_platform == 'win32'" },
     { name = "pyobjc-framework-coreaudio", marker = "sys_platform == 'darwin'" },
     { name = "pyudev", marker = "sys_platform == 'linux'" },
+    { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/63/8f/ff69a4e1986e295e9de126f82372a5b168f388cb97fdce54948bd38e2d40/audio_hotplug-0.1.0.tar.gz", hash = "sha256:e720f05289118217dee440fc8ebdf366ffe6009390448b17f6083b318a284e19", size = 8080, upload-time = "2026-03-07T00:53:57.671Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/19/4b/cbdceb48fb252000ddebfd33aa542ee4c5d87e2ca5bd82ea56d094ce78c8/audio_hotplug-0.2.0.tar.gz", hash = "sha256:a16a9d92b8ec3eec08d009f0ac1832b75795d16976911960c4c992cab53459e3", size = 13532, upload-time = "2026-10-06T04:55:01.94Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ab/e3/b81c33d402983e52268fb2183190194a5fef4f84eece3d06aa05c4493fc5/audio_hotplug-0.1.0-py3-none-any.whl", hash = "sha256:dfe36dd1bff94b581efd5bee67caa82d87d448bf4f30318e3a7230e424fda78d", size = 11650, upload-time = "2026-03-07T00:53:56.096Z" },
+    { url = "https://files.pythonhosted.org/packages/98/28/d8421c874590ae7452819f010e894cd25e4a6d19a47020df41cfbc45dd9a/audio_hotplug-0.2.0-py3-none-any.whl", hash = "sha256:e65129c69305e18a140dd37b3cffc61e0636c6d3c3681731291d55ab421cc35e", size = 16027, upload-time = "2026-10-06T04:55:00.488Z" },
 ]
 
 [[package]]
@@ -1574,7 +1575,7 @@ requires-dist = [
     { name = "aiohttp", specifier = ">=3.14.1,<4.0.0" },
     { name = "aiosendspin", marker = "python_full_version >= '3.12'", specifier = ">=9.1.1,<9.2.0" },
     { name = "aubio-ledfx", specifier = ">=1.0.0" },
-    { name = "audio-hotplug", specifier = ">=0.1.0" },
+    { name = "audio-hotplug", specifier = ">=0.2.0" },
     { name = "certifi", specifier = ">=2023.11.17" },
     { name = "cffi", specifier = ">=0.16.0" },
     { name = "cython", specifier = ">=3.0.7" },
