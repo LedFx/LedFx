@@ -16,6 +16,8 @@ import {
 	type IntegrationType,
 	type SoundServerKind,
 	type NowPlaying,
+	type Offer,
+	type OnNetwork,
 	type Palette,
 	type Player,
 	type Playlist,
@@ -63,6 +65,13 @@ export class LedFx {
 	/** What LedFx is, and how it runs. */
 	system = $state.raw<System>();
 	devices = $state.raw<Device[]>([]);
+	/** What LedFx found by itself. */
+	onNetwork = $state.raw<OnNetwork>({
+		state: 'starting',
+		reason: null,
+		isSearching: false,
+		offers: []
+	});
 	effectTypes = $state.raw<EffectType[]>([]);
 	deviceTypes = $state.raw<DeviceType[]>([]);
 	integrationTypes = $state.raw<IntegrationType[]>([]);
@@ -131,6 +140,9 @@ export class LedFx {
 				api.devices(),
 				api.system()
 			]);
+		}),
+		onNetwork: this.#reader('onNetwork', async () => {
+			this.onNetwork = await api.onNetwork();
 		}),
 		scenes: this.#reader('scenes', async () => {
 			this.scenes = await api.scenes();
@@ -258,6 +270,11 @@ export class LedFx {
 	/** What a new light can't be called: LedFx keeps the names of devices for their own lights. */
 	get namesOfLights(): string[] {
 		return [...this.virtuals, ...this.devices].map(({ name }) => name);
+	}
+
+	/** What LedFx found and nobody has said no to. */
+	get offers(): Offer[] {
+		return this.onNetwork.offers.filter(({ isIgnored }) => !isIgnored);
 	}
 
 	virtual(id: VirtualId): Virtual | undefined {

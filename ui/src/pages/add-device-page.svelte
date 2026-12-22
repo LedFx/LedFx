@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import type { Settings } from '$lib/api/types';
 	import FindDevices from '$lib/components/find-devices.svelte';
+	import FoundList from '$lib/components/found-list.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import SearchField from '$lib/components/search-field.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
@@ -16,8 +18,22 @@
 	const ledfx = useLedFx();
 	const type = $derived(ledfx.deviceTypes.find(({ id }) => id === chosen));
 
-	/** Its search takes something, so its page searches too. */
-	const searches = $derived(type?.discoverable && type.search ? type : undefined);
+	/** Their search takes something, so it is on their own page. */
+	const searches = $derived(ledfx.deviceTypes.filter((each) => each.discoverable && each.search));
+
+	/** Where LedFx found the only bridge of this type. The form starts with it. */
+	const start = $derived.by((): Settings => {
+		const bridges = ledfx.offers.filter(
+			(offer) => offer.type === chosen && offer.nextStep === 'pair'
+		);
+		const [bridge] = bridges.length === 1 ? bridges : [];
+		return bridge?.address ? { ip_address: bridge.address } : {};
+	});
+	const fields = $derived(
+		ledfx
+			.fieldsOf(type)
+			.map((field) => (field.key in start ? { ...field, default: start[field.key] } : field))
+	);
 
 	let search = $state('');
 	const found = $derived(
@@ -25,7 +41,7 @@
 	);
 
 	async function add(config: Settings) {
-		const { id, light } = await ledfx.api.addDevice(type!.id, config);
+		const { id, light } = await ledfx.api.addDevice(type!.id, { ...start, ...config });
 		goTo(light ? { name: 'light', id: light } : { name: 'device', id }, { replace: true });
 	}
 </script>
@@ -36,7 +52,20 @@
 		title={m.page_add_device()}
 	/>
 	<div class="grid max-w-xl grid-cols-1 gap-8">
-		<FindDevices />
+		<div class="grid min-w-0 gap-3">
+			<FoundList />
+			{#each searches as { id, name } (id)}
+				<p class="text-sm text-muted-foreground">
+					<ParaglideMessage message={m.find_devices_own} inputs={{ name }}>
+						{#snippet link({ children })}
+							<a href={href({ name: 'add-device', type: id })} class="text-link">
+								{@render children?.()}
+							</a>
+						{/snippet}
+					</ParaglideMessage>
+				</p>
+			{/each}
+		</div>
 		<TypeList
 			types={found}
 			to={(id) => href({ name: 'add-device', type: id })}
@@ -57,13 +86,13 @@
 		summary={m.add_device_opens_light()}
 	/>
 	<div class="grid max-w-xl grid-cols-1 gap-8">
-		{#if searches}<FindDevices only={searches} />{/if}
+		{#if searches.includes(type)}<FindDevices {type} />{/if}
 		<div>
-			{#if searches}<h2 class="mb-3 font-medium">{m.add_device_or_type()}</h2>{/if}
+			{#if searches.includes(type)}<h2 class="mb-3 font-medium">{m.add_device_or_type()}</h2>{/if}
 			<SettingsForm
 				label={m.shared_device_settings()}
 				action={m.add_device_add()}
-				fields={ledfx.fieldsOf(type)}
+				{fields}
 				save={add}
 			/>
 		</div>

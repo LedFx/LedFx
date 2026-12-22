@@ -2,10 +2,21 @@
 import { m } from '$lib/paraglide/messages.js';
 import type { Address } from '$lib/router.svelte';
 import type { LedFx } from '$lib/state/ledfx.svelte';
+import { inWords } from '$lib/text';
 
 export const hasInput = ({ audio }: LedFx) =>
 	audio.chosen !== undefined && audio.state !== 'failed';
 export const hasEffect = ({ virtuals }: LedFx) => virtuals.some(({ effect }) => effect);
+
+/** As many as are named. The rest is counted. */
+const MOST = 2;
+function foundOnes({ offers }: LedFx): string | undefined {
+	if (offers.length === 0) return undefined;
+	const rest = offers.length - MOST;
+	const names = offers.slice(0, MOST).map(({ name }) => m.shared_quoted({ name }));
+	if (rest > 0) names.push(m.shared_and_more({ count: rest }));
+	return m.first_steps_device_found({ names: inWords(names) });
+}
 
 export interface Step {
 	/** What it needs is there. */
@@ -27,7 +38,7 @@ export function firstSteps(ledfx: LedFx): Step[] {
 	return [
 		{
 			title: m.first_steps_device(),
-			about: m.first_steps_device_about(),
+			about: foundOnes(ledfx) ?? m.first_steps_device_about(),
 			isReady: true,
 			isDone: ledfx.devices.length > 0,
 			action: m.page_add_device(),

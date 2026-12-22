@@ -26,6 +26,7 @@ export const CHANGES = {
 	copyEffect: ['lights'],
 	dismissUpdateReport: ['report'],
 	duplicateLight: ['lights'],
+	ignoreOffer: ['onNetwork'],
 	pressPad: ['venues'],
 	releasePads: ['venues'],
 	removeDevice: ['lights'],

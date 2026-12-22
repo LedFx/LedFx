@@ -17,18 +17,24 @@ export interface Search {
 /** As often as a search of this file tells that it has news. */
 const TELL_MS = 200;
 
-/**
- * Says for LedFx, over its websocket, that a job has changed. Gives the call that does.
- */
-async function jobNotices(page: Page) {
-	let tell: (id: string) => void = () => {};
+/** A page has one of these: a second one would take the websocket from the first. */
+const tellers = new WeakMap<Page, Promise<(resource: string, id: string | null) => void>>();
+
+/** Says for LedFx, over its websocket, that something has changed. Gives the call that does. */
+function noticesOf(page: Page) {
+	if (!tellers.has(page)) tellers.set(page, routeNotices(page));
+	return tellers.get(page)!;
+}
+
+async function routeNotices(page: Page) {
+	let tell: (resource: string, id: string | null) => void = () => {};
 	await page.routeWebSocket('**/api/v2/websocket', (socket) => {
 		const server = socket.connectToServer();
 		socket.onMessage((message) => {
 			const { type, id } = JSON.parse(String(message));
 			if (type === 'subscribe_changes') {
-				tell = (job) => {
-					const changes = [{ resource: 'job', id: job, change: 'changed' }];
+				tell = (resource, changed) => {
+					const changes = [{ resource, id: changed, change: 'changed' }];
 					socket.send(JSON.stringify({ type: 'changes', id, changes }));
 				};
 			}
@@ -36,7 +42,52 @@ async function jobNotices(page: Page) {
 		});
 		server.onMessage((message) => socket.send(message));
 	});
-	return (id: string) => tell(id);
+	return (resource: string, id: string | null) => tell(resource, id);
+}
+
+type FoundAnswer = components['schemas']['FoundAnswer'];
+export type FoundEntry = FoundAnswer['items'][number];
+
+/** Something that LedFx found by itself. */
+export const foundEntry = (entry: Partial<FoundEntry> & Pick<FoundEntry, 'key' | 'type'>) =>
+	({
+		kind: 'device',
+		name: entry.key,
+		address: null,
+		next_step: 'add',
+		add: {},
+		device_id: null,
+		device_count: null,
+		ignored: false,
+		...entry
+	}) satisfies FoundEntry;
+
+/**
+ * Answers for LedFx what it found by itself, and keeps what is ignored. Gives the call that changes
+ * the answer, which LedFx then tells the page.
+ */
+export async function answerFound(page: Page, start: Partial<FoundAnswer>) {
+	let now: FoundAnswer = {
+		state: 'listening',
+		reason: null,
+		searching: false,
+		items: [],
+		...start
+	};
+	const tell = await noticesOf(page);
+	const change = (next: Partial<FoundAnswer>) => {
+		now = { ...now, ...next };
+		tell('found', null);
+	};
+	await page.route('**/api/v2/found', (route) => route.fulfill({ json: now }));
+	await page.route('**/api/v2/found/*', async (route) => {
+		const key = decodeURIComponent(route.request().url().split('/').pop()!);
+		const entry = now.items.find((each) => each.key === key)!;
+		const json = { ...entry, ...route.request().postDataJSON() };
+		await route.fulfill({ json });
+		change({ items: now.items.map((each) => (each === entry ? json : each)) });
+	});
+	return change;
 }
 
 /**
@@ -68,7 +119,7 @@ export async function answerSearches(page: Page, searches: Record<string, Search
 					: null
 		} satisfies Job;
 	};
-	const tell = await jobNotices(page);
+	const tell = await noticesOf(page);
 	/** Of the searches that have not been read to their end. */
 	const telling = new Map<string, ReturnType<typeof setInterval>>();
 	const hush = (type: string) => clearInterval(telling.get(type));
@@ -80,7 +131,7 @@ export async function answerSearches(page: Page, searches: Record<string, Search
 		hush(type);
 		telling.set(
 			type,
-			setInterval(() => tell(type), TELL_MS)
+			setInterval(() => tell('job', type), TELL_MS)
 		);
 	});
 	await page.route('**/api/v2/jobs/*', async (route) => {
