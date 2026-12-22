@@ -11688,6 +11688,8 @@
     "secret": [],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": false,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -11879,6 +11881,8 @@
     "secret": [],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": false,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -12006,6 +12010,8 @@
     "secret": [],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": false,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -12110,6 +12116,8 @@
     "secret": [],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": false,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -12288,6 +12296,8 @@
     "secret": [],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": false,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -12412,6 +12422,8 @@
     "secret": [],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": false,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -12545,6 +12557,8 @@
     ],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": true,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -12674,6 +12688,8 @@
     "secret": [],
     "discoverable": true,
     "search_schema": null,
+    "found_by_itself": true,
+    "has_to_be_on": null,
     "ask_when_adding": [
       "create_segments"
     ]
@@ -12857,6 +12873,8 @@
     "secret": [],
     "discoverable": true,
     "search_schema": null,
+    "found_by_itself": true,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -12999,6 +13017,8 @@
     ],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": false,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -13118,6 +13138,8 @@
     "secret": [],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": false,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -13273,6 +13295,8 @@
       },
       "additionalProperties": false
     },
+    "found_by_itself": true,
+    "has_to_be_on": "Start the SDK server in OpenRGB, on the computer that runs LedFx",
     "ask_when_adding": [
       "create_segments"
     ]
@@ -13419,6 +13443,8 @@
     "secret": [],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": false,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -13562,6 +13588,8 @@
     "secret": [],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": false,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -13702,6 +13730,8 @@
     "secret": [],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": false,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -13813,6 +13843,8 @@
     "secret": [],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": false,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -13960,6 +13992,8 @@
     "secret": [],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": false,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -14089,6 +14123,8 @@
     "secret": [],
     "discoverable": true,
     "search_schema": null,
+    "found_by_itself": true,
+    "has_to_be_on": null,
     "ask_when_adding": [
       "create_segments"
     ]
@@ -14202,6 +14238,8 @@
     "secret": [],
     "discoverable": false,
     "search_schema": null,
+    "found_by_itself": false,
+    "has_to_be_on": null,
     "ask_when_adding": []
   },
   {
@@ -15695,6 +15733,20 @@
           "type": "boolean",
           "default": false
         },
+        "find_devices": {
+          "title": "Look for devices",
+          "description": "LedFx listens for devices on your network, and searches now and then. It adds none by itself.",
+          "type": "boolean",
+          "default": true
+        },
+        "ignored_found": {
+          "title": "Ignored Found",
+          "type": "object",
+          "default": {},
+          "additionalProperties": {
+            "$ref": "#/$defs/IgnoredFind"
+          }
+        },
         "create_segments": {
           "title": "Create WLED segments",
           "description": "Adds a light for each segment of a WLED, when the WLED is added.",
@@ -16140,6 +16192,18 @@
               "title": "Config",
               "type": "object",
               "additionalProperties": true
+            },
+            "hardware_id": {
+              "title": "Hardware Id",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -16303,6 +16367,26 @@
               ]
             }
           }
+        },
+        "IgnoredFind": {
+          "title": "IgnoredFind",
+          "description": "A device or hub on the network that nobody wants to be offered.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "title": "Type",
+              "type": "string"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "name"
+          ]
         },
         "ImageCacheConfig": {
           "title": "ImageCacheConfig",
@@ -17668,6 +17752,7 @@
       "crash_reports",
       "create_segments",
       "dev_mode",
+      "find_devices",
       "flush_on_deactivate",
       "global_brightness",
       "global_transitions",

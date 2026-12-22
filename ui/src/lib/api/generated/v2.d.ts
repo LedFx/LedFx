@@ -853,6 +853,59 @@ export interface paths {
         patch: operations["update_preset"];
         trace?: never;
     };
+    "/api/v2/found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what LedFx found on the network and doesn't use yet.
+         * @description LedFx listens for devices and hubs (a Hue bridge, an OpenRGB server) while it
+         *     runs, and searches every ten minutes. A search with POST /discovery/{type}
+         *     adds what it finds here too. Nothing is added to LedFx by itself. next_step
+         *     says what comes next: add, create a device with this type and add as its
+         *     config; pair, its button has to be pressed; choose, pick from the devices
+         *     behind the hub; change_address, LedFx has this light as the device device_id,
+         *     but at an address where it doesn't answer: give that device this ip_address.
+         *     What else LedFx has already isn't listed. What doesn't answer three searches in
+         *     a row leaves the list. An ignored entry that LedFx doesn't hear now has no
+         *     address and no add.
+         *
+         *     Names come from the network: show them as text only. subscribe_changes tells
+         *     when the list changes, as resource found.
+         */
+        get: operations["get_found"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/found/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Ignore something that LedFx found, or bring it back.
+         * @description An ignored one that isn't heard any more leaves the list when it is brought
+         *     back; the answer is what it was.
+         */
+        patch: operations["update_found"];
+        trace?: never;
+    };
     "/api/v2/gradients": {
         parameters: {
             query?: never;
@@ -3483,6 +3536,11 @@ export interface components {
              */
             dev_mode?: boolean;
             /**
+             * Look for devices
+             * @description LedFx listens for devices on your network, and searches now and then. It adds none by itself.
+             */
+            find_devices?: boolean;
+            /**
              * Dark when a light stops
              * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.
              */
@@ -3666,6 +3724,12 @@ export interface components {
              */
             dev_mode?: boolean;
             /**
+             * Look for devices
+             * @description LedFx listens for devices on your network, and searches now and then. It adds none by itself.
+             * @default true
+             */
+            find_devices?: boolean;
+            /**
              * Dark when a light stops
              * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.
              * @default false
@@ -3801,6 +3865,11 @@ export interface components {
              * @description For work on LedFx itself: mistakes in its code that LedFx otherwise only logs are errors then.
              */
             dev_mode?: boolean;
+            /**
+             * Look for devices
+             * @description LedFx listens for devices on your network, and searches now and then. It adds none by itself.
+             */
+            find_devices?: boolean;
             /**
              * Dark when a light stops
              * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.
@@ -7769,6 +7838,16 @@ export interface components {
              * @description Whether a search built into LedFx finds these devices, with POST /discovery/{type}. The search of an extension doesn't count.
              */
             discoverable: boolean;
+            /**
+             * Found By Itself
+             * @description Whether LedFx looks for these devices by itself, or for the hub they are behind. GET /found lists them
+             */
+            found_by_itself: boolean;
+            /**
+             * Has To Be On
+             * @description What people have to turn on before LedFx can find it, for them to read. Null when there is nothing
+             */
+            has_to_be_on: string | null;
             /**
              * Hidden
              * @description Settings not to show.
@@ -16495,6 +16574,67 @@ export interface components {
             color: string;
         };
         /**
+         * Found
+         * @description One entry of the list.
+         */
+        Found: {
+            /** Add */
+            add: {
+                [key: string]: string | number;
+            } | null;
+            /** Address */
+            address: string | null;
+            /** Device Count */
+            device_count: number | null;
+            /** Device Id */
+            device_id: string | null;
+            /** Ignored */
+            ignored: boolean;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "device" | "hub";
+            /** Name */
+            name: string;
+            /**
+             * Next Step
+             * @enum {string}
+             */
+            next_step: "add" | "pair" | "choose" | "change_address";
+            /** Type */
+            type: string;
+        };
+        /**
+         * FoundAnswer
+         * @description What LedFx found, and whether it looks.
+         */
+        FoundAnswer: {
+            /**
+             * Items
+             * @description By name
+             */
+            items: components["schemas"]["Found"][];
+            /**
+             * Reason
+             * @description Why it is so, or what keeps LedFx from finding anything or some kinds of devices, for people to read. Null when all is well
+             */
+            reason: string | null;
+            /**
+             * Searching
+             * @description Whether one of LedFx's own searches runs now
+             */
+            searching: boolean;
+            /**
+             * State
+             * @description listening: LedFx hears what announces itself, and searches every ten minutes. starting: the first search comes some seconds after LedFx's start. off: the setting find_devices is off. offline: LedFx runs with --offline. failed: it can't look; reason says why, and it tries again
+             * @enum {string}
+             */
+            state: "starting" | "listening" | "off" | "offline" | "failed";
+        };
+        /**
          * FoundBroker
          * @description An MQTT broker on the network. To use it, create an integration with
          *     this address as its ip_address, and this port.
@@ -16601,6 +16741,17 @@ export interface components {
             server_id: string | null;
             /** Server Url */
             server_url: string;
+        };
+        /**
+         * FoundUpdate
+         * @description PATCH /found/{key}.
+         */
+        FoundUpdate: {
+            /**
+             * Ignored
+             * @description True: nobody wants to be offered it. It stays in the list, also after a restart, for people to bring it back with false
+             */
+            ignored: boolean;
         };
         /**
          * FoundWLED
@@ -21563,7 +21714,7 @@ export interface operations {
     get_config: {
         parameters: {
             query?: {
-                key?: ("host" | "port" | "port_s" | "dev_mode" | "melbank_collection" | "preview_max_fps" | "global_transitions" | "scan_on_startup" | "create_segments" | "openrgb_create_segments" | "flush_on_deactivate" | "global_brightness" | "startup_scene_id" | "startup_playlist_id" | "lifx_broadcast_address" | "lifx_discovery_timeout" | "sendspin_always_on" | "snapcast_always_on" | "crash_reports" | "check_for_updates" | "allowed_origins" | "allowed_hosts" | "allow_null_origin" | "audio" | "melbanks" | "silence_scene")[] | null;
+                key?: ("host" | "port" | "port_s" | "dev_mode" | "melbank_collection" | "preview_max_fps" | "global_transitions" | "scan_on_startup" | "find_devices" | "create_segments" | "openrgb_create_segments" | "flush_on_deactivate" | "global_brightness" | "startup_scene_id" | "startup_playlist_id" | "lifx_broadcast_address" | "lifx_discovery_timeout" | "sendspin_always_on" | "snapcast_always_on" | "crash_reports" | "check_for_updates" | "allowed_origins" | "allowed_hosts" | "allow_null_origin" | "audio" | "melbanks" | "silence_scene")[] | null;
             };
             header?: never;
             path?: never;
@@ -23920,6 +24071,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Preset"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_found: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundAnswer"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_found: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoundUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Found"];
                 };
             };
             /** @description Bad Request */

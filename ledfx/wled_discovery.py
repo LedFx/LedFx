@@ -3,6 +3,7 @@ add_wleds, which v1 and scan_on_startup use, adds each one."""
 
 import asyncio
 import logging
+import re
 from dataclasses import dataclass
 from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, Literal
@@ -16,6 +17,14 @@ from ledfx.devices.addresses import Host, address_text, look_up, normalise_host
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Unavailable
 from ledfx.events import Event
+from ledfx.finding import (
+    Announcement,
+    Finder,
+    Seen,
+    announced_address,
+    devices_for,
+    has_device,
+)
 from ledfx.loop_thread import log_failure_of, start_on_loop
 from ledfx.names import reported_name
 from ledfx.utils import WLED
@@ -66,9 +75,16 @@ class FoundWLED:
     device_id: DeviceIdStr | None
 
 
+def mac_or_none(mac: object) -> str | None:
+    """A MAC address as WLED tells it, in lower case. None for anything else."""
+    if isinstance(mac, str) and re.fullmatch("[0-9a-fA-F]{12}", mac):
+        return mac.lower()
+    return None
+
+
 def read_wled_host(info: AsyncServiceInfo) -> WLEDHost | None:
     """The host that a WLED says it is on. None when it gives only a name that
-    LedFx cannot send to."""
+    LedFx cannot send to, or that only mDNS knows and mDNS didn't answer."""
     addresses = tuple(
         IPv4Address(address) for address in info.parsed_addresses(IPVersion.V4Only)
     )
@@ -92,8 +108,68 @@ def read_wled_host(info: AsyncServiceInfo) -> WLEDHost | None:
             info.name,
             reason,
         )
+    if not addresses and _only_mdns_knows(name):
+        _LOGGER.info("Leaving out the WLED %r: it gave no IPv4 address", info.name)
+        return None
     _LOGGER.info("Found WLED device: %s", name)
     return WLEDHost(name, addresses)
+
+
+def _only_mdns_knows(name: Host) -> bool:
+    """Whether the name is one in the own network. The system would ask the name
+    server for it too, which may be the internet provider's: looking for devices
+    stays in the network."""
+    return name.endswith(".local")
+
+
+async def config_to_add(host: WLEDHost) -> WLEDConfigToAdd:
+    """The WLED by its address. By its host name, which a new address does not
+    change, if that is one for the name server and the server knows it."""
+    if host.addresses:
+        if _only_mdns_knows(host.name):
+            return {"ip_address": host.reachable_at}
+        try:
+            await look_up(host.name)
+        except OutputNotReady as reason:
+            _LOGGER.info("Using the WLED's address %s: %s", host.reachable_at, reason)
+            return {"ip_address": host.reachable_at}
+    return {"ip_address": host.name}
+
+
+async def read_announcement(info: AsyncServiceInfo) -> Seen | None:
+    """What a WLED says of itself by mDNS, without asking it for more."""
+    host = read_wled_host(info)
+    address = announced_address(info)
+    if host is None or address is None:
+        return None
+    # Not by its name: anybody can announce one, and LedFx would look it up.
+    return _seen(info, host, address, {"ip_address": address})
+
+
+def _seen(
+    info: AsyncServiceInfo,
+    host: WLEDHost,
+    address: Host,
+    config: WLEDConfigToAdd,
+    its_name: str | None = None,
+) -> Seen:
+    announced_name = info.name.removesuffix(f".{WLED_SERVICE}")
+    return Seen(
+        id=mac_or_none(info.decoded_properties.get("mac")) or host.name,
+        name=announced_name if its_name is None else its_name,
+        address=address,
+        to_add={"ip_address": config["ip_address"]},
+        host_name=host.name,
+        said_its_name=its_name is not None,
+    )
+
+
+WLED_FINDER = Finder(
+    kind="device",
+    next_step="add",
+    is_in_use=lambda ledfx, seen: has_device(ledfx, "wled", seen),
+    announcement=Announcement(WLED_SERVICE, read_announcement),
+)
 
 
 class WLEDDiscovery:
@@ -119,6 +195,10 @@ class WLEDDiscovery:
             if host is None:
                 return
             wled = await self._describe(host)
+            self._ledfx.found.note(
+                "wled",
+                _seen(info, host, wled.address, wled.config, its_name=wled.name),
+            )
             # One WLED can be seen under two service names.
             if host.name not in reported:
                 reported.add(host.name)
@@ -127,9 +207,7 @@ class WLEDDiscovery:
         await self._ledfx.mdns.search(WLED_SERVICE, WLED_SEARCH_S, report)
 
     async def _describe(self, host: WLEDHost) -> FoundWLED:
-        name, config = await asyncio.gather(
-            self._name_of(host), self._config_to_add(host)
-        )
+        name, config = await asyncio.gather(self._name_of(host), config_to_add(host))
         existing = self._ledfx.devices.registered_device_at(host.name, *host.addresses)
         return FoundWLED(
             type="wled",
@@ -148,20 +226,6 @@ class WLEDDiscovery:
             _LOGGER.debug("The WLED at %s gave no name: %r", host.name, reason)
             return host.name
         return reported_name(name, otherwise=host.name)
-
-    async def _config_to_add(self, host: WLEDHost) -> WLEDConfigToAdd:
-        """The WLED by its host name, which a new address does not change, or
-        by its address when LedFx cannot resolve that name: names ending in
-        .local need mDNS in the operating system, and a container has none."""
-        if host.addresses:
-            try:
-                await look_up(host.name)
-            except OutputNotReady as reason:
-                _LOGGER.info(
-                    "Using the WLED's address %s: %s", host.reachable_at, reason
-                )
-                return {"ip_address": host.reachable_at}
-        return {"ip_address": host.name}
 
     def add_wleds(self) -> None:
         """Search for WLEDs, and add each one that LedFx does not have. It goes
@@ -198,9 +262,17 @@ class WLEDDiscovery:
         cannot reach, raises ValueError: that is no error here."""
         info = await self._ledfx.mdns.host_of(WLED_SERVICE, service_name)
         host = None if info is None else read_wled_host(info)
-        if host is None:
+        if info is None or host is None:
             return
-        config = await self._config_to_add(host)
+        mac = mac_or_none(info.decoded_properties.get("mac"))
+        if mac is not None and (its := devices_for(self._ledfx, "wled", mac)):
+            _LOGGER.info(
+                "Not adding the WLED at %s: LedFx has it as %r",
+                host.reachable_at,
+                its[0].name,
+            )
+            return
+        config = await config_to_add(host)
         devices = self._ledfx.devices
         # By its address too, if that fails by its host name: some names resolve
         # only now and then, or to another machine.

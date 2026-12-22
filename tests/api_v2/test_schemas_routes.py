@@ -885,8 +885,18 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "secret": [],
         "discoverable": False,
         "search_schema": None,
+        "found_by_itself": False,
+        "has_to_be_on": None,
         "ask_when_adding": [],
     }
+    assert {type for type, item in devices.items() if item["found_by_itself"]} == {
+        "hue",
+        "launchpad",
+        "lifx",
+        "openrgb",
+        "wled",
+    }
+    assert "SDK server" in str(devices["openrgb"]["has_to_be_on"])
     integrations = await _get(v2_client, f"{SCHEMAS}/integration")
     [mqtt] = [item for item in integrations if item["type"] == "mqtt"]
     assert named(mqtt) == {

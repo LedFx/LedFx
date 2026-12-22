@@ -23,6 +23,18 @@ from rtmidi import SystemError as RtmidiSystemError
 from rtmidi.midiutil import open_midiinput, open_midioutput
 
 _LOGGER = logging.getLogger(__name__)
+JACK = "Jack Client"
+_warned_of: set[str] = set()
+
+
+def _warn_once(message: str) -> None:
+    """LedFx looks for a Launchpad again and again, and a computer without a
+    MIDI system would say the same each time."""
+    _LOGGER.log(
+        logging.DEBUG if message in _warned_of else logging.WARNING, "%s", message
+    )
+    _warned_of.add(message)
+
 
 # This code is not hardened for device not present or device removal
 # in all cases it will be necassary to restart ledfx to recover
@@ -32,7 +44,7 @@ class RtmidiWrap:
     apis: ClassVar[dict[int, str]] = {
         rtmidi.API_MACOSX_CORE: "macOS (OS X) CoreMIDI",
         rtmidi.API_LINUX_ALSA: "Linux ALSA",
-        rtmidi.API_UNIX_JACK: "Jack Client",
+        rtmidi.API_UNIX_JACK: JACK,
         rtmidi.API_WINDOWS_MM: "Windows MultiMedia",
         rtmidi.API_RTMIDI_DUMMY: "RtMidi Dummy",
     }
@@ -51,13 +63,18 @@ class RtmidiWrap:
         available_apis = rtmidi.get_compiled_api()
 
         for api, api_name in sorted(self.apis.items()):
+            if api_name == JACK and len(available_apis) > 1:
+                # A Launchpad has its ports in ALSA also when JACK runs. Without a
+                # JACK server, asking JACK writes three lines to the console each
+                # time, from C, where LedFx can't catch them.
+                continue
             if api in available_apis:
                 if output:
                     try:
                         midi = rtmidi.MidiOut(api)
                         ports = midi.get_ports()
                     except Exception as exc:  # noqa: BLE001
-                        _LOGGER.warning("Could not probe MIDI ouput ports: %s", exc)
+                        _warn_once(f"Could not probe MIDI output ports: {exc}")
                         continue
                     for port, pname in enumerate(ports):
                         _LOGGER.debug("SearchDevices: %s %s", port, pname)
@@ -69,7 +86,7 @@ class RtmidiWrap:
                         midi = rtmidi.MidiIn(api)
                         ports = midi.get_ports()
                     except Exception as exc:  # noqa: BLE001
-                        _LOGGER.warning("Could not probe MIDI input ports: %s", exc)
+                        _warn_once(f"Could not probe MIDI input ports: {exc}")
                         continue
                     for port, pname in enumerate(ports):
                         if str(pname.lower()).find(name.lower()) >= 0:

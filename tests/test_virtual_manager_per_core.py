@@ -28,6 +28,8 @@ def listeners_for(core: MagicMock, event_type: str) -> list[object]:
 def test_each_core_gets_its_own_virtual_manager() -> None:
     first_core = fake_ledfx()
     second_core = fake_ledfx()
+    for core in (first_core, second_core):
+        core.events.add_listener.reset_mock()  # the found list listens too
 
     first = VirtualManager(first_core, core_device_frames(first_core))
     second = VirtualManager(second_core, core_device_frames(second_core))

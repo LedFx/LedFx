@@ -74,6 +74,7 @@ from ledfx.events import (
     DeviceGeometryChangedEvent,
     DevicesUpdatedEvent,
 )
+from ledfx.finding import Finder
 from ledfx.ids import IdKind, new_id
 from ledfx.keep_sending import Repeater
 from ledfx.loop_thread import (
@@ -236,6 +237,8 @@ class Device(BaseRegistry, Generic[OutputT]):
     SUMMARY: ClassVar[str | None] = None
     # Settings that only find_sub_virtuals reads, so a later change does nothing.
     ONLY_COUNT_WHEN_ADDED: ClassVar[tuple[str, ...]] = ()
+    # How LedFx finds such devices by itself, if it can.
+    FINDER: ClassVar[Finder | None] = None
 
     class Config(PluginConfig):
         name: Annotated[str, InForms(help="What you want to call it.")] = Field(
@@ -263,6 +266,9 @@ class Device(BaseRegistry, Generic[OutputT]):
             return frozenset()
 
     config = TypedConfig(Config)
+
+    # DeviceEntry.hardware_id, for a type that tells it.
+    hardware_id: str | None = None
 
     # The config the running output was opened from: its output settings
     # (_output_setting_names) are compared with the current config's.
@@ -1341,6 +1347,9 @@ class AddressLookupDevice(Device[OutputT]):
             if self._address() != old_address:
                 # The new address may be another device.
                 self._refreshed_destination = None
+                if self.hardware_id is not None:
+                    self.hardware_id = None
+                    self._context.save_hardware_id(self.id, None)
                 self._prepare_again()
 
     @property
@@ -1786,6 +1795,7 @@ class DeviceManager(RegistryLoader[Device]):
                 continue
             # None for a type that is not registered, or a config held back.
             if isinstance(created, Device):
+                created.hardware_id = device.hardware_id
                 store_host_as_loaded(device, created)
         self._log_shared_multicast_universes()
 
@@ -2169,7 +2179,10 @@ class DeviceManager(RegistryLoader[Device]):
             try:
                 self._ledfx.config_store.add_device(
                     DeviceEntry(
-                        id=device.id, type=device.type, config=device.config.as_dict()
+                        id=device.id,
+                        type=device.type,
+                        config=device.config.as_dict(),
+                        hardware_id=device.hardware_id,
                     )
                 )
                 self._ledfx.virtuals.add_for_device(device, sub_virtuals, wled_matrix)

@@ -202,6 +202,14 @@ class DeviceContext:
             entry.config = own_settings(entry, config.as_dict())
             self._entries.request_save()
 
+    def save_hardware_id(self, device_id: str, hardware_id: str | None) -> None:
+        """Write what tells the device from others of its type to its stored
+        entry, as save_device_config writes its config."""
+        entry = self._entries.device_entry(device_id)
+        if entry is not None:
+            entry.hardware_id = hardware_id
+            self._entries.request_save()
+
     async def look_up(self, host: Host) -> IPv4Address:
         """What host names now. Raises OutputNotReady if it does not resolve in
         time; unlike run_blocking, the wait stops at the timeout, and the

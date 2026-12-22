@@ -39,6 +39,7 @@ PERMITTED_KEYS = {
         "port_s",
         "dev_mode",
         "scan_on_startup",
+        "find_devices",
         "create_segments",
         "openrgb_create_segments",
         "visualisation_fps",

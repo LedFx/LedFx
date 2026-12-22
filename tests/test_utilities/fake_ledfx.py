@@ -11,16 +11,30 @@ from ledfx.client_log import ClientLog
 from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
-from ledfx.core import MDNS_SERVICE_TYPES
 from ledfx.drawing import Drawing
 from ledfx.effects import Effect
 from ledfx.effects.audio import AudioAnalysisSource
+from ledfx.found import FoundList
+from ledfx.hue_discovery import HUE_SERVICE
+from ledfx.lifx_discovery import LIFX_SERVICE
 from ledfx.mdns import Mdns
+from ledfx.mqtt_discovery import BROKER_SERVICE, HOME_ASSISTANT_SERVICE
 from ledfx.palette import Palette
 from ledfx.preview import CoreDeviceFrames
+from ledfx.sendspin.discovery import SENDSPIN_SERVICE
 from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
 from ledfx.snapcast_servers import SnapcastServers
+from ledfx.wled_discovery import WLED_SERVICE
+
+MDNS_SERVICE_TYPES = (
+    WLED_SERVICE,
+    HUE_SERVICE,
+    LIFX_SERVICE,
+    SENDSPIN_SERVICE,
+    BROKER_SERVICE,
+    HOME_ASSISTANT_SERVICE,
+)
 
 
 def _is_listed(ledfx: MagicMock, type_id: str) -> bool:
@@ -103,6 +117,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.migration_reports = MigrationReports(ledfx)
     ledfx.client_log = ClientLog()
     ledfx.mdns = Mdns(MDNS_SERVICE_TYPES)
+    ledfx.found = FoundList(ledfx)
     ledfx.sendspin_servers = SendspinServers(ledfx)
     ledfx.snapcast_servers = SnapcastServers(ledfx)
     # What they load is listed for the whole process, so for the next test too.

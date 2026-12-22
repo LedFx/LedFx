@@ -18,6 +18,7 @@ from ledfx.devices.output_supervisor import (
     OutputNotReady,
     OutputUnsupported,
 )
+from ledfx.finders import LAUNCHPAD_FINDER
 
 # import timeit
 
@@ -172,6 +173,7 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
 
     NAME = "Launchpad"
     SUMMARY = "The pads of a Novation Launchpad on the computer that LedFx runs on."
+    FINDER = LAUNCHPAD_FINDER
     ONLY_COUNT_WHEN_ADDED = ("create_segments",)
     # A MIDI message waits for the USB port.
     SENDS_CAN_WAIT = True

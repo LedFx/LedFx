@@ -1,6 +1,7 @@
 """Finding the attached Launchpad: the config it is added with, and the device
 LedFx already has for it. The route's tests and v1's goldens cover the rest."""
 
+import asyncio
 import threading
 
 import pytest
@@ -51,6 +52,20 @@ async def test_a_found_launchpad_can_be_added_when_its_name_is_in_use(
     [launchpad] = found
     assert launchpad.name == "Launchpad Mk2"
     assert launchpad.config["name"] == "Launchpad Mk2 (2)"
+
+
+def test_a_question_of_a_loop_that_was_closed_is_asked_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    may_end = threading.Event()
+    monkeypatch.setattr(launchpad_discovery, "MIDI_TIMEOUT_S", 0.02)
+    monkeypatch.setattr(launchpad_discovery, "attached_launchpad", may_end.wait)
+    with pytest.raises(Unavailable):
+        asyncio.run(launchpad_discovery._attached_launchpad())
+    may_end.set()
+    monkeypatch.setattr(launchpad_discovery, "MIDI_TIMEOUT_S", 5)
+    monkeypatch.setattr(launchpad_discovery, "attached_launchpad", lambda: None)
+    assert asyncio.run(launchpad_discovery._attached_launchpad()) is None
 
 
 async def test_a_midi_system_that_hangs_is_given_up(

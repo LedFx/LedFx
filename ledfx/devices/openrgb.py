@@ -22,6 +22,7 @@ from ledfx.devices.output_supervisor import (
     OutputNotReady,
     OutputUnsupported,
 )
+from ledfx.finders import OPENRGB_FINDER
 from ledfx.openrgb_client import EndingOpenRGBClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -160,6 +161,7 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
 
     NAME = "OpenRGB"
     SUMMARY = "Keyboards, fans, RAM and other parts of a computer, through OpenRGB."
+    FINDER = OPENRGB_FINDER
     ONLY_COUNT_WHEN_ADDED = ("create_segments",)
     # A TCP send waits for the server.
     SENDS_CAN_WAIT = True

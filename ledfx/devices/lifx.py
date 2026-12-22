@@ -52,6 +52,7 @@ from ledfx.devices.output_supervisor import (
     OutputUnsupported,
 )
 from ledfx.events import DeviceGeometryChangedEvent
+from ledfx.lifx_discovery import LIFX_FINDER
 from ledfx.loop_thread import start_on_loop
 from ledfx.utils import AVAILABLE_FPS
 
@@ -470,6 +471,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
 
     NAME = "LIFX"
     SUMMARY = "LIFX bulbs, strips, tiles and other lights."
+    FINDER = LIFX_FINDER
     # A UDP send never waits.
     SENDS_CAN_WAIT = False
 

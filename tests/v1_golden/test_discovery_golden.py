@@ -18,6 +18,7 @@ from unittest.mock import MagicMock
 import pytest
 
 import ledfx.utils
+from ledfx import wled_discovery
 from ledfx.api.find_devices import FindDevicesEndpoint
 from ledfx.configuration.models import DeviceEntry
 from ledfx.ids import IdKind, is_id
@@ -110,7 +111,7 @@ def without_id(entry: DeviceEntry) -> dict[str, object]:
     """entry as a golden shows it. WLEDs found together are added in no fixed
     order, so which of them gets which id differs from run to run."""
     assert is_id(IdKind.DEVICE, entry.id)
-    return entry.model_dump(mode="json", exclude={"id"})
+    return entry.model_dump(mode="json", exclude={"id", "hardware_id"})
 
 
 async def replay_find(core: MagicMock, steps: list[Step]) -> list[object]:
@@ -170,14 +171,14 @@ async def test_v1_adds_a_wled_by_its_address_when_adding_it_by_name_fails(
 ) -> None:
     """The name resolves for the search, and a moment later no more."""
     address_of = {"kitchen.test": "127.0.0.2"}
-    choose_config = WLEDDiscovery._config_to_add
+    choose_config = wled_discovery.config_to_add
 
-    async def choose_then_forget(runner: WLEDDiscovery, host: WLEDHost) -> object:
-        config = await choose_config(runner, host)
+    async def choose_then_forget(host: WLEDHost) -> object:
+        config = await choose_config(host)
         address_of.clear()
         return config
 
-    monkeypatch.setattr(WLEDDiscovery, "_config_to_add", choose_then_forget)
+    monkeypatch.setattr(wled_discovery, "config_to_add", choose_then_forget)
     resolve_only(monkeypatch, address_of)
     # Seen once: a second time, the search would use its address at once.
     await core.wled_discovery.add_wled_device(KITCHEN.name)

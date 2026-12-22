@@ -38,6 +38,7 @@ from ledfx.devices.output_supervisor import (
     OutputUnsupported,
 )
 from ledfx.events import DeviceGeometryChangedEvent
+from ledfx.hue_discovery import HUE_FINDER
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -265,6 +266,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
 
     NAME = "Philips Hue"
     SUMMARY = "The lights of an entertainment area on a Philips Hue bridge."
+    FINDER = HUE_FINDER
     # A DTLS send can wait for the bridge (up to 0.2 s).
     SENDS_CAN_WAIT = True
 

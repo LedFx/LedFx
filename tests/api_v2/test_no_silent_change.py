@@ -22,6 +22,7 @@ from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.derived_changes import DerivedChanges
 from ledfx.events import Event, Resource
+from ledfx.finding import Seen
 from ledfx.integrations import IntegrationManager
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.playlists import PlaylistManager
@@ -49,6 +50,7 @@ SHOWS: Mapping[str, Resource] = {
     "/effect-definitions": Resource.EFFECT_DEFINITION,
     "/effect-definitions/{effect_id}": Resource.EFFECT_DEFINITION,
     "/effects/{effect_type}/presets": Resource.PRESET,
+    "/found": Resource.FOUND,
     "/gradients": Resource.GRADIENT,
     "/gradients/{gradient_id}": Resource.GRADIENT,
     "/integrations": Resource.INTEGRATION,
@@ -204,6 +206,7 @@ CALLS: Mapping[str, Call] = {
     "DELETE /effects/{effect_type}/presets/{preset_id}": Call(
         "/effects/texter2d/presets/title"
     ),
+    "PATCH /found/{key}": Call("/found/wled_aabbccddeeff", {"ignored": True}),
     "POST /integrations": Call(
         "/integrations", {"type": "spotify", "config": {"name": "Songs"}}
     ),
@@ -552,6 +555,7 @@ async def v2_ledfx(
         core.scenes = SceneManager(core)
         core.derived_changes = DerivedChanges(core)
         core.playlists = PlaylistManager(core)
+        core.found.note("wled", Seen("aabbccddeeff", "Kitchen", "192.0.2.2", {}))
         core.silence_scene = SilenceSceneController(core)
         core.venues = VenueManager(core)
         core.integrations = IntegrationManager(core)

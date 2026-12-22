@@ -83,6 +83,7 @@ OWNERS = {
     "ledfx/palette.py": "user_colors and user_gradients sections",
     "ledfx/saved_effects.py": "effect_definitions section",
     "ledfx/playlists.py": "playlists section",
+    "ledfx/found.py": "ignored_found section",
     "ledfx/integrations/__init__.py": "integrations section",
     "ledfx/effects/audio.py": "audio section (AudioInputSource persists its own)",
     "ledfx/audio_service.py": "audio section: the chosen input device",

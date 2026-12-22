@@ -148,6 +148,8 @@ def get_local_ip():
 
 # The broadcast address of whichever network a packet leaves on.
 LIMITED_BROADCAST = "255.255.255.255"
+# What a computer calls itself.
+LOOPBACK = ipaddress.IPv4Network("127.0.0.0/8")
 
 
 def check_if_ip_is_broadcast(thisip: str) -> bool:
@@ -204,18 +206,39 @@ def subnet_broadcast(address: str, netmask: str | None) -> str | None:
 def own_networks() -> list[ipaddress.IPv4Interface]:
     """This computer's own address on each IPv4 network it is on. Not those
     without a broadcast address: loopback and point-to-point links."""
+    return [
+        ipaddress.IPv4Interface(f"{own.address}/{own.netmask}")
+        for own in _own_addresses()
+        if not own.is_point_to_point
+        and subnet_broadcast(own.address, own.netmask) is not None
+    ]
+
+
+def is_this_computer(address: ipaddress.IPv4Address) -> bool:
+    """Whether it is one of this computer's own addresses."""
+    return address in LOOPBACK or any(
+        str(address) == own.address for own in _own_addresses()
+    )
+
+
+class _OwnAddress(NamedTuple):
+    address: str
+    netmask: str | None
+    is_point_to_point: bool
+
+
+def _own_addresses() -> list[_OwnAddress]:
+    """This computer's IPv4 addresses."""
     try:
         interfaces = psutil.net_if_addrs()
     except (OSError, RuntimeError) as e:  # psutil raises RuntimeError on Windows
         _LOGGER.warning("Unable to list this computer's networks: %s", e)
         return []
     return [
-        ipaddress.IPv4Interface(f"{address.address}/{address.netmask}")
+        _OwnAddress(address.address, address.netmask, address.ptp is not None)
         for addresses in interfaces.values()
         for address in addresses
         if address.family == socket.AF_INET
-        and address.ptp is None
-        and subnet_broadcast(address.address, address.netmask) is not None
     ]
 
 
