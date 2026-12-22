@@ -24,6 +24,15 @@ test.each<Route>([
 	expect(parseRoute(href(route as never))).toEqual(route);
 });
 
+test.each([
+	['#/playlists', 'scenes'],
+	['#/integrations', 'settings'],
+	['#/home', 'lights'],
+	['#/Settings?devices', 'settings']
+])("the classic page's address %s leads to %s in any spelling", (hash, name) => {
+	expect(parseRoute(hash)).toEqual({ name });
+});
+
 test.each(['', '#', '#/'])('"%s" is the start page', (hash) => {
 	expect(parseRoute(hash)).toEqual({ name: 'lights' });
 });

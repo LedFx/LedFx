@@ -8,7 +8,7 @@ const LOGIN = 'ledfx-classic-login';
 
 /** Where a visit that is meant for the classic page has to go, if this is one. */
 export function classicAddress(hash: string): string | undefined {
-	const section = hash.replace(/^#?\/?/, '').split('/')[0]!;
+	const section = hash.replace(/^#?\/?/, '').split(/[/?]/)[0]!;
 	// Spotify sends people back to callback/. The classic page ends the login there, and then goes to
 	// its integrations, which it still takes to be here.
 	const afterLogin = cameFromLogin() && hash === '#/Integrations';

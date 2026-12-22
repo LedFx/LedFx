@@ -14,7 +14,8 @@ test.each([
 	'#/graph/wled-shelf',
 	'#/user',
 	'#/User',
-	'#/connect/spotify'
+	'#/connect/spotify',
+	'#/visualiser?fullscreen'
 ])('%s is only on the classic page', (hash) => {
 	expect(classicAddress(hash)).toBe(`classic/${hash}`);
 });
