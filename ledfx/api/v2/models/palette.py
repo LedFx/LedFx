@@ -15,7 +15,7 @@ _CLOSED = ConfigDict(extra="forbid", frozen=True)
 EntryName = Annotated[str, Field(min_length=1, max_length=128)]
 
 
-def _drawable_gradient(value: str) -> str:
+def drawable_gradient(value: str) -> str:
     """A gradient with colours, each at a position that is a number. A single
     colour works too."""
     parsed = parse_gradient(value)
@@ -28,7 +28,7 @@ def _drawable_gradient(value: str) -> str:
 
 
 GradientStr = Annotated[
-    str, Field(min_length=1, max_length=4096), AfterValidator(_drawable_gradient)
+    str, Field(min_length=1, max_length=4096), AfterValidator(drawable_gradient)
 ]
 
 
