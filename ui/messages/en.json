@@ -635,6 +635,7 @@
 	"light_settings_remove_about": "Its devices and their own lights stay, and what is off stays off.",
 	"light_settings_size": "{across} across, {down} down, seen from the front",
 	"light_switch_no_effect": "Choose an effect first",
+	"lights_let_go": "The music has stopped, so LedFx has let go of your lights until it is back.",
 	"lights_none": "No lights yet",
 	"lights_none_about": "LedFx makes a light for each device.",
 	"lights_on": "{on} of {total} on",

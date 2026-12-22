@@ -225,3 +225,26 @@ test('it says when LedFx is gone, and carries on when it is back', async ({ page
 	await expect.poll(() => isLit(page.getByLabel('Live preview of Shelf strip'))).toBe(true);
 	await second.stop();
 });
+
+test('says when LedFx has let go of the lights in silence', async ({ page, request }) => {
+	// Real silence takes a sound input and a wait, so LedFx's answer is changed on its way.
+	let letGo = false;
+	await page.route('**/api/v2/system', async (route) => {
+		const system = await (await route.fetch()).json();
+		system.silence_scene.lights_let_go = letGo;
+		await route.fulfill({ json: system });
+	});
+	await page.goto('/#/');
+	const line = page.getByText('LedFx has let go of your lights');
+	await expect(page.getByRole('link', { name: 'Shelf strip' }).first()).toBeVisible();
+	await expect(line).toBeHidden();
+
+	// A change of anything about LedFx makes the page read it again, as silence does.
+	letGo = true;
+	await request.patch('/api/v2/system', { data: { paused: true } });
+	await expect(line).toBeVisible();
+	letGo = false;
+	await request.patch('/api/v2/system', { data: { paused: false } });
+	await expect(line).toBeHidden();
+	await page.unrouteAll({ behavior: 'wait' });
+});
