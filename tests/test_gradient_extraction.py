@@ -1,6 +1,7 @@
 """Unit tests for gradient extraction utilities."""
 
 import re
+from typing import Literal
 
 import pytest
 from PIL import Image
@@ -288,7 +289,9 @@ class TestExtractGradientMetadata:
     @pytest.mark.parametrize(
         ("variant", "red"), [("led_safe", 255), ("led_punchy", 242), ("led_max", 255)]
     )
-    def test_a_plain_cover_gives_its_own_colour(self, variant: str, red: int) -> None:
+    def test_a_plain_cover_gives_its_own_colour(
+        self, variant: Literal["led_safe", "led_punchy", "led_max"], red: int
+    ) -> None:
         """led_punchy caps the brightness at 95%."""
         img = Image.new("RGB", (100, 100), color=(255, 0, 0))
 

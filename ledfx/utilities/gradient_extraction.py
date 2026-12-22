@@ -11,11 +11,41 @@ import logging
 import math
 import time
 from datetime import UTC, datetime
+from typing import TypedDict
 
 import numpy as np
 from PIL import Image
 
 _LOGGER = logging.getLogger(__name__)
+
+
+class GradientVariant(TypedDict):
+    gradient: str  # a CSS linear-gradient
+
+
+class GradientFacts(TypedDict):
+    """How a picture's gradients were made."""
+
+    image_size: list[int]
+    processing_time_ms: int
+    extracted_color_count: int
+    has_dominant_background: bool
+    gradient_stop_count: int
+    pattern: str  # "fallback" when the picture can't be read
+    background_color: str | None
+    background_frequency: float | None
+    extraction_version: str
+    extracted_at: str
+
+
+class PictureGradients(TypedDict):
+    """The gradients of a picture, as they are cached."""
+
+    led_safe: GradientVariant
+    led_punchy: GradientVariant
+    led_max: GradientVariant
+    metadata: GradientFacts
+
 
 # Colours are counted on at most this many pixels: all those of a large picture
 # take seconds. A picture over the limit can get other colours than from all its
@@ -765,7 +795,7 @@ def build_gradient_string(stops: list[dict]) -> str:
 
 def extract_gradient_metadata(
     image_source: str | io.BytesIO | Image.Image,
-) -> dict:
+) -> PictureGradients:
     """
     Extract all gradient variants and metadata from an image.
 
@@ -811,7 +841,7 @@ def _small_copy(pil_image: Image.Image) -> Image.Image:
 
 def _extract_gradient_metadata_from_image(
     pil_image: Image.Image, start_time: float
-) -> dict:
+) -> PictureGradients:
     """
     Internal function to extract gradient metadata from an already-opened PIL Image.
 
@@ -987,7 +1017,7 @@ def _safe_image_size(pil_image) -> list[int]:
         return [0, 0]
 
 
-def _gradient_fallback_metadata(pil_image, start_time: float) -> dict:
+def _gradient_fallback_metadata(pil_image, start_time: float) -> PictureGradients:
     """
     Generate fallback gradient metadata when extraction fails.
 

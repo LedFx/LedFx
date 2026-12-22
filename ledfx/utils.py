@@ -21,6 +21,7 @@ from collections import deque
 from collections.abc import Callable
 from contextlib import suppress
 from functools import lru_cache
+from http.client import HTTPException
 from importlib import metadata
 from platform import (
     processor,
@@ -41,7 +42,7 @@ from dotenv import load_dotenv
 from PIL import Image, ImageFile, ImageFont
 
 from ledfx.consts import LEDFX_ASSETS_PATH
-from ledfx.errors import RefusedConfig
+from ledfx.errors import Invalid, LedFxError, NotReady, RefusedConfig
 from ledfx.libraries.cache import ImageCache
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.names import stored_name_and_id
@@ -1183,6 +1184,111 @@ def _validate_and_open_image(
     return gif
 
 
+def image_from_url(
+    url: str, *, force_refresh: bool = False, timeout: float = DOWNLOAD_TIMEOUT
+) -> ImageFile.ImageFile:
+    """The picture at an http(s) URL: the cached one, or a download, which is
+    cached. With force_refresh it is always a download.
+
+    Every picture from the web comes through here, for the checks of its
+    address, size and content. The log says why one is refused. Raises Invalid
+    for an address or a file that LedFx doesn't take, and NotReady when the
+    server doesn't give it.
+    """
+    shown = url_for_log(url)
+    if _image_cache and not force_refresh:
+        cached = _cached_image(_image_cache, url)
+        if cached is not None:
+            return cached
+
+    if not is_allowed_image_extension(url):
+        _LOGGER.warning("URL has invalid image extension: %s", shown)
+        raise Invalid(f"LedFx doesn't take pictures of this type: {shown}")
+
+    # SSRF protection. The reason can tell what a name resolves to, so it goes
+    # to the log alone.
+    is_safe, reason = validate_url_safety(url)
+    if not is_safe:
+        _LOGGER.warning("URL blocked for security: %s - %s", shown, reason)
+        raise Invalid(f"LedFx doesn't download from this address: {shown}")
+
+    too_large = Invalid(
+        f"The picture is larger than {MAX_IMAGE_SIZE_BYTES // 1024**2} MB: {shown}"
+    )
+    try:
+        with safe_urlopen(build_browser_request(url), timeout=timeout) as response:
+            content_length = response.headers.get("Content-Length")
+            if content_length and int(content_length) > MAX_IMAGE_SIZE_BYTES:
+                _LOGGER.warning(
+                    "Image too large: %s bytes (max %s)",
+                    content_length,
+                    MAX_IMAGE_SIZE_BYTES,
+                )
+                raise too_large
+            data = response.read(MAX_IMAGE_SIZE_BYTES + 1)
+            headers = response.headers
+    except urllib.error.HTTPError as e:
+        _LOGGER.warning("HTTP error fetching %s: %s %s", shown, e.code, e.reason)
+        raise NotReady(f"The server answered {e.code} for {shown}") from e
+    except urllib.error.URLError as e:
+        _LOGGER.warning("URL error fetching %s: %s", shown, e.reason)
+        raise NotReady(f"LedFx can't reach {shown}") from e
+    except (OSError, HTTPException, ValueError) as e:
+        _LOGGER.warning("Failed to open image: %s : %s", shown, error_for_log(e))
+        raise NotReady(f"The download of {shown} failed") from e
+    if len(data) > MAX_IMAGE_SIZE_BYTES:
+        _LOGGER.warning("Image exceeded size limit during download")
+        raise too_large
+
+    try:
+        image = Image.open(io.BytesIO(data))
+    except Exception as e:
+        _LOGGER.warning("Failed to open image: %s : %s", shown, error_for_log(e))
+        raise Invalid(f"This is not a picture that LedFx can read: {shown}") from e
+    if not validate_pil_image(image):
+        _LOGGER.warning("Invalid PIL format or dimensions: %s", shown)
+        raise Invalid(f"LedFx doesn't take this picture's format or size: {shown}")
+
+    if _image_cache:
+        content_type = headers.get("Content-Type", "image/jpeg")
+        _image_cache.put(
+            url,
+            data,
+            content_type.split(";")[0].strip().lower(),
+            headers.get("ETag"),
+            headers.get("Last-Modified"),
+        )
+    return _with_frame_count(image)
+
+
+def _cached_image(cache: ImageCache, url: str) -> ImageFile.ImageFile | None:
+    """The cached picture of a URL. A broken one is dropped, for a download to
+    replace it."""
+    cached_path = cache.get(url)
+    if not cached_path:
+        return None
+    try:
+        image = Image.open(cached_path)
+        if validate_pil_image(image):
+            return _with_frame_count(image)
+        _LOGGER.warning(
+            "Cached image failed validation, re-downloading: %s", url_for_log(url)
+        )
+    except Exception as e:  # noqa: BLE001
+        _LOGGER.warning(
+            "Error reading cached image, re-downloading: %s : %s", url_for_log(url), e
+        )
+    cache.delete(url)
+    return None
+
+
+def _with_frame_count(image: ImageFile.ImageFile) -> ImageFile.ImageFile:
+    """A still picture has no n_frames in some formats."""
+    if not hasattr(image, "n_frames"):
+        image.n_frames = 1
+    return image
+
+
 def open_gif(
     gif_path: str, force_refresh: bool = False, config_dir: str | None = None
 ) -> ImageFile.ImageFile | None:
@@ -1246,95 +1352,7 @@ def open_gif(
             return _validate_and_open_image(resolved_path, gif_path, check_size=False)
 
         if gif_path.startswith(("http://", "https://")):
-            # Check cache first (unless force_refresh)
-            if _image_cache and not force_refresh:
-                cached_path = _image_cache.get(gif_path)
-                if cached_path:
-                    try:
-                        gif = Image.open(cached_path)
-                        # Validate cached image
-                        if validate_pil_image(gif):
-                            # protect against single frame image like png, jpg
-                            if not hasattr(gif, "n_frames"):
-                                gif.n_frames = 1
-                            return gif
-                        else:
-                            _LOGGER.warning(
-                                "Cached GIF failed validation, re-downloading: %s",
-                                url_for_log(gif_path),
-                            )
-                            # Delete corrupt cache entry and fall through to download
-                            _image_cache.delete(gif_path)
-                    except Exception as e:  # noqa: BLE001
-                        _LOGGER.warning(
-                            "Error reading cached GIF, re-downloading: %s : %s",
-                            url_for_log(gif_path),
-                            e,
-                        )
-                        # Delete corrupt cache entry and fall through to download
-                        _image_cache.delete(gif_path)
-
-            # Validate extension
-            if not is_allowed_image_extension(gif_path):
-                _LOGGER.warning(
-                    "URL has invalid image extension: %s", url_for_log(gif_path)
-                )
-                return None
-
-            # Validate URL safety (SSRF protection)
-            is_safe, error_msg = validate_url_safety(gif_path)
-            if not is_safe:
-                _LOGGER.warning(
-                    "URL blocked for security: %s - %s",
-                    url_for_log(gif_path),
-                    error_msg,
-                )
-                return None
-
-            # Download with size limit and timeout
-            req = build_browser_request(gif_path)
-            with safe_urlopen(req, timeout=DOWNLOAD_TIMEOUT) as response:
-                # Check content-length header
-                content_length = response.headers.get("Content-Length")
-                if content_length and int(content_length) > MAX_IMAGE_SIZE_BYTES:
-                    _LOGGER.warning(
-                        "Image too large: %s bytes (max %s)",
-                        content_length,
-                        MAX_IMAGE_SIZE_BYTES,
-                    )
-                    return None
-
-                # Read with limit
-                data = response.read(MAX_IMAGE_SIZE_BYTES + 1)
-                if len(data) > MAX_IMAGE_SIZE_BYTES:
-                    _LOGGER.warning("Image exceeded size limit during download")
-                    return None
-
-                # Get headers for caching
-                etag = response.headers.get("ETag")
-                last_modified = response.headers.get("Last-Modified")
-                content_type = response.headers.get("Content-Type", "image/jpeg")
-                # Normalize content type by stripping parameters
-                content_type = content_type.split(";")[0].strip().lower()
-
-                gif = Image.open(io.BytesIO(data))
-
-                # Validate PIL format and dimensions
-                if not validate_pil_image(gif):
-                    _LOGGER.warning(
-                        "Invalid PIL format or dimensions: %s", url_for_log(gif_path)
-                    )
-                    return None
-
-                # Protect against single frame image like png, jpg
-                if not hasattr(gif, "n_frames"):
-                    gif.n_frames = 1
-
-                # Cache the downloaded image
-                if _image_cache:
-                    _image_cache.put(gif_path, data, content_type, etag, last_modified)
-
-                return gif
+            return image_from_url(gif_path, force_refresh=force_refresh)
         else:
             # Local file or user asset
             # Reject any URL schemes (file://, ftp://, etc.)
@@ -1382,13 +1400,7 @@ def open_gif(
                 )
                 return gif if gif else None
 
-    except urllib.error.HTTPError as e:
-        _LOGGER.warning(
-            "HTTP error fetching %s: %s %s", url_for_log(gif_path), e.code, e.reason
-        )
-        return None
-    except urllib.error.URLError as e:
-        _LOGGER.warning("URL error fetching %s: %s", url_for_log(gif_path), e.reason)
+    except LedFxError:  # from image_from_url, which logged it
         return None
     except Exception as e:  # noqa: BLE001
         _LOGGER.warning(
@@ -1444,90 +1456,7 @@ def open_image(image_path, force_refresh=False, config_dir=None):
             return _validate_and_open_image(resolved_path, image_path, check_size=False)
 
         if image_path.startswith(("http://", "https://")):
-            # Check cache first (unless force_refresh)
-            if _image_cache and not force_refresh:
-                cached_path = _image_cache.get(image_path)
-                if cached_path:
-                    try:
-                        image = Image.open(cached_path)
-                        # Validate cached image
-                        if validate_pil_image(image):
-                            return image
-                        else:
-                            _LOGGER.warning(
-                                "Cached image failed validation, re-downloading: %s",
-                                url_for_log(image_path),
-                            )
-                            # Delete corrupt cache entry and fall through to download
-                            _image_cache.delete(image_path)
-                    except Exception as e:  # noqa: BLE001
-                        _LOGGER.warning(
-                            "Error reading cached image, re-downloading: %s : %s",
-                            url_for_log(image_path),
-                            e,
-                        )
-                        # Delete corrupt cache entry and fall through to download
-                        _image_cache.delete(image_path)
-
-            # Validate extension
-            if not is_allowed_image_extension(image_path):
-                _LOGGER.warning(
-                    "URL has invalid image extension: %s", url_for_log(image_path)
-                )
-                return None
-
-            # Validate URL safety (SSRF protection)
-            is_safe, error_msg = validate_url_safety(image_path)
-            if not is_safe:
-                _LOGGER.warning(
-                    "URL blocked for security: %s - %s",
-                    url_for_log(image_path),
-                    error_msg,
-                )
-                return None
-
-            # Download with size limit and timeout
-            req = build_browser_request(image_path)
-            with safe_urlopen(req, timeout=DOWNLOAD_TIMEOUT) as response:
-                # Check content-length header
-                content_length = response.headers.get("Content-Length")
-                if content_length and int(content_length) > MAX_IMAGE_SIZE_BYTES:
-                    _LOGGER.warning(
-                        "Image too large: %s bytes (max %s)",
-                        content_length,
-                        MAX_IMAGE_SIZE_BYTES,
-                    )
-                    return None
-
-                # Read with limit
-                data = response.read(MAX_IMAGE_SIZE_BYTES + 1)
-                if len(data) > MAX_IMAGE_SIZE_BYTES:
-                    _LOGGER.warning("Image exceeded size limit during download")
-                    return None
-
-                # Get headers for caching
-                etag = response.headers.get("ETag")
-                last_modified = response.headers.get("Last-Modified")
-                content_type = response.headers.get("Content-Type", "image/jpeg")
-                # Normalize content type by stripping parameters
-                content_type = content_type.split(";")[0].strip().lower()
-
-                image = Image.open(io.BytesIO(data))
-
-                # Validate PIL format and dimensions
-                if not validate_pil_image(image):
-                    _LOGGER.warning(
-                        "Invalid PIL format or dimensions: %s", url_for_log(image_path)
-                    )
-                    return None
-
-                # Cache the downloaded image
-                if _image_cache:
-                    _image_cache.put(
-                        image_path, data, content_type, etag, last_modified
-                    )
-
-                return image
+            return image_from_url(image_path, force_refresh=force_refresh)
         else:
             # Local file or user asset
             # Reject any URL schemes (file://, ftp://, etc.)
@@ -1577,13 +1506,7 @@ def open_image(image_path, force_refresh=False, config_dir=None):
                 )
                 return image if image else None
 
-    except urllib.error.HTTPError as e:
-        _LOGGER.warning(
-            "HTTP error fetching %s: %s %s", url_for_log(image_path), e.code, e.reason
-        )
-        return None
-    except urllib.error.URLError as e:
-        _LOGGER.warning("URL error fetching %s: %s", url_for_log(image_path), e.reason)
+    except LedFxError:  # from image_from_url, which logged it
         return None
     except Exception as e:  # noqa: BLE001
         _LOGGER.warning(

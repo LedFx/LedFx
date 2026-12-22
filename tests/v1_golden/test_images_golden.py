@@ -16,6 +16,7 @@ import asyncio
 import base64
 import io
 import json
+import os
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -466,6 +467,46 @@ async def test_v1_with_files_that_no_upload_would_take(v1: V1) -> None:
     check("images", "odd_files", records)
 
 
+async def test_v1_lists_only_the_users_pictures(v1: V1) -> None:
+    for name in (
+        "flag.png",
+        "Thumbs.db",
+        ".DS_Store",
+        "desktop.ini",
+        "readme.txt",
+        "flag.tmp",
+        "flag.png.tmp",
+        ".asset_flag.png",  # named as an upload that isn't finished
+        ".asset_flag.tmp",
+    ):
+        (v1.assets / name).write_bytes(FLAG)
+    # The second time beside the file in which LedFx keeps what it found.
+    check("images", "other_files", await v1.replay(*[("GET", ASSETS, None)] * 2))
+
+
+async def test_v1_lists_a_changed_picture(v1: V1) -> None:
+    """LedFx keeps the colours of each picture with the file's time. A picture
+    that is put in place of another one may be older, and may even have the same
+    time: then the list still shows the colours of the one before."""
+    show: Step = ("GET", ASSETS, None)
+    flag_png = v1.assets / "flag.png"
+
+    def put(data: bytes, time: int) -> None:
+        flag_png.write_bytes(data)
+        os.utime(flag_png, (time, time))
+
+    put(FLAG, 2000)
+    records = await v1.replay(show)
+    put(OTHER_FLAG, 1000)
+    records += await v1.replay(show)
+    put(FLAG, 1000)
+    records += await v1.replay(show, ("DELETE", f"{ASSETS}?path=flag.png", None), show)
+    # Nothing is left of the deleted one, whatever the time of the next.
+    put(FLAG, 1000)
+    records += await v1.replay(show)
+    check("images", "changed_picture", records)
+
+
 async def test_v1_when_a_picture_is_deleted_while_it_is_read(
     v1: V1, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -531,6 +572,21 @@ async def test_v1_shows_the_first_frame_when_it_may_not_move(v1: V1) -> None:
         assert image.getpixel((8, 4)) == (255, 0, 0)
 
 
+@pytest.mark.parametrize(
+    ("mode", "shown_mode"), [("L", "L"), ("RGBA", "RGB"), ("P", "RGB")]
+)
+async def test_v1_keeps_the_thumbnail_of_a_grey_picture_grey(
+    v1: V1, mode: str, shown_mode: str
+) -> None:
+    with Image.open(io.BytesIO(FLAG)) as image:
+        image.convert(mode).save(v1.assets / "flag.png")
+    _, path, _ = thumbnail(path="flag.png", size="16")
+    async with TestClient(TestServer(v1.app())) as client:
+        answer = await (await client.get(path)).read()
+    with Image.open(io.BytesIO(answer)) as image:
+        assert image.mode == shown_mode
+
+
 async def test_v1_without_an_image_cache(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -559,10 +615,12 @@ async def test_v1_without_an_image_cache(
 def test_every_images_golden_has_a_scenario() -> None:
     assert golden_names("images") == {
         *SCENARIOS,
+        "changed_picture",
         "deleted_meanwhile",
         "kept_thumbnail",
         "no_access",
         "no_cache",
         "not_stored",
         "odd_files",
+        "other_files",
     }

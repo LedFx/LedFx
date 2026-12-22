@@ -4,6 +4,7 @@ from functools import partial
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.client_log import ClientLog
 from ledfx.configuration.migration_report import MigrationReports
@@ -72,6 +73,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.client_log = ClientLog()
     ledfx.sendspin_servers = SendspinServers(ledfx)
     ledfx.snapcast_servers = SnapcastServers(ledfx)
+    ledfx.asset_work = AssetWork()
     return ledfx
 
 
