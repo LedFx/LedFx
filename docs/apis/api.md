@@ -299,6 +299,10 @@ A field with `x-ledfx-picture: true` takes a picture: a path in the user's asset
 (`icons/led.png`), a built-in one (`builtin://skull.gif`) or an http(s) URL. `""`
 means none.
 
+`x-ledfx-required-when` names another setting and a value: while that one has
+the value (or is not set and that is its default), this one can't be left out,
+`null` or `""`. An E1.31 device's `ip_address` has `{"transmission": "unicast"}`.
+
 Frame rates (`refresh_rate`) are an integer with `examples` listing the rates
 this machine can deliver. Any integer is accepted: below the fastest rate it
 is rounded up to the next available rate, and above it it is clamped down to

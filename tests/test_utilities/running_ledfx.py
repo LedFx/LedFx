@@ -1,5 +1,6 @@
 """A LedFx process of a test's own."""
 
+import re
 import subprocess
 import sys
 import time
@@ -13,14 +14,22 @@ from tests.test_utilities.consts import PortPicker
 START_TIMEOUT = 60.0
 # What LedFx logs once its port is its own.
 LISTENING = "Started webinterface at"
-# What LedFx logs when another process has its port.
-PORT_TAKEN = "address already in use"
+# What LedFx logs when another process has its port. The number is EADDRINUSE
+# on Linux, macOS and Windows; the words after it differ.
+PORT_TAKEN = re.compile(
+    r"Failed to create HTTP server at port \d+: \[Errno (98|48|10048)\]"
+)
+
+
+def lost_its_port(log: str) -> bool:
+    """Whether LedFx stopped because another process has its port."""
+    return PORT_TAKEN.search(log) is not None
 
 
 class RunningLedFx:
     """LedFx started as a command, with its log in a file."""
 
-    def __init__(self, folder: Path, port: int) -> None:
+    def __init__(self, folder: Path, port: int, log_level: str = "-v") -> None:
         folder.mkdir()
         self.port = port
         self._log_path = folder / "ledfx.log"
@@ -37,7 +46,7 @@ class RunningLedFx:
                     str(PortPicker.pick_port()),
                     "-c",
                     str(folder / "config"),
-                    "-v",
+                    log_level,
                 ],
                 stdout=log,
                 stderr=subprocess.STDOUT,
@@ -52,7 +61,7 @@ class RunningLedFx:
         deadline = time.monotonic() + START_TIMEOUT
         while LISTENING not in self.log():
             if self.process.poll() is not None:
-                assert PORT_TAKEN in self.log().lower(), self.log()
+                assert lost_its_port(self.log()), self.log()
                 return False
             assert time.monotonic() < deadline, f"LedFx did not start\n{self.log()}"
             time.sleep(0.2)
@@ -76,14 +85,18 @@ class RunningLedFx:
             self.process.wait()
 
 
-def start_ledfx(folder: Path, max_tries: int = 3) -> RunningLedFx:
+def start_ledfx(
+    folder: Path, max_tries: int = 3, log_level: str = "-v"
+) -> RunningLedFx:
     """Start LedFx and wait until it answers. The caller kills it.
 
     Another process can take a free port before LedFx binds it, so a LedFx
     that lost its port is started again on another."""
     last_log = ""
     for attempt in range(max_tries):
-        ledfx = RunningLedFx(folder / f"ledfx-{attempt}", PortPicker.pick_port())
+        ledfx = RunningLedFx(
+            folder / f"ledfx-{attempt}", PortPicker.pick_port(), log_level
+        )
         try:
             if ledfx.wait_for_its_port():
                 ledfx.wait_until_it_answers()

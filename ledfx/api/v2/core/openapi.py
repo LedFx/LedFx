@@ -21,6 +21,7 @@ from ledfx.api.v2.core.component_schemas import (
 )
 from ledfx.api.v2.core.partial import partial_schema
 from ledfx.api.v2.core.problem import Problem
+from ledfx.configuration.fields import X_OMIT_DEFAULT
 from ledfx.configuration.jsonshape import as_dict
 from ledfx.configuration.schema import strip_backend_keys
 
@@ -68,6 +69,7 @@ def _build(
             route, schemas, components
         )
     paths, components = _share_open_halves(paths, components)
+    paths, components = _hide_request_defaults(paths, components)
     spec: dict[str, object] = {
         "openapi": OPENAPI_VERSION,
         "info": {
@@ -312,6 +314,105 @@ def _share_open_halves(
             merged[model] = halves.rewrite(components[_output_half(name)])
     rewritten = {path: halves.rewrite(item) for path, item in paths.items()}
     return rewritten, merged
+
+
+def _hide_request_defaults(
+    paths: dict[str, dict[str, object]], components: dict[str, JsonSchemaValue]
+) -> tuple[dict[str, dict[str, object]], dict[str, JsonSchemaValue]]:
+    """paths and components without the defaults of what a request may leave out.
+
+    openapi-typescript takes a property with a default for one that is always
+    there, also in a request, so its client would have to send every setting. In
+    an answer such a property is always there: where an answer refers to a
+    component that requests use too, "required" beside the $ref says so. Not so
+    for one that an answer leaves out while it is None (X_OMIT_DEFAULT): its
+    default is left out everywhere.
+    """
+    components = {
+        name: _without_omitted_defaults(schema) for name, schema in components.items()
+    }
+    operations = [as_dict(op) for item in paths.values() for op in item.values()]
+    bodies = [op["requestBody"] for op in operations if "requestBody" in op]
+    in_requests = _reachable(bodies, components)
+    always_answered = {
+        name: _with_a_value(components[name])
+        for name in in_requests
+        if _without_defaults(components[name]) != components[name]
+    }
+    shown = {
+        name: _without_defaults(schema)
+        if name in in_requests
+        else as_dict(_with_required(schema, always_answered))
+        for name, schema in components.items()
+    }
+    for operation in operations:
+        operation["responses"] = _with_required(operation["responses"], always_answered)
+    return paths, shown
+
+
+def _without_omitted_defaults(schema: JsonSchemaValue) -> JsonSchemaValue:
+    """schema without the defaults of the properties an answer leaves out while
+    they are None."""
+    if "properties" not in schema:
+        return schema
+    properties = {
+        name: {key: value for key, value in prop.items() if key != "default"}
+        if prop.get(X_OMIT_DEFAULT)
+        else prop
+        for name, prop in schema["properties"].items()
+    }
+    return {**schema, "properties": properties}
+
+
+def _reachable(roots: object, components: dict[str, JsonSchemaValue]) -> set[str]:
+    """The components that roots refer to, directly or through others."""
+    found: set[str] = set()
+    todo = _refs(roots)
+    while todo:
+        name = todo.pop()
+        found.add(name)
+        todo |= _refs(components[name]) - found
+    return found
+
+
+def _with_a_value(schema: JsonSchemaValue) -> list[str]:
+    """The properties an answer always has: the required, and those with a default."""
+    required = schema.get("required", [])
+    return [
+        name
+        for name, prop in as_dict(schema.get("properties")).items()
+        if name in required or "default" in as_dict(prop)
+    ]
+
+
+def _without_defaults(schema: JsonSchemaValue) -> JsonSchemaValue:
+    """schema without the "default" of any schema in it. A property that is
+    itself named default stays."""
+    out: JsonSchemaValue = {}
+    for key, value in schema.items():
+        if key == "properties":
+            out[key] = {name: _without_defaults(prop) for name, prop in value.items()}
+        elif key in ("anyOf", "oneOf", "allOf"):
+            out[key] = [_without_defaults(branch) for branch in value]
+        elif key in ("items", "additionalProperties") and isinstance(value, dict):
+            out[key] = _without_defaults(value)
+        elif key != "default":
+            out[key] = value
+    return out
+
+
+def _with_required(node: object, required: dict[str, list[str]]) -> object:
+    """node, saying at each $ref to a key of required which properties are there."""
+    if isinstance(node, list):
+        return [_with_required(value, required) for value in node]
+    if not isinstance(node, dict):
+        return node
+    ref = node.get("$ref")
+    if isinstance(ref, str):
+        name = ref.removeprefix(_REF_PREFIX)
+        if name in required:
+            return {"type": "object", "allOf": [node], "required": required[name]}
+    return {key: _with_required(value, required) for key, value in node.items()}
 
 
 _SPLIT_INPUT = "-Input"

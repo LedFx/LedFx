@@ -1,0 +1,467 @@
+"""How each type of node draws its image.
+
+A node that remembers something from frame to frame, such as how far its waves
+have come, has it in the fields of its Drawer. Everything else is worked out
+anew. What moves adds up its steps, so a speed that follows the sound changes
+the speed and never makes a jump.
+"""
+
+from abc import ABC, abstractmethod
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+import numpy as np
+from pyfastnoiselite import pyfastnoiselite
+
+from ledfx.effect_builder.formula import Numbers
+from ledfx.effect_builder.frame import (
+    DARK,
+    Floats,
+    Grid,
+    Image,
+    Moment,
+    look_up,
+    per_channel,
+    share_left,
+)
+from ledfx.effect_builder.node_types import (
+    BarsParams,
+    BlendMode,
+    GeneratorParams,
+    GradientParams,
+    LayerParams,
+    NoiseParams,
+    Params,
+    ShapeParams,
+    SolidParams,
+    SparksParams,
+    SpectrumParams,
+    WavesParams,
+)
+
+_HALF = np.float32(0.5)
+_ONE = np.float32(1)
+_TWO = np.float32(2)
+_FULL_TURN = np.float32(2 * np.pi)
+# A spark this weak is out. Without an end, its level would come to numbers so
+# small that some processors take many times as long for them.
+_OUT = np.float32(1 / 1024)
+
+
+class Drawer(ABC):
+    """One node of a running effect."""
+
+    @abstractmethod
+    def draw(
+        self, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        """The node's image. images are those of its inputs, by the name of the
+        input."""
+
+
+def _painted(
+    params: GeneratorParams, moment: Moment, color: Floats, covers: Numbers | None
+) -> Image:
+    """An image of color, where it covers and as bright as its setting says."""
+    light = moment.per_pixel(params.brightness)
+    if covers is not None:
+        light = light * covers
+    if light.ndim or light != _ONE:
+        color = color * per_channel(light)
+    return Image(color, covers)
+
+
+def _fraction(numbers: Floats) -> Floats:
+    return numbers - np.floor(numbers)
+
+
+# ---- the generators --------------------------------------------------------
+
+
+@dataclass
+class SolidDrawer(Drawer):
+    def draw(
+        self, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        assert isinstance(params, SolidParams)
+        color = moment.colors(params.color)[:1].reshape(1, 1, 3)
+        return _painted(params, moment, color, None)
+
+
+@dataclass
+class GradientDrawer(Drawer):
+    # How far the colours have moved, in whole gradients: 0 to 2, since there
+    # and back takes two.
+    moved: float = 0.0
+
+    def draw(
+        self, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        assert isinstance(params, GradientParams)
+        self.moved = (self.moved + moment.number(params.speed) * moment.passed) % 2
+        places = (
+            moment.grid.along(moment.number(params.angle))
+            * np.float32(moment.number(params.repeat))
+            - np.float32(self.moved)
+            + moment.per_pixel(params.offset)
+        )
+        if params.mirrored:
+            places = _ONE - np.abs(_TWO * _fraction(places * _HALF) - _ONE)
+        else:
+            places = _fraction(places)
+        color = look_up(moment.colors(params.gradient), places)
+        return _painted(params, moment, color, None)
+
+
+@dataclass
+class WavesDrawer(Drawer):
+    moved: float = 0.0  # in whole waves, 0 to 1
+
+    def draw(
+        self, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        assert isinstance(params, WavesParams)
+        self.moved = (self.moved + moment.number(params.speed) * moment.passed) % 1
+        along = moment.grid.along(moment.number(params.angle))
+        # From the middle, so that waves that grow do not all run to one side.
+        turns = (along - _HALF) / np.float32(moment.number(params.width))
+        height = _HALF + _HALF * np.cos((turns - np.float32(self.moved)) * _FULL_TURN)
+        color = look_up(moment.colors(params.gradient), height)
+        covers = _ONE - moment.per_pixel(params.depth) * (_ONE - height)
+        return _painted(params, moment, color, covers)
+
+
+@dataclass
+class BarsDrawer(Drawer):
+    moved: float = 0.0  # in whole bars, 0 to 1
+
+    def draw(
+        self, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        assert isinstance(params, BarsParams)
+        self.moved = (self.moved + moment.number(params.speed) * moment.passed) % 1
+        angle = moment.number(params.angle)
+        count = moment.number(params.count)
+        along = moment.grid.along(angle)
+        color = look_up(moment.colors(params.gradient), along)
+        covers = _bars_cover(
+            _fraction(along * np.float32(count) - np.float32(self.moved)),
+            fill=moment.number(params.fill),
+            softness=moment.number(params.softness),
+            pixel=count / moment.grid.pixels_along(angle),
+        )
+        return _painted(params, moment, color, covers)
+
+
+def _bars_cover(places: Floats, fill: float, softness: float, pixel: float) -> Numbers:
+    """How much each pixel shows of a bar that takes the first fill of its
+    place. places is where in its place a pixel is, 0 to 1, and pixel how much
+    of a place it takes: at the end of a bar it is lit in part, so that a meter
+    moves smoothly."""
+    if fill >= 1 and softness == 0:
+        return _ONE
+    half = fill / 2
+    from_middle = np.abs(places - np.float32(half))
+    from_middle = np.minimum(from_middle, _ONE - from_middle)
+    return _inside(np.float32(half) - from_middle, half, softness, pixel)
+
+
+def _inside(depth: Floats, size: float, softness: float, pixel: float) -> Floats:
+    """How much each pixel is lit that lies depth inside the edge of a thing
+    that is size from its middle to its edge."""
+    pixel = max(pixel, 1e-6)
+    ramp = pixel + softness * size
+    # A thing smaller than a pixel can light no more of it than its own size.
+    most = min(1.0, 2 * size / pixel)
+    covers = (depth + np.float32(pixel / 2)) * np.float32(1 / ramp)
+    return np.clip(covers, np.float32(0), np.float32(most))
+
+
+@dataclass
+class SparksDrawer(Drawer):
+    random: np.random.Generator = field(default_factory=np.random.default_rng)
+    # How bright each spark still is, and its place in the gradient.
+    levels: Floats = field(default_factory=lambda: np.zeros((0, 0), np.float32))
+    hues: Floats = field(default_factory=lambda: np.zeros((0, 0), np.float32))
+
+    def draw(
+        self, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        assert isinstance(params, SparksParams)
+        grid = moment.grid
+        cell = max(1, round(params.size * max(grid.rows, grid.columns)))
+        cells = (-(-grid.rows // cell), -(-grid.columns // cell))
+        if self.levels.shape != cells:
+            self.levels = np.zeros(cells, np.float32)
+            self.hues = np.zeros(cells, np.float32)
+        self._fade(share_left(moment.passed, moment.number(params.fade_ms)))
+        self._light_up(self._count_new(params, moment))
+        color = look_up(moment.colors(params.gradient), self.hues)
+        return _painted(
+            params,
+            moment,
+            _enlarged(color, cell, grid),
+            _enlarged(self.levels, cell, grid),
+        )
+
+    def _fade(self, share_left: float) -> None:
+        self.levels = self.levels * np.float32(share_left)
+        self.levels[self.levels < _OUT] = 0
+
+    def _count_new(self, params: SparksParams, moment: Moment) -> int:
+        places = self.levels.size
+        chance = 1 - np.exp(-moment.number(params.rate) * moment.passed)
+        count = int(self.random.binomial(places, chance))
+        burst = moment.number(params.burst)
+        if params.on in moment.hits and burst > 0:
+            count += max(1, round(burst * places))
+        return count
+
+    def _light_up(self, count: int) -> None:
+        if count:
+            places = self.random.integers(self.levels.size, size=count)
+            self.levels.flat[places] = 1
+            self.hues.flat[places] = self.random.random(count, dtype=np.float32)
+
+
+def _enlarged(cells: Floats, cell: int, grid: Grid) -> Floats:
+    """Each of cells as a square of cell pixels, cut to the light."""
+    if cell == 1:
+        return cells
+    rows = np.arange(grid.rows) // cell
+    columns = np.arange(grid.columns) // cell
+    return cells[rows][:, columns]
+
+
+# Noise is drawn on at most this many places along each side, and enlarged. It
+# is smooth, so more would not show, and at full size it costs more than all the
+# other layers of an effect.
+_NOISE_PLACES = 64
+_NOISE_PLACES_OF_A_STRIP = 256
+# Where the changes turn round, so that they stay exact in float32.
+_NOISE_TURN = 4096.0
+
+
+def _noise_maker() -> pyfastnoiselite.FastNoiseLite:
+    maker = pyfastnoiselite.FastNoiseLite()
+    maker.noise_type = pyfastnoiselite.NoiseType.NoiseType_OpenSimplex2
+    maker.frequency = 1.0
+    return maker
+
+
+_NOISE = _noise_maker()
+
+
+@dataclass
+class NoiseDrawer(Drawer):
+    moved: float = field(
+        default_factory=lambda: float(np.random.default_rng().random())
+    )
+
+    def draw(
+        self, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        assert isinstance(params, NoiseParams)
+        self.moved += moment.number(params.speed) * moment.passed
+        self.moved %= 2 * _NOISE_TURN
+        heights = self._heights(moment.grid, moment.number(params.scale))
+        gain = 0.5 + 1.5 * moment.number(params.contrast)
+        places = np.clip(_HALF + heights * np.float32(gain), np.float32(0), _ONE)
+        color = look_up(moment.colors(params.gradient), places)
+        return _painted(params, moment, color, None)
+
+    def _heights(self, grid: Grid, scale: float) -> Floats:
+        """From -1 to 1 for each pixel."""
+        most = _NOISE_PLACES_OF_A_STRIP if grid.is_strip else _NOISE_PLACES
+        rows, columns = min(grid.rows, most), min(grid.columns, most)
+        longest = max(grid.rows, grid.columns)
+        across = np.linspace(0, scale * grid.columns / longest, columns)
+        down = np.linspace(0, scale * grid.rows / longest, rows)
+        places = np.empty((3, rows, columns), dtype=np.float32)
+        places[0] = across
+        places[1] = down[:, np.newaxis]
+        places[2] = _NOISE_TURN - abs(_NOISE_TURN - self.moved)
+        heights = _NOISE.gen_from_coords(places.reshape(3, -1)).reshape(rows, columns)
+        return _stretched(_stretched(heights, grid.columns).T, grid.rows).T
+
+
+def _stretched(numbers: Floats, length: int) -> Floats:
+    """numbers with length columns, straight lines between the given ones."""
+    count = numbers.shape[1]
+    if count == length:
+        return numbers
+    places = np.linspace(0, count - 1, length)
+    left = np.minimum(places.astype(np.intp), count - 2)
+    share = (places - left).astype(np.float32)
+    first = numbers[:, left]
+    return first + (numbers[:, left + 1] - first) * share
+
+
+@dataclass
+class SpectrumDrawer(Drawer):
+    levels: Floats = field(default_factory=lambda: np.zeros(0, np.float32))
+
+    def draw(
+        self, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        assert isinstance(params, SpectrumParams)
+        grid = moment.grid
+        columns = (grid.columns + 1) // 2 if params.mirrored else grid.columns
+        self._hear(params, moment, params.bands or columns)
+        count = len(self.levels)
+        places = np.abs(_TWO * grid.x - _ONE) if params.mirrored else grid.x
+        band = np.minimum((places * np.float32(count)).astype(np.intp), count - 1)
+        levels = self.levels[band]
+        color = look_up(
+            moment.colors(params.gradient),
+            levels if params.color_by == "level" else places,
+        )
+        if grid.is_strip:
+            covers = levels
+        else:  # a bar for each, from the bottom
+            rows_below = np.arange(grid.rows - 1, -1, -1, dtype=np.float32)
+            lit = levels * np.float32(grid.rows) - rows_below[:, np.newaxis]
+            covers = np.clip(lit, np.float32(0), _ONE)
+        return _painted(params, moment, color, covers)
+
+    def _hear(self, params: SpectrumParams, moment: Moment, count: int) -> None:
+        heard = np.clip(_as_many(moment.spectrum, count), np.float32(0), _ONE)
+        if len(self.levels) != count:
+            self.levels = heard
+            return
+        rise = share_left(moment.passed, params.rise_ms)
+        fall = share_left(moment.passed, params.fall_ms)
+        left = np.where(heard > self.levels, np.float32(rise), np.float32(fall))
+        self.levels = heard + (self.levels - heard) * left
+
+
+def _as_many(spectrum: Floats, count: int) -> Floats:
+    """The spectrum in count tones. No sound is silence."""
+    if not len(spectrum):
+        return np.zeros(count, np.float32)
+    places = np.linspace(0, len(spectrum) - 1, count)
+    return np.interp(places, np.arange(len(spectrum)), spectrum).astype(np.float32)
+
+
+@dataclass
+class ShapeDrawer(Drawer):
+    def draw(
+        self, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        assert isinstance(params, ShapeParams)
+        grid = moment.grid
+        # Sizes are shares of the shorter side, or of the length of a strip.
+        side = grid.columns if grid.is_strip else min(grid.rows, grid.columns)
+        across = (grid.x - np.float32(moment.number(params.x))) * np.float32(
+            grid.columns / side
+        )
+        down = np.zeros((1, 1), np.float32)
+        if not grid.is_strip:
+            down = (grid.y - np.float32(moment.number(params.y))) * np.float32(
+                grid.rows / side
+            )
+        radius = moment.number(params.size) / 2
+        thickness = moment.number(params.thickness)
+        softness = moment.number(params.softness)
+        pixel = 1 / side
+        match params.shape:
+            case "circle":
+                from_middle = _distance(across, down)
+            case "square":
+                from_middle = np.maximum(np.abs(across), np.abs(down))
+            case "diamond":
+                from_middle = np.abs(across) + np.abs(down)
+            case "ring":
+                middle = max(0.0, radius - thickness / 2)
+                from_middle = np.abs(_distance(across, down) - np.float32(middle))
+                radius = thickness / 2
+            case "line":
+                turn = np.radians(moment.number(params.angle))
+                cos, sin = np.float32(np.cos(turn)), np.float32(np.sin(turn))
+                length = np.abs(down * cos - across * sin)
+                ends = _inside(np.float32(radius) - length, radius, softness, pixel)
+                from_middle = np.abs(across * cos + down * sin)
+                radius = thickness / 2
+                covers = _inside(radius - from_middle, radius, softness, pixel) * ends
+                return self._colored(params, moment, from_middle, radius, covers)
+        covers = _inside(np.float32(radius) - from_middle, radius, softness, pixel)
+        return self._colored(params, moment, from_middle, radius, covers)
+
+    def _colored(
+        self,
+        params: ShapeParams,
+        moment: Moment,
+        from_middle: Floats,
+        radius: float,
+        covers: Floats,
+    ) -> Image:
+        places = from_middle * np.float32(1 / max(radius, 1e-6))
+        color = look_up(moment.colors(params.gradient), places)
+        return _painted(params, moment, color, covers)
+
+
+def _distance(across: Floats, down: Floats) -> Floats:
+    return np.sqrt(across * across + down * down)
+
+
+# ---- the layer -------------------------------------------------------------
+
+
+@dataclass
+class LayerDrawer(Drawer):
+    def draw(
+        self, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        assert isinstance(params, LayerParams)
+        below = images.get("below")
+        if params.hidden:
+            return below or DARK
+        strength = moment.per_pixel(params.opacity)
+        mask = images.get("mask")
+        if mask is not None:
+            shown = mask.strength
+            strength = strength * (_ONE - shown if params.invert_mask else shown)
+        return _laid_over(below, images["image"], strength, params.mode)
+
+
+def _laid_over(
+    below: Image | None, image: Image, strength: Numbers, mode: BlendMode
+) -> Image:
+    """image over below, strength of it. With nothing below, there is nothing to
+    mix with, and it shows as it is."""
+    whole = strength.ndim == 0 and strength == _ONE
+    color = image.color if whole else image.color * per_channel(strength)
+    covers = strength if image.covers is None else strength * image.covers
+    if below is None:
+        nothing_shows_through = whole and image.covers is None
+        return Image(color, None if nothing_shows_through else covers)
+    under = below.color
+    match mode:
+        case "normal":
+            mixed = under * per_channel(_ONE - covers) + color
+        case "add":
+            mixed = np.minimum(under + color, _ONE)
+        case "screen":
+            mixed = under + color - under * color
+        case "lighten":
+            mixed = np.maximum(under, color)
+        case "multiply":
+            mixed = under * (per_channel(_ONE - covers) + color)
+    if below.covers is None:
+        return Image(mixed)
+    if mode == "add":  # both keep their light, so they cover as much as both do
+        return Image(mixed, np.minimum(below.covers + covers, _ONE))
+    return Image(mixed, below.covers + covers * (_ONE - below.covers))
+
+
+DRAWERS: Mapping[str, type[Drawer]] = {
+    "solid": SolidDrawer,
+    "gradient": GradientDrawer,
+    "waves": WavesDrawer,
+    "bars": BarsDrawer,
+    "sparks": SparksDrawer,
+    "noise": NoiseDrawer,
+    "spectrum": SpectrumDrawer,
+    "shape": ShapeDrawer,
+    "layer": LayerDrawer,
+}

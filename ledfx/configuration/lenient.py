@@ -107,7 +107,9 @@ def lenient_validate(
                     loc = loc[:-1]
                 removed_at, value = _pop_at(work, loc, error["type"] in _ENTRY_ERRORS)
                 if value is _MISSING:
-                    quarantine(path, data, [e["msg"] for e in errors])
+                    # What was removed before can be why nothing fits now.
+                    earlier = [reason for r in records for reason in r[2]]
+                    quarantine(path, data, [*earlier, *(e["msg"] for e in errors)])
                     return None
                 # Strictly inside: an equal path is a different item shifted into place.
                 inside = [

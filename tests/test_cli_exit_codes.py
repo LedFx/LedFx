@@ -16,6 +16,7 @@ import requests
 from ledfx import __main__ as cli
 from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
+from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
 
@@ -359,9 +360,18 @@ def test_tray_quit_exits_the_process_with_status_0(
             ["https://github.com/LedFx/LedFx/releases/tag/v99.0.0"],
         ),
         (None, "Unable to get update information", []),
+        (
+            {
+                "tag_name": f"v{PROJECT_VERSION}",
+                "published_at": "2026-01-02T03:04:05Z",
+                "html_url": "https://github.com/LedFx/LedFx/releases/tag/current",
+            },
+            "LedFx is up to date",
+            [],
+        ),
     ],
 )
-def test_an_update_shows_in_the_tray_and_a_failed_check_only_on_request(
+def test_an_update_shows_in_the_tray_and_the_rest_only_on_request(
     from_tray: bool,
     answer: dict[str, str] | None,
     shown: str,
@@ -379,15 +389,17 @@ def test_an_update_shows_in_the_tray_and_a_failed_check_only_on_request(
     monkeypatch.setattr(webbrowser, "get", lambda: browser)
     core = _core_with_tray_menu(tray_without_display)
     try:
-        core.check_and_notify_updates(show_check_notification=from_tray)
+        core.check_and_notify_updates(asked_by_user=from_tray)
     finally:
         core.loop.close()
 
     expected = ["Checking for updates..."] if from_tray else []
-    if answer or from_tray:
+    if opened or from_tray:
         expected.append(shown)
     assert tray_without_display.notifications == expected
-    assert [call.args[0] for call in browser.open.call_args_list] == opened
+    # At startup the page stays closed: it opened at every start (#1762).
+    opened_now = [call.args[0] for call in browser.open.call_args_list]
+    assert opened_now == (opened if from_tray else [])
 
 
 def test_with_offline_the_tray_asks_nobody_and_opens_nothing(
@@ -409,7 +421,7 @@ def test_with_offline_the_tray_asks_nobody_and_opens_nothing(
     assert icon.notifications == ["LedFx runs with --offline: it doesn't check"]
 
 
-def test_tray_check_for_update_shows_that_it_is_checking(
+def test_tray_check_for_update_says_that_this_is_no_release(
     monkeypatch: pytest.MonkeyPatch, tray_without_display: FakeTrayIcon
 ) -> None:
     monkeypatch.delenv("IS_RELEASE", raising=False)
@@ -419,4 +431,7 @@ def test_tray_check_for_update_shows_that_it_is_checking(
         icon.click("Check for Update")
     finally:
         core.loop.close()
-    assert icon.notifications == ["Checking for updates..."]
+    assert icon.notifications == [
+        "Checking for updates...",
+        "This LedFx is not a release: no updates to look for",
+    ]

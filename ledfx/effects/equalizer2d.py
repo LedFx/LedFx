@@ -165,7 +165,7 @@ class Equalizer2d(Twod, GradientEffect):
         self.volumes = np.append(self.volumes, self.volumes[0])
 
         if self.peak:
-            self.peaks = self.peaks_filter.update(self.volumes)
+            self.peaks = self.peaks_filter.update(self.volumes, self.steps_passed)
 
         if self.power_gradient == "Solid":
             colors = self.get_gradient_color_vectorized1d(
@@ -179,7 +179,7 @@ class Equalizer2d(Twod, GradientEffect):
             self.bar_colors = [tuple(c) for c in colors]
 
         if self.ring and self.spin:
-            self.spin_value += self.impulse
+            self.spin_value += self.impulse * self.steps_passed
             self.spin_value %= 360
             self.calc_ring_segments(self.spin_value)
 

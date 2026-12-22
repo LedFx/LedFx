@@ -8,8 +8,10 @@ from typing import get_args
 
 import pytest
 from annotated_types import MaxLen
+from jsonschema import Draft202012Validator
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
+from ledfx.api.v2.core.registry import build_standalone_spec
 from ledfx.api.v2.models.plugins import (
     MAX_TEXT,
     EffectConfigBody,
@@ -18,7 +20,6 @@ from ledfx.api.v2.models.plugins import (
     config_partial_union,
     config_union,
     effect_state,
-    partial_variant,
     plugin_variant,
     shown_config,
     state_models,
@@ -26,6 +27,7 @@ from ledfx.api.v2.models.plugins import (
     variants,
 )
 from ledfx.configuration.fields import secret_fields
+from ledfx.configuration.jsonshape import as_dict
 from ledfx.devices import Device
 from ledfx.effects import Effect
 from ledfx.integrations import Integration
@@ -44,6 +46,7 @@ REQUIRED = {
     "group_name": "Group",
     "topic": "ledfx",  # by default empty in MQTT, which v2 refuses
 }
+SPEC = build_standalone_spec()
 CASES = [(kind, type_id) for kind in KINDS for type_id in variants(kind)]
 
 
@@ -159,11 +162,33 @@ def test_a_view_has_no_text_limit() -> None:
     assert view.model_validate({"name": long_text, "ip_address": "192.0.2.1"})
 
 
-def test_a_partial_copy_shows_no_defaults() -> None:
-    """A TypeScript client made from the spec has to send what has a default."""
-    for variant in variants("device").values():
-        schema = partial_variant(variant).model_json_schema()
-        assert not [k for k, v in schema["properties"].items() if "default" in v]
+ANSWERS = {"effect": "EffectState", "device": "Device", "integration": "Integration"}
+
+
+@pytest.mark.parametrize(("kind", "type_id"), CASES)
+def test_an_answer_has_every_setting_that_the_spec_requires(
+    kind: PluginKind, type_id: str
+) -> None:
+    """Checked against the type's own component: the union also takes an answer
+    that only UnknownPlugin fits."""
+    components = as_dict(SPEC["components"])
+    component = as_dict(as_dict(components["schemas"])[f"{ANSWERS[kind]}_{type_id}"])
+    config = as_dict(as_dict(component["properties"])["config"])
+    answer = shown_config(kind, type_id, _defaults(kind, type_id))
+    schema = Draft202012Validator({**config, "components": components})
+    errors = schema.iter_errors(answer.model_dump(mode="json"))
+    assert [error.message for error in errors] == []
+
+
+def test_a_setting_that_answers_leave_out_shows_no_default() -> None:
+    """openapi-typescript takes one with a default for always there."""
+    components = as_dict(as_dict(SPEC["components"])["schemas"])
+    for name, left_out in (
+        ("EffectConfig_rainbow", "advanced"),
+        ("DeviceConfigView_lifx", "serial"),
+    ):
+        setting = as_dict(as_dict(components[name])["properties"])[left_out]
+        assert "default" not in as_dict(setting), name
 
 
 def test_the_partial_union_reuses_variants_with_nothing_required() -> None:

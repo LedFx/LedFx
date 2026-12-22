@@ -79,6 +79,15 @@ def test_an_unknown_scene_only_warns(
     assert f'Scene "{sent}" does not exist' in warning.getMessage()
 
 
+def test_the_warning_quotes_only_the_start_of_a_long_scene_name(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    integration, _activate = listening_with_scenes(monkeypatch)
+    integration._handle_message(MagicMock(), mqtt_message("led/SCENE", b"x" * 100_000))
+    (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert warning.getMessage() == f'Scene "{"x" * 200}" does not exist'
+
+
 def listening_with_scenes(monkeypatch: pytest.MonkeyPatch) -> tuple[MQTT, MagicMock]:
     """An integration on the topic led, and its core's scenes.activate."""
     scenes = {

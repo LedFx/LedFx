@@ -173,6 +173,20 @@ def test_text_with_a_mark_or_zeros_in_it_is_text(
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
 
+@pytest.mark.parametrize(
+    "payload", [b"1" * 5000, b"[" * 200_000], ids=["digits", "nested lists"]
+)
+def test_json_that_python_refuses_is_text(payload: bytes) -> None:
+    """A number with too many digits, and lists nested too deep."""
+    integration, client = _playing_integration()
+    scenes = integration._ledfx.scenes
+    scenes.id_of_name.return_value = None
+    integration._handle_message(
+        client, mqtt_message("ha/select/ledfxsceneselect/set", payload)
+    )
+    scenes.activate.assert_called_once_with(payload.decode())
+
+
 def test_the_global_pause_listener_reports_the_pause() -> None:
     integration, client = _playing_integration()
     integration._ledfx.scenes.names.return_value = list[str]()  # published as JSON

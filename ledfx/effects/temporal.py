@@ -69,6 +69,12 @@ class TemporalEffect(Effect):
         default rate to pause for, None for one.
         """
 
+    @property
+    def steps_passed(self) -> float:
+        """One for each effect_loop: how often that runs is up to the speed, not
+        to the frame rate of the light."""
+        return 1.0
+
     def on_activate(self, pixel_count):
         self._stop_requested.clear()
         self._thread = threading.Thread(

@@ -714,7 +714,7 @@ class MQTT_HASS(Integration):
         except SafeMode:
             _LOGGER.debug("Not changing the %s: safe mode", what)
         except (Invalid, NotFound, Conflict) as err:
-            _LOGGER.warning("Could not change the %s: %s", what, err)
+            _LOGGER.warning("Could not change the %s: %.200s", what, err)
         except Exception:
             _LOGGER.exception("Failed to change the %s", what)
 
@@ -725,12 +725,13 @@ class MQTT_HASS(Integration):
         try:
             return PluginConfig.model_validate(values())
         except (ValueError, TypeError) as err:
-            _LOGGER.warning("Could not change the %s: %s", what, err)
+            _LOGGER.warning("Could not change the %s: %.200s", what, err)
             return None
 
     def _handle_message(self, client: mqtt.Client, msg: mqtt.MQTTMessage) -> None:
         """Loop only: a message from the current client, which replies go
-        through."""
+        through. Anybody can send one of any length, so a warning quotes no more
+        than 200 characters of it."""
         _LOGGER.debug(
             "MQTT message incoming: topic %s, payload %s",
             msg.topic,
@@ -748,7 +749,8 @@ class MQTT_HASS(Integration):
             return
         try:
             payload = json.loads(text)
-        except json.decoder.JSONDecodeError:
+        except (ValueError, RecursionError):
+            # No JSON, or a number too long or lists too deep for Python.
             payload = text
 
         # React to SET commands
@@ -760,7 +762,7 @@ class MQTT_HASS(Integration):
         if virtualid == "ledfxplay":
             if payload not in ("ON", "OFF"):
                 _LOGGER.warning(
-                    "The Play / Pause switch takes ON or OFF, not %s", payload
+                    "The Play / Pause switch takes ON or OFF, not %.200s", payload
                 )
                 return
             pause = payload == "OFF"
@@ -776,8 +778,8 @@ class MQTT_HASS(Integration):
             if key == "transition_time":
                 try:
                     val = float(payload)
-                except (TypeError, ValueError) as err:
-                    _LOGGER.warning("Could not change the transition: %s", err)
+                except (TypeError, ValueError, OverflowError) as err:
+                    _LOGGER.warning("Could not change the transition: %.200s", err)
                     return
             else:
                 val = payload
@@ -848,7 +850,7 @@ class MQTT_HASS(Integration):
                 ):
                     # Skip only the selection: the state below still applies.
                     _LOGGER.warning(
-                        "Ignoring a malformed effect for virtual %s: %r",
+                        "Ignoring a malformed effect for virtual %s: %.200r",
                         virtualid,
                         selected_effect_or_preset,
                     )

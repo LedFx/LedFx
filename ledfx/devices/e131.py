@@ -2,16 +2,16 @@ import asyncio
 import ipaddress
 import logging
 from ipaddress import IPv4Address
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal
 
 import numpy as np
 from ledfx_senders import E131Sender
 from ledfx_senders.e131 import ChannelLayout
 from numpy.typing import NDArray
-from pydantic import Field, model_validator
+from pydantic import Field, ValidationInfo, field_validator
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, OutputSetting
+from ledfx.configuration.fields import X_REQUIRED, OutputSetting, RequiredWhen
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import AddressLookupDevice, Device
 from ledfx.devices.addresses import Host, OptionalHost, address_text
@@ -124,7 +124,11 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
                 ),
             )
         )
-        ip_address: Annotated[OptionalHost, OutputSetting()] = Field(
+        ip_address: Annotated[
+            OptionalHost,
+            OutputSetting(),
+            RequiredWhen("transmission", "unicast", "unicast needs an ip_address"),
+        ] = Field(
             None, description="Hostname or IP address of the device (unicast only)"
         )
         pixel_count: Annotated[int, OutputSetting()] = Field(
@@ -149,11 +153,14 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             le=200,
         )
 
-        @model_validator(mode="after")
-        def _address_suits_transmission(self) -> Self:
-            if self.transmission == "unicast":
-                check_unicast_address(self.ip_address)
-            return self
+        @field_validator("ip_address")
+        @classmethod
+        def _suits_transmission(
+            cls, address: Host | None, info: ValidationInfo
+        ) -> Host | None:
+            if address is not None and info.data.get("transmission") == "unicast":
+                check_unicast_address(address)
+            return address
 
         @override
         def multicast_universes(self) -> frozenset[int]:
@@ -259,14 +266,11 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
 SACN_GROUPS = ipaddress.IPv4Network("239.255.0.0/16")
 
 
-def check_unicast_address(address: Host | None) -> None:
-    """Raise ValueError unless address suits unicast: it is set, and it
-    is not one of sACN's multicast groups, which transmission
-    "multicast" sends to. Any other multicast group passes here, so that
+def check_unicast_address(address: Host) -> None:
+    """Raise ValueError if address is one of sACN's multicast groups, which
+    transmission "multicast" sends to. Any other multicast group passes here, so that
     a device stored with one still loads, and is refused when its output
     opens (_connect_to)."""
-    if address is None:
-        raise ValueError("unicast needs an ip_address")
     if address == "multicast" or is_sacn_group(address):
         raise ValueError(not_unicast_message(address))
 

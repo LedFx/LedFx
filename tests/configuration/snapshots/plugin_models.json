@@ -10376,7 +10376,10 @@
     ],
     "default": null,
     "description": "Hostname or IP address of the device (unicast only)",
-    "title": "Ip Address"
+    "title": "Ip Address",
+    "x-ledfx-required-when": {
+     "transmission": "unicast"
+    }
    },
    "pixel_count": {
     "default": 1,

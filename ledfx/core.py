@@ -407,18 +407,19 @@ class LedFxCore:
     def check_for_updates_from_tray(self) -> None:
         """Check for updates because the user chose it in the tray menu.
 
-        The user asked, so the tray shows that LedFx is checking.
+        The user asked, so the tray shows that LedFx is checking, and the page
+        of a newer release opens.
         """
-        self.check_and_notify_updates(show_check_notification=True)
+        self.check_and_notify_updates(asked_by_user=True)
 
-    def check_and_notify_updates(self, show_check_notification: bool = False) -> None:
+    def check_and_notify_updates(self, asked_by_user: bool = False) -> None:
         """
         Checks for updates of LedFx and notifies the user if a new version is available.
 
         Args:
-            show_check_notification (bool): Show tray notifications that a
-                check is under way, and when it fails. The tray menu sets
-                it; the check at startup does not.
+            asked_by_user (bool): Also show tray notifications that a check
+                is under way, and when it fails, and open the page of a newer
+                release. The tray menu sets it; the check at startup does not.
 
         Returns:
             None
@@ -427,7 +428,7 @@ class LedFxCore:
             None
         """
 
-        if show_check_notification and self.icon and self.icon.HAS_NOTIFICATION:
+        if asked_by_user and self.icon and self.icon.HAS_NOTIFICATION:
             self.icon.notify(
                 "LedFx runs with --offline: it doesn't check"
                 if self.offline_mode
@@ -435,9 +436,14 @@ class LedFxCore:
                 "LedFx",
             )
         status, latest = check_for_update(offline=self.offline_mode)
-        if status == "check_failed":
-            if show_check_notification and self.icon and self.icon.HAS_NOTIFICATION:
-                self.icon.notify("Unable to get update information", "LedFx")
+        nothing_new = {
+            "check_failed": "Unable to get update information",
+            "up_to_date": "LedFx is up to date",
+            "not_a_release": "This LedFx is not a release: no updates to look for",
+        }.get(status)
+        if nothing_new is not None:
+            if asked_by_user and self.icon and self.icon.HAS_NOTIFICATION:
+                self.icon.notify(nothing_new, "LedFx")
             return
         if (
             status == "available"
@@ -449,6 +455,8 @@ class LedFxCore:
                 f"New version of LedFx available: {latest.version}",
                 "LedFx",
             )
+            if not asked_by_user:
+                return
             try:
                 webbrowser.get().open(latest.url)
             except webbrowser.Error:
@@ -670,6 +678,7 @@ class LedFxCore:
         # Start audio device monitor for OS-level device change notifications
         if not SENDSPIN_ONLY:
             self._start_audio_device_monitor()
+            self.audio_service.watch_pipewire()
 
         # Only open the UI once devices and virtuals have been initialized
         if open_ui:

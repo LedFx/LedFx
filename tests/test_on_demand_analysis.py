@@ -294,14 +294,16 @@ def test_all_effects_share_a_lows_clock_that_each_block_moves_on_once(
     get_clock = source.slow_lows_clock if slow else source.lows_clock
 
     clock = get_clock()
-    for _ in range(3):
+    # Longer than a clock runs on by itself without a block.
+    blocks = 12
+    for _ in range(blocks):
         now += 1 / 60
         player.play_noise(1)
         assert get_clock() is clock
         once = clock.read(now + 1 / 60)
         get_clock()  # another effect, in the same block
         assert clock.read(now + 1 / 60) == once
-    heard = 0.1 + 0.19 + 0.271 if slow else 3.0
+    heard = sum(1 - 0.9**block for block in range(1, blocks + 1)) if slow else blocks
     assert clock.read(now) == pytest.approx(heard / 60)
 
     source.initialise_analysis()  # as new audio settings do

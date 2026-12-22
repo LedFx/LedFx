@@ -13,6 +13,10 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
   additions, major for a break).
 - Requests are strict, and responses may gain fields: ignore response fields
   you do not know.
+- In a client made with openapi-typescript, take the type of an answer from the
+  answer: `Virtual["config"]` has every setting, while
+  `components["schemas"]["VirtualConfig"]` is what a request may send, so its
+  settings are optional.
 - Errors are RFC 9457 problems (`application/problem+json`) with a stable
   `type` such as `urn:ledfx:problem:not-found`. A 409 for something that is in
   use, such as a name or an address, says what uses it in `in_use_by`:
@@ -267,6 +271,13 @@ Settings schemas, for making forms:
   has a value.
 - A setting with `x-ledfx-picture` takes a picture: a `src` from `GET /assets`, or
   an http(s) URL. Empty means none.
+- `x-ledfx-required-when` on a setting names another setting and a value: while
+  that one has the value, this one needs a value too. An E1.31 device's
+  `ip_address` has `{"transmission": "unicast"}`. If the other setting has no
+  value, its default counts; `null` and `""` here are no value. A config without
+  it is a 422 at `body.config.<setting>`, together with whatever else is wrong.
+- A plugin type whose schema can't be made, or has a keyword the spec doesn't
+  know, is left out, and the log names it.
 - Beside it is what a form needs to know about the settings: `hidden` names those
   not to show, `advanced` those to show on request, and `restart` those that need
   a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the

@@ -7008,13 +7008,6 @@
       "severity": "error"
     },
     {
-      "column": 33,
-      "path": "ledfx/effects/pitchSpectrum.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `numpy._typing._ufunc._UFunc_Nin2_Nout1.__call__` called with arguments: (ndarray | Unknown | None, Unknown)",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/effects/pixels.py",
       "name": "implicit-any-parameter",
@@ -7953,20 +7946,6 @@
       "severity": "error"
     },
     {
-      "column": 9,
-      "path": "ledfx/effects/scroll.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/effects/scroll.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/scroll_plus.py",
       "name": "implicit-any-parameter",
@@ -8307,20 +8286,6 @@
       "path": "ledfx/effects/soap2d.py",
       "name": "unsupported-operation",
       "concise_description": "`*` is not supported between `None` and `float`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/effects/soap2d.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`",
-      "severity": "error"
-    },
-    {
-      "column": 13,
-      "path": "ledfx/effects/soap2d.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `pixels_prev` with type `ndarray` in function `Soap2D._smear_axis_signed_oob`",
       "severity": "error"
     },
     {
@@ -9353,13 +9318,6 @@
       "severity": "error"
     },
     {
-      "column": 27,
-      "path": "ledfx/effects/water.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/water.py",
       "name": "missing-override-decorator",
@@ -9434,13 +9392,6 @@
       "path": "ledfx/effects/water.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Water.render_hsv` overrides a member in a parent class but is missing an `@override` decorator",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/effects/water.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `Unknown | None` is not assignable to parameter `stop` with type `SupportsIndex` in function `range.__new__`",
       "severity": "error"
     },
     {

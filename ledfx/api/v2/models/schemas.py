@@ -6,9 +6,20 @@ for the audio input, which v2 chooses by its id. They describe the stored
 settings, which may hold keys no schema names; v2 requests refuse such keys.
 """
 
+import logging
+from collections.abc import Callable
+from functools import cache
 from typing import Annotated, Literal, Required
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, with_config
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PydanticUserError,
+    TypeAdapter,
+    ValidationError,
+    with_config,
+)
 from typing_extensions import TypeAliasType, TypedDict
 
 from ledfx.api.v2.models.config import CHANGEABLE
@@ -25,6 +36,9 @@ from ledfx.devices import Device
 from ledfx.effects import Effect
 from ledfx.errors import NotFound
 from ledfx.integrations import Integration
+from ledfx.utils import BaseRegistry, RegistryObject
+
+_LOGGER = logging.getLogger(__name__)
 
 SchemaKind = Literal[PluginKind, "config"]
 
@@ -40,7 +54,8 @@ Json = TypeAliasType(
 
 # The JSON Schema keywords LedFx's models export. The keys are JSON Schema's own
 # names, so these can't be classes. A keyword that is missing here is refused when
-# it is exported, not left out of the answer; add it.
+# it is exported, not left out of the answer; add it. A plugin from elsewhere that
+# has one goes without a form (_plugin_schemas).
 SchemaNode = TypedDict(
     "SchemaNode",
     {
@@ -79,6 +94,14 @@ SchemaNode = TypedDict(
             Field(
                 description="The value names a picture, as the src of /images does. "
                 "Empty: none."
+            ),
+        ],
+        "x-ledfx-required-when": Annotated[
+            dict[str, bool | int | str],
+            Field(
+                description="The setting needs a value while the setting named here "
+                "has the value given here, or has no value and that is its default. "
+                'null and "" are no value.'
             ),
         ],
         "$ref": str,
@@ -242,17 +265,47 @@ SettingsSchema = Annotated[
 ]
 
 
+@cache  # so that each type is told once, not at every request
+def _tell_left_out(plugin: type[BaseRegistry], type_id: str, reason: str) -> None:
+    _LOGGER.warning(
+        "No settings form for the %s type %s: %s",
+        plugin.__name__.lower(),
+        type_id,
+        reason,
+    )
+
+
+def _plugin_schemas(
+    plugin: type[RegistryObject],
+    schema_of: Callable[[str, type[RegistryObject]], SettingsSchema],
+) -> list[SettingsSchema]:
+    """The schemas of plugin's types, without those whose own schema can't be made or
+    has a keyword that SchemaNode lacks: one such type must not cost a client every
+    form."""
+    schemas: list[SettingsSchema] = []
+    for type_id, registered_type in registered(plugin).items():
+        try:
+            schemas.append(schema_of(type_id, registered_type))
+        except ValidationError as err:
+            reasons = [
+                f"{'.'.join(map(str, error['loc']))}: {error['msg']}"
+                for error in err.errors()
+            ]
+            _tell_left_out(plugin, type_id, "; ".join(reasons))
+        except PydanticUserError as err:
+            _tell_left_out(plugin, type_id, " ".join(err.message.split()))
+    return schemas
+
+
 def schemas_of(kind: SchemaKind) -> list[SettingsSchema]:
     """The schemas of one kind, sorted by type (config: in v1's order)."""
     match kind:
         case "effect":
-            return [EffectSchema.of(t, e) for t, e in registered(Effect).items()]
+            return _plugin_schemas(Effect, EffectSchema.of)
         case "device":
-            return [DeviceSchema.of(t, d) for t, d in registered(Device).items()]
+            return _plugin_schemas(Device, DeviceSchema.of)
         case "integration":
-            return [
-                IntegrationSchema.of(t, i) for t, i in registered(Integration).items()
-            ]
+            return _plugin_schemas(Integration, IntegrationSchema.of)
         case "config":
             return [ConfigSchema.of(s, m) for s, m in CONFIG_SECTIONS.items()]
 
