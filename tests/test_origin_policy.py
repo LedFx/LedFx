@@ -9,6 +9,7 @@ import threading
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import aiohttp
 import pytest
@@ -23,6 +24,7 @@ from ledfx.api.origin_policy import (
     origin_middleware,
 )
 from ledfx.configuration.models import LedFxConfig
+from ledfx.http_manager import HttpServer
 from tests.test_utilities.consts import BASE_PORT
 
 HOST = "ledfx.example.com:8888"
@@ -419,6 +421,22 @@ async def test_own_hostname_and_bind_host_are_allowed(client):
     client.ledfx.config.host = "ledfx-box.example.net"
     headers = {"Host": "ledfx-box.example.net", "Sec-Fetch-Site": "same-origin"}
     assert (await client.get("/api/thing", headers=headers)).status == 200
+
+
+async def test_the_host_given_on_the_command_line_is_allowed() -> None:
+    """The browser that --open-ui opens goes to that name."""
+    core = MagicMock(loop=None, config=LedFxConfig())
+    server = HttpServer(core, "box.example.org", 0, 0)
+    async with TestClient(TestServer(server.app)) as client:
+        for host, status in (
+            ("box.example.org", 200),
+            ("box.example.org.evil.example", 403),
+            ("other.example.org", 403),
+            ("example.org", 403),
+        ):
+            headers = {"Host": f"{host}:8888"}
+            resp = await client.get("/manifest.json", headers=headers)
+            assert (host, resp.status) == (host, status)
 
 
 # --- the machine's full name, which can take a minute to look up ----------------

@@ -40,7 +40,7 @@ class HttpServer:
 
         self.app = web.Application(
             client_max_size=5 * 1024 * 1024,  # 5 MB
-            middlewares=[origin_middleware(ledfx)],
+            middlewares=[origin_middleware(ledfx, listens_on=host)],
         )
         self.api = RestApi(ledfx)
 
