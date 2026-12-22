@@ -157,6 +157,17 @@ def test_a_binary_message_says_its_layout(document: Document) -> None:
     assert frame["contentType"] == "application/octet-stream"
     assert frame["x-ledfx-binary-kind"] == 1
     assert "8-11: the id" in str(frame["description"])
+    assert frame["x-ledfx-binary-header"] == {
+        "byte_order": "little",
+        "length": 12,
+        "fields": [
+            {"name": "kind", "offset": 0, "type": "uint8"},
+            {"name": "rows", "offset": 2, "type": "uint16"},
+            {"name": "columns", "offset": 4, "type": "uint16"},
+            {"name": "id", "offset": 8, "type": "uint32"},
+        ],
+    }
+    assert frame["x-ledfx-binary-data"] == {"type": "uint8", "values_per_cell": 3}
 
 
 def test_every_message_has_a_summary_that_is_a_sentence(document: Document) -> None:

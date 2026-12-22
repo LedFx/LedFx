@@ -80,6 +80,36 @@
           "type": "string"
         },
         "summary": "What a light shows now.",
+        "x-ledfx-binary-data": {
+          "type": "uint8",
+          "values_per_cell": 3
+        },
+        "x-ledfx-binary-header": {
+          "byte_order": "little",
+          "fields": [
+            {
+              "name": "kind",
+              "offset": 0,
+              "type": "uint8"
+            },
+            {
+              "name": "rows",
+              "offset": 2,
+              "type": "uint16"
+            },
+            {
+              "name": "columns",
+              "offset": 4,
+              "type": "uint16"
+            },
+            {
+              "name": "id",
+              "offset": 8,
+              "type": "uint32"
+            }
+          ],
+          "length": 12
+        },
         "x-ledfx-binary-kind": 1
       },
       "Refused": {

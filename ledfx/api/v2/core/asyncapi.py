@@ -19,6 +19,7 @@ from ledfx.api.v2.models.live import (
     Hello,
     Refused,
     ServerMessage,
+    binary_header_layout,
 )
 from ledfx.configuration.jsonshape import as_dict
 from ledfx.configuration.schema import strip_backend_keys
@@ -125,6 +126,11 @@ def _described(message: Message) -> dict[str, object]:
             "description": message.description,
             "payload": {"type": "string", "format": "binary"},
             "x-ledfx-binary-kind": message.kind,
+            "x-ledfx-binary-header": binary_header_layout(),
+            "x-ledfx-binary-data": {
+                "type": message.data_type,
+                "values_per_cell": message.values_per_cell,
+            },
         }
     return {
         "name": message_type(message),
