@@ -610,20 +610,28 @@
           },
           "beat_oscillator_source": {
             "default": "beats",
-            "description": "What moves the beat and bar oscillators that beat effects follow. beats: counts each beat the tempo tracker reports and runs on at the last tempo between them. phase: aubio's beat phase, updated every audio frame, which follows the music more closely between beats, but no longer starts each beat exactly when the tracker reports it, and after a drum fill can sit half a beat off for a few beats.",
+            "description": "How LedFx tells the time between beats.",
             "enum": [
               "beats",
               "phase"
             ],
-            "title": "Beat Oscillator Source",
-            "type": "string"
+            "title": "Beat effects follow",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "beats": "Starts exactly when the tempo tracker reports it.",
+              "phase": "Closer to the music, but can be half off for a while after a drum fill."
+            },
+            "x-ledfx-labels": {
+              "beats": "Each beat",
+              "phase": "The beat phase"
+            }
           },
           "delay_ms": {
             "default": 0,
             "description": "Add a delay to LedFx's output to sync with your audio. Useful for Bluetooth devices which typically have a short audio lag.",
             "maximum": 5000,
             "minimum": 0,
-            "title": "Delay Ms",
+            "title": "Delay (ms)",
             "type": "integer"
           },
           "fft_size": {
@@ -640,21 +648,30 @@
           },
           "min_volume": {
             "default": 0.2,
+            "description": "LedFx takes sound that is no louder than this for silence.",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Min Volume",
+            "title": "Silence up to",
             "type": "number"
           },
           "onset_low_latency": {
             "default": "auto",
-            "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner. auto: on for every method but energy and wphase, which gain nothing from it.",
+            "description": "Reports each onset 40 to 60 ms sooner, without waiting to confirm it.",
             "enum": [
               "auto",
               "on",
               "off"
             ],
             "title": "Onset Low Latency",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "auto": "For each method that gains from it."
+            },
+            "x-ledfx-labels": {
+              "auto": "Automatic",
+              "off": "Off",
+              "on": "On"
+            }
           },
           "onset_method": {
             "default": "hfc",
@@ -705,7 +722,7 @@
             "description": "Centre of the tempo range, in bpm, when tempo_range is custom.",
             "maximum": 220,
             "minimum": 50,
-            "title": "Tempo Bpm",
+            "title": "Beats per minute",
             "type": "integer"
           },
           "tempo_method": {
@@ -720,7 +737,7 @@
           },
           "tempo_range": {
             "default": "auto",
-            "description": "Tempo range of the music, so the beat is found at the right speed rather than at double or half speed. auto: aubio's default preference, centred on 120 bpm. slow: 90 bpm (hip-hop, R&B, downtempo). house: 128 bpm (house, techno). fast: 170 bpm (drum and bass; pick it if drum and bass flashes at half speed on auto). custom: centred on tempo_bpm.",
+            "description": "So that the beat is found at the right speed, not at double or half of it.",
             "enum": [
               "auto",
               "slow",
@@ -729,7 +746,21 @@
               "custom"
             ],
             "title": "Tempo Range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "auto": "Around 120 bpm.",
+              "custom": "Around the beats per minute you set.",
+              "fast": "Drum and bass.",
+              "house": "Techno, too.",
+              "slow": "Hip-hop, R&B, downtempo."
+            },
+            "x-ledfx-labels": {
+              "auto": "Automatic",
+              "custom": "My own",
+              "fast": "Fast (170 bpm)",
+              "house": "House (128 bpm)",
+              "slow": "Slow (90 bpm)"
+            }
           }
         },
         "title": "AudioSettings",
@@ -763,39 +794,56 @@
           },
           "beat_oscillator_source": {
             "default": "beats",
-            "description": "What moves the beat and bar oscillators that beat effects follow. beats: counts each beat the tempo tracker reports and runs on at the last tempo between them. phase: aubio's beat phase, updated every audio frame, which follows the music more closely between beats, but no longer starts each beat exactly when the tracker reports it, and after a drum fill can sit half a beat off for a few beats.",
+            "description": "How LedFx tells the time between beats.",
             "enum": [
               "beats",
               "phase"
             ],
-            "title": "Beat Oscillator Source",
-            "type": "string"
+            "title": "Beat effects follow",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "beats": "Starts exactly when the tempo tracker reports it.",
+              "phase": "Closer to the music, but can be half off for a while after a drum fill."
+            },
+            "x-ledfx-labels": {
+              "beats": "Each beat",
+              "phase": "The beat phase"
+            }
           },
           "delay_ms": {
             "default": 0,
             "description": "Add a delay to LedFx's output to sync with your audio. Useful for Bluetooth devices which typically have a short audio lag.",
             "maximum": 5000,
             "minimum": 0,
-            "title": "Delay Ms",
+            "title": "Delay (ms)",
             "type": "integer"
           },
           "min_volume": {
             "default": 0.2,
+            "description": "LedFx takes sound that is no louder than this for silence.",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Min Volume",
+            "title": "Silence up to",
             "type": "number"
           },
           "onset_low_latency": {
             "default": "auto",
-            "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner. auto: on for every method but energy and wphase, which gain nothing from it.",
+            "description": "Reports each onset 40 to 60 ms sooner, without waiting to confirm it.",
             "enum": [
               "auto",
               "on",
               "off"
             ],
             "title": "Onset Low Latency",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "auto": "For each method that gains from it."
+            },
+            "x-ledfx-labels": {
+              "auto": "Automatic",
+              "off": "Off",
+              "on": "On"
+            }
           },
           "onset_method": {
             "default": "hfc",
@@ -840,7 +888,7 @@
             "description": "Centre of the tempo range, in bpm, when tempo_range is custom.",
             "maximum": 220,
             "minimum": 50,
-            "title": "Tempo Bpm",
+            "title": "Beats per minute",
             "type": "integer"
           },
           "tempo_method": {
@@ -857,7 +905,7 @@
           },
           "tempo_range": {
             "default": "auto",
-            "description": "Tempo range of the music, so the beat is found at the right speed rather than at double or half speed. auto: aubio's default preference, centred on 120 bpm. slow: 90 bpm (hip-hop, R&B, downtempo). house: 128 bpm (house, techno). fast: 170 bpm (drum and bass; pick it if drum and bass flashes at half speed on auto). custom: centred on tempo_bpm.",
+            "description": "So that the beat is found at the right speed, not at double or half of it.",
             "enum": [
               "auto",
               "slow",
@@ -866,7 +914,21 @@
               "custom"
             ],
             "title": "Tempo Range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "auto": "Around 120 bpm.",
+              "custom": "Around the beats per minute you set.",
+              "fast": "Drum and bass.",
+              "house": "Techno, too.",
+              "slow": "Hip-hop, R&B, downtempo."
+            },
+            "x-ledfx-labels": {
+              "auto": "Automatic",
+              "custom": "My own",
+              "fast": "Fast (170 bpm)",
+              "house": "House (128 bpm)",
+              "slow": "Slow (90 bpm)"
+            }
           }
         },
         "required": [
@@ -901,36 +963,53 @@
             "type": "integer"
           },
           "beat_oscillator_source": {
-            "description": "What moves the beat and bar oscillators that beat effects follow. beats: counts each beat the tempo tracker reports and runs on at the last tempo between them. phase: aubio's beat phase, updated every audio frame, which follows the music more closely between beats, but no longer starts each beat exactly when the tracker reports it, and after a drum fill can sit half a beat off for a few beats.",
+            "description": "How LedFx tells the time between beats.",
             "enum": [
               "beats",
               "phase"
             ],
-            "title": "Beat Oscillator Source",
-            "type": "string"
+            "title": "Beat effects follow",
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "beats": "Starts exactly when the tempo tracker reports it.",
+              "phase": "Closer to the music, but can be half off for a while after a drum fill."
+            },
+            "x-ledfx-labels": {
+              "beats": "Each beat",
+              "phase": "The beat phase"
+            }
           },
           "delay_ms": {
             "description": "Add a delay to LedFx's output to sync with your audio. Useful for Bluetooth devices which typically have a short audio lag.",
             "maximum": 5000,
             "minimum": 0,
-            "title": "Delay Ms",
+            "title": "Delay (ms)",
             "type": "integer"
           },
           "min_volume": {
+            "description": "LedFx takes sound that is no louder than this for silence.",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Min Volume",
+            "title": "Silence up to",
             "type": "number"
           },
           "onset_low_latency": {
-            "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner. auto: on for every method but energy and wphase, which gain nothing from it.",
+            "description": "Reports each onset 40 to 60 ms sooner, without waiting to confirm it.",
             "enum": [
               "auto",
               "on",
               "off"
             ],
             "title": "Onset Low Latency",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "auto": "For each method that gains from it."
+            },
+            "x-ledfx-labels": {
+              "auto": "Automatic",
+              "off": "Off",
+              "on": "On"
+            }
           },
           "onset_method": {
             "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).",
@@ -971,7 +1050,7 @@
             "description": "Centre of the tempo range, in bpm, when tempo_range is custom.",
             "maximum": 220,
             "minimum": 50,
-            "title": "Tempo Bpm",
+            "title": "Beats per minute",
             "type": "integer"
           },
           "tempo_method": {
@@ -986,7 +1065,7 @@
             "type": "string"
           },
           "tempo_range": {
-            "description": "Tempo range of the music, so the beat is found at the right speed rather than at double or half speed. auto: aubio's default preference, centred on 120 bpm. slow: 90 bpm (hip-hop, R&B, downtempo). house: 128 bpm (house, techno). fast: 170 bpm (drum and bass; pick it if drum and bass flashes at half speed on auto). custom: centred on tempo_bpm.",
+            "description": "So that the beat is found at the right speed, not at double or half of it.",
             "enum": [
               "auto",
               "slow",
@@ -995,7 +1074,21 @@
               "custom"
             ],
             "title": "Tempo Range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "auto": "Around 120 bpm.",
+              "custom": "Around the beats per minute you set.",
+              "fast": "Drum and bass.",
+              "house": "Techno, too.",
+              "slow": "Hip-hop, R&B, downtempo."
+            },
+            "x-ledfx-labels": {
+              "auto": "Automatic",
+              "custom": "My own",
+              "fast": "Fast (170 bpm)",
+              "house": "House (128 bpm)",
+              "slow": "Slow (90 bpm)"
+            }
           }
         },
         "title": "AudioSettingsUpdate",
@@ -1488,41 +1581,47 @@
             "$ref": "#/components/schemas/AudioSettings"
           },
           "create_segments": {
-            "title": "Create Segments",
+            "description": "Adds a light for each segment of a WLED, when the WLED is added.",
+            "title": "Create WLED segments",
             "type": "boolean"
           },
           "dev_mode": {
-            "title": "Dev Mode",
+            "description": "For work on LedFx itself: mistakes in its code that LedFx otherwise only logs are errors then.",
+            "title": "Developer mode",
             "type": "boolean"
           },
           "flush_on_deactivate": {
-            "title": "Flush On Deactivate",
+            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.",
+            "title": "Dark when a light stops",
             "type": "boolean"
           },
           "global_brightness": {
             "maximum": 1.0,
             "minimum": 0,
-            "title": "Global Brightness",
+            "title": "Brightness of all lights",
             "type": "number"
           },
           "global_transitions": {
-            "description": "Changes to any virtual's transitions apply to all other virtuals",
-            "title": "Global Transitions",
+            "description": "A change to one light's transition changes that of every other light too.",
+            "title": "One transition for all lights",
             "type": "boolean"
           },
           "host": {
-            "title": "Host",
+            "description": "An address of the computer LedFx runs on. 0.0.0.0 is all of them, and 127.0.0.1 is for that computer only.",
+            "title": "Listen on",
             "type": "string"
           },
           "lifx_broadcast_address": {
+            "description": "Where LedFx asks for LIFX lights. 255.255.255.255 is the network that LedFx is in.",
             "format": "ipv4",
-            "title": "Lifx Broadcast Address",
+            "title": "LIFX broadcast address",
             "type": "string"
           },
           "lifx_discovery_timeout": {
+            "description": "How long LedFx waits for LIFX lights to answer.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Lifx Discovery Timeout",
+            "title": "LIFX search (seconds)",
             "type": "integer"
           },
           "melbank_collection": {
@@ -1541,73 +1640,89 @@
             "type": "boolean"
           },
           "openrgb_create_segments": {
-            "title": "Openrgb Create Segments",
+            "description": "Adds a light for each zone of an OpenRGB device, when the device is added.",
+            "title": "Create OpenRGB segments",
             "type": "boolean"
           },
           "port": {
+            "description": "Where LedFx and its web page are reached.",
             "title": "Port",
             "type": "integer"
           },
           "port_s": {
+            "description": "LedFx is reached here over HTTPS as well, if it has a certificate.",
             "title": "HTTPS Port",
             "type": "integer"
           },
           "preview_max_fps": {
-            "description": "The most frames a second that a preview of a light gets in API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate",
+            "description": "In API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Preview Max Fps",
+            "title": "Most preview frames per second",
             "type": "integer"
           },
           "scan_on_startup": {
-            "title": "Scan On Startup",
+            "description": "LedFx adds each one it finds.",
+            "title": "Look for WLEDs at the start",
             "type": "boolean"
           },
           "sendspin_always_on": {
-            "title": "Sendspin Always On",
+            "description": "LedFx stays a player of the chosen server while no light needs sound. Off, it connects when one does.",
+            "title": "Stay connected to Sendspin",
             "type": "boolean"
           },
           "silence_scene": {
             "$ref": "#/components/schemas/SilenceSceneSettings"
           },
           "snapcast_always_on": {
-            "title": "Snapcast Always On",
+            "description": "LedFx stays a client of the chosen server while no light needs sound. Off, it connects when one does.",
+            "title": "Stay connected to Snapcast",
             "type": "boolean"
           },
           "startup_playlist_id": {
-            "title": "Startup Playlist Id",
+            "description": "The playlist that LedFx starts with.",
+            "title": "Playlist at the start",
             "type": "string",
             "x-ledfx-enum-source": "playlists"
           },
           "startup_scene_id": {
-            "title": "Startup Scene Id",
+            "description": "The scene that LedFx starts with.",
+            "title": "Scene at the start",
             "type": "string",
             "x-ledfx-enum-source": "scenes"
           },
           "transmission_mode": {
+            "description": "For clients of API v1. Compressed previews take less of the network.",
             "enum": [
               "compressed",
               "uncompressed"
             ],
-            "title": "Transmission Mode",
-            "type": "string"
+            "title": "How previews are sent",
+            "type": "string",
+            "x-ledfx-labels": {
+              "compressed": "Compressed",
+              "uncompressed": "As lists of numbers"
+            }
           },
           "ui_brightness_boost": {
+            "description": "For clients of API v1. The lights stay as they are.",
             "maximum": 1.0,
             "minimum": 0,
-            "title": "Ui Brightness Boost",
+            "title": "Brighter previews",
             "type": "number"
           },
           "visualisation_fps": {
+            "description": "For clients of API v1: at most, for each light.",
             "maximum": 60,
             "minimum": 1,
-            "title": "Visualisation Fps",
+            "title": "Preview frames per second",
             "type": "integer"
           },
           "visualisation_maxlen": {
+            "description": "For clients of API v1: at most. The preview of a bigger light is scaled down.",
             "maximum": 65536,
             "minimum": 5,
-            "title": "Visualisation Maxlen",
+            "title": "Pixels in a preview",
             "type": "integer"
           }
         },
@@ -1750,50 +1865,56 @@
           },
           "create_segments": {
             "default": false,
-            "title": "Create Segments",
+            "description": "Adds a light for each segment of a WLED, when the WLED is added.",
+            "title": "Create WLED segments",
             "type": "boolean"
           },
           "dev_mode": {
             "default": false,
-            "title": "Dev Mode",
+            "description": "For work on LedFx itself: mistakes in its code that LedFx otherwise only logs are errors then.",
+            "title": "Developer mode",
             "type": "boolean"
           },
           "flush_on_deactivate": {
             "default": false,
-            "title": "Flush On Deactivate",
+            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.",
+            "title": "Dark when a light stops",
             "type": "boolean"
           },
           "global_brightness": {
             "default": 1.0,
             "maximum": 1.0,
             "minimum": 0,
-            "title": "Global Brightness",
+            "title": "Brightness of all lights",
             "type": "number"
           },
           "global_transitions": {
             "default": true,
-            "description": "Changes to any virtual's transitions apply to all other virtuals",
-            "title": "Global Transitions",
+            "description": "A change to one light's transition changes that of every other light too.",
+            "title": "One transition for all lights",
             "type": "boolean"
           },
           "host": {
             "default": "0.0.0.0",
+            "description": "An address of the computer LedFx runs on. 0.0.0.0 is all of them, and 127.0.0.1 is for that computer only.",
             "maxLength": 255,
             "minLength": 1,
-            "title": "Host",
+            "title": "Listen on",
             "type": "string"
           },
           "lifx_broadcast_address": {
             "default": "255.255.255.255",
+            "description": "Where LedFx asks for LIFX lights. 255.255.255.255 is the network that LedFx is in.",
             "format": "ipv4",
-            "title": "Lifx Broadcast Address",
+            "title": "LIFX broadcast address",
             "type": "string"
           },
           "lifx_discovery_timeout": {
             "default": 30,
+            "description": "How long LedFx waits for LIFX lights to answer.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Lifx Discovery Timeout",
+            "title": "LIFX search (seconds)",
             "type": "integer"
           },
           "melbank_collection": {
@@ -1815,11 +1936,13 @@
           },
           "openrgb_create_segments": {
             "default": false,
-            "title": "Openrgb Create Segments",
+            "description": "Adds a light for each zone of an OpenRGB device, when the device is added.",
+            "title": "Create OpenRGB segments",
             "type": "boolean"
           },
           "port": {
             "default": 8888,
+            "description": "Where LedFx and its web page are reached.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -1827,6 +1950,7 @@
           },
           "port_s": {
             "default": 8443,
+            "description": "LedFx is reached here over HTTPS as well, if it has a certificate.",
             "maximum": 65535,
             "minimum": 1,
             "title": "HTTPS Port",
@@ -1834,20 +1958,22 @@
           },
           "preview_max_fps": {
             "default": 120,
-            "description": "The most frames a second that a preview of a light gets in API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate",
+            "description": "In API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Preview Max Fps",
+            "title": "Most preview frames per second",
             "type": "integer"
           },
           "scan_on_startup": {
             "default": false,
-            "title": "Scan On Startup",
+            "description": "LedFx adds each one it finds.",
+            "title": "Look for WLEDs at the start",
             "type": "boolean"
           },
           "sendspin_always_on": {
             "default": true,
-            "title": "Sendspin Always On",
+            "description": "LedFx stays a player of the chosen server while no light needs sound. Off, it connects when one does.",
+            "title": "Stay connected to Sendspin",
             "type": "boolean"
           },
           "silence_scene": {
@@ -1855,51 +1981,62 @@
           },
           "snapcast_always_on": {
             "default": true,
-            "title": "Snapcast Always On",
+            "description": "LedFx stays a client of the chosen server while no light needs sound. Off, it connects when one does.",
+            "title": "Stay connected to Snapcast",
             "type": "boolean"
           },
           "startup_playlist_id": {
             "default": "",
+            "description": "The playlist that LedFx starts with.",
             "maxLength": 8192,
-            "title": "Startup Playlist Id",
+            "title": "Playlist at the start",
             "type": "string",
             "x-ledfx-enum-source": "playlists"
           },
           "startup_scene_id": {
             "default": "",
+            "description": "The scene that LedFx starts with.",
             "maxLength": 8192,
-            "title": "Startup Scene Id",
+            "title": "Scene at the start",
             "type": "string",
             "x-ledfx-enum-source": "scenes"
           },
           "transmission_mode": {
             "default": "compressed",
+            "description": "For clients of API v1. Compressed previews take less of the network.",
             "enum": [
               "compressed",
               "uncompressed"
             ],
-            "title": "Transmission Mode",
-            "type": "string"
+            "title": "How previews are sent",
+            "type": "string",
+            "x-ledfx-labels": {
+              "compressed": "Compressed",
+              "uncompressed": "As lists of numbers"
+            }
           },
           "ui_brightness_boost": {
             "default": 0.0,
+            "description": "For clients of API v1. The lights stay as they are.",
             "maximum": 1.0,
             "minimum": 0,
-            "title": "Ui Brightness Boost",
+            "title": "Brighter previews",
             "type": "number"
           },
           "visualisation_fps": {
             "default": 30,
+            "description": "For clients of API v1: at most, for each light.",
             "maximum": 60,
             "minimum": 1,
-            "title": "Visualisation Fps",
+            "title": "Preview frames per second",
             "type": "integer"
           },
           "visualisation_maxlen": {
             "default": 81,
+            "description": "For clients of API v1: at most. The preview of a bigger light is scaled down.",
             "maximum": 65536,
             "minimum": 5,
-            "title": "Visualisation Maxlen",
+            "title": "Pixels in a preview",
             "type": "integer"
           }
         },
@@ -1949,43 +2086,49 @@
             "$ref": "#/components/schemas/AudioSettingsUpdatePartial"
           },
           "create_segments": {
-            "title": "Create Segments",
+            "description": "Adds a light for each segment of a WLED, when the WLED is added.",
+            "title": "Create WLED segments",
             "type": "boolean"
           },
           "dev_mode": {
-            "title": "Dev Mode",
+            "description": "For work on LedFx itself: mistakes in its code that LedFx otherwise only logs are errors then.",
+            "title": "Developer mode",
             "type": "boolean"
           },
           "flush_on_deactivate": {
-            "title": "Flush On Deactivate",
+            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.",
+            "title": "Dark when a light stops",
             "type": "boolean"
           },
           "global_brightness": {
             "maximum": 1.0,
             "minimum": 0,
-            "title": "Global Brightness",
+            "title": "Brightness of all lights",
             "type": "number"
           },
           "global_transitions": {
-            "description": "Changes to any virtual's transitions apply to all other virtuals",
-            "title": "Global Transitions",
+            "description": "A change to one light's transition changes that of every other light too.",
+            "title": "One transition for all lights",
             "type": "boolean"
           },
           "host": {
+            "description": "An address of the computer LedFx runs on. 0.0.0.0 is all of them, and 127.0.0.1 is for that computer only.",
             "maxLength": 255,
             "minLength": 1,
-            "title": "Host",
+            "title": "Listen on",
             "type": "string"
           },
           "lifx_broadcast_address": {
+            "description": "Where LedFx asks for LIFX lights. 255.255.255.255 is the network that LedFx is in.",
             "format": "ipv4",
-            "title": "Lifx Broadcast Address",
+            "title": "LIFX broadcast address",
             "type": "string"
           },
           "lifx_discovery_timeout": {
+            "description": "How long LedFx waits for LIFX lights to answer.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Lifx Discovery Timeout",
+            "title": "LIFX search (seconds)",
             "type": "integer"
           },
           "melbank_collection": {
@@ -2005,79 +2148,95 @@
             "type": "boolean"
           },
           "openrgb_create_segments": {
-            "title": "Openrgb Create Segments",
+            "description": "Adds a light for each zone of an OpenRGB device, when the device is added.",
+            "title": "Create OpenRGB segments",
             "type": "boolean"
           },
           "port": {
+            "description": "Where LedFx and its web page are reached.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
             "type": "integer"
           },
           "port_s": {
+            "description": "LedFx is reached here over HTTPS as well, if it has a certificate.",
             "maximum": 65535,
             "minimum": 1,
             "title": "HTTPS Port",
             "type": "integer"
           },
           "preview_max_fps": {
-            "description": "The most frames a second that a preview of a light gets in API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate",
+            "description": "In API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Preview Max Fps",
+            "title": "Most preview frames per second",
             "type": "integer"
           },
           "scan_on_startup": {
-            "title": "Scan On Startup",
+            "description": "LedFx adds each one it finds.",
+            "title": "Look for WLEDs at the start",
             "type": "boolean"
           },
           "sendspin_always_on": {
-            "title": "Sendspin Always On",
+            "description": "LedFx stays a player of the chosen server while no light needs sound. Off, it connects when one does.",
+            "title": "Stay connected to Sendspin",
             "type": "boolean"
           },
           "silence_scene": {
             "$ref": "#/components/schemas/SilenceSceneSettingsUpdatePartial"
           },
           "snapcast_always_on": {
-            "title": "Snapcast Always On",
+            "description": "LedFx stays a client of the chosen server while no light needs sound. Off, it connects when one does.",
+            "title": "Stay connected to Snapcast",
             "type": "boolean"
           },
           "startup_playlist_id": {
+            "description": "The playlist that LedFx starts with.",
             "maxLength": 8192,
-            "title": "Startup Playlist Id",
+            "title": "Playlist at the start",
             "type": "string",
             "x-ledfx-enum-source": "playlists"
           },
           "startup_scene_id": {
+            "description": "The scene that LedFx starts with.",
             "maxLength": 8192,
-            "title": "Startup Scene Id",
+            "title": "Scene at the start",
             "type": "string",
             "x-ledfx-enum-source": "scenes"
           },
           "transmission_mode": {
+            "description": "For clients of API v1. Compressed previews take less of the network.",
             "enum": [
               "compressed",
               "uncompressed"
             ],
-            "title": "Transmission Mode",
-            "type": "string"
+            "title": "How previews are sent",
+            "type": "string",
+            "x-ledfx-labels": {
+              "compressed": "Compressed",
+              "uncompressed": "As lists of numbers"
+            }
           },
           "ui_brightness_boost": {
+            "description": "For clients of API v1. The lights stay as they are.",
             "maximum": 1.0,
             "minimum": 0,
-            "title": "Ui Brightness Boost",
+            "title": "Brighter previews",
             "type": "number"
           },
           "visualisation_fps": {
+            "description": "For clients of API v1: at most, for each light.",
             "maximum": 60,
             "minimum": 1,
-            "title": "Visualisation Fps",
+            "title": "Preview frames per second",
             "type": "integer"
           },
           "visualisation_maxlen": {
+            "description": "For clients of API v1: at most. The preview of a bigger light is scaled down.",
             "maximum": 65536,
             "minimum": 5,
-            "title": "Visualisation Maxlen",
+            "title": "Pixels in a preview",
             "type": "integer"
           }
         },
@@ -2823,7 +2982,11 @@
               "multicast"
             ],
             "title": "Transmission",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "multicast": "To the whole network (multicast)",
+              "unicast": "To one address (unicast)"
+            }
           },
           "universe": {
             "default": 1,
@@ -2989,7 +3152,11 @@
               "position"
             ],
             "title": "Pixel Order",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "channel": "As they were added in the Hue app",
+              "position": "From left to right"
+            }
           },
           "refresh_rate": {
             "default": 62,
@@ -5061,7 +5228,11 @@
               "multicast"
             ],
             "title": "Transmission",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "multicast": "To the whole network (multicast)",
+              "unicast": "To one address (unicast)"
+            }
           },
           "universe": {
             "description": "DMX universe for the device",
@@ -5241,7 +5412,11 @@
               "position"
             ],
             "title": "Pixel Order",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "channel": "As they were added in the Hue app",
+              "position": "From left to right"
+            }
           },
           "refresh_rate": {
             "description": "Target rate that pixels are sent to the device",
@@ -9750,8 +9925,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -9776,18 +9951,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -9846,8 +10026,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -9882,18 +10062,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -9969,8 +10154,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "ease_method": {
@@ -10006,18 +10191,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "invert": {
             "description": "Swap the two beats of the animation, to run opposite to a Bar that starts at the same time",
@@ -10100,8 +10290,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "fix_hues": {
@@ -10143,18 +10333,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -10221,8 +10416,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "draw": {
@@ -10289,18 +10484,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -10406,8 +10606,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -10509,8 +10709,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "fix_hues": {
@@ -10540,18 +10740,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -10624,8 +10829,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -10650,18 +10855,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -10728,8 +10938,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "down": {
@@ -10857,8 +11067,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -10910,7 +11120,7 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_scale": {
@@ -10921,14 +11131,19 @@
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "idle_speed": {
             "description": "Idle motion speed",
@@ -11025,8 +11240,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "fix_hues": {
@@ -11056,18 +11271,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -11169,8 +11389,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -11210,18 +11430,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "impulse_decay": {
             "description": "Decay filter applied to the impulse for development",
@@ -11327,8 +11552,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "drop_hit_s": {
@@ -11430,8 +11655,8 @@
             "type": "string"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -11505,8 +11730,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "fix_hues": {
@@ -11536,18 +11761,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -11624,8 +11854,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -11657,18 +11887,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -11740,8 +11975,8 @@
             "type": "boolean"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -11798,18 +12033,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "max_vs_mean": {
             "description": "Use max or mean value for bar size",
@@ -11938,8 +12178,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -11964,18 +12204,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -12047,8 +12292,8 @@
             "type": "string"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -12085,18 +12330,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -12166,8 +12416,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "fade_chance": {
@@ -12203,18 +12453,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "intensity": {
             "maximum": 30,
@@ -12293,8 +12548,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -12426,8 +12681,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -12532,8 +12787,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -12668,8 +12923,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -12700,9 +12955,9 @@
             "type": "integer"
           },
           "image_location": {
-            "description": "Load GIF from URL/local file",
+            "description": "What the light shows.",
             "maxLength": 8192,
-            "title": "Image Location",
+            "title": "Picture",
             "type": "string",
             "x-ledfx-picture": true
           },
@@ -12779,8 +13034,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "fix_hues": {
@@ -12810,18 +13065,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -12894,8 +13154,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -12920,18 +13180,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -13036,8 +13301,8 @@
             "type": "string"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -13139,8 +13404,8 @@
             "type": "boolean"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -13176,9 +13441,9 @@
             "type": "string"
           },
           "image_source": {
-            "description": "Load image from",
+            "description": "What the light shows.",
             "maxLength": 8192,
-            "title": "Image Source",
+            "title": "Picture",
             "type": "string",
             "x-ledfx-picture": true
           },
@@ -13301,8 +13566,8 @@
             "type": "boolean"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -13348,9 +13613,9 @@
             "type": "number"
           },
           "image_location": {
-            "description": "Load gif from url or path",
+            "description": "What the light shows.",
             "maxLength": 8192,
-            "title": "Image Location",
+            "title": "Picture",
             "type": "string",
             "x-ledfx-picture": true
           },
@@ -13469,8 +13734,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "fix_hues": {
@@ -13500,18 +13765,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -13577,8 +13847,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -13615,18 +13885,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -13678,8 +13953,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "fix_hues": {
@@ -13709,18 +13984,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -13786,8 +14066,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "fix_hues": {
@@ -13817,18 +14097,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -13901,8 +14186,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "fix_hues": {
@@ -13932,18 +14217,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "lava_width": {
             "description": "Size of the melting lava sections",
@@ -14063,8 +14353,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flash_color": {
@@ -14156,8 +14446,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "ease_method": {
@@ -14193,18 +14483,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -14273,8 +14568,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -14314,18 +14609,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "impulse_decay": {
             "description": "Decay filter applied to the impulse for development",
@@ -14456,8 +14756,8 @@
             "type": "boolean"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -14512,18 +14812,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "height_percent": {
             "description": "Font size as a percentage of the display height, fonts are unpredictable!",
@@ -14704,8 +15009,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "fade_rate": {
@@ -14737,18 +15042,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -14817,8 +15127,8 @@
             "type": "boolean"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -14925,8 +15235,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -14978,18 +15288,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "lower": {
             "description": "lower band of density",
@@ -15082,8 +15397,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -15135,18 +15450,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -15252,8 +15572,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -15278,18 +15598,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -15362,8 +15687,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -15521,8 +15846,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -15640,8 +15965,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -15713,8 +16038,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -15841,8 +16166,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -15867,18 +16192,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -15987,8 +16317,8 @@
             "type": "integer"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -16030,18 +16360,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -16156,8 +16491,8 @@
             "type": "string"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -16194,18 +16529,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -16353,8 +16693,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "filter": {
@@ -16384,18 +16724,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "input_source": {
             "description": "Audio processing source for low, mid, high",
@@ -16507,8 +16852,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -16605,8 +16950,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -16684,8 +17029,8 @@
             "type": "string"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -16779,8 +17124,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -16820,18 +17165,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "impulse_decay": {
             "description": "Decay filter applied to the impulse for development",
@@ -16945,8 +17295,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -16998,18 +17348,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "intensity": {
             "description": "Audio injection to speed [0..2] 0 = free run",
@@ -17087,8 +17442,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -17159,8 +17514,8 @@
             "type": "string"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "edge_color": {
@@ -17198,18 +17553,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "gradient_speed": {
             "description": "How fast the gradient color advances (cycles per second)",
@@ -17301,8 +17661,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -17327,18 +17687,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -17440,8 +17805,8 @@
             "type": "boolean"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "dump": {
@@ -17496,18 +17861,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "height_percent": {
             "description": "Font size as a percentage of the display height, fonts are unpredictable!",
@@ -17679,8 +18049,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "fix_hues": {
@@ -17722,18 +18092,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -17830,8 +18205,8 @@
             "type": "string"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -17917,8 +18292,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "fix_hues": {
@@ -17948,18 +18323,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "high_size": {
             "description": "Size of high ripples",
@@ -18066,8 +18446,8 @@
             "type": "boolean"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "drop_secs": {
@@ -18121,18 +18501,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "max_vs_mean": {
             "description": "Use max or mean value for bar size",
@@ -18201,8 +18586,8 @@
             "type": "number"
           },
           "diag": {
-            "description": "Enable diagnostic logging",
-            "title": "Diag",
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
             "type": "boolean"
           },
           "flip": {
@@ -18227,18 +18612,23 @@
             "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
             "maximum": 10,
             "minimum": 0,
-            "title": "Gradient Roll Bass",
+            "title": "Faster with the bass",
             "type": "number"
           },
           "gradient_source": {
-            "description": "Follow global Now Playing settings, use the saved gradient, or follow album art",
+            "description": "LedFx has to know what plays.",
             "enum": [
               "auto",
               "manual",
               "album"
             ],
-            "title": "Gradient Source",
-            "type": "string"
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colours of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
           },
           "mirror": {
             "description": "Mirror the effect",
@@ -22646,8 +23036,8 @@
         "properties": {
           "bind_address": {
             "default": "0.0.0.0",
-            "description": "Local address to listen on. Use 0.0.0.0 to accept Art-Net from any machine on the network (e.g. SoundSwitch on a separate PC). Use 127.0.0.1 to accept only from the same machine.",
-            "title": "Bind Address",
+            "description": "An address of the computer LedFx runs on. 0.0.0.0 is all of them, and 127.0.0.1 is for programs on that computer only.",
+            "title": "Listen on",
             "type": "string"
           },
           "description": {
@@ -22658,8 +23048,8 @@
           },
           "hold_last_look": {
             "default": false,
-            "description": "Keep the last look when the DMX stream stops instead of releasing it",
-            "title": "Hold Last Look",
+            "description": "Otherwise the lights go back to their effects.",
+            "title": "Keep the last colour when the desk stops",
             "type": "boolean"
           },
           "name": {
@@ -22670,7 +23060,7 @@
           },
           "port": {
             "default": 6454,
-            "description": "Art-Net UDP port",
+            "description": "Art-Net uses 6454. Only one program on a computer can listen there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -22678,18 +23068,18 @@
           },
           "stale_timeout": {
             "default": 5.0,
-            "description": "Seconds without DMX before owned overrides are released (0 disables)",
+            "description": "0: never. Some desks only repeat themselves every 4 seconds.",
             "maximum": 60.0,
             "minimum": 0.0,
-            "title": "Stale Timeout",
+            "title": "Seconds until a desk counts as gone",
             "type": "number"
           },
           "update_fps": {
             "default": 60,
-            "description": "How often incoming DMX is applied to LedFx",
+            "description": "At most.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Update Fps",
+            "title": "Changes per second",
             "type": "integer"
           }
         },
@@ -22700,8 +23090,8 @@
         "properties": {
           "ip_address": {
             "default": "127.0.0.1",
-            "description": "MQTT ip address",
-            "title": "Ip Address",
+            "description": "127.0.0.1 is the computer LedFx runs on.",
+            "title": "Address of the broker",
             "type": "string"
           },
           "name": {
@@ -22729,8 +23119,8 @@
           },
           "username": {
             "default": "",
-            "description": "MQTT username",
-            "title": "Username",
+            "description": "Leave it empty if the broker asks for none.",
+            "title": "User name",
             "type": "string"
           }
         },
@@ -22747,8 +23137,8 @@
           },
           "ip_address": {
             "default": "127.0.0.1",
-            "description": "MQTT ip address",
-            "title": "Ip Address",
+            "description": "With Home Assistant's own broker, the address of Home Assistant. 127.0.0.1 is the computer LedFx runs on.",
+            "title": "Address of the broker",
             "type": "string"
           },
           "name": {
@@ -22767,14 +23157,14 @@
           },
           "topic": {
             "default": "homeassistant",
-            "description": "HomeAssistant's discovery prefix",
-            "title": "Topic",
+            "description": "Change it only if you changed it in Home Assistant.",
+            "title": "Discovery prefix",
             "type": "string"
           },
           "username": {
             "default": "",
-            "description": "MQTT username",
-            "title": "Username",
+            "description": "Leave it empty if the broker asks for none.",
+            "title": "User name",
             "type": "string"
           }
         },
@@ -22791,8 +23181,8 @@
           },
           "ip_address": {
             "default": "127.0.0.1",
-            "description": "QLC+ ip address",
-            "title": "Ip Address",
+            "description": "Of the computer it runs on. 127.0.0.1 is the computer LedFx runs on.",
+            "title": "Address of QLC+",
             "type": "string"
           },
           "name": {
@@ -22835,9 +23225,9 @@
         "additionalProperties": false,
         "properties": {
           "bind_address": {
-            "description": "Local address to listen on. Use 0.0.0.0 to accept Art-Net from any machine on the network (e.g. SoundSwitch on a separate PC). Use 127.0.0.1 to accept only from the same machine.",
+            "description": "An address of the computer LedFx runs on. 0.0.0.0 is all of them, and 127.0.0.1 is for programs on that computer only.",
             "maxLength": 8192,
-            "title": "Bind Address",
+            "title": "Listen on",
             "type": "string"
           },
           "description": {
@@ -22847,8 +23237,8 @@
             "type": "string"
           },
           "hold_last_look": {
-            "description": "Keep the last look when the DMX stream stops instead of releasing it",
-            "title": "Hold Last Look",
+            "description": "Otherwise the lights go back to their effects.",
+            "title": "Keep the last colour when the desk stops",
             "type": "boolean"
           },
           "name": {
@@ -22859,24 +23249,24 @@
             "type": "string"
           },
           "port": {
-            "description": "Art-Net UDP port",
+            "description": "Art-Net uses 6454. Only one program on a computer can listen there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
             "type": "integer"
           },
           "stale_timeout": {
-            "description": "Seconds without DMX before owned overrides are released (0 disables)",
+            "description": "0: never. Some desks only repeat themselves every 4 seconds.",
             "maximum": 60.0,
             "minimum": 0.0,
-            "title": "Stale Timeout",
+            "title": "Seconds until a desk counts as gone",
             "type": "number"
           },
           "update_fps": {
-            "description": "How often incoming DMX is applied to LedFx",
+            "description": "At most.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Update Fps",
+            "title": "Changes per second",
             "type": "integer"
           }
         },
@@ -22887,9 +23277,9 @@
         "additionalProperties": false,
         "properties": {
           "ip_address": {
-            "description": "MQTT ip address",
+            "description": "127.0.0.1 is the computer LedFx runs on.",
             "maxLength": 253,
-            "title": "Ip Address",
+            "title": "Address of the broker",
             "type": "string"
           },
           "name": {
@@ -22931,9 +23321,9 @@
             "type": "string"
           },
           "username": {
-            "description": "MQTT username",
+            "description": "Leave it empty if the broker asks for none.",
             "maxLength": 8192,
-            "title": "Username",
+            "title": "User name",
             "type": "string"
           }
         },
@@ -22947,9 +23337,9 @@
         "additionalProperties": false,
         "properties": {
           "ip_address": {
-            "description": "MQTT ip address",
+            "description": "127.0.0.1 is the computer LedFx runs on.",
             "maxLength": 253,
-            "title": "Ip Address",
+            "title": "Address of the broker",
             "type": "string"
           },
           "name": {
@@ -22991,9 +23381,9 @@
             "type": "string"
           },
           "username": {
-            "description": "MQTT username",
+            "description": "Leave it empty if the broker asks for none.",
             "maxLength": 8192,
-            "title": "Username",
+            "title": "User name",
             "type": "string"
           }
         },
@@ -23010,9 +23400,9 @@
             "type": "string"
           },
           "ip_address": {
-            "description": "MQTT ip address",
+            "description": "With Home Assistant's own broker, the address of Home Assistant. 127.0.0.1 is the computer LedFx runs on.",
             "maxLength": 253,
-            "title": "Ip Address",
+            "title": "Address of the broker",
             "type": "string"
           },
           "name": {
@@ -23044,16 +23434,16 @@
             "type": "integer"
           },
           "topic": {
-            "description": "HomeAssistant's discovery prefix",
+            "description": "Change it only if you changed it in Home Assistant.",
             "maxLength": 8192,
             "minLength": 1,
-            "title": "Topic",
+            "title": "Discovery prefix",
             "type": "string"
           },
           "username": {
-            "description": "MQTT username",
+            "description": "Leave it empty if the broker asks for none.",
             "maxLength": 8192,
-            "title": "Username",
+            "title": "User name",
             "type": "string"
           }
         },
@@ -23070,9 +23460,9 @@
             "type": "string"
           },
           "ip_address": {
-            "description": "QLC+ ip address",
+            "description": "Of the computer it runs on. 127.0.0.1 is the computer LedFx runs on.",
             "maxLength": 253,
-            "title": "Ip Address",
+            "title": "Address of QLC+",
             "type": "string"
           },
           "name": {
@@ -24502,6 +24892,7 @@
         "properties": {
           "coeffs_type": {
             "default": "matt_mel",
+            "description": "The formula that spreads the bands over the frequencies.",
             "enum": [
               "matt_mel",
               "triangle",
@@ -24511,7 +24902,7 @@
               "scott",
               "scott_mel"
             ],
-            "title": "Coeffs Type",
+            "title": "Spacing of the bands",
             "type": "string"
           },
           "max_frequencies": {
@@ -24520,42 +24911,52 @@
               2000,
               15000
             ],
+            "description": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three.",
             "items": {
               "maximum": 15000,
               "minimum": 21,
               "type": "integer"
             },
             "minItems": 3,
-            "title": "Max Frequencies",
+            "title": "Highest frequencies (Hz)",
             "type": "array"
           },
           "min_frequency": {
             "default": 20,
             "maximum": 15000,
             "minimum": 0,
-            "title": "Min Frequency",
+            "title": "Lowest frequency (Hz)",
             "type": "integer"
           },
           "normalization": {
             "default": "gain",
-            "description": "How each melbank's bands are scaled for effects. gain: one slowly adapting gain shared by all bands (the default). pcen (experimental): per-channel energy normalisation, where each band adapts to its own level, so quiet passages and high bands stay visible.",
+            "description": "How the bands are scaled for effects.",
             "enum": [
               "gain",
               "pcen"
             ],
             "title": "Normalization",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "gain": "Adapts slowly to how loud the music is.",
+              "pcen": "Quiet passages and high sounds stay visible."
+            },
+            "x-ledfx-labels": {
+              "gain": "One level for all bands",
+              "pcen": "A level for each band (experimental)"
+            }
           },
           "pcen_time_constant": {
             "default": 0.4,
             "description": "pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.",
             "maximum": 10.0,
             "minimum": 0.05,
-            "title": "Pcen Time Constant",
+            "title": "PCEN time (seconds)",
             "type": "number"
           },
           "peak_isolation": {
             "default": 0.4,
+            "description": "How far loud bands stand out from the ones beside them.",
             "maximum": 0.99,
             "minimum": 0.0,
             "title": "Peak Isolation",
@@ -24563,9 +24964,10 @@
           },
           "samples": {
             "default": 24,
+            "description": "How many parts the sound is split into, from low to high.",
             "maximum": 100,
             "minimum": 1,
-            "title": "Samples",
+            "title": "Bands",
             "type": "integer"
           }
         },
@@ -24577,6 +24979,7 @@
         "properties": {
           "coeffs_type": {
             "default": "matt_mel",
+            "description": "The formula that spreads the bands over the frequencies.",
             "enum": [
               "matt_mel",
               "triangle",
@@ -24586,7 +24989,7 @@
               "scott",
               "scott_mel"
             ],
-            "title": "Coeffs Type",
+            "title": "Spacing of the bands",
             "type": "string"
           },
           "max_frequencies": {
@@ -24604,29 +25007,38 @@
             "default": 20,
             "maximum": 15000,
             "minimum": 0,
-            "title": "Min Frequency",
+            "title": "Lowest frequency (Hz)",
             "type": "integer"
           },
           "normalization": {
             "default": "gain",
-            "description": "How each melbank's bands are scaled for effects. gain: one slowly adapting gain shared by all bands (the default). pcen (experimental): per-channel energy normalisation, where each band adapts to its own level, so quiet passages and high bands stay visible.",
+            "description": "How the bands are scaled for effects.",
             "enum": [
               "gain",
               "pcen"
             ],
             "title": "Normalization",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "gain": "Adapts slowly to how loud the music is.",
+              "pcen": "Quiet passages and high sounds stay visible."
+            },
+            "x-ledfx-labels": {
+              "gain": "One level for all bands",
+              "pcen": "A level for each band (experimental)"
+            }
           },
           "pcen_time_constant": {
             "default": 0.4,
             "description": "pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.",
             "maximum": 10.0,
             "minimum": 0.05,
-            "title": "Pcen Time Constant",
+            "title": "PCEN time (seconds)",
             "type": "number"
           },
           "peak_isolation": {
             "default": 0.4,
+            "description": "How far loud bands stand out from the ones beside them.",
             "maximum": 0.99,
             "minimum": 0.0,
             "title": "Peak Isolation",
@@ -24634,9 +25046,10 @@
           },
           "samples": {
             "default": 24,
+            "description": "How many parts the sound is split into, from low to high.",
             "maximum": 100,
             "minimum": 1,
-            "title": "Samples",
+            "title": "Bands",
             "type": "integer"
           }
         },
@@ -24650,6 +25063,7 @@
         "additionalProperties": false,
         "properties": {
           "coeffs_type": {
+            "description": "The formula that spreads the bands over the frequencies.",
             "enum": [
               "matt_mel",
               "triangle",
@@ -24659,7 +25073,7 @@
               "scott",
               "scott_mel"
             ],
-            "title": "Coeffs Type",
+            "title": "Spacing of the bands",
             "type": "string"
           },
           "max_frequencies": {
@@ -24676,35 +25090,45 @@
           "min_frequency": {
             "maximum": 15000,
             "minimum": 0,
-            "title": "Min Frequency",
+            "title": "Lowest frequency (Hz)",
             "type": "integer"
           },
           "normalization": {
-            "description": "How each melbank's bands are scaled for effects. gain: one slowly adapting gain shared by all bands (the default). pcen (experimental): per-channel energy normalisation, where each band adapts to its own level, so quiet passages and high bands stay visible.",
+            "description": "How the bands are scaled for effects.",
             "enum": [
               "gain",
               "pcen"
             ],
             "title": "Normalization",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "gain": "Adapts slowly to how loud the music is.",
+              "pcen": "Quiet passages and high sounds stay visible."
+            },
+            "x-ledfx-labels": {
+              "gain": "One level for all bands",
+              "pcen": "A level for each band (experimental)"
+            }
           },
           "pcen_time_constant": {
             "description": "pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.",
             "maximum": 10.0,
             "minimum": 0.05,
-            "title": "Pcen Time Constant",
+            "title": "PCEN time (seconds)",
             "type": "number"
           },
           "peak_isolation": {
+            "description": "How far loud bands stand out from the ones beside them.",
             "maximum": 0.99,
             "minimum": 0.0,
             "title": "Peak Isolation",
             "type": "number"
           },
           "samples": {
+            "description": "How many parts the sound is split into, from low to high.",
             "maximum": 100,
             "minimum": 1,
-            "title": "Samples",
+            "title": "Bands",
             "type": "integer"
           }
         },
@@ -30257,10 +30681,26 @@
             "title": "Writeonly",
             "type": "boolean"
           },
+          "x-ledfx-choice-help": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "A line of help for the values of a choice that need one, by value.",
+            "title": "X-Ledfx-Choice-Help",
+            "type": "object"
+          },
           "x-ledfx-enum-source": {
             "description": "The value is the id of one of these: audio_devices, com_ports, devices, playlists, scenes or virtuals.",
             "title": "X-Ledfx-Enum-Source",
             "type": "string"
+          },
+          "x-ledfx-labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What people call the values of a choice, by value.",
+            "title": "X-Ledfx-Labels",
+            "type": "object"
           },
           "x-ledfx-leads": {
             "description": "The other settings only matter while this switch is on.",
@@ -30845,8 +31285,8 @@
         "properties": {
           "enabled": {
             "default": false,
-            "description": "Enable automatic silence scene handling",
-            "title": "Enabled",
+            "description": "When the sound is back, the lights go on with what they did before.",
+            "title": "Start a scene when the sound stops",
             "type": "boolean",
             "x-ledfx-leads": true
           },
@@ -30861,14 +31301,14 @@
               }
             ],
             "default": null,
-            "description": "Scene to activate after the configured silence timeout",
-            "title": "Scene Id"
+            "description": "Without one, the lights go dark.",
+            "title": "Scene"
           },
           "timeout_seconds": {
             "default": 5.0,
-            "description": "Continuous silence duration before activating the scene",
+            "description": "How long LedFx waits before it starts the scene.",
             "minimum": 0.0,
-            "title": "Timeout Seconds",
+            "title": "Seconds of silence",
             "type": "number"
           }
         },
@@ -30880,8 +31320,8 @@
         "properties": {
           "enabled": {
             "default": false,
-            "description": "Enable automatic silence scene handling",
-            "title": "Enabled",
+            "description": "When the sound is back, the lights go on with what they did before.",
+            "title": "Start a scene when the sound stops",
             "type": "boolean",
             "x-ledfx-leads": true
           },
@@ -30901,10 +31341,10 @@
           },
           "timeout_seconds": {
             "default": 5.0,
-            "description": "Continuous silence duration before activating the scene",
+            "description": "How long LedFx waits before it starts the scene.",
             "maximum": 86400,
             "minimum": 0.0,
-            "title": "Timeout Seconds",
+            "title": "Seconds of silence",
             "type": "number"
           }
         },
@@ -30918,8 +31358,8 @@
         "additionalProperties": false,
         "properties": {
           "enabled": {
-            "description": "Enable automatic silence scene handling",
-            "title": "Enabled",
+            "description": "When the sound is back, the lights go on with what they did before.",
+            "title": "Start a scene when the sound stops",
             "type": "boolean",
             "x-ledfx-leads": true
           },
@@ -30938,10 +31378,10 @@
             "title": "Scene Id"
           },
           "timeout_seconds": {
-            "description": "Continuous silence duration before activating the scene",
+            "description": "How long LedFx waits before it starts the scene.",
             "maximum": 86400,
             "minimum": 0.0,
-            "title": "Timeout Seconds",
+            "title": "Seconds of silence",
             "type": "number"
           }
         },
@@ -32745,7 +33185,11 @@
               "copy"
             ],
             "title": "Mapping",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "copy": "The same on each segment",
+              "span": "Across all segments"
+            }
           },
           "max_brightness": {
             "description": "Max brightness for the device",
@@ -32859,7 +33303,11 @@
               "copy"
             ],
             "title": "Mapping",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "copy": "The same on each segment",
+              "span": "Across all segments"
+            }
           },
           "max_brightness": {
             "description": "Max brightness for the device",
@@ -32972,7 +33420,11 @@
               "copy"
             ],
             "title": "Mapping",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "copy": "The same on each segment",
+              "span": "Across all segments"
+            }
           },
           "max_brightness": {
             "default": 1.0,

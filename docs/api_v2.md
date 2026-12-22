@@ -302,11 +302,12 @@ Settings schemas, for making forms:
 
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
   shows them. It is the schema v1 has at `/api/schemas`, but for the audio input,
-  which has `audio_device_id` in place of `audio_device`, a clearer
-  `description` of a few settings, MQTT's `topic`, and `x-ledfx-leads`, which only
-  v2 has. What `x-ledfx-enum-source`, `readOnly` and the frame rate `examples`
-  mean is the same too. `writeOnly` marks a secret, such as a password:
-  `secrets_set` on the device or integration says whether it has a value.
+  which has `audio_device_id` in place of `audio_device`, and for some titles and
+  descriptions, MQTT's `topic`, `x-ledfx-labels`, `x-ledfx-choice-help` and
+  `x-ledfx-leads`, which only v2 has. What `x-ledfx-enum-source`, `readOnly` and
+  the frame rate `examples` mean is the same too. `writeOnly` marks a secret,
+  such as a password: `secrets_set` on the device or integration says whether it
+  has a value.
 - MQTT's `topic` is required, and has no default. Its `examples` has a topic for a
   form to start with. Two LedFx on one broker need two topics: with the same one,
   each overwrites what the other publishes.
@@ -317,6 +318,9 @@ Settings schemas, for making forms:
   `ip_address` has `{"transmission": "unicast"}`. If the other setting has no
   value, its default counts; `null` and `""` here are no value. A config without
   it is a 422 at `body.config.<setting>`, together with whatever else is wrong.
+- `x-ledfx-labels` says what people call the values of a choice, by value:
+  `{"span": "Across all segments", "copy": "The same on each segment"}`.
+  `x-ledfx-choice-help` has a line of help for the values that need one.
 - `x-ledfx-leads` marks a switch that the other settings beside it depend on: they
   only matter while it is on. The silence scene's `enabled` has it.
 - A plugin type whose schema can't be made, or has a keyword the spec doesn't

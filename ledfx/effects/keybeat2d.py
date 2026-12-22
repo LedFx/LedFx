@@ -1,11 +1,12 @@
 import logging
 import os
 from dataclasses import dataclass
+from typing import Annotated
 
 from PIL import Image, ImageEnhance, ImageSequence
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, PictureSrc
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms, PictureSrc
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.effects.gifbase import GifBase
@@ -99,7 +100,9 @@ class Keybeat2d(Twod, GifBase):
             ge=-95,
             le=95,
         )
-        image_location: PictureSrc = Field("", description="Load gif from url or path")
+        image_location: Annotated[
+            PictureSrc, InForms(title="Picture", help="What the light shows.")
+        ] = Field("", description="Load gif from url or path")
         beat_frames: str = Field(
             "", description="Frame index to interpolate beats between"
         )

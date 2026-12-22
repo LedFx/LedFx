@@ -23,6 +23,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import (
     X_OMIT_DEFAULT,
     X_REQUIRED,
+    InForms,
     OutputSetting,
     Secret,
 )
@@ -280,7 +281,16 @@ class HueDevice(NetworkedDevice[HueOutput]):
             json_schema_extra={X_REQUIRED: True},
         )
         udp_port: Annotated[int, OutputSetting()] = Field(2100, description="port")
-        pixel_order: Annotated[Literal["channel", "position"], OutputSetting()] = Field(
+        pixel_order: Annotated[
+            Literal["channel", "position"],
+            OutputSetting(),
+            InForms(
+                labels={
+                    "channel": "As they were added in the Hue app",
+                    "position": "From left to right",
+                }
+            ),
+        ] = Field(
             "position",
             description=(
                 "Order of the zone's lights as pixels. 'position' sorts them left "

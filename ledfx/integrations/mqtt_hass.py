@@ -26,6 +26,7 @@ from ledfx.configuration.fields import (
     HIDDEN,
     X_REQUIRED,
     CoercedInt,
+    InForms,
     Secret,
     VirtualIdStr,
 )
@@ -128,12 +129,25 @@ class MQTT_HASS(Integration):
             description="Name of this HomeAssistant instance",
             json_schema_extra={X_REQUIRED: True},
         )
-        topic: Annotated[str, ADVANCED] = Field(
+        topic: Annotated[
+            str,
+            InForms(
+                title="Discovery prefix",
+                help="Change it only if you changed it in Home Assistant.",
+                advanced=True,
+            ),
+        ] = Field(
             "homeassistant",
             description="HomeAssistant's discovery prefix",
             json_schema_extra={X_REQUIRED: True},
         )
-        ip_address: str = Field(
+        ip_address: Annotated[
+            str,
+            InForms(
+                title="Address of the broker",
+                help="With Home Assistant's own broker, the address of Home Assistant. 127.0.0.1 is the computer LedFx runs on.",
+            ),
+        ] = Field(
             "127.0.0.1",
             description="MQTT ip address",
             json_schema_extra={X_REQUIRED: True},
@@ -145,7 +159,12 @@ class MQTT_HASS(Integration):
             le=65535,
             json_schema_extra={X_REQUIRED: True},
         )
-        username: str = Field("", description="MQTT username")
+        username: Annotated[
+            str,
+            InForms(
+                title="User name", help="Leave it empty if the broker asks for none."
+            ),
+        ] = Field("", description="MQTT username")
         password: Annotated[str, Secret()] = Field("", description="MQTT password")
         description: Annotated[str, HIDDEN] = Field(
             "MQTT Integration with auto-discovery", description="Internal Description"

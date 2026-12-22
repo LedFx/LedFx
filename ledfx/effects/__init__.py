@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 # from ledfx.effects.audio import FREQUENCY_RANGES
 from functools import cache, lru_cache
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Annotated, ClassVar
 
 import numpy as np
 from numpy.typing import NDArray
@@ -20,6 +20,7 @@ from ledfx.configuration.fields import (
     X_OMIT_DEFAULT,
     CoercedFloat,
     Color,
+    InForms,
     fields_from_source,
 )
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
@@ -398,7 +399,13 @@ class Effect(BaseRegistry):
         background_brightness: CoercedFloat = Field(
             1.0, description="Brightness of the background color", ge=0.0, le=1.0
         )
-        diag: bool = Field(False, description="Enable diagnostic logging")
+        diag: Annotated[
+            bool,
+            InForms(
+                title="Show the frame rate",
+                help="And how long LedFx takes to draw. It writes them to its log, too.",
+            ),
+        ] = Field(False, description="Enable diagnostic logging")
         advanced: bool | None = Field(
             None,
             json_schema_extra={X_OMIT_DEFAULT: True, X_LEGACY: {"description": False}},
