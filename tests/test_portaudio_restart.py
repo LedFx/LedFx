@@ -179,21 +179,21 @@ def test_a_device_that_cannot_be_described_does_not_stop_ledfx(
     assert audio_module._list_portaudio_devices().devices == ()
 
 
-def test_a_stream_that_does_not_stop_is_closed_and_opened_again(
+def test_a_stream_is_closed_without_waiting_for_it_to_stop(
     portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The driver fails to stop its stream. Before, LedFx did not close it
-    either, and gave up the change of the stream."""
+    """After PipeWire has restarted, PortAudio waits for ever in a stop (#1712)."""
     core = a_core(always_on=False, audio=MIC)
     listen(core)
     [first] = portaudio.streams
-    unplugged = MagicMock(side_effect=portaudio.PortAudioError("device unplugged"))
-    monkeypatch.setattr(first, "stop", unplugged)
+    stop = MagicMock()
+    monkeypatch.setattr(first, "stop", stop)
     source = core.audio_service.source
     assert source is not None
 
     source.reopen_stream()
 
+    stop.assert_not_called()
     assert not first.is_open
     assert open_devices(portaudio) == ["mic"]
 
