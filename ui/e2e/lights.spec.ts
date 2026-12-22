@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 import { startLedfx } from '../scripts/ledfx.ts';
-import { DESK, expect, PANEL, ROOM, SHELF, test } from './fixtures/ledfx';
+import { DESK, expect, PANEL, read, ROOM, SHELF, test } from './fixtures/ledfx';
 import { isLit, pixels } from './fixtures/pixels';
 
 const effectOf = async (request: APIRequestContext, id: string) =>
@@ -20,6 +20,25 @@ test('the start page shows every light, live', async ({ page }) => {
 	await expect.poll(() => pixels(shelf)).not.toBe(before);
 	await expect(page.getByLabel('Live preview of Panel')).toHaveJSProperty('height', 16);
 	await expect(page.locator('main')).not.toContainText(/(vrt|dev)_/);
+});
+
+test('an effect is found by what people call it, and says what it shows', async ({
+	page,
+	request
+}) => {
+	type Known = { kind: string; name: string; summary: string; search_words: string[] };
+	const all: Known[] = await read(request, '/api/v2/schemas');
+	const { name, summary, search_words } = all.find(
+		(each) => each.kind === 'effect' && each.search_words.length > 0
+	)!;
+	await page.goto(`/#/lights/${DESK}`);
+	const effects = page.getByRole('region', { name: 'Effects' });
+	await effects.getByRole('searchbox').fill(search_words[0]!.toUpperCase());
+	const tile = effects.getByRole('button', { name, exact: true });
+	await expect(tile).toHaveAccessibleDescription(summary);
+	await tile.click();
+	await expect(page.getByRole('region', { name: 'Settings' })).toContainText(summary);
+	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
 });
 
 test('an effect that somebody builds, renames or removes meanwhile', async ({ page, request }) => {

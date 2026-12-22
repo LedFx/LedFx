@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { VirtualId } from './api/types';
-import { whyNot, freeName } from './text';
+import { freeName, isFound, whyNot } from './text';
 
 test('says which light and why', () => {
 	const missed = [
@@ -15,4 +15,13 @@ test('says which light and why', () => {
 test('a name that is taken gets the first free number', () => {
 	expect(freeName('Bass wave', [])).toBe('Bass wave');
 	expect(freeName('Bass wave', ['bass wave ', 'Bass wave 2', 'Rain'])).toBe('Bass wave 3');
+});
+
+test('a search finds what has each of its words, in any order and place', () => {
+	const texts = ['Scan', 'A short bar that runs to and fro.', 'knight rider'];
+	for (const search of ['', ' scan ', 'BAR short', 'rider scan']) {
+		expect(isFound(search, ...texts), search).toBe(true);
+	}
+	expect(isFound('short ring', ...texts)).toBe(false);
+	expect(isFound('scana', ...texts)).toBe(false); // not across two texts
 });

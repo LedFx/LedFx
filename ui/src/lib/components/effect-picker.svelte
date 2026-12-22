@@ -24,8 +24,15 @@
 	let only = $state<string>();
 
 	const categories = $derived([...new Set(effects.map(({ category }) => category))].toSorted());
+	/** By what people call it too. Those with such a name come first. */
 	const found = $derived(
-		effects.filter(({ name, category }) => isFound(search, name, category)).toSorted(byName)
+		effects
+			.filter(({ name, category, summary, searchWords }) =>
+				isFound(search, name, category, summary ?? '', ...searchWords)
+			)
+			.toSorted(
+				(a, b) => Number(isFound(search, b.name)) - Number(isFound(search, a.name)) || byName(a, b)
+			)
 	);
 	const sections = $derived(
 		categories
@@ -57,6 +64,7 @@
 					<div class="relative grid">
 						<PictureTile
 							name={effect.name}
+							about={effect.summary ?? undefined}
 							current={effect.id === current}
 							starting={effect.id === starting}
 							onclick={() => onchoose(effect.id)}

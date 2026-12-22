@@ -56,6 +56,7 @@
 </div>
 
 {#if info}
+	{#if info.summary}<p class="mb-3 text-sm text-muted-foreground">{info.summary}</p>{/if}
 	<div class="mb-4 border-b pb-4">
 		<PresetPicker
 			light={light.id}
