@@ -23,22 +23,22 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def stops_from_0_to_1(gradient: ParsedGradient) -> list[tuple[RGB, float]]:
-    """The gradient's colour stops between 0 and 1, where the curve is drawn.
+    """The gradient's colour stops from 0 to 1, where the curve is drawn: one at
+    each end, and those between.
     CSS allows stops outside 0-100%: they shape the part that shows, so one
-    outside gives way to the colour the gradient has at that end."""
+    outside gives way to the colour the gradient has at that end. Of several
+    stops at one end, only the innermost shows."""
     stops = list(gradient.colors)
-    if all(0.0 <= position <= 1.0 for _, position in stops):
-        return stops
     if not all(math.isfinite(position) for _, position in stops):
-        # Nowhere to place it, and nothing to sample: drawn as before. v1 and
-        # stored configs can hold one; v2 refuses it.
+        # Nowhere to place it, and nothing to sample: drawn as before. The
+        # settings of an effect can hold one.
         return stops
+    at_start = [color for color, position in stops if position == 0.0]
+    at_end = [color for color, position in stops if position == 1.0]
+    start = at_start[-1] if at_start else parse_color(gradient.sample(0.0))
+    end = at_end[0] if at_end else parse_color(gradient.sample(1.0))
     inside = [(color, position) for color, position in stops if 0.0 < position < 1.0]
-    return [
-        (parse_color(gradient.sample(0.0)), 0.0),
-        *inside,
-        (parse_color(gradient.sample(1.0)), 1.0),
-    ]
+    return [(start, 0.0), *inside, (end, 1.0)]
 
 
 # After this long without a block of audio, the last bass level says nothing
