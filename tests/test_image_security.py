@@ -6,6 +6,7 @@ Tests file type validation (extension, MIME type, PIL format) and size limits.
 
 import io
 import os
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -228,6 +229,20 @@ def test_an_animation_that_breaks_off_in_a_later_frame_is_refused(
 
     with pytest.raises(Invalid, match="not a picture that LedFx can read"):
         image_from_url(url, force_refresh=True)
+
+
+@pytest.mark.parametrize("path", ["mine.gif", "subfolder/mine.gif"])
+def test_a_plain_path_is_a_picture_of_the_users(tmp_path: Path, path: str) -> None:
+    file = tmp_path / "assets" / path
+    file.parent.mkdir(parents=True)
+    Image.new("RGB", (10, 10), "red").save(file, "GIF")
+    opened = open_gif(path, config_dir=str(tmp_path))
+    assert opened is not None
+    assert opened.size == (10, 10)
+
+
+def test_a_built_in_picture_opens_without_a_config_folder() -> None:
+    assert open_gif("builtin://skull.gif") is not None
 
 
 class TestSSRFProtection:
