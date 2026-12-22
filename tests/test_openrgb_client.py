@@ -1,8 +1,10 @@
 """Listing the devices of an OpenRGB server, also of one that breaks off its
 answer: it must not hold a thread of LedFx, or LedFx can't exit."""
 
+import asyncio
 import contextlib
 import inspect
+import logging
 import socket
 import struct
 import threading
@@ -12,6 +14,7 @@ from collections.abc import Callable, Iterator
 
 import pytest
 from openrgb import OpenRGBClient
+from openrgb.orgb import Device
 from openrgb.utils import (
     ControllerData,
     DeviceType,
@@ -24,11 +27,12 @@ from openrgb.utils import (
     RGBColor,
 )
 
-from ledfx import openrgb_client
+from ledfx import openrgb_client, openrgb_discovery
 from ledfx.api.find_openrgb import _describe_devices
 from ledfx.devices.openrgb import connect_to_server
 from ledfx.devices.output_supervisor import OutputNotReady
-from ledfx.openrgb_discovery import devices_of_server
+from ledfx.openrgb_discovery import devices_of_server, find_openrgb_devices
+from tests.test_utilities.fake_ledfx import fake_ledfx
 
 # What the server does once it is asked for its first device.
 BreakOff = Callable[[socket.socket], None]
@@ -283,6 +287,55 @@ def test_an_openrgb_device_connects_under_its_name_and_without_delay(
 @pytest.fixture
 def short_wait(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(openrgb_client, "ANSWER_TIMEOUT_S", 0.5)
+
+
+@pytest.mark.parametrize(
+    "break_off",
+    [
+        say_nothing,
+        fall_silent_in_the_answer,
+        answer_a_byte_at_a_time,
+        announce_changes_without_end,
+    ],
+)
+async def test_a_cancelled_search_leaves_a_silent_server(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    break_off: BreakOff,
+) -> None:
+    """At once, not after the 15 seconds the server has to answer."""
+    was_asked = threading.Event()
+    thread_ended = threading.Event()
+
+    def watched(address: str, port: int, stop: threading.Event) -> list[Device]:
+        try:
+            return devices_of_server(address, port, stop)
+        finally:
+            thread_ended.set()
+
+    monkeypatch.setattr(openrgb_discovery, "devices_of_server", watched)
+
+    def asked(connection: socket.socket) -> None:
+        was_asked.set()
+        break_off(connection)
+
+    server = Server(break_off=asked)
+    search = asyncio.create_task(
+        find_openrgb_devices(fake_ledfx(), "127.0.0.1", server.port, [])
+    )
+    try:
+        while not was_asked.is_set():
+            await asyncio.sleep(0.01)
+        cancelled_at = time.monotonic()
+        search.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await search
+        assert thread_ended.is_set()
+        assert time.monotonic() - cancelled_at < 5
+        assert await asyncio.to_thread(server.client_left.wait, 5)
+        assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+    finally:
+        server.stop()
 
 
 @pytest.mark.usefixtures("short_wait")

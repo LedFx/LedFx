@@ -6,8 +6,12 @@ keeps LedFx from exiting.
 """
 
 import logging
+import math
 import socket
+import threading
 import time
+from collections.abc import Callable
+from typing import TypeVar
 
 from openrgb import OpenRGBClient
 from openrgb.network import NetworkClient
@@ -22,53 +26,82 @@ _LOGGER = logging.getLogger(__name__)
 
 # Seconds a server has, from the connection on, to say which devices it has.
 ANSWER_TIMEOUT_S = 15.0
+# Seconds until a client that is told to stop does so.
+STOP_WITHIN_S = 0.2
 # The most devices a server is believed to have: the library makes a list of
 # the size it is told.
 MAX_DEVICES = 1024
 # The most that is read at once: the library asks for all that is announced.
 _READ_SIZE = 65536
 
+T = TypeVar("T")
+
 
 class _AnswerSocket(socket.socket):
     """The connection to a server, which it takes over from sock. Reading from
-    it raises an error that the library knows, once the server has closed it or
-    has used up its time."""
+    it raises an OSError, once the server has closed it or has used up its time,
+    or once stop is set."""
 
-    def __init__(self, sock: socket.socket) -> None:
+    def __init__(self, sock: socket.socket, stop: threading.Event) -> None:
         super().__init__(sock.family, sock.type, sock.proto, sock.detach())
         # The library sends a request in two parts. TCP would hold back the
         # second until the first is acknowledged, some 40 ms for each device.
         self.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self._answer_by = time.monotonic() + ANSWER_TIMEOUT_S
+        self._stop = stop
 
-    def _limit_the_wait(self) -> None:
-        left = self._answer_by - time.monotonic()
-        if left <= 0:
-            raise TimeoutError("the OpenRGB server took too long to answer")
+    def _wait_for(self, read: Callable[[], T]) -> T:
+        """What read gives. It waits in short turns, to see a stop in time."""
         timeout = self.gettimeout()
-        self.settimeout(left if timeout is None else min(timeout, left))
+        patience = math.inf if timeout is None else timeout
+        give_up_at = min(self._answer_by, time.monotonic() + patience)
+        try:
+            while not self._stop.is_set():
+                left = give_up_at - time.monotonic()
+                if left <= 0:
+                    raise TimeoutError("the OpenRGB server took too long to answer")
+                self.settimeout(min(left, STOP_WITHIN_S))
+                try:
+                    return read()
+                except TimeoutError:
+                    continue
+        finally:
+            self.settimeout(timeout)
+        raise ConnectionAbortedError("nobody waits for the OpenRGB server any more")
 
     @override
     def recv(self, bufsize: int, flags: int = 0, /) -> bytes:
-        self._limit_the_wait()
-        data = super().recv(min(bufsize, _READ_SIZE), flags)
+        read = super().recv
+        data = self._wait_for(lambda: read(min(bufsize, _READ_SIZE), flags))
         if not data:
             raise ConnectionResetError("the OpenRGB server closed the connection")
         return data
 
     @override
     def recv_into(self, buffer: Buffer, nbytes: int = 0, flags: int = 0) -> int:
-        self._limit_the_wait()
-        read = super().recv_into(buffer, nbytes, flags)
-        if not read:
+        read = super().recv_into
+        size = self._wait_for(lambda: read(buffer, nbytes, flags))
+        if not size:
             raise ConnectionResetError("the OpenRGB server closed the connection")
-        return read
+        return size
 
 
 class _Connection(NetworkClient):
     """The library's connection, over an _AnswerSocket."""
 
     _sock: _AnswerSocket | None = None
+
+    def __init__(
+        self,
+        update_callback: Callable[[int, int, object], None],
+        address: str,
+        port: int,
+        name: str,
+        protocol_version: int | None,
+        stop: threading.Event,
+    ) -> None:
+        self._stop = stop  # first, as the library's connects
+        super().__init__(update_callback, address, port, name, protocol_version)
 
     @property
     @override
@@ -78,7 +111,7 @@ class _Connection(NetworkClient):
     @sock.setter
     @override
     def sock(self, sock: socket.socket | None) -> None:
-        self._sock = None if sock is None else _AnswerSocket(sock)
+        self._sock = None if sock is None else _AnswerSocket(sock, self._stop)
 
     @override
     def read(self) -> None:
@@ -105,7 +138,9 @@ class EndingOpenRGBClient(OpenRGBClient):
     the place of one whose description can't be read. Blocking, for
     little more than ANSWER_TIMEOUT_S at most. With protocol version 4 (the
     library's default) up to twice as long: when the server leaves the last
-    request, for its plugins, unanswered, the library connects again."""
+    request, for its plugins, unanswered, the library connects again.
+    Setting stop, from any thread, ends it with an OSError: at once, or within a
+    second while it still connects."""
 
     def __init__(
         self,
@@ -113,6 +148,7 @@ class EndingOpenRGBClient(OpenRGBClient):
         port: int,
         name: str = "openrgb-python",
         protocol_version: int | None = None,
+        stop: threading.Event | None = None,
     ) -> None:
         # In place of OpenRGBClient's, which makes a NetworkClient itself.
         self.device_num = 0
@@ -122,7 +158,14 @@ class EndingOpenRGBClient(OpenRGBClient):
         self.address = address
         self.port = port
         self.name = name
-        self.comms = _Connection(self._callback, address, port, name, protocol_version)
+        self.comms = _Connection(
+            self._callback,
+            address,
+            port,
+            name,
+            protocol_version,
+            threading.Event() if stop is None else stop,
+        )
         self.update()
 
     @override

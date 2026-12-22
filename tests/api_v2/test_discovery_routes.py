@@ -374,7 +374,9 @@ async def test_one_openrgb_server_is_asked_once_at_a_time(
     """Asking a silent server holds a thread until it is given up."""
     all_asked = threading.Event()
 
-    def silent_server(address: str, port: int) -> list[ServerDevice]:
+    def silent_server(
+        address: str, port: int, stop: threading.Event
+    ) -> list[ServerDevice]:
         all_asked.wait(30)
         return []
 
