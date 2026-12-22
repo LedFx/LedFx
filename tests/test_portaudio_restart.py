@@ -322,6 +322,29 @@ def test_an_input_that_moved_is_opened_again_after_the_restart(
     assert core.config.audio.audio_device == 1
 
 
+def test_an_equal_card_plugged_in_during_the_restart_does_not_become_the_choice(
+    portaudio: FakePortAudio,
+) -> None:
+    """It gets the lower card number, and with it the id that the other had. The
+    chosen card keeps its index, as another input went."""
+    card, new_card = "USB Audio: - (hw:2,0)", "USB Audio: - (hw:1,0)"
+    portaudio.plugged_in = ["line", card]
+    core = a_core(always_on=False, audio=AudioConfig())
+    assert AudioInputSource.restart_portaudio(core)
+    core.audio_service.select_device(1)
+    portaudio.busy[card] = 1
+    portaudio.plugged_in = [new_card, card]
+
+    listen(core)
+    assert open_devices(portaudio) == [card]
+    status = core.audio_service.input_status()
+    assert (status.active_id, status.reason) == (status.chosen_id, None)
+
+    later = core.config.audio.model_copy(update={"delay_ms": 5})
+    core.audio_service.apply_audio_config(later)
+    assert open_devices(portaudio) == [card]
+
+
 def test_an_input_that_went_is_replaced_by_the_default_after_the_restart(
     portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -338,6 +361,7 @@ def test_an_input_that_went_is_replaced_by_the_default_after_the_restart(
 
     assert open_devices(portaudio) == ["line"]
     assert AudioInputSource.active_device_name() == "JACK: line"
+    assert core.config.audio.audio_device == 1
     assert core.config.audio.audio_device_name == "ALSA: mic"  # still chosen
 
 
@@ -374,6 +398,7 @@ def test_inputs_that_change_between_the_restarts_do_not_mislead_the_fallback(
 
     listen(core)
 
+    assert lists == []
     assert open_devices(portaudio) == ["line"]
     assert AudioInputSource.active_device_name() == "ALSA: line"
 

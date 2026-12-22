@@ -1407,6 +1407,11 @@ class AudioInputSource:
         if tried is not None and restart_and_list_again():
             found = find_again(list_inputs(self.input_devices(portaudio)), tried)
             if found is not None and try_open_device(found.index):
+                same_card = find_same_card([found], tried)
+                if same_card and self._config.audio_device_id == tried.id:
+                    # Its id counts the equal cards, which may have changed.
+                    self._set_config(audio_device_id=same_card.id)
+                    self._persist_config()
                 _LOGGER.info(
                     "Audio device [%s] opened successfully after PortAudio reinit.",
                     found.index,
