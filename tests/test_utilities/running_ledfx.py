@@ -20,7 +20,7 @@ PORT_TAKEN = "address already in use"
 class RunningLedFx:
     """LedFx started as a command, with its log in a file."""
 
-    def __init__(self, folder: Path, port: int) -> None:
+    def __init__(self, folder: Path, port: int, log_level: str = "-v") -> None:
         folder.mkdir()
         self.port = port
         self._log_path = folder / "ledfx.log"
@@ -37,7 +37,7 @@ class RunningLedFx:
                     str(PortPicker.pick_port()),
                     "-c",
                     str(folder / "config"),
-                    "-v",
+                    log_level,
                 ],
                 stdout=log,
                 stderr=subprocess.STDOUT,
@@ -76,14 +76,18 @@ class RunningLedFx:
             self.process.wait()
 
 
-def start_ledfx(folder: Path, max_tries: int = 3) -> RunningLedFx:
+def start_ledfx(
+    folder: Path, max_tries: int = 3, log_level: str = "-v"
+) -> RunningLedFx:
     """Start LedFx and wait until it answers. The caller kills it.
 
     Another process can take a free port before LedFx binds it, so a LedFx
     that lost its port is started again on another."""
     last_log = ""
     for attempt in range(max_tries):
-        ledfx = RunningLedFx(folder / f"ledfx-{attempt}", PortPicker.pick_port())
+        ledfx = RunningLedFx(
+            folder / f"ledfx-{attempt}", PortPicker.pick_port(), log_level
+        )
         try:
             if ledfx.wait_for_its_port():
                 ledfx.wait_until_it_answers()
