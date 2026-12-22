@@ -953,21 +953,30 @@
     "description": "The virtual from which to source the mask",
     "title": "Mask",
     "type": "string",
-    "x-ledfx-enum-source": "virtuals"
+    "x-ledfx-enum-source": "virtuals",
+    "x-ledfx-v2": {
+     "description": "The light whose picture is the mask."
+    }
    },
    "foreground": {
     "default": "",
     "description": "The virtual from which to source the foreground",
     "title": "Foreground",
     "type": "string",
-    "x-ledfx-enum-source": "virtuals"
+    "x-ledfx-enum-source": "virtuals",
+    "x-ledfx-v2": {
+     "description": "The light whose picture is the foreground."
+    }
    },
    "background": {
     "default": "",
     "description": "The virtual from which to source the background",
     "title": "Background",
     "type": "string",
-    "x-ledfx-enum-source": "virtuals"
+    "x-ledfx-enum-source": "virtuals",
+    "x-ledfx-v2": {
+     "description": "The light whose picture is the background."
+    }
    },
    "invert_mask": {
     "default": false,
@@ -7343,7 +7352,11 @@
     "title": "Source Virtual",
     "type": "string",
     "x-ledfx-enum-source": "virtuals",
-    "x-ledfx-legacy-source": "virtuals"
+    "x-ledfx-legacy-source": "virtuals",
+    "x-ledfx-v2": {
+     "description": "The light whose pixels it takes.",
+     "title": "Source light"
+    }
    },
    "edges": {
     "default": 0,
@@ -10911,7 +10924,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -10986,7 +11002,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -11057,7 +11076,10 @@
     "description": "Number of pixels to consume per device. Pre and post ambles are repeated per device. By default (0) all pixels will be used by one instance",
     "minimum": 0,
     "title": "Pixels Per Device",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "If several Art-Net devices share these pixels: how many each one takes. The pre and post amble are sent for each. 0: one device takes them all."
+    }
    },
    "dmx_start_address": {
     "default": 1,
@@ -11119,7 +11141,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -11189,7 +11214,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -11232,7 +11260,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -11336,7 +11367,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -11402,7 +11436,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -11476,7 +11513,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "center_offset": {
     "default": 0,
@@ -11518,7 +11558,10 @@
     "default": false,
     "description": "Auto-Generate a virtual for each segments",
     "title": "Create Segments",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Adds a light for each group of pads, when the Launchpad is added."
+    }
    },
    "alpha_options": {
     "default": false,
@@ -11545,7 +11588,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -11687,7 +11733,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -11769,7 +11818,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -11860,7 +11912,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "openrgb_id": {
     "default": 0,
@@ -11895,7 +11950,10 @@
     "default": false,
     "description": "Create a virtual for each OpenRGB zone when the device is added",
     "title": "Create Segments",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Adds a light for each zone of the device, when the device is added."
+    }
    }
   },
   "required": [
@@ -11911,7 +11969,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -12001,7 +12062,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -12084,7 +12148,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -12164,7 +12231,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -12217,7 +12287,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -12308,7 +12381,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "center_offset": {
     "default": 0,
@@ -12378,7 +12454,10 @@
     "description": "Friendly name for the device",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "icon_name": {
     "default": "mdi:led-strip",
@@ -12432,7 +12511,10 @@
     "description": "Name of this integration instance",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "description": {
     "default": "Art-Net DMX input bridge",
@@ -12509,7 +12591,10 @@
     "description": "Name of this integration instance and associated settings",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "topic": {
     "default": "",
@@ -12595,7 +12680,10 @@
     "description": "Name of this HomeAssistant instance",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "topic": {
     "default": "homeassistant",
@@ -12685,7 +12773,10 @@
     "description": "Name of this integration instance and associated settings",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "description": {
     "default": "Web Api Integration for Q Light Controller Plus",
@@ -12725,7 +12816,10 @@
     "description": "Name of this integration instance and associated settings",
     "title": "Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
    },
    "description": {
     "default": "Activate scenes with Spotify",

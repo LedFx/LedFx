@@ -223,7 +223,9 @@ class QLC(Integration):
     SUMMARY = "Scenes and effects of LedFx press buttons and move sliders in QLC+."
 
     class Config(PluginConfig):
-        name: Annotated[str, ADVANCED] = Field(
+        name: Annotated[
+            str, InForms(help="What you want to call it.", advanced=True)
+        ] = Field(
             "QLC+",
             description="Name of this integration instance and associated settings",
             json_schema_extra={X_REQUIRED: True},

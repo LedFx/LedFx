@@ -8,7 +8,7 @@ from pydantic import Field
 from typing_extensions import TypedDict, override
 
 import ledfx.devices.launchpad_lib as launchpad
-from ledfx.configuration.fields import X_REQUIRED, OutputSetting
+from ledfx.configuration.fields import X_REQUIRED, InForms, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import Device, SubVirtual
 from ledfx.devices.context import DeviceContext
@@ -191,9 +191,12 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
             json_schema_extra={X_REQUIRED: True},
         )
         icon_name: str = Field("launchpad", description="Icon for the device*")
-        create_segments: bool = Field(
-            False, description="Auto-Generate a virtual for each segments"
-        )
+        create_segments: Annotated[
+            bool,
+            InForms(
+                help="Adds a light for each group of pads, when the Launchpad is added."
+            ),
+        ] = Field(False, description="Auto-Generate a virtual for each segments")
         alpha_options: bool = Field(
             False, description="Dark and dangerous features of the damned"
         )

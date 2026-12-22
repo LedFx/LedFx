@@ -126,7 +126,7 @@ class ActivateSceneBody(BaseModel):
 
 
 class GoDark(BaseModel):
-    """Clear every virtual, so that the lights go dark. What ran before comes back
+    """Stop the effects, so that the lights go dark. What ran before comes back
     with the sound."""
 
     model_config = _STRICT

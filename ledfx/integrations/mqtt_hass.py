@@ -22,7 +22,6 @@ from typing_extensions import override
 from ledfx.api.jsonutil import dumps
 from ledfx.color import coerce_color, parse_color
 from ledfx.configuration.fields import (
-    ADVANCED,
     HIDDEN,
     X_REQUIRED,
     CoercedInt,
@@ -135,7 +134,9 @@ class MQTT_HASS(Integration):
     SUMMARY = "Your lights and scenes appear in Home Assistant."
 
     class Config(PluginConfig):
-        name: Annotated[str, ADVANCED] = Field(
+        name: Annotated[
+            str, InForms(help="What you want to call it.", advanced=True)
+        ] = Field(
             "Home Assistant",
             description="Name of this HomeAssistant instance",
             json_schema_extra={X_REQUIRED: True},

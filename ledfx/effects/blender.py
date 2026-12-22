@@ -5,7 +5,13 @@ import numpy as np
 from PIL import Image, ImageOps
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, OneOf, VirtualId, VirtualIdStr
+from ledfx.configuration.fields import (
+    CoercedFloat,
+    InForms,
+    OneOf,
+    VirtualId,
+    VirtualIdStr,
+)
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.errors import NotFound, Unavailable
@@ -127,15 +133,21 @@ class Blender(AudioReactiveEffect):
             "2d full",
             description="How to stretch the foreground source pixles to the effect pixels",
         )
-        mask: VirtualId = Field(
+        mask: Annotated[
+            VirtualId, InForms(help="The light whose picture is the mask.")
+        ] = Field(
             VirtualIdStr(""),
             description="The virtual from which to source the mask",
         )
-        foreground: VirtualId = Field(
+        foreground: Annotated[
+            VirtualId, InForms(help="The light whose picture is the foreground.")
+        ] = Field(
             VirtualIdStr(""),
             description="The virtual from which to source the foreground",
         )
-        background: VirtualId = Field(
+        background: Annotated[
+            VirtualId, InForms(help="The light whose picture is the background.")
+        ] = Field(
             VirtualIdStr(""),
             description="The virtual from which to source the background",
         )

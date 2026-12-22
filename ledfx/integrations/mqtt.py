@@ -16,7 +16,6 @@ from typing_extensions import override
 
 from ledfx.api.jsonutil import dumps
 from ledfx.configuration.fields import (
-    ADVANCED,
     X_REQUIRED,
     X_V2,
     CoercedInt,
@@ -551,7 +550,9 @@ class MQTT(Integration):
     SUMMARY = "Buttons, sensors and other programs start your scenes with a message."
 
     class Config(PluginConfig):
-        name: Annotated[str, ADVANCED] = Field(
+        name: Annotated[
+            str, InForms(help="What you want to call it.", advanced=True)
+        ] = Field(
             "MQTT",
             description="Name of this integration instance and associated settings",
             json_schema_extra={X_REQUIRED: True},
