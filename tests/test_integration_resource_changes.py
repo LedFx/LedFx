@@ -111,11 +111,17 @@ async def test_an_address_that_is_not_found_changed_a_connecting_one(
 async def test_a_new_reason_for_its_trouble_changed_it(ledfx: MagicMock) -> None:
     """Also while its status stays the same: it still tries to connect."""
     await ledfx.integrations.set_active("spotify", True)
+    await settled(ledfx)
     spotify(ledfx)._show_connected(False)
     await settled(ledfx)
-    spotify(ledfx)._failed(TroubleCode.NO_ANSWER, "No answer from the broker")
-    assert await settled(ledfx) == [CHANGED]
-    spotify(ledfx)._failed(TroubleCode.NO_ANSWER, "No answer from the broker")
+    for code, reason in (
+        (TroubleCode.NO_ANSWER, "No answer from the broker"),
+        (TroubleCode.WRONG_LOGIN, "The broker asks for a login"),
+    ):
+        spotify(ledfx)._failed(code, reason)
+        assert await settled(ledfx) == [CHANGED]
+        assert spotify(ledfx).status is Status.CONNECTING
+    spotify(ledfx)._failed(TroubleCode.WRONG_LOGIN, "The broker asks for a login")
     assert await settled(ledfx) == []
 
 
@@ -151,6 +157,27 @@ async def test_a_deleted_one_is_removed_and_says_nothing_as_it_stops(
     await settled(ledfx)
     await ledfx.integrations.remove("spotify")
     assert await settled(ledfx) == [REMOVED]
+
+
+async def test_one_deleted_while_it_is_switched_off_stays_removed(
+    ledfx: MagicMock,
+) -> None:
+    """QLC+ is switched off once its websocket has closed."""
+    qlc = ledfx.integrations.add("qlc", {"name": "QLC", "ip_address": "192.0.2.1"})
+    with patch.object(qlc, "connect", AsyncMock()):
+        await ledfx.integrations.set_active(qlc.id, True)
+        await settled(ledfx)
+    closed = asyncio.Event()
+    with patch.object(qlc, "disconnect", closed.wait):
+        switched_off = asyncio.create_task(ledfx.integrations.set_active(qlc.id, False))
+        await asyncio.sleep(0)
+        removed = asyncio.create_task(ledfx.integrations.remove(qlc.id))
+        await asyncio.sleep(0)
+        closed.set()
+        with pytest.raises(NotFound):
+            await switched_off
+        await removed
+    assert (await settled(ledfx))[-1] == ("integration", qlc.id, "removed")
 
 
 async def test_a_refused_change_says_nothing(ledfx: MagicMock) -> None:

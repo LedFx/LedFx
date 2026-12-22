@@ -27,7 +27,12 @@ from ledfx.api.v2.models.live import (
     ResourceNotice,
     ServerMessage,
 )
-from ledfx.api.websocket_stop import call_on_stop, close_socket, flushed
+from ledfx.api.websocket_stop import (
+    StopLimit,
+    call_on_stop,
+    close_socket,
+    flushed,
+)
 from ledfx.errors import Conflict
 
 if TYPE_CHECKING:
@@ -163,7 +168,11 @@ class Connection:
             task = asyncio.current_task()
             if task is not None and task.cancelling():
                 raise
-            await flushed(self.request)
+            stop_limit = StopLimit(self._ledfx, self.request)
+            try:
+                await flushed(self.request)
+            finally:
+                stop_limit.cancel()
         finally:
             drop.cancel()
 

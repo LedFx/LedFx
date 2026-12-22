@@ -42,7 +42,7 @@ def call_on_stop(
     return remove_listener
 
 
-class _StopLimit:
+class StopLimit:
     """Drops a connection STOP_CLOSE_TIMEOUT after LedFx begins to stop, or
     after now if it already has."""
 
@@ -89,7 +89,7 @@ async def close_socket(
     answers, must not hold up the stop, also when the close began before it:
     its connection is dropped STOP_CLOSE_TIMEOUT into the stop.
     """
-    limit = _StopLimit(ledfx, request)
+    limit = StopLimit(ledfx, request)
     try:
         try:
             await socket.close(

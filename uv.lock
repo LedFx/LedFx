@@ -1556,7 +1556,7 @@ docs = [
 
 [package.metadata]
 requires-dist = [
-    { name = "aiohttp", specifier = ">=3.14.0,<4.0.0" },
+    { name = "aiohttp", specifier = ">=3.14.1,<4.0.0" },
     { name = "aiosendspin", marker = "python_full_version >= '3.12'", specifier = ">=9.1.1,<9.2.0" },
     { name = "aubio-ledfx", specifier = ">=0.6.0" },
     { name = "audio-hotplug", specifier = ">=0.1.0" },
