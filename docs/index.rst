@@ -10,6 +10,7 @@
    /security
    /developer/developer
    /developer/releasing_a_patch
+   /developer/crash_reports
    /developer/architecture
    /developer/guides
    /README
