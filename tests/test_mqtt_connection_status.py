@@ -8,6 +8,7 @@ import socket
 import threading
 import time
 from collections.abc import AsyncIterator, Callable
+from typing import TYPE_CHECKING, cast
 
 import paho.mqtt.client as mqtt
 import pytest
@@ -19,6 +20,9 @@ from ledfx.integrations.mqtt import MQTT
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.loopback_broker import NOT_AUTHORISED, LoopbackBroker
+
+if TYPE_CHECKING:
+    from paho.mqtt.client import SocketLike  # paho declares it for checkers only
 
 both_kinds = pytest.mark.parametrize("kind", ["mqtt", "mqtt_hass"])
 
@@ -220,6 +224,12 @@ async def test_a_stopped_client_sends_nothing_more(
     await deleting
 
     assert broker.published_topics == []
+
+
+def test_hanging_up_a_connection_that_has_ended_already() -> None:
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+    with socket.socket() as not_connected:  # shutdown() raises OSError
+        mqtt_module._hang_up(client, None, cast("SocketLike", not_connected))
 
 
 async def test_a_clean_up_is_sent_again_after_a_lost_connection(
