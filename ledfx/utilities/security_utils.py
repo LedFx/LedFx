@@ -73,6 +73,33 @@ def _without_login_and_query(location: str) -> str:
 
 # Letters of any language, as in "küche.local".
 _HOST_NAME = re.compile(r"[\w.-]+")
+# An IPv6 address in a URL, with or without a port.
+_IN_BRACKETS = re.compile(r"\[([^\]]+)\](?::[0-9]+)?")
+
+
+def _ip_address(text: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """text as an IP address, or None. Python takes any text as the scope of an
+    IPv6 address, as in "fe80::1%eth0?token=x": it must be the name of a network
+    interface."""
+    try:
+        address = ipaddress.ip_address(text)
+    except ValueError:
+        return None
+    scope = getattr(address, "scope_id", None)
+    if scope is not None and not _HOST_NAME.fullmatch(scope):
+        return None
+    return address
+
+
+def is_host(address: str) -> bool:
+    """Whether address is a host name or an IP address, and nothing else."""
+    if _ip_address(address) is not None:
+        return True
+    try:
+        address.encode("idna")  # raises for a part that is empty or too long
+    except UnicodeError:
+        return False
+    return _HOST_NAME.fullmatch(address) is not None
 
 
 def host_for_people(address: str) -> str | None:
@@ -80,20 +107,76 @@ def host_for_people(address: str) -> str | None:
     whole URL with a login. None when what looks like the host may be a part of
     the login, as in "me:secret"."""
     text = address.strip()
-    try:
-        return str(ipaddress.ip_address(text))
-    except ValueError:
-        pass
+    if (ip_address := _ip_address(text)) is not None:
+        return str(ip_address)
     try:
         parsed = urllib.parse.urlsplit(text if "://" in text else f"//{text}")
     except ValueError:
         return None
     if "@" in parsed.path + parsed.query + parsed.fragment:
         return None  # a login with a raw / ? or # in it
-    host, _, port = parsed.netloc.rpartition("@")[2].partition(":")
+    after_login = parsed.netloc.rpartition("@")[2]
+    in_brackets = _IN_BRACKETS.fullmatch(after_login)
+    if in_brackets:
+        ip_address = _ip_address(in_brackets[1])
+        return None if ip_address is None else str(ip_address)
+    host, _, port = after_login.partition(":")
     if port and not re.fullmatch("[0-9]+", port):
         return None
     return host if _HOST_NAME.fullmatch(host) else None
+
+
+def address_without_login(address: str) -> str:
+    """address as it is when no login or token can be in it: a host, with a
+    port or the scheme of a service maybe. Else the host in it: "" when host_for_people can't
+    tell it from a login."""
+    if is_host(address.strip()):
+        return address
+    host = host_for_people(address)
+    if host is None:
+        return ""
+    text = address.strip()
+    parsed = urllib.parse.urlsplit(text if "://" in text else f"//{text}")
+    has_more = "@" in text or parsed.path not in ("", "/") or parsed.query
+    # A token can be written as a scheme too.
+    odd_scheme = "://" in text and parsed.scheme.lower() not in _SCHEMES
+    return host if has_more or parsed.fragment or odd_scheme else address
+
+
+# The schemes of the services that LedFx connects to by an address.
+_SCHEMES = frozenset({"mqtt", "mqtts", "ws", "wss", "tcp"})
+
+
+def ws_url_without_login(url: str) -> str:
+    """A WebSocket URL (ws or wss) without its login, query and fragment,
+    which can hold a token. A token in the path or in its ;parameters stays:
+    LedFx needs the path to connect. "" when it is no such URL with a host,
+    or when the scope of an IPv6 address in it is no interface name."""
+    text = url.strip()
+    try:
+        parsed = urllib.parse.urlsplit(text)
+        _ = parsed.port  # raises for a port that isn't one
+    except ValueError:
+        return ""
+    if parsed.scheme not in ("ws", "wss") or not parsed.netloc:
+        return ""
+    if "@" in parsed.path + parsed.query + parsed.fragment:
+        return ""  # a login with a raw / ? or # in it
+    host = parsed.netloc.rpartition("@")[2]
+    if host.startswith("["):
+        in_brackets = _IN_BRACKETS.fullmatch(host)
+        if in_brackets is None or _ip_address(in_brackets[1]) is None:
+            return ""
+    return urllib.parse.urlunsplit((parsed.scheme, host, parsed.path, "", ""))
+
+
+def ws_url_has_login_or_token(url: str) -> bool:
+    """Whether ws_url_without_login takes a login, a query or a fragment out
+    of url, or all of it. A scheme in capitals or an empty ? is no secret."""
+    if not ws_url_without_login(url):
+        return bool(url.strip())
+    parsed = urllib.parse.urlsplit(url.strip())
+    return "@" in parsed.netloc or bool(parsed.query) or bool(parsed.fragment)
 
 
 def _path_for_log(path: str) -> str:

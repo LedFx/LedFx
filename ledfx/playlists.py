@@ -30,6 +30,7 @@ from ledfx.events import (
     ResourceChange,
     ResourceChangedEvent,
 )
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
 from ledfx.playlist_order import order_after_change
 from ledfx.utils import generate_id
@@ -307,6 +308,7 @@ class PlaylistManager:
         leaves with none is deleted too, as no items means every scene. Call
         follow_deletion next, for the running one. Does not save:
         SceneManager.destroy does."""
+        assert_loop_thread(self._core.loop)
         for playlist_id, playlist in list(self._core.config.playlists.items()):
             remaining = [item for item in playlist.items if item.scene_id != scene_id]
             if len(remaining) == len(playlist.items):
@@ -493,16 +495,19 @@ class PlaylistManager:
             )
             self._active_index = 0
 
-    def _begin_item(self, pid: str, order_pos: int, scene_id: str) -> None:
-        """Activate an item's scene, and tell the clients."""
+    def _begin_item(
+        self, pid: str, order_pos: int, scene_id: str, *, skipped_to: bool
+    ) -> None:
+        """Activate an item's scene, and tell the clients. Only a step to an item
+        that the user skipped to counts as the user's."""
+        events = getattr(self._core, "events", None)
+        automated = getattr(events, "automated", nullcontext)
         # Skip the scene's own final save during playback (the manager
         # still saves each effect change)
         try:
             if self._skip_scene_on_resume:
                 self._skip_scene_on_resume = False
             elif hasattr(self._core, "scenes"):
-                events = getattr(self._core, "events", None)
-                automated = getattr(events, "automated", nullcontext)
                 with automated():
                     self._core.scenes.activate(scene_id, save_config_after=False)
         except SafeMode:
@@ -518,24 +523,28 @@ class PlaylistManager:
 
         # Emit an event that we activated a scene / advanced
         try:
-            self._core.events.fire_event(
-                PlaylistAdvancedEvent(
-                    pid,
-                    order_pos,
-                    scene_id,
-                    effective_duration_ms=self._item_effective_duration_ms,
+            with nullcontext() if skipped_to else automated():
+                self._core.events.fire_event(
+                    PlaylistAdvancedEvent(
+                        pid,
+                        order_pos,
+                        scene_id,
+                        effective_duration_ms=self._item_effective_duration_ms,
+                    )
                 )
-            )
         except Exception:  # noqa: BLE001, S110
             # don't let event failures break playlist
             pass
 
     # Runtime controls
-    async def _runner(self, pid: str, *, goes_on: bool = False):
+    async def _runner(
+        self, pid: str, *, goes_on: bool = False, skipped_to: bool = False
+    ):
         """Internal runner that activates scenes in order for the active playlist.
 
         Uses self._runtime_items which is always set by start() before runner is called.
-        With goes_on, the first item is one whose scene plays already.
+        With goes_on, the first item is one whose scene plays already. With
+        skipped_to, it is the one the user skipped to.
         """
         try:
             while self._active_playlist_id == pid:
@@ -594,8 +603,10 @@ class PlaylistManager:
                 # Wrap activation, event emission, sleeping and advancements in a try/finally
                 try:
                     if not goes_on:
-                        self._begin_item(pid, order_pos, scene_id)
-                    goes_on = False
+                        self._begin_item(
+                            pid, order_pos, scene_id, skipped_to=skipped_to
+                        )
+                    goes_on = skipped_to = False
 
                     # Wait for the duration unless paused or cancelled
                     try:
@@ -1024,7 +1035,9 @@ class PlaylistManager:
 
         # Restart runner to pick up new index immediately
         await self._end_runner()
-        self._task = asyncio.create_task(self._runner(self._active_playlist_id))
+        self._task = asyncio.create_task(
+            self._runner(self._active_playlist_id, skipped_to=True)
+        )
         return True
 
     async def prev(self) -> bool:

@@ -22,7 +22,7 @@ class Strobe(AudioReactiveEffect, GradientEffect):
 
     NAME = "BPM Strobe"
     CATEGORY = "BPM"
-    HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll"]
+    HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(GradientEffect.Config):
         strobe_frequency: Annotated[str, OneOf(list(STROBE_MAPPINGS.keys()))] = Field(

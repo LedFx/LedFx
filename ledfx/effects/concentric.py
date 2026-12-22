@@ -22,6 +22,7 @@ class Concentric(Twod, GradientEffect):
     HIDDEN_KEYS = (
         *Twod.HIDDEN_KEYS,  # preserves 'blur', 'mirror', etc.
         "gradient_roll",
+        "gradient_roll_bass",
         "background_color",
         "background_brightness",
         "test",

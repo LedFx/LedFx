@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import threading
 import time
@@ -82,11 +83,13 @@ from ledfx.temporary_effects import (
 from ledfx.transitions import Transitions
 from ledfx.utils import (
     GAP,
+    MAX_ID_LENGTH,
     Teleplot,
     fps_to_sleep_interval,
     generate_id,
     get_icon_name,
     is_gap_device,
+    pixel_range_problem,
 )
 
 if TYPE_CHECKING:
@@ -98,8 +101,6 @@ _LOGGER = logging.getLogger(__name__)
 # which win over /virtuals/{virtual_id}: add() refuses them.
 RESERVED_IDS = frozenset({"oneshot", "force-color"})
 
-# The longest id VirtualManager.add makes (the v2 id parameters accept no more).
-MAX_ID_LENGTH = 128
 # The most pixels a virtual's gaps may take together in a request: a matrix
 # of 512 x 512. No device bounds a gap, and the effect draws its pixels too.
 MAX_GAP_PIXELS = 512 * 512
@@ -162,6 +163,7 @@ class VirtualChanges:
     config: VirtualConfig | None = None
     segments: list[Segment] | None = None
     active: bool | None = None
+    dmx_paused: bool | None = None
 
 
 def unknown_device(device_id: str) -> str:
@@ -192,14 +194,7 @@ def segment_problem(
     device = devices.get(device_id)
     if device is None:
         return "device_id", unknown_device(device_id)
-    last = device.pixel_count - 1
-    if start > end:
-        return "start", "start must not be after end"
-    if start < 0 or start > last:
-        return "start", f"start must be within the device's pixels 0..{last}"
-    if end > last:
-        return "end", f"end must be within the device's pixels 0..{last}"
-    return None
+    return pixel_range_problem(device.pixel_count, start, end)
 
 
 def repaired_frequency(config: VirtualConfig) -> VirtualConfig:
@@ -316,6 +311,8 @@ class Virtual:
         # by the size it had when they were set (VirtualManager.fit_to_device).
         self.spans_own_device = False
         self._calibration = False
+        # Ends calibration that runs for a limited time.
+        self._calibration_end: asyncio.TimerHandle | None = None
         self._hl_state = False
         self._hl_device = None
         self._hl_start = 0
@@ -368,10 +365,8 @@ class Virtual:
         # Initialize transitions - will be resized in _reactivate_effect() when effect activates
         self.transitions = Transitions(0)
 
-    def __del__(self):
-        self.active = False
-
     def activate_segments(self, segments):
+        assert_loop_thread(self._ledfx.loop)
         # Always use optimized batch mode for segment activation
         # Group segments by device for batch adding
         segments_by_device = {}
@@ -392,6 +387,7 @@ class Virtual:
             device.add_segments_batch(self.id, device_segments)
 
     def deactivate_segments(self):
+        assert_loop_thread(self._ledfx.loop)
         for device in self._devices:
             device.clear_virtual_segments(self.id)
 
@@ -439,6 +435,7 @@ class Virtual:
         return segment
 
     def invalidate_cached_props(self):
+        assert_loop_thread(self._ledfx.loop)
         # invalidate cached properties
         for prop in [
             "pixel_count",
@@ -475,6 +472,7 @@ class Virtual:
         Returns:
             None
         """
+        assert_loop_thread(self._ledfx.loop)
         with self.lock:
             if not isinstance(segments_config, (list, tuple)):
                 raise ValueError(  # noqa: TRY004 - callers catch ValueError
@@ -656,7 +654,7 @@ class Virtual:
 
         self._device_remap = device_remap
 
-    def set_effect(self, effect, *, transition: bool = True):
+    def set_effect(self, effect, *, transition: bool = True, run: bool = True):
         """
         Sets the active effect for the virtual device.
 
@@ -664,6 +662,8 @@ class Virtual:
             effect: The effect to set as the active effect.
             transition: Whether to blend from the previous effect (with the
                         virtual's transition settings).
+            run: Whether to run the virtual, which takes its pixels. Without
+                 it a paused virtual gets the effect and stays paused.
 
         A primitive: only the VirtualManager calls it (TemporaryEffects
         changes effects through the manager), and the manager decides the
@@ -675,6 +675,7 @@ class Virtual:
             RuntimeError: If an error occurs while setting the active effect.
 
         """
+        assert_loop_thread(self._ledfx.loop)
         self._refuse_once_retired()
         with self.lock:
             if not self._devices:
@@ -729,19 +730,13 @@ class Virtual:
                     self._streaming,
                 )
             )
+        if not run:
+            return
         try:
             self.active = True
         except RuntimeError:
             self.active = False
             raise
-
-    def transition_to_active(self):
-        self._active_effect = self._transition_effect
-        self._transition_effect = None
-
-    def active_to_transition(self):
-        self._transition_effect = self._active_effect
-        self._active_effect = None
 
     def clear_effect(self, *, transition: bool = True):
         """Stop the running effect: fade it out (unless transition is
@@ -751,6 +746,7 @@ class Virtual:
         A primitive: only the VirtualManager calls it (TemporaryEffects
         changes effects through the manager), and the manager decides the
         transition (VirtualManager._stop_effect)."""
+        assert_loop_thread(self._ledfx.loop)
         with self.lock:
             self._ledfx.events.fire_event(EffectClearedEvent(self.id))
             self.clear_transition_effect()
@@ -774,6 +770,7 @@ class Virtual:
             self.flush_pending_clear_frame()
 
     def flush_pending_clear_frame(self):
+        assert_loop_thread(self._ledfx.loop)
         if self.clear_handle is not None:
             self.clear_handle.cancel()
             self.clear_handle = None
@@ -781,6 +778,7 @@ class Virtual:
     def reset_effect_settings_naming(self, deleted_id: VirtualIdStr) -> None:
         """Give each setting that names a deleted virtual its default, in
         the running effect and in the one fading out. Stores nothing."""
+        assert_loop_thread(self._ledfx.loop)
         with self.lock:
             shown = (self._active_effect, self._transition_effect)
         for effect in shown:
@@ -794,10 +792,12 @@ class Virtual:
                 effect.update_config(changes)
 
     def clear_transition_effect(self):
+        assert_loop_thread(self._ledfx.loop)
         effect, self._transition_effect = self._transition_effect, None
         self._discard_effect(effect)
 
     def clear_active_effect(self):
+        assert_loop_thread(self._ledfx.loop)
         effect, self._active_effect = self._active_effect, None
         self._discard_effect(effect)
 
@@ -827,6 +827,7 @@ class Virtual:
            - Deactivates the virtual device.
         A virtual that is off already only loses its effect, and says so.
         """
+        assert_loop_thread(self._ledfx.loop)
         # Little tricky logic here - we need to clear the active effect and
         # transition effect before we flush the frame, but we need to flush
         # the frame before we deactivate the virtual device. We also need to
@@ -861,6 +862,7 @@ class Virtual:
         Force all pixels in device to color
         Use for pre-clearing in calibration scenarios
         """
+        assert_loop_thread(self._ledfx.loop)
         with self.lock:  # as the render thread draws its own frames
             self.assembled_frame = np.full((self.effective_pixel_count, 3), color)
             self.flush(self.assembled_frame)
@@ -969,6 +971,7 @@ class Virtual:
         For other effects the assembled frame is post-processed each cycle
         using a luminance-preserving tint.
         """
+        assert_loop_thread(self._ledfx.loop)
         with self.lock:
             changed = self.color_override != color_or_gradient
             self._followed_color = None
@@ -981,6 +984,7 @@ class Virtual:
 
     def clear_color_override(self):
         """Remove the colour override; the running effect is immediately visible again."""
+        assert_loop_thread(self._ledfx.loop)
         from ledfx.effects.gradient import GradientEffect
 
         with self.lock:
@@ -1001,6 +1005,7 @@ class Virtual:
         a second, such as live DMX. The next frame takes it up, so this never
         waits for a frame that is being rendered. It tells that the virtual
         changed when it had no override, but not of every shade."""
+        assert_loop_thread(self._ledfx.loop)
         was_off = self.color_override is None
         self._followed_color = color
         if was_off:
@@ -1028,11 +1033,13 @@ class Virtual:
             rgb: iterable of 3 values in the 0-255 range (R, G, B).
             dimmer: master brightness multiplier in the 0.0-1.0 range.
         """
+        assert_loop_thread(self._ledfx.loop)
         full = np.clip(np.asarray(rgb, dtype=float), 0, 255)
         self._dmx_wash = full * float(np.clip(dimmer, 0.0, 1.0))
 
     def clear_dmx_wash(self) -> None:
         """Release the DMX wash takeover; the running effect is visible again."""
+        assert_loop_thread(self._ledfx.loop)
         self._dmx_wash = None
 
     def set_dmx_paused(self, paused: bool) -> None:
@@ -1040,6 +1047,7 @@ class Virtual:
         integration reads it with every frame of DMX: it lets go of its wash
         and colour on a paused virtual, and leaves a colour from someone else.
         Stored by VirtualManager.set_dmx_paused."""
+        assert_loop_thread(self._ledfx.loop)
         self._dmx_paused = paused
 
     def is_dmx_paused(self) -> bool:
@@ -1059,16 +1067,30 @@ class Virtual:
                 VirtualUpdateEvent(self.id, physical, rows=self.rows)
             )
 
-    def set_calibration(self, calibration):
+    def set_calibration(
+        self, calibration: bool, *, duration_s: float | None = None
+    ) -> None:
+        """Turn calibration mode on or off; on, it ends after duration_s
+        seconds (None: it does not). On again, it runs that long from now, and
+        a highlight stays. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        if self._calibration_end is not None:
+            self._calibration_end.cancel()
+            self._calibration_end = None
         self._calibration = calibration
         if not calibration:
             self._hl_state = False
+        elif duration_s is not None:
+            self._calibration_end = self._ledfx.loop.call_later(
+                duration_s, self.set_calibration, False
+            )
 
     @property
     def calibrating(self) -> bool:
         return self._calibration is not False
 
     def clear_highlight(self) -> None:
+        assert_loop_thread(self._ledfx.loop)
         self._hl_state = False
 
     def set_highlight(self, h: Highlight) -> None:
@@ -1076,6 +1098,7 @@ class Virtual:
         body.start or body.end, see segment_problem) for an unknown device or
         a range the device lacks, then Conflict when not calibrating; a
         refused highlight changes nothing."""
+        assert_loop_thread(self._ledfx.loop)
         device_id = h.device_id.lower()
         problem = segment_problem(
             self._ledfx.devices, device_id, h.start, h.end, exempt_gaps=False
@@ -1250,6 +1273,7 @@ class Virtual:
         The loop still runs for seconds after the lights have gone dark. An
         effect started then would light them again, and the process would wait
         for its render thread for ever."""
+        assert_loop_thread(self._ledfx.loop)
         self._retired = True
 
     def _refuse_once_retired(self) -> None:
@@ -1257,6 +1281,7 @@ class Virtual:
             raise RuntimeError(f"Virtual {self.id}: LedFx is stopping")
 
     def activate(self):
+        assert_loop_thread(self._ledfx.loop)
         self._refuse_once_retired()
         if not self._devices:
             _LOGGER.warning(
@@ -1296,6 +1321,7 @@ class Virtual:
         # self._task.add_done_callback(lambda task: task.result())
 
     def deactivate(self):
+        assert_loop_thread(self._ledfx.loop)
         self._active = False
         self._os_active = False
         if hasattr(self, "_thread"):
@@ -1528,6 +1554,7 @@ class Virtual:
     def add_oneshot(self, oneshot: Oneshot) -> bool:
         """Start a one-shot. False if the virtual is not active, or already
         runs MAX_ONESHOTS_PER_VIRTUAL of them."""
+        assert_loop_thread(self._ledfx.loop)
         if not self._active:
             return False
 
@@ -1579,10 +1606,12 @@ class Virtual:
     def streaming(self, streaming: bool) -> None:
         """Whether another virtual streams to this virtual's device. The
         VirtualManager decides it (check_and_deactivate_devices)."""
+        assert_loop_thread(self._ledfx.loop)
         self._streaming = streaming
 
     @active.setter
     def active(self, active):
+        assert_loop_thread(self._ledfx.loop)
         active = bool(active)
         if active and not self._active:
             self.activate()
@@ -1659,6 +1688,25 @@ class Virtual:
             return False
         return min(device.max_refresh_rate for device in self._devices)
 
+    @property
+    def led_count(self) -> int:
+        """How many device pixels its segments hold, without the gaps; a
+        pixel that two segments share counts once. pixel_count is what the
+        effect draws. A segment on a missing device counts, as in
+        pixel_count, so the count doesn't change when the device comes back."""
+        ranges_by_device: dict[str, list[tuple[int, int]]] = {}
+        for device_id, start, end, _invert in self._segments:
+            if not is_gap(self._ledfx.devices, device_id):
+                ranges_by_device.setdefault(device_id, []).append((start, end))
+        count = 0
+        for ranges in ranges_by_device.values():
+            counted_up_to = -1
+            for start, end in sorted(ranges):
+                if end > counted_up_to:
+                    count += end - max(start, counted_up_to + 1) + 1
+                    counted_up_to = end
+        return count
+
     @cached_property
     def pixel_count(self):
         if self._config.mapping == "span":
@@ -1690,6 +1738,7 @@ class Virtual:
         Returns:
             None
         """
+        assert_loop_thread(self._ledfx.loop)
         # Store as both the active effect to protect existing code, and one of effects
         entry = self.entry
         if entry is not None:
@@ -1704,6 +1753,7 @@ class Virtual:
     def remember_settings(self, effect: Effect) -> None:
         """Store effect's settings as those its type starts with on this
         virtual when none are given. The virtual's stored effect stays."""
+        assert_loop_thread(self._ledfx.loop)
         entry = self.entry
         if entry is not None:
             entry.effects[effect.type] = EffectEntry(
@@ -1743,6 +1793,7 @@ class Virtual:
 
     def replace_config(self, new: VirtualConfig) -> None:
         """Make new the config, as it is (no repair), and apply what changed."""
+        assert_loop_thread(self._ledfx.loop)
         # The render thread draws each frame under this lock: it sees all of the
         # change or none of it. A frame halfway would work out the sizes again,
         # and keep them, from a config that is only half applied.
@@ -1806,6 +1857,7 @@ class Virtual:
         """Run this transition, at runtime and in the stored entry; nothing
         else in the config changes. The VirtualManager shares one virtual's
         transition this way (global_transitions), and puts one back."""
+        assert_loop_thread(self._ledfx.loop)
         old = self._config
         self.frame_transitions = self.transitions[transition_mode]
         self._config = replace_model(
@@ -1875,6 +1927,7 @@ class Virtual:
         Args:
             rows (int): The number of rows to set in the configuration.
         """
+        assert_loop_thread(self._ledfx.loop)
         self._config = replace_model(self._config, rows=max(1, rows))
         self._sync_entry()
 
@@ -1972,6 +2025,8 @@ class VirtualManager:
         self._paused = False
         # Set at shutdown: no virtual may run an effect again (Virtual.retire).
         self._retired = False
+        # Set while pixels change hands (turning_devices_off_afterwards).
+        self._keeps_devices_on = False
         self._ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
         self._ledfx.events.add_listener(
             self._on_device_geometry_changed, Event.DEVICE_GEOMETRY_CHANGED
@@ -1999,7 +2054,7 @@ class VirtualManager:
         deactivated here, after it, and not by a listener of their own.
         """
         try:
-            self._end_temporary_effects_for_shutdown()
+            self._end_what_is_temporary_for_shutdown()
             # Bringing an effect back, above, was the last start.
             self._retired = True
             for virtual in list(self.values()):
@@ -2012,11 +2067,13 @@ class VirtualManager:
             if devices is not None:
                 devices.deactivate_devices()
 
-    def _end_temporary_effects_for_shutdown(self) -> None:
-        try:
-            self.fire_all_fallbacks()
-        except Exception:  # the lights must go dark all the same
-            _LOGGER.exception("Could not end the temporary effects at shutdown")
+    def _end_what_is_temporary_for_shutdown(self) -> None:
+        """A test pattern would show in place of the black frame."""
+        for end_all in (self._ledfx.devices.end_patterns, self.fire_all_fallbacks):
+            try:
+                end_all()
+            except Exception:  # the lights must go dark all the same
+                _LOGGER.exception("Could not end what is temporary at shutdown")
 
     @staticmethod
     def _blank_for_shutdown(virtual: Virtual) -> None:
@@ -2041,6 +2098,7 @@ class VirtualManager:
     def create_from_config(
         self, config: list[VirtualEntry], pause_all: bool = False
     ) -> None:
+        assert_loop_thread(self._ledfx.loop)
         for entry in config:
             _LOGGER.debug("Loading virtual from config: %s", entry.id)
             new_virtual = self._ledfx.virtuals.create(
@@ -2088,7 +2146,9 @@ class VirtualManager:
                         lenient_path=f"virtuals.{entry.id}.effect.config",
                         lenient_entry=entry.effect,
                     )
-                    if effect is not None:
+                    if effect is not None and entry.active is False:
+                        new_virtual.set_effect(effect, run=False)
+                    elif effect is not None:
                         # A later virtual takes an earlier one's pixels.
                         with self._making_way_for(new_virtual, new_virtual.segments):
                             new_virtual.set_effect(effect)
@@ -2098,11 +2158,6 @@ class VirtualManager:
                         name_and_id(entry.config.name, entry.id),
                         e,
                     )
-
-            # This adds support for configs that are configured as paused
-            # via the active key if it exists. Let the setter deal with it
-            if entry.active is False:
-                new_virtual.active = False
 
             # Restore persisted DMX Input device-level pause flag.
             if entry.dmx_paused:
@@ -2138,6 +2193,7 @@ class VirtualManager:
 
     def create(self, id=None, *args, **kwargs):
         """Creates a virtual"""
+        assert_loop_thread(self._ledfx.loop)
 
         # Find the first valid id based on what is already in the registry;
         # a suffixed id stays within MAX_ID_LENGTH, so it can be addressed.
@@ -2175,10 +2231,12 @@ class VirtualManager:
         return obj
 
     def destroy(self, id):
+        assert_loop_thread(self._ledfx.loop)
         if id not in self._virtuals:
             raise AttributeError(f"Object with id '{id}' does not exist.")
         # Its temporary effect's timer must not run once it is gone.
         self._temporary_effects.drop(self._virtuals[id])
+        self._temporary_effects.no_longer_displaced(self._virtuals[id])
         self._ledfx.preview_sampler.forget(False, id)
         del self._virtuals[id]
 
@@ -2191,10 +2249,12 @@ class VirtualManager:
     def fire_all_fallbacks(self) -> None:
         """End every temporary effect now: the effects they replaced come
         back (shutdown)."""
+        assert_loop_thread(self._ledfx.loop)
         self._temporary_effects.end_all()
 
     def pause_all(self) -> None:
         """Toggle the global pause (the --pause-all flag and MQTT)."""
+        assert_loop_thread(self._ledfx.loop)
         self.set_paused(not self._paused)
 
     def own_virtual(self, device_id: str) -> Virtual | None:
@@ -2244,6 +2304,7 @@ class VirtualManager:
 
     def set_paused(self, paused: bool) -> bool:
         """Pause or resume every virtual. Runtime only, so allowed in safe mode."""
+        assert_loop_thread(self._ledfx.loop)
         self._paused = paused
         for virtual in self.values():
             virtual._paused = paused
@@ -2270,6 +2331,7 @@ class VirtualManager:
         when the name gives a reserved id (RESERVED_IDS), and Conflict (loc
         body.config.name) when another virtual has the name (check_name);
         for segments, Invalid like set_segments. Nothing is created then."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         self._check_config(config, None)
         self._check_segments(segments)
@@ -2321,6 +2383,7 @@ class VirtualManager:
         its virtual. A device that was never reached gets one pixel, and
         fit_to_device gives the virtual all of them once the device reports
         its size."""
+        assert_loop_thread(self._ledfx.loop)
         devices_with_one = {entry.is_device for entry in self._ledfx.config.virtuals}
         devices_without = [
             device
@@ -2372,6 +2435,7 @@ class VirtualManager:
         whole device, and a virtual for each of its parts
         (add_sub_virtuals): all of them or, when one fails, none. Like the
         rest of device creation it runs in safe mode."""
+        assert_loop_thread(self._ledfx.loop)
         config = self._ledfx.config
         entries_before = list(config.virtuals)
         ids_before = set(self._virtuals)
@@ -2431,6 +2495,7 @@ class VirtualManager:
         virtual exist; like the rest of device creation it runs in safe
         mode, where the save is not written. Raises NotFound for an unknown
         device."""
+        assert_loop_thread(self._ledfx.loop)
         device = self._ledfx.devices.get(device_id)
         if device is None:
             raise NotFound("Device", device_id)
@@ -2483,6 +2548,7 @@ class VirtualManager:
         _check_segments), or when the new set cannot be activated; nothing
         changes then.
         """
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         self._check_segments(segments, virtual.segments)
@@ -2499,6 +2565,7 @@ class VirtualManager:
         (check_name); nothing changes then. A stored value the change leaves
         alone is not checked.
         """
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         self._check_config(config, virtual.config)
@@ -2510,6 +2577,7 @@ class VirtualManager:
     def rename(self, virtual_id: VirtualIdStr, name: str) -> Virtual:
         """Give a virtual a new name, and save. Raises Conflict like
         set_config."""
+        assert_loop_thread(self._ledfx.loop)
         virtual = self.get_or_raise(virtual_id)
         return self.set_config(virtual_id, replace_model(virtual.config, name=name))
 
@@ -2517,6 +2585,7 @@ class VirtualManager:
         """Activate or deactivate. Raises Conflict when activating is refused
         (no segments, no effect to restore, a stale stored config); the refused
         change is undone."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         self._apply_active(virtual, active)  # its transaction saves
@@ -2524,6 +2593,7 @@ class VirtualManager:
 
     def set_runtime_active(self, virtual_id: VirtualIdStr, active: bool) -> Virtual:
         """Set a virtual's runtime active flag without changing its stored entry."""
+        assert_loop_thread(self._ledfx.loop)
         virtual = self.get_or_raise(virtual_id)
         # Activating takes the virtual's pixels; pausing takes none.
         pixels_to_take = virtual.segments if active else []
@@ -2532,12 +2602,14 @@ class VirtualManager:
         return virtual
 
     def patch(self, virtual_id: VirtualIdStr, changes: VirtualChanges) -> Virtual:
-        """Apply the parts of changes that are set: segments, config, active.
+        """Apply the parts of changes that are set: segments, config, active,
+        dmx_paused.
 
         All or nothing: if a step raises, the steps before it are undone and
         nothing is saved. Raises Invalid like set_segments and set_config, and
         Conflict like set_config and set_active.
         """
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         old_segments = list(virtual.segments)
@@ -2588,6 +2660,8 @@ class VirtualManager:
             if "config" in attempted:
                 self._restore_transitions(shared)
             raise
+        if changes.dmx_paused is not None:
+            self.set_dmx_paused(virtual_id, changes.dmx_paused)
         return virtual
 
     def _snapshot_transitions(self, changed: Virtual) -> list[_TransitionSnapshot]:
@@ -2629,6 +2703,7 @@ class VirtualManager:
         device's own virtual goes with its device (see remove_device). When a
         step raises, the virtual is still there, stopped, and the delete can
         be repeated."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         owner_id = self._owner_device_id(virtual)
@@ -2659,6 +2734,7 @@ class VirtualManager:
         refuses its remaining segments (its effect does not restart on
         them); nothing changes then.
         """
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         removal = self.plan_device_removal(device_id)
         device = self._ledfx.devices.get(device_id)
@@ -2735,6 +2811,7 @@ class VirtualManager:
         It reads the device's pixel count when it runs: the event that asked
         for it was fired earlier, and the device may have changed again since.
         """
+        assert_loop_thread(self._ledfx.loop)
         device = self._ledfx.devices.get(device_id)
         if device is None:
             return
@@ -2817,6 +2894,7 @@ class VirtualManager:
         and zeroes a rotate that one row cannot have instead of refusing it
         (repaired_config), as a device's report always was applied.
         """
+        assert_loop_thread(self._ledfx.loop)
         for virtual in self.values():
             if virtual.is_device != device_id:
                 continue
@@ -3159,6 +3237,8 @@ class VirtualManager:
         old_resume_active = temporary.resume_active if temporary else old_active
         # A temporary effect that ends later leaves the virtual in this state.
         self._temporary_effects.set_resume_active(virtual, active)
+        if not active:
+            self._temporary_effects.no_longer_displaced(virtual)
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
             try:
                 self._set_active(virtual, active)
@@ -3220,6 +3300,7 @@ class VirtualManager:
     def set_dmx_paused(self, virtual_id: VirtualIdStr, paused: bool) -> Virtual:
         """Mute DMX Input on a virtual, or unmute it, and store that. Raises
         NotFound."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         if virtual.is_dmx_paused() == paused:
@@ -3257,6 +3338,7 @@ class VirtualManager:
         runs: nothing is stored or saved, so a restart brings back the stored
         effect.
         """
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         self._ensure_type(type_id)
@@ -3273,15 +3355,44 @@ class VirtualManager:
         return virtual
 
     def bring_back_effect(
-        self, virtual_id: VirtualIdStr, previous: PreviousEffect
+        self, virtual_id: VirtualIdStr, previous: PreviousEffect, *, run: bool
     ) -> None:
-        """Run what ran on a virtual before something else took over for a
-        while (a silence scene). Nothing is stored; a later change is, unless
-        the effect ran unstored before too. Raises as set_effect does."""
-        virtual = self.set_effect(
-            virtual_id, previous.type, previous.config, store=False
-        )
-        self._running_effect(virtual).runs_unstored = previous.runs_unstored
+        """Give a virtual the effect it had before something else took over for
+        a while (a silence scene), and run it or leave it paused. Nothing is
+        stored; a later change is, unless the effect ran unstored before too.
+        Raises as set_effect does."""
+        assert_loop_thread(self._ledfx.loop)
+        ensure_writable(self._ledfx)
+        virtual = self.get_or_raise(virtual_id)
+        self._ensure_type(previous.type)
+        self._put_effect_back(virtual, previous, run=run)
+        self._temporary_effects.drop(virtual)
+
+    def _put_effect_back(
+        self,
+        virtual: Virtual,
+        previous: PreviousEffect,
+        *,
+        run: bool,
+        transition: bool = True,
+    ) -> Effect:
+        """Give virtual the effect it had before. Paused, it takes no pixels:
+        the virtuals running there run on. Raises EffectRejected."""
+        effect = self._create_effect(previous.type, previous.config)
+        try:
+            if run:
+                self._swap_effect(virtual, effect, transition=transition)
+            else:
+                virtual.active = False
+                try:
+                    virtual.set_effect(effect, transition=False, run=False)
+                finally:
+                    self.check_and_deactivate_devices()
+        except (ValueError, RuntimeError) as err:
+            self._discard_refused(virtual, effect)
+            raise EffectRejected(effect, str(err)) from err
+        effect.runs_unstored = previous.runs_unstored
+        return effect
 
     def patch_effect(
         self,
@@ -3301,6 +3412,7 @@ class VirtualManager:
         effect refuses a value, and EffectRejected when the virtual refuses
         the restarted effect.
         """
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         effect = self._running_effect(virtual)
@@ -3330,6 +3442,7 @@ class VirtualManager:
 
     def randomize_effect(self, virtual_id: VirtualIdStr) -> Virtual:
         """Random values for the running effect's settings (not brightness)."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         effect = self._running_effect(self.get_or_raise(virtual_id))
         model = self._ledfx.effects.get_class(effect.type).config_model()
@@ -3341,6 +3454,7 @@ class VirtualManager:
     def reset_effect(self, virtual_id: VirtualIdStr) -> Virtual:
         """Restart the running effect with its default settings (a restart:
         see _start_effect)."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         effect = self._running_effect(virtual)
@@ -3386,6 +3500,7 @@ class VirtualManager:
 
     def clear_effect(self, virtual_id: VirtualIdStr, *, store: bool = True) -> Virtual:
         """Stop the running effect (it stays in the history)."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         self._stop_effect(virtual)
@@ -3416,6 +3531,7 @@ class VirtualManager:
 
         NotFound for a type the virtual has neither stored nor running. A
         failure to stop the effect propagates and nothing is forgotten."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         entry = virtual.entry
@@ -3445,22 +3561,24 @@ class VirtualManager:
 
     def fire_fallback(self, virtual_id: VirtualIdStr) -> None:
         """End a temporary effect now (runtime only, allowed in safe mode)."""
+        assert_loop_thread(self._ledfx.loop)
         _LOGGER.info("Fire fallback for virtual %s", self.log_name(virtual_id))
         self._temporary_effects.end(self.get_or_raise(virtual_id))
 
     def _swap_effect(
-        self, virtual: Virtual, effect: Effect, *, temporary: bool = False
-    ) -> None:
+        self, virtual: Virtual, effect: Effect, *, transition: bool = True
+    ) -> list[Virtual]:
         """Run effect on virtual: the one place the manager swaps effects
         in. A temporary effect cuts in with no transition, as does any
         effect while a temporary one runs; otherwise the virtual's
-        transition settings apply. Raises what Virtual.set_effect raises."""
+        transition settings apply. Returns the virtuals that are paused now,
+        as it took their pixels. Raises what Virtual.set_effect raises."""
         # Starting an effect runs the virtual on its pixels.
-        with self._making_way_for(virtual, virtual.segments):
-            if temporary or self._temporary_effects.is_running(virtual):
-                virtual.set_effect(effect, transition=False)
-            else:
-                virtual.set_effect(effect)
+        with self._making_way_for(virtual, virtual.segments) as paused:
+            if self._temporary_effects.is_running(virtual):
+                transition = False
+            virtual.set_effect(effect, transition=transition)
+        return [other for other in paused if not other.active]
 
     def _stop_effect(self, virtual: Virtual) -> None:
         """Stop virtual's running effect: the one place the manager clears
@@ -3494,24 +3612,29 @@ class VirtualManager:
     ) -> None:
         """A temporary effect on virtual has ended (TemporaryEffects calls
         this, on the loop): bring back previous, the effect it replaced, or
-        clear the virtual if nothing ran before it, and pause the virtual
-        again unless resume_active. The temporary effect cuts out with no
+        clear the virtual if nothing ran before it. The virtual runs if
+        resume_active, unless another one has taken its pixels meanwhile: it
+        takes none back. The temporary effect cuts out with no
         transition (TemporaryEffects has already let it go, so _swap_effect
         would not know). What it brings back is stored as the virtual's
-        effect and pause state, unless it ran unstored before."""
+        effect, unless it ran unstored before; the stored pause state is the
+        user's, which a temporary effect leaves alone."""
+        assert_loop_thread(self._ledfx.loop)
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
             if previous is None:
-                self._fade_out_then_pause(virtual, transition=False)
+                virtual.clear_effect(transition=False)
+                # At once: the virtuals it displaced get their pixels back.
+                self._pause_after_fade(virtual)
                 return
-            effect = self._ledfx.effects.create(
-                ledfx=self._ledfx, type=previous.type, config=previous.config
-            )
+            pixels_are_free = not self.running_in_the_way_of(virtual)
             try:
-                # Bringing the effect back runs the virtual on its pixels.
-                with self._making_way_for(virtual, virtual.segments):
-                    virtual.set_effect(effect, transition=False)
-            except (ValueError, RuntimeError) as err:
-                self._discard_refused(virtual, effect)
+                effect = self._put_effect_back(
+                    virtual,
+                    previous,
+                    run=resume_active and pixels_are_free,
+                    transition=False,
+                )
+            except EffectRejected as err:
                 _LOGGER.warning(
                     "Virtual %s: could not bring back %s after its temporary "
                     "effect: %s",
@@ -3520,16 +3643,8 @@ class VirtualManager:
                     err,
                 )
                 return
-            effect.runs_unstored = previous.runs_unstored
             if not previous.runs_unstored:
                 virtual.update_effect_config(effect)
-            if not resume_active:
-                # Bringing the effect back ran the virtual; it was paused.
-                virtual.active = False
-                self.check_and_deactivate_devices()
-            entry = virtual.entry
-            if entry is not None and not previous.runs_unstored:
-                entry.active = virtual.active
 
     def _start_effect(
         self,
@@ -3554,17 +3669,30 @@ class VirtualManager:
         Raises EffectRejected (the effect unregistered) when the virtual
         refuses it, and then no temporary effect starts."""
         was_active = virtual.active
+        # Read before the swap: once virtual runs, it is no longer displaced.
+        was_displaced = self._temporary_effects.is_displaced(virtual)
         previous = effect_to_bring_back(virtual)
         starts_temporary = fallback is not None
         restarts_temporary = keep_active and self._temporary_effects.is_running(virtual)
+        displaced: list[Virtual] = []
         try:
-            self._swap_effect(virtual, effect, temporary=starts_temporary)
+            if keep_active and not was_active:
+                virtual.set_effect(effect, transition=False, run=False)
+            else:
+                displaced = self._swap_effect(
+                    virtual, effect, transition=not starts_temporary
+                )
         except (ValueError, RuntimeError) as err:
             self._discard_refused(virtual, effect)
             raise EffectRejected(effect, str(err)) from err
         if fallback is not None:
             self._temporary_effects.start(
-                virtual, effect, fallback, previous, resume_active=was_active
+                virtual,
+                effect,
+                fallback,
+                previous,
+                resume_active=was_active or was_displaced,
+                displaced=displaced,
             )
         elif restarts_temporary:
             self._temporary_effects.restarted(virtual, effect)
@@ -3578,11 +3706,7 @@ class VirtualManager:
             virtual.update_effect_config(effect)
         elif restarts_temporary:
             virtual.remember_settings(effect)
-        if keep_active:
-            if virtual.active != was_active:
-                virtual.active = was_active
-                self.check_and_deactivate_devices()
-        elif stores_effect and virtual.entry is not None:
+        if stores_effect and not keep_active and virtual.entry is not None:
             virtual.entry.active = virtual.active
 
     def _discard_refused(self, virtual: Virtual, effect: Effect) -> None:
@@ -3615,6 +3739,11 @@ class VirtualManager:
             return temporary.previous
         return effect_to_bring_back(virtual)
 
+    def will_run(self, virtual_id: VirtualIdStr) -> bool:
+        """Whether a virtual runs now or, while temporary effects run, once
+        they are over."""
+        return self._temporary_effects.will_run(self.get_or_raise(virtual_id))
+
     def _running_effect(self, virtual: Virtual) -> Effect:
         effect = virtual.active_effect
         if not effect or isinstance(effect, DummyEffect):
@@ -3633,6 +3762,7 @@ class VirtualManager:
         """Blank the output of every virtual, or of those listed (runtime only:
         the stored effects come back on restart). Raises NotFound for an
         unknown id, before anything is cleared."""
+        assert_loop_thread(self._ledfx.loop)
         self.ensure_known(virtual_ids)
         try:
             for virtual in self.values():
@@ -3703,6 +3833,7 @@ class VirtualManager:
         fallback, streamed-to virtuals are blocked; virtuals that refuse the
         effect failed.
         """
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         ids = list(
             dict.fromkeys(self._virtuals if virtual_ids is None else virtual_ids)
@@ -3740,6 +3871,7 @@ class VirtualManager:
     def oneshot(self, virtual_id: VirtualIdStr | None, params: OneshotParams) -> None:
         """Flash one virtual (Conflict if it is not active, or already runs
         MAX_ONESHOTS_PER_VIRTUAL flashes), or every active one that has room."""
+        assert_loop_thread(self._ledfx.loop)
         if virtual_id is None:
             for virtual in self.values():
                 virtual.add_oneshot(_flash(params))
@@ -3754,6 +3886,7 @@ class VirtualManager:
 
     def clear_oneshots(self, virtual_id: VirtualIdStr | None) -> bool:
         """End the flashes on one virtual or all; False if none were running."""
+        assert_loop_thread(self._ledfx.loop)
         virtuals = (
             self.values() if virtual_id is None else [self.get_or_raise(virtual_id)]
         )
@@ -3767,6 +3900,7 @@ class VirtualManager:
 
     def force_color(self, virtual_id: VirtualIdStr | None, color: str) -> None:
         """Fill one virtual, or every device's own virtual, with a colour."""
+        assert_loop_thread(self._ledfx.loop)
         target = None if virtual_id is None else self.get_or_raise(virtual_id)
         try:
             rgb = parse_color(validate_color(color))
@@ -3780,9 +3914,17 @@ class VirtualManager:
             if own_virtual is not None:
                 own_virtual.force_frame(rgb)
 
-    def set_calibration(self, virtual_id: VirtualIdStr, enabled: bool) -> None:
-        """Calibration mode, where highlights are allowed (runtime only)."""
-        self.get_or_raise(virtual_id).set_calibration(enabled)
+    def set_calibration(
+        self,
+        virtual_id: VirtualIdStr,
+        enabled: bool,
+        *,
+        duration_s: float | None = None,
+    ) -> None:
+        """Calibration mode, where highlights are allowed (runtime only). It
+        ends after duration_s seconds, or lasts (None, as v1 has it)."""
+        assert_loop_thread(self._ledfx.loop)
+        self.get_or_raise(virtual_id).set_calibration(enabled, duration_s=duration_s)
 
     def set_highlight(self, virtual_id: VirtualIdStr, h: Highlight | None) -> None:
         """Light a device's pixel range on a calibrating virtual (None: off).
@@ -3790,6 +3932,7 @@ class VirtualManager:
         Raises Conflict when the virtual is not calibrating, Invalid for an
         unknown device or a range past its end; a refused highlight changes
         nothing. None turns the highlight off, calibrating or not."""
+        assert_loop_thread(self._ledfx.loop)
         virtual = self.get_or_raise(virtual_id)
         if h is None:
             virtual.clear_highlight()
@@ -3805,6 +3948,7 @@ class VirtualManager:
         if the source runs nothing or no target took the effect. A target that
         refuses is passed over when another takes it; a repeated one is copied
         to once."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         source = self.get_or_raise(virtual_id).active_effect
         self.ensure_known(targets)
@@ -3849,44 +3993,73 @@ class VirtualManager:
     @contextmanager
     def _making_way_for(
         self, virtual: Virtual, segments: Sequence[Segment]
-    ) -> Iterator[None]:
+    ) -> Iterator[Sequence[Virtual]]:
         """Around a step that runs virtual on segments (starts it, or gives
         a running virtual new ones; pass no segments for a step that takes
         no pixels).
 
         Before the step, the virtuals in its way pause, so no frame mixes
-        theirs with virtual's. If the step raises and leaves virtual not
-        running, they run again. After it, the devices no running virtual
-        uses turn off."""
+        theirs with virtual's: those it gives the step. If the step raises and
+        leaves virtual not running, they run again. Those that stay paused run
+        again at the end of virtual's temporary effect, if one runs there.
+        After the step, the devices no running virtual uses turn off."""
         paused = self._pause_virtuals_in_the_way(virtual, segments)
         try:
-            yield
+            yield paused
         finally:
             self._resume_unless_still_in_the_way(virtual, paused)
+            displaced = [other for other in paused if not other.active]
+            self._temporary_effects.add_displaced(virtual, displaced)
+            if virtual.active:
+                self._temporary_effects.no_longer_displaced(virtual)
             self.check_and_deactivate_devices()
+
+    def running_in_the_way_of(self, virtual: Virtual) -> list[Virtual]:
+        """The running virtuals that would pause if virtual ran."""
+        return self._virtuals_in_the_way(virtual, virtual.segments)
+
+    def run_again(self, virtual: Virtual) -> None:
+        """Run a virtual that was paused for another's temporary effect, now
+        that its pixels are free (TemporaryEffects calls this). One whose
+        effect was cleared meanwhile stays off. Runtime only: its stored pause
+        state never changed."""
+        assert_loop_thread(self._ledfx.loop)
+        if not isinstance(virtual.active_effect, Effect):
+            return
+        try:
+            virtual.active = True
+        except RuntimeError:
+            _LOGGER.exception("Could not run virtual %s again", virtual.log_name)
 
     def _pause_virtuals_in_the_way(
         self, virtual: Virtual, segments: Sequence[Segment]
     ) -> list[Virtual]:
         """Pause the virtuals in the way of virtual running on segments, and
-        return them. On each device, those are the virtuals whose pixels
-        overlap the segments (Device.overlapping_virtuals), and those that
-        cannot run beside virtual there (_cannot_run_beside)."""
+        return them."""
+        in_the_way = self._virtuals_in_the_way(virtual, segments)
+        for other in in_the_way:
+            _LOGGER.info(
+                "Virtual %s paused: virtual %s runs on its pixels",
+                other.log_name,
+                virtual.log_name,
+            )
+            other.active = False
+        return in_the_way
+
+    def _virtuals_in_the_way(
+        self, virtual: Virtual, segments: Sequence[Segment]
+    ) -> list[Virtual]:
+        """The running virtuals in the way of virtual running on segments. On
+        each device, those are the virtuals whose pixels overlap the segments
+        (Device.overlapping_virtuals), and those that cannot run beside virtual
+        there (_cannot_run_beside)."""
         in_the_way: set[str] = set()
         for device, pixel_ranges in self._pixel_ranges_on_hardware(segments):
             in_the_way.update(device.overlapping_virtuals(virtual.id, pixel_ranges))
             in_the_way.update(self._cannot_run_beside(virtual, device.id))
-        paused: list[Virtual] = []
-        for other in self.values():
-            if other.id in in_the_way and other.active:
-                _LOGGER.info(
-                    "Virtual %s paused: virtual %s runs on its pixels",
-                    other.log_name,
-                    virtual.log_name,
-                )
-                other.active = False
-                paused.append(other)
-        return paused
+        return [
+            other for other in self.values() if other.id in in_the_way and other.active
+        ]
 
     def _resume_unless_still_in_the_way(
         self, virtual: Virtual, paused: list[Virtual]
@@ -3967,6 +4140,19 @@ class VirtualManager:
             }
         return {other.id for other in self.values() if other.is_device == device_id}
 
+    @contextmanager
+    def turning_devices_off_afterwards(self) -> Iterator[None]:
+        """Around steps that pause a virtual and run another on its pixels:
+        the devices that no running virtual uses turn off after the last step,
+        so one that changes hands stays on, and keeps its connection."""
+        assert_loop_thread(self._ledfx.loop)
+        self._keeps_devices_on = True
+        try:
+            yield
+        finally:
+            self._keeps_devices_on = False
+            self.check_and_deactivate_devices()
+
     def check_and_deactivate_devices(self):
         """
         Checks all active virtuals and segments to compile a list of active devices,
@@ -3981,6 +4167,9 @@ class VirtualManager:
         Note: This is a relatively expensive operation but only runs when a virtual
         is deactivated or segments are modified.
         """
+        assert_loop_thread(self._ledfx.loop)
+        if self._keeps_devices_on:
+            return
 
         active_devices = set()
         for virtual in self.values():
@@ -3990,7 +4179,8 @@ class VirtualManager:
                         active_devices.add(device_id)
 
         for device in self._ledfx.devices.values():
-            if device.id not in active_devices and device.is_active():
+            in_use = device.id in active_devices or device.shows_pattern
+            if not in_use and device.is_active():
                 _LOGGER.info(
                     "Deactivating device %s as it is not in use by any active virtuals",
                     device.log_name,

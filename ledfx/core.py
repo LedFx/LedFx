@@ -1,4 +1,5 @@
 import asyncio
+import gc
 import logging
 import signal
 import uuid
@@ -11,6 +12,7 @@ from typing import ClassVar
 
 from audio_hotplug import create_monitor
 
+from ledfx.api.schema import schema_models
 from ledfx.assets import Assets, AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.client_log import ClientLog
@@ -18,6 +20,7 @@ from ledfx.configuration.fields import register_enum_source
 from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import get_ssl_certs
+from ledfx.configuration.schema import generate_schemas
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
 from ledfx.devices import DeviceManager
@@ -34,7 +37,7 @@ from ledfx.events import (
 from ledfx.http_manager import HttpServer
 from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
-from ledfx.loop_thread import start_on_loop
+from ledfx.loop_thread import raise_off_the_loop_in_dev_mode, start_on_loop
 from ledfx.mdns_manager import ZeroConfRunner
 from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
@@ -67,6 +70,21 @@ INTEGRATIONS_CLOSE_SECONDS = 1.0
 
 if currently_frozen():
     warnings.filterwarnings("ignore")
+
+
+def freeze_what_stays() -> None:
+    """Take everything there is now out of the garbage collector's sight.
+
+    A full collection looks at every object it knows, and no thread runs
+    meanwhile. The modules, schemas and settings of a started LedFx are
+    hundreds of thousands of objects that stay until it stops: looking at
+    them stopped the lights for up to 180 ms, again and again.
+
+    An in-place restart leaves the LedFx before it, frozen, as garbage. So
+    this first makes everything collectable again, and collects."""
+    gc.unfreeze()
+    gc.collect()
+    gc.freeze()
 
 
 class LedFxCore:
@@ -104,6 +122,7 @@ class LedFxCore:
             backup_config_file(config_dir, "DELETE", move=True)
 
         self.config_store = ConfigStore.load(config_dir)
+        raise_off_the_loop_in_dev_mode(self.config.dev_mode)
         self.venues = VenueManager(self)
         self.migration_reports = MigrationReports(self)
         self.asset_work = AssetWork()
@@ -169,7 +188,8 @@ class LedFxCore:
         Handles the update of the base configuration where there are specific things that need to be done.
 
         Currently hands sendspin_always_on and snapcast_always_on changes to
-        the audio service. The preview sampler reads its settings live.
+        the audio service, and starts or stops the Now Playing providers. The
+        preview sampler reads its settings live.
 
         Args:
             event (Event): The event that triggered the update - this will always be a BaseConfigUpdateEvent.
@@ -179,6 +199,56 @@ class LedFxCore:
             self.audio_service.reconcile_sendspin_always_on()
         if "snapcast_always_on" in event.config:
             self.audio_service.reconcile_snapcast_always_on()
+        if "now_playing_enabled" in event.config:
+            self.reconcile_now_playing_runtime("config_updated")
+
+    def reconcile_now_playing_runtime(self, trigger: str):
+        """Start or stop the Now Playing providers from current config.
+
+        Opt-in: with ``now_playing_enabled`` false nothing is started, so no OS
+        media session is read and no cover-art lookup leaves the machine.
+        Turning it off again stops the providers and clears what was already
+        gathered, including the cached artwork - switching a privacy feature
+        off should not leave the last thumbnail sitting on disk. A Sendspin
+        server's track and cover are not behind the switch, so they stay.
+
+        Same shape as the sendspin reconcile: callers only signal *when* to
+        re-check, never *what* to do.
+        """
+        enabled = self.config.now_playing_enabled
+        providers = (self._smtc_now_playing, self._mpris_now_playing)
+
+        for provider in providers:
+            if provider is None:
+                continue
+            try:
+                if enabled:
+                    provider.start()
+                else:
+                    provider.stop()
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.warning(
+                    "now_playing reconcile (%s) failed for %s: %s",
+                    trigger,
+                    type(provider).__name__,
+                    exc,
+                )
+
+        if not enabled and getattr(self, "now_playing", None) is not None:
+            try:
+                self.now_playing.purge()
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.warning(
+                    "now_playing reconcile (%s): purge failed: %s",
+                    trigger,
+                    exc,
+                )
+
+        _LOGGER.info(
+            "Now Playing %s (%s)",
+            "enabled" if enabled else "disabled",
+            trigger,
+        )
 
     def dev_enabled(self):
         return self.config.dev_mode
@@ -552,17 +622,24 @@ class LedFxCore:
         self.silence_scene = SilenceSceneController(self)
         self.audio_service.attach_silence_observer(self.silence_scene)
         self.palette = Palette(self)
+        # Generated on the loop, the settings schemas held up the first GET
+        # /api/schema. Pydantic builds a model on first use; a build here and
+        # one on the loop at the same moment is a case it allows for.
+        schemas_generated = self.loop.run_in_executor(
+            self.thread_executor, generate_schemas, schema_models(self)
+        )
 
         # Now Playing drives virtuals through the manager, so it starts once
         # virtuals, effects and gradients exist (Sendspin may push metadata
-        # while virtuals load, below).
+        # while virtuals load, below). The service itself is cheap and stays
+        # up so its REST endpoint can answer - including to turn the feature on.
+        # The *providers* are what read the OS media session, and they only run
+        # when the user has opted in.
         self.now_playing = NowPlayingService(self)
-
         if not SENDSPIN_ONLY:
             self._smtc_now_playing = SMTCNowPlayingProvider(self)
-            self._smtc_now_playing.start()
             self._mpris_now_playing = MPRISNowPlayingProvider(self)
-            self._mpris_now_playing.start()
+        self.reconcile_now_playing_runtime("startup")
 
         # TODO: Deferr
         self.devices.create_from_config(self.config.devices)
@@ -595,6 +672,10 @@ class LedFxCore:
             start_on_loop(self.loop, self.zeroconf.discover_wled_devices())
 
         start_on_loop(self.loop, self.integrations.activate_integrations())
+
+        # The schemas stay too.
+        await schemas_generated
+        freeze_what_stays()
 
         if self.ci_testing:
             # Frozen/Docker jobs must load and exercise the shipped extension.

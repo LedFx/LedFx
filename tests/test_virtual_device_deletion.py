@@ -98,6 +98,8 @@ class _DummyDevice:
     def config(self):
         return self._config
 
+    shows_pattern = False
+
     def is_active(self):
         return self._active
 

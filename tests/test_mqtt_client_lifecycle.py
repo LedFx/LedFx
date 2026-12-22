@@ -327,7 +327,7 @@ def _owner() -> tuple[MqttClient, Heard]:
         heard.connection,
         heard.message,
         heard.shown.append,
-        heard.failures.append,
+        lambda _code, reason: heard.failures.append(reason),
     )
     return owner, heard
 

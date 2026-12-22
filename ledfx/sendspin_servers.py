@@ -3,40 +3,28 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
+from typing import ClassVar
 
 from ledfx.configuration.models import SendspinServerConfig
-from ledfx.errors import InUse, Invalid, NotFound
-from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
+from ledfx.effects.audio import NetworkSourceKind
+from ledfx.errors import Invalid
+from ledfx.events import Resource
+from ledfx.loop_thread import assert_loop_thread
+from ledfx.network_audio_servers import NetworkAudioServers
 from ledfx.sendspin.config import DEFAULT_CLIENT_NAME, validate_sendspin_server_url
-from ledfx.utils import generate_id
-
-if TYPE_CHECKING:
-    from ledfx.core import LedFxCore
 
 
-def server_id_of(name: str) -> str:
-    """What a server of this name is stored and chosen by: "Living Room!" is
-    "living-room"."""
-    return generate_id(name)
+class SendspinServers(NetworkAudioServers[SendspinServerConfig]):
+    """Owner of config.sendspin_servers. Loop only."""
 
-
-class SendspinServers:
-    """Owner of config.sendspin_servers. Each change is saved and reaches the
-    audio devices at once, and a server's open stream too. Loop only."""
-
-    def __init__(self, ledfx: LedFxCore) -> None:
-        self._ledfx = ledfx
+    kind: ClassVar[NetworkSourceKind] = "Sendspin"
+    resource: ClassVar[Resource] = Resource.SENDSPIN_SERVER
 
     def all(self) -> dict[str, SendspinServerConfig]:
-        """Every server by its id."""
         return self._ledfx.config.sendspin_servers
 
-    def get_or_raise(self, server_id: str) -> SendspinServerConfig:
-        server = self.all().get(server_id)
-        if server is None:
-            raise NotFound("Sendspin server", server_id)
-        return server
+    def _load(self) -> None:
+        self._ledfx.load_sendspin_servers()
 
     def add(
         self, name: str, server_url: str, client_name: str = DEFAULT_CLIENT_NAME
@@ -44,50 +32,24 @@ class SendspinServers:
         """Add a server and return its id, which it gets from name. Raises
         Invalid for a url that can't be a server's, InUse when a server
         has that id, and ValidationError for a value of another type."""
+        assert_loop_thread(self._ledfx.loop)
         settings = {"server_url": _checked_url(server_url), "client_name": client_name}
-        server_id = server_id_of(name)
-        if server_id in self.all():
-            msg = f"Sendspin server '{server_id}' already exists"
-            raise InUse(msg, "sendspin_server", server_id)
-        self.all()[server_id] = SendspinServerConfig.model_validate(settings)
-        self._save_and_load()
-        self._tell(server_id, "changed")
+        server_id = self._free_id(name)
+        self._store_new(server_id, SendspinServerConfig.model_validate(settings))
         return server_id
 
     def update(self, server_id: str, changes: Mapping[str, object]) -> None:
         """Change a server's settings: those in changes, by name. An open
         stream of the server starts again with them. Raises NotFound, and
         what add does for a bad value."""
+        assert_loop_thread(self._ledfx.loop)
         old = self.get_or_raise(server_id)
         settings = {**old.model_dump(), **changes}
         if "server_url" in changes:
             settings["server_url"] = _checked_url(
                 changes["server_url"], stored=old.server_url
             )
-        new = SendspinServerConfig.model_validate(settings)
-        self.all()[server_id] = new
-        self._save_and_load()
-        if new != old:
-            # The stream reads its server's settings when it opens.
-            self._ledfx.audio_service.restart_sendspin_stream(server_id)
-            self._tell(server_id, "changed")
-
-    def remove(self, server_id: str) -> None:
-        """Forget a server and close its stream. Raises NotFound."""
-        self.get_or_raise(server_id)
-        del self.all()[server_id]
-        self._save_and_load()
-        self._ledfx.audio_service.close_sendspin_stream(server_id)
-        self._tell(server_id, "removed")
-
-    def _tell(self, server_id: str, change: ResourceChange) -> None:
-        self._ledfx.events.fire_event(
-            ResourceChangedEvent(Resource.SENDSPIN_SERVER, server_id, change)
-        )
-
-    def _save_and_load(self) -> None:
-        self._ledfx.config_store.request_save()
-        self._ledfx.load_sendspin_servers()
+        self._replace(server_id, SendspinServerConfig.model_validate(settings))
 
 
 def _checked_url(server_url: object, *, stored: str | None = None) -> str:

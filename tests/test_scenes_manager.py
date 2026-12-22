@@ -22,12 +22,14 @@ from ledfx.events import (
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.virtuals_core import (
+    cfg,
     enter_safe_mode,
     running_core,
 )
 
 RED = {"color": "#ff0000"}
 BIRD = VirtualIdStr("dj bird")
+MIRROR = VirtualIdStr("mirror")
 
 
 @pytest.fixture
@@ -285,30 +287,61 @@ def test_pausing_everything_does_not_make_a_stop_scene_active(
     assert scenes.is_active("plain") is True
 
 
-def test_a_switched_off_virtual_matches_the_scene_that_starts_its_effect_too(
+def test_a_scene_is_not_active_once_its_virtual_is_switched_off(
     ledfx: MagicMock, scenes: SceneManager
 ) -> None:
-    """Only "stop" looks at whether the virtual is on. Two virtuals that share
-    pixels can't both be on, so a scene that starts both would never be active
-    if "activate" looked at it too."""
+    """The virtual keeps the scene's effect then, but does not show it."""
     scenes.activate("plain")
     ledfx.virtuals.set_active(BIRD, False)
 
+    assert running(ledfx, BIRD) == "singleColor"
+    assert scenes.is_active("plain") is False
+
+    ledfx.virtuals.set_active(BIRD, True)
     assert scenes.is_active("plain") is True
-    assert scenes.is_active("stopper") is True
+
+
+@pytest.fixture
+def scene_for_two(ledfx: MagicMock, scenes: SceneManager) -> str:
+    """A started scene for two virtuals that share pixels: they can't both be
+    on, so the second one switched the first one off."""
+    rainbow = SceneVirtual(type="rainbow", config={})
+    ledfx.config.scenes["both"] = Scene(
+        name="Both", virtuals={BIRD: rainbow, MIRROR: rainbow}
+    )
+    scenes.activate("both")
+    assert ledfx.virtuals.get_or_raise(BIRD).active is False
+    assert ledfx.virtuals.get_or_raise(MIRROR).active is True
+    return "both"
 
 
 def test_a_scene_for_two_virtuals_that_share_pixels_is_active(
-    ledfx: MagicMock, scenes: SceneManager
+    scenes: SceneManager, scene_for_two: str
 ) -> None:
-    rainbow = SceneVirtual(type="rainbow", config={})
-    ledfx.config.scenes["both"] = Scene(
-        name="Both", virtuals={BIRD: rainbow, VirtualIdStr("mirror"): rainbow}
-    )
-    scenes.activate("both")
+    assert scenes.is_active(scene_for_two) is True
+
+
+def test_a_scene_for_two_virtuals_is_not_active_with_both_switched_off(
+    ledfx: MagicMock, scenes: SceneManager, scene_for_two: str
+) -> None:
+    ledfx.virtuals.set_active(MIRROR, False)
+
+    assert scenes.is_active(scene_for_two) is False
+
+
+@pytest.mark.parametrize("mirror_entry", [None, SceneVirtual(action="ignore")])
+def test_a_scene_is_not_active_while_a_virtual_it_does_not_start_has_its_pixels(
+    ledfx: MagicMock, scenes: SceneManager, mirror_entry: SceneVirtual | None
+) -> None:
+    if mirror_entry is not None:
+        ledfx.config.scenes["plain"].virtuals[MIRROR] = mirror_entry
+    scenes.activate("plain")
+    assert scenes.is_active("plain") is True
+
+    ledfx.virtuals.set_effect(MIRROR, "rainbow", cfg({}))
 
     assert ledfx.virtuals.get_or_raise(BIRD).active is False
-    assert scenes.is_active("both") is True
+    assert scenes.is_active("plain") is False
 
 
 def test_stop_and_deactivate_clear_the_stored_effect(

@@ -1126,11 +1126,11 @@ class TestNowPlayingConfigSchema:
         assert result["gradient"]["enabled"] is False
         assert result["gradient"]["variant"] == "led_punchy"
         assert result["gradient"]["virtual_ids"] == []
-        assert result["track_text"]["enabled"] is True
+        assert result["track_text"]["enabled"] is False
         assert result["track_text"]["duration"] == 60
         assert result["track_text"]["virtual_ids"] == []
         assert result["track_text"]["preset"] == ""
-        assert result["album_art"]["enabled"] is True
+        assert result["album_art"]["enabled"] is False
         assert result["album_art"]["duration"] == 10
         assert result["album_art"]["virtual_ids"] == []
 
@@ -1190,8 +1190,8 @@ class TestServiceConfigFromInit:
         assert cfg["gradient"]["enabled"] is False
         assert cfg["gradient"]["variant"] == "led_punchy"
         assert cfg["gradient"]["virtual_ids"] == []
-        assert cfg["track_text"]["enabled"] is True
-        assert cfg["album_art"]["enabled"] is True
+        assert cfg["track_text"]["enabled"] is False
+        assert cfg["album_art"]["enabled"] is False
 
     def test_persisted_config_loaded(self, tmp_path):
         ldfx = _DummyLedFx(config_dir=str(tmp_path))
@@ -1221,7 +1221,7 @@ class TestServiceConfigFromInit:
         assert svc.config["track_text"]["duration"] == 5
         assert svc.config["track_text"]["virtual_ids"] == ["matrix1"]
         # album_art should be defaults since not specified
-        assert svc.config["album_art"]["enabled"] is True
+        assert svc.config["album_art"]["enabled"] is False
 
     def test_variant_applied_to_state(self, tmp_path):
         ldfx = _DummyLedFx(config_dir=str(tmp_path))
@@ -1808,3 +1808,112 @@ class TestAlbumArtDurationSchema:
             NowPlayingConfig.model_validate(
                 {"album_art": {"duration": 61}}
             ).model_dump()
+
+
+class TestSongDetectedPlaying:
+    def test_play_pause_without_a_position_is_re_sent(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        """MPRIS sends no position: a pause still reaches clients."""
+
+        def track(playing: bool) -> TrackMetadata:
+            return TrackMetadata(
+                source_id="mpris", title="T", track_id="1", playing=playing
+            )
+
+        service.set_metadata("mpris", track(playing=True))
+        ledfx.events.fired.clear()
+
+        service.set_metadata("mpris", track(playing=True))
+        assert ledfx.events.fired == []
+
+        service.set_metadata("mpris", track(playing=False))
+        (event,) = [e for e in ledfx.events.fired if e.event_type == "song_detected"]
+        assert event.playing is False
+
+
+class TestSongDetectedTimestamp:
+    def test_timestamp_anchored_to_sample(self, service, ledfx):
+        """A late re-emit (artwork) keeps the time the position was read."""
+        service.set_metadata(
+            "smtc", TrackMetadata(source_id="smtc", title="T", position=10.0)
+        )
+        service._state.metadata.updated_at = 1000.0
+        ledfx.events.fired.clear()
+
+        service._emit_song_detected()
+
+        (event,) = ledfx.events.fired
+        assert event.position == 10.0
+        assert event.timestamp == 1000.0
+        assert service._emitted_timestamp == 1000.0
+
+
+class TestSongDetectedThumbnail:
+    """The thumbnail is the cover of the track that the event names."""
+
+    def play(self, service: NowPlayingService, source_id: str, title: str) -> None:
+        service.set_metadata(source_id, TrackMetadata(source_id=source_id, title=title))
+
+    def thumbnails(self, ledfx: _DummyLedFx) -> list[tuple[str, str | None]]:
+        told = [e for e in ledfx.events.fired if e.event_type == "song_detected"]
+        ledfx.events.fired.clear()
+        return [(event.title, event.thumbnail) for event in told]
+
+    @pytest.mark.parametrize("source_id", ["mpris", "smtc"])
+    def test_a_players_next_track_comes_without_the_last_cover(
+        self, service: NowPlayingService, ledfx: _DummyLedFx, source_id: str
+    ) -> None:
+        cover = "now_playing/now_playing.png"
+        self.play(service, source_id, "A")
+        service.set_artwork_bytes(source_id, _make_test_png(), "image/png")
+        assert self.thumbnails(ledfx) == [("A", None), ("A", cover)]
+
+        self.play(service, source_id, "B")
+        assert self.thumbnails(ledfx) == [("B", None)]
+
+        service.set_artwork_bytes(source_id, _make_test_png(5, 5), "image/png")
+        assert self.thumbnails(ledfx) == [("B", cover)]
+
+    def test_the_same_cover_for_the_next_track_is_sent_again(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        """Two tracks of one album."""
+        self.play(service, "smtc", "A")
+        service.set_artwork_bytes("smtc", _make_test_png(), "image/png")
+        self.play(service, "smtc", "B")
+        self.thumbnails(ledfx)
+
+        service.set_artwork_bytes("smtc", _make_test_png(), "image/png")
+        assert self.thumbnails(ledfx) == [("B", "now_playing/now_playing.png")]
+
+    def test_back_to_the_track_of_the_cover(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        self.play(service, "mpris", "A")
+        service.set_artwork_bytes("mpris", _make_test_png(), "image/png")
+        self.play(service, "mpris", "B")
+        self.thumbnails(ledfx)
+
+        self.play(service, "mpris", "A")
+        assert self.thumbnails(ledfx) == [("A", "now_playing/now_playing.png")]
+
+    def test_a_sendspin_server_keeps_its_cover_until_it_says_otherwise(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        self.play(service, "sendspin", "A")
+        service.set_artwork_bytes("sendspin", _make_test_png(), "image/png")
+        self.thumbnails(ledfx)
+
+        self.play(service, "sendspin", "B")
+        assert self.thumbnails(ledfx) == [("B", "now_playing/now_playing.png")]
+
+    def test_a_sendspin_track_does_not_take_a_players_cover(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> None:
+        self.play(service, "mpris", "A")
+        service.set_artwork_bytes("mpris", _make_test_png(), "image/png")
+        self.thumbnails(ledfx)
+
+        self.play(service, "sendspin", "B")
+        assert self.thumbnails(ledfx) == [("B", None)]

@@ -15,6 +15,7 @@ from typing import Literal
 
 WEB_AUDIO = "WEB AUDIO"
 SENDSPIN = "SENDSPIN"
+SNAPCAST = "SNAPCAST"
 
 _ID_PREFIX = "inp_"
 _ID_DIGITS = 10
@@ -24,7 +25,7 @@ _ID_DIGITS = 10
 _ALSA_CARD_NUMBER = re.compile(r"(?<=hw:)\d+(?=,\d+\)$)")
 
 
-InputKind = Literal["system", "web", "sendspin"]
+InputKind = Literal["system", "web", "sendspin", "snapcast"]
 InputState = Literal["running", "silent", "failed", "idle"]
 
 
@@ -47,6 +48,8 @@ class KnownInput:
             return "web"
         if self.host_api == SENDSPIN:
             return "sendspin"
+        if self.host_api == SNAPCAST:
+            return "snapcast"
         return "system"
 
 

@@ -1,0 +1,551 @@
+"""/api/v2/integrations/{integration_id}/listeners, /event-types and /widgets
+over the real QLC+ integration, with a stand-in for its connection."""
+
+from collections.abc import Callable
+from typing import NotRequired, TypedDict
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from pydantic import JsonValue
+
+from ledfx.events import EffectClearedEvent, Events, SceneActivatedEvent
+from ledfx.integrations import IntegrationManager
+from ledfx.integrations.qlc import QLC
+from ledfx.scenes import SceneManager
+from tests.api_v2.virtuals_client import Client, core_of, expect_problem
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.virtuals_core import enter_safe_mode
+
+DESK = "/api/v2/integrations/desk"
+URL = f"{DESK}/listeners"
+NAN = float("nan")
+CONFIG: dict[str, object] = {
+    "scenes": {"party": {"name": "Party", "virtuals": {}}},
+    "integrations": [
+        {
+            "id": "desk",
+            "type": "qlc",
+            "config": {"name": "Desk"},
+            "data": [
+                ["effect_set", {"effect_name": "Rainbow"}, True, {"1": 255}],
+                # As v1 stores what its caller sends.
+                ["effect_cleared", None, False, {"2": "on", "x": 300, "4": NAN}],
+            ],
+        },
+        {"id": "music", "type": "spotify", "config": {"name": "Music"}},
+        {"id": "old", "type": "gone", "config": {"name": "Old"}},
+    ],
+}
+PARTY = {
+    "event_type": "scene_activated",
+    "filters": [{"name": "scene_id", "value": "party"}],
+    "values": [{"widget_id": "3", "value": 128}],
+}
+
+
+class ListenerJson(TypedDict):
+    id: str
+    event_type: str
+    filters: list[dict[str, str]]
+    values: list[dict[str, object]]
+    active: bool
+
+
+class FilterJson(TypedDict):
+    name: str
+    choices: list[dict[str, str]]
+
+
+class EventTypeJson(TypedDict):
+    type: str
+    name: NotRequired[str]
+    filters: list[FilterJson]
+
+
+def run_at_once(run: Callable[..., None], *args: object) -> None:
+    """For the loop: an event then reaches its listeners before it returns."""
+    run(*args)
+
+
+@pytest.fixture
+def v2_ledfx() -> MagicMock:
+    core = fake_ledfx(CONFIG)
+    core.events = Events(core)
+    core.loop.call_soon_threadsafe.side_effect = run_at_once
+    core.scenes = SceneManager(core)
+    core.integrations = IntegrationManager(core)
+    core.integrations.create_from_config(core.config.integrations)
+    return core
+
+
+def qlc_of(client: Client) -> QLC:
+    integration = core_of(client).integrations.get("desk")
+    assert isinstance(integration, QLC)
+    return integration
+
+
+def stored(client: Client) -> object:
+    return core_of(client).config.integrations[0].data
+
+
+async def listed(client: Client) -> list[ListenerJson]:
+    resp = await client.get(URL)
+    assert resp.status == 200, await resp.text()
+    listeners: list[ListenerJson] = await resp.json()
+    return listeners
+
+
+async def url_of(client: Client, event_type: str) -> str:
+    for listener in await listed(client):
+        if listener["event_type"] == event_type:
+            return f"{URL}/{listener['id']}"
+    raise AssertionError(f"no listener to {event_type}")
+
+
+async def created(client: Client, body: object) -> ListenerJson:
+    resp = await client.post(URL, json=body)
+    assert resp.status == 201, await resp.text()
+    listener: ListenerJson = await resp.json()
+    return listener
+
+
+# Listeners
+
+
+async def test_the_list(v2_client: Client) -> None:
+    """What v1 stored is shown as it is, also what v2 would not take."""
+    rainbow, cleared = await listed(v2_client)
+    assert rainbow == {
+        "id": rainbow["id"],
+        "event_type": "effect_set",
+        "filters": [{"name": "effect_name", "value": "Rainbow"}],
+        "values": [{"widget_id": "1", "value": 255, "action": "press"}],
+        "active": True,
+    }
+    assert cleared == {
+        "id": cleared["id"],
+        "event_type": "effect_cleared",
+        "filters": [],
+        "values": [
+            {"widget_id": "2", "value": "on", "action": None},
+            {"widget_id": "x", "value": 300, "action": None},
+            {"widget_id": "4", "value": "nan", "action": None},
+        ],
+        "active": False,
+    }
+    assert rainbow["id"] != cleared["id"]
+
+
+async def test_create(v2_client: Client) -> None:
+    listener = await created(v2_client, PARTY)
+    shown = [{"widget_id": "3", "value": 128, "action": None}]
+    assert listener == {"id": listener["id"], **PARTY, "values": shown, "active": True}
+    assert (await listed(v2_client))[-1] == listener
+    data = stored(v2_client)
+    assert isinstance(data, list)
+    assert data[-1] == ["scene_activated", {"scene_id": "party"}, True, {"3": 128}]
+
+
+async def test_an_action_is_stored_as_what_qlc_gets(v2_client: Client) -> None:
+    """v1 reads and sends the same numbers."""
+    values = [
+        {"widget_id": "3", "action": "press"},
+        {"widget_id": "4", "action": "release"},
+        {"widget_id": "5", "value": 0},
+        {"widget_id": "6", "action": "on"},
+        {"widget_id": "7", "action": "off"},
+    ]
+    listener = await created(v2_client, {**PARTY, "values": values})
+    data = stored(v2_client)
+    assert isinstance(data, list)
+    assert data[-1][3] == {"3": 255, "4": 0, "5": 0, "6": 255, "7": 0}
+    # What is stored can't tell which kind of widget it goes to.
+    assert listener["values"] == [
+        {"widget_id": "3", "value": 255, "action": "press"},
+        {"widget_id": "4", "value": 0, "action": "release"},
+        {"widget_id": "5", "value": 0, "action": "release"},
+        {"widget_id": "6", "value": 255, "action": "press"},
+        {"widget_id": "7", "value": 0, "action": "release"},
+    ]
+
+
+async def test_what_is_shown_can_be_sent_back(v2_client: Client) -> None:
+    payload: dict[str, object] = {"3": 255, "4": 0, "5": 77}
+    qlc_of(v2_client).save_event("scene_activated", {}, True, payload)
+    shown = (await listed(v2_client))[-1]
+    assert [item["action"] for item in shown["values"]] == ["press", "release", None]
+    url = f"{URL}/{shown['id']}"
+    resp = await v2_client.patch(url, json={"values": shown["values"]})
+    assert await resp.json() == shown
+    data = stored(v2_client)
+    assert isinstance(data, list)
+    assert data[-1][3] == payload
+
+
+async def test_ids_stay_after_a_restart(v2_client: Client) -> None:
+    await created(v2_client, PARTY)
+    before = await listed(v2_client)
+    core = core_of(v2_client)
+    core.integrations = IntegrationManager(core)
+    core.integrations.create_from_config(core.config.integrations)
+    assert await listed(v2_client) == before
+
+
+async def test_it_listens_only_while_active(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent = MagicMock()
+    monkeypatch.setattr(QLC, "_send_payload", sent)
+    monkeypatch.setattr("ledfx.integrations.qlc.start_on_loop", MagicMock())
+    events = core_of(v2_client).events
+    listener = await created(v2_client, PARTY)
+
+    events.fire_event(EffectClearedEvent("strip"))
+    sent.assert_not_called()
+    events.fire_event(SceneActivatedEvent("party"))
+    sent.assert_called_once_with({"3": 128})
+
+    url = f"{URL}/{listener['id']}"
+    resp = await v2_client.patch(url, json={"active": False})
+    assert (await resp.json())["active"] is False
+    events.fire_event(SceneActivatedEvent("party"))
+    sent.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {
+            "event_type": "effect_set",
+            "filters": [{"name": "effect_name", "value": "Rainbow"}],
+            "values": [],
+        },
+        # Stored with null for its filter.
+        {"event_type": "effect_cleared", "values": []},
+    ],
+)
+async def test_an_event_has_one_listener(
+    v2_client: Client, body: dict[str, object]
+) -> None:
+    before = await listed(v2_client)
+    resp = await v2_client.post(URL, json=body)
+    problem = await expect_problem(resp, 409, "conflict")
+    (holder,) = [item for item in before if item["event_type"] == body["event_type"]]
+    assert problem["in_use_by"] == {"kind": "listener", "id": holder["id"]}
+    assert await listed(v2_client) == before
+
+
+async def test_without_a_filter_it_is_another_listener(v2_client: Client) -> None:
+    listener = await created(v2_client, {"event_type": "effect_set", "values": []})
+    assert listener["id"] not in {item["id"] for item in (await listed(v2_client))[:2]}
+
+
+@pytest.mark.parametrize(
+    ("change", "loc"),
+    [
+        ({"event_type": "nosuch"}, ["body", "event_type"]),
+        ({"filters": [{"name": "nosuch", "value": "x"}]}, ["filters", 0, "name"]),
+        (
+            {"filters": [{"name": "effect_name", "value": "Rainbow"}]},
+            ["filters", 0, "name"],
+        ),
+        # By its id, not its name.
+        (
+            {"filters": [{"name": "scene_id", "value": "Party"}]},
+            ["filters", 0, "value"],
+        ),
+        ({"values": [{"widget_id": "x", "value": 1}]}, ["values", 0, "widget_id"]),
+        # It is widget 1, whose action would go unchecked.
+        ({"values": [{"widget_id": "01", "value": 1}]}, ["values", 0, "widget_id"]),
+        ({"values": [{"widget_id": "3", "value": 256}]}, ["values", 0, "value"]),
+        ({"values": [{"widget_id": "3", "value": 1}] * 2}, ["body", "values"]),
+        ({"values": [{"widget_id": "3"}]}, ["values", 0]),
+        ({"values": [{"widget_id": "3", "action": "go"}]}, ["values", 0, "action"]),
+        (
+            {"values": [{"widget_id": "3", "action": "press", "value": 0}]},
+            ["values", 0],
+        ),
+        ({"values": None}, ["body", "values"]),
+    ],
+)
+async def test_create_refuses_a_bad_body(
+    v2_client: Client, change: dict[str, object], loc: list[str | int]
+) -> None:
+    before = await listed(v2_client)
+    resp = await v2_client.post(URL, json={**PARTY, **change})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == (loc if loc[0] == "body" else ["body", *loc])
+    assert await listed(v2_client) == before
+
+
+async def test_patch_replaces_the_values(v2_client: Client) -> None:
+    url = await url_of(v2_client, "effect_set")
+    values = [{"widget_id": "7", "value": 9, "action": None}]
+    resp = await v2_client.patch(url, json={"values": values})
+    assert resp.status == 200, await resp.text()
+    changed: ListenerJson = await resp.json()
+    assert (changed["values"], changed["active"]) == (values, True)
+    data = stored(v2_client)
+    assert isinstance(data, list)
+    assert data[0] == ["effect_set", {"effect_name": "Rainbow"}, True, {"7": 9}]
+
+
+async def test_values_that_v2_would_not_take_block_no_switch(
+    v2_client: Client,
+) -> None:
+    url = await url_of(v2_client, "effect_cleared")
+    resp = await v2_client.patch(url, json={"active": True})
+    assert resp.status == 200, await resp.text()
+    data = stored(v2_client)
+    assert isinstance(data, list)
+    assert data[1] == ["effect_cleared", None, True, {"2": "on", "x": 300, "4": NAN}]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"active": None},
+        {"values": [{"widget_id": "3", "value": -1}]},
+        {"values": [{"widget_id": "3", "value": 1}] * 2, "active": False},
+        {"event_type": "effect_set"},
+        {"filters": []},
+    ],
+)
+async def test_a_refused_patch_changes_nothing(v2_client: Client, body: object) -> None:
+    before = await listed(v2_client)
+    url = await url_of(v2_client, "effect_set")
+    await expect_problem(await v2_client.patch(url, json=body), 422, "validation")
+    assert await listed(v2_client) == before
+
+
+async def test_an_empty_patch_saves_nothing(v2_client: Client) -> None:
+    url = await url_of(v2_client, "effect_set")
+    resp = await v2_client.patch(url, json={})
+    assert resp.status == 200, await resp.text()
+    core_of(v2_client).config_store.request_save.assert_not_called()
+
+
+async def test_delete(v2_client: Client) -> None:
+    resp = await v2_client.delete(await url_of(v2_client, "effect_set"))
+    assert resp.status == 204
+    assert [item["event_type"] for item in await listed(v2_client)] == [
+        "effect_cleared"
+    ]
+    data = stored(v2_client)
+    assert isinstance(data, list)
+    assert len(data) == 1
+
+
+# What to choose from
+
+
+async def test_event_types(v2_client: Client) -> None:
+    resp = await v2_client.get(f"{DESK}/event-types")
+    assert resp.status == 200, await resp.text()
+    event_types: list[EventTypeJson] = await resp.json()
+    choices = {
+        event["type"]: {item["name"]: item["choices"] for item in event["filters"]}
+        for event in event_types
+    }
+    assert list(choices) == ["effect_set", "effect_cleared", "scene_activated"]
+    rainbow = {"value": "Rainbow", "label": "Rainbow"}
+    assert rainbow in choices["effect_set"]["effect_name"]
+    assert choices["effect_cleared"] == {}
+    assert choices["scene_activated"] == {
+        "scene_id": [{"value": "party", "label": "Party"}]
+    }
+
+
+CONSOLE: list[JsonValue] = [
+    {"id": 1, "typeId": 1, "caption": "Black", "actionType": 2},
+    {"id": 2, "typeId": 1, "caption": "Strobe", "actionType": 1},
+    {"id": 3, "typeId": 2, "caption": "Dim"},
+    {"id": 4, "typeId": 9, "caption": "Beat"},
+]
+
+
+def give_connection(client: Client, read_console: AsyncMock | None = None) -> MagicMock:
+    connection = MagicMock(
+        disconnect=AsyncMock(),
+        read_console=read_console or AsyncMock(return_value=CONSOLE),
+    )
+    connection.is_connected.return_value = True
+    qlc_of(client)._client = connection
+    return connection
+
+
+async def test_widgets(v2_client: Client) -> None:
+    give_connection(v2_client)
+    resp = await v2_client.get(f"{DESK}/widgets")
+    assert resp.status == 200, await resp.text()
+    assert await resp.json() == [
+        {"id": "1", "type": "button", "name": "Black", "actions": ["press"]},
+        {
+            "id": "2",
+            "type": "button",
+            "name": "Strobe",
+            "actions": ["press", "release"],
+        },
+        {"id": "3", "type": "slider", "name": "Dim", "actions": []},
+        {"id": "4", "type": "audio_triggers", "name": "Beat", "actions": ["on", "off"]},
+    ]
+
+
+async def test_widgets_need_a_connection(v2_client: Client) -> None:
+    resp = await v2_client.get(f"{DESK}/widgets")
+    problem = await expect_problem(resp, 409, "conflict")
+    assert problem["detail"] == "Integration desk is not connected to QLC+"
+
+    give_connection(v2_client).is_connected.return_value = False
+    await expect_problem(await v2_client.get(f"{DESK}/widgets"), 409, "conflict")
+
+
+async def test_widgets_of_a_qlc_that_does_not_answer(v2_client: Client) -> None:
+    give_connection(v2_client, AsyncMock(side_effect=TimeoutError))
+    await expect_problem(await v2_client.get(f"{DESK}/widgets"), 503, "unavailable")
+
+
+# Actions that a widget does not have
+
+
+@pytest.mark.parametrize(
+    ("widget_id", "action", "detail"),
+    [
+        ("1", "release", "Widget 1 takes press, not release"),
+        ("2", "on", "Widget 2 takes press or release, not on"),
+        ("3", "press", "Widget 3 takes a value, not press"),
+        ("4", "press", "Widget 4 takes on or off, not press"),
+    ],
+)
+async def test_an_action_the_widget_does_not_have(
+    v2_client: Client, widget_id: str, action: str, detail: str
+) -> None:
+    give_connection(v2_client)
+    before = await listed(v2_client)
+    values = [
+        {"widget_id": "7", "value": 7},
+        {"widget_id": widget_id, "action": action},
+    ]
+    url = await url_of(v2_client, "effect_set")
+    for resp in (
+        await v2_client.post(URL, json={**PARTY, "values": values}),
+        await v2_client.patch(url, json={"values": values}),
+    ):
+        problem = await expect_problem(resp, 422, "validation")
+        assert problem["errors"][0]["msg"] == detail
+        assert problem["errors"][0]["loc"] == ["body", "values", 1, "action"]
+    assert await listed(v2_client) == before
+
+
+async def test_actions_the_widgets_have(v2_client: Client) -> None:
+    give_connection(v2_client)
+    values = [
+        {"widget_id": "1", "action": "press"},
+        {"widget_id": "2", "action": "release"},
+        {"widget_id": "4", "action": "off"},
+        {"widget_id": "99", "action": "press"},  # not there now
+    ]
+    listener = await created(v2_client, {**PARTY, "values": values})
+    assert [item["value"] for item in listener["values"]] == [255, 0, 0, 255]
+
+
+@pytest.mark.parametrize("connected", [True, False])
+async def test_nothing_is_refused_while_qlc_does_not_tell(
+    v2_client: Client, connected: bool
+) -> None:
+    connection = give_connection(v2_client, AsyncMock(side_effect=TimeoutError))
+    connection.is_connected.return_value = connected
+    values = [{"widget_id": "1", "action": "release"}]
+    await created(v2_client, {**PARTY, "values": values})
+
+
+async def test_what_is_shown_is_not_asked_about(v2_client: Client) -> None:
+    """A slider at 0 shows "release", which it doesn't have."""
+    connection = give_connection(v2_client)
+    values = [{"widget_id": "3", "value": 0, "action": "release"}]
+    listener = await created(v2_client, {**PARTY, "values": values})
+    assert listener["values"] == values
+    connection.read_console.assert_not_called()
+
+
+async def test_a_listener_that_goes_while_qlc_answers(v2_client: Client) -> None:
+    async def delete_it_meanwhile() -> list[JsonValue]:
+        qlc_of(v2_client).remove_event("effect_set", {"effect_name": "Rainbow"})
+        return CONSOLE
+
+    url = await url_of(v2_client, "effect_set")
+    give_connection(v2_client, AsyncMock(side_effect=delete_it_meanwhile))
+    values = [{"widget_id": "1", "action": "press"}]
+    resp = await v2_client.patch(url, json={"values": values})
+    await expect_problem(resp, 404, "not-found")
+    assert len(await listed(v2_client)) == 1
+
+
+async def test_a_listener_added_while_qlc_answers(v2_client: Client) -> None:
+    async def add_it_meanwhile() -> list[JsonValue]:
+        qlc_of(v2_client).save_event(
+            "scene_activated", {"scene_id": "party"}, True, {"3": 1}
+        )
+        return CONSOLE
+
+    give_connection(v2_client, AsyncMock(side_effect=add_it_meanwhile))
+    values = [{"widget_id": "1", "action": "press"}]
+    resp = await v2_client.post(URL, json={**PARTY, "values": values})
+    await expect_problem(resp, 409, "conflict")
+    assert (await listed(v2_client))[-1]["values"][0]["value"] == 1
+
+
+# Every route
+
+NO_LISTENER = "0123456789abcdef"
+ROUTES = [
+    ("GET", "/event-types", None),
+    ("GET", "/widgets", None),
+    ("GET", "/listeners", None),
+    ("POST", "/listeners", PARTY),
+    ("PATCH", f"/listeners/{NO_LISTENER}", {"active": True}),
+    ("DELETE", f"/listeners/{NO_LISTENER}", None),
+]
+
+
+@pytest.mark.parametrize(("method", "path", "body"), ROUTES)
+@pytest.mark.parametrize(
+    ("integration_id", "status", "suffix"),
+    [
+        ("nosuch", 404, "not-found"),
+        ("music", 404, "not-found"),
+        ("old", 409, "conflict"),
+    ],
+)
+async def test_only_a_loaded_qlc_integration_has_them(
+    v2_client: Client,
+    method: str,
+    path: str,
+    body: object,
+    integration_id: str,
+    status: int,
+    suffix: str,
+) -> None:
+    url = f"/api/v2/integrations/{integration_id}{path}"
+    resp = await v2_client.request(method, url, json=body)
+    await expect_problem(resp, status, suffix)
+
+
+@pytest.mark.parametrize(("method", "path", "body"), ROUTES[4:])
+async def test_an_unknown_listener_is_a_404(
+    v2_client: Client, method: str, path: str, body: object
+) -> None:
+    resp = await v2_client.request(method, f"{DESK}{path}", json=body)
+    problem = await expect_problem(resp, 404, "not-found")
+    assert problem["detail"] == f"Listener '{NO_LISTENER}' not found"
+
+
+@pytest.mark.parametrize(("method", "path", "body"), ROUTES[3:])
+async def test_safe_mode_refuses_every_change(
+    v2_client: Client, method: str, path: str, body: object
+) -> None:
+    before = await listed(v2_client)
+    enter_safe_mode(core_of(v2_client))
+    resp = await v2_client.request(method, f"{DESK}{path}", json=body)
+    await expect_problem(resp, 409, "safe-mode")
+    assert await listed(v2_client) == before

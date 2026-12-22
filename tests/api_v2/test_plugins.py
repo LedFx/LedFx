@@ -39,7 +39,12 @@ BASES = {"effect": Effect, "device": Device, "integration": Integration}
 COUNTS = {"effect": 64, "device": 19, "integration": 5}
 CANONICAL = os.environ.get("LEDFX_CANONICAL_SPEC") == "1"
 # Device configs require these (no defaults).
-REQUIRED = {"name": "Strip", "ip_address": "192.168.1.50", "group_name": "Group"}
+REQUIRED = {
+    "name": "Strip",
+    "ip_address": "192.0.2.50",
+    "group_name": "Group",
+    "topic": "ledfx",  # by default empty in MQTT, which v2 refuses
+}
 CASES = [(kind, type_id) for kind in KINDS for type_id in variants(kind)]
 
 

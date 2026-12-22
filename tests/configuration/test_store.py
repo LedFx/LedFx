@@ -325,6 +325,26 @@ def test_backup_names_never_collide(tmp_path: Path) -> None:
     assert len(names) == 3
 
 
+def test_a_backup_never_replaces_one_made_at_the_same_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An import and a reset make their backups in worker threads."""
+    _write(tmp_path, {"port": 1})
+    first = backup_config_file(str(tmp_path), "IMPORT")
+    _write(tmp_path, {"port": 2})
+
+    def before_the_first_was_made(path: str) -> bool:
+        return path.endswith("config.json")
+
+    with monkeypatch.context() as looked_too_early:
+        looked_too_early.setattr(os.path, "exists", before_the_first_was_made)
+        second = backup_config_file(str(tmp_path), "IMPORT")
+
+    assert first is not None and second is not None
+    ports = [json.loads(Path(backup).read_text())["port"] for backup in (first, second)]
+    assert ports == [1, 2]
+
+
 def test_a_config_that_cannot_be_loaded_is_backed_up_once(tmp_path: Path) -> None:
     """Each start finds the same file, until the user repairs it."""
     _write(tmp_path, "{not json")

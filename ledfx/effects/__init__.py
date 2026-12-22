@@ -27,6 +27,7 @@ from ledfx.events import EffectUpdatedEvent
 from ledfx.utils import BaseRegistry, RegistryLoader
 
 if TYPE_CHECKING:
+    from ledfx.effects.audio import AudioAnalysisSource
     from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
@@ -411,6 +412,11 @@ class Effect(BaseRegistry):
     def __del__(self):
         if self._active:
             self._deactivate()
+
+    def follow_audio(self, audio: "AudioAnalysisSource") -> None:
+        """Take what a setting shared by many effects needs of this block of
+        audio. An audio reactive effect calls it before its own
+        audio_data_updated, with the effect's lock held."""
 
     def activate(self, virtual):
         """Attaches an output channel to the effect"""

@@ -2,6 +2,7 @@
 
 import io
 import logging
+import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -12,6 +13,10 @@ import pytest
 from ledfx.__main__ import setup_logging
 
 _LOGGER = logging.getLogger("ledfx.test_log_format")
+
+# Where a record starts, in the file and on the console. The lines after it,
+# up to the next record, are its own: those of a traceback.
+_RECORD_START = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} |\[[A-Z]+ *\] ")
 
 
 class Log(NamedTuple):
@@ -40,6 +45,19 @@ def log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Log]:
         logger.setLevel(level)
 
 
+def own_lines(text: str) -> list[str]:
+    """The lines of this file's records. Other loggers write in between: an
+    effect that an earlier test left running logs when it is collected."""
+    lines: list[str] = []
+    is_own = False
+    for line in text.splitlines():
+        if _RECORD_START.match(line):
+            is_own = f" {_LOGGER.name} " in line
+        if is_own:
+            lines.append(line)
+    return lines
+
+
 @pytest.mark.parametrize(
     ("name", "shown"),
     [
@@ -53,8 +71,8 @@ def log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Log]:
 )
 def test_a_message_is_one_line(log: Log, name: str, shown: str) -> None:
     _LOGGER.warning("Device %s: went away", name)
-    [in_file] = log.file.read_text(encoding="utf-8").splitlines()
-    [on_console] = log.console.getvalue().splitlines()
+    [in_file] = own_lines(log.file.read_text(encoding="utf-8"))
+    [on_console] = own_lines(log.console.getvalue())
     assert in_file.endswith(f"WARNING  Device {shown}: went away")
     assert on_console.endswith(f": Device {shown}: went away")
 
@@ -64,7 +82,7 @@ def test_a_traceback_keeps_its_lines(log: Log) -> None:
         raise ValueError("no such light: \ud83d")
     except ValueError:
         _LOGGER.exception("It failed")
-    first, second, *_, last = log.file.read_text(encoding="utf-8").splitlines()
+    first, second, *_, last = own_lines(log.file.read_text(encoding="utf-8"))
     assert first.endswith("ERROR    It failed")
     assert second == "Traceback (most recent call last):"
     assert last == r"ValueError: no such light: \ud83d"

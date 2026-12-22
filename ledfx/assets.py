@@ -29,12 +29,14 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, ParamSpec, TypeVar
+from uuid import uuid4
 
 from PIL import Image
 
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.fsutil import fsync_directory
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.utilities.gradient_extraction import extract_gradient_metadata
 from ledfx.utilities.image_utils import get_image_metadata
 from ledfx.utilities.security_utils import (
@@ -396,7 +398,7 @@ class StagedAsset:
         """Put the asset in its place, over any that is there. Raises OSError."""
         with asset_files_lock:
             os.replace(self.private_path, self.path)
-        _invalidate_thumbnails(self.relative_path)
+        invalidate_thumbnails(self.relative_path)
 
     def discard(self) -> None:
         """Delete the private file, unless the asset was published."""
@@ -408,7 +410,7 @@ class StagedAsset:
             _LOGGER.warning("Failed to clean up %s: %s", self.private_path, exc)
 
 
-def _invalidate_thumbnails(relative_path: str) -> None:
+def invalidate_thumbnails(relative_path: str) -> None:
     """Drop the cached thumbnails of the asset that was at this path before."""
     try:
         cache = get_image_cache()
@@ -492,6 +494,27 @@ def stage_asset(
             StagedAsset(private_path, absolute_path, relative_path).discard()
         raise AssetRefused(f"Write failed: {e}") from e
     return StagedAsset(private_path, absolute_path, relative_path)
+
+
+def withdraw_asset(config_dir: str, relative_path: str) -> StagedAsset | None:
+    """Take an asset away: a rename to a private file, which the caller has to
+    discard. The asset is out of reach from here on, and one saved in its place
+    is safe from the discard. Returns None when there is no such asset. Raises
+    OSError."""
+    valid, path, _error = resolve_safe_asset_path(
+        config_dir, relative_path, create_dirs=False
+    )
+    if not valid or path is None:
+        return None
+    private_path = os.path.join(
+        os.path.dirname(path), f"{STAGED_PREFIX}{uuid4().hex}{STAGED_SUFFIX}"
+    )
+    try:
+        with asset_files_lock:
+            os.replace(path, private_path)
+    except FileNotFoundError:
+        return None
+    return StagedAsset(private_path, path, relative_path)
 
 
 def save_asset(
@@ -973,6 +996,7 @@ class Assets:
 
     def say_changed(self, path: str, change: ResourceChange = "changed") -> None:
         """Tell the pages. For who stored the image with save_asset() itself."""
+        assert_loop_thread(self._ledfx.loop)
         # As save_asset() stores it, and list_assets() names it.
         listed_path = posixpath.normpath(path.strip().replace("\\", "/"))
         self._ledfx.events.fire_event(

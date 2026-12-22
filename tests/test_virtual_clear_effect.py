@@ -12,7 +12,7 @@ def _virtual(registered: dict[str, object]) -> Virtual:
     effects = object.__new__(RegistryLoader)
     effects._objects = registered
     virtual = object.__new__(Virtual)
-    virtual._ledfx = MagicMock()
+    virtual._ledfx = effects._ledfx = MagicMock(loop=None)
     virtual._ledfx.effects = effects
     return virtual
 

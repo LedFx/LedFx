@@ -104,6 +104,9 @@ class SnapcastAudioStream:
             group, volume and latency across restarts.
         ledfx: LedFx core instance, used to report errors to the frontend.
         name: Server id, used to name this source in error reports.
+        on_format: Called from the stream's thread for each format the server
+            announces: with None, or with why LedFx can't read it. The stream
+            stays connected, so it hears when the server changes its format.
     """
 
     CONNECT_TIMEOUT = 5.0
@@ -140,8 +143,10 @@ class SnapcastAudioStream:
         instance_id: str = "",
         ledfx: _LedFx | None = None,
         name: str = "",
+        on_format: Callable[[str | None], None] | None = None,
     ) -> None:
         self.config = config
+        self._on_format = on_format
         self._device_name = f"SNAPCAST: {name}" if name else "SNAPCAST"
         self.callback = callback
         self._ledfx = ledfx
@@ -328,9 +333,8 @@ class SnapcastAudioStream:
             self.config.get("client_name", DEFAULT_CLIENT_NAME),
             self._client_id,
         )
-        reader, writer = await asyncio.wait_for(
-            asyncio.open_connection(host, port), self.CONNECT_TIMEOUT
-        )
+        async with asyncio.timeout(self.CONNECT_TIMEOUT):
+            reader, writer = await asyncio.open_connection(host, port)
         self._writer = writer
         self._reset_stream_state()
         own_tasks: list[asyncio.Task[None]] = []
@@ -370,17 +374,16 @@ class SnapcastAudioStream:
 
     async def _receive(self, reader: asyncio.StreamReader) -> None:
         """Handle the server's messages until the connection ends."""
+        # Not asyncio.wait_for: on Python 3.11 it drops a cancellation that
+        # comes as the data does, and this would go on reading.
         try:
             while self._active:
-                raw = await asyncio.wait_for(
-                    reader.readexactly(protocol.HEADER_SIZE),
-                    self.READ_TIMEOUT,
-                )
+                async with asyncio.timeout(self.READ_TIMEOUT):
+                    raw = await reader.readexactly(protocol.HEADER_SIZE)
                 header = protocol.decode_header(raw)
                 header.received = asyncio.get_running_loop().time()
-                payload = await asyncio.wait_for(
-                    reader.readexactly(header.size), self.READ_TIMEOUT
-                )
+                async with asyncio.timeout(self.READ_TIMEOUT):
+                    payload = await reader.readexactly(header.size)
                 self._handle_message(header, payload)
         except asyncio.IncompleteReadError as exc:
             raise ConnectionResetError("snapserver closed the connection") from exc
@@ -529,6 +532,8 @@ class SnapcastAudioStream:
             self._format.bit_depth,
             self._format.channels,
         )
+        if self._on_format is not None:
+            self._on_format(None)
 
     def _on_wire_chunk(self, timestamp: float, data: bytes) -> None:
         if self._format is None or self._muted:
@@ -740,6 +745,8 @@ class SnapcastAudioStream:
 
     def _report_error(self, error_type: str, message: str) -> None:
         _LOGGER.warning("Snapcast: %s", message)
+        if self._on_format is not None:
+            self._on_format(message)
         if self._ledfx is not None:
             self._ledfx.events.fire_event(
                 AudioSourceErrorEvent(

@@ -344,6 +344,7 @@
           "client",
           "asset",
           "sendspin_server",
+          "snapcast_server",
           "venue",
           "migration_report"
         ],
@@ -411,7 +412,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Resource"
                 },
-                "maxItems": 18,
+                "maxItems": 19,
                 "minItems": 1,
                 "type": "array"
               },

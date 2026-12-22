@@ -12,6 +12,8 @@ from typing import Literal
 import numpy as np
 from typing_extensions import override
 
+from ledfx.loop_thread import call_on_loop
+
 _LOGGER = logging.getLogger(__name__)
 _EVENT_AUTOMATED: ContextVar[bool] = ContextVar("ledfx_event_automated", default=False)
 
@@ -709,6 +711,7 @@ class Resource(StrEnum):
     CLIENT = "client"
     ASSET = "asset"
     SENDSPIN_SERVER = "sendspin_server"
+    SNAPCAST_SERVER = "snapcast_server"
     VENUE = "venue"
     MIGRATION_REPORT = "migration_report"
 
@@ -810,7 +813,7 @@ class Events:
                 self._report_error(event.event_type, listener, error)
                 continue
             if not filtered:
-                self._ledfx.loop.call_soon_threadsafe(self._invoke, listener, event)
+                call_on_loop(self._ledfx.loop, self._invoke, listener, event)
 
     def _invoke(self, listener: EventListener, event: Event) -> None:
         if not listener.active:

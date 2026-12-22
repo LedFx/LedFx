@@ -5,6 +5,7 @@ one of them kept the process running, with the lights on."""
 import asyncio
 import threading
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -67,6 +68,9 @@ CONFIG = {
 
 Ask = Callable[[LedFxCore], Awaitable[object]]
 
+# Seconds a busy machine gets to start. A test waits only until LedFx runs.
+RUNS_WITHIN_S = 10.0
+
 
 @pytest.fixture
 def sent(monkeypatch: pytest.MonkeyPatch) -> list[NDArray[np.generic]]:
@@ -106,6 +110,12 @@ def make_core(
     return make
 
 
+async def startup_playlist_plays(core: LedFxCore) -> bool:
+    """True too when there is none."""
+    playing = (await core.playlists.get_state())["active_playlist"]
+    return (playing or "") == core.config.startup_playlist_id
+
+
 def output_threads() -> list[str]:
     """The render threads, and the threads of effects that have their own."""
     return [
@@ -120,12 +130,26 @@ def run_and_stop(
     monkeypatch: pytest.MonkeyPatch,
     exit_code: int,
     while_stopping: Ask,
+    sent: list[NDArray[np.generic]],
 ) -> None:
-    """Runs LedFx for a moment and stops it. while_stopping runs after the
-    lights went dark, when LedFx closes its web server."""
+    """Runs LedFx for a moment, at least until the strip was lit and the
+    startup playlist plays, and stops it. while_stopping runs after the lights
+    went dark, when LedFx closes its web server."""
+    stops: list[asyncio.Task[None]] = []
+
+    async def stop_once_it_runs() -> None:
+        await asyncio.sleep(0.3)
+        # If it never does, the test says so once LedFx has stopped.
+        with suppress(TimeoutError):
+            async with asyncio.timeout(RUNS_WITHIN_S):
+                while not any(frame.any() for frame in sent):
+                    await asyncio.sleep(0.01)
+                while not await startup_playlist_plays(core):
+                    await asyncio.sleep(0.01)
+        core.stop(exit_code)
 
     async def start(ssl_certs: object) -> None:
-        core.loop.call_later(0.3, core.stop, exit_code)
+        stops.append(asyncio.create_task(stop_once_it_runs()))
 
     async def stop() -> None:
         async with asyncio.timeout(5):
@@ -225,7 +249,7 @@ def test_a_playing_playlist_ends_with_ledfx(
 
     core.events.add_listener(note_stop, Event.PLAYLIST_STOPPED)
 
-    run_and_stop(core, monkeypatch, exit_code, next_scene_is_due)
+    run_and_stop(core, monkeypatch, exit_code, next_scene_is_due, sent)
 
     assert any(frame.any() for frame in sent), "the playlist never lit the strip"
     assert not sent[-1].any()
@@ -251,7 +275,7 @@ def test_a_playlist_that_fails_to_stop_does_not_keep_the_lights_on(
     async def a_scene_is_due(core: LedFxCore) -> None:
         await asyncio.sleep(0.7)
 
-    run_and_stop(core, monkeypatch, 3, a_scene_is_due)
+    run_and_stop(core, monkeypatch, 3, a_scene_is_due, sent)
 
     assert any(frame.any() for frame in sent), "the playlist never lit the strip"
     assert not sent[-1].any()
@@ -281,7 +305,7 @@ def test_nothing_lights_up_once_ledfx_stops(
 ) -> None:
     core = make_core({})
 
-    run_and_stop(core, monkeypatch, 3, ask)
+    run_and_stop(core, monkeypatch, 3, ask, sent)
 
     assert any(frame.any() for frame in sent), "the strip was never lit"
     assert not sent[-1].any()

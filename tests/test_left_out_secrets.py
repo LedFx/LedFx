@@ -320,3 +320,213 @@ def test_every_type_with_a_secret_has_a_destination() -> None:
         "mqtt": {"ip_address", "port"},
         "mqtt_hass": {"ip_address", "port"},
     }
+
+
+# An address with a login in it
+
+
+WITH_LOGIN = "mqtt://me:hunter2@broker.local"
+LOGIN_ALONE = "me:hunter2"  # LedFx can't tell whether a host is in it
+LOGINS = a_config(
+    entry("mqtt", name="A", ip_address=WITH_LOGIN, port=1, password="p4ss"),
+    entry("qlc", name="B", ip_address=LOGIN_ALONE),
+    devices=(entry("ddp", name="C", ip_address="me:hunter2@strip.local"),),
+)
+
+
+def test_the_export_has_the_host_alone_of_an_address_with_a_login() -> None:
+    file = exported(LOGINS)
+
+    assert "hunter2" not in str(file)
+    assert file["integrations"] == [
+        {
+            "id": "my-mqtt",
+            "type": "mqtt",
+            "config": {"name": "A", "ip_address": "broker.local", "port": 1},
+            "secrets_left_out": ["ip_address", "password"],
+        },
+        {
+            "id": "my-qlc",
+            "type": "qlc",
+            "config": {"name": "B", "ip_address": ""},
+            "secrets_left_out": ["ip_address"],
+        },
+    ]
+    assert the_config_of(file, "devices")["ip_address"] == "strip.local"
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "10.0.0.2",
+        " broker.local ",
+        "2001:0DB8::1",
+        "fe80::1%eth0",
+        # v1 takes these too.
+        "broker.local:1883",
+        "mqtt://broker.local/",
+        "MQTTS://broker.local:8883",
+        "wss://broker.local",
+        "tcp://broker.local:1883",
+        "[::1]",
+        "[2001:db8::1]:1883",
+        "",
+        None,
+    ],
+)
+def test_the_export_keeps_an_address_without_a_login(address: str | None) -> None:
+    config = a_config(entry("mqtt", name="M", ip_address=address))
+
+    assert exported(config) == config
+
+
+@pytest.mark.parametrize(
+    ("address", "host"),
+    [
+        ("broker.local?token=hunter2", "broker.local"),
+        ("broker.local/hunter2", "broker.local"),
+        ("broker.local#hunter2", "broker.local"),
+        ("[fe80::1%eth0]?token=hunter2", "fe80::1%eth0"),
+        ("hunter2://broker.local", "broker.local"),
+        ("http://broker.local", "broker.local"),
+        ("fe80::1%eth0?token=hunter2", ""),
+    ],
+)
+def test_the_export_has_the_host_alone_of_an_address_with_more(
+    address: str, host: str
+) -> None:
+    """A token can be anywhere after the host."""
+    file = exported(a_config(entry("mqtt", name="M", ip_address=address)))
+
+    assert file["integrations"] == [
+        {
+            "id": "my-mqtt",
+            "type": "mqtt",
+            "config": {"name": "M", "ip_address": host},
+            "secrets_left_out": ["ip_address"],
+        }
+    ]
+
+
+def test_an_address_with_a_login_comes_back_into_the_same_ledfx() -> None:
+    config, to_enter = imported(exported(LOGINS), stored=LOGINS)
+
+    assert config == LOGINS
+    assert to_enter == []
+
+
+def test_another_ledfx_uses_the_host_and_names_an_address_without_one() -> None:
+    config, to_enter = imported(exported(LOGINS), stored=NOTHING)
+
+    assert "hunter2" not in str(config)
+    assert the_config_of(config, "devices")["ip_address"] == "strip.local"
+    assert to_enter == [
+        SecretsToEnter("integrations", "my-mqtt", "mqtt", ("password",)),
+        SecretsToEnter("integrations", "my-qlc", "qlc", ("ip_address",)),
+    ]
+
+
+@pytest.mark.parametrize("elsewhere", [{"ip_address": "10.6.6.6"}, {"port": 2}])
+def test_a_stored_login_never_goes_to_another_destination(
+    elsewhere: dict[str, object],
+) -> None:
+    stored = a_config(entry("mqtt", name="A", ip_address=WITH_LOGIN, port=1))
+    file = exported(stored)
+    the_config_of(file).update(elsewhere)
+
+    config, to_enter = imported(file, stored)
+
+    assert "hunter2" not in str(config)
+    # So that someone enters it again.
+    assert to_enter == [
+        SecretsToEnter("integrations", "my-mqtt", "mqtt", ("ip_address",))
+    ]
+
+
+# The URL of a Sendspin server
+
+
+KITCHEN = "ws://me:hunter2@music.local:8927/sendspin"
+
+
+def servers(url: str) -> Entry:
+    return {"sendspin_servers": {"kitchen": {"server_url": url, "client_name": "L"}}}
+
+
+def server_of(config: Entry) -> Entry:
+    found = config["sendspin_servers"]
+    assert isinstance(found, dict)
+    server: Entry = found["kitchen"]
+    return server
+
+
+@pytest.mark.parametrize(
+    ("url", "shown"),
+    [
+        (KITCHEN, "ws://music.local:8927/sendspin"),
+        ("wss://music.local/sendspin?token=hunter2", "wss://music.local/sendspin"),
+        ("ws://music.local/sendspin#hunter2", "ws://music.local/sendspin"),
+        ("http://hunter2.local/sendspin", ""),
+        ("ws://[fe80::1%hunter2?]/sendspin", ""),
+        ("ws://[fe80::1%me:hunter2]/sendspin", ""),
+        ("hunter2://music.local/sendspin", ""),
+        ("ws://hunter2/x@music.local", ""),
+    ],
+)
+def test_the_export_leaves_out_the_login_of_a_sendspin_server(
+    url: str, shown: str
+) -> None:
+    file = exported(servers(url))
+
+    assert "hunter2" not in str(file)
+    assert server_of(file) == {
+        "server_url": shown,
+        "client_name": "L",
+        "secrets_left_out": ["server_url"],
+    }
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "ws://music.local:8927/sendspin",
+        "WS://music.local/sendspin",
+        "ws://music.local/sendspin?",
+        "ws://[fe80::1%eth0]:8927/sendspin",
+        # LedFx needs the path to connect: what is in it stays.
+        "ws://music.local/sendspin;token=x",
+    ],
+)
+def test_the_export_keeps_a_sendspin_url_without_a_login(url: str) -> None:
+    config = servers(url)
+
+    assert exported(config) == config
+
+
+def test_the_login_of_a_sendspin_server_comes_back_into_the_same_ledfx() -> None:
+    config, to_enter = imported(exported(servers(KITCHEN)), stored=servers(KITCHEN))
+
+    assert server_of(config)["server_url"] == KITCHEN
+    assert to_enter == []
+
+
+def test_a_sendspin_login_written_into_the_file_is_taken() -> None:
+    file = exported(servers(KITCHEN))
+    server_of(file)["server_url"] = "ws://you:s3cret@music.local:8927/sendspin"
+
+    config, to_enter = imported(file, stored=NOTHING)
+
+    assert (
+        server_of(config)["server_url"] == "ws://you:s3cret@music.local:8927/sendspin"
+    )
+    assert to_enter == []
+
+
+@pytest.mark.parametrize("stored", [NOTHING, servers("ws://me:hunter2@other.local")])
+def test_a_sendspin_login_goes_to_no_other_server(stored: Entry) -> None:
+    config, to_enter = imported(exported(servers(KITCHEN)), stored=stored)
+
+    assert server_of(config)["server_url"] == "ws://music.local:8927/sendspin"
+    assert to_enter == [
+        SecretsToEnter("sendspin_servers", "kitchen", "sendspin", ("server_url",))
+    ]

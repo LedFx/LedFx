@@ -18,6 +18,14 @@ A simple color picker for use in background render operations
 
 A brightness slider modifier applied to background color
 
+### Gradient Roll
+
+In effects that use a gradient. Shifts the gradient a little further every frame, range 0 to 10. 0 holds it still.
+
+### Gradient Roll Bass
+
+In audio reactive effects that have Gradient Roll. Rolls the gradient faster while the bass is loud, range 0 to 10. 0 (default) ignores the music, 1 rolls up to twice as fast, 10 up to eleven times as fast. It does nothing while Gradient Roll is 0.
+
 ## 1d Strip Only
 
 Common settings specific to 1d strip effects.

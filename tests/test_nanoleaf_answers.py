@@ -12,7 +12,7 @@ import pytest
 
 from ledfx.devices.nanoleaf import NanoleafDevice
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import reason_offline, settle
 
 TOKEN = "s3cret-value"
 BROKEN_HTTP = b"this is not HTTP\r\n\r\n"
@@ -41,8 +41,13 @@ def http(status: str, body: str) -> bytes:
 
 
 def panels(
-    port: int, auth_token: str = TOKEN, sync_mode: str = "UDP"
+    port: int,
+    auth_token: str = TOKEN,
+    sync_mode: str = "UDP",
+    pixel_layout: list[dict[str, int]] | None = None,
 ) -> NanoleafDevice:
+    if pixel_layout is None:
+        pixel_layout = [{"panelId": 7}]
     config = NanoleafDevice.Config.model_validate(
         {
             "name": "panels",
@@ -51,7 +56,7 @@ def panels(
             "auth_token": auth_token,
             "sync_mode": sync_mode,
             "model": "NL29",
-            "pixel_layout": [{"panelId": 7}],
+            "pixel_layout": pixel_layout,
             "pixel_count": 1,
         }
     )
@@ -103,6 +108,34 @@ async def test_a_refused_token_says_how_to_get_a_new_one(
     assert "does not accept this auth_token" in str(error)
     assert "power button" in str(error)
     assert TOKEN not in "".join(traceback.format_exception(error))
+
+
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        ("401 Unauthorized", "The Nanoleaf does not accept its auth token"),
+        ("403 Forbidden", "The Nanoleaf does not accept its auth token"),
+        ("500 Internal Server Error", "The Nanoleaf refused what LedFx sent"),
+    ],
+)
+async def test_a_panel_that_refuses_to_stream_says_why(
+    status: str, reason: str
+) -> None:
+    async with panel_that_answers(http(status, TOKEN)) as port:
+        device = panels(port)
+        device.activate()
+        await settle(device)
+        assert reason_offline(device) == reason
+        await device.async_shutdown()
+
+
+async def test_a_panel_whose_layout_was_never_read_says_so() -> None:
+    async with panel_that_answers(http("200 OK", "{}")) as port:
+        device = panels(port, pixel_layout=[])
+        device.activate()
+        await settle(device)
+        assert reason_offline(device) == "Its panel layout has not been read yet"
+        await device.async_shutdown()
 
 
 @pytest.mark.parametrize("auth_token", [TOKEN, ""], ids=["info", "new token"])

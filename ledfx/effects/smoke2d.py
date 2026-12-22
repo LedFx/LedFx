@@ -23,6 +23,7 @@ class Smoke2d(Twod, GradientEffect):
         "background_brightness",
         "background_mode",
         "gradient_roll",
+        "gradient_roll_bass",
         "test",
     ]
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + []

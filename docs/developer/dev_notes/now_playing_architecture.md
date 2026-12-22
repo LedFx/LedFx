@@ -13,7 +13,7 @@ Provides a single internal source of truth for:
 - temporary or permanent album-art display
 - provider-neutral events
 
-Two providers are currently implemented: **Sendspin** (explicit integration) and **SMTC** (Windows System Media Transport Controls). The architecture is provider-agnostic.
+Three providers are currently implemented: **Sendspin** (explicit integration), **SMTC** (Windows System Media Transport Controls) and **MPRIS** (Linux, see [Linux Now Playing](linux_now_playing.md)). The last two run only while `now_playing_enabled` is on; `core.reconcile_now_playing_runtime()` starts and stops them. The architecture is provider-agnostic.
 
 ---
 
@@ -63,10 +63,13 @@ class TrackMetadata:
     track_id: Optional[str] = None
     artwork_url: Optional[str] = None
     artwork_hash: Optional[str] = None
+    position: Optional[float] = None
+    duration: Optional[float] = None
+    playing: Optional[bool] = None
     updated_at: Optional[float] = None
 ```
 
-`duration` and `position` fields are not tracked. `track_identity()` returns `(title, artist, album, track_id)` — used for change detection.
+`position`, `duration` and `playing` are what the provider had when it reported; nothing polls for them. `track_identity()` returns `(title, artist, album, track_id)` — used for change detection.
 
 ### ArtworkReference
 
@@ -110,13 +113,13 @@ Persisted under `config["now_playing"]`.
         "virtual_ids": [],  # [] = all virtuals
     },
     "track_text": {
-        "enabled": True,
+        "enabled": False,
         "duration": 60,  # seconds (0–60); 0 = permanent
         "virtual_ids": [],
         "preset": "",  # texter2d preset name
     },
     "album_art": {
-        "enabled": True,
+        "enabled": False,
         "duration": 10,  # seconds (0–60); 0 = permanent
         "virtual_ids": [],
     },
@@ -167,13 +170,13 @@ service.config                                   -> dict
 
 ## Album Art Resolver
 
-For sources that do not supply their own artwork (currently only `smtc`), the service delegates to `AlbumArtResolver` on each track change. The resolver:
+For sources that do not supply their own artwork (currently only `mpris`), the service delegates to `AlbumArtResolver` on each track change. The resolver:
 
 1. Normalises the track key (artist, title, album) to avoid duplicate lookups.
 2. Runs an async `MusicBrainzArtProvider` lookup against the MusicBrainz recording search API and Cover Art Archive (no auth required).
 3. Prepares the cover in a thread (`service.prepare_artwork()`), then shows it on the event loop (`service.publish_artwork()`) if the track is still the same.
 
-Sources listed in `_SOURCES_WITH_OWN_ARTWORK` (currently `{"sendspin"}`) never trigger the resolver. When a source directly calls `set_artwork_url()` or `set_artwork_bytes()`, any in-flight resolver task is cancelled.
+Sources listed in `_SOURCES_WITH_OWN_ARTWORK` (`sendspin` and `smtc`) do not trigger the resolver. SMTC asks for a lookup with `request_album_art_lookup()` when the player has no cover, or sent the wide thumbnail of a video. When a source directly calls `set_artwork_url()` or `set_artwork_bytes()`, any in-flight resolver task is cancelled.
 
 ---
 
@@ -279,12 +282,13 @@ Sendspin is in `_SOURCES_WITH_OWN_ARTWORK` — the album-art resolver is never i
 
 ### SMTC (`ledfx/nowplaying/providers/smtc.py`) — Windows only
 
-`SMTCNowPlayingProvider` hooks into the Windows System Media Transport Controls via WinRT to receive passive, system-wide media session changes. It is created and started by `core.py` at startup alongside `NowPlayingService`.
+`SMTCNowPlayingProvider` hooks into the Windows System Media Transport Controls via WinRT to receive passive, system-wide media session changes. It is created by `core.py` at startup alongside `NowPlayingService`, and started when `now_playing_enabled` is on.
 
 Key behaviour:
 - Subscribes to WinRT `CurrentSessionChanged` and `MediaPropertiesChanged` events
 - Forwards title, artist, album as `TrackMetadata` to the service
-- Does **not** fetch artwork — that is delegated to the album-art resolver (MusicBrainz)
+- Attaches only to a session that reports an artist or a duration, so a game launcher does not take over
+- Reads the player's cover and the playback timing in a worker thread; without a cover, the album-art resolver (MusicBrainz) looks for one
 - Silently no-ops on non-Windows platforms
 
 ---

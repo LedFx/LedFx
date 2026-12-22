@@ -28,6 +28,7 @@ from ledfx.devices.addresses import Host, address_text
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
+from ledfx.devices.session_watch import SessionAnswer, SessionWatch
 from ledfx.errors import RefusedConfig
 from ledfx.loop_thread import call_on_loop
 
@@ -45,6 +46,8 @@ LASTING_REFUSALS = {400, 401, 403, 404}
 # Refused frames in a row, with any other status, that mean the panel is
 # lost: a busy panel refuses one now and then.
 MOST_REFUSED_IN_A_ROW = 3
+# The effect a panel names while it takes frames over UDP.
+EXTERNAL_CONTROL = "*ExtControl*"
 # Panel IDs one UDP datagram holds, by streaming protocol version.
 MOST_PANELS = {1: 255, 2: 8188}
 
@@ -82,6 +85,12 @@ class LengthReply(TypedDict):
     numLEDs: int
 
 
+class OnReply(TypedDict):
+    """Whether the panel is on."""
+
+    value: bool
+
+
 class StreamControlReply(TypedDict):
     """A v1 panel's reply to the switch to UDP streaming."""
 
@@ -95,6 +104,8 @@ TOKEN_REPLY = TypeAdapter(TokenReply)
 INFO_REPLY = TypeAdapter(NanoleafInfo)
 LENGTH_REPLY = TypeAdapter(LengthReply)
 STREAM_CONTROL_REPLY = TypeAdapter(StreamControlReply)
+EFFECT_REPLY = TypeAdapter(str)
+ON_REPLY = TypeAdapter(OnReply)
 
 
 @contextmanager
@@ -107,6 +118,14 @@ def errors_without_the_url() -> Iterator[None]:
         raise aiohttp.ClientError(
             f"broken HTTP answer ({type(error).__name__})"
         ) from None
+
+
+def refused_because(status: int) -> str:
+    """What to tell people about a frame or a switch to streaming that the
+    panel answered with this HTTP status."""
+    if status in (401, 403):
+        return "The Nanoleaf does not accept its auth token"
+    return "The Nanoleaf refused what LedFx sent"
 
 
 async def put_tcp_frame(
@@ -168,6 +187,42 @@ async def put_udp_command(
             except ValueError:
                 return StreamingCommandReply(response.status, stream_port=None)
             return StreamingCommandReply(response.status, reply["streamControlPort"])
+
+
+async def ask_for_external_control(
+    session: aiohttp.ClientSession, url: str
+) -> SessionAnswer:
+    """Ask the panel whether it still takes frames over UDP, and if it does
+    not say so, whether it is on."""
+    try:
+        effect_reply = await read_answer(session, url + "/effects/select")
+        try:
+            effect = EFFECT_REPLY.validate_json(effect_reply)
+        except ValueError:  # firmware that does not know the request, say
+            effect = None
+        if effect == EXTERNAL_CONTROL:
+            return SessionAnswer.STREAMS
+        on = ON_REPLY.validate_json(await read_answer(session, url + "/state/on"))
+    except (aiohttp.ClientError, TimeoutError):
+        return SessionAnswer.NO_ANSWER
+    except ValueError:
+        return SessionAnswer.UNCLEAR
+    if not on["value"]:
+        return SessionAnswer.GIVEN_AWAY
+    return SessionAnswer.MAY_STREAM if effect is None else SessionAnswer.STOPPED
+
+
+async def read_answer(session: aiohttp.ClientSession, url: str) -> bytes:
+    """What the panel answers to a GET of url. Raises an aiohttp.ClientError
+    if it is busy or still starting."""
+    async with session.get(
+        url,
+        timeout=aiohttp.ClientTimeout(total=SHORT_REQUEST_TIMEOUT_S),
+        allow_redirects=False,  # as in _get_reply
+    ) as response:
+        if response.status >= 500:
+            raise aiohttp.ClientError(f"HTTP {response.status}")
+        return await response.read()
 
 
 def check_nanoleaf_layout(version: int, panel_ids: tuple[int, ...]) -> None:
@@ -289,7 +344,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
     UDP mode streams through a NanoleafSender, once a PUT has switched the
     panel to external control: to the port a v1 panel names in its reply,
     or to udp_port. A panel that stops taking frames shows offline
-    (ConnectionlessOutput). TCP mode sends each frame as an HTTP PUT
+    (ConnectionlessOutput), and one that left external control while it did
+    not answer is switched to it again (SessionWatch). TCP mode sends each frame as an HTTP PUT
     (NanoleafTcpOutput). Switching modes closes the old output before the
     new one opens: the last TCP frame's PUT has ended before the UDP
     command is sent, so no TCP frame reaches a panel in UDP mode.
@@ -331,6 +387,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         self._device_type = "Nanoleaf"
         # Opened with the first request to the panel; loop only.
         self._session: aiohttp.ClientSession | None = None
+        # Watches the panel of the UDP output, while there is one; loop only.
+        self._watch: SessionWatch | None = None
 
     def _http(self) -> aiohttp.ClientSession:
         """The session for requests to the panel, opened if there is none.
@@ -396,7 +454,10 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             version = self._udp_version()
             udp_port = self.config.udp_port
         if not panel_ids:
-            raise OutputNotReady("setup has not read the panel layout yet")
+            raise OutputNotReady(
+                "setup has not read the panel layout yet",
+                told="Its panel layout has not been read yet",
+            )
         session = self._http()
         if sync_mode == "TCP":
             output = NanoleafTcpOutput(
@@ -413,8 +474,10 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 f"Nanoleaf did not answer the streaming command: {error!r}"
             ) from error
         if not 200 <= reply.status < 300:
+            told = refused_because(reply.status)
             raise OutputNotReady(
-                f"Nanoleaf rejected streaming activation: HTTP {reply.status}"
+                f"Nanoleaf rejected streaming activation: HTTP {reply.status}",
+                told=told,
             )
         stream_port = udp_port
         if version == 1:
@@ -432,7 +495,20 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             version=version,
             panel_ids=panel_ids,
         )
-        return ConnectionlessOutput(sender, self._supervisor, self.name)
+        output = ConnectionlessOutput(sender, self._supervisor, self.name)
+        self._watch = SessionWatch(
+            self._context.loop,
+            self.name,
+            ask=lambda: ask_for_external_control(session, url),
+            frames_sent=lambda: output.frames_sent,
+            report_forgotten=lambda: self._supervisor.report_lost(
+                output,
+                "the Nanoleaf left external control",
+                told="The Nanoleaf stopped showing LedFx's colours",
+            ),
+            unanswered_when_away=2,
+        )
+        return output
 
     async def _send_tcp_frames(self, output: NanoleafTcpOutput) -> None:
         """Send output's newest frame, one PUT at a time, until it closes
@@ -473,12 +549,16 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                     or 300 <= status < 400
                     or refused_in_a_row >= MOST_REFUSED_IN_A_ROW
                 ):
+                    told = refused_because(status)
                     self._supervisor.report_lost(
-                        output, f"Nanoleaf refused a frame: HTTP {status}"
+                        output, f"Nanoleaf refused a frame: HTTP {status}", told=told
                     )
 
     @override
     async def _disconnect(self, output: NanoleafOutput) -> None:
+        if self._watch is not None:
+            await self._watch.stop()
+            self._watch = None
         output.close()
         if isinstance(output, NanoleafTcpOutput) and output.sending is not None:
             # Wait for the PUT in flight, so no TCP frame reaches the panel

@@ -42,6 +42,8 @@ from ledfx.configuration.models import (
 )
 from ledfx.errors import InUse, Invalid, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
+from ledfx.integrations.dmx_input import telling_what_dmx_maps
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.names import name_and_id
 from ledfx.utils import generate_id
 
@@ -129,6 +131,7 @@ class VenueManager:
 
     def create(self, name: str, rows: int = 4, cols: int = 4) -> tuple[str, Venue]:
         """Create a venue without virtuals, its pads a rainbow."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         base_id = generate_id(name)[:_MAX_BASE_ID]
         venue_id = base_id
@@ -151,8 +154,13 @@ class VenueManager:
         name: str | None = None,
         virtual_ids: Sequence[VirtualIdStr] | None = None,
         color_pads: VenueColorPads | None = None,
+        paused: bool | None = None,
     ) -> Venue:
         """Change what is given; all or nothing.
+
+        paused keeps the DMX input off the venue's virtuals. Pausing also takes
+        the colour of the pad that is on off them: to an operator, both are
+        "this venue's manual takeover".
 
         virtual_ids replaces the list. While a pad is on, a virtual that
         joins gets the colour the others have, and one that leaves loses it.
@@ -160,6 +168,7 @@ class VenueManager:
         another venue, and Invalid (loc body.color_pads.pads) unless there is
         one pad per cell. Changed pads count from the next press.
         """
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         venue = self.get_or_raise(venue_id)
         changes: dict[str, object] = {}
@@ -176,12 +185,18 @@ class VenueManager:
         if color_pads is not None:
             _check_pad_count(color_pads)
             changes["color_pads"] = color_pads.model_dump()
+        if paused is not None:
+            changes["paused"] = paused
 
         updated = replace_model(venue, **changes)
         if updated == venue:
             return venue
-        self._venues[venue_id] = updated
+        with telling_what_dmx_maps(self._ledfx):
+            self._venues[venue_id] = updated
         self._clear_colors(leaving)
+        if updated.paused and not venue.paused:
+            self._active_pads.pop(venue_id, None)
+            self._clear_colors(updated.virtual_ids)
         active = self._active_pads.get(venue_id)
         if active is not None:
             self._show(joining, active.shown)
@@ -204,9 +219,11 @@ class VenueManager:
 
     def delete(self, venue_id: str) -> None:
         """Delete a venue; its virtuals lose its colour."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         venue = self.get_or_raise(venue_id)
-        del self._venues[venue_id]
+        with telling_what_dmx_maps(self._ledfx):
+            del self._venues[venue_id]
         self._active_pads.pop(venue_id, None)
         self._clear_colors(venue.virtual_ids)
         self._ledfx.config_store.request_save()
@@ -222,6 +239,7 @@ class VenueManager:
 
     def add_virtual(self, venue_id: str, virtual_id: VirtualIdStr) -> Venue:
         """Add a virtual to the venue; one that is in it already stays."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         venue = self.get_or_raise(venue_id)
         self._ledfx.virtuals.ensure_known([virtual_id])
@@ -229,6 +247,7 @@ class VenueManager:
 
     def remove_virtual(self, venue_id: str, virtual_id: VirtualIdStr) -> Venue:
         """Remove a virtual from the venue; it loses the venue's colour."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         venue = self.get_or_raise(venue_id)
         remaining = [v for v in venue.virtual_ids if v != virtual_id]
@@ -236,29 +255,16 @@ class VenueManager:
 
     def cleanup_virtual(self, virtual_id: VirtualIdStr) -> None:
         """Remove a virtual that is being deleted from the venue it is in."""
+        assert_loop_thread(self._ledfx.loop)
         owner_id = self._find_venue_for_virtual(virtual_id)
         if owner_id is not None:
             self.remove_virtual(owner_id, virtual_id)
 
     def set_paused(self, venue_id: str, paused: bool) -> Venue:
-        """Mute (or unmute) DMX Input takeover for all virtuals in a venue.
-
-        Pausing also clears any active color-pad override on the venue,
-        since both represent "this venue's manual takeover" from the
-        operator's perspective.
-        """
-        ensure_writable(self._ledfx)
-        venue = self.get_or_raise(venue_id)
-        if venue.paused == paused:
-            return venue
-        updated = replace_model(venue, paused=paused)
-        self._venues[venue_id] = updated
-        if paused:
-            self._active_pads.pop(venue_id, None)
-            self._clear_colors(venue.virtual_ids)
-        self._ledfx.config_store.request_save()
-        self._changed(venue_id)
-        return updated
+        """Keep the DMX input off the venue's virtuals, or let it back (see
+        update)."""
+        assert_loop_thread(self._ledfx.loop)
+        return self.update(venue_id, paused=paused)
 
     def is_paused(self, venue_id: str) -> bool:
         venue = self._venues.get(venue_id)
@@ -272,6 +278,7 @@ class VenueManager:
         """Give the venue's virtuals the pad's colour or gradient, but not those
         in without. Raises Invalid (loc body.pad_index) when there is no such
         pad."""
+        assert_loop_thread(self._ledfx.loop)
         venue = self.get_or_raise(venue_id)
         pads = venue.color_pads.pads
         if not 0 <= pad_index < len(pads):
@@ -288,6 +295,7 @@ class VenueManager:
 
     def clear_override(self, venue_id: str) -> None:
         """Take the pad's colour off the venue's virtuals."""
+        assert_loop_thread(self._ledfx.loop)
         venue = self.get_or_raise(venue_id)
         self._clear_colors(venue.virtual_ids)
         if self._active_pads.pop(venue_id, None) is not None:

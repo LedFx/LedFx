@@ -658,6 +658,16 @@ class Highlight:
     flip: bool = False
 
 
+@dataclass(frozen=True)
+class PatternPart:
+    """A device's pixel range (inclusive) that a test pattern shows in one
+    colour."""
+
+    start: int
+    end: int
+    color: str
+
+
 class IntegrationEntry(HoldsSecrets):
     id: str
     type: str
@@ -757,14 +767,16 @@ class NowPlayingGradient(LedFxModel):
 
 
 class NowPlayingTrackText(LedFxModel):
-    enabled: bool = True
+    # Off by default, like every section: enabling Now Playing
+    # should not immediately start pushing to virtuals.
+    enabled: bool = False
     duration: CoercedInt = Field(60, ge=0, le=60)
     virtual_ids: list[VirtualId] = []
     preset: str = ""
 
 
 class NowPlayingAlbumArt(LedFxModel):
-    enabled: bool = True
+    enabled: bool = False
     duration: CoercedInt = Field(10, ge=0, le=60)
     virtual_ids: list[VirtualId] = []
 
@@ -920,6 +932,16 @@ class LedFxConfig(HoldsSecrets):
         json_schema_extra=_legacy_type("dict", {}),
     )
     snapcast_always_on: bool = True
+    # Opt-in, and deliberately default False. Enabling it lets LedFx read
+    # the OS media session: the track title can end up rendered on a
+    # matrix, the artist and title are sent to MusicBrainz to look up
+    # cover art, and that art is cached to disk. None of that should
+    # happen to somebody who never asked for it. A Sendspin server is one
+    # the user added, so it is not behind this switch.
+    now_playing_enabled: bool = Field(
+        False,
+        description="Show what the media players on this computer play (Windows and Linux). Artist and title go to MusicBrainz to find a cover. A Sendspin server sets the track and its cover also when this is off",
+    )
     now_playing: NowPlayingConfig = Field(
         NowPlayingConfig(), json_schema_extra=_legacy_type("dict", {})
     )

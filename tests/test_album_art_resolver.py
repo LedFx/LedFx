@@ -72,6 +72,22 @@ async def test_a_cancelled_lookup_does_not_forget_the_one_after_it(
     service.prepare_artwork.assert_not_called()
 
 
+async def test_a_forgotten_track_is_looked_up_again(
+    resolver: AlbumArtResolver, provider: SlowProvider, service: MagicMock
+) -> None:
+    resolver.on_track_changed(_track("A"))
+    await _let_tasks_run()
+    resolver.forget_track()
+    provider.may_answer.set()
+    await _let_tasks_run()
+    service.prepare_artwork.assert_not_called()
+
+    resolver.on_track_changed(_track("A"))
+    await _let_tasks_run()
+    assert provider.started == ["A", "A"]
+    resolver.cancel_pending()
+
+
 async def test_a_cover_is_prepared_off_the_loop_and_published_on_it(
     resolver: AlbumArtResolver, provider: SlowProvider, service: MagicMock
 ) -> None:

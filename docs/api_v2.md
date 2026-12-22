@@ -33,12 +33,12 @@ Virtuals:
 |---|---|
 | `GET /virtuals`, `GET /virtuals/{virtual_id}` | List virtuals, or read one: settings, segments, state and the running effect |
 | `POST /virtuals` | Create a virtual (`{"config": {"name": "Küche"}}`); the id comes from the name (`k-che`) and is in the `Location` header |
-| `PATCH /virtuals/{virtual_id}` | Change only what you send: `config` settings, `segments`, `active` |
+| `PATCH /virtuals/{virtual_id}` | Change only what you send: `config` settings, `segments`, `active`, `dmx_paused` |
 | `DELETE /virtuals/{virtual_id}` | Delete a virtual |
 | `GET`, `PUT`, `PATCH`, `DELETE /virtuals/{virtual_id}/effect` | Read, start (`{"type": "rainbow", "config": {…}}`), adjust (`{"config": {"speed": 2}}`) or clear the effect |
 | `POST /virtuals/{virtual_id}/effect/randomize`, `…/effect/reset` | Random or default settings for the running effect |
 | `GET /virtuals/{virtual_id}/effects`, `DELETE …/effects/{effect_type}` | The effect types this virtual remembers settings for |
-| `POST /virtuals/{virtual_id}/fallback` | Return now to the effect a timed effect replaced |
+| `POST /virtuals/{virtual_id}/fallback` | Return now to the effect a timed effect replaced, and to the virtuals it paused |
 | `POST /virtuals/clear-effects`, `/virtuals/apply-config`, `/virtuals/set-effect` | Act on many virtuals (default: all) |
 | `POST`/`DELETE /virtuals/oneshot`, `/virtuals/{virtual_id}/oneshot` | Flash all virtuals or one, or end the flashes |
 | `POST /virtuals/force-color`, `/virtuals/{virtual_id}/force-color` | Show one colour |
@@ -48,13 +48,14 @@ Devices:
 
 | Method and path | What it does |
 |---|---|
-| `GET /devices`, `GET /devices/{device_id}` | List devices, or read one: settings, address, whether it is online, its virtuals |
+| `GET /devices`, `GET /devices/{device_id}` | List devices, or read one: settings, address, whether it is online and why not, its virtuals |
 | `POST /devices` | Add a device (`{"type": "wled", "config": {"ip_address": "192.0.2.7"}}`) and a virtual for its pixels, whose id is `own_virtual_id` |
 | `PATCH /devices/{device_id}` | Change only the settings you send |
 | `GET /devices/{device_id}/removal` | What deleting the device would delete and shorten |
 | `DELETE /devices/{device_id}` | Delete a device and the virtuals it leaves without pixels |
 | `POST /devices/{device_id}/activate` | Open the connection to a device, without waiting for it |
 | `POST /devices/{device_id}/ping` | Ping a device four times |
+| `PUT`, `DELETE /devices/{device_id}/test-pattern` | Light pixels of a device to find out where they are (`{"parts": [{"start": 0, "end": 4, "color": "red"}], "duration_s": 60}`), or end that |
 
 Venues:
 
@@ -62,7 +63,7 @@ Venues:
 |---|---|
 | `GET /venues`, `GET /venues/{venue_id}` | List venues, or read one: its virtuals, its colour pads, and which pad is on (`active_pad`) |
 | `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "cols": 4}`) with a rainbow on its pads |
-| `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list), `color_pads` (`pads` has one pad for each cell) |
+| `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list), `color_pads` (`pads` has one pad for each cell), `dmx_paused` |
 | `DELETE /venues/{venue_id}` | Delete a venue; its virtuals stay |
 | `PUT`, `DELETE /venues/{venue_id}/override` | Press a pad (`{"pad_index": 0}`), or clear its colour |
 
@@ -135,8 +136,10 @@ Now playing:
 | `GET /now-playing` | The track that plays, its cover with the gradients made from it, and the settings (`config`). `track` and `artwork` are `null` when nothing plays |
 | `PATCH /now-playing` | Change only the settings you send, for example `{"config": {"gradient": {"enabled": true}}}` |
 
-- `artwork.src` is LedFx's own copy of the picture. The address it came from
-  is not shown: it can hold a token.
+- `artwork.src` is LedFx's own copy of the picture: its path in the user's
+  assets (`now_playing/now_playing.png`), which an effect's `image_source` takes.
+  It can stay the same for the next cover; `artwork.hash` changes. The address
+  the picture came from is not shown: it can hold a token.
 - An empty `virtual_ids` means every virtual for `gradient`, and none for
   `track_text` and `album_art`.
 
@@ -152,17 +155,53 @@ Sendspin servers:
 These answer 503 (`urn:ledfx:problem:unavailable`) when LedFx can't use
 Sendspin: it needs Python 3.12 or later and the aiosendspin package.
 
+A `server_url` is shown without a login, a query or a fragment, which can hold
+a token: `secrets_set` is `["server_url"]` when the stored one has one. A URL
+that is not `ws://` or `wss://` is shown as `""`. PATCH with the
+`server_url` as shown keeps the stored one. When the stored one has a login or
+a token, so does the shown URL written with the scheme in capitals, an empty
+`?`, or `/` for an empty path, as a browser may write it; without one, the
+URL sent replaces it.
+
+Snapcast servers:
+
+| Method and path | What it does |
+|---|---|
+| `GET /snapcast-servers`, `GET /snapcast-servers/{server_id}` | List the servers LedFx can take its audio from, or read one |
+| `POST /snapcast-servers` | Add a server (`{"name": "Living Room", "host": "music.local"}`); the id comes from the name (`living-room`) and stays the same |
+| `PATCH /snapcast-servers/{server_id}` | Change `host`, `port` or `client_name`; audio from the server starts again with them |
+| `DELETE /snapcast-servers/{server_id}` | Remove a server |
+
+A snapserver sends flac unless it is set to another codec. When
+`features.snapcast_flac` in `GET /system` is false, LedFx can't decode flac, and
+the server's stream must use pcm.
+
+Integrations:
+
+| Method and path | What it does |
+|---|---|
+| `GET /integrations`, `GET /integrations/{integration_id}` | List integrations, or read one: settings, whether it is on, how its connection is, and what is wrong with it |
+| `POST /integrations` | Add an integration, switched off unless you send `active: true` (`{"type": "mqtt", "config": {"name": "Broker", "topic": "ledfx"}, "active": true}`). The answer does not wait for its connection |
+| `PATCH /integrations/{integration_id}` | Change only what you send: `config` settings, `active`, and `dmx_paused` of a DMX input |
+| `DELETE /integrations/{integration_id}` | Delete an integration |
+| `GET`, `POST /integrations/{integration_id}/triggers` | Spotify: list the song triggers, or let a moment of a song activate a scene (`{"scene_id": "party", "song_id": "…", "song_name": "…", "position_ms": 43764}`) |
+| `PATCH`, `DELETE …/triggers/{trigger_id}` | Spotify: change a trigger's `scene_id` or `song_name`, or delete it |
+| `GET`, `POST /integrations/{integration_id}/listeners` | QLC+: list the event listeners, or send values to QLC+ at each event (`{"event_type": "scene_activated", "filters": [{"name": "scene_id", "value": "party"}], "values": [{"widget_id": "3", "action": "press"}, {"widget_id": "4", "value": 128}]}`) |
+| `PATCH`, `DELETE …/listeners/{listener_id}` | QLC+: change a listener's `values` or `active`, or delete it |
+| `GET …/event-types`, `GET …/widgets` | QLC+: what a listener can listen to, and the widgets it can send to |
+
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
 type is installed again. A stored device that LedFx could not load shows as
 `{"id": "…", "name": "…", "type": "…", "available": false}`, after the others in
 the list; it can be deleted, and any other use of it is a 409.
+The same goes for a stored integration.
 
 In safe mode every change that would be saved answers
 409 (`urn:ledfx:problem:safe-mode`); reads keep working, and so do the runtime
 tools that save nothing: clear-effects, flashes, force-color, calibration,
 highlight, fallback (ending a temporary effect), pausing, and activating or
-pinging a device. Shutdown and restart work too.
+pinging a device or showing a test pattern on it. Shutdown and restart work too.
 
 A shutdown or restart that waits for its `delay_s` can't be called off. A restart
 in the meantime, also that of an import or a reset, drops it.
@@ -178,7 +217,8 @@ Settings schemas, for making forms:
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
   shows them. It is the schema v1 has at `/api/schemas`; what
   `x-ledfx-enum-source`, `readOnly` and the frame rate `examples` mean is the
-  same too.
+  same too. `writeOnly` marks a secret, such as a password: `secrets_set` on the
+  device or integration says whether it has a value.
 - Beside it is what a form needs to know about the settings: `hidden` names those
   not to show, `advanced` those to show on request, and `restart` those that need
   a restart of LedFx. `hidden` wins over `advanced`, and clients ignore names the
@@ -220,18 +260,63 @@ Behaviour worth knowing:
 - v2 never adjusts a value it was sent. A segment must name a known device and
   pixels inside it, start not after end. A `device_id` of `"gap"` names no
   device: its pixels are the empty cells of a matrix, and only their number
-  counts. A virtual's gaps take at most 262144 pixels together.
+  counts. A virtual's gaps take at most 262144 pixels together. `pixel_count`
+  includes them, as the effect draws them too; `led_count` does not, and
+  counts a pixel that two segments share once.
   A segment whose device is gone or did not load stays in the virtual: its
-  pixels count and light nothing, and a `PATCH` may send it back unchanged.
+  pixels count, in `led_count` too, and light nothing, and a `PATCH` may send
+  it back unchanged.
   `frequency_min` must be below `frequency_max`, and `rotate` needs more than
   one row. Anything else is a 422 at the offending field and nothing changes.
 - No answer has the value of a secret setting (a Nanoleaf's `auth_token`, a Hue
-  bridge's `username` and `clientkey`). A device's `secrets_set` names those that
-  have a value. A `PATCH` without the setting keeps its value; `null` or `""`
-  clears it.
+  bridge's `username` and `clientkey`, an MQTT `password`). `secrets_set` on a
+  device or an integration names those that have a value. A `PATCH` without the
+  setting keeps its value; `null` or `""` clears it.
+- An integration's `ip_address` is a host name or an IP address, and nothing
+  else: one with a port, a scheme or a login is a 422. v1 stores such an address;
+  v2 shows its host, or `""` when LedFx can't tell the host from a login. It
+  stays until it is changed, so send only the settings that you change.
+- `dmx_paused` keeps the DMX input off the lights, which go on with their
+  effects: everywhere on the integration, or for one venue or one virtual. Each
+  shows its own pause only, and LedFx keeps it when it restarts. `dmx_mapped` on
+  a venue and a virtual says whether a DMX input controls it at all, so whether a
+  pause does anything.
+- An MQTT integration needs a `topic`: v1 also stores an empty one, which stays
+  until it is changed.
+- An integration that is switched on and can't connect has a `trouble`: a `reason`
+  in one sentence for people, `since`, the time it stopped working, and a `code`
+  for your program, such as `wrong_login` or `no_answer`. The spec lists the
+  codes. Treat one that you don't know as `other`. While it keeps failing,
+  `since` stays, and `reason` and `code` are the latest ones.
+- `active: true` on an integration that is on already keeps its connection. To try
+  again after it gave up (`status` is `disconnected`), switch it off and on.
+- LedFx only keeps Spotify's song triggers. The client that follows Spotify's
+  player activates the scene.
+- A moment of a song has one trigger, and an event with its filter one listener;
+  a second one is a 409. The id is made from them, so neither can be changed by a
+  `PATCH`: delete it, and create another.
+- A listener sends a `value` from 0 to 255 to a QLC+ slider, and an `action` to any
+  other widget. `GET …/widgets` lists the `actions` of each: `press` for a button,
+  and `release` too for one that flashes; `on` and `off` for audio triggers. A
+  press switches a toggle button on, and the next one switches it off again. The
+  same goes for a blackout button, and QLC+ doesn't tell whether a blackout is on.
+- An action that the widget doesn't have is a 422, but only while LedFx is
+  connected to QLC+: otherwise it can't tell.
+- LedFx stores the number that QLC+ gets, and not which kind of widget it goes to.
+  So an answer has both: the `value`, and the `action` it is to a button (255 is
+  `press`, 0 is `release`, any other is null). Audio triggers that were sent `on`
+  show `press` too. Both can be sent back as they are.
+- `GET …/widgets` asks QLC+ each time: a 409 when the integration is not
+  connected, and a 503 when QLC+ does not answer.
 - A device's `online` is false when LedFx last failed to reach it. LedFx only
   tries while something uses the device, so `true` on an unused one means that
   nothing is known to be wrong. `POST …/ping` asks the device itself.
+- An offline device has a `trouble`: a `reason` in one sentence for people, and
+  `since`, the time it stopped working. Its `code` is null for now: devices
+  don't name the kind of trouble yet. While LedFx keeps failing, `since` stays
+  and `reason` is the latest one. A failure with new settings starts a new
+  `since`. The trouble can be old: a device keeps it while nothing uses it, until
+  LedFx reaches the device again or restarts.
 - Adding a device whose address or name another one has is a 409 that names the
   other device. One that does not answer is a 503. A Hue bridge or a Nanoleaf
   added without credentials is paired first: until its button is pressed, that
@@ -258,6 +343,17 @@ Behaviour worth knowing:
 - A virtual's id is made from its name and is at most 128 characters: a longer
   name is cut, and a numeric suffix for a repeat still fits. An older, longer
   id cannot be addressed in v2.
+- `PUT …/calibration` turns calibration on for `duration_s` seconds (1 to 3600,
+  60 unless you say so), so it ends when the client is gone. Send it again to keep
+  it on: the highlight stays. In v1 it lasts until it is turned off.
+- `PUT /devices/{device_id}/test-pattern` shows `parts` in place of what runs on
+  the device, also while LedFx is paused. `start` and `end` are inclusive and
+  numbered as in a virtual's segments, a later part covers an earlier one, and
+  the rest is black: an empty list is all black. A part past the last pixel is a
+  422 at `body.parts.<n>.start` or `…end`. The global brightness applies, so at 0
+  the device stays black. It ends after `duration_s` seconds (1 to 3600, 60
+  unless you say so) or with a `DELETE`, and what runs on the device shows
+  again. Send it again to go on. A device that is offline is a 503.
 - `DELETE …/highlight` is idempotent. `PUT …/highlight` checks the device and
   the range first: an unknown device is a 422 at `body.device_id`, a range past
   the device's end is a 422 at `body.start` or `body.end` (whichever is past),
@@ -305,7 +401,9 @@ Behaviour worth knowing:
   and a temporary effect counts as the one it replaced. A snapshot without
   `virtual_ids` leaves the scene's `ignore` entries as they are.
 - A scene is `active` when its virtuals show what it gives them. A virtual that
-  is gone does not count, and a scene with no other is never active.
+  is gone does not count, and a scene with no other is never active. One that is
+  switched off does not show its effect, unless the scene also runs another
+  virtual on its pixels: the two can't both be on.
 - v2 does not show a scene's `scene_midiactivate`, `scene_puturl` and
   `scene_payload`, which only v1 clients use. Every change through v2 keeps them.
 - `PUT …/effect` without a `config` restores the settings the virtual last used
@@ -323,6 +421,16 @@ Behaviour worth knowing:
   belong to: `"secrets_left_out": ["password"]`. An import puts such a secret back
   when LedFx still has it for the same id, type and address (`ip_address` and
   ports). It lists the others in `secrets_to_enter`, for the user to enter again.
+  An `ip_address` with a login in it is left out the same way: the file has its
+  host alone, or `""` when LedFx can't tell the host from the login. So is one
+  with a path, a query, a fragment or a scheme other than `mqtt`, `mqtts`,
+  `ws`, `wss` or `tcp`, which can hold a token. An import to another address
+  names `ip_address` when the login of the stored one does not come back.
+  A Sendspin server's `server_url` with a login, a query or a fragment loses
+  them, and the server is marked; one that is not `ws://` or `wss://` becomes
+  `""`. A token in its path, or in `;` parameters there, stays: LedFx needs the
+  path to connect. `secrets_to_enter` gives such a server
+  `"section": "sendspin_servers"` and `"type": "sendspin"`.
   Of a device or integration whose type is not installed, the export leaves out
   the whole `config`, as LedFx can't tell what is secret in it.
 - An import never lets anyone new reach LedFx. It keeps LedFx's own `host`,
@@ -411,7 +519,6 @@ than one call. The options of a call can differ.
 
 | v1 | Planned in v2 |
 |---|---|
-| `PUT /api/virtuals/{virtual_id}/dmx_pause` | `PATCH /virtuals/{virtual_id}`. Not there yet: `dmx_paused` |
 | `PUT /api/scenes` | `PATCH /scenes/{scene_id}`, `POST /scenes/{scene_id}/activate`, `POST /scenes/{scene_id}/deactivate`. Not there yet: Activating a scene after a delay |
 | `GET /api/playlists` | `GET /playlists` |
 | `PUT /api/playlists` | `POST /playlists/{playlist_id}/start`, `GET /playlist-player`, `PATCH /playlist-player`, `POST /playlist-player/stop`, `POST /playlist-player/next`, `POST /playlist-player/prev` |
@@ -419,27 +526,13 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
-| `PUT /api/venues/{venue_id}/pause` | `PATCH /venues/{venue_id}`. Not there yet: `dmx_paused` |
 | `GET /api/colors` | `GET /colors`, `GET /gradients` |
 | `POST /api/colors` | `PUT /colors/{color_id}`, `PUT /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `GET /api/integrations` | `GET /integrations` |
-| `PUT /api/integrations` | `PATCH /integrations/{integration_id}` |
-| `POST /api/integrations` | `POST /integrations`, `PATCH /integrations/{integration_id}` |
-| `DELETE /api/integrations` | `DELETE /integrations/{integration_id}` |
-| `GET /api/integrations/spotify/{integration_id}` | `GET /integrations/{integration_id}/triggers` |
-| `PUT /api/integrations/spotify/{integration_id}` | `PATCH /integrations/{integration_id}/triggers/{trigger_id}` |
-| `POST /api/integrations/spotify/{integration_id}` | `POST /integrations/{integration_id}/triggers` |
-| `DELETE /api/integrations/spotify/{integration_id}` | `DELETE /integrations/{integration_id}/triggers/{trigger_id}` |
-| `GET /api/integrations/qlc/{integration_id}` | `GET /integrations/{integration_id}/listeners`, `GET /integrations/{integration_id}/widgets`, `GET /integrations/{integration_id}/event-types` |
-| `PUT /api/integrations/qlc/{integration_id}` | `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
-| `POST /api/integrations/qlc/{integration_id}` | `POST /integrations/{integration_id}/listeners`, `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
-| `DELETE /api/integrations/qlc/{integration_id}` | `DELETE /integrations/{integration_id}/listeners/{listener_id}` |
 | `GET /api/integrations/dmx_input/{integration_id}` | `GET /integrations/{integration_id}/mappings`, `GET /integrations/{integration_id}/dmx` |
 | `POST /api/integrations/dmx_input/{integration_id}` | `POST /integrations/{integration_id}/mappings`, `PATCH /integrations/{integration_id}/mappings/{mapping_id}` |
 | `DELETE /api/integrations/dmx_input/{integration_id}` | `DELETE /integrations/{integration_id}/mappings/{mapping_id}` |
-| `PUT /api/integrations/dmx_input/{integration_id}/pause` | `PATCH /integrations/{integration_id}/dmx` |
 | `GET /api/assets` | `GET /assets` |
 | `POST /api/assets` | `POST /assets` |
 | `DELETE /api/assets` | `DELETE /assets` |
@@ -457,10 +550,6 @@ than one call. The options of a call can differ.
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `POST /api/get_nanoleaf_token` | `POST /discovery/nanoleaf` |
-| `GET /api/snapcast/servers` | `GET /snapcast-servers` |
-| `POST /api/snapcast/servers` | `POST /snapcast-servers` |
-| `PUT /api/snapcast/servers/{server_id}` | `PATCH /snapcast-servers/{server_id}` |
-| `DELETE /api/snapcast/servers/{server_id}` | `DELETE /snapcast-servers/{server_id}` |
 | `GET /api/websocket` | `GET /websocket`. Not there yet: The previews, the spectrum, the diagnostics, messages between clients, and sound and visualiser frames from the browser |
 | `GET /api/log` | `GET /websocket`. Not there yet: The log |
 
@@ -481,6 +570,7 @@ than one call. The options of a call can differ.
 | `DELETE /api/virtuals/{virtual_id}/effects` | `DELETE /virtuals/{virtual_id}/effect` |
 | `POST /api/virtuals/{virtual_id}/effects/delete` | `DELETE /virtuals/{virtual_id}/effects/{effect_type}` |
 | `GET /api/virtuals/{virtual_id}/fallback` | `POST /virtuals/{virtual_id}/fallback` |
+| `PUT /api/virtuals/{virtual_id}/dmx_pause` | `PATCH /virtuals/{virtual_id}` |
 | `PUT /api/effects` | `POST /virtuals/clear-effects`, `POST /virtuals/apply-config`, `POST /virtuals/set-effect` |
 | `PUT /api/virtuals_tools` | `POST /virtuals/force-color`, `DELETE /virtuals/oneshot` |
 | `POST /api/virtuals_tools` | `POST /virtuals/oneshot` |
@@ -512,6 +602,7 @@ than one call. The options of a call can differ.
 | `DELETE /api/venues/{venue_id}` | `DELETE /venues/{venue_id}` |
 | `POST /api/venues/{venue_id}/override` | `PUT /venues/{venue_id}/override` |
 | `DELETE /api/venues/{venue_id}/override` | `DELETE /venues/{venue_id}/override` |
+| `PUT /api/venues/{venue_id}/pause` | `PATCH /venues/{venue_id}` |
 | `GET /api/config` | `GET /config`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `PUT /api/config` | `PATCH /config`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads |
 | `POST /api/config` | `POST /config/import` |
@@ -520,6 +611,19 @@ than one call. The options of a call can differ.
 | `PUT /api/audio/devices` | `PATCH /config` |
 | `GET /api/schemas` | `GET /schemas` |
 | `GET /api/schemas/{kind}` | `GET /schemas/{kind}` |
+| `GET /api/integrations` | `GET /integrations` |
+| `PUT /api/integrations` | `PATCH /integrations/{integration_id}` |
+| `POST /api/integrations` | `POST /integrations`, `PATCH /integrations/{integration_id}` |
+| `DELETE /api/integrations` | `DELETE /integrations/{integration_id}` |
+| `GET /api/integrations/spotify/{integration_id}` | `GET /integrations/{integration_id}/triggers` |
+| `PUT /api/integrations/spotify/{integration_id}` | `PATCH /integrations/{integration_id}/triggers/{trigger_id}` |
+| `POST /api/integrations/spotify/{integration_id}` | `POST /integrations/{integration_id}/triggers` |
+| `DELETE /api/integrations/spotify/{integration_id}` | `DELETE /integrations/{integration_id}/triggers/{trigger_id}` |
+| `GET /api/integrations/qlc/{integration_id}` | `GET /integrations/{integration_id}/listeners`, `GET /integrations/{integration_id}/widgets`, `GET /integrations/{integration_id}/event-types` |
+| `PUT /api/integrations/qlc/{integration_id}` | `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
+| `POST /api/integrations/qlc/{integration_id}` | `POST /integrations/{integration_id}/listeners`, `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
+| `DELETE /api/integrations/qlc/{integration_id}` | `DELETE /integrations/{integration_id}/listeners/{listener_id}` |
+| `PUT /api/integrations/dmx_input/{integration_id}/pause` | `PATCH /integrations/{integration_id}` |
 | `GET /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `GET /api/info` | `GET /system` |
@@ -537,6 +641,10 @@ than one call. The options of a call can differ.
 | `POST /api/sendspin/servers` | `POST /sendspin-servers` |
 | `PUT /api/sendspin/servers/{server_id}` | `PATCH /sendspin-servers/{server_id}` |
 | `DELETE /api/sendspin/servers/{server_id}` | `DELETE /sendspin-servers/{server_id}` |
+| `GET /api/snapcast/servers` | `GET /snapcast-servers` |
+| `POST /api/snapcast/servers` | `POST /snapcast-servers` |
+| `PUT /api/snapcast/servers/{server_id}` | `PATCH /snapcast-servers/{server_id}` |
+| `DELETE /api/snapcast/servers/{server_id}` | `DELETE /snapcast-servers/{server_id}` |
 
 ### Not carried over
 

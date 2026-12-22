@@ -23,7 +23,9 @@ Returns basic information about the LedFx instance as JSON, including a `feature
   "migration_report": null,
   "features": {
     "sendspin": true,
-    "snapcast": true
+    "snapcast": true,
+    "now_playing": true,
+    "now_playing_enabled": false
   }
 }
 ```
@@ -39,6 +41,8 @@ The `features` object provides boolean flags for optional backend capabilities t
 |---------|-------------|-------------|
 | `sendspin` | Sendspin synchronized multi-room audio integration | Python 3.12+ and `aiosendspin` package |
 | `snapcast` | Snapcast client audio source | Always available (FLAC streams need pyFLAC) |
+| `now_playing` | LedFx can read this computer's media players, so the `now_playing_enabled` setting has an effect | Windows or Linux, and not `LEDFX_SENDSPIN_ONLY=1` |
+| `now_playing_enabled` | The user turned that on | The `now_playing_enabled` setting |
 
 When a feature is `false`, the corresponding API endpoints will return error responses and the frontend should hide the related UI.
 
@@ -304,6 +308,9 @@ through /api/config. Of the non-scalar core fields, only `melbank_collection`,
 written through /api/config; the other collections (devices, virtuals, scenes,
 playlists, integrations, …) have their own endpoints. Effects keep `permitted_keys`, `hidden_keys` and
 `advanced_keys` as metadata on their entry.
+
+A field with `writeOnly: true` is a secret, such as a password or a token: show
+it as one. v1 does return its value; v2 never does.
 
 ## /api/schemas/\<kind\>
 
@@ -754,6 +761,11 @@ scroll or the timer expiring
 
 This is intended for use cases such as temporarily displaying a track
 name before returning to the prior effect configuration.
+
+A virtual that the temporary effect paused, because both are on the same
+pixels, runs again when it ends. One that somebody started, paused, cleared
+or deleted meanwhile is left alone. Nothing comes back when another effect
+replaces the temporary one, or when it is cleared.
 
 Additionally a running temporary effect can be cancelled by triggering
 the fallback via a call to /api/virtuals/{virtual_id}/fallback

@@ -14,7 +14,7 @@ from ledfx.devices.e131 import E131Device
 from ledfx.devices.output_supervisor import OutputNotReady
 from tests.native_sender_helpers import CapturedE131Senders, sender_that_receives
 from tests.test_utilities.device_context import device_context, device_context_parts
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import reason_offline, settle
 from tests.test_utilities.fake_ledfx import core_device_frames
 
 
@@ -676,7 +676,11 @@ async def test_unicast_to_a_fixed_group_loads_but_does_not_open(
     ):
         d.activate()
         await settle(d)
-    assert senders.built == [] and not d.online
+    assert senders.built == []
+    assert reason_offline(d) == (
+        "Its address is a multicast group, not one device. Set the transmission "
+        "setting to multicast"
+    )
     assert f"{address} is not a unicast address" in caplog.text
     await d.async_shutdown()
 
@@ -735,6 +739,37 @@ async def test_multicast_connects_without_a_lookup() -> None:
     assert d.online and sender_that_receives(d, senders.built) is not None
     assert senders.destinations == [E131Destinations.multicast()]
     assert d.destination is None
+    d.deactivate()
+    await settle(d)
+
+
+async def test_a_broadcast_address_is_sent_to_as_a_broadcast() -> None:
+    senders = CapturedE131Senders()
+    d = device()
+    d.update_config({"transmission": "unicast", "ip_address": "192.0.2.255"})
+    with (
+        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.check_if_ip_is_broadcast", return_value=True),
+    ):
+        d.activate()
+        await settle(d)
+    assert senders.destinations == [
+        E131Destinations.broadcast(IPv4Address("192.0.2.255"))
+    ]
+    d.deactivate()
+    await settle(d)
+
+
+async def test_the_limited_broadcast_address_is_sent_to_as_a_broadcast() -> None:
+    senders = CapturedE131Senders()
+    d = device()
+    d.update_config({"transmission": "unicast", "ip_address": "255.255.255.255"})
+    with patch("ledfx.devices.e131.E131Sender", senders):
+        d.activate()
+        await settle(d)
+    assert senders.destinations == [
+        E131Destinations.broadcast(IPv4Address("255.255.255.255"))
+    ]
     d.deactivate()
     await settle(d)
 

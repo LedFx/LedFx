@@ -44,6 +44,7 @@ from ledfx.color import LEDFX_GRADIENTS
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import RefusedConfig
 from ledfx.libraries.cache import ImageCache
+from ledfx.loop_thread import assert_loop_thread
 from ledfx.names import stored_name_and_id
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
@@ -141,10 +142,15 @@ def get_local_ip():
             return "127.0.0.1"
 
 
+# The broadcast address of whichever network a packet leaves on.
+LIMITED_BROADCAST = "255.255.255.255"
+
+
 def check_if_ip_is_broadcast(thisip: str) -> bool:
     """
     Check if provided IP is the broadcast address of
-    one of the network interfaces
+    one of the network interfaces, or 255.255.255.255,
+    which is every network's
 
     Each interface's broadcast address is worked out from its address and
     netmask, so the answer is the same on every OS: psutil reports none on
@@ -154,6 +160,8 @@ def check_if_ip_is_broadcast(thisip: str) -> bool:
         True if IP is a broadcast address, False otherwise.
 
     """
+    if thisip == LIMITED_BROADCAST:
+        return True
     try:
         interfaces = psutil.net_if_addrs()
     except (OSError, RuntimeError) as e:  # psutil raises RuntimeError on Windows
@@ -198,6 +206,18 @@ WLED_ANSWER_LIMIT_S = 5.0
 WLED_ANSWER_LIMIT_BYTES = 1024 * 1024
 
 
+class WLEDNoAnswer(ValueError):
+    """The WLED did not answer, or not in time."""
+
+
+class WLEDRefused(ValueError):
+    """The WLED answered with an HTTP error, of this status."""
+
+    def __init__(self, msg: str, status: int) -> None:
+        super().__init__(msg)
+        self.status = status
+
+
 class WLED:
     """
     A collection of WLED helper functions
@@ -231,7 +251,8 @@ class WLED:
         endpoint: str,
         timeout: float = 0.5,
     ) -> bytes:
-        """What the WLED answers. Raises ValueError if it does not, or refuses."""
+        """What the WLED answers. Raises WLEDNoAnswer if it does not, and
+        WLEDRefused if it refuses: both are ValueErrors."""
         url = f"http://{ip_address}/{endpoint}"
 
         try:
@@ -240,11 +261,11 @@ class WLED:
             # Without a cause: DeviceManager.add shows the text of an error
             # that has none.
             msg = f"WLED {ip_address}: Failed to connect"
-            raise ValueError(msg) from None
+            raise WLEDNoAnswer(msg) from None
 
         if status >= 400:
             msg = f"WLED {ip_address}: API Error - {status}"
-            raise ValueError(msg)
+            raise WLEDRefused(msg, status)
 
         return body
 
@@ -408,6 +429,18 @@ def get_icon_path(icon_filename) -> str:
     return icon_location
 
 
+def finite_number(value: object) -> int | float | None:
+    """value when it is a number that JSON can hold, or None: for what v1 stored
+    without a check, which may also be NaN."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return None
+    return value if abs(value) <= sys.float_info.max else None
+
+
+# The longest id made from a name: the v2 id parameters accept no more.
+MAX_ID_LENGTH = 128
+
+
 def generate_id(name):
     """
     Converts a name to an ID.
@@ -442,6 +475,21 @@ def generate_title(id):
 # The device id of a segment that is a gap: pixels of the effect that go to
 # no device (see ledfx.virtuals.is_gap).
 GAP = "gap"
+
+
+def pixel_range_problem(
+    pixel_count: int, start: int, end: int
+) -> tuple[str, str] | None:
+    """What is wrong with a range (inclusive) of a device's pixels: (field,
+    reason), or None."""
+    last = pixel_count - 1
+    if start > end:
+        return "start", "start must not be after end"
+    if start < 0 or start > last:
+        return "start", f"start must be within the device's pixels 0..{last}"
+    if end > last:
+        return "end", f"end must be within the device's pixels 0..{last}"
+    return None
 
 
 def is_gap_device(device) -> bool:
@@ -601,6 +649,7 @@ class RegistryLoader(Generic[RegistryObject]):
 
     def create(self, type, id=None, *args, **kwargs):
         """Loads and creates an object from the registry by type. If type is missing, logs a warning and returns None instead of raising."""
+        assert_loop_thread(self._ledfx.loop)
         if type not in self._cls.registry():
             _LOGGER.warning(
                 "Couldn't find '%s' in the %s registry. Skipping creation.",
@@ -711,6 +760,7 @@ class RegistryLoader(Generic[RegistryObject]):
         return config
 
     def destroy(self, id):
+        assert_loop_thread(self._ledfx.loop)
         if id not in self._objects:
             raise AttributeError(f"Object with id '{id}' does not exist.")
         del self._objects[id]

@@ -1,6 +1,7 @@
 """/api/v2 bulk actions and virtual tools over a real VirtualManager,
 and the /virtuals/oneshot route precedence."""
 
+import asyncio
 from collections.abc import Iterator
 from unittest.mock import MagicMock
 
@@ -268,8 +269,11 @@ async def test_force_color(v2_client: Client) -> None:
     assert body["errors"][0]["loc"] == ["body", "color"]
 
 
+HIGHLIGHT = {"device_id": "strip", "start": 0, "end": 9}
+
+
 async def test_calibration_and_highlight(v2_client: Client) -> None:
-    highlight = {"device_id": "strip", "start": 0, "end": 9}
+    highlight = HIGHLIGHT
     bird = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr("dj bird"))
     # A device id is taken in any case.
     for device_id in ("strip", "STRIP"):
@@ -328,6 +332,63 @@ async def test_calibration_and_highlight(v2_client: Client) -> None:
         await v2_client.put(f"{BIRD}/calibration", json={"enabled": True})
     ).status == 204
     assert not bird._hl_state
+
+
+async def test_calibration_ends_by_itself(v2_client: Client) -> None:
+    core = core_of(v2_client)
+    core.loop = asyncio.get_running_loop()
+    bird = core.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    resp = await v2_client.put(
+        f"{BIRD}/calibration", json={"enabled": True, "duration_s": 1}
+    )
+    assert resp.status == 204, await resp.text()
+    assert (await v2_client.put(f"{BIRD}/highlight", json=HIGHLIGHT)).status == 204
+    await asyncio.sleep(0.6)
+    # Sent again, it runs for another second, and keeps the highlight.
+    await v2_client.put(f"{BIRD}/calibration", json={"enabled": True, "duration_s": 1})
+    await asyncio.sleep(0.6)
+    assert bird.calibrating
+    assert bird._hl_state
+
+    await asyncio.sleep(0.5)
+
+    assert not bird.calibrating
+    assert not bird._hl_state
+
+
+@pytest.mark.parametrize(
+    ("body", "ends_after"),
+    [({"enabled": True}, 60.0), ({"enabled": True, "duration_s": 3600}, 3600.0)],
+)
+async def test_how_long_calibration_runs(
+    v2_client: Client,
+    body: dict[str, bool | int],
+    ends_after: float,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    core = core_of(v2_client)
+    core.loop = asyncio.get_running_loop()
+    bird = core.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    timers = MagicMock(wraps=core.loop.call_later)
+    monkeypatch.setattr(core.loop, "call_later", timers)
+
+    assert (await v2_client.put(f"{BIRD}/calibration", json=body)).status == 204
+
+    ends = [
+        c.args[0] for c in timers.call_args_list if c.args[1] == bird.set_calibration
+    ]
+    assert ends == [ends_after]
+
+
+@pytest.mark.parametrize("duration_s", [0, 0.5, 3601, None])
+async def test_calibration_refuses_a_duration_out_of_range(
+    v2_client: Client, duration_s: float | None
+) -> None:
+    resp = await v2_client.put(
+        f"{BIRD}/calibration", json={"enabled": True, "duration_s": duration_s}
+    )
+    body = await expect_problem(resp, 422, "validation")
+    assert body["errors"][0]["loc"] == ["body", "duration_s"]
 
 
 async def test_set_effect_answers_an_unknown_id_before_an_unknown_type(

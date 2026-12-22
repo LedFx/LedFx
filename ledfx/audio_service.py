@@ -374,37 +374,23 @@ class AudioService:
             shared.audio = audio
             return True
 
-    def restart_sendspin_stream(self, server_id: str) -> None:
-        """Reopen the stream if it uses this Sendspin server, so it connects
-        with the server's settings as they are now (a new address or client
-        name). Loop only: the server API calls it after saving the change.
+    def restart_server_stream(self, kind: NetworkSourceKind, server_id: str) -> None:
+        """Reopen the stream if it uses this server, so it connects with the
+        server's settings as they are now (a new address or client name). Loop
+        only: the server's owner calls it after saving the change.
 
         The stream opens again only if something still wants it: an effect
-        listening, or Sendspin's always-on.
+        listening, or this kind's always-on.
         """
-        self._restart_server_stream("Sendspin", server_id)
-
-    def restart_snapcast_stream(self, server_id: str) -> None:
-        """restart_sendspin_stream, for a Snapcast server."""
-        self._restart_server_stream("Snapcast", server_id)
-
-    def close_sendspin_stream(self, server_id: str) -> None:
-        """Close the stream if it uses this Sendspin server, which has been
-        removed. Loop only."""
-        self._close_server_stream("Sendspin", server_id)
-
-    def close_snapcast_stream(self, server_id: str) -> None:
-        """close_sendspin_stream, for a Snapcast server."""
-        self._close_server_stream("Snapcast", server_id)
-
-    def _restart_server_stream(self, kind: NetworkSourceKind, server_id: str) -> None:
         # The source checks whether the stream is on this server, in turn with
         # an open under way: until that ends, nobody knows which one it is on.
         source = self.source
         if source is not None:
             source.reopen_stream_on(network_device_name(kind, server_id))
 
-    def _close_server_stream(self, kind: NetworkSourceKind, server_id: str) -> None:
+    def close_server_stream(self, kind: NetworkSourceKind, server_id: str) -> None:
+        """Close the stream if it uses this server, which has been removed.
+        Loop only."""
         source = self.source
         if source is not None:
             source.close_stream(network_device_name(kind, server_id))
@@ -477,11 +463,11 @@ class AudioService:
         )
 
     def _input_state(self) -> InputState:
-        if self.stream_active:
-            return "running" if self._sound.hears_sound() else "silent"
+        if self.stream_active and self._sound.hears_sound():
+            return "running"
         if self.input_problem() is not None:
             return "failed"
-        return "idle"
+        return "silent" if self.stream_active else "idle"
 
     def _say_running_or_silent(self) -> None:
         """Tell the clients that the open input changed between the two. The
@@ -495,8 +481,9 @@ class AudioService:
         self, chosen: KnownInput | None, active: AudioInput | None, is_missing: bool
     ) -> str | None:
         """What is wrong with the chosen input, for people, or None."""
-        if not self.stream_active:
-            return self.input_problem()
+        problem = self.input_problem()
+        if problem is not None or not self.stream_active:
+            return problem
         if chosen is None or (active is not None and active.id == chosen.id):
             return None
         if is_missing:
@@ -530,8 +517,9 @@ class AudioService:
         return source.measured_volume()
 
     def input_problem(self) -> str | None:
-        """Why no input could be opened when one was last needed, in a sentence
-        for people, or None. Safe from any thread."""
+        """Why LedFx can't read the open input, or why none could be opened when
+        one was last needed, in a sentence for people, or None. Safe from any
+        thread."""
         source = self._source
         if source is None:
             return None

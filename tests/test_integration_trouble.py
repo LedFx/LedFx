@@ -3,6 +3,7 @@
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -17,6 +18,7 @@ from ledfx.integrations import Integration, NotAHostName, Status
 from ledfx.integrations.mqtt import MQTT
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.integrations.qlc import QLC
+from ledfx.trouble import TroubleCode
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.loopback_broker import (
     BAD_LOGIN,
@@ -36,6 +38,16 @@ both_kinds = pytest.mark.parametrize("kind", ["mqtt", "mqtt_hass"])
 @pytest.fixture(autouse=True)
 def no_lookup_of_this_machines_address(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(hass_module, "extract_ip", lambda: "127.0.0.1")
+
+
+@pytest.fixture(autouse=True)
+def paho_connects_again_soon(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Its own wait is a second, also when it is told to stop meanwhile."""
+
+    def wait(client: mqtt.Client) -> None:
+        time.sleep(0.1)
+
+    monkeypatch.setattr(mqtt.Client, "_reconnect_wait", wait)
 
 
 def _integration(kind: str, port: int = 1, host: str = "127.0.0.1") -> Integration:
@@ -74,6 +86,11 @@ async def _until(condition: Callable[[], bool]) -> None:
 def _reason(integration: Integration) -> str | None:
     trouble = integration.trouble
     return None if trouble is None else trouble.reason
+
+
+def _code(integration: Integration) -> TroubleCode | None:
+    trouble = integration.trouble
+    return None if trouble is None else trouble.code
 
 
 @pytest.fixture
@@ -118,6 +135,7 @@ async def test_a_broker_that_goes_away(kind: str, troubles: RecordedTroubles) ->
     assert integration.status == Status.CONNECTING
     assert integration.trouble == not_answering
     assert not_answering.since == lost.since
+    assert (lost.code, not_answering.code) == (TroubleCode.LOST, TroubleCode.NO_ANSWER)
 
     await integration.deactivate_and_wait()
     assert (integration.status, integration.trouble) == (Status.DISCONNECTED, None)
@@ -148,27 +166,38 @@ async def test_a_connection_that_comes_back_ends_the_trouble(
 
 @both_kinds
 @pytest.mark.parametrize(
-    ("answer", "reason"),
+    ("answer", "code", "reason"),
     [
         (
             NOT_AUTHORISED,
+            TroubleCode.WRONG_LOGIN,
             "The MQTT broker at 127.0.0.1 did not accept the user name or password",
         ),
         (
             BAD_LOGIN,
+            TroubleCode.WRONG_LOGIN,
             "The MQTT broker at 127.0.0.1 did not accept the user name or password",
         ),
-        (SERVER_UNAVAILABLE, "The MQTT broker at 127.0.0.1 refused the connection"),
+        (
+            SERVER_UNAVAILABLE,
+            TroubleCode.REFUSED,
+            "The MQTT broker at 127.0.0.1 refused the connection",
+        ),
     ],
 )
 async def test_a_refusal_stays_the_reason(
-    kind: str, answer: int, reason: str, troubles: RecordedTroubles
+    kind: str,
+    answer: int,
+    code: TroubleCode,
+    reason: str,
+    troubles: RecordedTroubles,
 ) -> None:
     """Also once the broker has closed the connection it refused."""
     broker = await _broker(answer)
     integration = _integration(kind, broker.port)
     await integration.activate()
     first = await troubles.first(reason)
+    assert first.code == code
 
     broker.drop_connections()
     await asyncio.sleep(0.05)
@@ -188,7 +217,8 @@ async def test_something_that_is_no_mqtt_broker(
     await integration.activate()
     await _until(broker.has_connections)
     broker.drop_connections()
-    await troubles.first("127.0.0.1 did not answer as an MQTT broker does")
+    trouble = await troubles.first("127.0.0.1 did not answer as an MQTT broker does")
+    assert trouble.code == TroubleCode.NOT_THIS_SERVICE
     await integration.deactivate_and_wait()
     broker.stop()
 
@@ -213,7 +243,7 @@ async def test_a_failure_after_the_switch_off_is_no_trouble() -> None:
     integration = _integration("qlc")
     await integration.activate()
     await integration.deactivate()
-    integration._failed("No answer from 127.0.0.1")
+    integration._failed(TroubleCode.NO_ANSWER, "No answer from 127.0.0.1")
     assert (integration.status, integration.trouble) == (Status.DISCONNECTED, None)
 
 
@@ -228,50 +258,68 @@ async def _after_connecting(integration: Integration) -> str | None:
 
 
 @pytest.mark.parametrize(
-    ("error", "reason"),
+    ("error", "code", "reason"),
     [
-        (OutputNotReady(SECRET_ERROR), "No answer from 127.0.0.1"),
+        (
+            OutputNotReady(SECRET_ERROR),
+            TroubleCode.UNKNOWN_HOST,
+            "No answer from 127.0.0.1",
+        ),
         (
             OutputNotReady(SECRET_ERROR, told="Its address could not be found"),
+            TroubleCode.UNKNOWN_HOST,
             "Its address could not be found",
         ),
-        (RuntimeError(SECRET_ERROR), "LedFx could not connect to 127.0.0.1"),
+        (
+            RuntimeError(SECRET_ERROR),
+            TroubleCode.OTHER,
+            "LedFx could not connect to 127.0.0.1",
+        ),
     ],
 )
 async def test_qlc_gives_up_when_the_address_is_not_found(
-    error: Exception, reason: str
+    error: Exception, code: TroubleCode, reason: str
 ) -> None:
     integration = _integration("qlc")
     with patch("ledfx.integrations.qlc.look_up", AsyncMock(side_effect=error)):
         assert await _after_connecting(integration) == reason
+    assert _code(integration) == code
     assert integration.status == Status.DISCONNECTED
     await integration.deactivate()
 
 
 @pytest.mark.parametrize(
-    ("error", "reason"),
+    ("error", "code", "reason"),
     [
         (
             aiohttp.ClientConnectorError(MagicMock(), OSError(SECRET_ERROR)),
+            TroubleCode.NO_ANSWER,
             "No answer from 127.0.0.1",
         ),
-        (aiohttp.ServerTimeoutError(SECRET_ERROR), "No answer from 127.0.0.1"),
+        (
+            aiohttp.ServerTimeoutError(SECRET_ERROR),
+            TroubleCode.NO_ANSWER,
+            "No answer from 127.0.0.1",
+        ),
         (
             aiohttp.WSServerHandshakeError(MagicMock(), (), message=SECRET_ERROR),
+            TroubleCode.NOT_THIS_SERVICE,
             "127.0.0.1 did not answer as QLC+ does",
         ),
         (
             aiohttp.ServerDisconnectedError(SECRET_ERROR),
+            TroubleCode.NOT_THIS_SERVICE,
             "127.0.0.1 did not answer as QLC+ does",
         ),
         (
             aiohttp.TooManyRedirects(MagicMock(), (), message=SECRET_ERROR),
+            TroubleCode.NOT_THIS_SERVICE,
             "127.0.0.1 did not answer as QLC+ does",
         ),
     ],
 )
 async def test_qlc_tries_again_after_a_failure(
-    error: aiohttp.ClientError, reason: str
+    error: aiohttp.ClientError, code: TroubleCode, reason: str
 ) -> None:
     integration = _integration("qlc")
     address = IPv4Address("127.0.0.1")
@@ -281,6 +329,7 @@ async def test_qlc_tries_again_after_a_failure(
         patch("aiohttp.ClientSession.ws_connect", AsyncMock(side_effect=error)),
     ):
         assert await _after_connecting(integration) == reason
+        assert _code(integration) == code
         assert integration.status == Status.CONNECTING
         await integration.deactivate()
     assert (integration.status, integration.trouble) == (Status.DISCONNECTED, None)
@@ -325,6 +374,7 @@ every_kind = pytest.mark.parametrize("kind", ["mqtt", "mqtt_hass", "qlc"])
 async def test_a_host_that_can_not_exist(kind: str, host: str) -> None:
     integration = _integration(kind, host=host)
     assert await _after_connecting(integration) == f"{host} is not the name of a host"
+    assert _code(integration) == TroubleCode.UNKNOWN_HOST
     assert integration.status == Status.DISCONNECTED
     await integration.deactivate_and_wait()
 

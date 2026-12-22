@@ -4,6 +4,7 @@ import logging
 import threading
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -211,3 +212,16 @@ async def test_mutate_serialises_concurrent_changes(tmp_path: Path) -> None:
     await asyncio.gather(change("a"), change("b"), store.replace(store.data))
     assert order == ["a-in", "a-out", "b-in", "b-out"]
     store.flush_sync()
+
+
+def test_request_save_writes_at_once_when_the_loop_closes(tmp_path: Path) -> None:
+    store = ConfigStore.load(str(tmp_path))
+    loop = MagicMock(spec=asyncio.AbstractEventLoop)
+    loop.is_running.side_effect = [True, False]  # it closes after the first look
+    loop.call_soon_threadsafe.side_effect = RuntimeError("Event loop is closed")
+    store.attach_loop(loop)
+    store.data.port = 4242
+
+    store.request_save()
+
+    assert _disk(tmp_path)["port"] == 4242

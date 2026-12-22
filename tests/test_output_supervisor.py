@@ -6,6 +6,7 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 
 import numpy as np
 import pytest
@@ -630,6 +631,29 @@ async def test_an_open_is_not_interrupted_for_the_one_before_it() -> None:
     await settle(supervisor)
     assert device.history == ["open 1", "close 1", "interrupt", "open 2"]
     assert supervisor.output is device.opened[1]
+
+
+@pytest.mark.parametrize(
+    ("change", "opens"),
+    [
+        pytest.param(OutputSupervisor.unwant, 0, id="unwanted"),
+        pytest.param(OutputSupervisor.config_changed, 1, id="config changed"),
+    ],
+)
+async def test_an_open_out_of_date_before_it_starts_does_not_connect(
+    change: Callable[[OutputSupervisor[FakeOutput]], None], opens: int
+) -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    # One round of the loop starts the supervisor's task. In the next it
+    # begins the open, which lets the loop run before it asks the device.
+    for _ in range(2):
+        await asyncio.sleep(0)
+    assert device.open_times == []
+    change(supervisor)
+    await settle(supervisor)
+    assert len(device.open_times) == opens
 
 
 async def test_unwant_stops_retrying_and_want_starts_afresh() -> None:
@@ -1395,7 +1419,8 @@ async def test_a_reopen_after_a_loss_stays_offline_while_its_sends_fail() -> Non
         supervisor.report_unreachable("network is unreachable")
     assert not supervisor.online
     await asyncio.sleep(0)
-    assert device.announcements == announced_before_any_send
+    # Told once, for the new reason: it did not go online in between.
+    assert device.announcements == announced_before_any_send + 1
 
 
 async def wait_for_probes(device: FakeDevice, count: int) -> None:
@@ -1630,6 +1655,148 @@ async def test_a_failure_with_new_settings_starts_a_new_time() -> None:
     after = supervisor.trouble
     assert before is not None and after is not None
     assert after.reason == "No answer from 192.0.2.2" and after.since > before.since
+
+
+async def test_a_new_reason_is_announced_once_while_the_device_stays_offline() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+
+    async def announced_by_a_failed_lookup(told: str) -> int:
+        before = device.announcements
+        supervisor.report_lookup(found=False, told=told)
+        await asyncio.sleep(0)
+        return device.announcements - before
+
+    assert await announced_by_a_failed_lookup("No such name") == 1
+    assert await announced_by_a_failed_lookup("No such name") == 0
+    assert await announced_by_a_failed_lookup("No network") == 1
+
+    supervisor.want()
+    await settle(supervisor)
+    before = device.announcements
+    for _ in range(3):
+        supervisor.report_unreachable("network is unreachable")
+    await asyncio.sleep(0)
+    assert device.announcements == before + 1
+
+
+async def test_a_peer_that_never_answers_keeps_one_reason_over_every_reopen() -> None:
+    # Its sends fail until the output is lost, and again on the next one.
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    supervisor.report_unreachable("network is unreachable")
+    await asyncio.sleep(0)
+    unanswered = supervisor.trouble
+    assert reason_of(supervisor) == "No answer from 192.0.2.1"
+    before = device.announcements
+    supervisor.report_lost(device.opened[0], "every send failed for 10 s")
+    await wait_for_opens(device, 2)
+    await settle(supervisor)
+    assert supervisor.trouble == unanswered
+    supervisor.report_unreachable("network is unreachable")
+    await asyncio.sleep(0)
+    assert supervisor.trouble == unanswered
+    assert device.announcements == before
+
+
+async def test_a_loss_with_its_own_reason_is_announced_while_offline() -> None:
+    device = FakeDevice()
+    supervisor = make_supervisor(device)
+    supervisor.want()
+    await settle(supervisor)
+    supervisor.report_unreachable("network is unreachable")
+    await asyncio.sleep(0)
+    before = device.announcements
+    supervisor.report_lost(device.opened[0], "refused", told="It wants a new token")
+    await asyncio.sleep(0)
+    assert reason_of(supervisor) == "It wants a new token"
+    assert device.announcements == before + 1
+
+
+async def test_a_reopen_that_changes_the_reason_is_announced() -> None:
+    device = FakeDevice()
+    retries = HeldRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    supervisor.want()
+    await settle(supervisor)
+    supervisor.report_lost(device.opened[0], "reset")
+    await settle(supervisor)
+    device.open_errors = [OutputNotReady("off", told="It is starting")]
+    retries.release()
+    await settle(supervisor)
+    assert reason_of(supervisor) == "It is starting"
+    before = device.announcements
+    retries.release()
+    await settle(supervisor)
+    # Open again, but no frame went through yet.
+    assert reason_of(supervisor) == "The connection to 192.0.2.1 was lost"
+    assert device.announcements == before + 1
+
+
+async def test_an_open_that_fails_again_for_the_same_reason_is_not_announced() -> None:
+    device = FakeDevice()
+    device.open_errors = [OutputNotReady("off", told="It is starting")] * 3
+    retries = HeldRetries()
+    supervisor = make_supervisor(device, retries=retries)
+    before = device.announcements
+    supervisor.want()
+    await settle(supervisor)
+    assert reason_of(supervisor) == "It is starting"
+    assert device.announcements == before + 1
+    for _ in range(2):
+        retries.release()
+        await settle(supervisor)
+    assert len(device.open_errors) == 0
+    assert device.announcements == before + 1
+
+
+async def test_the_first_frame_after_a_loss_keeps_a_reason_found_meanwhile() -> None:
+    # The probe of the reopened output finds the device offline before a
+    # frame goes through: that frame changes nothing to announce.
+    device = FakeDevice()
+    device.probe_period_s = 60.0
+    device.probe_errors = [OutputNotReady("off", told="It is starting")]
+    supervisor = make_supervisor(device)
+    await lose_and_reopen(device, supervisor)
+    await wait_for_probes(device, 1)
+    await settle(supervisor)
+    trouble = supervisor.trouble
+    assert reason_of(supervisor) == "It is starting"
+    before = device.announcements
+    with supervisor.sending():
+        pass
+    await asyncio.sleep(0)
+    assert supervisor.trouble == trouble
+    assert device.announcements == before
+
+
+async def test_the_first_frame_after_a_loss_as_the_settings_change_is_announced() -> (
+    None
+):
+    # The frame went through for the earlier settings: the device is still
+    # offline, now with the new settings, so its trouble starts again.
+    device = FakeDevice()
+    device.probe_period_s = 60.0
+    device.probe_errors = [OutputNotReady("off", told="It is starting")]
+    supervisor = make_supervisor(device)
+    await lose_and_reopen(device, supervisor)
+    await wait_for_probes(device, 1)
+    await settle(supervisor)
+    trouble = supervisor.trouble
+    assert trouble is not None
+    # Windows' clock can move in 15.6 ms steps.
+    while datetime.now(UTC) <= trouble.since:
+        await asyncio.sleep(0.001)
+    before = device.announcements
+    with supervisor.sending():
+        supervisor.config_changed()
+    await asyncio.sleep(0)
+    assert supervisor.trouble is not None
+    assert supervisor.trouble.reason == "It is starting"
+    assert supervisor.trouble.since > trouble.since
+    assert device.announcements == before + 1
 
 
 async def test_a_device_switched_off_keeps_its_trouble() -> None:

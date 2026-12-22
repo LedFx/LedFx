@@ -112,6 +112,8 @@ ColorStr = Annotated[
     str, Field(min_length=1, max_length=256), AfterValidator(validate_color)
 ]
 Seconds = Annotated[float, Field(gt=0, le=86400)]
+# How long a tool runs unless the client asks again: one that is gone doesn't.
+ToolSeconds = Annotated[float, Field(ge=1, le=3600)]
 Millis = Annotated[float, Field(ge=0, le=60000)]
 Fraction = Annotated[float, Field(ge=0, le=1)]
 Pixel = Annotated[int, Field(ge=0, le=MAX_PIXEL)]
@@ -124,8 +126,8 @@ VirtualIds = Annotated[
 EffectHistoryItem = EffectState | UnknownPlugin
 
 
-def _start_after_end(model: str, start: int) -> ValidationError:
-    """The error both ranges report for a reversed range, at ("start",)."""
+def start_after_end(model: str, start: int) -> ValidationError:
+    """The error every range reports when it is reversed, at ("start",)."""
     return ValidationError.from_exception_data(
         model,
         [
@@ -153,7 +155,7 @@ class VirtualSegment(BaseModel):
     @model_validator(mode="after")
     def _ordered(self) -> Self:
         if self.start > self.end:
-            raise _start_after_end("VirtualSegment", self.start)
+            raise start_after_end("VirtualSegment", self.start)
         return self
 
 
@@ -206,6 +208,7 @@ class VirtualUpdate(BaseModel):
     config: VirtualConfig
     segments: VirtualSegments
     active: bool
+    dmx_paused: bool
 
     @classmethod
     def of(cls, virtual: "VirtualObject") -> Self:
@@ -214,6 +217,7 @@ class VirtualUpdate(BaseModel):
             config=VirtualConfig.model_construct(**virtual.config.model_dump()),
             segments=_segments(virtual),
             active=virtual.active,
+            dmx_paused=virtual.is_dmx_paused(),
         )
 
 
@@ -263,7 +267,14 @@ class Virtual(BaseModel):
     )
     auto_generated: bool
     segments: list[VirtualSegment]
-    pixel_count: int
+    pixel_count: int = Field(
+        description="How many pixels the effect draws: with the gaps, and with "
+        "the mapping copy only the longest segment"
+    )
+    led_count: int = Field(
+        description="How many device pixels the segments hold, without the "
+        "gaps; a pixel that two segments share counts once"
+    )
     active: bool
     streaming: bool
     last_effect: str | None
@@ -272,9 +283,16 @@ class Virtual(BaseModel):
         description="The colour or gradient of the venue's pad that recolours "
         "this virtual, or null"
     )
+    dmx_mapped: bool = Field(
+        description="Whether a DMX input controls this virtual, itself or by its venue"
+    )
+    dmx_paused: bool = Field(
+        description="Whether the DMX input is kept off this virtual. A pause of its "
+        "venue or of the DMX input does not show here."
+    )
 
     @classmethod
-    def of(cls, virtual: "VirtualObject") -> Self:
+    def of(cls, virtual: "VirtualObject", *, dmx_mapped: bool) -> Self:
         entry = virtual.entry
         return cls.model_construct(
             id=virtual.id,
@@ -285,11 +303,14 @@ class Virtual(BaseModel):
             auto_generated=virtual.auto_generated,
             segments=_segments(virtual),
             pixel_count=virtual.pixel_count,
+            led_count=virtual.led_count,
             active=virtual.active,
             streaming=virtual.streaming,
             last_effect=entry.last_effect if entry is not None else None,
             effect=current_effect(virtual),
             color_override=virtual.color_override,
+            dmx_mapped=dmx_mapped,
+            dmx_paused=virtual.is_dmx_paused(),
         )
 
 
@@ -409,9 +430,13 @@ class ForceColor(BaseModel):
 
 
 class Calibration(BaseModel):
+    """PUT /virtuals/{virtual_id}/calibration: turn calibration mode on, for
+    duration_s seconds, or off."""
+
     model_config = _CLOSED
 
     enabled: bool
+    duration_s: ToolSeconds = 60
 
 
 class Highlight(BaseModel):
@@ -427,7 +452,7 @@ class Highlight(BaseModel):
     @model_validator(mode="after")
     def _ordered(self) -> Self:
         if self.start > self.end:
-            raise _start_after_end("Highlight", self.start)
+            raise start_after_end("Highlight", self.start)
         return self
 
 

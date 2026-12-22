@@ -149,6 +149,27 @@ class TestMPRISMetadata:
         assert p._ledfx.now_playing.artwork_url_calls == []
         assert p._ledfx.now_playing.artwork_bytes_calls == []
 
+    @pytest.mark.parametrize(
+        ("status", "playing"), [("Playing", True), ("Paused", False)]
+    )
+    async def test_the_length_is_in_seconds_and_a_pause_is_told(
+        self, status: str, playing: bool
+    ) -> None:
+        p = _provider()
+        p._active_player_name = "org.mpris.MediaPlayer2.mpv"
+        track = {
+            "xesam:title": _Variant("Song"),
+            "mpris:length": _Variant(120_500_000),
+        }
+        props = {"PlaybackStatus": _Variant(status), "Metadata": _Variant(track)}
+        p._call_method = AsyncMock(return_value=_Reply(body=[props]))
+
+        await p._push_metadata()
+
+        assert p._ledfx.now_playing.last_metadata is not None
+        _, metadata = p._ledfx.now_playing.last_metadata
+        assert (metadata.duration, metadata.playing) == (120.5, playing)
+
     async def test_push_metadata_stopped_with_no_content_clears(self):
         p = _provider()
         p._active_player_name = "org.mpris.MediaPlayer2.spotify"
@@ -235,3 +256,28 @@ class TestMPRISFailures:
             await asyncio.sleep(0.01)
 
         assert "metadata broke" in caplog.text
+
+    async def test_a_pause_during_a_push_is_pushed_too(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The player may have answered the first push before it paused."""
+        provider = _provider()
+        provider._loop = asyncio.get_running_loop()
+        asked, may_answer = asyncio.Event(), asyncio.Event()
+        push = AsyncMock()
+
+        async def slow_push() -> None:
+            asked.set()
+            await may_answer.wait()
+
+        push.side_effect = slow_push
+        monkeypatch.setattr(provider, "_push_metadata", push)
+
+        provider._schedule_push_metadata()
+        await asked.wait()
+        provider._schedule_push_metadata()
+        may_answer.set()
+        assert provider._push_task is not None
+        await provider._push_task
+
+        assert push.await_count == 2

@@ -13,6 +13,7 @@ from ledfx.consts import PROJECT_VERSION
 from ledfx.power import MAX_STOP_DELAY_S
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.silence_scene import SilenceSceneState
+from ledfx.snapcast.stream import FLAC_AVAILABLE
 from ledfx.updates import UpdateCheck, UpdateStatus, is_release
 
 if TYPE_CHECKING:
@@ -31,6 +32,13 @@ class Features(BaseModel):
     model_config = _CLOSED
 
     sendspin: bool
+    snapcast_flac: Annotated[
+        bool,
+        Field(
+            description="Whether it can decode a Snapcast stream in flac, "
+            "snapserver's default codec. If not, the stream must be in pcm."
+        ),
+    ]
 
 
 class SilenceSceneStatus(BaseModel):
@@ -96,7 +104,9 @@ class SystemInfo(BaseModel):
             config_error=ledfx.settings.safe_mode_reason,
             restart_required=ledfx.settings.restart_required,
             paused=ledfx.virtuals.paused,
-            features=Features(sendspin=SENDSPIN_AVAILABLE),
+            features=Features(
+                sendspin=SENDSPIN_AVAILABLE, snapcast_flac=FLAC_AVAILABLE
+            ),
             silence_scene=None
             if silence_scene is None
             else SilenceSceneStatus.model_validate(

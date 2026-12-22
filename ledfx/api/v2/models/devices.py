@@ -5,23 +5,31 @@ looks at type knows the settings in config. One that LedFx could not load is a
 DeviceNotLoaded.
 """
 
-from collections.abc import Mapping, Sequence
-from functools import cache, reduce
-from operator import or_
-from typing import TYPE_CHECKING, Annotated, Literal, Self
+from collections.abc import Sequence
+from functools import partial
+from typing import TYPE_CHECKING, Annotated, Self
 
 from icmplib import Host as PingResult
-from pydantic import BaseModel, ConfigDict, Field, create_model
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ledfx.api.v2.models.plugins import (
     DeviceConfigBody,
     Lazy,
+    PluginNotLoaded,
     TypeId,
+    loaded_models,
+    loaded_or_not,
     secrets_set,
     shown_config,
-    state_models,
 )
-from ledfx.configuration.models import DeviceEntry
+from ledfx.api.v2.models.trouble import Trouble
+from ledfx.api.v2.models.virtuals import (
+    MAX_SEGMENTS,
+    ColorStr,
+    Pixel,
+    ToolSeconds,
+    start_after_end,
+)
 from ledfx.virtuals import DeviceRemoval as PlannedRemoval
 
 if TYPE_CHECKING:
@@ -62,6 +70,11 @@ class _LoadedDevice(BaseModel):
         "only tries while something uses the device, so on an unused one true "
         "means that nothing is known to be wrong."
     )
+    trouble: Trouble | None = Field(
+        description="Why the device is offline, and since when. Null exactly "
+        "when online is true. It may be old: a device keeps its last trouble "
+        "while nothing uses it, and since shows how old it is."
+    )
     address: str | None = Field(
         description="Where the device is, for people to read: an IP address or "
         "host name, a serial port, or the universes it listens to. Null when "
@@ -85,44 +98,18 @@ class _LoadedDevice(BaseModel):
     )
 
 
-class DeviceNotLoaded(BaseModel):
+class DeviceNotLoaded(PluginNotLoaded):
     """A stored device that LedFx could not load: its type is not there any
     more, or its settings are unusable. LedFx can't tell which of its settings
     are secret, so it shows none. It can only be shown and deleted."""
-
-    model_config = _CLOSED
-
-    id: str
-    name: str
-    type: str
-    available: Literal[False] = False
-
-    @classmethod
-    def of(cls, entry: DeviceEntry) -> Self:
-        name = entry.config.get("name")
-        shown_name = name if isinstance(name, str) else entry.id
-        return cls(id=entry.id, name=shown_name, type=entry.type)
-
-
-@cache
-def _device_models() -> Mapping[str, type[BaseModel]]:
-    return {
-        type_id: create_model(
-            f"Device_{type_id}", __base__=(state, _LoadedDevice), __module__=__name__
-        )
-        for type_id, state in state_models("device").items()
-    }
-
-
-def _any_device() -> object:
-    loaded = reduce(or_, _device_models().values())
-    return Annotated[loaded, Field(discriminator="type")] | DeviceNotLoaded
 
 
 if TYPE_CHECKING:
     Device = BaseModel
 else:
-    Device = Annotated[object, Lazy(_any_device)]
+    Device = Annotated[
+        object, Lazy(partial(loaded_or_not, "device", _LoadedDevice, DeviceNotLoaded))
+    ]
 
 
 def shown_device(
@@ -130,12 +117,15 @@ def shown_device(
     virtuals: "Sequence[Virtual]",
     own_virtual: "Virtual | None",
 ) -> Device:
-    return _device_models()[device.type].model_construct(
+    # Read once: another thread can take the device offline meanwhile.
+    trouble = device.trouble
+    return loaded_models("device", _LoadedDevice)[device.type].model_construct(
         id=device.id,
         name=device.name,
         type=device.type,
         config=shown_config("device", device.type, device.config.as_dict(mode="json")),
-        online=device.online,
+        online=trouble is None,
+        trouble=Trouble.of(trouble),
         address=device.address,
         pixel_count=device.known_pixel_count,
         virtuals=[virtual.id for virtual in virtuals],
@@ -190,3 +180,30 @@ class Ping(BaseModel):
             avg_ms=result.avg_rtt if answered else None,
             max_ms=result.max_rtt if answered else None,
         )
+
+
+class DevicePatternPart(BaseModel):
+    """The device's pixels start..end (inclusive) in one colour."""
+
+    model_config = _CLOSED
+
+    start: Pixel
+    end: Pixel
+    color: ColorStr
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.start > self.end:
+            raise start_after_end("DevicePatternPart", self.start)
+        return self
+
+
+class DevicePattern(BaseModel):
+    """PUT /devices/{device_id}/test-pattern: what the device shows for
+    duration_s seconds. A later part covers an earlier one, and the rest is
+    black."""
+
+    model_config = _CLOSED
+
+    parts: Annotated[list[DevicePatternPart], Field(max_length=MAX_SEGMENTS)]
+    duration_s: ToolSeconds = 60

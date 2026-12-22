@@ -7,27 +7,31 @@ import json
 import logging
 import os
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from enum import Enum
 from typing import TYPE_CHECKING, Literal, NamedTuple, NotRequired, TypedDict, TypeGuard
 
 from pydantic import ValidationError
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import SceneIdStr, VirtualIdStr
 from ledfx.consts import SILENCE_RECOVERY_FILE_NAME
 from ledfx.effects import without_missing_virtuals
 from ledfx.events import (
     AudioSourceErrorEvent,
     BaseConfigUpdateEvent,
     Event,
+    PlaylistAdvancedEvent,
     Resource,
     ResourceChangedEvent,
     SilenceSceneEnteredEvent,
     SilenceSceneExitedEvent,
 )
 from ledfx.fsutil import fsync_directory, write_atomically
+from ledfx.loop_thread import call_on_loop
 from ledfx.playlists import CheckpointRefused, PlaylistRecoveryCheckpoint
+from ledfx.scenes import sets_its_virtual
 from ledfx.temporary_effects import PreviousEffect
-from ledfx.virtuals import EffectRejected
+from ledfx.virtuals import EffectRejected, Virtual
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -37,6 +41,15 @@ _LOGGER = logging.getLogger(__name__)
 # Between two beats of a drum it is silent too: the pages see sound at once, but
 # silence only once it holds.
 HOLDS_AFTER_SECONDS = 1.0
+
+# A busy disk can take seconds to write the journal, and the loop must not wait for
+# it. One thread for the whole process, so that nothing overtakes a write that was
+# given up: not its delete, and not the read of a LedFx that restarted in place.
+_JOURNAL_THREAD = ThreadPoolExecutor(
+    max_workers=1, thread_name_prefix="silence-journal"
+)
+# How long a start waits for the disk before it goes on without the journal.
+READ_WITHIN_SECONDS = 10.0
 
 SilenceSceneState = Literal[
     "normal",
@@ -82,6 +95,23 @@ class SilenceRecoverySnapshot(TypedDict, total=False):
     playlist: PlaylistRecoveryCheckpoint
 
 
+def _invalidate(path: str) -> None:
+    """Delete the journal at path, if there is one. One that can't be deleted says
+    that it doesn't count any more. Raises OSError when neither works."""
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        return
+    except OSError:
+        cancelled: SilenceRecoverySnapshot = {
+            "version": SilenceSceneController.JOURNAL_VERSION,
+            "phase": "cancelled",
+        }
+        write_atomically(path, json.dumps(cancelled))
+        return
+    fsync_directory(os.path.dirname(path))
+
+
 class SilenceSceneController:
     JOURNAL_VERSION = 1
 
@@ -116,6 +146,7 @@ class SilenceSceneController:
             Event.PLAYLIST_STOPPED,
             Event.PLAYLIST_PAUSED,
             Event.PLAYLIST_RESUMED,
+            Event.PLAYLIST_ADVANCED,
         ):
             ledfx.events.add_listener(self._on_user_operation, event_type)
         ledfx.events.add_listener(self._on_config_update, Event.BASE_CONFIG_UPDATE)
@@ -203,7 +234,7 @@ class SilenceSceneController:
         self._last_reported_active = active
         loop = self._ledfx.loop
         if loop.is_running():
-            loop.call_soon_threadsafe(self._handle_activity, active, "audio")
+            call_on_loop(loop, self._handle_activity, active, "audio")
 
     def report_source_silence(self, reason: str) -> None:
         self._source_forced_silence = True
@@ -211,7 +242,7 @@ class SilenceSceneController:
         self._last_reason = reason
         loop = self._ledfx.loop
         if loop.is_running():
-            loop.call_soon_threadsafe(self._handle_activity, False, reason)
+            call_on_loop(loop, self._handle_activity, False, reason)
 
     def report_source_active(self, reason: str) -> None:
         self._source_forced_silence = False
@@ -219,7 +250,7 @@ class SilenceSceneController:
         self._last_reason = reason
         loop = self._ledfx.loop
         if loop.is_running():
-            loop.call_soon_threadsafe(self._handle_activity, True, reason)
+            call_on_loop(loop, self._handle_activity, True, reason)
 
     def report_source_unknown(self, reason: str) -> None:
         self._source_forced_silence = False
@@ -227,7 +258,7 @@ class SilenceSceneController:
         self._last_reason = reason
         loop = self._ledfx.loop
         if loop.is_running():
-            loop.call_soon_threadsafe(self._handle_activity, None, reason)
+            call_on_loop(loop, self._handle_activity, None, reason)
 
     def _handle_activity(self, active: bool | None, reason: str) -> None:
         if not self._monitoring:
@@ -295,7 +326,6 @@ class SilenceSceneController:
             if self._state == "silence_pending":
                 self._set_state("normal")
             return
-        self._set_state("activating")
         self._operation = asyncio.create_task(self._activate_serialized())
 
     async def _activate_serialized(self) -> None:
@@ -317,19 +347,20 @@ class SilenceSceneController:
         self._operation = asyncio.create_task(self._restore_serialized())
 
     async def _restore_serialized(self) -> None:
-        restored = False
         operation = asyncio.current_task()
         try:
             async with self._operation_lock:
                 if self._journal is not None:
-                    restored = await self._restore_snapshot(self._journal)
+                    await self._restore_snapshot(
+                        self._journal, then_wait_for=self._last_reason or "audio"
+                    )
         finally:
             if self._operation is operation:
                 self._operation = None
-        if restored and self._state == "normal" and self._silent is True:
-            self._handle_activity(False, self._last_reason or "audio")
 
     async def _activate(self) -> None:
+        if not self._silence_scene_is_due():
+            return
         settings = self._ledfx.config.silence_scene
         scene_id = settings.scene_id
         if not settings.enabled:
@@ -342,32 +373,40 @@ class SilenceSceneController:
             self._set_state("normal")
             return
 
+        # Nothing changes before the journal is on the disk. The sound, the user or
+        # a new setting can still call the silence scene off, as during its timeout.
         try:
-            # Checkpoint capture and pause begin in one event-loop turn; pause
-            # sets the runner's paused flag before yielding to its cancellation.
-            snapshot = {
-                "version": self.JOURNAL_VERSION,
-                "phase": "pending",
-                "silence_scene_id": scene_id,
-                "created_monotonic": time.monotonic(),
-                "virtuals": self._capture_virtuals(),
-                "playlist": self._ledfx.playlists.recovery_checkpoint(),
-            }
+            snapshot = self._capture(scene_id)
+            written = await self._write_journal(snapshot)
+        except asyncio.CancelledError:
+            # LedFx stops. The thread still does this, after the write.
+            _JOURNAL_THREAD.submit(_invalidate, self._journal_path)
+            raise
         except Exception:
             _LOGGER.exception("Could not capture the pre-silence operational state")
             self._set_state("normal")
             return
-        if not self._write_journal(snapshot):
+        if not self._silence_scene_is_due():
+            await self._drop_journal()
+            return
+        if not written:
             _LOGGER.error(
                 "Silence scene not activated: recovery snapshot could not be persisted"
             )
             self._set_state("normal")
             return
-        self._journal = snapshot
 
+        self._set_state("activating")
         try:
-            playlist = snapshot["playlist"]
-            if playlist.get("active"):
+            # Again, as a playlist can have gone on during the write. This and the
+            # pause begin in one event-loop turn; the pause sets the runner's paused
+            # flag before yielding to its cancellation.
+            snapshot = self._capture(scene_id)
+            self._journal = snapshot
+            # The next start needs this one too. Nothing waits for it: until it is on
+            # the disk, the first one is.
+            self._start_writing(snapshot)
+            if snapshot["playlist"].get("active"):
                 with self._ledfx.events.automated():
                     await self._ledfx.playlists.pause()
             if scene_id:
@@ -390,49 +429,106 @@ class SilenceSceneController:
                     # Then turn off the devices the paused virtuals left unused.
                     self._ledfx.virtuals.check_and_deactivate_devices()
             await asyncio.sleep(0)
-            snapshot["phase"] = "active"
-            self._write_journal(snapshot)
             self._set_state("silence_active")
             if self._resume_after_activation or self._silent is False:
                 self._resume_after_activation = False
-                restored = await self._restore_snapshot(snapshot)
-                if restored and self._state == "normal" and self._silent is True:
-                    self._handle_activity(False, self._last_reason or "audio")
+                await self._restore_snapshot(
+                    snapshot, then_wait_for=self._last_reason or "audio"
+                )
         except Exception:
             _LOGGER.exception(
                 "Silence scene activation failed; restoring previous state"
             )
             await self._restore_snapshot(snapshot)
 
+    def _silence_scene_is_due(self) -> bool:
+        """Whether the timeout has passed, and nothing has called it off or begun it
+        again since."""
+        return (
+            self._monitoring
+            and self._state == "silence_pending"
+            and self._timer is None
+            # A newer timeout has an operation of its own, with the settings of then.
+            and self._operation is asyncio.current_task()
+        )
+
+    def _capture(self, scene_id: SceneIdStr | None) -> SilenceRecoverySnapshot:
+        return {
+            "version": self.JOURNAL_VERSION,
+            "phase": "active",
+            "silence_scene_id": scene_id,
+            "created_monotonic": time.monotonic(),
+            "virtuals": self._capture_virtuals(),
+            "playlist": self._ledfx.playlists.recovery_checkpoint(),
+        }
+
     def _capture_virtuals(self) -> dict[str, VirtualRecoverySnapshot]:
+        """What each virtual shows, or what comes after a temporary effect:
+        that one is over when the sound is back."""
         captured: dict[str, VirtualRecoverySnapshot] = {}
-        for virtual in self._ledfx.virtuals.values():
-            virtual_id = virtual.id
-            effect = virtual.active_effect
-            effect_type = getattr(effect, "type", None)
-            effect_config = (
-                effect.stored_config.as_dict()
-                if effect is not None and effect_type is not None
-                else None
-            )
+        for virtual_id in map(VirtualIdStr, self._ledfx.virtuals.ids()):
+            effect = self._ledfx.virtuals.lasting_effect(virtual_id)
             captured[virtual_id] = {
-                "active": bool(virtual.active),
-                "effect_type": effect_type,
-                "effect_config": effect_config,
-                "runs_unstored": getattr(effect, "runs_unstored", False),
+                "active": self._ledfx.virtuals.will_run(virtual_id),
+                "effect_type": effect.type if effect is not None else None,
+                "effect_config": effect.config.as_dict()
+                if effect is not None
+                else None,
+                "runs_unstored": effect is not None and effect.runs_unstored,
             }
         return captured
 
-    async def _restore_snapshot(self, snapshot: SilenceRecoverySnapshot) -> bool:
+    async def _restore_snapshot(
+        self, snapshot: SilenceRecoverySnapshot, *, then_wait_for: str | None = None
+    ) -> bool:
         self._set_state("restoring")
-        snapshot["phase"] = "restoring"
-        journal_written = self._write_journal(snapshot)
-        if not journal_written:
-            _LOGGER.error("Could not update recovery journal before restoration")
+        complete = self._restore_virtuals(snapshot.get("virtuals", {}))
 
+        playlist = snapshot.get("playlist", {"active": False})
+        playlist_id = playlist.get("playlist_id")
+        if playlist.get("active") and playlist_id not in self._ledfx.playlists.ids():
+            _LOGGER.warning(
+                "Recovery snapshot references missing playlist %s", playlist_id
+            )
+        elif playlist.get("active"):
+            try:
+                with self._ledfx.events.automated():
+                    if not await self._ledfx.playlists.restore_checkpoint(playlist):
+                        _LOGGER.warning(
+                            "Could not fully restore the pre-silence playlist state"
+                        )
+                        complete = False
+            except CheckpointRefused as err:
+                # Refused again at every retry, so the snapshot counts as
+                # restored. Kept, it would block the silence scene for good.
+                _LOGGER.warning("The pre-silence playlist stays off: %s", err)
+            except Exception:
+                _LOGGER.exception("Could not restore the pre-silence playlist")
+                complete = False
+        await asyncio.sleep(0)
+
+        # All that changed for the silence is back, so what the user does from here on
+        # has nothing to do with it, also while the disk still deletes the journal.
+        self._journal = None if complete else snapshot
+        self._set_state("normal")
+        if complete and then_wait_for and self._silent is True:
+            # Silent again already. This comes before the delete, as the user can call
+            # that silence off while the disk works.
+            self._handle_activity(False, then_wait_for)
+        if complete and await self._drop_journal():
+            return True
+        self._journal = snapshot
+        _LOGGER.error(
+            "Silence recovery is incomplete; durable snapshot retained for retry"
+        )
+        return False
+
+    def _restore_virtuals(self, virtuals: dict[str, VirtualRecoverySnapshot]) -> bool:
+        """Put these back as they were before the silence. False when one could
+        not be, and another try may help."""
         complete = True
         with self._ledfx.events.automated():
-            for virtual_id, saved in snapshot.get("virtuals", {}).items():
+            for virtual_id, saved in virtuals.items():
                 virtual = self._ledfx.virtuals.get(virtual_id)
                 if virtual is None:
                     _LOGGER.warning(
@@ -459,40 +555,7 @@ class SilenceSceneController:
                         virtual.log_name,
                     )
                     complete = False
-
-        playlist = snapshot.get("playlist", {"active": False})
-        playlist_id = playlist.get("playlist_id")
-        if playlist.get("active") and playlist_id not in self._ledfx.playlists.ids():
-            _LOGGER.warning(
-                "Recovery snapshot references missing playlist %s", playlist_id
-            )
-        elif playlist.get("active"):
-            try:
-                with self._ledfx.events.automated():
-                    if not await self._ledfx.playlists.restore_checkpoint(playlist):
-                        _LOGGER.warning(
-                            "Could not fully restore the pre-silence playlist state"
-                        )
-                        complete = False
-            except CheckpointRefused as err:
-                # Refused again at every retry, so the snapshot counts as
-                # restored. Kept, it would block the silence scene for good.
-                _LOGGER.warning("The pre-silence playlist stays off: %s", err)
-            except Exception:
-                _LOGGER.exception("Could not restore the pre-silence playlist")
-                complete = False
-        await asyncio.sleep(0)
-
-        if complete and self._clear_journal():
-            self._journal = None
-            self._set_state("normal")
-            return True
-        self._journal = snapshot
-        self._set_state("normal")
-        _LOGGER.error(
-            "Silence recovery is incomplete; durable snapshot retained for retry"
-        )
-        return False
+        return complete
 
     def _restore_effect(
         self, virtual_id: VirtualIdStr, saved: VirtualRecoverySnapshot
@@ -525,12 +588,18 @@ class SilenceSceneController:
                 config=config,
                 runs_unstored=saved.get("runs_unstored", False),
             ),
+            run=bool(saved.get("active", True)),
         )
 
     async def recover_startup(self) -> StartupRecoveryOutcome:
         """Restore any durable snapshot before configured startup scene/playlist."""
         try:
-            snapshot = await asyncio.to_thread(self._read_journal)
+            snapshot = await asyncio.wait_for(
+                asyncio.get_running_loop().run_in_executor(
+                    _JOURNAL_THREAD, self._read_journal
+                ),
+                READ_WITHIN_SECONDS,
+            )
         except FileNotFoundError:
             return StartupRecoveryOutcome.NO_RECOVERY
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as err:
@@ -538,7 +607,7 @@ class SilenceSceneController:
             self._set_state("recovery_failed")
             _LOGGER.error(
                 "Could not read silence recovery journal at %s; preserving it and "
-                "skipping configured startup scene/playlist: %s",
+                "skipping configured startup scene/playlist: %r",
                 self._journal_path,
                 err,
             )
@@ -560,7 +629,7 @@ class SilenceSceneController:
             )
             return StartupRecoveryOutcome.RECOVERY_FAILED
         if snapshot.get("phase") == "cancelled":
-            self._clear_journal()
+            await self._drop_journal()
             return StartupRecoveryOutcome.NO_RECOVERY
 
         self._journal = snapshot
@@ -631,21 +700,32 @@ class SilenceSceneController:
                 return False
         return True
 
-    def _write_journal(self, snapshot: SilenceRecoverySnapshot) -> bool:
+    async def _write_journal(self, snapshot: SilenceRecoverySnapshot) -> bool:
+        return await asyncio.wrap_future(self._start_writing(snapshot))
+
+    def _start_writing(self, snapshot: SilenceRecoverySnapshot) -> Future[bool]:
+        """Hand the journal over to its thread. The result is whether it got onto the
+        disk."""
+        text = json.dumps(snapshot, separators=(",", ":"), allow_nan=False)
+        return _JOURNAL_THREAD.submit(self._write, text)
+
+    def _write(self, text: str) -> bool:
         try:
-            text = json.dumps(snapshot, separators=(",", ":"), allow_nan=False)
             write_atomically(self._journal_path, text)
-            return True
-        except (OSError, TypeError, ValueError) as err:
+        except OSError as err:
             _LOGGER.error("Failed to persist silence recovery snapshot: %s", err)
             return False
+        return True
 
-    def _clear_journal(self) -> bool:
+    async def _drop_journal(self) -> bool:
+        """Make sure that no later start restores the journal."""
         try:
-            os.unlink(self._journal_path)
-            fsync_directory(os.path.dirname(self._journal_path))
-            return True
-        except FileNotFoundError:
+            # Shielded, as a stop cancels what waits for the disk, not the delete.
+            await asyncio.shield(
+                asyncio.get_running_loop().run_in_executor(
+                    _JOURNAL_THREAD, _invalidate, self._journal_path
+                )
+            )
             return True
         except OSError as err:
             _LOGGER.error("Failed to clear silence recovery journal: %s", err)
@@ -654,14 +734,16 @@ class SilenceSceneController:
     def _on_user_operation(self, event: Event) -> None:
         if getattr(event, "_automated", False):
             return
+        skip = event if isinstance(event, PlaylistAdvancedEvent) else None
         if self._state == "silence_pending":
-            self._cancel_timer()
-            self._set_state("normal")
+            if skip is None:  # after a skip, the silence goes on
+                self._cancel_timer()
+                self._set_state("normal")
             return
         if self._state not in ("activating", "silence_active", "restoring"):
             return
         # Playlist-driven scene changes are automatic; an explicit playlist
-        # start/stop or direct scene/effect operation is a deliberate override.
+        # start/stop/skip or direct scene/effect operation is a deliberate override.
         if (
             event.event_type == Event.SCENE_ACTIVATED
             and getattr(event, "scene_id", None)
@@ -674,26 +756,53 @@ class SilenceSceneController:
         )
         if self._operation and not self._operation.done():
             self._operation.cancel()
-        if self._state == "restoring":
-            self._operation = asyncio.create_task(self._cancel_override())
-            return
-        self._operation = asyncio.create_task(self._cancel_override())
+        self._operation = asyncio.create_task(self._cancel_override(skip))
 
-    async def _cancel_override(self) -> None:
+    async def _cancel_override(self, skip: PlaylistAdvancedEvent | None) -> None:
+        """Leave the lights as the user has them now, and give up what was to come
+        back. After a skip, the rest of what the silence changed does come back."""
+        operation = asyncio.current_task()
         async with self._operation_lock:
-            if self._journal is not None:
-                cancelled = {"version": self.JOURNAL_VERSION, "phase": "cancelled"}
-                cancelled_written = self._write_journal(cancelled)
-                journal_cleared = self._clear_journal()
-                if cancelled_written or journal_cleared:
-                    self._journal = None
-                else:
+            # Before the disk's work, so that nothing brings it back meanwhile.
+            given_up, self._journal = self._journal, None
+            self._cancel_timer()
+            self._set_state("normal")
+            if given_up is not None:
+                if skip is not None:
+                    await self._go_on_from(skip.scene_id, given_up)
+                if not await self._drop_journal():
+                    self._journal = given_up
                     _LOGGER.critical(
                         "Manual override could not invalidate silence recovery journal"
                     )
-            self._cancel_timer()
-            self._set_state("normal")
+        if self._operation is operation:
             self._operation = None
+
+    async def _go_on_from(
+        self, scene_id: str | None, snapshot: SilenceRecoverySnapshot
+    ) -> None:
+        """Bring back the virtuals that the scene skipped to leaves alone, and let
+        the playlist go on, unless it was paused before the silence."""
+        scene = self._ledfx.config.scenes.get(SceneIdStr(scene_id or ""))
+        left_alone = dict(snapshot.get("virtuals", {}))
+        switched_on: list[Virtual] = []
+        if scene is not None:
+            for virtual_id, entry in scene.virtuals.items():
+                virtual = self._ledfx.virtuals.get(virtual_id)
+                if virtual is not None and sets_its_virtual(entry):
+                    left_alone.pop(virtual_id, None)
+                    if virtual.active:
+                        switched_on.append(virtual)
+        self._restore_virtuals(left_alone)
+        with self._ledfx.events.automated():
+            for virtual in switched_on:
+                if not virtual.active:  # one that came back took its pixels
+                    self._ledfx.virtuals.set_runtime_active(
+                        VirtualIdStr(virtual.id), True
+                    )
+        if not snapshot.get("playlist", {}).get("paused"):
+            with self._ledfx.events.automated():
+                await self._ledfx.playlists.resume()
 
     def _on_config_update(self, event: BaseConfigUpdateEvent) -> None:
         if "audio" in event.config:
@@ -730,15 +839,16 @@ class SilenceSceneController:
         try:
             async with self._operation_lock:
                 if self._journal is not None:
-                    restored = await self._restore_snapshot(self._journal)
+                    await self._restore_snapshot(
+                        self._journal, then_wait_for="configuration"
+                    )
                 else:
-                    restored = True
                     self._set_state("normal")
+                    if self._silent is True:
+                        self._handle_activity(False, "configuration")
         finally:
             if self._operation is operation:
                 self._operation = None
-        if restored and self._state == "normal" and self._silent is True:
-            self._handle_activity(False, "configuration")
 
     def _on_audio_device_change(self, _event) -> None:
         self.report_source_unknown("audio_source_changed")

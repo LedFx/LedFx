@@ -67,10 +67,10 @@
     "ledfx": [
       "request_save()",
       "load_sendspin_servers()",
-      "audio_service.restart_sendspin_stream('kitchen',)",
+      "audio_service.restart_server_stream('Sendspin', 'kitchen')",
       "request_save()",
       "load_sendspin_servers()",
-      "audio_service.restart_sendspin_stream('kitchen',)",
+      "audio_service.restart_server_stream('Sendspin', 'kitchen')",
       "request_save()",
       "load_sendspin_servers()",
       "request_save()",

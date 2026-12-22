@@ -90,6 +90,58 @@ async def test_create_with_segments(v2_client: Client) -> None:
     assert await (await v2_client.get(resp.headers["Location"])).json() == created
 
 
+@pytest.mark.parametrize(("mapping", "pixel_count"), [("span", 25), ("copy", 10)])
+async def test_led_count_leaves_out_the_gaps(
+    v2_client: Client, mapping: str, pixel_count: int
+) -> None:
+    """pixel_count is what the effect draws: gaps too, and for "copy" only the
+    longest segment. led_count is what the segments light."""
+    segments = [
+        _segment("strip", 0, 9),
+        _segment("gap", 0, 4),
+        _segment("strip", 20, 29),
+    ]
+    resp = await v2_client.post(
+        V,
+        json={"config": {"name": "Shelf", "mapping": mapping}, "segments": segments},
+    )
+    assert resp.status == 201, await resp.text()
+    created = await resp.json()
+    assert (created["pixel_count"], created["led_count"]) == (pixel_count, 20)
+
+
+@pytest.mark.parametrize(
+    "ranges",
+    [
+        [(0, 9), (5, 14)],
+        [(5, 14), (0, 9)],
+        [(0, 14), (2, 3), (2, 3)],
+        [(0, 9), (10, 14)],
+    ],
+    ids=["overlapping", "in another order", "inside another", "next to each other"],
+)
+async def test_led_count_counts_a_shared_pixel_once(
+    v2_client: Client, ranges: list[tuple[int, int]]
+) -> None:
+    """Two segments may light the same LEDs; those LEDs are there only once."""
+    segments = [_segment("strip", start, end) for start, end in ranges]
+    resp = await v2_client.post(
+        V, json={"config": {"name": "Shelf"}, "segments": segments}
+    )
+    assert resp.status == 201, await resp.text()
+    assert (await resp.json())["led_count"] == 15
+
+
+async def test_led_count_counts_each_device_apart(v2_client: Client) -> None:
+    """Pixel 0 of one device is not pixel 0 of another."""
+    segments = [_segment("strip", 0, 4), _segment("matrix", 0, 4)]
+    resp = await v2_client.post(
+        V, json={"config": {"name": "Shelf"}, "segments": segments}
+    )
+    assert resp.status == 201, await resp.text()
+    assert (await resp.json())["led_count"] == 10
+
+
 async def test_create_without_segments_has_none(v2_client: Client) -> None:
     body = await (await v2_client.post(V, json={"config": {"name": "Shelf"}})).json()
     assert (body["segments"], body["pixel_count"]) == ([], 0)
@@ -662,7 +714,7 @@ async def test_a_segment_on_a_missing_device_is_shown_and_kept(
     ghost = {**_segment("ghost", 0, 9), "invert": True}
     body = await (await v2_client.get(room)).json()
     assert body["segments"] == [strip, ghost]
-    assert body["pixel_count"] == 15
+    assert (body["pixel_count"], body["led_count"]) == (15, 15)
     resp = await v2_client.patch(room, json={"segments": [ghost, strip]})
     assert (await resp.json())["segments"] == [ghost, strip]
     resp = await v2_client.patch(room, json={"segments": [{**ghost, "end": 8}]})

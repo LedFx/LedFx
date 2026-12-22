@@ -26,10 +26,16 @@ class Connection:
 
     def __init__(self, close_takes: float) -> None:
         self._close_takes = close_takes
+        self.retired = False  # the integration connects no more
+        self.retired_before_the_close = False
         self.closed = False
         self.cut_off = False
 
+    def retire(self) -> None:
+        self.retired = True
+
     async def close(self) -> None:
+        self.retired_before_the_close = self.retired
         try:
             await asyncio.sleep(self._close_takes)
         except asyncio.CancelledError:
@@ -48,6 +54,7 @@ class CoreWithAnIntegration(StartedCore):
         integration = MagicMock(spec=Integration)
         integration.active = True
         integration.name = "desk"
+        integration.retire = self.connection.retire
         integration.deactivate_and_wait = self.connection.close
         self.integrations._objects["desk"] = integration
 
@@ -69,12 +76,15 @@ def test_a_stop_waits_until_the_connections_are_closed(config_dir: Path) -> None
     connection = Connection(close_takes=0.1)
     stop_with(connection, config_dir)
     assert connection.closed
+    assert connection.retired_before_the_close
 
 
 def test_a_connection_that_does_not_close_does_not_hold_up_the_stop(
     config_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("ledfx.core.INTEGRATIONS_CLOSE_SECONDS", 0.05)
+    # The manager's own limit would end this stop too, only later.
+    monkeypatch.setattr("ledfx.integrations.CLOSE_TIMEOUT", 60)
     connection = Connection(close_takes=60)
     assert stop_with(connection, config_dir) < 10
     assert connection.cut_off

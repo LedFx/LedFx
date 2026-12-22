@@ -38,6 +38,7 @@ import socket
 import struct
 import time
 from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated, Literal, Self
 
@@ -53,8 +54,11 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, CoercedFloat, CoercedInt
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.errors import LedFxError
+from ledfx.errors import LedFxError, ensure_writable
+from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.integrations import Integration
+from ledfx.loop_thread import assert_loop_thread
+from ledfx.trouble import TroubleCode
 from ledfx.utils import get_local_ip
 
 if TYPE_CHECKING:
@@ -349,12 +353,12 @@ class _ArtNetProtocol(asyncio.DatagramProtocol):
         _LOGGER.debug("Art-Net socket error: %s", exc)
 
 
-def _why_not_listening(error: OSError, bind: str, port: int) -> str:
+def _why_not_listening(error: OSError, bind: str, port: int) -> tuple[TroubleCode, str]:
     if error.errno == errno.EADDRINUSE:
-        return f"Port {port} is in use by another program"
+        return TroubleCode.IN_USE, f"Port {port} is in use by another program"
     if error.errno == errno.EADDRNOTAVAIL or isinstance(error, socket.gaierror):
-        return f"{bind} is not an address of this computer"
-    return f"LedFx could not listen on port {port}"
+        return TroubleCode.SETTINGS, f"{bind} is not an address of this computer"
+    return TroubleCode.LOCAL, f"LedFx could not listen on port {port}"
 
 
 def _channel(dmx: bytes, ch: int) -> int:
@@ -365,9 +369,13 @@ def _channel(dmx: bytes, ch: int) -> int:
     return 0
 
 
-def compute_dmx_mapped(ledfx: "LedFxCore") -> tuple[set[str], set[str]]:
+def compute_dmx_mapped(
+    ledfx: "LedFxCore", *, also: "DMXInput | None" = None
+) -> tuple[set[str], set[str]]:
     """Cross-reference every ``dmx_input`` integration's mappings to find
     which virtuals and venues are currently targeted by DMX Input.
+
+    also is one that is not in LedFx any more.
 
     Used by the virtuals/venues REST endpoints to compute a ``dmx_mapped``
     flag per item, so the frontend can only render pause controls where DMX
@@ -383,7 +391,7 @@ def compute_dmx_mapped(ledfx: "LedFxCore") -> tuple[set[str], set[str]]:
     mapped_virtual_ids: set[str] = set()
     mapped_venue_ids: set[str] = set()
 
-    for integration in ledfx.integrations.values():
+    for integration in (*ledfx.integrations.values(), also):
         if isinstance(integration, DMXInput):
             virtual_ids, venue_ids = integration.mapped_ids()
             mapped_virtual_ids |= virtual_ids
@@ -399,6 +407,30 @@ def compute_dmx_mapped(ledfx: "LedFxCore") -> tuple[set[str], set[str]]:
             mapped_venue_ids.add(venue_id)
 
     return mapped_virtual_ids, mapped_venue_ids
+
+
+@contextmanager
+def telling_what_dmx_maps(
+    ledfx: "LedFxCore", *, deleted: "DMXInput | None" = None
+) -> Iterator[None]:
+    """Around a change to mappings or to the virtuals of venues: say which
+    virtuals and venues the DMX input controls now, or not any more. deleted
+    counts as there before the change."""
+    virtuals_before, venues_before = compute_dmx_mapped(ledfx, also=deleted)
+    yield
+    virtuals_after, venues_after = compute_dmx_mapped(ledfx)
+    changed = [
+        *((Resource.VIRTUAL, i) for i in sorted(virtuals_before ^ virtuals_after)),
+        *((Resource.VENUE, i) for i in sorted(venues_before ^ venues_after)),
+    ]
+    for resource, changed_id in changed:
+        known = (
+            ledfx.virtuals.get(changed_id) is not None
+            if resource == Resource.VIRTUAL
+            else changed_id in ledfx.venues.list_venues()
+        )
+        if known:
+            ledfx.events.fire_event(ResourceChangedEvent(resource, changed_id))
 
 
 class DMXInput(Integration):
@@ -522,18 +554,26 @@ class DMXInput(Integration):
 
     def add_mapping(self, stored: dict[str, object]) -> None:
         """Raises ValidationError when LedFx can't use it."""
-        self._mappings.append(_Mapping(stored, mapping_settings(stored)))
+        assert_loop_thread(self._ledfx.loop)
+        mapping = _Mapping(stored, mapping_settings(stored))
+        with telling_what_dmx_maps(self._ledfx):
+            self._mappings.append(mapping)
 
     def replace_mapping(self, index: int, stored: dict[str, object]) -> None:
         """Put another mapping in the place of one, which lets go of its
         lights. Raises ValidationError when LedFx can't use the new one."""
+        assert_loop_thread(self._ledfx.loop)
         replacement = _Mapping(stored, mapping_settings(stored))
         self._release_mapping(self._mappings[index])
-        self._mappings[index] = replacement
+        with telling_what_dmx_maps(self._ledfx):
+            self._mappings[index] = replacement
 
     def delete_mapping(self, index: int) -> None:
         """Remove a mapping, which lets go of its lights."""
-        self._release_mapping(self._mappings.pop(index))
+        assert_loop_thread(self._ledfx.loop)
+        with telling_what_dmx_maps(self._ledfx):
+            mapping = self._mappings.pop(index)
+        self._release_mapping(mapping)
 
     def mapped_ids(self) -> tuple[set[str], set[str]]:
         """The virtuals and the venues that mappings name."""
@@ -571,11 +611,23 @@ class DMXInput(Integration):
         wash/color override/venue-trigger immediately, so all target
         virtuals revert right away instead of waiting for the next
         stale-stream timeout. Unpausing needs no special action: the next
-        DMX tick re-engages mappings naturally.
+        DMX tick re-engages mappings naturally. Raises SafeMode.
         """
+        assert_loop_thread(self._ledfx.loop)
+        ensure_writable(self._ledfx)
+        if paused == self._paused:
+            return
         self._paused = paused
         if paused:
             self._release_all()
+        self._ledfx.integrations.store_data(self.id)
+
+    @override
+    def on_removed(self) -> None:
+        assert_loop_thread(self._ledfx.loop)
+        # At once: while it stops, a virtual can leave a venue that it maps.
+        with telling_what_dmx_maps(self._ledfx, deleted=self):
+            pass  # it is gone already
 
     # ------------------------------------------------------------------
     # Connection lifecycle
@@ -599,9 +651,9 @@ class DMXInput(Integration):
                     allow_broadcast=True,
                 )
             except OSError as e:
-                reason = _why_not_listening(e, bind, port)
+                code, reason = _why_not_listening(e, bind, port)
                 _LOGGER.warning("%s: %s (%s)", self.name, reason, e)
-                self._give_up(reason)
+                self._give_up(code, reason)
                 return
             self._update_task = self._ledfx.loop.create_task(self._update_loop())
             await super().connect(

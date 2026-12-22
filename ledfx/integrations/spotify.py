@@ -2,6 +2,7 @@
 # import importlib
 # import pkgutil
 import logging
+from typing import NamedTuple
 
 # import aiohttp
 # import asyncio
@@ -12,6 +13,7 @@ from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.integrations import Integration
+from ledfx.utils import finite_number
 
 # import numpy as np
 
@@ -26,6 +28,21 @@ _LOGGER = logging.getLogger(__name__)
 def trigger_id_of(song_id: str, song_position: float) -> str:
     """The id of the trigger for a moment of a song: it has one at most."""
     return f"{song_id}-{song_position}"
+
+
+class SongTrigger(NamedTuple):
+    """A moment of a song, and the scene that it activates."""
+
+    id: str
+    scene_id: str
+    song_id: str
+    song_name: str
+    song_position: float
+
+    @property
+    def position_ms(self) -> float | None:
+        """song_position, or None when v1 stored something that is no number."""
+        return finite_number(self.song_position)
 
 
 class Spotify(Integration):
@@ -62,9 +79,12 @@ class Spotify(Integration):
         self.restore_from_data(data)
 
     def restore_from_data(self, data):
-        self._data: dict[str, dict[str, object]] = (
-            data if isinstance(data, dict) else {}
-        )
+        """A scene whose triggers are damaged is left out."""
+        self._data: dict[str, dict[str, object]] = {}
+        if isinstance(data, dict):
+            for scene_id, triggers in data.items():
+                if isinstance(triggers, dict):
+                    self._data[scene_id] = triggers
 
     @property
     def triggers(self):
@@ -84,6 +104,30 @@ class Spotify(Integration):
             for scene_id, triggers in self._data.items()
             if scene_id in scenes
         }
+
+    def song_triggers(self) -> list[SongTrigger]:
+        """Every trigger. A damaged stored one is left out."""
+        return [
+            SongTrigger(trigger_id, scene_id, *moment)
+            for scene_id, triggers in self._data.items()
+            for trigger_id, moment in triggers.items()
+            if isinstance(moment, list) and len(moment) == 3
+        ]
+
+    def song_trigger(self, trigger_id: str) -> SongTrigger:
+        """Raises NotFound when there is no such trigger."""
+        for trigger in self.song_triggers():
+            if trigger.id == trigger_id:
+                return trigger
+        raise NotFound("Trigger", trigger_id)
+
+    def song_trigger_at(self, song_id: str, position_ms: float) -> SongTrigger | None:
+        """The trigger for a moment of a song. v1 may have stored 1000 as 1000.0,
+        which gives it another id."""
+        for trigger in self.song_triggers():
+            if str(trigger.song_id) == song_id and trigger.position_ms == position_ms:
+                return trigger
+        return None
 
     def scene_of_trigger(self, trigger_id: str) -> str | None:
         """The id of the scene that a trigger activates, or None when there

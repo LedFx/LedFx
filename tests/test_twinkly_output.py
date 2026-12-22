@@ -1,11 +1,8 @@
 """A Twinkly output closes the UDP socket of its frames, however its
 return to the device's own effects goes, and leaves other Twinklys theirs."""
 
-import json
 import socket
-import threading
 from collections.abc import Iterator
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import numpy as np
 import pytest
@@ -13,10 +10,12 @@ import requests
 import xled
 from ledfx_senders.encoders import RGBGather
 from numpy.typing import NDArray
-from typing_extensions import override
+from xled.control import REALTIME_UDP_PORT_NUMBER
 
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.twinkly_squares import (
+    FRAME_PORT,
+    FrameSocket,
     TwinklyOutput,
     TwinklySquaresDevice,
     controller,
@@ -25,40 +24,8 @@ from ledfx.devices.twinkly_squares import (
 )
 from ledfx.events import DeviceGeometryChangedEvent
 from tests.test_utilities.device_context import device_context, device_context_parts
-from tests.test_utilities.device_output import settle
-
-
-class FakeUDPClient:
-    """Stands in for a FrameSocket: records the sends and whether it was
-    closed."""
-
-    def __init__(self, clients: "FakeUDPClients") -> None:
-        self.clients = clients
-        self.sent: list[bytes] = []
-        self.closed = False
-
-    def send(self, message: bytes) -> int:
-        if self.clients.send_error is not None:
-            raise self.clients.send_error
-        self.sent.append(bytes(message))
-        return len(message)
-
-    def close(self) -> None:
-        self.closed = True
-
-
-class FakeUDPClients:
-    """Makes FakeUDPClients in place of FrameSockets, and keeps them."""
-
-    def __init__(self) -> None:
-        self.made: list[FakeUDPClient] = []
-        # Raised by every send from now on, if set.
-        self.send_error: OSError | None = None
-
-    def make(self, destination: str) -> FakeUDPClient:
-        client = FakeUDPClient(self)
-        self.made.append(client)
-        return client
+from tests.test_utilities.device_output import reason_offline, settle
+from tests.test_utilities.fake_twinkly import FakeTwinkly, FakeUDPClients
 
 
 @pytest.fixture
@@ -150,85 +117,6 @@ async def test_a_twinkly_whose_frames_cannot_be_sent_shows_offline(
     await device.async_shutdown()
 
 
-class FakeTwinkly:
-    """A Twinkly's HTTP API on a free loopback port: the login, the layout
-    of a 2 x 2 grid, and the mode. A request to a path in hangs_on is not
-    answered for HANG_S."""
-
-    HANG_S = 2.0
-    API = "/xled/v1/"
-
-    def __init__(self) -> None:
-        self.hangs_on: set[str] = set()
-        # The application code of each mode change's reply, by mode: 1000,
-        # success, unless given.
-        self.mode_codes: dict[str, int] = {}
-        self.modes_asked: list[str] = []
-        self._closing = threading.Event()
-        twinkly = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self) -> None:
-                self._answer({})
-
-            def do_POST(self) -> None:
-                length = int(self.headers.get("Content-Length", 0))
-                self._answer(json.loads(self.rfile.read(length) or b"{}"))
-
-            def _answer(self, asked: dict[str, str]) -> None:
-                path = self.path.removeprefix(twinkly.API)
-                if path in twinkly.hangs_on:
-                    twinkly._closing.wait(twinkly.HANG_S)
-                body = json.dumps(twinkly.reply(path, asked)).encode()
-                try:
-                    self.send_response(200)
-                    self.send_header("Content-Length", str(len(body)))
-                    self.end_headers()
-                    self.wfile.write(body)
-                except OSError:
-                    pass  # the client gave up waiting
-
-            @override
-            def log_message(self, format: str, *args: object) -> None:
-                pass
-
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self._server.daemon_threads = True
-        self._thread = threading.Thread(target=self._server.serve_forever)
-        self._thread.start()
-        self.address = f"127.0.0.1:{self._server.server_port}"
-
-    def reply(self, path: str, asked: dict[str, str]) -> dict[str, object]:
-        if path == "login":
-            return {
-                "code": 1000,
-                "authentication_token": "AAAAAAAAAAA=",
-                "challenge-response": "0" * 40,
-                "authentication_token_expires_in": 14400,
-            }
-        if path == "gestalt":
-            return {"code": 1000, "number_of_led": 4}
-        if path == "led/layout/full":
-            corners = [(-1, -1), (1, -1), (-1, 1), (1, 1)]
-            return {
-                "code": 1000,
-                "source": "3d",
-                "synthesized": False,
-                "coordinates": [{"x": x, "y": y, "z": 0} for x, y in corners],
-            }
-        if path == "led/mode":
-            mode = asked["mode"]
-            self.modes_asked.append(mode)
-            return {"code": self.mode_codes.get(mode, 1000)}
-        return {"code": 1000}
-
-    def stop(self) -> None:
-        self._closing.set()
-        self._server.shutdown()
-        self._server.server_close()
-        self._thread.join()
-
-
 @pytest.fixture
 def twinkly(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeTwinkly]:
     """A fake Twinkly, and requests that wait a short time for it."""
@@ -301,6 +189,17 @@ def test_two_twinklys_stream_at_once(
     assert len(set(senders)) == 2
     # Protocol version 3, and the frame.
     assert all(packet[0] == 3 and packet.endswith(b"\x09" * 12) for packet in packets)
+
+
+def test_a_closed_frame_socket_sends_no_more() -> None:
+    frame_socket = FrameSocket("127.0.0.1")
+    frame_socket.close()
+    with pytest.raises(OSError):
+        frame_socket.send(b"frame")
+
+
+def test_frames_go_to_the_port_xled_sends_them_to() -> None:
+    assert FRAME_PORT == REALTIME_UDP_PORT_NUMBER
 
 
 def test_a_refused_real_time_mode_is_a_failure(twinkly: FakeTwinkly) -> None:
@@ -380,6 +279,24 @@ async def test_a_layout_changed_while_output_was_off_is_read_when_it_resumes(
     # Its frames are gathered for the new layout.
     device.flush(np.zeros((8, 3), dtype=np.uint8))
     assert device.online and udp_clients.made[-1].sent
+    await device.async_shutdown()
+
+
+async def test_a_layout_with_two_leds_in_one_place_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def two_leds_in_one_place(destination: str) -> NDArray[np.float32]:
+        return np.array([[0, 0], [0, 0], [1, 1]], dtype=np.float32)
+
+    monkeypatch.setattr(
+        "ledfx.devices.twinkly_squares.read_led_coordinates", two_leds_in_one_place
+    )
+    device = squares(monkeypatch)
+    device.activate()
+    await settle(device)
+    assert reason_offline(device) == (
+        "LedFx can't use the LED layout that the Twinkly reports"
+    )
     await device.async_shutdown()
 
 

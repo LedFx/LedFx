@@ -41,6 +41,7 @@ class FakeDevice:
     """Enough of a Device for virtuals: segments, activation, pixel writes."""
 
     type = "fake"
+    shows_pattern = False
 
     def __init__(self, ledfx: MagicMock, device_id: str, pixel_count: int) -> None:
         self._ledfx = ledfx
@@ -111,6 +112,9 @@ class FakeDeviceManager:
 
     def destroy(self, device_id: str) -> None:
         del self._objects[device_id]
+
+    def end_patterns(self) -> None:
+        """A FakeDevice shows no test pattern."""
 
     def ids(self) -> list[str]:
         return list(self._objects)

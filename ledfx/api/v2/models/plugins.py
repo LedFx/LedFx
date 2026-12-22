@@ -26,6 +26,8 @@ from typing import (
     Annotated,
     Literal,
     NewType,
+    Protocol,
+    Self,
     Union,
     cast,
     get_args,
@@ -64,6 +66,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.errors import Invalid
+from ledfx.utilities.security_utils import address_without_login, is_host
 from ledfx.utils import BaseRegistry
 
 PluginKind = Literal["effect", "device", "integration"]
@@ -83,6 +86,18 @@ MAX_PIXEL = 1_000_000
 MAX_ROWS = 4096
 NAME_LIMITS = (MinLen(1), MaxLen(128))
 TypeId = Annotated[str, Field(min_length=1, max_length=128)]
+_NOT_A_HOST = "not_a_host"
+
+
+def _host_alone(address: str) -> str:
+    """A login in the address would be a secret; a port or a scheme there never
+    works."""
+    if not is_host(address):
+        raise PydanticCustomError(
+            _NOT_A_HOST, "must be a host name or an IP address, and nothing else"
+        )
+    return address
+
 
 _PORT = (Ge(1), Le(65535))
 # The bounds v2 adds to the devices' settings, by name. They are at least as
@@ -106,6 +121,19 @@ _DEVICE_LIMITS: Mapping[str, Sequence[object]] = {
     "channel_offset": (Le(3 * MAX_PIXEL),),
     "starting_addr": (Le(MAX_PIXEL),),
     "openrgb_id": (Le(65535),),
+}
+_INTEGRATION_LIMITS: Mapping[str, Sequence[object]] = {
+    "name": NAME_LIMITS,
+    "ip_address": (MaxLen(253), AfterValidator(_host_alone)),
+    "port": _PORT,
+    # The first part of every MQTT topic. A stored one may be empty (it is by
+    # default in v1), and is kept until it is changed.
+    "topic": (MinLen(1),),
+}
+_LIMITS: Mapping[PluginKind, Mapping[str, Sequence[object]]] = {
+    "effect": {},
+    "device": _DEVICE_LIMITS,
+    "integration": _INTEGRATION_LIMITS,
 }
 
 # Keys the frontend writes into effect configs that no effect model declares.
@@ -154,6 +182,15 @@ def _unbounded_text(info: FieldInfo, metadata: Sequence[object]) -> bool:
     )
 
 
+def _empty_for_null(value: str | None) -> str:
+    return "" if value is None else value
+
+
+def _has_unusable_default(info: FieldInfo, limits: Sequence[object]) -> bool:
+    """Whether the default is an empty text that limits refuse."""
+    return info.default == "" and any(isinstance(limit, MinLen) for limit in limits)
+
+
 def _hidden_fields(model: type[BaseModel]) -> set[str]:
     """The settings LedFx finds out itself (a WLED's LED count), which the plugin
     leaves out of its schema."""
@@ -182,24 +219,30 @@ def strict_variant(
     """model as a strict, closed model called name.
 
     extra_fields adds optional fields (None by default); limits adds
-    constraints (annotated_types) to the named fields; the fields in leave_out
-    are left out. limit_text caps a text without a bound of its own at
+    constraints (annotated_types) to the named fields, and a field whose default
+    they refuse is required; the fields in leave_out are left out. A secret takes
+    null, which clears it. limit_text caps a text without a bound of its own at
     MAX_TEXT, for requests."""
     fields: dict[str, tuple[object, object]] = {}
+    secrets = secret_fields(model)
     for field_name, info in model.model_fields.items():
         if field_name in leave_out:
             continue
         # The limits first: pydantic puts one that follows a validator only in
         # the check, not in the schema.
-        metadata = [
-            *(limits or {}).get(field_name, ()),
-            *_strict_metadata(info.metadata),
-        ]
+        field_limits = (limits or {}).get(field_name, ())
+        metadata = [*field_limits, *_strict_metadata(info.metadata)]
         if limit_text and _unbounded_text(info, metadata):
             metadata.insert(0, MaxLen(MAX_TEXT))
+        annotation: object = info.annotation
+        if field_name in secrets and annotation is str:
+            annotation = str | None
+            metadata.append(AfterValidator(_empty_for_null))
         variant = copy.copy(info)
         variant.metadata = metadata
-        fields[field_name] = (info.annotation, variant)
+        if _has_unusable_default(info, field_limits):
+            variant.default = PydanticUndefined
+        fields[field_name] = (annotation, variant)
     for key, annotation in (extra_fields or {}).items():
         fields.setdefault(key, (annotation, None))
     return _model(name, fields)
@@ -217,7 +260,7 @@ def plugin_variant(
         model,
         f"{_PREFIX[kind]}Config_{type_id}",
         extra_fields=UI_ONLY_KEYS if kind == "effect" else None,
-        limits=_DEVICE_LIMITS if kind == "device" else None,
+        limits=_LIMITS[kind],
         leave_out=_hidden_fields(model) - secret_fields(model),
     )
 
@@ -325,6 +368,56 @@ def state_models(kind: PluginKind) -> Mapping[str, type[BaseModel]]:
     }
 
 
+class StoredPlugin(Protocol):
+    """An entry of config.json: a DeviceEntry or an IntegrationEntry."""
+
+    id: str
+    type: str
+    config: dict[str, object]
+
+
+class PluginNotLoaded(BaseModel):
+    """What v2 shows of a stored device or integration that LedFx could not
+    load."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str
+    name: str
+    type: str
+    available: Literal[False] = False
+
+    @classmethod
+    def of(cls, entry: StoredPlugin) -> Self:
+        name = entry.config.get("name")
+        shown_name = name if isinstance(name, str) else entry.id
+        return cls(id=entry.id, name=shown_name, type=entry.type)
+
+
+@cache
+def loaded_models(
+    kind: PluginKind, shared: type[BaseModel]
+) -> Mapping[str, type[BaseModel]]:
+    """{type: <Kind>_<type>}: a model per plugin with its type, its config and
+    the fields of shared, which every loaded one of this kind has."""
+    return {
+        type_id: create_model(
+            f"{_PREFIX[kind]}_{type_id}", __base__=(state, shared), __module__=__name__
+        )
+        for type_id, state in state_models(kind).items()
+    }
+
+
+def loaded_or_not(
+    kind: PluginKind, shared: type[BaseModel], not_loaded: type[PluginNotLoaded]
+) -> object:
+    """Any of loaded_models(kind, shared), discriminated by type, or
+    not_loaded."""
+    loaded = _union(list(loaded_models(kind, shared).values()))
+    by_type = _subscript(Annotated, (loaded, Field(discriminator="type")))
+    return _subscript(Union, (by_type, not_loaded))
+
+
 @cache
 def state_union(kind: PluginKind) -> object:
     """The <Kind>State_<type> models as one union, discriminated by type."""
@@ -371,9 +464,12 @@ def shown_config(
     """The settings of a plugin of a registered type as v2 shows them. Built
     without validation, so an odd stored value is shown as it is rather than
     failing the request; keys its schema does not have are left out, and so are
-    secrets."""
+    secrets. An integration's address is its host alone, as v1 stores one with a
+    login in it: empty when the two can't be told apart."""
     view = _views(kind)[type_id]
     declared = {k: v for k, v in config.items() if k in view.model_fields}
+    if kind == "integration" and "ip_address" in declared:
+        declared["ip_address"] = address_without_login(str(declared["ip_address"]))
     return view.model_construct(_fields_set=None, **declared)
 
 
@@ -402,6 +498,7 @@ _BOUNDS = frozenset(
         "string_too_long",
         "string_pattern_mismatch",
         "finite_number",
+        _NOT_A_HOST,
     }
 )
 
@@ -446,6 +543,16 @@ def checked_config(
     values = valid.model_dump()
     # The dump leaves out some settings that are null.
     return {name: values.get(name) for name in sent}
+
+
+def checked_new_config(
+    variant: type[BaseModel], sent: Mapping[str, object]
+) -> dict[str, object]:
+    """checked_config for a new plugin: all its settings, the defaults
+    included. One that must be sent and is not is the client's error too."""
+    return checked_config(
+        variant, sent, {**dict.fromkeys(variant.model_fields), **sent}
+    )
 
 
 def checked_change(
@@ -515,6 +622,8 @@ if TYPE_CHECKING:
     EffectConfigBody = dict[str, object]
     EffectConfigPatchBody = dict[str, object]
     DeviceConfigBody = dict[str, object]
+    IntegrationConfigBody = dict[str, object]
+    IntegrationConfigPatchBody = dict[str, object]
 else:
     EffectState = Annotated[object, Lazy(partial(state_union, "effect"))]
     EffectConfigBody = Annotated[
@@ -527,4 +636,11 @@ else:
     # the device tells LedFx itself (a WLED needs an address only).
     DeviceConfigBody = Annotated[
         dict[str, object], _ObjectDocumentedAs(partial(config_partial_union, "device"))
+    ]
+    IntegrationConfigBody = Annotated[
+        dict[str, object], _ObjectDocumentedAs(partial(config_union, "integration"))
+    ]
+    IntegrationConfigPatchBody = Annotated[
+        dict[str, object],
+        _ObjectDocumentedAs(partial(config_partial_union, "integration")),
     ]

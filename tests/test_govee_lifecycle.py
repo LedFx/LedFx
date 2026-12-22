@@ -12,10 +12,11 @@ import numpy as np
 import pytest
 from typing_extensions import override
 
-from ledfx.devices.govee import Govee
+from ledfx.devices.govee import Govee, GoveeOutput
+from ledfx.devices.session_watch import SessionAnswer
 from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import reason_offline, settle
 
 STREAMING_ON = "uwABsQEK"
 STREAMING_OFF = "uwABsQAL"
@@ -33,10 +34,15 @@ class FakeGoveeSocket:
         self.reply_from = reply_from
         self.sent: list[tuple[str, str, tuple[str, int]]] = []
         self.releases = 0
+        self.turn = asyncio.Lock()
+        # What it answers to a status enquiry.
+        self.status = b'{"msg": {"cmd": "devStatus", "data": {"onOff": 1}}}'
+        # How many of the next enquiries it does not answer.
+        self.replies_to_miss = 0
         # Raised by every send from now on, if set.
         self.send_error: OSError | None = None
 
-    def sendto(self, data: bytes, address: tuple[str, int]) -> None:
+    def sendto(self, data: bytes, address: tuple[str, int], timeout: float = 0) -> None:
         if self.send_error is not None:
             raise self.send_error
         message = json.loads(data)["msg"]
@@ -44,13 +50,13 @@ class FakeGoveeSocket:
         detail = message["data"].get("pt", "") if command == "razer" else ""
         self.sent.append((command, detail, address))
 
-    def settimeout(self, timeout: float | None) -> None:
-        pass
-
-    def recvfrom(self, buffer_size: int = 1024) -> tuple[bytes, tuple[str, int]]:
-        if self.reply_from is None:
+    def recvfrom(self, timeout: float) -> tuple[bytes, tuple[str, int]]:
+        if self.reply_from is None or timeout <= 0:
             raise TimeoutError
-        return b'{"msg": {"cmd": "devStatus", "data": {}}}', (self.reply_from, 4003)
+        if self.replies_to_miss:
+            self.replies_to_miss -= 1
+            raise TimeoutError
+        return self.status, (self.reply_from, 4003)
 
     def release(self) -> None:
         self.releases += 1
@@ -114,7 +120,7 @@ async def test_govee_streams_once_it_answers_and_stops_streaming_on_close() -> N
         "devStatus",
         "brightness",
         STREAMING_ON,
-        "uwD6sAABESIz8A==",
+        "uwAFsAABESIzDw==",
         STREAMING_OFF,
     ]
     assert {address for _, _, address in shared.sent} == {("127.0.0.1", 4003)}
@@ -194,9 +200,48 @@ async def test_a_govee_whose_frames_cannot_be_sent_is_reopened() -> None:
         await settle(device)
         # Lost: closed (its socket let go of, though streaming could not
         # be switched off), and offline while it reopens.
-        assert not device.online
+        assert reason_offline(device) == "LedFx could not send to it"
         assert sockets.shared.releases == 1
         await device.async_shutdown()
+
+
+async def test_a_govee_whose_frame_finds_no_room_to_be_sent_stays_open() -> None:
+    """While the network fails, frames pile up in the shared socket. To open
+    the output again would light a Govee that somebody turned off."""
+    sockets = FakeSockets(FakeGoveeSocket())
+    device = govee()
+    with govee_sockets(sockets):
+        device.activate()
+        await settle(device)
+        sockets.shared.send_error = BlockingIOError("no room")
+        device.flush(np.array([[17, 34, 51]], dtype=np.uint8))
+        await settle(device)
+        assert device.online
+        assert sockets.shared.releases == 0
+        await device.async_shutdown()
+
+
+class FullSocket(FakeGoveeSocket):
+    """Has room for a packet only when the sender waits for it."""
+
+    @override
+    def sendto(self, data: bytes, address: tuple[str, int], timeout: float = 0) -> None:
+        if timeout <= 0:
+            raise BlockingIOError("no room")
+        super().sendto(data, address, timeout)
+
+
+async def test_a_status_question_waits_for_room_to_be_sent() -> None:
+    """Else a Govee would seem away while packets for another pile up."""
+    output = GoveeOutput(FullSocket(), "127.0.0.1", stretch_to_fit=False)
+    assert output.ask_whether_it_is_on() is SessionAnswer.MAY_STREAM
+
+
+async def test_a_status_that_cannot_be_read_does_not_say_that_it_is_on() -> None:
+    udp = FakeGoveeSocket()
+    udp.status = b"{}"
+    output = GoveeOutput(udp, "127.0.0.1", stretch_to_fit=False)
+    assert output.ask_whether_it_is_on() is SessionAnswer.UNCLEAR
 
 
 async def test_a_govee_whose_streaming_command_cannot_be_sent_is_not_online() -> None:
@@ -226,8 +271,8 @@ class SharedReplySocket(FakeGoveeSocket):
         self.enquired: dict[int, str] = {}
 
     @override
-    def sendto(self, data: bytes, address: tuple[str, int]) -> None:
-        super().sendto(data, address)
+    def sendto(self, data: bytes, address: tuple[str, int], timeout: float = 0) -> None:
+        super().sendto(data, address, timeout)
         if json.loads(data)["msg"]["cmd"] == "devStatus":
             with self.enquiry_sent:
                 self.enquired[threading.get_ident()] = address[0]
@@ -235,7 +280,7 @@ class SharedReplySocket(FakeGoveeSocket):
                 self.enquiry_sent.notify_all()
 
     @override
-    def recvfrom(self, buffer_size: int = 1024) -> tuple[bytes, tuple[str, int]]:
+    def recvfrom(self, timeout: float) -> tuple[bytes, tuple[str, int]]:
         with self.enquiry_sent:
             self.enquiry_sent.wait_for(self.two_replies_waiting, timeout=0.1)
             if not self.replies:

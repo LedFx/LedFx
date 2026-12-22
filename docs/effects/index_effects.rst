@@ -22,6 +22,7 @@ Effects
    matrix/radial
    matrix/smoke
    matrix/soap
+   matrix/texter
    matrix/waterfall
    matrix/number
 
@@ -31,5 +32,7 @@ Effects
 .. toctree::
    :maxdepth: 2
 
+   simple/bar
    simple/filter
    simple/spotlight
+   simple/twinklefox

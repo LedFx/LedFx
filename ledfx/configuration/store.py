@@ -30,7 +30,7 @@ from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION, SILENCE_RECOVERY_FILE_NAME
 from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON, fsync_directory, write_atomically
-from ledfx.loop_thread import assert_loop_thread, on_loop_thread
+from ledfx.loop_thread import assert_loop_thread, call_on_loop, on_loop_thread
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,6 +65,39 @@ def _newest_backup_if_same(config_dir: str, reason: str) -> str | None:
         return None
 
 
+def _copy_to_a_new_file(source: str, base: str) -> str:
+    """Copy source to base.json, or to base_1.json and so on if that exists.
+
+    Two backups can be made at the same time in worker threads: mode "x" lets
+    only one of them have a name."""
+    dest = f"{base}.json"
+    suffix = 1
+    with open(source, "rb") as config:
+        while True:
+            try:
+                with open(dest, "xb") as backup:
+                    shutil.copyfileobj(config, backup)
+                return dest
+            except FileExistsError:
+                dest = f"{base}_{suffix}.json"
+                suffix += 1
+
+
+def _move_to_a_free_name(source: str, base: str) -> str:
+    """Move source to base.json, or to base_1.json and so on if that exists.
+    For the start, before any other thread makes backups."""
+    dest = f"{base}.json"
+    suffix = 1
+    while os.path.exists(dest):
+        dest = f"{base}_{suffix}.json"
+        suffix += 1
+    try:
+        os.replace(source, dest)
+    except OSError:
+        shutil.copyfile(source, dest)
+    return dest
+
+
 def backup_config_file(config_dir: str, reason: str, move: bool = False) -> str | None:
     """Copy (or move) config.json to a collision-proof backup; return its path.
 
@@ -84,19 +117,11 @@ def backup_config_file(config_dir: str, reason: str, move: bool = False) -> str 
             return existing
     stamp = datetime.datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
     base = os.path.join(config_dir, f"config_backup_{reason}_{stamp}")
-    dest = f"{base}.json"
-    suffix = 1
-    while os.path.exists(dest):
-        dest = f"{base}_{suffix}.json"
-        suffix += 1
     try:
         if move:
-            try:
-                os.replace(source, dest)
-            except OSError:
-                shutil.copyfile(source, dest)
+            dest = _move_to_a_free_name(source, base)
         else:
-            shutil.copyfile(source, dest)
+            dest = _copy_to_a_new_file(source, base)
         # The backup must outlive a crash during the write that follows it.
         # r+b: Windows can only fsync a writable handle.
         with open(dest, "r+b") as file:
@@ -314,9 +339,12 @@ class ConfigStore:
 
     # ---- side files ----------------------------------------------------
     def backup(self, reason: str) -> str | None:
+        """Copy config.json beside itself, and return the copy's path or, when
+        that failed, None. Safe from any thread."""
         return backup_config_file(self.config_dir, reason)
 
     def quarantine(self, path: str, value: object, errors: list[str]) -> None:
+        assert_loop_thread(self._loop)
         found = f"{path}: {'; '.join(errors)}"
         # Both name keys, which can hold a line break; repr escapes it.
         _LOGGER.warning("Quarantined invalid config at %s", repr(found)[1:-1])
@@ -421,6 +449,7 @@ class ConfigStore:
 
     def save_now(self) -> bool:
         """Write synchronously. Returns False if blocked by safe mode or on error."""
+        assert_loop_thread(self._loop)
         if self._blocked():
             return False
         self._cancel_pending()
@@ -459,7 +488,8 @@ class ConfigStore:
             self.save_now()
             return
         if not on_loop_thread(loop):
-            loop.call_soon_threadsafe(self.request_save)
+            if not call_on_loop(loop, self.request_save):
+                self.save_now()  # LedFx stopped just now
             return
         self._cancel_pending()
         self._save_handle = loop.call_later(SAVE_DELAY_SECONDS, self._save_later)
@@ -503,6 +533,7 @@ class ConfigStore:
 
     def flush_sync(self) -> None:
         """Shutdown path: cancel the timer and write synchronously."""
+        assert_loop_thread(self._loop)
         self.save_now()
 
     async def replace(self, data: LedFxConfig) -> bool:

@@ -754,7 +754,7 @@ async def test_segment_errors_are_not_500s() -> None:
 def test_malformed_segments_are_a_value_error(segments: object) -> None:
     virtual = object.__new__(Virtual)
     virtual.lock = threading.Lock()
-    virtual._ledfx = MagicMock()
+    virtual._ledfx = MagicMock(loop=None)
     with pytest.raises(ValueError, match="Invalid segment"):
         virtual.update_segments(segments)
 

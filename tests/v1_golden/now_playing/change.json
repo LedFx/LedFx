@@ -13,7 +13,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_punchy\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": true, \"duration\": 60, \"virtual_ids\": [], \"preset\": \"\"}, \"album_art\": {\"enabled\": true, \"duration\": 10, \"virtual_ids\": []}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_punchy\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": false, \"duration\": 60, \"virtual_ids\": [], \"preset\": \"\"}, \"album_art\": {\"enabled\": false, \"duration\": 10, \"virtual_ids\": []}}}"
   },
   {
     "request": [
@@ -27,7 +27,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_punchy\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": true, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": true, \"duration\": 10, \"virtual_ids\": []}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_punchy\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": false, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 10, \"virtual_ids\": []}}}"
   },
   {
     "request": [
@@ -40,7 +40,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_punchy\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": true, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 10, \"virtual_ids\": []}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_punchy\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": false, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 10, \"virtual_ids\": []}}}"
   },
   {
     "request": [
@@ -56,7 +56,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_max\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": true, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 0, \"virtual_ids\": []}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_max\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": false, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 0, \"virtual_ids\": []}}}"
   },
   {
     "request": [
@@ -71,7 +71,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_max\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": true, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 0, \"virtual_ids\": [\"ghost\"]}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_max\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": false, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 0, \"virtual_ids\": [\"ghost\"]}}}"
   },
   {
     "request": [
@@ -80,7 +80,7 @@
       {}
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_max\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": true, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 0, \"virtual_ids\": [\"ghost\"]}}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Now Playing configuration updated.\"}, \"data\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_max\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": false, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 0, \"virtual_ids\": [\"ghost\"]}}}"
   },
   {
     "request": [
@@ -89,6 +89,6 @@
       null
     ],
     "status": 200,
-    "body": "{\"active_source_id\": null, \"metadata\": null, \"artwork\": null, \"selected_gradient_variant\": \"led_max\", \"current_gradient\": null, \"updated_at\": null, \"config\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_max\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": true, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 0, \"virtual_ids\": [\"ghost\"]}}}"
+    "body": "{\"active_source_id\": null, \"metadata\": null, \"artwork\": null, \"selected_gradient_variant\": \"led_max\", \"current_gradient\": null, \"updated_at\": null, \"config\": {\"gradient\": {\"enabled\": true, \"variant\": \"led_max\", \"virtual_ids\": [\"dj bird\"]}, \"track_text\": {\"enabled\": false, \"duration\": 5, \"virtual_ids\": [], \"preset\": \"reset\"}, \"album_art\": {\"enabled\": false, \"duration\": 0, \"virtual_ids\": [\"ghost\"]}}}"
   }
 ]

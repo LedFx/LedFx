@@ -200,7 +200,8 @@ SCENARIOS: dict[str, list[Step]] = {
         ("GET", "/api/virtuals/matrix", None),
         ("GET", "/api/virtuals/mirror", None),
     ],
-    # "stop" matches a virtual that is switched off, though it keeps its effect.
+    # A virtual that is switched off keeps its effect, but doesn't show it: it
+    # matches the scene that stops it, not the one that starts that effect.
     "switched_off": [
         put("plain", "activate"),
         ("GET", f"{S}/stopper", None),

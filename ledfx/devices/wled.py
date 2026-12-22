@@ -1,3 +1,4 @@
+import json
 import logging
 import math
 import os
@@ -36,10 +37,14 @@ from ledfx.devices.udp import (
     check_udp_realtime_config,
     udp_realtime_sender,
 )
+from ledfx.errors import RefusedConfig
 from ledfx.events import DeviceGeometryChangedEvent
-from ledfx.utils import WLED
+from ledfx.utils import WLED, WLEDNoAnswer, WLEDRefused
 
 _LOGGER = logging.getLogger(__name__)
+# Statuses at WLED's JSON API that mean another server: WLED has no
+# login there, and every version LedFx can use has /json/info.
+NOT_WLED_STATUSES = {401, 404}
 
 # Seconds between probes of a WLED device while it streams: one that was
 # given a new LED count is refitted, and one whose HTTP API stops
@@ -333,16 +338,35 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             wled_config = await wled.get_config()
             led_count = wled_config["leds"]["count"]
             rgbw = wled_config["leds"]["rgbw"]
-        except (ValueError, KeyError, TypeError) as error:
-            # WLED._wled_request reports a failed request as ValueError; a
-            # reply without the LED info is a KeyError, and one of the
-            # wrong shape a TypeError. Not ready, not a bug: the probe is
-            # retried with backoff.
+        # None of these is a bug: the probe is retried with backoff.
+        except WLEDNoAnswer as error:
             raise OutputNotReady(f"probing it failed: {error}") from error
+        except WLEDRefused as error:
+            if error.status in NOT_WLED_STATUSES:
+                told = "What answers at this address is not a WLED"
+            else:
+                told = "The WLED refused LedFx's request"
+            raise OutputNotReady(f"probing it failed: {error}", told=told) from error
+        except (RefusedConfig, json.JSONDecodeError) as error:
+            # JSON without a brand, or no JSON at all: a router's page, say.
+            raise OutputNotReady(
+                f"probing it failed: {error}",
+                told="What answers at this address is not a WLED",
+            ) from error
+        except (ValueError, KeyError, TypeError) as error:
+            # JSON without the LED info (KeyError), or of the wrong shape
+            # (TypeError).
+            raise OutputNotReady(
+                f"probing it failed: {error}",
+                told="LedFx could not read the WLED's answer",
+            ) from error
         if type(led_count) is not int or led_count < 1:
             # A device still starting up can report no LEDs. Keep the
             # stored count, and probe again with backoff.
-            raise OutputNotReady(f"probing it failed: it reported {led_count!r} LEDs")
+            raise OutputNotReady(
+                f"probing it failed: it reported {led_count!r} LEDs",
+                told="The WLED reports no LEDs",
+            )
         with self.device_lock:
             if not preparation.is_current():
                 raise OutputNotReady("superseded while probing")

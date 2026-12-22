@@ -1261,13 +1261,6 @@
       "severity": "error"
     },
     {
-      "column": 28,
-      "path": "ledfx/devices/__init__.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `numpy._core.numeric.roll` called with arguments: (Unknown | None, Unknown, axis=Literal[0])",
-      "severity": "error"
-    },
-    {
       "column": 38,
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",

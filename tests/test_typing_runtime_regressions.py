@@ -387,9 +387,7 @@ async def test_unconnected_mqtt_hass_can_be_deleted() -> None:
 
 
 async def test_qlc_has_no_widgets_without_connection() -> None:
-    integration = object.__new__(QLC)
-    integration._active = False
-    integration._client = None
+    integration = QLC(MagicMock(), QLC.Config(), False, [])
     assert await integration.get_widgets() == []
 
 

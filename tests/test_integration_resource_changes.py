@@ -10,6 +10,7 @@ from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import NotFound
 from ledfx.integrations import IntegrationManager, Status
 from ledfx.integrations.spotify import Spotify
+from ledfx.trouble import TroubleCode
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.resource_changes import resource_changes
 
@@ -112,9 +113,9 @@ async def test_a_new_reason_for_its_trouble_changed_it(ledfx: MagicMock) -> None
     await ledfx.integrations.set_active("spotify", True)
     spotify(ledfx)._show_connected(False)
     await settled(ledfx)
-    spotify(ledfx)._failed("No answer from the broker")
+    spotify(ledfx)._failed(TroubleCode.NO_ANSWER, "No answer from the broker")
     assert await settled(ledfx) == [CHANGED]
-    spotify(ledfx)._failed("No answer from the broker")
+    spotify(ledfx)._failed(TroubleCode.NO_ANSWER, "No answer from the broker")
     assert await settled(ledfx) == []
 
 
