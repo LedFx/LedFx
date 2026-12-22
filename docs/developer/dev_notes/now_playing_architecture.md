@@ -137,6 +137,7 @@ Multiple providers may send metadata simultaneously. The service uses a static p
 | Source | Priority |
 |---|---|
 | `sendspin` | 10 |
+| `mpris` | 2 |
 | `smtc` | 1 |
 
 A new source pre-empts the current active source only if its priority is **strictly greater**. When a higher-priority source takes over, any in-flight album-art resolver work is cancelled.
@@ -174,7 +175,7 @@ For sources that do not supply their own artwork (currently only `mpris`), the s
 2. Runs an async `MusicBrainzArtProvider` lookup against the MusicBrainz recording search API and Cover Art Archive (no auth required).
 3. Prepares the cover in a thread (`service.prepare_artwork()`), then shows it on the event loop (`service.publish_artwork()`) if the track is still the same.
 
-Sources listed in `_SOURCES_WITH_OWN_ARTWORK` (`sendspin` and `smtc`) do not trigger the resolver. SMTC asks for a lookup with `request_album_art_lookup()` when the player has no cover, or sent the wide thumbnail of a video, and ends it with `cancel_album_art_lookup()` when the player had one after all.
+Sources with `brings_covers` in `_SOURCES` (`sendspin` and `smtc`) do not trigger the resolver. SMTC asks for a lookup with `request_album_art_lookup()` when the player has no cover, or sent the wide thumbnail of a video, and ends it with `cancel_album_art_lookup()` when the player had one after all.
 
 ---
 
@@ -236,7 +237,7 @@ NowPlayingMetadataChangedEvent fired  (suppressed for position-only ticks)
     v
 NowPlayingTrackChangedEvent fired
 _apply_track_text_to_virtuals()  (if track_text.enabled and virtual_ids set; audio must be active)
-    |  (if source not in _SOURCES_WITH_OWN_ARTWORK)
+    |  (if the source has no brings_covers)
     v
 AlbumArtResolver.on_track_changed(metadata)  ->  async MusicBrainz lookup
 ```
@@ -274,7 +275,7 @@ Key behaviour:
 - A new artwork URL is downloaded in a thread, unless the server streams the cover first; clearing the URL calls `now_playing.clear_artwork()`
 - `clear()` resets all accumulated state and calls `now_playing.clear()`
 
-Sendspin is in `_SOURCES_WITH_OWN_ARTWORK` — the album-art resolver is never invoked for it.
+Sendspin has `brings_covers` in `_SOURCES` — the album-art resolver is never invoked for it.
 
 ### SMTC (`ledfx/nowplaying/providers/smtc.py`) — Windows only
 
@@ -344,6 +345,6 @@ The service is provider-agnostic. Any new provider needs only to:
 1. Call `ledfx.now_playing.set_metadata(source_id, TrackMetadata(...))`
 2. Call `ledfx.now_playing.prepare_artwork()` in a thread and `publish_artwork()` on the event loop when artwork changes; or rely on the album-art resolver
 3. Call `ledfx.now_playing.clear(source_id)` on disconnect
-4. Add a priority entry in `_SOURCE_PRIORITY` in `service.py`
+4. Add an entry in `_SOURCES` in `service.py`: its priority, whether it brings covers, and whether `now_playing_enabled` switches it
 
 Candidate future providers: Music Assistant, Spotify, Linux MPRIS, browser integrations.
