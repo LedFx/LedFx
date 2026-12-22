@@ -406,17 +406,32 @@ class _SlowFirstLoad:
     ) -> None:
         self.started = threading.Event()
         self.go_on = threading.Event()
+        self.ended = threading.Event()
+        self.thread: threading.Thread | None = None
         self._error = error
         self._load = mqtt_module._tls_context
         monkeypatch.setattr(mqtt_module, "_tls_context", self._slowly)
 
     def _slowly(self, settings: mqtt_module.TlsSettings) -> ssl.SSLContext:
-        if not self.started.is_set():
-            self.started.set()
+        if self.started.is_set():
+            return self._load(settings)
+        self.thread = threading.current_thread()
+        self.started.set()
+        try:
             self.go_on.wait(5)
             if self._error is not None:
                 raise self._error
-        return self._load(settings)
+            return self._load(settings)
+        finally:
+            self.ended.set()
+
+    async def end(self) -> None:
+        """Let it go on, and give the loop time to take what came of it."""
+        assert self.thread is not threading.current_thread()
+        assert not self.ended.is_set()
+        self.go_on.set()
+        await _until(self.ended.is_set)
+        await asyncio.sleep(0.3)
 
 
 @both_kinds
@@ -431,8 +446,7 @@ async def test_switched_off_while_the_authorities_load(
     await integration.activate()
     await _until(first_load.started.is_set)
     await integration.deactivate_and_wait()
-    first_load.go_on.set()
-    await asyncio.sleep(0.3)
+    await first_load.end()
     assert broker.connections_seen == 0
     assert (integration.status, integration.trouble) == (Status.DISCONNECTED, None)
     broker.stop()
@@ -451,8 +465,7 @@ async def test_an_older_load_that_fails_does_not_count(
     await integration.deactivate_and_wait()
     await integration.activate()
     await _until(lambda: integration.status == Status.CONNECTED)
-    first_load.go_on.set()
-    await asyncio.sleep(0.3)
+    await first_load.end()
     assert (integration.status, integration.trouble) == (Status.CONNECTED, None)
     await integration.deactivate_and_wait()
     broker.stop()
@@ -503,6 +516,23 @@ async def test_home_assistant_says_why_it_could_not_clean_up(
         "The MQTT broker at 127.0.0.1 presented a certificate signed by itself"
         in caplog.text
     )
+    broker.stop()
+
+
+async def test_a_slow_load_does_not_hold_up_the_clean_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(mqtt_module, "PUBLISH_CONNECT_TIMEOUT", 0.2)
+    first_load = _SlowFirstLoad(monkeypatch)
+    broker = await _tls_broker(tmp_path)
+    authority = str(certificates.authority_file(tmp_path))
+    integration = _integration("mqtt_hass", broker.port, ca_certificate=authority)
+    assert isinstance(integration, MQTT_HASS)
+    integration._mqtt.has_connected = True
+    await asyncio.wait_for(integration.on_delete(), 2)
+    await first_load.end()
+    assert integration._mqtt._current is None
+    assert broker.connections_seen == 0
     broker.stop()
 
 

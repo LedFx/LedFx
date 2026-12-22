@@ -39,7 +39,7 @@ from ledfx.utilities.security_utils import host_for_people
 
 _LOGGER = logging.getLogger(__name__)
 
-# Seconds that connect_to_publish waits for the broker to accept it.
+# Seconds that connect_to_publish takes at most, until the broker accepts it.
 PUBLISH_CONNECT_TIMEOUT = 5
 
 # paho's names for a broker's answer to a wrong user name or password.
@@ -238,18 +238,28 @@ class MqttClient:
         it subscribes to nothing. Returns it once the broker accepts it.
 
         Returns None when the broker has not accepted it within
-        PUBLISH_CONNECT_TIMEOUT seconds, having let it go; it stops in the
+        PUBLISH_CONNECT_TIMEOUT seconds of the call, having let it go; it stops in the
         background, as paho's thread may be stuck in a lookup. Returns None
         too when something newer was started or stopped meanwhile, which
         is then left alone."""
-        started = await self._start(
-            host, port, username, password, hands_over_to_integration=False, tls=tls
-        )
-        if started is None:
-            return None
+        started = None
         try:
-            await asyncio.wait_for(started.accepted.wait(), PUBLISH_CONNECT_TIMEOUT)
+            async with asyncio.timeout(PUBLISH_CONNECT_TIMEOUT):
+                # Cut short, it has started no client: it waits only before that.
+                started = await self._start(
+                    host,
+                    port,
+                    username,
+                    password,
+                    hands_over_to_integration=False,
+                    tls=tls,
+                )
+                if started is None:
+                    return None
+                await started.accepted.wait()
         except TimeoutError:
+            if started is None:
+                return None
             if started.latest_failure is not None:
                 _LOGGER.warning("%s", started.latest_failure)
             if started.is_current():
