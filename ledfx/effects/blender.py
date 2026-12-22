@@ -21,8 +21,6 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-# 1d horizontal stetch
-
 
 class BlendVirtual:
     def __init__(
@@ -95,19 +93,9 @@ def stretch_2d_tile(blend_virtual):
     return target_image
 
 
-def stretch_1d_vertical(blend_virtual):
-    _LOGGER.warning("Stretch 1d vertical not implemented")
-
-
-def stretch_1d_horizontal(blend_virtual):
-    _LOGGER.warning("Stretch 1d horizontal not implemented")
-
-
 STRETCH_FUNCS_MAPPING = {
     "2d full": stretch_2d_full,
     "2d tile": stretch_2d_tile,
-    # "1d vertical": stretch_1d_vertical, TODO Implement
-    # "1d horizontal": stretch_1d_horizontal, TODO: Implement
 }
 
 

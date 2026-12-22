@@ -3648,13 +3648,6 @@
       "severity": "error"
     },
     {
-      "column": 25,
-      "path": "ledfx/effects/blender.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`stretch_1d_vertical` is missing an annotation for parameter `blend_virtual`",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/blender.py",
       "name": "implicit-any-parameter",
