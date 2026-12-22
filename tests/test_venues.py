@@ -335,7 +335,7 @@ def test_solid_override_matches_the_grouped_frame_size() -> None:
     ):
         virtual.set_color_override("#ff0000")
         virtual._active = True
-        virtual.thread_function()
+        virtual.draw_frame()
         frame = virtual.assembled_frame
         assert frame is not None
         np.testing.assert_array_equal(frame, [[255, 0, 0]] * 3)

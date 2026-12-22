@@ -89,7 +89,7 @@ async def core(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     """A fake core on the running loop with the real device and virtual
     managers and the real WLED search, on a network with two WLEDs."""
     FakeMdns(KITCHEN, PORCH, SHY, PRINTER).install(monkeypatch, mdns_manager)
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     monkeypatch.setattr("ledfx.devices.addresses.socket.getaddrinfo", fake_getaddrinfo)
     monkeypatch.setattr(WLED, "get_config", fake_get_config)
     # Setting the icons replaces this for every later test.

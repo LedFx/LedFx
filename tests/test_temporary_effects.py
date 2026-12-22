@@ -673,7 +673,7 @@ def core_on_a_loop(
     """A core like the ledfx fixture's, whose VirtualManager was made on a
     real event loop running on another thread; the test runs off it, as
     Sendspin's thread does."""
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     with loop_running_in_another_thread() as running:
         core = fake_ledfx()
         core.loop = running.loop

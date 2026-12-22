@@ -33,7 +33,7 @@ from tests.test_utilities.virtuals_core import (
 
 @pytest.fixture
 def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     ledfx = fake_ledfx()
     ledfx.preview_sampler.wants.return_value = False
     ledfx.events = Events(ledfx)

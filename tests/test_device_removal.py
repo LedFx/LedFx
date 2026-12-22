@@ -47,7 +47,7 @@ GONE_WITH_STRIP = ["dj bird", "mirror", "strip-top", "strip"]
 
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     core = install_virtuals(
         fake_ledfx(
             {

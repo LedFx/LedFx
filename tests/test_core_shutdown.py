@@ -13,6 +13,7 @@ from typing_extensions import override
 from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.core import LedFxCore
+from ledfx.drawing import Drawing, Drawn
 from ledfx.http_manager import HttpServer
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import _tasks_in_flight
@@ -45,6 +46,28 @@ async def test_stopping_removes_the_log_queue_handler() -> None:
     await core.async_stop(4)
 
     log_queue.remove.assert_called_once_with()
+
+
+async def test_nothing_is_drawn_once_the_core_has_stopped() -> None:
+    """A restart in place makes a new core: the old one draws no more."""
+    core = _core()
+    core.audio_device_monitor = None
+    core.drawing = Drawing()
+    drew = threading.Event()
+
+    def draw() -> float:
+        drew.set()
+        return 0.01
+
+    light = Drawn("light", draw)
+    core.drawing.add(light)
+    assert drew.wait(timeout=10)
+
+    await core.async_stop(4)
+
+    assert not core.drawing.is_drawn(light)
+    core.drawing.add(light)
+    assert not core.drawing.is_drawn(light)
 
 
 class _SlowMonitor:

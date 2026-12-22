@@ -10,6 +10,7 @@ from ledfx.client_log import ClientLog
 from ledfx.configuration.migration_report import MigrationReports
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
+from ledfx.drawing import Drawing
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.palette import Palette
 from ledfx.preview import CoreDeviceFrames
@@ -29,6 +30,9 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.hosts = ["127.0.0.1"]
     ledfx.silence_scene = None
     ledfx.virtuals.paused = False
+    # The real drawing threads: a virtual that is activated draws, as in
+    # LedFx (tests that want no frames patch Virtual.draw_frame).
+    ledfx.drawing = Drawing()
     ledfx.config_store = MagicMock(spec=ConfigStore)
     ledfx.config_store.data = LedFxConfig.model_validate(config or {})
     ledfx.config = ledfx.config_store.data

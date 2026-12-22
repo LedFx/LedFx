@@ -46,7 +46,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     (25..49) and "middle" (20..29). On porch: a virtual "kitchen", which a
     user named before the device, so it took the id first and the device's
     own virtual became "kitchen-1"."""
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     core = install_virtuals(fake_ledfx())
     devices = _devices(core)
     devices._objects = {}

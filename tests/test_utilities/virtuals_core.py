@@ -244,7 +244,7 @@ def enter_safe_mode(ledfx: MagicMock) -> None:
 
 
 def no_render(virtual: Virtual) -> None:
-    """Stands in for Virtual.thread_function: no frames, no races."""
+    """Stands in for Virtual.draw_frame: no frames, no races."""
 
 
 def stop_virtuals(ledfx: MagicMock) -> None:
@@ -264,7 +264,7 @@ def running_core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     LedFxCore registers them, so an API write is checked as it is there.
 
     Use as ``yield from running_core(monkeypatch)`` in a module's fixture."""
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     ledfx = install_virtuals(fake_ledfx())
     seed_standard(ledfx)
     sources = {

@@ -48,7 +48,7 @@ def test_each_core_gets_its_own_virtual_manager() -> None:
 def test_a_second_core_leaves_the_first_cores_virtuals_alone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     first_core = install_virtuals(fake_ledfx())
     add_virtual(first_core, "dj bird", "DJ Bird", [["strip", 0, 49, False]])
     second_core = install_virtuals(fake_ledfx())
@@ -63,7 +63,7 @@ def test_a_second_core_leaves_the_first_cores_virtuals_alone(
 def test_its_enum_source_lists_its_own_virtuals(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(Virtual, "thread_function", no_render)
+    monkeypatch.setattr(Virtual, "draw_frame", no_render)
     core = install_virtuals(fake_ledfx())
     add_virtual(core, "dj bird", "DJ Bird", [["strip", 0, 49, False]])
     add_virtual(core, "mirror", "Mirror", [["strip", 0, 9, False]])

@@ -24,7 +24,7 @@ CYAN = [0.0, 255.0, 255.0]
 BLACK = [0.0, 0.0, 0.0]
 
 # running_core() replaces it on the class, so that no render thread runs.
-render_loop = Virtual.thread_function
+render_loop = Virtual.draw_frame
 
 
 @pytest.fixture

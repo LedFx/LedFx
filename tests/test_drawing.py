@@ -1,0 +1,599 @@
+"""The drawing thread (ledfx/drawing.py): what is due when, what happens to a
+draw that raises or hangs, and taking things off.
+
+Timing and order run on a clock the test moves: the drawing thread's sleeps
+move it, and a draw moves it to take time. Hangs run on real threads and
+events."""
+
+import logging
+import sys
+import threading
+import time
+from collections.abc import Callable, Iterator
+from itertools import pairwise
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
+
+from ledfx import drawing
+from ledfx.core import LedFxCore
+from ledfx.drawing import (
+    AFTER_AN_ERROR_S,
+    BACK_APART_S,
+    ERROR_LOG_INTERVAL_S,
+    HANG_AFTER_S,
+    LOOK_AGAIN_AFTER_S,
+    QUICK_DRAW_S,
+    SWITCH_INTERVAL_S,
+    Drawing,
+    Drawn,
+    WhenItHangs,
+)
+from ledfx.log_queue import LogQueue
+
+# Seconds a test waits for a thread before it fails; one that works waits less.
+WAIT_S = 10.0
+
+
+class FakeClock:
+    """A clock that only the drawing thread's sleeps, and draws, move. It
+    stands until start: a test adds all that is drawn at the time 0."""
+
+    def __init__(self) -> None:
+        self._now = 0.0
+        self._lock = threading.Lock()
+        self._started = threading.Event()
+
+    def start(self) -> None:
+        self._started.set()
+
+    def __call__(self) -> float:
+        with self._lock:
+            return self._now
+
+    def sleep(self, seconds: float) -> None:
+        if not self._started.is_set():
+            # Something due sooner may have been added meanwhile: the drawing
+            # thread looks again.
+            self._started.wait(WAIT_S)
+            return
+        self.move(seconds)
+
+    def move(self, seconds: float) -> None:
+        with self._lock:
+            self._now += seconds
+
+
+class Log:
+    """What was drawn, and when, in order; and a way to wait for it."""
+
+    def __init__(self, clock: Callable[[], float]) -> None:
+        self.clock = clock
+        self.drawn: list[tuple[str, float]] = []
+        self.threads: list[str] = []
+        self._changed = threading.Condition()
+
+    def note(self, name: str) -> None:
+        with self._changed:
+            self.drawn.append((name, round(self.clock(), 6)))
+            self.threads.append(threading.current_thread().name)
+            self._changed.notify_all()
+
+    def wait_for(self, done: Callable[[], bool]) -> None:
+        with self._changed:
+            assert self._changed.wait_for(done, WAIT_S), self.drawn
+
+    def times(self, name: str) -> list[float]:
+        return [when for who, when in self.drawn if who == name]
+
+
+def scripted(
+    log: Log, name: str, script: list[float | None], clock: FakeClock | None = None
+) -> Drawn:
+    """A Drawn whose draws return script's values in turn. A value below
+    zero is a draw that takes that long (on the fake clock), then returns
+    the next value."""
+    steps = iter(script)
+
+    def draw() -> float | None:
+        log.note(name)
+        due_in = next(steps, None)
+        if due_in is not None and due_in < 0:
+            assert clock is not None
+            clock.move(-due_in)
+            due_in = next(steps, None)
+        return due_in
+
+    return Drawn(name, draw)
+
+
+@pytest.fixture
+def clock() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture
+def faked(clock: FakeClock) -> Iterator[Drawing]:
+    on_its_clock = Drawing(clock=clock, sleep=clock.sleep)
+    yield on_its_clock
+    clock.start()
+    on_its_clock.stop(WAIT_S)
+
+
+@pytest.fixture
+def real() -> Iterator[Drawing]:
+    in_real_time = Drawing()
+    yield in_real_time
+    in_real_time.stop(WAIT_S)
+
+
+def test_each_is_due_at_its_own_rate(clock: FakeClock, faked: Drawing) -> None:
+    log = Log(clock)
+    faked.add(scripted(log, "fast", [0.01] * 4))
+    faked.add(scripted(log, "slow", [0.025] * 2))
+    clock.start()
+
+    log.wait_for(lambda: len(log.drawn) == 8)
+
+    assert log.times("fast") == pytest.approx([0, 0.01, 0.02, 0.03, 0.04])
+    assert log.times("slow") == pytest.approx([0, 0.025, 0.05])
+
+
+def test_the_most_overdue_goes_first(clock: FakeClock, faked: Drawing) -> None:
+    log = Log(clock)
+    faked.add(scripted(log, "a", [0.01]))
+    faked.add(scripted(log, "b", [0.005]))
+    # A draw that takes 30 ms: a and b are both overdue when it ends.
+    faked.add(scripted(log, "long", [-0.03, None], clock))
+    clock.start()
+
+    log.wait_for(lambda: len(log.drawn) == 5)
+
+    assert [who for who, _ in log.drawn] == ["a", "b", "long", "b", "a"]
+
+
+def test_late_frames_are_not_made_up_for(clock: FakeClock, faked: Drawing) -> None:
+    log = Log(clock)
+    faked.add(scripted(log, "light", [0.01, -0.035, 0.01, None], clock))
+    clock.start()
+
+    log.wait_for(lambda: len(log.drawn) == 3)
+
+    # Due again 10 ms after the 35 ms frame ended, not three times at once.
+    assert log.times("light") == pytest.approx([0, 0.01, 0.055])
+
+
+def test_a_draw_that_raises_stays_and_so_do_the_others(
+    clock: FakeClock, faked: Drawing, caplog: pytest.LogCaptureFixture
+) -> None:
+    log = Log(clock)
+    raised: list[bool] = []
+
+    def failing() -> float | None:
+        log.note("failing")
+        if not raised:
+            raised.append(True)
+            raise RuntimeError("an effect's bug")
+        return None
+
+    faked.add(Drawn("failing", failing))
+    faked.add(scripted(log, "light", [0.05] * 3))
+
+    with caplog.at_level(logging.ERROR, logger="ledfx.drawing"):
+        clock.start()
+        log.wait_for(lambda: len(log.times("failing")) == 2)
+
+    assert log.times("failing") == pytest.approx([0, AFTER_AN_ERROR_S])
+    assert log.times("light")[:3] == pytest.approx([0, 0.05, 0.1])
+    assert caplog.text.count("failing: drawing failed") == 1
+
+
+def test_one_that_keeps_raising_is_logged_now_and_then(
+    clock: FakeClock, faked: Drawing, caplog: pytest.LogCaptureFixture
+) -> None:
+    over = threading.Event()
+
+    def failing() -> float | None:
+        if clock() > ERROR_LOG_INTERVAL_S * 1.5:
+            over.set()
+            return None
+        raise RuntimeError("an effect's bug")
+
+    with caplog.at_level(logging.ERROR, logger="ledfx.drawing"):
+        faked.add(Drawn("failing", failing))
+        clock.start()
+        assert over.wait(WAIT_S)
+
+    assert caplog.text.count("failing: drawing failed") == 2
+
+
+def is_late(thread: str) -> bool:
+    return thread.startswith("Drawing late work")
+
+
+@pytest.mark.parametrize(
+    ("at_most", "expected"), [(600.0, [2, 4, 8]), (4.0, [2, 4, 4])]
+)
+def test_a_slow_light_is_late_work_and_tried_again_less_and_less_often(
+    clock: FakeClock,
+    faked: Drawing,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    at_most: float,
+    expected: list[int],
+) -> None:
+    """The others needn't wait for it, though it is no hang."""
+    monkeypatch.setattr(drawing, "LATE_FOR_AT_MOST_S", at_most)
+    log = Log(clock)
+
+    def draw() -> float:
+        log.note("light")
+        clock.move(QUICK_DRAW_S * 3)
+        return 0.1
+
+    faked.add(Drawn("light", draw))
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        clock.start()
+        log.wait_for(lambda: clock() > 16)
+
+    tried = [
+        when
+        for (_, when), thread in zip(log.drawn, log.threads, strict=False)
+        if not is_late(thread)
+    ][3:7]
+    waits = [after - before for before, after in pairwise(tried)]
+    # Its fourth slow draw makes it late work, and from then on the first does.
+    # A frame or two more: it goes back once a draw has ended.
+    assert waits == pytest.approx(expected, abs=0.4)
+    assert "has drawn for" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("seconds", "slow_every", "moves"),
+    [
+        (QUICK_DRAW_S * 3, 3, True),
+        (QUICK_DRAW_S * 3, 5, False),
+        (HANG_AFTER_S * 5, 10, False),
+    ],
+)
+def test_the_average_makes_a_light_late_work(
+    clock: FakeClock, faked: Drawing, seconds: float, slow_every: int, moves: bool
+) -> None:
+    """A computer has something else to do at times: a slow draw now and then is
+    no reason, not even one that hangs."""
+    log = Log(clock)
+
+    def draw() -> float:
+        log.note("light")
+        if len(log.drawn) % slow_every == 0:
+            clock.move(seconds)
+        return 0.1
+
+    faked.add(Drawn("light", draw))
+    clock.start()
+    log.wait_for(lambda: clock() > 30)
+
+    assert any(is_late(thread) for thread in log.threads) is moves
+
+
+def test_one_that_is_slow_only_as_late_work_comes_back(
+    clock: FakeClock, faked: Drawing
+) -> None:
+    """Beside the other drawing thread, each of its frames is slow."""
+    log = Log(clock)
+
+    def draw() -> float:
+        log.note("light")
+        if (
+            clock() < 0.8
+            or 10 <= clock() < 10.8
+            or is_late(threading.current_thread().name)
+        ):
+            clock.move(QUICK_DRAW_S * 3)
+        return 0.1
+
+    faked.add(Drawn("light", draw))
+    clock.start()
+    log.wait_for(lambda: clock() > 20)
+
+    late = [
+        when
+        for (_, when), thread in zip(log.drawn, log.threads, strict=False)
+        if is_late(thread)
+    ]
+    # Two spells of 2 s: the first is not held against it in the second.
+    assert all(when < 3.2 or 10 < when < 13.6 for when in late)
+    assert any(when > 10 for when in late)
+
+
+def test_slow_ones_are_not_tried_again_at_the_same_time(
+    real: Drawing, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The others would wait for all of them in a row."""
+    monkeypatch.setattr(drawing, "LATE_FOR_S", 0.1)
+    log = Log(lambda: 0.0)
+    went_back = {real._last_back}
+
+    def slow(name: str) -> Drawn:
+        def draw() -> float:
+            went_back.add(real._last_back)
+            log.note(name)
+            time.sleep(QUICK_DRAW_S * 3)
+            return 0.0
+
+        return Drawn(name, draw)
+
+    names = ["one", "two", "three"]
+    lights = [slow(name) for name in names]
+    for light in lights:
+        real.add(light)
+
+    log.wait_for(lambda: len(went_back) == 4)
+
+    _, *times = sorted(went_back)
+    assert min(after - before for before, after in pairwise(times)) >= BACK_APART_S
+
+
+class Hang:
+    """A draw that hangs until it is let go, the first time, and is slow the
+    next four times."""
+
+    def __init__(self, log: Log, name: str) -> None:
+        self.log = log
+        self.name = name
+        self.let_go = threading.Event()
+        self.hangs = threading.Event()
+        self.on: threading.Thread | None = None
+
+    def draw(self) -> float | None:
+        self.log.note(self.name)
+        if not self.hangs.is_set():
+            self.on = threading.current_thread()
+            self.hangs.set()
+            self.let_go.wait(WAIT_S)
+        elif len(self.log.times(self.name)) <= 5:
+            time.sleep(QUICK_DRAW_S * 3)
+        return 0.01
+
+
+@pytest.fixture
+def quickly_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Late work goes back after 0.2 s, not after 2 s."""
+    monkeypatch.setattr(drawing, "LATE_FOR_S", 0.2)
+
+
+def test_a_draw_that_hangs_holds_up_no_other(
+    real: Drawing, quickly_back: None, caplog: pytest.LogCaptureFixture
+) -> None:
+    log = Log(lambda: 0.0)
+    hang = Hang(log, "hangs")
+    real.add(Drawn("hangs", hang.draw))
+    real.add(scripted(log, "light", [0.01] * 10_000))
+
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        assert hang.hangs.wait(WAIT_S)
+        before = len(log.times("light"))
+        log.wait_for(lambda: len(log.times("light")) >= before + 20)
+        hang.let_go.set()
+        # The thread that hung has a successor, and ends.
+        assert hang.on is not None
+        hang.on.join(WAIT_S)
+        assert not hang.on.is_alive()
+        # Drawn again, on the thread for late work...
+        log.wait_for(lambda: "Drawing late work" in log.threads)
+        late = log.threads.index("Drawing late work")
+        # ...for a while.
+        log.wait_for(
+            lambda: any(
+                who == "hangs" and not thread.startswith("Drawing late work")
+                for (who, _), thread in list(
+                    zip(log.drawn[late:], log.threads[late:], strict=True)
+                )
+            )
+        )
+
+    assert caplog.text.count("hangs has drawn for 0.1 s") == 1
+    assert "in draw" in caplog.text, "the log shows the hanging draw's stack"
+    assert real.thread_count() <= 2
+
+
+def test_one_that_hangs_with_every_draw_is_logged_once(
+    real: Drawing, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(drawing, "HANG_AFTER_S", 0.02)
+    log = Log(lambda: 0.0)
+
+    def draw() -> float:
+        log.note("light")
+        time.sleep(0.15)
+        return 0.0
+
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        real.add(Drawn("light", draw))
+        log.wait_for(lambda: len(log.drawn) == 5)
+
+    assert len(set(log.threads)) > 2, "each hang gave its lane a new thread"
+    assert caplog.text.count("light has drawn for") == 1
+
+
+def test_a_draw_that_ends_before_the_second_look_did_not_hang(
+    clock: FakeClock,
+    faked: Drawing,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The whole process may have stood still, not the draw."""
+    log = Log(clock)
+    looks_again = threading.Event()
+
+    def draw() -> float | None:
+        log.note("light")
+        if len(log.drawn) > 1:
+            return None
+        clock.move(HANG_AFTER_S * 1.5)
+        looks_again.wait(WAIT_S)
+        return 0.0
+
+    def sleep(seconds: float) -> None:
+        """The watch's sleeps: the draw ends during the one before its second look."""
+        if seconds != LOOK_AGAIN_AFTER_S:
+            time.sleep(seconds)
+            return
+        looks_again.set()
+        log.wait_for(lambda: len(log.drawn) == 2)
+
+    monkeypatch.setattr(drawing, "time", SimpleNamespace(sleep=sleep))
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        faked.add(Drawn("light", draw))
+        clock.start()
+        assert looks_again.wait(WAIT_S)
+        log.wait_for(lambda: len(log.drawn) == 2)
+
+    assert "has drawn for" not in caplog.text
+
+
+def test_one_that_is_dropped_when_it_hangs_is_dropped(
+    real: Drawing, caplog: pytest.LogCaptureFixture
+) -> None:
+    log = Log(lambda: 0.0)
+    hang = Hang(log, "draft")
+    dropped = threading.Event()
+    draft = Drawn("draft", hang.draw, WhenItHangs.IS_DROPPED, dropped.set)
+    real.add(draft)
+    real.add(scripted(log, "light", [0.01] * 10_000))
+
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        assert dropped.wait(WAIT_S)
+        before = len(log.times("light"))
+        log.wait_for(lambda: len(log.times("light")) >= before + 10)
+        hang.let_go.set()
+        # Off the list by itself, once the draw that hung has ended.
+        log.wait_for(lambda: not real.is_drawn(draft))
+
+    assert log.times("draft") == [0.0]
+    assert "draft has drawn for 0.1 s: it is dropped" in caplog.text
+
+
+def test_remove_waits_for_the_draw_that_runs(real: Drawing) -> None:
+    log = Log(lambda: 0.0)
+    hang = Hang(log, "light")
+    light = Drawn("light", hang.draw)
+    real.add(light)
+    assert hang.hangs.wait(WAIT_S)
+
+    # It gives up after its timeout...
+    assert not real.remove(light, 0.05)
+    # ...and returns once the draw ends.
+    threading.Timer(0.05, hang.let_go.set).start()
+    assert real.remove(light, WAIT_S)
+    assert not real.is_drawn(light)
+
+
+def test_one_added_again_while_its_draw_hangs_comes_back_after_it(
+    real: Drawing,
+) -> None:
+    log = Log(lambda: 0.0)
+    hang = Hang(log, "light")
+    light = Drawn("light", hang.draw)
+    real.add(light)
+    assert hang.hangs.wait(WAIT_S)
+    assert not real.remove(light, 0.01)
+
+    real.add(light)  # returns at once
+    hang.let_go.set()
+
+    log.wait_for(lambda: len(log.times("light")) >= 3)
+    assert real.is_drawn(light)
+
+
+def test_one_that_was_done_when_it_was_added_again_is_drawn_again(
+    real: Drawing,
+) -> None:
+    log = Log(lambda: 0.0)
+    began, let_go = threading.Event(), threading.Event()
+
+    def draw() -> None:
+        log.note("light")
+        began.set()
+        let_go.wait(WAIT_S)
+
+    light = Drawn("light", draw)
+    real.add(light)
+    assert began.wait(WAIT_S)
+    assert not real.remove(light, 0.01)
+    real.add(light)
+    let_go.set()
+
+    log.wait_for(lambda: len(log.drawn) == 2)
+    assert real.remove(light, WAIT_S)
+    # Drawn once more, and not again after that.
+    assert len(log.drawn) == 2
+
+
+def test_one_that_takes_itself_off_does_not_wait_for_its_own_draw(
+    real: Drawing,
+) -> None:
+    log = Log(lambda: 0.0)
+    removed: list[bool] = []
+
+    def draw() -> float:
+        removed.append(real.remove(light, 0.2))
+        log.note("light")
+        return 0.0
+
+    light = Drawn("light", draw)
+    real.add(light)
+    log.wait_for(lambda: len(log.drawn) == 1)
+
+    assert real.remove(light, WAIT_S)
+    assert removed == [True]
+
+
+def wait_for_the_threads_to_end(real: Drawing) -> None:
+    """A thread ends after its last sleep, and tells nobody."""
+    give_up_at = time.perf_counter() + WAIT_S
+    while real.thread_count():
+        assert time.perf_counter() < give_up_at, "a drawing thread goes on"
+        time.sleep(0.005)
+
+
+def test_a_stop_draws_nothing_more_and_does_not_wait_for_a_hang(
+    real: Drawing,
+) -> None:
+    log = Log(lambda: 0.0)
+    hang = Hang(log, "stuck")
+    real.add(Drawn("stuck", hang.draw))
+    light = scripted(log, "light", [0.01] * 10_000)
+    real.add(light)
+    assert hang.hangs.wait(WAIT_S)
+
+    assert not real.stop(0.05)
+    drawn = len(log.times("light"))
+    real.add(light)
+    hang.let_go.set()
+    assert real.stop(WAIT_S)
+
+    assert len(log.times("light")) <= drawn + 1
+    wait_for_the_threads_to_end(real)
+
+
+def test_a_core_has_threads_give_way_to_each_other_sooner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Beside late work that computes, each frame waits for the interpreter lock."""
+    set_interval = MagicMock()
+    monkeypatch.setattr(sys, "setswitchinterval", set_interval)
+    monkeypatch.setattr(LogQueue, "install", MagicMock())
+
+    LedFxCore(str(tmp_path), offline_mode=True).loop.close()
+
+    set_interval.assert_called_once_with(SWITCH_INTERVAL_S)
+
+
+def test_the_threads_end_when_nothing_is_left(real: Drawing) -> None:
+    log = Log(lambda: 0.0)
+    real.add(scripted(log, "once", [None]))
+    log.wait_for(lambda: len(log.drawn) == 1)
+    wait_for_the_threads_to_end(real)
