@@ -75,12 +75,17 @@ class _Virtual:
         self.segments: list[object] = []
         self.is_device = False
         self.streaming = False
+        self.draft: object = None
         self.set_effect = MagicMock()
         self.update_effect_config = MagicMock()
         self.get_effects_config = MagicMock(return_value=dict[str, object]())
 
     def validate_segment(self, segment: object) -> object:
         return segment
+
+    @property
+    def runs(self) -> bool:
+        return self._active
 
     @property
     def active(self) -> bool:

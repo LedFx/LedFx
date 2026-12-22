@@ -73,19 +73,20 @@ class DevicePatterns:
             self._ledfx.loop.create_task(self._keep_sending(device, parts)),
         )
 
-    def end(self, device_id: DeviceIdStr) -> None:
+    def end(self, device_id: DeviceIdStr, *, to_black: bool = False) -> None:
         """Show again what runs on the device, or turn it off. Does nothing
         when it shows no pattern."""
         shown = self._shown.pop(device_id, None)
         if shown is None:
             return
         shown.stop()
-        shown.device.end_pattern()
+        shown.device.end_pattern(to_black=to_black)
         self._ledfx.virtuals.check_and_deactivate_devices()
 
     def end_all(self) -> None:
+        """As LedFx stops: what runs on the devices doesn't show again."""
         for shown in list(self._shown.values()):
-            self.end(shown.device.id)
+            self.end(shown.device.id, to_black=True)
 
     async def _keep_sending(
         self, device: "Device", parts: Sequence[PatternPart]

@@ -1,5 +1,8 @@
 """A built effect on a light: it always draws, whatever goes wrong."""
 
+import itertools
+import math
+import time
 import timeit
 from collections.abc import Callable, Iterator, Mapping
 from unittest.mock import MagicMock
@@ -29,7 +32,8 @@ WAVES: Json = {"gradient": BLACK_TO_WHITE, "speed": 0.3}
 
 
 class _Clock:
-    """In place of timeit.default_timer: it stands still until told."""
+    """In place of timeit.default_timer, and of time.thread_time as nothing else
+    runs beside a test's thread: it stands still until told."""
 
     def __init__(self) -> None:
         self.now = 1000.0
@@ -42,6 +46,7 @@ class _Clock:
 def clock(monkeypatch: pytest.MonkeyPatch) -> _Clock:
     stopped = _Clock()
     monkeypatch.setattr(timeit, "default_timer", stopped)
+    monkeypatch.setattr(time, "thread_time", stopped)
     return stopped
 
 
@@ -689,6 +694,138 @@ def test_a_trial_finds_the_pace(
     effect = _run(core, strip, _light(core, 1))
     slow_shapes[0] = share * budget_of(strip)
     assert effect.try_out(_square(core)) is pace
+
+
+def test_a_slow_first_frame_does_not_count_in_a_trial(
+    core: MagicMock,
+    strip: Virtual,
+    slow_shapes: list[float],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It makes the tables of colours."""
+    effect = _run(core, strip, _light(core, 1))
+    slow = DRAWERS["shape"].draw
+
+    def slow_once(
+        drawer: Drawer, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        image = slow(drawer, params, moment, images)
+        slow_shapes[0] = 0.0
+        return image
+
+    monkeypatch.setattr(DRAWERS["shape"], "draw", slow_once)
+    slow_shapes[0] = 10 * budget_of(strip)
+    assert effect.try_out(_square(core)) is Pace.FULL
+
+
+def test_one_that_goes_on_from_another_leaves_that_as_it_is(
+    core: MagicMock, strip: Virtual, clock: _Clock
+) -> None:
+    waves = _version(core, _node("a", "waves", params=WAVES))
+    covered = _run(core, strip, waves)
+    _frame(strip, clock)
+    before = covered._memory.copy()
+    draft = BuiltEffect(core, {}, _version(core, _node("a", "waves", params=WAVES)))
+    draft.go_on_from(covered)
+    assert draft._memory == before
+    core.virtuals.show_draft(strip.id, draft, MagicMock())
+    _frame(strip, clock)
+    assert draft._memory != before
+    assert covered._memory == before
+
+
+def test_a_trial_does_not_count_what_other_threads_do(
+    core: MagicMock,
+    strip: Virtual,
+    slow_shapes: list[float],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    effect = _run(core, strip, _light(core, 1))
+    slow_shapes[0] = 10 * budget_of(strip)
+    monkeypatch.setattr(time, "thread_time", _Clock())
+    assert effect.try_out(_square(core)) is Pace.FULL
+
+
+def test_the_work_of_the_first_frame_does_not_count_either(
+    core: MagicMock,
+    strip: Virtual,
+    slow_shapes: list[float],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    effect = _run(core, strip, _light(core, 1))
+    budget = budget_of(strip)
+    slow_shapes[0] = 10 * budget  # with what other threads do
+    worked = _Clock()
+    monkeypatch.setattr(time, "thread_time", worked)
+    monkeypatch.setattr("ledfx.effect_builder.version._THREAD_CLOCK_STEP_S", 0.0)
+    work = itertools.chain([10 * budget], itertools.repeat(0.5 * budget))
+    slow = DRAWERS["shape"].draw
+
+    def working(
+        drawer: Drawer, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        worked.now += next(work)
+        return slow(drawer, params, moment, images)
+
+    monkeypatch.setattr(DRAWERS["shape"], "draw", working)
+    assert effect.try_out(_square(core)) is Pace.FULL
+
+
+@pytest.fixture
+def windows_clock(monkeypatch: pytest.MonkeyPatch, clock: _Clock) -> _Clock:
+    """The thread's clock goes on in steps. Its own work is what clock says,
+    unless a test takes from that what other threads did (now, of the result)."""
+    others = _Clock()
+    others.now = 0.0
+    step = 1 / 64
+    monkeypatch.setattr("ledfx.effect_builder.version._THREAD_CLOCK_STEP_S", step)
+    monkeypatch.setattr(
+        time, "thread_time", lambda: math.floor((clock.now - others.now) / step) * step
+    )
+    return others
+
+
+@pytest.mark.parametrize("share", [1.1, 1.5, 2.5, 3.5])
+@pytest.mark.parametrize("since_last_step", [0.0, 0.004, 0.008, 0.012, 0.0155])
+def test_what_is_too_slow_does_not_pass_a_coarse_clock(
+    core: MagicMock,
+    strip: Virtual,
+    clock: _Clock,
+    slow_shapes: list[float],
+    windows_clock: _Clock,
+    share: float,
+    since_last_step: float,
+) -> None:
+    effect = _run(core, strip, _light(core, 1))
+    slow_shapes[0] = share * budget_of(strip)
+    clock.now = 1000.0 + since_last_step
+    if share < 2:
+        assert effect.try_out(_square(core)) is Pace.HALF_SIZE
+    else:
+        with pytest.raises(TooHeavy):
+            effect.try_out(_square(core))
+
+
+def test_a_coarse_clock_does_not_count_what_other_threads_do_either(
+    core: MagicMock,
+    strip: Virtual,
+    slow_shapes: list[float],
+    windows_clock: _Clock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    effect = _run(core, strip, _light(core, 1))
+    held_up = 10 * budget_of(strip)
+    slow_shapes[0] = held_up
+    slow = DRAWERS["shape"].draw
+
+    def held_up_by_others(
+        drawer: Drawer, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        windows_clock.now += held_up
+        return slow(drawer, params, moment, images)
+
+    monkeypatch.setattr(DRAWERS["shape"], "draw", held_up_by_others)
+    assert effect.try_out(_square(core)) is Pace.FULL
 
 
 def test_a_trial_refuses_what_is_too_slow_and_names_the_dearest_node(

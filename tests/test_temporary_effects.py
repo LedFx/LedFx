@@ -16,6 +16,7 @@ from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Segment, replace_model
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.audio import AudioInputSource
+from ledfx.effects.single_color import SingleColorEffect
 from ledfx.effects.texter2d import Texter2d
 from ledfx.errors import Conflict
 from ledfx.events import EffectCycleCompleteEvent
@@ -105,6 +106,23 @@ def test_the_end_timer_brings_the_previous_effect_back(ledfx: MagicMock) -> None
     assert running_type(ledfx, BIRD) == "single_color"
     assert virtual.active_effect.config.color == "#00ff00"
     assert temporary_effects_of(ledfx).running_on(virtual) is None
+
+
+@pytest.mark.parametrize("step", ["__init__", "activate"])
+@pytest.mark.parametrize("error", [ValueError("boom"), IndexError("boom")])
+def test_one_goes_also_when_the_effect_before_it_can_not_come_back(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, step: str, error: Exception
+) -> None:
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
+    temporary = start_temporary(ledfx, BIRD, "rainbow")
+    monkeypatch.setattr(SingleColorEffect, step, MagicMock(side_effect=error))
+    run_end_timer(ledfx, temporary)
+    virtual = ledfx.virtuals.get_or_raise(BIRD)
+    assert virtual.active_effect is None
+    assert not virtual.active
+    # A restart tries it again.
+    assert virtual.entry is not None and virtual.entry.effect is not None
+    assert virtual.entry.effect.type == "single_color"
 
 
 def test_a_renewal_keeps_what_the_first_brings_back(ledfx: MagicMock) -> None:
@@ -241,16 +259,19 @@ def test_one_started_while_a_clear_fades_out_counts_nothing_as_running(
     assert running_type(ledfx, BIRD) is None
 
 
-def test_shutdown_ends_every_temporary_effect(ledfx: MagicMock) -> None:
+def test_shutdown_forgets_every_temporary_effect(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     ledfx.virtuals.set_effect(MIRROR, "scroll", cfg({}))
-    start_temporary(ledfx, BIRD, "rainbow")
-    start_temporary(ledfx, MIRROR, "rainbow")
+    temporary = [
+        start_temporary(ledfx, virtual_id, "rainbow") for virtual_id in (BIRD, MIRROR)
+    ]
 
-    ledfx.virtuals.fire_all_fallbacks()
+    temporary_effects_of(ledfx).forget_all()
 
-    assert running_type(ledfx, BIRD) == "single_color"
-    assert running_type(ledfx, MIRROR) == "scroll"
+    for effect in temporary:
+        end_timer_of(effect).cancel.assert_called_once()
+        run_end_timer(ledfx, effect)
+        assert effect.virtual.active_effect is effect.effect
 
 
 # ---- the virtuals a temporary effect displaces ------------------------------
@@ -330,12 +351,36 @@ def delete(ledfx: MagicMock) -> None:
     ledfx.virtuals.remove(BIRD)
 
 
+def clear_all(ledfx: MagicMock) -> None:
+    ledfx.virtuals.clear_all_effects([BIRD])
+
+
+def forget_its_effect(ledfx: MagicMock) -> None:
+    ledfx.virtuals.delete_effect_history(BIRD, "single_color")
+
+
+def pause_for_a_while(ledfx: MagicMock) -> None:
+    """As the end of a silence scene does with a light that was off before it."""
+    ledfx.virtuals.set_runtime_active(BIRD, False)
+
+
 def start_then_pause(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_active(BIRD, True)
     ledfx.virtuals.set_active(BIRD, False)
 
 
-@pytest.mark.parametrize("change", [pause, clear, delete, start_then_pause])
+@pytest.mark.parametrize(
+    "change",
+    [
+        pause,
+        clear,
+        clear_all,
+        forget_its_effect,
+        delete,
+        pause_for_a_while,
+        start_then_pause,
+    ],
+)
 def test_a_displaced_virtual_that_somebody_changed_is_left_alone(
     ledfx: MagicMock, change: Callable[[MagicMock], None]
 ) -> None:
@@ -343,6 +388,19 @@ def test_a_displaced_virtual_that_somebody_changed_is_left_alone(
     change(ledfx)
     run_end_timer(ledfx, temporary)
     assert running(ledfx) == set()
+
+
+@pytest.mark.parametrize(
+    "change", [pause, clear, clear_all, forget_its_effect, pause_for_a_while]
+)
+def test_a_displaced_virtual_that_was_stopped_will_not_run(
+    ledfx: MagicMock, change: Callable[[MagicMock], None]
+) -> None:
+    """A silence scene that starts now remembers it so."""
+    bird_displaced_by(ledfx, MIRROR)
+    assert ledfx.virtuals.will_run(BIRD)
+    change(ledfx)
+    assert not ledfx.virtuals.will_run(BIRD)
 
 
 def test_a_displaced_virtual_started_by_hand_runs_on(ledfx: MagicMock) -> None:
@@ -461,8 +519,10 @@ def test_one_that_is_replaced_or_stopped_puts_nothing_back(
 
 def test_shutdown_puts_no_displaced_virtual_back(ledfx: MagicMock) -> None:
     bird_displaced_by(ledfx, MIRROR)
-    ledfx.virtuals.fire_all_fallbacks()
-    assert running(ledfx) == set()
+    effects = temporary_effects_of(ledfx)
+    effects.forget_all()
+    effects.put_back_displaced_by(ledfx.virtuals.get_or_raise(MIRROR))
+    assert running(ledfx) == {MIRROR}
 
 
 def test_its_finished_cycle_ends_a_temporary_effect(ledfx: MagicMock) -> None:
@@ -691,8 +751,8 @@ def end(core: MagicMock, virtual: Virtual) -> None:
     temporary_effects_of(core).end(virtual)
 
 
-def end_all(core: MagicMock, virtual: Virtual) -> None:
-    temporary_effects_of(core).end_all()
+def forget_all(core: MagicMock, virtual: Virtual) -> None:
+    temporary_effects_of(core).forget_all()
 
 
 def fire_fallback(core: MagicMock, virtual: Virtual) -> None:
@@ -741,7 +801,7 @@ def no_longer_displaced(core: MagicMock, virtual: Virtual) -> None:
         no_longer_displaced,
         drop,
         end,
-        end_all,
+        forget_all,
         fire_fallback,
     ],
 )

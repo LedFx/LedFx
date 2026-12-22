@@ -45,15 +45,20 @@ class BlendVirtual:
         # Store reference to active_effect to avoid race condition where effect
         # is deactivated between hasattr check and get_matrix() call
         active_effect = virtual.active_effect
-        if active_effect and hasattr(active_effect, "matrix"):
+        shows_it = virtual.draft is None
+        if shows_it and active_effect and hasattr(active_effect, "matrix"):
             self.matrix = active_effect.get_matrix()
         else:
             # A virtual has no such attribute before its first frame.
             frame = getattr(virtual, "assembled_frame", None)
             if frame is None:
                 raise Unavailable(f"A frame of virtual '{virtual_id}'")
+            # An effect draws one pixel for each group of the light's.
+            pixels = np.repeat(frame, virtual.group_size, axis=0)
+            # Those that fill no group or no row are left over.
+            pixels = pixels[: self.rows * self.columns]
             # Reshape the 1D pixel array into (height, width, 3) for RGB
-            reshaped_pixels = frame.reshape((self.rows, self.columns, 3))
+            reshaped_pixels = pixels.reshape((self.rows, self.columns, 3))
             # Convert the numpy array back into a Pillow image
             self.matrix = Image.fromarray(reshaped_pixels.astype(np.uint8), "RGB")
 

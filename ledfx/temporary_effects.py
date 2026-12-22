@@ -4,7 +4,7 @@ number of seconds, after which the effect it replaced comes back.
 TemporaryEffects owns which temporary effect runs on which virtual, and
 the timer that ends it. It is loop only, as docs/developer/threading_model.md
 describes: its state is read and written on the event loop alone, so the
-end (the timer, an effect's finished cycle, the API's early end, shutdown)
+end (the timer, an effect's finished cycle, the API's early end)
 can never race a start, a pause change or a removal. Bringing the previous
 effect back goes through the VirtualManager (restore_after_temporary).
 """
@@ -14,7 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Iterable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from ledfx.configuration.fields import VirtualIdStr
@@ -65,13 +65,12 @@ class TemporaryEffect:
     # Whether the virtual runs or is paused once it ends: its state when
     # the first temporary effect started, or a pause change since.
     resume_active: bool
-    # The virtuals it paused to get their pixels: they run again at its end.
-    displaced: dict[VirtualIdStr, Virtual] = field(default_factory=dict)
     end_timer: asyncio.TimerHandle | None = None
 
 
 class TemporaryEffects:
-    """The temporary effects running on the virtuals. Loop only: each
+    """The temporary effects running on the virtuals, and the virtuals that
+    are paused meanwhile, also for a draft (Virtual.show_draft). Loop only: each
     public method starts with assert_loop_thread."""
 
     def __init__(
@@ -83,6 +82,9 @@ class TemporaryEffects:
         self._loop = loop
         self._events = events
         self._running: dict[VirtualIdStr, TemporaryEffect] = {}
+        # By the virtual that has their pixels for a while, those it paused to
+        # get them: they run again when its temporary effect or its draft ends.
+        self._displaced: dict[VirtualIdStr, dict[VirtualIdStr, Virtual]] = {}
         events.add_listener(self._on_effect_cycle_complete, Event.EFFECT_CYCLE_COMPLETE)
 
     # ---- reads ---------------------------------------------------------
@@ -99,16 +101,14 @@ class TemporaryEffects:
         return self._running_on(virtual) is not None
 
     def is_displaced(self, virtual: Virtual) -> bool:
-        """Whether virtual is paused only because a temporary effect took its
-        pixels. Loop only."""
+        """Whether virtual is paused only because a temporary effect or a draft
+        took its pixels. Loop only."""
         assert_loop_thread(self._loop)
-        return any(
-            virtual.id in temporary.displaced for temporary in self._running.values()
-        )
+        return any(virtual.id in displaced for displaced in self._displaced.values())
 
     def will_run(self, virtual: Virtual) -> bool:
-        """Whether virtual runs once the temporary effects are over. Loop
-        only."""
+        """Whether virtual runs once the temporary effects and the drafts are
+        over. Loop only."""
         assert_loop_thread(self._loop)
         running = self._running_on(virtual)
         if running is not None:
@@ -150,7 +150,6 @@ class TemporaryEffects:
             effect=effect,
             previous=previous,
             resume_active=resume_active,
-            displaced=running.displaced if running is not None else {},
         )
         temporary.end_timer = self._loop.call_later(
             seconds, self._time_is_up, temporary
@@ -160,19 +159,28 @@ class TemporaryEffects:
 
     def add_displaced(self, virtual: Virtual, displaced: Iterable[Virtual]) -> None:
         """displaced were paused because virtual took their pixels. Does
-        nothing when no temporary effect runs on virtual. Loop only."""
+        nothing when virtual has them for good: it runs no temporary effect and
+        shows no draft. Loop only."""
         assert_loop_thread(self._loop)
-        running = self._running_on(virtual)
-        if running is not None:
-            for other in displaced:
-                running.displaced[other.id] = other
+        if self._running_on(virtual) is None and virtual.draft is None:
+            return
+        of_virtual = self._displaced.setdefault(virtual.id, {})
+        for other in displaced:
+            of_virtual[other.id] = other
 
     def no_longer_displaced(self, virtual: Virtual) -> None:
         """virtual runs, was paused by the user or is gone: no end of a
-        temporary effect runs it again. Loop only."""
+        temporary effect or a draft runs it again. Loop only."""
         assert_loop_thread(self._loop)
-        for temporary in self._running.values():
-            temporary.displaced.pop(virtual.id, None)
+        for displaced in self._displaced.values():
+            displaced.pop(virtual.id, None)
+
+    def put_back_displaced_by(self, virtual: Virtual) -> None:
+        """virtual's temporary effect or draft has ended: run what it displaced
+        again. Loop only."""
+        assert_loop_thread(self._loop)
+        for displaced in self._displaced.pop(virtual.id, {}).values():
+            self._put_back(displaced)
 
     def restarted(self, virtual: Virtual, effect: Effect) -> None:
         """effect has just replaced virtual's temporary effect: the same one
@@ -191,6 +199,8 @@ class TemporaryEffects:
         running = self._running_on(virtual)
         if running is not None:
             self._forget(running)
+            if virtual.draft is None:
+                self._displaced.pop(virtual.id, None)
 
     def brings_back(self, virtual: Virtual) -> PreviousEffect | None:
         """What the end of virtual's temporary effect brings back. None when
@@ -244,13 +254,14 @@ class TemporaryEffects:
         if running is not None:
             self._end(running)
 
-    def end_all(self) -> None:
-        """End every temporary effect now (shutdown). The displaced virtuals
-        stay paused: LedFx blanks every virtual next. Loop only."""
+    def forget_all(self) -> None:
+        """Bring nothing back any more: LedFx stops, and blanks every virtual next.
+        Nothing is lost: what a temporary effect replaced or displaced is still
+        stored as it was. Loop only."""
         assert_loop_thread(self._loop)
+        self._displaced.clear()
         for temporary in list(self._running.values()):
-            temporary.displaced.clear()
-            self._end(temporary)
+            self._forget(temporary)
 
     # ---- on the loop ---------------------------------------------------
 
@@ -284,13 +295,12 @@ class TemporaryEffects:
             self._virtuals.restore_after_temporary(
                 temporary.virtual, temporary.previous, temporary.resume_active
             )
-            for displaced in temporary.displaced.values():
-                self._put_back(displaced)
+            self.put_back_displaced_by(temporary.virtual)
 
     def _put_back(self, displaced: Virtual) -> None:
         """Run displaced again if its pixels are free. If only temporary
-        effects are in its way, one of them puts it back at its end; a
-        lasting effect has them for good."""
+        effects and drafts are in its way, one of them puts it back at its end;
+        a lasting effect has them for good."""
         in_the_way = self._virtuals.running_in_the_way_of(displaced)
         if not in_the_way:
             self._virtuals.run_again(displaced)
@@ -298,8 +308,12 @@ class TemporaryEffects:
             self.add_displaced(in_the_way[0], [displaced])
 
     def _only_temporary(self, virtuals: Iterable[Virtual]) -> bool:
-        """Whether each of them runs a temporary effect."""
-        return all(self._running_on(virtual) is not None for virtual in virtuals)
+        """Whether each of them, all running, does so for a temporary effect or
+        only for its draft."""
+        return all(
+            self._running_on(virtual) is not None or not virtual.active
+            for virtual in virtuals
+        )
 
     def _forget(self, temporary: TemporaryEffect) -> None:
         if temporary.end_timer is not None:

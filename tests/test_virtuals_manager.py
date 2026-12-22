@@ -21,6 +21,7 @@ from ledfx.configuration.models import (
 )
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.audio import AudioInputSource
+from ledfx.effects.rainbow import RainbowEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import GlobalPauseEvent, VirtualConfigUpdateEvent
 from ledfx.ids import IdKind, is_id
@@ -693,20 +694,54 @@ def test_refused_effects_are_not_left_in_the_registry(ledfx: MagicMock) -> None:
     assert set(ledfx.effects) == before
 
 
-def test_an_effect_that_fails_to_activate_stays_registered_iff_held(
-    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("transition_time", [0, 0.4])
+def test_an_effect_that_can_not_start_leaves_the_one_before(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, transition_time: float
 ) -> None:
-    def refuse(self: Effect, virtual: object) -> None:
+    virtual = ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
+    config = replace_model(
+        virtual.config, transition_mode="Add", transition_time=transition_time
+    )
+    ledfx.virtuals.set_config(BIRD, config)
+    effect = virtual.active_effect
+    registered = set(ledfx.effects)
+    start = RainbowEffect.activate
+
+    def refuse(effect: RainbowEffect, virtual: Virtual) -> None:
+        start(effect, virtual)
         raise ValueError("boom")
 
-    monkeypatch.setattr(Effect, "activate", refuse)
-    before = set(ledfx.effects)
+    monkeypatch.setattr(RainbowEffect, "activate", refuse)
     with pytest.raises(EffectRejected, match="boom") as rejected:
         ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
-    effect = rejected.value.effect
-    held = ledfx.virtuals.get_or_raise(BIRD).active_effect is effect
-    assert (effect.id in set(ledfx.effects)) == held
-    assert set(ledfx.effects) - before == ({effect.id} if held else set())
+    assert virtual.active_effect is effect
+    assert effect.is_active
+    assert virtual.active
+    assert virtual.shown_effects() == [effect]
+    assert set(ledfx.effects) == registered
+    refused = rejected.value.effect
+    assert isinstance(refused, RainbowEffect)
+    assert not ledfx.drawing.is_drawn(refused._steps), "half of it runs on"
+
+
+@pytest.mark.parametrize("transition_time", [0, 0.4])
+def test_an_effect_that_does_not_stop_makes_way_all_the_same(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, transition_time: float
+) -> None:
+    virtual = ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    config = replace_model(
+        virtual.config, transition_mode="Add", transition_time=transition_time
+    )
+    ledfx.virtuals.set_config(BIRD, config)
+    fails = MagicMock(side_effect=IndexError("boom"))
+    monkeypatch.setattr(RainbowEffect, "deactivate", fails)
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
+    ledfx.virtuals.set_effect(BIRD, "scroll", cfg({}))
+    assert _running(ledfx) == "scroll"
+    assert virtual.active
+    assert virtual.entry is not None and virtual.entry.effect is not None
+    assert virtual.entry.effect.type == "scroll"
+    fails.assert_called_once_with()
 
 
 # ---- bulk actions and tools ------------------------------------------------

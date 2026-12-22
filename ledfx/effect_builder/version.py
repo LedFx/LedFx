@@ -2,6 +2,8 @@
 trying it out before a light shows it."""
 
 import logging
+import sys
+import time
 import timeit
 from collections.abc import Mapping
 
@@ -61,9 +63,11 @@ class TooHeavy(Exception):
 
 
 _TRIAL_STEP_S = 1 / 60
-# The fastest counts: the first makes the tables of colours, and any can be held
-# up by something else.
+# The first makes the tables of colours, and any can be held up by something else.
 _TRIAL_FRAMES = 5
+# How far time.thread_time goes on at once. Python says 100 ns on Windows too, but
+# there it counts the ticks of the system.
+_THREAD_CLOCK_STEP_S = 1 / 64 if sys.platform == "win32" else 0.0
 
 
 def try_out(
@@ -76,10 +80,26 @@ def try_out(
     Raises NodeFailed if it can't be drawn, and TooHeavy if it takes too long at
     half the size too."""
     for pace, tried in ((Pace.FULL, grid), (Pace.HALF_SIZE, grid.halved())):
-        program = version.on(tried)
-        for _ in range(_TRIAL_FRAMES):
-            began = timeit.default_timer()
-            program.draw(memory, _TRIAL_STEP_S, signals)
-            if timeit.default_timer() - began <= budget:
-                return pace
+        if _stays_within(budget, version.on(tried), memory, signals):
+            return pace
     raise TooHeavy(estimate_cost(version.on(grid)).dearest_node)
+
+
+def _stays_within(
+    budget: float, program: Program, memory: Memory, signals: Signals
+) -> bool:
+    """Whether a frame of program takes budget seconds at most.
+
+    One that does by the wall clock is enough. On a busy computer that clock counts
+    other threads too, so else the work of this thread alone counts, in all frames
+    after the first. Its clock may have been just before its next step."""
+    worked_before = 0.0
+    for number in range(_TRIAL_FRAMES):
+        if number == 1:
+            worked_before = time.thread_time()
+        began = timeit.default_timer()
+        program.draw(memory, _TRIAL_STEP_S, signals)
+        if timeit.default_timer() - began <= budget:
+            return True
+    worked = time.thread_time() - worked_before + _THREAD_CLOCK_STEP_S
+    return worked <= budget * (_TRIAL_FRAMES - 1)

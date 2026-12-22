@@ -53,6 +53,12 @@ class Listener:
     def __init__(self) -> None:
         self._counts: dict[SourceName, int] = dict.fromkeys(_HITS, 0)
 
+    def copy(self) -> "Listener":
+        """One that counts on from here."""
+        copied = Listener()
+        copied._counts = dict(self._counts)
+        return copied
+
     def hear(
         self,
         audio: AudioAnalysisSource,
