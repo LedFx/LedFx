@@ -67,6 +67,7 @@ from ledfx.ids import IdKind, is_id, new_id
 from ledfx.integrations import Integration, StoredData
 from ledfx.loop_thread import assert_loop_thread, start_on_loop
 from ledfx.trouble import TroubleCode
+from ledfx.udp_reading import read_packet
 from ledfx.utils import get_local_ip
 
 if TYPE_CHECKING:
@@ -86,13 +87,6 @@ DMX_CHANNELS = 512  # in one universe
 # A controller polls every few seconds. More answers would let a stranger, with
 # a forged sender address, have LedFx flood someone else.
 MAX_REPLIES_PER_SECOND = 10
-
-# As large as a UDP packet can be.
-MAX_PACKET = 65536
-
-# Errors without a packet between them after which the port counts as lost. An
-# answer that nobody takes is one error on Windows, so there can be a few.
-MAX_ERRORS_IN_A_ROW = 100
 
 # Universes that no mapping uses are kept too, for the live view in which one
 # looks for a channel. Only so many: a stranger can send all 32768.
@@ -358,10 +352,9 @@ class _ArtNetPort:
     Art-Net controllers (e.g. SoundSwitch) find LedFx by themselves and nobody
     has to type in its address.
 
-    It is no asyncio.DatagramProtocol: with Windows' event loop, one of those
-    reads nothing more after an error. There an answer to a program that is gone
-    is such an error. A second socket for the answers would keep it away, but
-    Art-Net wants them sent from this port too.
+    An answer to a program that is gone gives an error on Windows, which
+    read_packet copes with. A second socket for the answers would keep it away,
+    but Art-Net wants them sent from this port too.
     """
 
     def __init__(
@@ -380,27 +373,12 @@ class _ArtNetPort:
     async def read(self) -> None:
         """Take what arrives, until cancelled. Raises OSError once the port
         gives errors only."""
-        loop = asyncio.get_running_loop()
-        errors = 0
         while True:
+            data, sender = await read_packet(self._sock)
             try:
-                data, address = await loop.sock_recvfrom(self._sock, MAX_PACKET)
-                if address is None:  # Windows: asyncio raises nothing for this one
-                    raise ConnectionResetError("nobody took an answer")
-            except OSError as e:
-                errors += 1
-                if errors == MAX_ERRORS_IN_A_ROW:
-                    raise
-                _LOGGER.debug("DMX Input: could not read from the port: %s", e)
-            else:
-                errors = 0
-                try:
-                    self.take(data, str(address[0]))
-                except Exception:  # one packet must not stop the rest
-                    _LOGGER.exception("DMX Input: could not use a packet")
-            # Reading doesn't wait while there are packets, and the rest of
-            # LedFx needs its turn.
-            await asyncio.sleep(0)
+                self.take(data, sender)
+            except Exception:  # one packet must not stop the rest
+                _LOGGER.exception("DMX Input: could not use a packet")
 
     def close(self) -> None:
         self._sock.close()

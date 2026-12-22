@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Generic, Literal, TypeVar
 from lifx import Device as LifxApiDevice
 from lifx import LifxError, find_by_ip
 from lifx.devices.base import DeviceState
-from lifx.network import UdpTransport, create_message, parse_message
+from lifx.network import create_message, parse_message
 from lifx.protocol import packets
 from typing_extensions import TypedDict
 from zeroconf.asyncio import AsyncServiceInfo
@@ -22,6 +22,7 @@ from ledfx.devices.addresses import Host
 from ledfx.errors import Unavailable
 from ledfx.mdns import Mdns, address_of_service
 from ledfx.names import is_blank, reported_name
+from ledfx.udp_search import Question, ask_the_network
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -29,10 +30,10 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-# Number of broadcast packets to send (handles packet loss on large networks)
-UDP_BROADCAST_COUNT = 3
-# Delay between broadcast packets (seconds)
-UDP_BROADCAST_DELAY = 0.3
+# The question is broadcast again after these pauses: large networks lose
+# packets. All at the start: a device that has answered stays quiet for a while,
+# so asking again later finds no more.
+PAUSES_S = (0.3, 0.3)
 LIFX_UDP_PORT = 56700
 LIFX_SERVICE = "_lifx._udp.local."
 # How long a search listens for mDNS at most: devices answer within a second or
@@ -130,42 +131,31 @@ class LifxSearch(Generic[FoundT]):
     async def _scan_udp(
         self, found: list[FoundT], timeout: float, broadcast_address: str
     ) -> None:
-        """Ask every device to answer, then listen for timeout seconds.
-
-        All the packets go out at the start: a device that has answered stays
-        quiet for a while, so asking again later finds no more."""
+        """Ask every device to answer, then listen for timeout seconds."""
         message = create_message(
             packets.Device.GetService(),
             source=random.randint(2, 0xFFFFFFFF),
             target=bytes(8),  # every device
             res_required=True,
         )
-        async with UdpTransport(broadcast=True) as transport:
-            for i in range(UDP_BROADCAST_COUNT):
-                if i > 0:
-                    await asyncio.sleep(UDP_BROADCAST_DELAY)
-                await transport.send(message, (broadcast_address, LIFX_UDP_PORT))
-                _LOGGER.info(
-                    "LIFX UDP broadcast %d/%d sent to %s:%d",
-                    i + 1,
-                    UDP_BROADCAST_COUNT,
-                    broadcast_address,
-                    LIFX_UDP_PORT,
-                )
-            loop = asyncio.get_running_loop()
-            end = loop.time() + timeout
-            while (remaining := end - loop.time()) > 0:
-                try:
-                    data, address = await transport.receive(timeout=min(remaining, 1.0))
-                    header, _ = parse_message(data)
-                    # The target is 8 bytes, and a serial its first 6.
-                    serial = header.target[:6].hex()
-                    if serial not in self._silent_serials and not await self._ask_who(
-                        serial, address[0], LIFX_UDP_PORT, "udp", found
-                    ):
-                        self._silent_serials.add(serial)
-                except LifxError:
-                    pass  # no reply within the second, or not a LIFX one
+        question = Question(
+            message, LIFX_UDP_PORT, IPv4Address(broadcast_address), PAUSES_S
+        )
+
+        async def ask_who(answer: bytes, ip: str) -> bool:
+            try:
+                header, _ = parse_message(answer)
+            except LifxError:
+                return False
+            # The target is 8 bytes, and a serial its first 6.
+            serial = header.target[:6].hex()
+            if serial not in self._silent_serials and not await self._ask_who(
+                serial, ip, LIFX_UDP_PORT, "udp", found
+            ):
+                self._silent_serials.add(serial)
+            return True
+
+        await ask_the_network(question, timeout, ask_who)
 
     async def _scan_mdns(self, found: list[FoundT], timeout: float) -> None:
         async def ask(info: AsyncServiceInfo) -> None:

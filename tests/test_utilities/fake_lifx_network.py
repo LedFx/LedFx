@@ -4,7 +4,6 @@ in a module."""
 import asyncio
 from ipaddress import ip_address
 from types import ModuleType
-from typing import Self
 from unittest.mock import MagicMock
 
 import pytest
@@ -13,6 +12,8 @@ from lifx.network import create_message
 from lifx.protocol import packets
 from lifx.protocol.protocol_types import DeviceService
 
+from ledfx.errors import Unavailable
+from ledfx.udp_search import OnAnswer, Question
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns
 
 
@@ -61,31 +62,17 @@ class FakeLifxNetwork:
         """Make module search here instead of on the network."""
         network = self
 
-        class UdpTransport:
-            def __init__(self, broadcast: bool) -> None:
-                assert broadcast
-                self._replies = [
-                    (_service_reply(bulb), (bulb.ip, 56700))
-                    for bulb in network.by_broadcast
-                ]
-
-            async def __aenter__(self) -> Self:
-                return self
-
-            async def __aexit__(self, *exc_info: object) -> None:
-                pass
-
-            async def send(self, message: bytes, address: tuple[str, int]) -> None:
-                if network.broadcast_error is not None:
-                    raise network.broadcast_error
-                network.broadcasts.append(address)
-
-            async def receive(self, timeout: float) -> tuple[bytes, tuple[str, int]]:
-                if self._replies:
-                    await network._mdns_has_answered()
-                    return self._replies.pop(0)
-                await asyncio.sleep(timeout)
-                raise LifxTimeoutError("no more replies")
+        async def ask_the_network(
+            question: Question, seconds: float, on_answer: OnAnswer
+        ) -> None:
+            if network.broadcast_error is not None:
+                error = network.broadcast_error
+                raise Unavailable("Searching the network", str(error)) from error
+            network.broadcasts.append((str(question.to), question.port))
+            await network._mdns_has_answered()
+            async with asyncio.timeout(seconds):
+                for bulb in network.by_broadcast:
+                    assert await on_answer(_service_reply(bulb), bulb.ip)
 
         async def find_by_ip(ip: str, port: int) -> FakeBulb | None:
             network.asked.append((ip, port))
@@ -99,9 +86,8 @@ class FakeLifxNetwork:
         if self.mdns_error is not None:
             no_network = MagicMock(side_effect=self.mdns_error)
             monkeypatch.setattr("ledfx.mdns.AsyncZeroconf", no_network)
-        monkeypatch.setattr(module, "UdpTransport", UdpTransport)
+        monkeypatch.setattr(module, "ask_the_network", ask_the_network)
         monkeypatch.setattr(module, "find_by_ip", find_by_ip)
-        monkeypatch.setattr(module, "UDP_BROADCAST_DELAY", 0.0)
 
     async def _mdns_has_answered(self) -> None:
         """mDNS comes first, as when the goldens were recorded. Counted in turns of
