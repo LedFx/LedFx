@@ -16,11 +16,13 @@ from ledfx.api.v2.models.plugins import (
     DeviceConfigBody,
     Lazy,
     PluginNotLoaded,
+    StoredPlugin,
     TypeId,
     loaded_models,
     loaded_or_not,
     secrets_set,
     shown_config,
+    shown_name,
 )
 from ledfx.api.v2.models.trouble import Trouble
 from ledfx.api.v2.models.virtuals import (
@@ -109,8 +111,21 @@ class DeviceBase(BaseModel):
 
 class DeviceNotLoaded(PluginNotLoaded):
     """A stored device that LedFx could not load: its type is not there any
-    more, or its settings are unusable. LedFx can't tell which of its settings
-    are secret, so it shows none. It can only be shown and deleted."""
+    more, its settings are unusable, or the bridge or server that it is behind is
+    gone. LedFx can't tell which of its settings are secret, so it shows none. It
+    can only be shown and deleted."""
+
+    reason: str = Field(description="Why LedFx could not load it, for people")
+
+    @classmethod
+    def because(cls, entry: StoredPlugin, reason: str) -> Self:
+        return cls(
+            id=entry.id,
+            name=shown_name(entry),
+            type=entry.type,
+            available=False,
+            reason=reason,
+        )
 
 
 if TYPE_CHECKING:

@@ -1917,6 +1917,14 @@ class DeviceManager(RegistryLoader[Device]):
             entry for entry in self._ledfx.config.devices if self.get(entry.id) is None
         ]
 
+    def why_not_loaded(self, entry: DeviceEntry) -> str:
+        """What is wrong with a device of not_loaded, for people."""
+        if not self.knows(entry.type):
+            return "This LedFx doesn't have its type"
+        if all_settings(entry, self._ledfx.config) is None:
+            return "LedFx no longer has the bridge or server that it is behind"
+        return "LedFx can't use its settings"
+
     async def async_shutdown_devices(self) -> None:
         """Shut every device down at once, those being added too. Each gets
         up to its own SHUTDOWN_TIMEOUT_S: together, not one after another."""
@@ -2198,8 +2206,8 @@ class DeviceManager(RegistryLoader[Device]):
             *(adding.device for adding in self._being_added.values()),
         ]
 
-    def _destinations_of(self, device: Device) -> set[IPv4Address]:
-        """What the address of a device that _known_devices returns resolved
+    def destinations_of(self, device: Device) -> set[IPv4Address]:
+        """What the address of a device, or of one being added, resolved
         to: for one being added, at its add and in its own lookup since."""
         destinations: set[IPv4Address] = set()
         looked_up = looked_up_destination(device)
@@ -2268,7 +2276,7 @@ class DeviceManager(RegistryLoader[Device]):
             if device_host is not None and (
                 device_host == host
                 or device_host == address_as_host
-                or address in self._destinations_of(device)
+                or address in self.destinations_of(device)
             ):
                 found.append(device)
         return found

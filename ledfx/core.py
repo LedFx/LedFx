@@ -47,6 +47,7 @@ from ledfx.events import (
 from ledfx.found import FoundList, announced_by_devices
 from ledfx.frame_times import FrameTimer
 from ledfx.http_manager import HttpServer
+from ledfx.hubs import HubManager
 from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import (
@@ -623,6 +624,7 @@ class LedFxCore:
                 entries=self.config_store,
             ),
         )
+        self.hubs = HubManager(self)
         # An effect setting that names a virtual lists this core's virtuals.
         register_enum_source("virtuals", self.virtuals.enum_source())
         self.integrations = IntegrationManager(self)

@@ -7771,8 +7771,9 @@ export interface components {
         /**
          * DeviceNotLoaded
          * @description A stored device that LedFx could not load: its type is not there any
-         *     more, or its settings are unusable. LedFx can't tell which of its settings
-         *     are secret, so it shows none. It can only be shown and deleted.
+         *     more, its settings are unusable, or the bridge or server that it is behind is
+         *     gone. LedFx can't tell which of its settings are secret, so it shows none. It
+         *     can only be shown and deleted.
          */
         DeviceNotLoaded: {
             /**
@@ -7784,6 +7785,11 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /**
+             * Reason
+             * @description Why LedFx could not load it, for people
+             */
+            reason: string;
             /** Type */
             type: string;
         };

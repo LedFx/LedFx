@@ -22,7 +22,7 @@ from ledfx.api.v2.models.plugins import (
     registered_variant,
 )
 from ledfx.api.v2.models.removal import Removal
-from ledfx.configuration.models import PatternPart
+from ledfx.configuration.models import DeviceEntry, PatternPart
 from ledfx.core import LedFxCore
 from ledfx.devices import Device as DeviceObject
 from ledfx.errors import NeedsPairing, NotReady, Unavailable, ensure_writable
@@ -44,6 +44,10 @@ def _with_its_virtuals(ledfx: LedFxCore, device: DeviceObject) -> Device:
     )
 
 
+def _not_loaded(ledfx: LedFxCore, entry: DeviceEntry) -> Device:
+    return DeviceNotLoaded.because(entry, ledfx.devices.why_not_loaded(entry))
+
+
 @router.get("/devices")
 async def list_devices(ledfx: LedFxDep) -> list[Device]:
     """List the devices.
@@ -53,7 +57,7 @@ async def list_devices(ledfx: LedFxDep) -> list[Device]:
     ledfx.derived_changes.look_at(Resource.DEVICE)  # they show their virtuals
     return [
         *(_with_its_virtuals(ledfx, device) for device in ledfx.devices.values()),
-        *(DeviceNotLoaded.of(entry) for entry in ledfx.devices.not_loaded()),
+        *(_not_loaded(ledfx, entry) for entry in ledfx.devices.not_loaded()),
     ]
 
 
@@ -86,7 +90,7 @@ async def get_device(device_id: DeviceIdParam, ledfx: LedFxDep) -> Device:
     """Get a device."""
     for entry in ledfx.devices.not_loaded():
         if entry.id == device_id:
-            return DeviceNotLoaded.of(entry)
+            return _not_loaded(ledfx, entry)
     return _shown(ledfx, ledfx.devices.get_or_raise(device_id))
 
 

@@ -7316,7 +7316,7 @@
         "type": "object"
       },
       "DeviceNotLoaded": {
-        "description": "A stored device that LedFx could not load: its type is not there any\nmore, or its settings are unusable. LedFx can't tell which of its settings\nare secret, so it shows none. It can only be shown and deleted.",
+        "description": "A stored device that LedFx could not load: its type is not there any\nmore, its settings are unusable, or the bridge or server that it is behind is\ngone. LedFx can't tell which of its settings are secret, so it shows none. It\ncan only be shown and deleted.",
         "properties": {
           "available": {
             "const": false,
@@ -7331,6 +7331,11 @@
             "title": "Name",
             "type": "string"
           },
+          "reason": {
+            "description": "Why LedFx could not load it, for people",
+            "title": "Reason",
+            "type": "string"
+          },
           "type": {
             "title": "Type",
             "type": "string"
@@ -7340,7 +7345,8 @@
           "id",
           "name",
           "type",
-          "available"
+          "available",
+          "reason"
         ],
         "title": "DeviceNotLoaded",
         "type": "object"

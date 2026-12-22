@@ -16,6 +16,7 @@ import pytest
 from ledfx.assets import Assets
 from ledfx.configuration.store import ConfigStore
 from ledfx.devices import DeviceManager
+from ledfx.hubs import HubManager
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.dmx_input import DMXInput
 from ledfx.network_audio_servers import NetworkAudioServers
@@ -53,6 +54,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
     DeviceManager: {
         "check_name",
         "check_shared_address",
+        "destinations_of",
         "devices_at",
         "enum_source",
         "first_free_name",
@@ -72,6 +74,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "not_loaded",
         "registered_device_at",
         "run_device_ip_tests",
+        "why_not_loaded",
     },
     # DMXInput.with_ids is a class method that changes nothing.
     DMXInput: {
@@ -83,6 +86,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "stored_mappings",
         "with_ids",
     },
+    HubManager: set(),
     IntegrationManager: {
         "entries_for_scene",
         "entries_for_virtuals",
