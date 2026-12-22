@@ -242,6 +242,71 @@ def test_safe_urlopen_within_limits_what_is_read(
         assert raised.value.partial == b""
 
 
+def _answer(start: bytes, size: int) -> bytes:
+    return start + b"Content-Length: %d\r\n\r\n" % size + bytes(size)
+
+
+@pytest.mark.usefixtures("public_port")
+def test_safe_urlopen_within_reads_an_answer_as_large_as_allowed() -> None:
+    with (
+        slow_server(_answer(b"HTTP/1.1 200 OK\r\n", 1000)) as port,
+        safe_urlopen_within(
+            5, f"http://127.0.0.1:{port}/a.png", max_bytes=1000
+        ) as resp,
+    ):
+        assert resp.read() == bytes(1000)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param(_answer(b"HTTP/1.1 200 OK\r\n", 2_000_000), id="one answer"),
+        # Each is within the limit, two are not.
+        pytest.param(
+            _answer(b"HTTP/1.1 302 Found\r\nLocation: /a.png\r\n", 600_000),
+            id="redirects",
+        ),
+    ],
+)
+@pytest.mark.usefixtures("public_port")
+def test_safe_urlopen_within_adds_up_what_is_read(answer: bytes) -> None:
+    with (
+        slow_server(answer) as port,
+        pytest.raises(DownloadTooLarge, match="larger than 1000 bytes"),
+        safe_urlopen_within(
+            5, f"http://127.0.0.1:{port}/a.png", max_bytes=1000
+        ) as resp,
+    ):
+        resp.read()
+
+
+@pytest.mark.usefixtures("public_port")
+def test_safe_urlopen_within_tries_the_next_address_in_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A name can have an address that no longer answers, often an IPv6 one."""
+    silent = ("127.0.0.1", 1)
+    connect = socket.socket.connect
+
+    def connect_or_wait(sock: socket.socket, address: tuple[str, int]) -> None:
+        if address != silent:
+            return connect(sock, address)
+        time.sleep(sock.gettimeout() or 0)
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(security_utils._DeadlineSocket, "connect", connect_or_wait)
+    with slow_server(_answer(b"HTTP/1.1 200 OK\r\n", 2)) as port:
+        addresses = [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", address)
+            for address in (silent, ("127.0.0.1", port))
+        ]
+        with (
+            patch.object(security_utils.socket, "getaddrinfo", return_value=addresses),
+            safe_urlopen_within(1, f"http://panel.test:{port}/a.png") as resp,
+        ):
+            assert resp.read() == bytes(2)
+
+
 @pytest.mark.parametrize(
     "first",
     [

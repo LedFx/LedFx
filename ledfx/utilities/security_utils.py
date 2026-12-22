@@ -644,6 +644,9 @@ class _DownloadLimits:
         return left
 
 
+# How long to wait for one address of a name while there are others to try.
+ADDRESS_SECONDS = 3.0
+
 # Each read gets the time that is left, so it ends by itself. A shutdown() from
 # another thread would not do: on Windows it does not wake a read.
 
@@ -702,12 +705,14 @@ def _create_validated_connection(
             raise OSError(f"'{host}' resolves to blocked IP address: {sockaddr[0]}")
 
     error: OSError | None = None
-    for family, socktype, proto, _, sockaddr in addr_info:
+    for number, (family, socktype, proto, _, sockaddr) in enumerate(addr_info, 1):
         sock = _DeadlineSocket(family, socktype, proto)
         sock.limits = limits
         try:
             if limits is not None:
                 timeout = limits.time_left()
+                if number < len(addr_info):  # leave the others half of it or more
+                    timeout = min(ADDRESS_SECONDS, timeout / 2)
             if timeout is not None:
                 sock.settimeout(timeout)
             if source_address:
