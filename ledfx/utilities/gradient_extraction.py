@@ -91,7 +91,6 @@ BG_DARK_V = (
     0.16  # Value below which colors are considered "dark" enough to be background
 )
 BG_LOW_S = 0.18  # Saturation below which colors are "background-ish" if also dark
-BG_LOW_S_V = 0.28  # Value below which low-saturation colors are also "background-ish"
 
 # === Accent masking (minimal additions) =======================================
 # When a background cluster exists, remove “background-ish” pixels before quantize

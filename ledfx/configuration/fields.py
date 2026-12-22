@@ -5,6 +5,7 @@ BeforeValidator, or pydantic emits raw ge/le instead of minimum/maximum.
 """
 
 import ipaddress
+import logging
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Annotated, NewType
@@ -19,12 +20,19 @@ from pydantic import (
     ValidationInfo,
 )
 from pydantic.json_schema import JsonSchemaValue
-from pydantic_core import PydanticCustomError, core_schema
+from pydantic_core import PydanticCustomError, PydanticUseDefault, core_schema
 
 from ledfx import utils as _utils
-from ledfx.color import LEDFX_GRADIENT_IDS, coerce_color, validate_gradient
+from ledfx.color import (
+    LEDFX_GRADIENT_IDS,
+    GradientWithoutColors,
+    coerce_color,
+    validate_gradient,
+)
 from ledfx.fsutil import escape_half_an_emoji
 from ledfx.ids import IdKind, is_id
+
+_LOGGER = logging.getLogger(__name__)
 
 X_ENUM_SOURCE = "x-ledfx-enum-source"
 X_PICTURE = "x-ledfx-picture"  # the value names a picture
@@ -364,7 +372,10 @@ class PaletteSetting:
     value, or the id of a palette entry (ledfx.palette).
 
     As with FromSource, only an API write must name an entry that exists. A
-    stored id whose entry is gone loads, and the setting's default is drawn."""
+    stored id whose entry is gone loads, and the setting's default is drawn.
+
+    A gradient with no colours counts as not set, wherever it comes from: the
+    setting has its default then."""
 
     id_kind: IdKind
     source_name: str
@@ -376,6 +387,13 @@ class PaletteSetting:
             return FromSource(self.source_name).check(value, info)
         try:
             return self.checked_value(value)
+        except GradientWithoutColors as err:
+            # Stored settings are read again and again.
+            _LOGGER.debug(
+                "The setting %s has its default gradient: the one given has no colours",
+                info.field_name,
+            )
+            raise PydanticUseDefault from err
         except (TypeError, ValueError, OverflowError) as err:
             raise ValueError(str(err)) from err
 

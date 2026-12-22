@@ -23,11 +23,12 @@ class _Analysis:
     def __init__(self, *hits: str) -> None:
         self.hits = set(hits)
         self.read: list[str] = []
+        self.now = 0.0
         for accessor in TRIGGER_ACCESSORS.values():
             setattr(self, accessor, self._accessor(accessor))
 
     def block_time(self) -> float:
-        return 0.0
+        return self.now
 
     def _accessor(self, name: str):
         def read() -> bool:
@@ -185,3 +186,42 @@ def test_a_new_trigger_applies_on_config_update() -> None:
 def test_unknown_triggers_are_refused(value: object) -> None:
     with pytest.raises(ValidationError):
         Strobe.Config.model_validate({"bass_strobe_trigger": value})
+
+
+def test_the_bass_strobe_waits_a_fifth_of_a_second() -> None:
+    effect = _strobe(bass_strobe_trigger="kick", bass_strobe_decay_rate=0.5)
+    music = _Analysis("kick_now")
+
+    def strobes_at(seconds: float) -> bool:
+        effect.bass_strobe_overlay[:] = 0.0
+        music.now = seconds
+        effect.audio_data_updated(music)
+        return bool(effect.bass_strobe_overlay.any())
+
+    assert [strobes_at(at) for at in (1.0, 1.1, 1.19, 1.25, 1.4, 1.5)] == [
+        True,
+        False,
+        False,
+        True,
+        False,
+        True,
+    ]
+
+
+def test_the_colour_shifts_once_in_each_delay() -> None:
+    effect = _strobe(color_step=0.25, color_shift_delay=0.5)
+    music = _Analysis()
+
+    def color_at(seconds: float) -> float:
+        music.now = seconds
+        effect.audio_data_updated(music)
+        return effect.color_idx
+
+    assert [color_at(at) for at in (1.0, 1.25, 1.5, 1.75, 2.0, 2.5)] == [
+        0.25,
+        0.25,
+        0.25,
+        0.5,
+        0.5,
+        0.75,
+    ]

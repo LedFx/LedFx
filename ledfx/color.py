@@ -383,36 +383,35 @@ def get_color_at_position(gradient_like, position: float) -> str:
     return parsed.sample(position)
 
 
+class GradientWithoutColors(ValueError):
+    """It parses, but there is nothing to draw."""
+
+
+def has_no_colors(gradient: str) -> bool:
+    """Whether it is a gradient without colour stops, so nothing to draw."""
+    try:
+        return not Gradient.from_string(gradient).colors
+    except ValueError:
+        return False  # a single colour, or no gradient at all
+
+
 def validate_gradient(gradient: str) -> str:
     """
-    Validates the given gradient string.
-
-    Args:
-        gradient (str): The gradient string to be validated.
+    Validates a gradient that is to be drawn. A single colour works too.
 
     Returns:
-        str: The validated gradient string.
-    """
-    parse_gradient(gradient)
-    return gradient
-
-
-def validate_color_or_gradient(value: str) -> str:
-    """
-    Validates a colour or a gradient that is to be drawn as it is, such as a
-    colour override: a gradient with no colour stops parses, but there is
-    nothing to sample from it.
-
-    Returns:
-        str: value, unchanged.
+        str: gradient, unchanged.
 
     Raises:
-        ValueError: If value is not a colour or a gradient with colours.
+        GradientWithoutColors: If gradient has no colour stops.
+        ValueError: If gradient is not a colour or a gradient.
     """
-    parsed = parse_gradient(value)
-    if isinstance(parsed, Gradient) and not parsed.colors:
-        raise ValueError(escape_half_an_emoji(f"Gradient has no colours: {value}"))
-    return value
+    parse_gradient(gradient)
+    if has_no_colors(gradient):
+        raise GradientWithoutColors(
+            escape_half_an_emoji(f"Gradient has no colours: {gradient}")
+        )
+    return gradient
 
 
 def resolve_gradient(

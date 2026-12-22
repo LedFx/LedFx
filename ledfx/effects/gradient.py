@@ -98,28 +98,6 @@ class GradientEffect(Effect):
     _gradient_roll_lows_at: float = 0
     _gradient_override: str | None = None  # venue colour override
 
-    def _comb(self, N, k):
-        N = int(N)
-        k = int(k)
-
-        if k > N or N < 0 or k < 0:
-            return 0
-
-        M = N + 1
-        nterms = min(k, N - k)
-        numerator = 1
-        denominator = 1
-
-        for j in range(1, nterms + 1):
-            numerator *= M - j
-            denominator *= j
-
-        return numerator // denominator
-
-    def _bernstein_poly(self, i, n, t):
-        """The Bernstein polynomial of n, i as a function of t"""
-        return self._comb(n, i) * (t ** (n - i)) * (1 - t) ** i
-
     def _ease(self, chunk_len, start_val, end_val, slope=1.5):
         x = np.linspace(0, 1, chunk_len)
         diff = end_val - start_val

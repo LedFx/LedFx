@@ -2640,27 +2640,6 @@
       "severity": "error"
     },
     {
-      "column": 25,
-      "path": "ledfx/effects/__init__.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter for generic class `tuple`",
-      "severity": "error"
-    },
-    {
-      "column": 41,
-      "path": "ledfx/effects/__init__.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter for generic class `tuple`",
-      "severity": "error"
-    },
-    {
-      "column": 65,
-      "path": "ledfx/effects/__init__.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter for generic class `tuple`",
-      "severity": "error"
-    },
-    {
       "column": 26,
       "path": "ledfx/effects/__init__.py",
       "name": "implicit-any-type-argument",
@@ -2675,35 +2654,7 @@
       "severity": "error"
     },
     {
-      "column": 25,
-      "path": "ledfx/effects/__init__.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `ScalarT` for generic type alias `NDArray[ScalarT]`",
-      "severity": "error"
-    },
-    {
-      "column": 51,
-      "path": "ledfx/effects/__init__.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `ScalarT` for generic type alias `NDArray[ScalarT]`",
-      "severity": "error"
-    },
-    {
       "column": 69,
-      "path": "ledfx/effects/__init__.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `ScalarT` for generic type alias `NDArray[ScalarT]`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/effects/__init__.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `ScalarT` for generic type alias `NDArray[ScalarT]`",
-      "severity": "error"
-    },
-    {
-      "column": 56,
       "path": "ledfx/effects/__init__.py",
       "name": "implicit-any-type-argument",
       "concise_description": "Cannot determine the type parameter `ScalarT` for generic type alias `NDArray[ScalarT]`",
@@ -5212,41 +5163,6 @@
       "column": 21,
       "path": "ledfx/effects/gradient.py",
       "name": "implicit-any-parameter",
-      "concise_description": "`_comb` is missing an annotation for parameter `N`",
-      "severity": "error"
-    },
-    {
-      "column": 24,
-      "path": "ledfx/effects/gradient.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_comb` is missing an annotation for parameter `k`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/gradient.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_bernstein_poly` is missing an annotation for parameter `i`",
-      "severity": "error"
-    },
-    {
-      "column": 34,
-      "path": "ledfx/effects/gradient.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_bernstein_poly` is missing an annotation for parameter `n`",
-      "severity": "error"
-    },
-    {
-      "column": 37,
-      "path": "ledfx/effects/gradient.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_bernstein_poly` is missing an annotation for parameter `t`",
-      "severity": "error"
-    },
-    {
-      "column": 21,
-      "path": "ledfx/effects/gradient.py",
-      "name": "implicit-any-parameter",
       "concise_description": "`_ease` is missing an annotation for parameter `chunk_len`",
       "severity": "error"
     },
@@ -5542,20 +5458,6 @@
       "path": "ledfx/effects/hsv_effect.py",
       "name": "implicit-any-parameter",
       "concise_description": "`array_sin` is missing an annotation for parameter `a`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/effects/hsv_effect.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`array_square` is missing an annotation for parameter `a`",
-      "severity": "error"
-    },
-    {
-      "column": 31,
-      "path": "ledfx/effects/hsv_effect.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`array_square` is missing an annotation for parameter `duty`",
       "severity": "error"
     },
     {
@@ -8933,27 +8835,6 @@
       "severity": "error"
     },
     {
-      "column": 26,
-      "path": "ledfx/effects/utils/pose.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_deltas` is missing an annotation for parameter `d_pos`",
-      "severity": "error"
-    },
-    {
-      "column": 33,
-      "path": "ledfx/effects/utils/pose.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_deltas` is missing an annotation for parameter `d_rotation`",
-      "severity": "error"
-    },
-    {
-      "column": 45,
-      "path": "ledfx/effects/utils/pose.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`set_deltas` is missing an annotation for parameter `d_size`",
-      "severity": "error"
-    },
-    {
       "column": 27,
       "path": "ledfx/effects/utils/pose.py",
       "name": "implicit-any-parameter",
@@ -12048,13 +11929,6 @@
       "severity": "error"
     },
     {
-      "column": 17,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`generate_id` is missing an annotation for parameter `name`",
-      "severity": "error"
-    },
-    {
       "column": 20,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -12101,20 +11975,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`getattr_explicit` is missing an annotation for parameter `default`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `MutableMapping[_KT, _VT]`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `MutableMapping[_KT, _VT]`",
       "severity": "error"
     },
     {
@@ -12699,34 +12559,6 @@
       "severity": "error"
     },
     {
-      "column": 34,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_T` for generic class `list[_T]`",
-      "severity": "error"
-    },
-    {
-      "column": 28,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter for generic class `Callable`",
-      "severity": "error"
-    },
-    {
-      "column": 29,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter for generic class `Callable`",
-      "severity": "error"
-    },
-    {
-      "column": 30,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter for generic class `Callable`",
-      "severity": "error"
-    },
-    {
       "column": 19,
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
@@ -12759,20 +12591,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`pixels_boost` is missing an annotation for parameter `max_floor`",
-      "severity": "error"
-    },
-    {
-      "column": 17,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`dump_pixels` is missing an annotation for parameter `pixels`",
-      "severity": "error"
-    },
-    {
-      "column": 25,
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`dump_pixels` is missing an annotation for parameter `shape`",
       "severity": "error"
     },
     {

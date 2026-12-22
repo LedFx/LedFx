@@ -20,7 +20,7 @@ from pydantic.json_schema import JsonDict
 from pydantic_core import PydanticCustomError
 from typing_extensions import override
 
-from ledfx.color import validate_color, validate_color_or_gradient
+from ledfx.color import validate_color, validate_gradient
 from ledfx.configuration.fields import (
     ADVANCED,
     HIDDEN,
@@ -1003,7 +1003,7 @@ class EffectDefinition(LedFxModel):
 
 # A pad is drawn as it is, so one that does not parse, or a gradient with no
 # colour stops, is refused here rather than when it is drawn.
-PadColor = Annotated[str, AfterValidator(validate_color_or_gradient)]
+PadColor = Annotated[str, AfterValidator(validate_gradient)]
 
 
 class VenuePad(LedFxModel):

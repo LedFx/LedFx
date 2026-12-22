@@ -27,7 +27,7 @@ from ledfx.color import (
     parse_color,
     parse_gradient,
     validate_color,
-    validate_color_or_gradient,
+    validate_gradient,
 )
 from ledfx.configuration.fields import (
     DeviceIdStr,
@@ -994,7 +994,7 @@ class Virtual:
         no colours (same for every effect)."""
         override = self._color_override or ""
         try:
-            validate_color_or_gradient(override)
+            validate_gradient(override)
         except ValueError:
             _LOGGER.warning(
                 "Virtual %s: invalid color override '%s', using white",

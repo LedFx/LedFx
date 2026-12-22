@@ -139,23 +139,6 @@ class Pose:
         # 1 is fully opaque
         self.alpha = alpha
 
-    def set_deltas(self, d_pos, d_rotation, d_size):
-        """
-        Set the delta values of the pose per second
-
-        Parameters:
-        - d_pos: the delta position of the pose.
-        - d_rotation: the delta rotation of the pose.
-        - d_size: the delta size of the pose.
-        """
-        # d_pos is a tuple of ( linear, angule ) where
-        # linear is the distance in x,y units per second
-        # angular is the angle in the -1 to 1 ( -360 to 360 ) range per second
-        self.d_pos = d_pos
-        # d_rotation is change of ang per second with the same unit implications
-        self.d_rotation = d_rotation
-        self.d_size = d_size
-
     def apply_d_pos(self, dt):
         """
         Apply the delta position to the pose.

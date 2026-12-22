@@ -78,7 +78,6 @@ _LOGGER = logging.getLogger(__name__)
 ARTNET_ID = b"Art-Net\x00"
 OPCODE_ARTDMX = 0x5000
 OPCODE_ARTPOLL = 0x2000
-OPCODE_ARTPOLLREPLY = 0x2100  # other nodes announcing themselves; just noise
 ARTNET_MIN_PROTO = 14
 ARTNET_PORT = 6454
 

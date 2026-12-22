@@ -1,5 +1,3 @@
-import csv
-import datetime
 import importlib
 import io
 import ipaddress
@@ -17,7 +15,6 @@ import urllib.parse
 import urllib.request
 from abc import ABC
 from collections import deque
-from collections.abc import Callable
 from contextlib import suppress
 from functools import lru_cache
 from http.client import HTTPException, IncompleteRead
@@ -32,7 +29,7 @@ from platform import (
 )
 
 # from asyncio import coroutines, ensure_future
-from typing import TYPE_CHECKING, ClassVar, Generic, NamedTuple, TypeVar
+from typing import TYPE_CHECKING, Generic, NamedTuple, TypeVar
 
 import aiohttp
 import numpy as np
@@ -122,6 +119,18 @@ def fps_to_sleep_interval(fps):
     return max(0.001, sleep_res * (sleep_ticks - 1))
 
 
+def _outbound_ip() -> str:
+    """This computer's IPv4 address on the network that leads to the internet.
+
+    Raises:
+        OSError: If no network does.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        # No packets are sent; connect selects the outbound interface.
+        sock.connect(("8.8.8.8", 80))
+        return sock.getsockname()[0]
+
+
 def get_local_ip():
     """Uses a socket to find the first non-loopback ip address
 
@@ -129,10 +138,7 @@ def get_local_ip():
         string: Either the first non-loopback ip address or hostname, or localhost
     """
     try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-            # No packets are sent; connect selects the outbound interface.
-            sock.connect(("8.8.8.8", 80))
-            return sock.getsockname()[0]
+        return _outbound_ip()
     except OSError:
         try:
             return socket.gethostbyname(socket.gethostname())
@@ -1605,168 +1611,6 @@ def log_packages():
         _LOGGER.debug("%s : %s", dist.metadata["name"], dist.version)
 
 
-def is_package_installed(package_name: str, import_name: str | None = None) -> bool:
-    """
-    Check if a package is available in the environment.
-
-    Args:
-        package_name (str): The name used for pip installation (e.g., 'psutil').
-        import_name (str): The actual importable module name (e.g., 'psutil').
-
-    Returns:
-        bool: True if the package is importable, False otherwise.
-    """
-    import_name = import_name or package_name
-
-    # Try to get import spec
-    spec = importlib.util.find_spec(import_name)
-    if spec is None:
-        _LOGGER.debug(
-            "Optional dependency '%s' not found (import name: '%s').",
-            package_name,
-            import_name,
-        )
-        return False
-
-    # Try to get version info
-    try:
-        version = metadata.version(package_name)
-    except metadata.PackageNotFoundError:
-        version = "unknown"
-
-    _LOGGER.debug(
-        "Optional dependency '%s' is installed (version: %s)",
-        package_name,
-        version,
-    )
-    return True
-
-
-def check_optional_dependencies():
-    """
-    Check for optional dependencies and log their availability, versions, and paths.
-    """
-    OPTIONAL_DEPENDENCIES = {
-        "psutil": "psutil",
-        # Add more if needed
-    }
-    for package_name, import_name in OPTIONAL_DEPENDENCIES.items():
-        is_package_installed(package_name, import_name)
-
-
-class PerformanceAnalysis:
-    """
-    A class for comparing the performance of two functions.
-    """
-
-    _write_buffer: ClassVar[list[list]] = []
-    _write_buffer_limit = 100
-
-    @staticmethod
-    def compare_functions(
-        original_function: Callable,
-        optimized_function: Callable,
-        num_runs: int = 1,
-    ):
-        """
-        Compare the execution time of two functions.
-
-        To use, import the PerformanceAnalysis using "from ledfx.utils import PerformanceAnalysis"
-        and then call PerformanceAnalysis.compare_functions(lambda: original_function(function arguments), lambda: optimized_function(function_arguments), num_runs).
-
-        For example:
-        PerformanceAnalysis.compare_functions(lambda: fill_rainbow(self.pixels, self._hue, hue_delta),lambda: fill_rainbow_slow(self.pixels, self._hue, hue_delta))
-
-        Parameters:
-        original_function (Callable): The original function to be compared, wrapped in lambda to prevent it from being executed immediately.
-        optimized_function (Callable): The optimized function to be compared, wrapped in lambda to prevent it from being executed immediately.
-        num_runs (int, optional): The number of times each function should be run. Defaults to 1, since we usually use this inside loops.
-
-        Returns:
-        None
-        """
-        original_time = PerformanceAnalysis._timer_wrapper(original_function, num_runs)
-        optimized_time = PerformanceAnalysis._timer_wrapper(
-            optimized_function, num_runs
-        )
-
-        if original_time < optimized_time:
-            faster_method = "Original"
-            percent_faster = ((optimized_time - original_time) / original_time) * 100
-        else:
-            faster_method = "Optimized"
-            percent_faster = ((original_time - optimized_time) / optimized_time) * 100
-
-        PerformanceAnalysis._write_to_csv(
-            num_runs,
-            faster_method,
-            original_time,
-            optimized_time,
-            percent_faster,
-        )
-
-    @staticmethod
-    def _timer_wrapper(func: Callable, num_runs: int) -> float:
-        """
-        Time a function over a number of runs.
-
-        Args:
-            func (Callable): The function to be timed.
-            num_runs (int): The number of times to run the function.
-
-        Returns:
-            float: The average time taken to run the function.
-
-        """
-        start_time = time.perf_counter()
-        for _ in range(num_runs):
-            func()
-        end_time = time.perf_counter()
-
-        return (end_time - start_time) / num_runs
-
-    @staticmethod
-    def _write_to_csv(
-        num_runs: int,
-        faster_method: str,
-        original_time: float,
-        optimized_time: float,
-        percent_faster: float,
-    ):
-        """
-        Write the function comparison results to a CSV file - buffer 100 rows before writing to file to minimize disk writes and performance impact.
-
-        Parameters:
-        - num_runs (int): The number of runs performed for the function comparison.
-        - faster_method (str): The name of the faster method being compared.
-        - original_time (float): The execution time of the original method.
-        - optimized_time (float): The execution time of the optimized method.
-        - percent_faster (float): The percentage improvement in execution time of the optimized method compared to the original method.
-        """
-        timestamp = (
-            datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S.%f")
-        )
-        PerformanceAnalysis._write_buffer.append(
-            [
-                timestamp,
-                num_runs,
-                faster_method,
-                original_time,
-                optimized_time,
-                f"{percent_faster}%",
-            ]
-        )
-
-        if (
-            len(PerformanceAnalysis._write_buffer)
-            >= PerformanceAnalysis._write_buffer_limit
-        ):
-            with open("performance_analysis.csv", mode="a", newline="") as file:
-                writer = csv.writer(file)
-                writer.writerows(PerformanceAnalysis._write_buffer)
-                PerformanceAnalysis._write_buffer.clear()
-
-
 # pre stuff this to prevent per frame
 log_256 = np.log(256)
 
@@ -1790,27 +1634,6 @@ def pixels_boost(pixels, compression_factor, max_floor):
     )
 
     return boosted
-
-
-def dump_pixels(pixels, shape):
-    """
-    Dump a RGB pixels np array into a PIL image and launch a window to display it.
-    This is for adhoc debug only
-
-    Parameters:
-    - pixels: 1D array of concatenated RGB pixel values
-    - shape: tuple, the desired shape of the 2D image (height, width)
-
-    Returns:
-    - none
-    """
-
-    # Reshape the 1D pixel array into (height, width, 3) for RGB
-    reshaped_pixels = pixels.reshape((shape[0], shape[1], 3))
-    # Convert the numpy array back into a Pillow image
-    image = Image.fromarray(reshaped_pixels.astype(np.uint8), "RGB")
-
-    image.show()
 
 
 def resize_pixels(pixels, old_shape, new_shape):
@@ -2032,22 +1855,19 @@ def get_sorted_physical_ips() -> list[str]:
     return sorted_ips
 
 
-def get_primary_ip() -> str:
+def get_primary_ip() -> str | None:
     """
-    Returns the primary local IPv4 address used for outbound traffic.
+    Returns the primary local IPv4 address used for outbound traffic, or None
+    when there is none.
     This works across Windows, macOS, Linux, and Android (Termux, etc.).
     """
     try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.settimeout(1.0)
-        s.connect(("8.8.8.8", 80))  # Doesn't send packets; just gets routing info
-        ip = s.getsockname()[0]
-        s.close()
-        _LOGGER.debug("Primary outbound IP detected: %s", ip)
-        return ip
-    except Exception as e:  # noqa: BLE001
+        ip = _outbound_ip()
+    except OSError as e:
         _LOGGER.warning("Primary IP detection via socket failed: %s", e)
         return None  # no fallback
+    _LOGGER.debug("Primary outbound IP detected: %s", ip)
+    return ip
 
 
 def nonlinear_log(x, power=3):

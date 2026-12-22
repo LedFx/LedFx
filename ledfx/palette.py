@@ -22,6 +22,7 @@ from ledfx.color import (
     LEDFX_COLORS,
     LEDFX_GRADIENT_IDS,
     LEDFX_GRADIENTS,
+    has_no_colors,
     validate_color,
     validate_gradient,
 )
@@ -382,6 +383,9 @@ class Palette:
             stored = plain.get(name)
             if not isinstance(stored, str):
                 continue
+            if setting.id_kind is IdKind.GRADIENT and has_no_colors(stored):
+                # It counts as not set, as where settings are checked.
+                stored = model.model_fields[name].get_default()
             if setting.is_reference(stored):
                 value = self.value_of(stored)
                 if value is None:
